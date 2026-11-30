@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-30
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** les directs YouTube, rejoints là où ils en sont, avec l’étiquette En direct
 - **Nouveau :** déposez dossiers et playlists sur « Ajoutées par vous » pour les y ranger

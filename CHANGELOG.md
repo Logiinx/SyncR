@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-30
+
 **Video** (PC only)
 - **New:** live YouTube streams, joined where they are now, with a Live tag
 - **New:** drop folders and playlists onto “Added by you” to put them inside
