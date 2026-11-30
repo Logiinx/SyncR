@@ -1,6 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "reminder-popup",
+  "platforms": ["windows"],
   "description": "the reminder pop-up (ReminderPopup.tsx): sizes and places itself, opens links from an email in the browser",
   "windows": [
     "reminder-popup"

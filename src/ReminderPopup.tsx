@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLanguage } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { LogicalSize } from '@tauri-apps/api/dpi'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { BACKGROUND_KEY, loadBackground } from './desktop'
@@ -21,6 +20,7 @@ import { BatteryCard } from './BatteryCard'
 import { useVideoAlerts } from './videoAlerts'
 import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './VideoAlertCards'
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
+import { isPcApp } from './platform'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's low warning,
@@ -61,13 +61,13 @@ function ReminderPopup() {
   async function read(alert: MailAlert) {
     if (readerSizeRef.current) return
     const list = listRef.current
-    if (isTauri()) {
+    if (isPcApp()) {
       const win = getCurrentWindow()
       cardsSize.current = (await win.innerSize()).toLogical(await win.scaleFactor())
     } else if (list) {
       cardsSize.current = { width: list.offsetWidth, height: list.offsetHeight } // browser test
     }
-    const { maxHeight, maxWidth } = isTauri()
+    const { maxHeight, maxWidth } = isPcApp()
       ? (await popupPlacer())(0)
       : { maxHeight: window.innerHeight, maxWidth: window.innerWidth }
     stageSize.current = { width: READER_WIDTH, height: Math.round(maxHeight * 0.8) }

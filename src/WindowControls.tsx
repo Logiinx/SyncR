@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { t } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { listen } from '@tauri-apps/api/event'
 import { finalSync } from './autoSync'
 import { loadBackground, startedHidden } from './desktop'
+import { isPcApp } from './platform'
 
 // Minimize / maximize / close, drawn by us because the Windows title bar is hidden.
 // Icons: 10×10, same line weight, drawn fully inside the box so nothing gets clipped.
@@ -13,7 +13,7 @@ function WindowControls() {
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!isPcApp()) return
     const win = getCurrentWindow()
     // The window starts hidden and was already moved to its saved place (lib.rs):
     // show it now that the app has drawn its first screen, so it appears in one go.
@@ -50,7 +50,7 @@ function WindowControls() {
     }
   }, [])
 
-  if (!isTauri()) return null
+  if (!isPcApp()) return null
   const win = getCurrentWindow()
 
   return (

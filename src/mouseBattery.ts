@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { read, write } from './localState'
 import { percentText, subscribe as onLanguageChange, t } from './i18n'
 import { clockTime } from './dates'
+import { isPcApp } from './platform'
 
 // Mouse battery module (PC, Settings → Hardware): its settings, kept on this device, never synced.
 // The checks and the taskbar strip are in Rust (mouse_battery.rs, strip.rs): this sends them the
@@ -42,14 +43,14 @@ export function useMouseBattery() {
 }
 
 function send() {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   const { on, low } = current
   invoke('mouse_battery_config', { config: { on, low } }).catch(console.error)
 }
 
 // Main window only (main.tsx), once at start
 export function startMouseBattery() {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   saveLowAlert(null) // a card from the last run: the first check shows it again if still low
   if (current.on) send()
   // The strip's tooltip, in the app's language: after each check and when the language changes
@@ -137,7 +138,7 @@ export function tipText({ last, answering }: MouseBatteryStatus) {
 
 // A click on the taskbar strip (strip.rs): App opens Settings on the Mouse battery window
 export function listenMouseBatteryOpen(open: () => void) {
-  if (!isTauri()) return () => {}
+  if (!isPcApp()) return () => {}
   const stop = listen('mouse-battery-open', open)
   return () => void stop.then((unlisten) => unlisten())
 }
@@ -153,7 +154,7 @@ export function useMouseBatteryStatus(on: boolean) {
   const [status, setStatus] = useState<MouseBatteryStatus | null>(null)
   useEffect(() => {
     setStatus(null)
-    if (!isTauri() || !on) return
+    if (!isPcApp() || !on) return
     let gone = false
     invoke<MouseBatteryStatus>('mouse_battery_status').then((now) => !gone && setStatus(now), console.error)
     const stop = listen<MouseBatteryStatus>('mouse-battery', (event) => setStatus(event.payload))

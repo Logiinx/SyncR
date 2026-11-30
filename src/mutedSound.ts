@@ -1,5 +1,6 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { alertMarkId, db, type AddedVideo, type VideoFollow, type VideoMark, type VideoRow } from './db'
+import { isPcApp } from './platform'
 
 // Muted sound saved ahead (DECISIONS.md "Muted sound saved ahead"): after each Video check, the
 // finished streams of Twitch channels with "Save the sound of muted parts" on get the original sound
@@ -36,7 +37,7 @@ let saving = false
 
 // kept: video.ts's videoKept (a follow's filters)
 export async function saveMutedAhead(kept: (follow: VideoFollow, video: VideoRow) => boolean) {
-  if (!isTauri() || saving) return
+  if (!isPcApp() || saving) return
   saving = true
   try {
     const [follows, videos, added, marks] = await Promise.all([db.videoFollows.toArray(), db.videos.toArray(), db.addedVideos.toArray(), db.videoMarks.toArray()])

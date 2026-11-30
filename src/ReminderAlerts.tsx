@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { plural, t } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound } from 'lucide-react'
 import CardBar from './CardBar'
 import { openAlertEvent, runAction, useChime, useDueReminders, type DueItem, type ReminderAction } from './dueReminders'
@@ -15,6 +14,7 @@ import { useLowAlert } from './mouseBattery'
 import { useQueuedNote } from './queuedNote'
 import { formatDue } from './reminders'
 import { eventColor } from './calendarEvents'
+import { isPcApp } from './platform'
 
 // One due event alert: a strip in the event's color (none: the accent), time, title, note. A click on the text
 // opens the event in SyncR (a price alert: its game). The card bar (CardBar.tsx): Done (solid blue),
@@ -99,7 +99,7 @@ function ReminderAlerts() {
   useMailCheck(mailOn) // PC: new emails go to the pop-up too
   useEffect(() => (mailOn ? startMailbox() : undefined), [mailOn]) // PC: the Mail tab's list, ready before the tab opens
   useEffect(() => {
-    if (isTauri()) popupMonitor().catch((error) => console.error(error)) // PC: notes where the pop-up's screen is
+    if (isPcApp()) popupMonitor().catch((error) => console.error(error)) // PC: notes where the pop-up's screen is
   }, [])
   useInstantMail(mailOn) // PC: and within seconds, once set up (Settings → Mail)
   const mails = useMailAlerts()
@@ -107,7 +107,7 @@ function ReminderAlerts() {
   const videos = useShownVideoAlerts(useVideoAlerts()) // PC: new videos of bell channels
   const queued = useQueuedNote() // PC: "Added to queue" (the link shortcut, videoPaste.ts)
   const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0))
-  const showCards = !isTauri() || popupFailed
+  const showCards = !isPcApp() || popupFailed
   useChime(showCards ? due : undefined)
 
   if (!showCards || !due?.length) return null

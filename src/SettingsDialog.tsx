@@ -24,7 +24,6 @@ import {
   type HoverSize,
   type LinkPreviewSettings,
 } from './linkPreviews'
-import { isTauri } from '@tauri-apps/api/core'
 import { playSound, SOUNDS, type SoundId } from './sounds'
 import {
   connect as connectGoogle,
@@ -93,6 +92,7 @@ import SecretField from './SecretField'
 import { useNarrow } from './useNarrow'
 import { read, write } from './localState'
 import { saveLanguageChoice, useLanguageChoice } from './language'
+import { isPcApp } from './platform'
 
 // Settings: a sidebar of sections, one shown at a time on its right (on a phone the list fills
 // the window and a section opens in its place). Each setting one row: name on the left, its
@@ -235,7 +235,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const [pinDialog, setPinDialog] = useState<PinDialogMode | null>(null)
   const [syncReady, setSyncReady] = useState<boolean | null>(null)
   useEffect(() => {
-    if (!isTauri()) return
+    if (!isPcApp()) return
     const check = () => void getKey().then((key) => setSyncReady(key !== undefined))
     check()
     window.addEventListener('sync-key-change', check)
@@ -243,7 +243,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   }, [])
 
   // Accounts: the game search proxy, and the state of the connections set up in other sections
-  const mail = isTauri() || import.meta.env.DEV // Gmail: PC only (and the browser while developing)
+  const mail = isPcApp() || import.meta.env.DEV // Gmail: PC only (and the browser while developing)
   const gmailAccounts = useGmailAccounts()
   const allDayAlert = useAllDayAlert()
   const languageChoice = useLanguageChoice()
@@ -255,7 +255,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const colorTabs: SpecialTab[] = [
     'games',
     'reminders',
-    ...(isTauri() || import.meta.env.DEV ? (['mail'] as const) : []),
+    ...(isPcApp() || import.meta.env.DEV ? (['mail'] as const) : []),
     ...(videoOn ? (['video'] as const) : []),
   ]
   const instant = useInstantStatus()
@@ -445,7 +445,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
   const alertsCard = (
     <>
-      {isTauri() && (
+      {isPcApp() && (
         <>
           <h4 className="settings-card-sub">{t('Pop-up')}</h4>
           <PopupPlace background={background} onChange={updateBackground} />
@@ -678,7 +678,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       )}
     </>
   )
-  const windowCard = isTauri() && (
+  const windowCard = isPcApp() && (
     <>
       <SettingRow
         label={
@@ -779,11 +779,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'look', icon: Palette, name: t('Look'), content: lookCard },
     { id: 'window', icon: AppWindow, name: t('Window'), content: windowCard },
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
-    { id: 'mail', icon: Mail, name: t('Mail'), content: (isTauri() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
+    { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
-    { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isTauri() && <HardwareSection />, module: true, off: !hardware.on },
-    { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isTauri() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
-    { id: 'spotify', icon: Music, name: t('Spotify'), content: isTauri() && <SpotifySection />, module: true, off: !spotify.on },
+    { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection />, module: true, off: !hardware.on },
+    { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
+    { id: 'spotify', icon: Music, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
     { id: 'accounts', icon: Plug, name: t('Accounts'), content: accountsCard },
   ].filter((s) => s.content)
   const firstModule = sections.find((s) => s.module)?.id
@@ -1020,7 +1020,7 @@ function CalendarRow() {
       if (connected) await disconnectGoogle()
       else {
         // Phone/browser: leaves the app. PC app: waits here for the sign-in in the browser
-        if (isTauri()) setMessage(t('Finish the sign-in in your browser…'))
+        if (isPcApp()) setMessage(t('Finish the sign-in in your browser…'))
         const result = await connectGoogle()
         setMessage(result && !result.ok ? result.text : null)
       }
@@ -1033,7 +1033,7 @@ function CalendarRow() {
   return (
     <SettingRow
       label={t('Google Calendar')}
-      status={{ ok: connected, text: status, busy: busy && !connected && isTauri() }}
+      status={{ ok: connected, text: status, busy: busy && !connected && isPcApp() }}
     >
       <button className="setting-button" disabled={busy || (!connected && !isComplete(proxy))} onClick={toggle}>
         {connected ? t('Disconnect') : t('Connect…')}

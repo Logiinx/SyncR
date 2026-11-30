@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { t } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { emit, listen } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { PhysicalPosition } from '@tauri-apps/api/dpi'
@@ -17,6 +16,7 @@ import { playVideo } from './videoPlayer'
 import { addToQueue } from './videoQueue'
 import { closeQueuedNote, loadQueuedNote } from './queuedNote'
 import { showQueueInTab } from './videoPaste'
+import { isPcApp } from './platform'
 
 // The desktop reminder pop-up: a small always-on-top window in a corner of the screen (both
 // chosen in Settings), shown while reminders are due, new emails came (mailAlerts.ts) or the
@@ -45,7 +45,7 @@ export interface PopupMessage {
 const EVENT = 'reminder-popup-action'
 
 export function sendFromPopup(message: PopupMessage) {
-  if (isTauri()) emit(EVENT, message)
+  if (isPcApp()) emit(EVENT, message)
   else {
     const channel = new BroadcastChannel(EVENT)
     channel.postMessage(message)
@@ -54,7 +54,7 @@ export function sendFromPopup(message: PopupMessage) {
 }
 
 function onPopupMessage(handle: (message: PopupMessage) => void): () => void {
-  if (isTauri()) {
+  if (isPcApp()) {
     const stop = listen<PopupMessage>(EVENT, (event) => handle(event.payload))
     return () => void stop.then((unlisten) => unlisten())
   }
@@ -67,7 +67,7 @@ function onPopupMessage(handle: (message: PopupMessage) => void): () => void {
 // address), or by ?view=reminder-popup (browser test)
 export const isPopupPage = () =>
   new URLSearchParams(location.search).get('view') === POPUP_LABEL ||
-  (isTauri() && getCurrentWindow().label === POPUP_LABEL)
+  (isPcApp() && getCurrentWindow().label === POPUP_LABEL)
 
 // The screen the pop-up shows on (Settings): the chosen one while it's plugged in, else the
 // main one. Keeps the chosen screen's name and spot up to date (also called once at start, so
@@ -190,14 +190,14 @@ export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[],
   // Checked on every change (not just "some due / none due"), so a pop-up closed with
   // Alt+F4 comes back within a minute while reminders are still due
   useEffect(() => {
-    if (!isTauri() || due === undefined || failed) return
+    if (!isPcApp() || due === undefined || failed) return
     wanted = due.length > 0 || mails.length > 0 || battery !== null || videos > 0
     if (wanted) openPopup(() => setFailed(true)).catch(() => setFailed(true))
     else closePopup()
   }, [due, mails, battery, videos, failed])
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!isPcApp()) return
     return onPopupMessage(({ id, action }) => {
       if (action === 'battery-open') {
         showMainWindow()

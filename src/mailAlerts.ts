@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { t } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { gmailApi, loadAccounts } from './gmail'
 import { read, write } from './localState'
 import { currentSealKey, openString, sealString } from './sealing'
 import { senderAddress } from './safeSenders'
+import { isPcApp } from './platform'
 
 // New emails for the pop-up (PC). The main window checks each Gmail account that's on every
 // minute (useMailCheck) and keeps the cards to show in localStorage, which the pop-up window
@@ -274,7 +274,7 @@ function decodeEntities(text: string) {
 // on: Mail not turned off (modules.ts)
 export function useMailCheck(on: boolean) {
   useEffect(() => {
-    if (!on || (!isTauri() && !import.meta.env.DEV)) return
+    if (!on || (!isPcApp() && !import.meta.env.DEV)) return
     sealOldMailAlerts()
     const run = () => void checkMail().catch((error) => console.error(error))
     run()

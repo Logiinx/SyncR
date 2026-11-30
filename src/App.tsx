@@ -31,7 +31,6 @@ import { startVideoChecks, useVideoEnabled, useVideoFeed, VIDEO_TAB } from './vi
 import VideoView from './VideoView'
 import { startLinkShortcut } from './videoPaste'
 import { useModuleOn } from './modules'
-import { isTauri } from '@tauri-apps/api/core'
 import { listenMouseBatteryOpen } from './mouseBattery'
 import { listenHardwareOpen } from './hardware'
 import { listenSpotifyOpen } from './spotify'
@@ -45,6 +44,7 @@ import WhatsNew from './WhatsNew'
 import SyncButton from './SyncButton'
 import WindowControls from './WindowControls'
 import { usePage } from './animations'
+import { isPcApp } from './platform'
 
 const isNarrowScreen = () => window.matchMedia('(max-width: 699px)').matches
 
@@ -232,7 +232,7 @@ function App() {
   useEffect(() => {
     const onShow = () => {
       openNote(VIDEO_TAB)
-      if (isTauri()) {
+      if (isPcApp()) {
         const main = getCurrentWindow()
         void main.unminimize().then(() => main.show()).then(() => main.setFocus())
       }

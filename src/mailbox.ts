@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { isTauri } from '@tauri-apps/api/core'
 import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText, loadAccounts } from './gmail'
 import { fetchAlert, QUERY, type MailAlert } from './mailAlerts'
+import { isPcApp } from './platform'
 
 // The Mail tab's list (MailView.tsx): the last 50 mails in Primary of each Gmail account that's
 // on, read or not, plus any older unread ones; newest first, live from Gmail. The tab then shows
@@ -128,7 +128,7 @@ const FIRST_LOAD_AFTER = 5000
 const EVENTS = ['mailbox-change', 'gmail-change', 'online']
 let started = false
 export function startMailbox() {
-  if (started || (!isTauri() && !import.meta.env.DEV)) return
+  if (started || (!isPcApp() && !import.meta.env.DEV)) return
   started = true
   const first = window.setTimeout(() => !mailbox.loading && !mailbox.rows && refreshMailbox(), FIRST_LOAD_AFTER)
   for (const event of EVENTS) window.addEventListener(event, refreshMailbox)

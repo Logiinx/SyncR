@@ -1,6 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
+  "platforms": ["windows"],
   "description": "enables the default permissions, for SyncR's own page only (\"main\"): not for the other pages in its window (a game's trailer, trailer_player.rs)",
   "webviews": [
     "main"

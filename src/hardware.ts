@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
 import { decimal, percentText, t } from './i18n'
 import { read, write } from './localState'
+import { isPcApp } from './platform'
 
 // Hardware module (PC, Settings → Hardware): temperatures, loads, power, clocks, memory and fan, read by Rust
 // (hardware.rs) and shown in a small widget on the desktop (hardware_widget.rs). Its settings are kept on
@@ -145,7 +146,7 @@ export function useHardware() {
 // the CPU load jump (it's measured over the time between two readings)
 let sent = '' // the config Rust has
 function send() {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   const { on, everyMs } = current
   const sensors = windowOpen ? [...SENSORS] : current.shown
   const config = { on, everyMs, sensors }
@@ -161,7 +162,7 @@ function send() {
 // Main window only (main.tsx), once at start. Every reading updates the widget (a changed tick or
 // speed reads again at once, so the widget follows); where the user drags it is saved here.
 export function startHardware() {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   void listen<HardwareReadings>('hardware', (event) => {
     last = event.payload
     if (last.gpuMemTemp !== null) memTemp = true
@@ -214,7 +215,7 @@ export interface MenuChoice {
 
 // "Hardware settings…" in the widget's menu: App opens Settings on the Hardware window
 export function listenHardwareOpen(open: () => void) {
-  if (!isTauri()) return () => {}
+  if (!isPcApp()) return () => {}
   const stop = listen('hardware-open', open)
   return () => void stop.then((unlisten) => unlisten())
 }
@@ -273,7 +274,7 @@ export function useHardwareReadings(on: boolean) {
   const [readings, setReadings] = useState<HardwareReadings | null>(null)
   useEffect(() => {
     setReadings(null)
-    if (!isTauri() || !on) return
+    if (!isPcApp() || !on) return
     windowOpen = true
     send()
     let gone = false
@@ -523,7 +524,7 @@ export const WIDGET_GROUPS = [
 // What the widget shows for these readings (hardware_widget.rs draws it): the ticked readings this
 // PC gives, under their hardware's name. Nothing to show: no widget.
 function sendWidget(r: HardwareReadings | null) {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   const { place, onTop, hideFullScreen, locked, look, theme, frame, size, background, clickThrough } = { ...current, ...preview }
   const groups = !r || !current.on
     ? []

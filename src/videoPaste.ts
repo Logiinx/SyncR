@@ -1,4 +1,4 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { alertMarkId, db } from './db'
 import { t } from './i18n'
@@ -8,6 +8,7 @@ import { addPlaylist } from './videoPlaylists'
 import { loadPlayerSettings, playVideo, type PlayableVideo } from './videoPlayer'
 import { resumePosition, savePosition } from './videoPositions'
 import { addToQueue, inQueue } from './videoQueue'
+import { isPcApp } from './platform'
 
 // A link pasted in the Video tab (Ctrl+V) or copied before the global shortcut: a video goes in
 // To watch and joins the end of the Queue (or plays at once: Video settings → Player), a playlist
@@ -119,7 +120,7 @@ export function pasteActionDone() {
 // Ctrl+Alt+Shift+V anywhere in Windows: Rust reads the copied text (the page can't while SyncR is
 // hidden) and sends it here. Started once the Video tab is on; it stays until SyncR closes.
 export function startLinkShortcut() {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   let stop: (() => void) | null = null
   let stopped = false
   void listen<string>('link-shortcut', (event) => void pasteLink(linkIn(event.payload), true)).then((unlisten) => {

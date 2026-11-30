@@ -9,7 +9,8 @@
     "test": "vitest run",
     "lint": "oxlint",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "android": "node scripts/android.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

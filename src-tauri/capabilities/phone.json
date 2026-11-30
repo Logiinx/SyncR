@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "phone",
+  "platforms": ["android"],
+  "description": "the Android app's page: only what the phone uses (the PC's permissions are in default.json)",
+  "webviews": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "opener:default"
+  ]
+}

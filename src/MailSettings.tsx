@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { isTauri } from '@tauri-apps/api/core'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import InfoTip from './InfoTip'
 import ContextMenu from './ContextMenu'
@@ -12,6 +11,7 @@ import { connectGmail, removeAccount, setAccountAlerts, setAccountColor, setAcco
 import { loadProjectId, saveProjectId, useInstantStatus } from './instantMail'
 import { loadSafeSenders, removeSafeSender, SAFE_SENDERS_KEY } from './safeSenders'
 import { isComplete, useConnection } from './igdb'
+import { isPcApp } from './platform'
 
 // Settings → Mail (PC; in the browser only while developing): Mail on or off (modules.ts), the
 // Gmail accounts, instant mail, safe senders. Sound, fading and dragging: Alerts → Emails.
@@ -55,7 +55,7 @@ function GmailPart() {
 
   async function add(pubsub = false) {
     setBusy(true)
-    setMessage(isTauri() ? { text: t('Finish the sign-in in your browser…'), ok: false } : null)
+    setMessage(isPcApp() ? { text: t('Finish the sign-in in your browser…'), ok: false } : null)
     try {
       setMessage(await connectGmail(pubsub)) // browser: leaves the app
     } catch (error) {
@@ -127,7 +127,7 @@ function GmailPart() {
       ))}
       <SettingRow
         label={t('New emails in Primary')}
-        status={status ? { ok: !!message?.ok, text: status, busy: busy && isTauri() } : null}
+        status={status ? { ok: !!message?.ok, text: status, busy: busy && isPcApp() } : null}
       >
         <button className="setting-button" disabled={busy || !isComplete(proxy)} onClick={() => add()}>
           {t('Add account…')}

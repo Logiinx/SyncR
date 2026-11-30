@@ -1,9 +1,10 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { t } from './i18n'
 import { db } from './db'
 import { igdbProxyFetch } from './igdb'
 import { getSecret, GOOGLE_SECRET, setSecret } from './secrets'
 import { base64Url, challengeFor, isOwnSignInState, newSignInState, returnKind } from './signIn'
+import { isPcApp } from './platform'
 
 // Google Calendar sign-in (OAuth 2 with PKCE). Google only gives a lasting sign-in (refresh
 // token) to a web app when the request includes the client secret, which can't be in the app
@@ -33,7 +34,7 @@ export const appAddress = () => new URL(import.meta.env.BASE_URL, location.origi
 // app's own address, except in the PC app: there the sign-in runs in the normal browser, and
 // SyncR listens for the return on this address (src-tauri/src/lib.rs, google_sign_in).
 const PC_ADDRESS = 'http://localhost:47615/'
-export const redirectUri = () => (isTauri() ? PC_ADDRESS : appAddress())
+export const redirectUri = () => (isPcApp() ? PC_ADDRESS : appAddress())
 
 function loadAuth(): Auth | null {
   try {
@@ -80,7 +81,7 @@ export async function connect(): Promise<Result | null> {
     prompt: 'consent', // without it, Google sends the refresh token only the very first time
   })
   const url = `https://accounts.google.com/o/oauth2/v2/auth?${params}`
-  if (!isTauri()) {
+  if (!isPcApp()) {
     location.href = url
     return null
   }

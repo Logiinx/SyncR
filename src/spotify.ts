@@ -1,10 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
 import { read, write } from './localState'
 import { subscribe as onLanguageChange, t } from './i18n'
 import { fullScreenOffOnce, nextSize } from './hardware'
+import { isPcApp } from './platform'
 
 // Spotify module (PC, Settings → Spotify): what Spotify plays, as a strip in the taskbar or a
 // floating widget. Its settings are kept on this device, never synced. The reading is in Rust
@@ -84,7 +85,7 @@ export function useSpotify() {
 }
 
 function send() {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   const { on, showAs, room, place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused } = { ...current, ...preview }
   const config = { on, showAs, room, animations: animationsOn(), place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused }
   invoke('spotify_config', { config }).catch(console.error)
@@ -92,7 +93,7 @@ function send() {
 
 // Main window only (main.tsx), once at start
 export function startSpotify() {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   // The taskbar strip's words, in the app's language: the volume as it shows while the wheel turns
   // (Rust puts the number in). Its tooltip is the song's own title and artist, made in Rust.
   const sendWords = () => void invoke('spotify_words', { volumeLine: t('Volume {percent}%') }).catch(console.error)
@@ -140,7 +141,7 @@ export interface SpotifyMenuChoice {
 
 // "Spotify settings…" in the strip's and the widget's menu: App opens Settings on the Spotify section
 export function listenSpotifyOpen(open: () => void) {
-  if (!isTauri()) return () => {}
+  if (!isPcApp()) return () => {}
   const stop = listen('spotify-open', open)
   return () => void stop.then((unlisten) => unlisten())
 }
@@ -159,7 +160,7 @@ export function useSpotifySong(on: boolean) {
   const [song, setSong] = useState<Song | null | undefined>(undefined)
   useEffect(() => {
     setSong(undefined)
-    if (!isTauri() || !on) return
+    if (!isPcApp() || !on) return
     let gone = false
     // Listening first, then asking: a change in between can't be missed (just turned on, the
     // first reading comes as an event)

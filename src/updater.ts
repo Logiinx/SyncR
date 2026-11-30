@@ -1,12 +1,12 @@
-import { isTauri } from '@tauri-apps/api/core'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { finalSync } from './autoSync'
+import { isPcApp } from './platform'
 
 // Asks GitHub Releases if a newer version exists (desktop app only).
 // Throws if the check fails (e.g. offline). Returns null if there's nothing new.
 export async function checkDesktopUpdate(): Promise<Update | null> {
-  if (!isTauri()) return null
+  if (!isPcApp()) return null
   return check()
 }
 

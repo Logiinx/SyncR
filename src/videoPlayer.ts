@@ -1,4 +1,4 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { Window } from '@tauri-apps/api/window'
 import { animationsOn } from './animations'
@@ -11,6 +11,7 @@ import { askNextPart, knownNextPart, PART_GAP } from './videoParts'
 import { nextInPlaylist } from './videoPlaylists'
 import { nearlyDone, resumePosition, savePosition, videoClock } from './videoPositions'
 import { leaveQueue, queueOpened, queueStarted } from './videoQueue'
+import { isPcApp } from './platform'
 
 // The video player window (desktop only; video_window.rs, open_video_player). In a browser, videos just
 // open in a new tab.
@@ -871,7 +872,7 @@ function closeAtEnd(video: PlayableVideo) {
 // videos after it in the list it's opened from (⏭ and, with the setting, its end play them).
 export function playVideo(video: PlayableVideo, playlistId?: string, start?: number, after: UpNext[] = []) {
   linkStart = start ? { videoId: video.id, t: Math.floor(start) } : null
-  if (!isTauri()) {
+  if (!isPcApp()) {
     openLink(video.url)
     return
   }

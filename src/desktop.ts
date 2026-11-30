@@ -1,8 +1,9 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart'
 import type { Monitor } from '@tauri-apps/api/window'
 import { read, write } from './localState'
 import type { SoundId } from './sounds'
+import { isPcApp } from './platform'
 
 // Running in the background on the PC: what ✕ does, start with Windows, reminder sound,
 // where the pop-up shows, how often to look for updates.
@@ -85,14 +86,14 @@ export function popupScreenChange(monitors: Monitor[], main: Monitor | null, bac
 // plugin), so it's read from there instead of being stored here. It starts SyncR with
 // --hidden, so SyncR knows Windows started it (see startedHidden); the window then shows
 // or stays in the tray depending on Background.startHidden.
-export const startsWithWindows = () => (isTauri() ? isEnabled() : Promise.resolve(false))
+export const startsWithWindows = () => (isPcApp() ? isEnabled() : Promise.resolve(false))
 export const setStartWithWindows = (on: boolean) => (on ? enable() : disable())
 
 // The tray icon shows only when a setting uses it: ✕ hides SyncR there, or Windows starts it hidden
 // there ("Start hidden in the tray" counts only with "Start with Windows" on: it's grayed otherwise).
 // At start and when one of them changes. lib.rs shows it at start only when Windows started SyncR.
 export function showTray(background = loadBackground()) {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   startsWithWindows()
     .catch(() => false)
     .then((autostart) => invoke('show_tray', { shown: background.closeToTray || (background.startHidden && autostart) }))
@@ -100,4 +101,4 @@ export function showTray(background = loadBackground()) {
 }
 
 // Was SyncR started by Windows at sign-in? (lib.rs, started_hidden)
-export const startedHidden = () => (isTauri() ? invoke<boolean>('started_hidden') : Promise.resolve(false))
+export const startedHidden = () => (isPcApp() ? invoke<boolean>('started_hidden') : Promise.resolve(false))

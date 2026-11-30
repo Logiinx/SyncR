@@ -1,7 +1,8 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { decimal, t } from './i18n'
 import { gmailApi } from './gmail'
 import type { MailAlert, MailFile } from './mailAlerts'
+import { isPcApp } from './platform'
 
 // Attached files of an email (the row under it, MailReader.tsx): downloaded from Gmail only
 // when opened or saved. Opening saves them to a temporary folder and opens them in their
@@ -40,14 +41,14 @@ async function fileData(alert: MailAlert, file: MailFile): Promise<string> {
 export async function openFile(alert: MailAlert, file: MailFile) {
   if (!canOpen(file)) return saveFile(alert, file)
   const data = await fileData(alert, file)
-  if (isTauri()) await invoke('open_attachment', { name: file.name, data })
+  if (isPcApp()) await invoke('open_attachment', { name: file.name, data })
   else browserDownload(file, data)
 }
 
 // Saved where the user picks ("Save as" window, lib.rs). The browser version: a normal download.
 export async function saveFile(alert: MailAlert, file: MailFile) {
   const data = await fileData(alert, file)
-  if (isTauri()) await invoke('save_attachment', { name: file.name, data })
+  if (isPcApp()) await invoke('save_attachment', { name: file.name, data })
   else browserDownload(file, data)
 }
 

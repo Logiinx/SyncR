@@ -1,15 +1,28 @@
 use tauri::Manager;
 
+// The PC parts (tray, widgets, Video, Mail files, Windows encryption): Windows only, not in the
+// Android app
+#[cfg(windows)]
 mod hardware;
+#[cfg(windows)]
 mod link_shortcut;
+#[cfg(windows)]
 mod mouse_battery;
+#[cfg(windows)]
 mod muted_sound;
+#[cfg(windows)]
 mod spotify;
+#[cfg(windows)]
 mod taskbar;
+#[cfg(windows)]
 mod trailer_player;
+#[cfg(windows)]
 mod video_extensions;
+#[cfg(windows)]
 mod video_window;
+#[cfg(windows)]
 mod widget_menu;
+#[cfg(windows)]
 mod widget_place;
 #[cfg(desktop)]
 mod window_place;
@@ -41,6 +54,7 @@ fn quit_after_last_sync(app: &tauri::AppHandle) {
 }
 
 // The tray menu's words, in the app's language: the page sends them at start and when it changes
+#[cfg(windows)]
 #[tauri::command]
 fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String) -> Result<(), String> {
   #[cfg(desktop)]
@@ -58,6 +72,7 @@ fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String) -> Result<(
 
 // The tray icon shows only while a setting uses it: the page says at start and when one changes
 // (desktop.ts, showTray)
+#[cfg(windows)]
 #[tauri::command]
 fn show_tray(app: tauri::AppHandle, shown: bool) -> Result<(), String> {
   #[cfg(desktop)]
@@ -72,6 +87,7 @@ fn show_tray(app: tauri::AppHandle, shown: bool) -> Result<(), String> {
 // True when Windows started SyncR at sign-in ("Start with Windows" adds --hidden):
 // then the window stays hidden in the tray if "Start hidden in the tray" is on
 // (WindowControls.tsx asks this and decides)
+#[cfg(windows)]
 #[tauri::command]
 fn started_hidden() -> bool {
   std::env::args().any(|arg| arg == "--hidden")
@@ -83,6 +99,7 @@ fn started_hidden() -> bool {
 // there for that one visit, shows a short "you can close this tab" page, brings SyncR to the
 // front and returns the part after "?" to the app. Gives up after 5 minutes (e.g. the browser
 // tab was closed without signing in).
+#[cfg(windows)]
 #[tauri::command]
 async fn google_sign_in(app: tauri::AppHandle, url: String) -> Result<String, String> {
   use tauri_plugin_opener::OpenerExt;
@@ -98,6 +115,7 @@ async fn google_sign_in(app: tauri::AppHandle, url: String) -> Result<String, St
   Ok(query)
 }
 
+#[cfg(windows)]
 fn wait_for_google(listener: std::net::TcpListener) -> Result<String, String> {
   use std::io::{ErrorKind, Read, Write};
   use std::time::{Duration, Instant};
@@ -188,21 +206,13 @@ mod dpapi {
   }
 }
 
-#[cfg(not(windows))]
-mod dpapi {
-  pub fn protect(_: &[u8]) -> Result<Vec<u8>, String> {
-    Err("Only on Windows".to_string())
-  }
-  pub fn unprotect(_: &[u8]) -> Result<Vec<u8>, String> {
-    Err("Only on Windows".to_string())
-  }
-}
-
+#[cfg(windows)]
 #[tauri::command]
 fn protect_secret(text: String) -> Result<Vec<u8>, String> {
   dpapi::protect(text.as_bytes())
 }
 
+#[cfg(windows)]
 #[tauri::command]
 fn unprotect_secret(data: Vec<u8>) -> Result<String, String> {
   String::from_utf8(dpapi::unprotect(&data)?).map_err(|e| e.to_string())
@@ -213,6 +223,7 @@ fn unprotect_secret(data: Vec<u8>) -> Result<String, String> {
 // The only kinds of files opened with a click: documents, pictures, audio and video, zip,
 // invites and contact cards. Anything else (programs, scripts, shortcuts, macro documents, and
 // types nobody thought of) can only be saved. Same list as OPENABLE in mailFiles.ts.
+#[cfg(windows)]
 const OPENABLE: &[&str] = &[
   "pdf", "txt", "md", "rtf", "csv", "docx", "xlsx", "pptx", "odt", "ods", "odp", "jpg", "jpeg", "png", "gif",
   "webp", "bmp", "tif", "tiff", "heic", "avif", "mp3", "m4a", "aac", "wav", "flac", "ogg", "mp4", "m4v", "mov",
@@ -220,6 +231,7 @@ const OPENABLE: &[&str] = &[
 ];
 
 // Gmail gives a file as base64url text (with or without the trailing "=")
+#[cfg(windows)]
 fn attachment_bytes(data: &str) -> Result<Vec<u8>, String> {
   use base64::engine::{general_purpose::GeneralPurposeConfig, DecodePaddingMode, GeneralPurpose};
   use base64::Engine;
@@ -231,6 +243,7 @@ fn attachment_bytes(data: &str) -> Result<Vec<u8>, String> {
 
 // A name Windows accepts: no folder parts, no forbidden or invisible characters (a right-to-left
 // mark could make "photo<RLO>gpj.exe" look like a .jpg), no trailing dots or spaces
+#[cfg(windows)]
 fn safe_file_name(name: &str) -> String {
   let cleaned: String = name
     .chars()
@@ -244,6 +257,7 @@ fn safe_file_name(name: &str) -> String {
   if cleaned.is_empty() { "file".to_string() } else { cleaned.to_string() }
 }
 
+#[cfg(windows)]
 fn can_open(name: &str) -> bool {
   name.rsplit_once('.').is_some_and(|(_, ext)| OPENABLE.contains(&ext.to_ascii_lowercase().as_str()))
 }
@@ -251,6 +265,7 @@ fn can_open(name: &str) -> bool {
 // Marks a file as downloaded from the internet (like browsers do), so Windows and the programs
 // that open it stay careful: SmartScreen, warnings before running what's inside a zip. A drive
 // that can't hold the mark (a USB stick) still gets the file.
+#[cfg(windows)]
 fn mark_from_internet(path: &std::path::Path) {
   let mut mark = path.as_os_str().to_owned();
   mark.push(":Zone.Identifier");
@@ -260,6 +275,7 @@ fn mark_from_internet(path: &std::path::Path) {
 // Opens a file in its normal program: written to a new folder in Windows' temporary files
 // ("SyncR attachments"; folders older than a day are removed then), then opened like a
 // double-click would
+#[cfg(windows)]
 #[tauri::command]
 async fn open_attachment(app: tauri::AppHandle, name: String, data: String) -> Result<(), String> {
   use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -294,6 +310,7 @@ async fn open_attachment(app: tauri::AppHandle, name: String, data: String) -> R
 
 // Saves a file where the user picks ("Save as" window over the window that asked, starting in
 // Downloads). False: the user cancelled.
+#[cfg(windows)]
 #[tauri::command]
 async fn save_attachment(
   app: tauri::AppHandle,
@@ -336,6 +353,11 @@ pub fn run() {
       Some(vec!["--hidden"]),
     ));
 
+  let builder = builder.plugin(tauri_plugin_process::init())
+    // Opens links from notes in the normal web browser
+    .plugin(tauri_plugin_opener::init());
+
+  #[cfg(windows)]
   let builder = builder
     // The own Twitch player's page and video
     .register_asynchronous_uri_scheme_protocol("syncr-video", |context, request, responder| {
@@ -345,9 +367,6 @@ pub fn run() {
       let range = request.headers().get("Range").and_then(|value| value.to_str().ok()).map(str::to_owned);
       tauri::async_runtime::spawn(async move { responder.respond(video_window::player_answer(app, from, uri, range).await) });
     })
-    .plugin(tauri_plugin_process::init())
-    // Opens links from notes in the normal web browser
-    .plugin(tauri_plugin_opener::init())
     // "Save as" window for an email's attached files (save_attachment)
     .plugin(tauri_plugin_dialog::init())
     .invoke_handler(tauri::generate_handler![
@@ -490,6 +509,7 @@ pub fn run() {
     // When the main window closes for good (Quit), end the app, so an open reminder
     // pop-up can't keep it running invisibly
     .on_window_event(|window, event| {
+      #[cfg(windows)]
       if window.label() == "main" {
         trailer_player::follow_window(window, event);
       }

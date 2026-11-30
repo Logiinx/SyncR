@@ -1,11 +1,11 @@
-import { isTauri } from '@tauri-apps/api/core'
+import { isPcApp } from './platform'
 
 // PC: the window is a browser (WebView2), which has its own right-click menu (Back, Refresh,
 // Save as, Print…) and shortcuts for them. Refresh restarts SyncR (PIN lock: locked again),
 // so they're blocked. The menu stays in text boxes and on selected text (Cut, Copy, Paste);
 // SyncR's own menus stop it themselves. The phone's browser is left alone.
 export function blockBrowserMenu(target: Window | Document = window) {
-  if (!isTauri()) return
+  if (!isPcApp()) return
   target.addEventListener('contextmenu', (e) => {
     if (!editable(e.target) && !hasSelection(e.target)) e.preventDefault()
   })

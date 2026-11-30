@@ -1,12 +1,13 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import './index.css'
 import { animationsOn, startClosingAnimations, TIMING } from './animations'
 import { applyAppearance, loadAppearance } from './appearance'
 import { useLanguage } from './i18n'
 import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
+import { isPcApp } from './platform'
 
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify
 // strip and widget): a page of its own in a see-through window over the whole monitor (widget_menu.rs). The
@@ -39,7 +40,7 @@ export interface MenuProps<Choice> {
 }
 
 const send = async (action: string, choice?: unknown) => {
-  if (isTauri()) await invoke('widget_menu', { action, choice }).catch(console.error)
+  if (isPcApp()) await invoke('widget_menu', { action, choice }).catch(console.error)
 }
 
 // The window may still be getting the monitor's size: the menu is placed once it has it (it keeps

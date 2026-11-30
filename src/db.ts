@@ -1,9 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { t } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { keyReady, sealingLayer } from './sealing'
 import type { JSONContent } from '@tiptap/react'
 import type { LinkPreview } from './linkPreviews'
+import { isPcApp } from './platform'
 
 export interface Note {
   id: string
@@ -447,7 +447,7 @@ export interface Snapshot {
 // On the PC, once moved (localDb.ts), the database is sealed (sealing.ts). It has another name,
 // so a move cut short never mixes sealed and plain rows.
 export const LOCAL_DB_FLAG = 'syncr.local-db'
-export const sealedDb = isTauri() && localStorage.getItem(LOCAL_DB_FLAG) === 'sealed'
+export const sealedDb = isPcApp() && localStorage.getItem(LOCAL_DB_FLAG) === 'sealed'
 
 // The local database, stored in the browser/app (IndexedDB).
 export const db = new Dexie(sealedDb ? 'syncr-local' : 'syncr') as Dexie & {

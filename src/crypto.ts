@@ -1,10 +1,10 @@
-import { isTauri } from '@tauri-apps/api/core'
 import { t } from './i18n'
 import { fromBase64, toBase64 } from './base64'
 import { db } from './db'
 import { download, upload } from './dropbox'
 import { getSecret, setSecret, SYNC_KEY_SECRET } from './secrets'
 import { refreshPassphraseBox } from './pinLock' // (pinLock.ts imports this file too: both only call each other later)
+import { isPcApp } from './platform'
 
 // End-to-end encryption for everything stored in Dropbox.
 // AES-256-GCM, key derived from the passphrase with PBKDF2-SHA256.
@@ -30,7 +30,7 @@ export const MIN_PASSPHRASE_LENGTH = 8
 
 export { fromBase64, toBase64 } // used by many files through here
 
-const isPc = isTauri
+const isPc = isPcApp
 
 async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, [

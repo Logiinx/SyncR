@@ -1,6 +1,7 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { fromBase64, toBase64 } from './crypto'
 import { currentSealKey, openBytes, sealBytes } from './sealing'
+import { isPcApp } from './platform'
 
 // Secrets kept per device in localStorage: the sign-ins (with their keys) of Dropbox, Google
 // Calendar and Gmail, and on the PC the sync key (crypto.ts) and the local database's key
@@ -58,7 +59,7 @@ export async function loadSecrets() {
   // then tell this window ("secret-change", the key in detail)
   window.addEventListener('storage', async (event) => {
     if (event.key === null || !KEYS.includes(event.key)) return
-    if (isTauri()) {
+    if (isPcApp()) {
       const value = await decrypt(event.key, event.newValue)
       // Decrypting takes a moment: a newer save may have come meanwhile, and its event (which
       // may finish first) has the say. Only the value still stored is taken, and not while
@@ -68,7 +69,7 @@ export async function loadSecrets() {
     }
     window.dispatchEvent(new CustomEvent('secret-change', { detail: event.key }))
   })
-  if (!isTauri()) return
+  if (!isPcApp()) return
   await Promise.all(
     KEYS.map(async (key) => {
       const stored = localStorage.getItem(key)
@@ -109,14 +110,14 @@ export async function saveSignInsAgain() {
 }
 
 export function getSecret(key: string): string | null {
-  if (!isTauri()) return localStorage.getItem(key)
+  if (!isPcApp()) return localStorage.getItem(key)
   return memory.get(key) ?? null
 }
 
 // null removes it. Readable at once; on the PC it's on disk once the returned promise is done.
 // The promise says whether it got there: false = only in memory, gone at the next start.
 export function setSecret(key: string, value: string | null): Promise<boolean> {
-  if (!isTauri()) {
+  if (!isPcApp()) {
     if (value === null) localStorage.removeItem(key)
     else localStorage.setItem(key, value)
     return Promise.resolve(true)

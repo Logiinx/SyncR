@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { percentText, t } from './i18n'
 import { richText } from './richText'
-import { isTauri } from '@tauri-apps/api/core'
 import { Check, CircleArrowDown, TriangleAlert } from 'lucide-react'
 import type { Update } from '@tauri-apps/plugin-updater'
 import { finalSync } from './autoSync'
@@ -11,6 +10,7 @@ import { checkWebUpdate, registerServiceWorker } from './pwa'
 import { checkDesktopUpdate, findUpdate, installUpdate } from './updater'
 import Spinner from './Spinner'
 import { updateRelease, WhatsNewDialog } from './WhatsNew'
+import { isPcApp } from './platform'
 
 // Asks the bar to check for a new version now (the update icon in the sidebar). Resolves once
 // the check is done (the icon spins until then).
@@ -63,7 +63,7 @@ function UpdateBanner() {
       })
     }
     look(true)
-    const timer = isTauri() ? window.setInterval(() => lookDue() && look(), TICK_MS) : undefined
+    const timer = isPcApp() ? window.setInterval(() => lookDue() && look(), TICK_MS) : undefined
     // Instant updates: a note from the release (instantMail.ts)
     let signalTimers: number[] = []
     const onSignal = (event: Event) => {
@@ -89,7 +89,7 @@ function UpdateBanner() {
       const done = (event as CustomEvent<() => void>).detail
       setNotice(t('Checking for updates…'))
       try {
-        if (isTauri()) {
+        if (isPcApp()) {
           lastLook = Date.now() // the quiet check counts from here too
           const found = await checkDesktopUpdate()
           if (found) {

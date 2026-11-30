@@ -5,7 +5,6 @@ import { useListItems, useSlideIn } from './animations'
 import { RefreshCw, Search, Settings, TriangleAlert, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
-import { isTauri } from '@tauri-apps/api/core'
 import { useGmailAccounts } from './gmail'
 import { useMissed } from './mailAlerts'
 import { MAIL_TAB } from './mailbox'
@@ -17,6 +16,7 @@ import { GAMES_TAB } from './games'
 import { checkForUpdates } from './UpdateBanner'
 import { searchNotes, type Snippet } from './noteSearch'
 import { dayTime } from './dates'
+import { isPcApp } from './platform'
 
 interface Props {
   peek: boolean // opened by hovering ☰ (App.tsx): over the note, closes when the mouse leaves
@@ -95,7 +95,7 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
         </button>
         {/* PC only (the phone has the Gmail app), once a Gmail account is added. The count:
             emails whose pop-up left them unread ("missed") */}
-        {(isTauri() || import.meta.env.DEV) && accounts.length > 0 && onMail && (
+        {(isPcApp() || import.meta.env.DEV) && accounts.length > 0 && onMail && (
           <button className={activeId === MAIL_TAB ? 'sidebar-games active' : 'sidebar-games'} onClick={onMail}>
             <SpecialIcon kind="mail" size={15} /> {t('Mail')}
             <CountBadge pill count={missed.length} title={t('Missed emails')} />

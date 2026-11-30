@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { Link as LinkIcon, ListStart, Puzzle, Repeat, RefreshCw, Settings, Trash2, Users } from 'lucide-react'
 import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'
@@ -17,6 +17,7 @@ import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSiz
 import { deleteMutedSound, mutedSoundSpace } from './mutedSound'
 import { fileSize } from './mailFiles'
 import { saveSectionColors, sectionColor, useSectionColors, type SectionName } from './videoSections'
+import { isPcApp } from './platform'
 
 // As video_extensions.rs sends them
 type ExtensionRow = {
@@ -94,7 +95,7 @@ export default function VideoSection() {
   }
 
   // The extensions need the desktop app (Rust): in a browser, no Extensions part
-  const extensions = isTauri()
+  const extensions = isPcApp()
   useEffect(() => {
     if (!extensions) return
     void run(async () => {})

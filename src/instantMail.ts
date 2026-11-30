@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { t } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { gmailApi, googleApi, loadAccounts } from './gmail'
 import { read, write } from './localState'
 import { checkMail } from './mailAlerts'
+import { isPcApp } from './platform'
 
 // Instant mail (PC): Gmail sends a signal to a Google Cloud Pub/Sub queue (topic TOPIC in the
 // user's own project) whenever an inbox changes ("watch", per account, renewed daily: it ends
@@ -208,5 +208,5 @@ export function startInstantMail() {
 // Runs while the main window is open (PC only: two collectors would take each other's
 // signals, so not in the browser, even while developing). on: Mail not turned off (modules.ts).
 export function useInstantMail(on: boolean) {
-  useEffect(() => (on && isTauri() ? startInstantMail() : undefined), [on])
+  useEffect(() => (on && isPcApp() ? startInstantMail() : undefined), [on])
 }

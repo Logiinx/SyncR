@@ -1,11 +1,11 @@
 import Dexie, { type Table } from 'dexie'
 import { t } from './i18n'
-import { isTauri } from '@tauri-apps/api/core'
 import { emit, listen } from '@tauri-apps/api/event'
 import { db, defineSchema, LOCAL_DB_FLAG, sealedDb } from './db'
 import { currentSealKey, previewKey, readyBlob, sealingLayer, setSealKey } from './sealing'
 import { getSecret, LOCAL_KEY_SECRET, openWaitingSecrets, pinLockOn, setSecret } from './secrets'
 import { encrypt, fromBase64, getKey, toBase64 } from './crypto'
+import { isPcApp } from './platform'
 
 // At the start on the PC, before the app shows (main.tsx): the key of the sealed local
 // database (sealing.ts), kept like the sign-ins (secrets.ts: protected by Windows), and the
@@ -27,7 +27,7 @@ const BACKUP_DAYS = 14
 export type LocalDbState = 'ready' | 'moved' | 'key-missing' | 'locked'
 
 export async function prepareLocalDb(isPopup: boolean): Promise<LocalDbState> {
-  if (!isTauri()) return 'ready'
+  if (!isPcApp()) return 'ready'
   if (sealedDb) {
     if (!isPopup) shareLocalKey()
     const stored = getSecret(LOCAL_KEY_SECRET)
