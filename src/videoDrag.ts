@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { animationsOn, play, TIMING } from './animations'
 import { currentZoom } from './appearance'
 import { channelKey, type FeedVideo } from './video'
-import { moveToFolder } from './videoFolders'
+import { ADDED, moveToFolder } from './videoFolders'
 import { changePlaylist } from './videoPlaylists'
 import { leaveQueue, placeInQueue } from './videoQueue'
 
@@ -74,8 +74,9 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
   const key = channelKey(video)
   dragToFolder(event, {
     from: video.folderId,
-    // Only your own folders, and this video's channel with its sub-folders
-    accepts: (el) => !episode && (!el.dataset.dropChannel || el.dataset.dropChannel === key),
+    // Only your own folders, and this video's channel with its sub-folders (not Added by you's
+    // header: it only takes folders and playlists)
+    accepts: (el) => !episode && el.dataset.dropFolder !== ADDED && (!el.dataset.dropChannel || el.dataset.dropChannel === key),
     move: (folderId) => moveToFolder(video.id, folderId),
     open,
     queue: toQueue && { id: video.id, leaves: toQueue.leaves },
@@ -423,21 +424,27 @@ type QueueSpot = { head: HTMLElement } | { rows: HTMLElement[]; place: number }
 // what's hidden), saved with it moved. into: a playlist can also go into a folder, dropped onto its
 // row (a header at the top: on its middle half, else the line). group: a level inside a block (the
 // Rewatch list's folders and playlists, step 3: data-top-group), each part its head and the rows
-// deeper than it (data-depth), so the loose videos after them stay where they are.
-export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, order: string[], { save, group, into }: {
+// deeper than it (data-depth), so the loose videos after them stay where they are. other: it can
+// also land among the parts of that level (a folder or playlist in or out of Added by you, user
+// 2026-11-30: the top level is undefined), move then takes it there. only: the one folder it can go
+// into (a folder: only Added by you).
+export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, order: string[], { save, group, into, other }: {
   save: (next: string[]) => Promise<void>
   group?: string
   into?: {
     from: string | null
+    only?: string
     move: (folderId: string) => Promise<void>
     open: (id: string) => void
   }
+  other?: { group: string | undefined; move: () => Promise<void> }
 }) {
   if (event.button !== 0 || event.pointerType !== 'mouse' || (event.target as HTMLElement).closest('.video-row-action')) return
   const row = event.currentTarget
   const page = row.closest<HTMLElement>('.page')
   if (!page) return
-  const isHead = (el: HTMLElement) => el.dataset.top !== undefined && el.dataset.topGroup === group
+  const levels = new Set([group, ...(other ? [other.group] : [])])
+  const isHead = (el: HTMLElement) => el.dataset.top !== undefined && levels.has(el.dataset.topGroup)
   const heads = [...page.querySelectorAll<HTMLElement>('[data-top]')].filter(isHead)
   const own = heads.indexOf(row)
   const lists = [...new Set(heads.map((el) => el.parentElement as HTMLElement))]
@@ -450,13 +457,17 @@ export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, orde
   let frame = 0
   let openTimer = 0
   let over: HTMLElement | null = null
-  let place = -1 // the head it goes before (heads.length: after them all; -1: nowhere new)
+  // Where it lands: the head it goes before (heads.length: after them all) and at which level; none:
+  // nowhere new
+  let place: { at: number; level: string | undefined; end: boolean } | null = null
   let copy: HTMLElement | null = null
   let line: HTMLElement | null = null
 
-  // A part's rows: its head, then the rows after it up to the next head (in a group: while deeper)
-  const inPart = (el: HTMLElement) => (group === undefined ? !isHead(el) : el.dataset.depth !== undefined)
+  // A part's rows: its head, then the rows after it up to the next head of the top level (in a
+  // group: while deeper)
+  const topHead = (el: HTMLElement) => el.dataset.top !== undefined && el.dataset.topGroup === undefined
   function partOf(head: HTMLElement) {
+    const inPart = (el: HTMLElement) => (head.dataset.topGroup === undefined ? !topHead(el) : el.dataset.depth !== undefined)
     const rows = [head]
     for (let el = head.nextElementSibling as HTMLElement | null; el && inPart(el); el = el.nextElementSibling as HTMLElement | null) rows.push(el)
     return rows
@@ -464,7 +475,9 @@ export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, orde
   const ghost = partOf(row)
 
   // The places between the parts in the list under the mouse, and the nearest (side by side: the
-  // Queue's column holds before and after the Queue). Screen pixels.
+  // Queue's column holds before and after the Queue). Each level ends after its last part; with two
+  // levels a group's end only where something else follows it (its loose videos), else it would sit
+  // on the next part's place. Screen pixels.
   function nearestPlace() {
     const distance = (el: HTMLElement) => {
       const { left, right } = el.getBoundingClientRect()
@@ -476,15 +489,21 @@ export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, orde
     const spots = inList.map((head) => {
       const prev = head.previousElementSibling as HTMLElement | null
       const top = head.getBoundingClientRect().top
-      return { place: heads.indexOf(head), y: prev ? (prev.getBoundingClientRect().bottom + top) / 2 : top - 3 * currentZoom() }
+      return { at: heads.indexOf(head), level: head.dataset.topGroup, end: false, y: prev ? (prev.getBoundingClientRect().bottom + top) / 2 : top - 3 * currentZoom() }
     })
-    const last = partOf(inList[inList.length - 1]).pop()!
-    spots.push({ place: heads.indexOf(inList[inList.length - 1]) + 1, y: last.getBoundingClientRect().bottom + 2 * currentZoom() })
+    for (const level of levels) {
+      const last = inList.filter((head) => head.dataset.topGroup === level).pop()
+      if (!last) continue
+      const end = partOf(last).pop()!
+      const next = end.nextElementSibling as HTMLElement | null
+      if (levels.size > 1 && level !== undefined && (!next || isHead(next))) continue
+      spots.push({ at: heads.indexOf(last) + 1, level, end: true, y:end.getBoundingClientRect().bottom + 2 * currentZoom() })
+    }
     const spot = spots.reduce((best, s) => (Math.abs(s.y - pointerY) < Math.abs(best.y - pointerY) ? s : best))
     return { ...spot, list }
   }
 
-  const accepts = (el: HTMLElement) => !!into && el.dataset.dropChannel === '' && !!el.dataset.dropFolder && el.dataset.dropFolder !== into.from && !ghost.includes(el)
+  const accepts = (el: HTMLElement) => !!into && el.dataset.dropChannel === '' && !!el.dataset.dropFolder && el.dataset.dropFolder !== into.from && (!into.only || el.dataset.dropFolder === into.only) && !ghost.includes(el)
 
   // A playlist over a folder's row: into it (a head at the top: only on its middle half)
   function folderUnder() {
@@ -516,10 +535,11 @@ export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, orde
     const folder = folderUnder()
     setOver(folder)
     const spot = folder ? null : nearestPlace()
-    // Its own place (before or just after itself) changes nothing: no line
-    place = spot && spot.place !== own && spot.place !== own + 1 ? spot.place : -1
-    line!.hidden = place < 0
-    if (spot && place >= 0) {
+    // Its own place (before or just after itself, at its own level) changes nothing: no line
+    const same = spot && spot.level === row.dataset.topGroup && (spot.at === own || spot.at === own + 1)
+    place = spot && !same ? spot : null
+    line!.hidden = !place
+    if (spot && place) {
       const { left, width } = spot.list.getBoundingClientRect()
       line!.style.left = `${left / zoom + 6}px`
       line!.style.width = `${width / zoom - 12}px`
@@ -577,16 +597,18 @@ export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, orde
     const dropped = e?.type === 'pointerup'
     const target = dropped ? over : null
     setOver(null)
-    if (dropped && !target && place >= 0) {
-      // In the whole order: before the head it lands before, or just after the last one
-      const before = heads[place]?.dataset.top
-      const after = heads[place - 1]?.dataset.top
+    if (dropped && !target && place) {
+      // In the whole order: before the head it lands before, or just after its level's last one
+      const before = place.end ? undefined : heads[place.at].dataset.top
+      const after = heads[place.at - 1]?.dataset.top
       const next = order.filter((k) => k !== key)
       const at = before !== undefined ? next.indexOf(before) : next.indexOf(after!) + 1
       next.splice(at < 0 ? next.length : at, 0, key)
+      const moves = place.level !== row.dataset.topGroup
       // Drawn in the new order at once; the list skips its animations (moved, not added)
       flushSync(() => {
         void save(next)
+        if (moves) void other!.move()
         changed({ dropped: true })
       })
     }

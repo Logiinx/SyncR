@@ -6,7 +6,7 @@ import { alertMarkId, changed, db, type AddedVideo, type VideoFollow, type Video
 import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
-import { inMusic, inRewatch, liveFolders, musicFolder, rewatchFolder } from './videoFolders'
+import { inMusic, inRewatch, liveFolders, withBuiltIn } from './videoFolders'
 import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './videoPlaylists'
 import { forgetPositions, resumePosition, savePosition } from './videoPositions'
 import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
@@ -795,7 +795,7 @@ export function useVideoFeed() {
     const follows = allFollows.filter((follow) => !follow.deleted).sort((a, b) => a.name.localeCompare(b.name))
     const followOf = new Map(follows.map((follow) => [channelKey(follow), follow]))
     const markOf = new Map(marks.map((mark) => [mark.id, mark]))
-    const folders = liveFolders([rewatchFolder(), musicFolder(), ...allFolders])
+    const folders = liveFolders(withBuiltIn(allFolders))
     const folderIds = new Set(folders.map((folder) => folder.id))
     const rewatchIds = inRewatch(folders)
     const musicIds = inMusic(folders)

@@ -30,6 +30,13 @@ export const rewatchFolder = (): VideoFolder => ({ id: REWATCH, name: '', parent
 export const MUSIC = 'music' // i18n-ok
 export const musicFolder = (): VideoFolder => ({ id: MUSIC, name: '', parentId: null, channel: null, deleted: false, updatedAt: 0 })
 
+// Added by you: To watch's section for videos added by their link, which can also hold your folders
+// and playlists (user, 2026-11-30). Never saved either; what's in it has this id as its parent or
+// folder (an older app version hides such a folder, its videos then show loose).
+export const ADDED = 'added' // i18n-ok
+export const addedFolder = (): VideoFolder => ({ id: ADDED, name: '', parentId: null, channel: null, deleted: false, updatedAt: 0 })
+export const builtIn = (id: string) => id === REWATCH || id === MUSIC || id === ADDED
+
 // An on/off setting of this PC (Settings → Video) that the Video tab follows live
 export function localSwitch(key: string, start = false) {
   let on = read(key, start)
@@ -83,10 +90,11 @@ export async function setAutoRewatch(on: boolean) {
 
 // The folders a playlist can be in (a deleted one's: at the top)
 export async function shownFolderIds() {
-  return new Set(liveFolders([rewatchFolder(), musicFolder(), ...(await db.videoFolders.toArray())]).map((folder) => folder.id))
+  return new Set(liveFolders(withBuiltIn(await db.videoFolders.toArray())).map((folder) => folder.id))
 }
+export const withBuiltIn = (folders: VideoFolder[]) => [rewatchFolder(), musicFolder(), addedFolder(), ...folders]
 
-// Your own folder in or out of Rewatch (null = the top)
+// Your own folder in or out of Rewatch or Added by you (null = the top)
 export async function moveFolder(id: string, parentId: string | null) {
   await db.videoFolders.update(id, { parentId, updatedAt: Date.now() })
   changed()
