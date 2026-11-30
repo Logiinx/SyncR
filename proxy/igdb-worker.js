@@ -753,8 +753,9 @@ function seconds(text) {
 }
 
 // One video as the app gets it. live = still being streamed (or, on YouTube, announced): the app
-// waits until a YouTube one is finished, and shows a Twitch one with a Live tag. Twitch lists a stream in progress as a video too; only its stream's
-// id tells them apart. keep: the days Twitch keeps a past stream (from its start), from its channel's level:
+// shows it with a Live tag. upcoming (YouTube) = announced, or a premiere not started yet: the app
+// waits until it starts. An older app, which doesn't know "upcoming", waits until "live" ends.
+// Twitch lists a stream in progress as a video too; only its stream's id tells them apart. keep: the days Twitch keeps a past stream (from its start), from its channel's level:
 // 60 for partners, 14 for affiliates, 7 for others. A Prime or Turbo streamer's are kept 60 days too,
 // but Twitch doesn't say who is one, so it can say less (warns early, never late).
 const keepDays = (user) => (user?.broadcaster_type === 'partner' ? 60 : user?.broadcaster_type === 'affiliate' ? 14 : 7)
@@ -770,16 +771,25 @@ const twitchVideo = (video, liveStream, keep) => ({
   ...(video.type === 'archive' && { keep }),
 })
 
-const youtubeVideo = (video, kind) => ({
-  id: video.id,
-  kind,
-  title: video.snippet.title,
-  url: `https://www.youtube.com/watch?v=${video.id}`,
-  thumbnail: video.snippet.thumbnails?.medium?.url ?? null,
-  published: video.snippet.publishedAt,
-  duration: seconds(video.contentDetails.duration),
-  live: video.snippet.liveBroadcastContent !== 'none',
-})
+// A stream in progress has no length yet (P0D): the time since it started, which grows at each
+// check. A premiere playing now has its real one.
+const YOUTUBE_PARTS = 'snippet,contentDetails,liveStreamingDetails' // same quota cost as fewer parts
+function youtubeVideo(video, kind) {
+  const state = video.snippet.liveBroadcastContent
+  const started = Date.parse(video.liveStreamingDetails?.actualStartTime ?? '')
+  const length = seconds(video.contentDetails.duration)
+  return {
+    id: video.id,
+    kind,
+    title: video.snippet.title,
+    url: `https://www.youtube.com/watch?v=${video.id}`,
+    thumbnail: video.snippet.thumbnails?.medium?.url ?? null,
+    published: video.snippet.publishedAt,
+    duration: state === 'live' && !length && started ? Math.max(0, Math.floor((Date.now() - started) / 1000)) : length,
+    live: state !== 'none',
+    upcoming: state === 'upcoming',
+  }
+}
 
 async function twitchVideos(env, id, reach) {
   const [streams, users] = await Promise.all([askTwitch(env, `streams?user_id=${id}&first=1`), askTwitch(env, `users?id=${id}`)])
@@ -834,12 +844,12 @@ async function youtubeVideos(env, id, reach, known) {
   const shorts = new Set((await playlistIds(env, `UUSH${id.slice(2)}`, reach)).ids)
   const videos = []
   for (let start = 0; start < ids.length; start += 50) {
-    const answer = await askYouTube(env, 'videos', { part: 'snippet,contentDetails', id: ids.slice(start, start + 50).join(','), maxResults: '50' })
+    const answer = await askYouTube(env, 'videos', { part: YOUTUBE_PARTS, id: ids.slice(start, start + 50).join(','), maxResults: '50' })
     // Deleted and private videos just aren't in this answer
     videos.push(...(answer.items ?? []).map((video) => youtubeVideo(video, shorts.has(video.id) ? 'short' : 'video')))
   }
-  // A live video will finish without changing the list, so no mark until then
-  return videos.some((video) => video.live) ? { videos } : { videos, mark }
+  // A live or announced video will finish or start without changing the list, so no mark until then
+  return videos.some((video) => video.live || video.upcoming) ? { videos } : { videos, mark }
 }
 
 async function listVideos(env, { platform, id, since, back, known }) {
@@ -932,7 +942,7 @@ async function oneTwitchVideo(env, id) {
 
 async function oneYouTubeVideo(env, id) {
   // Deleted and private videos just aren't in this answer
-  const video = (await askYouTube(env, 'videos', { part: 'snippet,contentDetails', id })).items?.[0]
+  const video = (await askYouTube(env, 'videos', { part: YOUTUBE_PARTS, id })).items?.[0]
   if (!video) throw videoError('video-not-found', 404)
   const channel = (await askYouTube(env, 'channels', { part: 'snippet', id: video.snippet.channelId })).items?.[0]
   return {
@@ -948,9 +958,9 @@ async function oneVideo(env, link) {
   const found = videoLink(link)
   if (!found) throw videoError(channelLink(link) && !/\/clip\//i.test(String(link)) ? 'channel-link' : 'not-a-video')
   const answer = await (found.platform === 'twitch' ? oneTwitchVideo(env, found.id) : oneYouTubeVideo(env, found.id))
-  // A Twitch stream still live can be watched from its start (the app follows its growing length);
-  // a YouTube live video waits until it's finished
-  if (answer.video.live && answer.platform === 'youtube') throw videoError('video-live')
+  // A stream still live can be watched (the app follows its growing length); an announced YouTube
+  // one waits until it starts
+  if (answer.video.upcoming) throw videoError('video-upcoming')
   return answer
 }
 
@@ -976,11 +986,11 @@ async function onePlaylist(env, { link, pageToken }) {
   const page = await askYouTube(env, 'playlistItems', { part: 'contentDetails', playlistId: id, maxResults: '50', ...(pageToken ? { pageToken } : {}) })
   const ids = (page.items ?? []).map((item) => item.contentDetails.videoId)
   // Deleted and private videos just aren't in this answer
-  const found = ids.length ? (await askYouTube(env, 'videos', { part: 'snippet,contentDetails', id: ids.join(','), maxResults: '50' })).items ?? [] : []
+  const found = ids.length ? (await askYouTube(env, 'videos', { part: YOUTUBE_PARTS, id: ids.join(','), maxResults: '50' })).items ?? [] : []
   const byId = new Map(found.map((video) => [video.id, { ...youtubeVideo(video, 'video'), channel: video.snippet.channelTitle, channelId: video.snippet.channelId }]))
   return {
     ...(list ? { id, name: list.snippet.title } : {}),
-    videos: ids.flatMap((videoId) => byId.get(videoId) ?? []).filter((video) => !video.live),
+    videos: ids.flatMap((videoId) => byId.get(videoId) ?? []).filter((video) => !video.upcoming),
     nextPageToken: page.nextPageToken ?? null,
   }
 }

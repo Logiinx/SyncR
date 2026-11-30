@@ -270,6 +270,7 @@ export interface ListedVideo {
   published: string
   duration: number
   live: boolean
+  upcoming?: boolean // YouTube: announced, not started yet (missing from an older Worker: see hidden)
   keep?: number // Twitch past streams: the days Twitch keeps it (VideoRow)
 }
 
@@ -297,16 +298,20 @@ export function useChecking() {
   )
 }
 
-// Saves what can be shown: no older than the follow's start; on YouTube only finished videos, on
-// Twitch only streams (no highlights or clips), also those still live (user: catch up on a weeks-long
-// stream; each check gives its new length, the one after its end takes the live mark off). All of
-// them, also those the word lists leave out: changing the lists then shows them at once, without
+// An announced YouTube stream or premiere waits until it starts (user, 2026-11-30). An older Worker
+// doesn't say "upcoming" and calls those live too: then every live one waits, as before.
+const notStarted = (video: Pick<ListedVideo, 'live' | 'upcoming'>) => video.upcoming ?? video.live
+
+// Saves what can be shown: no older than the follow's start; on YouTube no announced videos, on
+// Twitch only streams (no highlights or clips). Also those still live (user: catch up on a
+// weeks-long Twitch stream, join a YouTube one): each check gives its new length, the one after
+// its end takes the live mark off. All of them, also those the word lists leave out: changing the lists then shows them at once, without
 // asking the site again. Gives back the videos seen for the first time (none on its first check),
 // and those whose live just ended (their games are read one last time).
 async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck: boolean) {
   const rows: VideoRow[] = listed
     // i18n-ok
-    .filter((video) => (follow.platform === 'youtube' ? !video.live : video.kind === 'archive'))
+    .filter((video) => (follow.platform === 'youtube' ? !notStarted(video) : video.kind === 'archive'))
     .filter((video) => Date.parse(video.published) >= follow.startAt)
     .map((video) => ({
       id: `${follow.platform}-${video.id}`,
@@ -420,7 +425,7 @@ function alertNewVideos(follow: VideoFollow, found: string[], every: number) {
   if (isTauri() || import.meta.env.DEV) addVideoAlerts(found)
 }
 
-// Added videos still live (Twitch): their new length, title and picture, and the end of the live.
+// Added videos still live: their new length, title and picture, and the end of the live.
 // No follow's check sees them. updatedAt stays: every device finds this out by itself.
 // After the end too, while the picture is still Twitch's "processing" one (it shows a "?" while
 // live, and often still right after the end): until the real one comes, 3 days after the end at most.
@@ -670,7 +675,8 @@ export function checkVideosNow() {
 const ADD_VIDEO_ERRORS: Record<string, () => string> = {
   'not-a-video': () => t('This isn’t a video’s link. Paste the address of a YouTube or Twitch video.'),
   'channel-link': () => t('This is a channel’s link. To get its videos, use Add a follow.'),
-  'video-live': () => t('This video is still live. You can add it once it’s finished.'),
+  'video-live': () => t('This video is still live. You can add it once it’s finished.'), // an older Worker
+  'video-upcoming': () => t('This video hasn’t started yet. You can add it once it’s live.'),
   'video-not-found': () => t('No video found at this link. It may be private or deleted.'),
 }
 

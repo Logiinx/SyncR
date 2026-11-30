@@ -56,6 +56,7 @@ async function saveEpisodes(id: string, listed: Awaited<ReturnType<typeof readPl
       thumbnail: video.thumbnail,
       published: Date.parse(video.published),
       duration: video.duration,
+      ...(video.live && { live: true }),
       fresh: before ? before.fresh : !first,
       later: before ? before.later : !first,
       foundAt: before ? before.foundAt : first ? undefined : Date.now(),
@@ -70,7 +71,7 @@ function playlistChecked(id: string) {
 }
 
 // Once a day those that keep checking. Any playlist whose videos aren't here yet (it arrived by
-// sync) gets them once. One removed from YouTube keeps the videos it had. Gives back what to say
+// sync) gets them once. One with a video still live: at every check, for its length and its end. One removed from YouTube keeps the videos it had. Gives back what to say
 // when offline.
 export async function checkPlaylists(force: boolean) {
   const [all, lists] = await Promise.all([db.videoPlaylists.toArray(), db.playlistVideos.toArray()])
@@ -80,10 +81,12 @@ export async function checkPlaylists(force: boolean) {
   const leftOver = lists.filter((list) => !liveIds.has(list.id)).map((list) => list.id)
   if (leftOver.length) await db.playlistVideos.bulkDelete(leftOver)
   const have = new Set(lists.map((list) => list.id))
+  const withLive = new Set(lists.filter((list) => list.videos.some((video) => video.live)).map((list) => list.id))
   const checked = read<Record<string, number>>(PLAYLISTS_CHECKED_KEY, {})
   for (const playlist of live) {
     const first = !have.has(playlist.id)
-    if (!first && (!playlist.keepChecking || (!force && Date.now() - (checked[playlist.id] ?? 0) < DAY))) continue
+    const due = first || withLive.has(playlist.id) || (playlist.keepChecking && (force || Date.now() - (checked[playlist.id] ?? 0) >= DAY))
+    if (!due) continue
     const failure = playlistFailures.get(playlist.id)
     if (failure && !force && Date.now() < failure.retryAt) continue
     try {

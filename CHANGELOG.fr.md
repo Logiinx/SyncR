@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** les directs YouTube, rejoints là où ils en sont, avec l’étiquette En direct
 - **Supprimé :** le bouton ↗ des vidéos : Ouvrir dans le navigateur est dans leur clic droit
 
 ## [1.7.0] - 2026-11-28

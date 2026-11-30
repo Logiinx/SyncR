@@ -317,7 +317,7 @@ export interface VideoRow {
   published: number
   duration: number // seconds
   gone: boolean // the site no longer has it
-  live?: boolean // Twitch: still being streamed, its length grows (missing once it's over)
+  live?: boolean // still being streamed, its length grows (missing once it's over)
   keep?: number // Twitch past streams: the days Twitch keeps it from its start (its channel's level); unknown for older ones
   games?: VideoGame[] // Twitch: every game played in it (video.ts); not asked yet = undefined
   fresh?: boolean // found by a check and not shown yet: tagged "New" when the Video tab shows it

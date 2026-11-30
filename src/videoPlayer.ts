@@ -25,7 +25,7 @@ export interface PlayableVideo {
   channelIcon?: string | null
   watched: boolean
   duration: number // 0 when unknown
-  live?: boolean // a Twitch stream still live: its length grows
+  live?: boolean // a stream still live: its length grows
   music?: boolean // a music channel's: never marked as watched by itself (Music is cleared by hand)
 }
 
@@ -480,8 +480,10 @@ let linkStart: { videoId: string; t: number } | null = null
 // the link's time or the start
 let playedTo: { videoId: string; t: number } | null = null
 
-// A video marked as Watched starts from the beginning. Seconds, or 0.
+// A video marked as Watched starts from the beginning. A YouTube stream still live joins where it
+// is now (user, 2026-11-30): no time given. Seconds, or 0.
 function startAt(video: PlayableVideo) {
+  if (video.live && video.platform === 'youtube') return 0
   if (playedTo?.videoId === video.id) return playedTo.t
   if (linkStart?.videoId === video.id) return linkStart.t
   return video.watched ? 0 : Math.floor(resumePosition(video.id)?.t ?? 0)
@@ -624,6 +626,9 @@ function listenToBar() {
   void listen<{ t: number; length: number; video?: string }>('video-position', ({ payload: { t: seconds, length, video } }) => {
     if (!current || Date.now() < reportsFrom || seconds < 0 || seconds > length) return
     if (video && video !== current.id) return
+    // A YouTube stream watched live: always joined where it is now, so nothing to go on from (its
+    // page's times may not match the stream's length either)
+    if (liveNow && current.platform === 'youtube') return
     if (current.duration > 0 && length < current.duration * 0.9) return
     savePosition(current.id, { t: seconds, length, ...(liveNow && { live: true }) })
     lastLength = length

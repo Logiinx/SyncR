@@ -112,6 +112,7 @@ export const video = {
   'This isn’t a video’s link. Paste the address of a YouTube or Twitch video.': 'Ce n’est pas le lien d’une vidéo. Collez l’adresse d’une vidéo YouTube ou Twitch.',
   'This is a channel’s link. To get its videos, use Add a follow.': 'C’est le lien d’une chaîne. Pour avoir ses vidéos, utilisez Suivre une chaîne.',
   'This video is still live. You can add it once it’s finished.': 'Cette vidéo est encore en direct. Vous pourrez l’ajouter une fois terminée.',
+  'This video hasn’t started yet. You can add it once it’s live.': 'Cette vidéo n’a pas encore commencé. Vous pourrez l’ajouter une fois en direct.',
   'No video found at this link. It may be private or deleted.': 'Aucune vidéo trouvée à ce lien. Elle est peut-être privée ou supprimée.',
   'Could not add this video: {error}': 'Impossible d’ajouter cette vidéo : {error}',
   'This video is already in Watched': 'Cette vidéo est déjà dans les vidéos vues',

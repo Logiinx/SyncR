@@ -18,7 +18,7 @@ vi.mock('../src/videoAlerts', () => ({ addVideoAlerts: (ids: string[]) => void a
 
 // What the Worker lists for the channel now; how many times a playlist was read (it always fails)
 let playlistReads = 0
-let listed: { id: string; title: string; live?: boolean; duration?: number }[] = []
+let listed: { id: string; title: string; live?: boolean; upcoming?: boolean; duration?: number }[] = []
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 vi.mock('../src/igdb', () => ({
   isComplete: () => true,
@@ -140,6 +140,24 @@ test('a live stream too short at first gets its pop-up card once long enough; an
   listed = [{ id: '2', title: 'Subathon', live: true, duration: 5400 }, ...listed.slice(1)]
   await checkVideos()
   expect(alerted).toEqual([['twitch-2']])
+})
+
+test('a YouTube stream waits while announced, then shows with its live mark; an older Worker’s live ones wait', async () => {
+  await db.videoFollows.update(FOLLOW, { platform: 'youtube', channelId: 'UC1', onlyGames: [] })
+  listed = [{ id: 'y1', title: 'Old video' }]
+  store.clear()
+  await checkVideos() // the YouTube follow's first check
+  listed = [{ id: 'y2', title: 'Soon', live: true, upcoming: true }, { id: 'y3', title: 'Older Worker', live: true }, ...listed]
+  await checkVideos()
+  expect(await db.videos.get('youtube-y2')).toBeUndefined()
+  expect(await db.videos.get('youtube-y3')).toBeUndefined()
+  listed = [{ id: 'y2', title: 'Live now', live: true, upcoming: false }, ...listed.slice(1)]
+  await checkVideos()
+  expect((await db.videos.get('youtube-y2'))?.live).toBe(true)
+  expect(alerted).toEqual([['youtube-y2']])
+  listed = [{ id: 'y2', title: 'Live now', upcoming: false }, ...listed.slice(1)]
+  await checkVideos()
+  expect((await db.videos.get('youtube-y2'))?.live).toBeUndefined()
 })
 
 test('a failing playlist waits longer before each new try, unless Check for new videos is clicked', async () => {
