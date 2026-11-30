@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Removed:** the ↗ button on videos: Open in browser is in their right-click menu
+
 ## [1.7.0] - 2026-11-28
 
 **Video** (PC only)

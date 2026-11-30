@@ -303,10 +303,6 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
     playVideo(video, playlistId, undefined, after)
     void markOpened(video.id)
   }
-  function openInBrowser() {
-    openLink(video.url)
-    void markOpened(video.id)
-  }
   return (
     <li
       ref={rowRef}
@@ -348,11 +344,6 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
           </span>
         </span>
       </button>
-      {!video.gone && (
-        <button className="video-row-action" title={t('Open in browser')} onClick={openInBrowser}>
-          <ExternalLink size={16} />
-        </button>
-      )}
       {video.watched ? (
         <>
           <button className="video-row-action" title={t('Back to To watch')} onClick={() => void setWatched(video.id, false)}>
@@ -1033,7 +1024,7 @@ function VideoView() {
     const why = video.watched ? t('Already watched') : video.gone ? t('No longer available') : undefined
     return { label: t('Add to queue'), icon: ListPlus, disabled: !!why, hint: why, onClick: () => addToQueue(video.id) }
   }
-  // A video's "Open in browser", like its row's end button (none once it's gone from the site)
+  // A video's "Open in browser", only here since its row's ↗ went (user, 2026-11-30); none once it's gone from the site
   function openVideoItem(video: FeedVideo): MenuItem[] {
     if (video.gone) return []
     return [{ label: t('Open in browser'), icon: ExternalLink, onClick: () => { openLink(video.url); void markOpened(video.id) } }]

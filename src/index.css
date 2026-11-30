@@ -10123,7 +10123,7 @@ button.history-row.selected {
   width: 100%;
 }
 
-/* ↗ and ✓ over the picture's top right (the LIVE tag has its top left), on hover like the list's */
+/* ✓ (or ↩ and ✕) over the picture's top right (the LIVE tag has its top left), on hover like the list's */
 .video-list.grid > .video-row:not(.video-group) > .video-row-action {
   position: absolute;
   top: 10px;
@@ -10135,10 +10135,6 @@ button.history-row.selected {
 /* Same order as in the list, the last one in the corner (all are buttons, so of-type counts them) */
 .video-list.grid > .video-row:not(.video-group) > .video-row-action:nth-last-of-type(2) {
   right: 40px;
-}
-
-.video-list.grid > .video-row:not(.video-group) > .video-row-action:nth-last-of-type(3) {
-  right: 70px;
 }
 
 .video-list.grid > .video-row:not(.video-group) > .video-row-action:hover {
