@@ -314,7 +314,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
       data-queue-group={queued}
       data-queue-id={queued && video.id}
       // No dragging while several are picked (user): which ones would move isn't clear
-      onPointerDown={pick?.many ? undefined : queued ? dragInQueue : playlistId && !toQueue ? undefined : (e) => dragVideo(e, video, { open: onOpenRow, toQueue, episode: !!playlistId })}
+      onPointerDown={pick?.many ? undefined : queued ? (e) => dragInQueue(e, video, { open: onOpenRow, episode: !!playlistId }) : playlistId && !toQueue ? undefined : (e) => dragVideo(e, video, { open: onOpenRow, toQueue, episode: !!playlistId })}
       onDragStart={(e) => e.preventDefault()} // the thumbnail's own dragging
       // The usual one-video menu; the picks drop, so it's clear it's for this one (user)
       onContextMenu={(e) => {

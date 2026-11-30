@@ -7,7 +7,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Vidéo** (PC uniquement)
 - **Nouveau :** les directs YouTube, rejoints là où ils en sont, avec l’étiquette En direct
 - **Nouveau :** déposez dossiers et playlists sur « Ajoutées par vous » pour les y ranger
+- **Changé :** une vidéo sortie de la file d’attente arrive en tête d’« Ajoutées par vous »
 - **Supprimé :** le bouton ↗ des vidéos : Ouvrir dans le navigateur est dans leur clic droit
+- **Corrigé :** une vidéo glissée de la file d’attente sur un dossier y entre bien
 
 ## [1.7.0] - 2026-11-28
 

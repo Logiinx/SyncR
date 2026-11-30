@@ -2,7 +2,7 @@ import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 're
 import { flushSync } from 'react-dom'
 import { animationsOn, play, TIMING } from './animations'
 import { currentZoom } from './appearance'
-import { channelKey, type FeedVideo } from './video'
+import { addedFirst, channelKey, type FeedVideo } from './video'
 import { ADDED, moveToFolder } from './videoFolders'
 import { changePlaylist } from './videoPlaylists'
 import { leaveQueue, placeInQueue } from './videoQueue'
@@ -71,17 +71,19 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
   toQueue?: { leaves: boolean }
   episode?: boolean
 }) {
-  const key = channelKey(video)
   dragToFolder(event, {
     from: video.folderId,
-    // Only your own folders, and this video's channel with its sub-folders (not Added by you's
-    // header: it only takes folders and playlists)
-    accepts: (el) => !episode && el.dataset.dropFolder !== ADDED && (!el.dataset.dropChannel || el.dataset.dropChannel === key),
+    accepts: folderRowFor(video, episode),
     move: (folderId) => moveToFolder(video.id, folderId),
     open,
     queue: toQueue && { id: video.id, leaves: toQueue.leaves },
   })
 }
+
+// The folder rows a video can be dropped on: your own folders, and this video's channel with its
+// sub-folders (not Added by you's header: it only takes folders and playlists). A playlist's video: none.
+const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) =>
+  !episode && el.dataset.dropFolder !== ADDED && (!el.dataset.dropChannel || el.dataset.dropChannel === channelKey(video))
 
 // A playlist's row: only into your own folders. Out of one is by right-click (the main list isn't a
 // drop place, like for videos without By channel).
@@ -109,7 +111,12 @@ function edgeScroll(box: HTMLElement, pointerY: number, top = box.getBoundingCli
 // (data-queue-group): the ones it passes slide one place to make room, like the Board's cards.
 // With the mouse under the Queue's last row it leaves the Queue: dimmed, the others close up.
 // Side by side, the Queue's own column scrolls, and the mouse over the right column also takes it out.
-export function dragInQueue(event: ReactPointerEvent<HTMLElement>) {
+// Out over a folder row it can go to (as dragVideo's), it goes into that folder too (user, 2026-11-30);
+// back loose in Added by you, it shows first there (addedFirst).
+export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { open, episode }: {
+  open: (id: string) => void
+  episode?: boolean
+}) {
   if (event.button !== 0 || event.pointerType !== 'mouse' || (event.target as HTMLElement).closest('.video-row-action')) return
   const row = event.currentTarget
   const list = row.closest<HTMLElement>('.video-list')
@@ -131,6 +138,23 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>) {
   let frame = 0
   let place = index // how many of the others end up above it
   let out = false // under the Queue: leaves it
+  let over: HTMLElement | null = null // the folder row it would go into
+  let openTimer = 0
+  const accepts = folderRowFor(video, episode)
+  // Side by side, the folders are in the right column
+  const folderList = split ? page.querySelector<HTMLElement>(`.video-list:not(.${QUEUE_COLUMN})`) : list
+  const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
+
+  // As dragToFolder's: lit when it would change the video's folder, a folded one opens after a while
+  function setOver(el: HTMLElement | null) {
+    if (el !== over) {
+      over?.classList.remove('drop-into')
+      window.clearTimeout(openTimer)
+      over = el
+      if (el?.classList.contains('folded')) openTimer = window.setTimeout(() => open(el.dataset.open!), OPEN_AFTER_MS)
+    }
+    over?.classList.toggle('drop-into', !!over && folderOf(over) !== video.folderId)
+  }
 
   // Each frame, as the page can scroll under a mouse that doesn't move. Places are measured in the
   // list's own pixels (offsetTop: no scroll, no transforms), the mouse in the screen's (zoom).
@@ -146,6 +170,10 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>) {
     const last = rows[rows.length - 1]
     out = at.y > last.offsetTop + last.offsetHeight || (split && pointerX > list!.getBoundingClientRect().right)
     row.classList.toggle('leaving', out)
+    // The row under the mouse, measured at the list's middle (the lifted row lets the mouse through)
+    const box = out && folderList?.getBoundingClientRect()
+    const under = box ? document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('[data-drop-channel]') : null
+    setOver(under && accepts(under) ? under : null)
     if (grid) place = tileBefore(others, at)
     else {
       // Its leading edge passing another row's middle swaps them
@@ -175,6 +203,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>) {
 
   function end(e?: Event) {
     cancelAnimationFrame(frame)
+    window.clearTimeout(openTimer)
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', end)
     window.removeEventListener('pointercancel', end)
@@ -185,6 +214,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>) {
     window.addEventListener('click', swallow, { capture: true, once: true })
     window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
     const from = row.style.transform
+    const target = over
+    setOver(null)
     row.classList.remove('lifted', 'leaving')
     list!.classList.remove('dragging')
     const id = (el: HTMLElement | undefined) => el?.dataset.queueId ?? null
@@ -196,6 +227,11 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>) {
           changed({ dropped: true })
         } else placeInQueue(id(row)!, id(others[place]), id(others[place - 1]))
       })
+      if (out) {
+        const folderId = target ? folderOf(target) : video.folderId
+        if (folderId !== video.folderId) void moveToFolder(video.id, folderId)
+        if (!folderId && video.added) void addedFirst(video.id)
+      }
       list!.classList.add('settling')
       for (const el of rows) el.style.transform = ''
       requestAnimationFrame(() => list!.classList.remove('settling', 'reordering'))

@@ -7,7 +7,9 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **New:** live YouTube streams, joined where they are now, with a Live tag
 - **New:** drop folders and playlists onto “Added by you” to put them inside
+- **Changed:** a video dragged out of the Queue shows first in “Added by you”
 - **Removed:** the ↗ button on videos: Open in browser is in their right-click menu
+- **Fixed:** videos dragged from the Queue onto a folder now go into it
 
 ## [1.7.0] - 2026-11-28
 
