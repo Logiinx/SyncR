@@ -27,7 +27,9 @@ mod widget_place;
 #[cfg(desktop)]
 mod window_place;
 // The PC <-> phone link on the home Wi-Fi, in both apps (the network parts; the commands in
-// phone_service.rs). Parts of it are only used by one of the two apps.
+// phone_service.rs; the live connection in link_session.rs). Parts of it are only used by one
+// of the two apps.
+mod link_session;
 #[allow(dead_code)]
 mod phone_link;
 mod phone_service;
@@ -468,8 +470,15 @@ pub fn run() {
       apk_updater::install_update,
       phone_service::phone::local_network,
       phone_service::phone::pc_find,
-      phone_service::phone::pc_pair
-    ]);
+      phone_service::phone::pc_pair,
+      phone_service::phone::pc_connect,
+      phone_service::link_connected,
+      phone_service::link_ping,
+      phone_service::link_forget,
+      phone_service::link_end
+    ])
+    // The link with the PC once connected (link_session.rs)
+    .manage(link_session::Links::default());
 
   #[cfg(windows)]
   let builder = builder
@@ -530,10 +539,16 @@ pub fn run() {
       widget_menu::widget_menu,
       phone_service::pc::phone_pair_start,
       phone_service::pc::phone_pair_cancel,
-      phone_service::pc::phone_link_key
+      phone_service::pc::phone_link_key,
+      phone_service::link_connected,
+      phone_service::link_ping,
+      phone_service::link_forget,
+      phone_service::link_end
     ])
-    // The link with the phone: its port, the pairing code (phone_service.rs)
-    .manage(phone_service::pc::PhoneLink::default());
+    // The link with the phone: its port, the pairing code (phone_service.rs), the connection
+    // (link_session.rs)
+    .manage(phone_service::pc::PhoneLink::default())
+    .manage(link_session::Links::default());
 
   // Remembers the window's size, position (also on another monitor) and maximized state,
   // saved when the app closes and a second after each move (window_place.rs), restored at the

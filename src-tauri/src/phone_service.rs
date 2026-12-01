@@ -1,16 +1,59 @@
 // The app's commands for the PC <-> phone link (phoneLink.ts; the network parts in
 // phone_link.rs). The PC opens its port only while it shows a pairing code or is paired: never
 // if never paired. The pairing key is kept by the page, encrypted (secrets.ts), and handed to
-// the PC's side at start (phone_link_key). Step 2: pairing; the link itself comes next.
+// the PC's side at start (phone_link_key). Once paired, the phone connects (pc_connect) and the
+// link runs in link_session.rs; Ping and Forget are the same commands in both apps.
 
+use crate::link_session::{Event, Links, Tell};
 use crate::phone_link;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, State};
 
 #[derive(Serialize, Clone)]
 pub struct Paired {
   key: String, // base64
   name: String,
+}
+
+// The link's events, for the page (phoneLink.ts)
+fn tell(app: &AppHandle) -> Tell {
+  let app = app.clone();
+  Arc::new(move |event| {
+    let _ = match event {
+      Event::Connected => app.emit_to("main", "link-status", true),
+      Event::Lost => app.emit_to("main", "link-status", false),
+      Event::Pinged => app.emit_to("main", "link-pinged", ()),
+      Event::Forgotten => app.emit_to("main", "link-forgotten", ()),
+    };
+  })
+}
+
+/// Is the other side connected right now (the page asks at start; then events)
+#[tauri::command]
+pub fn link_connected(links: State<'_, Links>) -> bool {
+  links.connected()
+}
+
+/// Ping: the other side's answer time in ms. Errors: "not-connected", "no-answer".
+#[tauri::command]
+pub async fn link_ping(links: State<'_, Links>) -> Result<u64, String> {
+  let links = links.inner().clone();
+  tauri::async_runtime::spawn_blocking(move || links.ping()).await.map_err(|e| e.to_string())?
+}
+
+/// Forget: tells the other side if connected (it forgets too), ends the connection. The page
+/// removes its own pairing.
+#[tauri::command]
+pub fn link_forget(links: State<'_, Links>) -> bool {
+  links.forget()
+}
+
+/// Ends the connection (the phone going to the background)
+#[tauri::command]
+pub fn link_end(app: AppHandle, links: State<'_, Links>) {
+  links.end(&tell(&app));
 }
 
 #[cfg(desktop)]
@@ -22,7 +65,7 @@ pub mod pc {
   use std::sync::{Arc, Mutex};
   use std::thread::JoinHandle;
   use std::time::{Duration, Instant};
-  use tauri::{AppHandle, Emitter, State};
+  use tauri::Manager;
 
   // A code shows at most this long, gives this many tries, then a new one; after this many
   // codes used up, pairing stops (someone is guessing: 9 tries in all, not endless)
@@ -109,7 +152,8 @@ pub mod pc {
           }
           match phone_link::read_mode(&mut stream) {
             Ok(phone_link::PAIR) => pair(&app, &shared, &mut stream, &name),
-            _ => {} // LINK: step 3; anything else: dropped
+            Ok(phone_link::LINK) => connected(&app, &shared, stream),
+            _ => {} // anything else: dropped
           }
         }
       })
@@ -133,6 +177,20 @@ pub mod pc {
     let _ = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, phone_link::PORT).into(), Duration::from_secs(1));
     for thread in running.threads {
       let _ = thread.join();
+    }
+  }
+
+  // The paired phone connecting: checked with the key (anything else is dropped), then the link
+  // runs on its own (link_session.rs), replacing an older connection
+  fn connected(app: &AppHandle, shared: &Arc<Mutex<Shared>>, stream: TcpStream) {
+    let Some(key) = shared.lock().unwrap().key else { return };
+    match phone_link::accept(stream, &key) {
+      Ok((sender, receiver)) => {
+        if let Err(error) = app.state::<Links>().start(sender, receiver, tell(app)) {
+          log::info!("phone link failed: {error}");
+        }
+      }
+      Err(error) => log::info!("phone link refused: {error}"),
     }
   }
 
@@ -180,6 +238,7 @@ pub mod pc {
     if shared.pairing.as_ref().is_some_and(|pairing| pairing.key == key) {
       shared.pairing = None;
       shared.key = Some(key);
+      app.state::<Links>().end(&tell(app)); // the phone paired before
       let _ = app.emit_to("main", "phone-paired", Paired { key: STANDARD.encode(key), name: phone });
     }
   }
@@ -219,6 +278,7 @@ pub mod pc {
     match key {
       Some(_) => start(&app, &link),
       None => {
+        app.state::<Links>().end(&tell(&app));
         stop_if_idle(&link);
         Ok(())
       }
@@ -235,7 +295,7 @@ pub mod phone {
   use std::net::{Ipv4Addr, SocketAddr};
   use std::time::Duration;
   use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
-  use tauri::{Manager, State, Wry};
+  use tauri::{Manager, Wry};
 
   pub struct PhonePlugin(PluginHandle<Wry>);
 
@@ -303,5 +363,23 @@ pub mod phone {
       Err(PairError::Wrong(left)) => Err(format!("wrong:{left}")),
       Err(PairError::Failed(error)) => Err(error),
     }
+  }
+
+  /// Connects to the paired PC at `address` with `key` (base64); the link then runs on its own.
+  /// Errors: "refused" (the PC answered but has forgotten this phone), "unreachable" (anything
+  /// else: SyncR closed on the PC, another Wi-Fi, the PC got another address).
+  #[tauri::command]
+  pub async fn pc_connect(app: AppHandle, links: State<'_, Links>, address: String, key: String) -> Result<(), String> {
+    let address: SocketAddr = address.parse().map_err(|_| "address".to_string())?;
+    let bytes = STANDARD.decode(key).map_err(|e| e.to_string())?;
+    let key = phone_link::Key::try_from(bytes.as_slice()).map_err(|_| "key: not 32 bytes".to_string())?;
+    let connected = tauri::async_runtime::spawn_blocking(move || phone_link::connect(address, &key))
+      .await
+      .map_err(|e| e.to_string())?;
+    let (sender, receiver) = connected.map_err(|error| match error.kind() {
+      std::io::ErrorKind::PermissionDenied => "refused".to_string(),
+      _ => "unreachable".to_string(),
+    })?;
+    links.start(sender, receiver, tell(&app)).map_err(|_| "unreachable".to_string())
   }
 }

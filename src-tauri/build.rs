@@ -60,6 +60,11 @@ fn main() {
     "local_network",
     "pc_find",
     "pc_pair",
+    "pc_connect",
+    "link_connected",
+    "link_ping",
+    "link_forget",
+    "link_end",
   ])))
   .expect("failed to build");
 }

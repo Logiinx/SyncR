@@ -166,15 +166,19 @@ fn open(address: SocketAddr, mode: u8) -> io::Result<TcpStream> {
   Ok(stream)
 }
 
-/// The phone's side: connects to the PC at `address` and proves both have `key`
+/// The phone's side: connects to the PC at `address` and proves both have `key`. Error kind
+/// `PermissionDenied`: the PC answered but refused the key (it forgot this phone, or paired
+/// another); any other: the PC couldn't be reached.
 pub fn connect(address: SocketAddr, key: &Key) -> io::Result<(Sender, Receiver)> {
   let mut stream = open(address, LINK)?;
+  let refused = |_| io::Error::new(io::ErrorKind::PermissionDenied, "link: key refused");
   let mut handshake = builder(key, PROLOGUE)?.build_initiator().map_err(noise_error)?;
   let mut buffer = [0u8; 256];
   let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
   write_frame(&mut stream, &buffer[..length])?;
-  let answer = read_frame(&mut stream)?;
-  handshake.read_message(&answer, &mut buffer).map_err(noise_error)?;
+  // The PC drops a connection with another key without a word
+  let answer = read_frame(&mut stream).map_err(refused)?;
+  handshake.read_message(&answer, &mut buffer).map_err(noise_error).map_err(refused)?;
   let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
   halves(stream, noise)
 }
@@ -385,6 +389,11 @@ pub struct Receiver {
 }
 
 impl Receiver {
+  /// `receive` fails after this long without a message (None: waits for ever)
+  pub fn set_timeout(&self, wait: Option<Duration>) -> io::Result<()> {
+    self.stream.set_read_timeout(wait)
+  }
+
   /// Waits for the next message. An error means the connection is over (closed, broken, or a
   /// message that wasn't sealed with this connection's keys): drop both halves.
   pub fn receive(&mut self) -> io::Result<Vec<u8>> {
@@ -519,7 +528,7 @@ mod tests {
     let (address, handle) = pc(KEY);
     let phone = connect(address, &[8; 32]);
     assert!(handle.join().unwrap().is_err());
-    assert!(phone.is_err());
+    assert_eq!(phone.err().unwrap().kind(), io::ErrorKind::PermissionDenied);
   }
 
   #[test]
