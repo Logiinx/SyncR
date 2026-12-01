@@ -16,6 +16,13 @@ export type SignInKind = 'dropbox' | 'google' | 'gmail' // google = Calendar
 // already allowed at Dropbox and Google.
 export const ANDROID_RETURN = __TEST_BUILD__ ? 'http://localhost:5173/' : 'https://logiinx.github.io/SyncR/' // i18n-ok
 
+// The link that hands a sign-in back to the app. The test app has its own (scripts/android.mjs),
+// so Android doesn't ask "SyncR or SyncR Dev?" when both are installed. Only test builds come
+// back to the dev server, so the return page knows which app to open from its own address.
+const APP_LINK = { release: 'syncr://signin', test: 'syncr-dev://signin' } // i18n-ok
+const ownAppLink = () => (__TEST_BUILD__ ? APP_LINK.test : APP_LINK.release)
+const returnPageLink = () => (location.hostname === 'localhost' ? APP_LINK.test : APP_LINK.release)
+
 // Leaves the app for the sign-in page; the Android app opens it in a browser sheet instead (only
 // these sign-in pages are allowed there: capabilities/phone.json). Throws if it can't.
 export async function openSignInPage(url: string) {
@@ -50,7 +57,7 @@ export const returnKind = (params = addressParams()) =>
 // to it, or null
 export function appSignInLink() {
   if (isAndroidApp() || !addressParams().get('state')?.startsWith('app-')) return null
-  return `syncr://signin${location.search}` // i18n-ok
+  return returnPageLink() + location.search
 }
 
 // Android app: calls `handle` with each sign-in answer that comes back through a syncr://signin
@@ -59,7 +66,7 @@ export function onAppSignIn(handle: (params: URLSearchParams) => void) {
   if (!isAndroidApp()) return () => {}
   const take = (urls: string[] | null) => {
     for (const url of urls ?? []) {
-      if (!url.startsWith('syncr://signin')) continue // i18n-ok
+      if (!url.startsWith(ownAppLink())) continue
       const params = new URL(url).searchParams
       // The link that started the app stays there after a reload: each answer only once
       const state = params.get('state')

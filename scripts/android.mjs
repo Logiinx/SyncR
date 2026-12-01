@@ -1,9 +1,11 @@
 // Runs `tauri android …` (npm run android -- build) with the Android tools found in their usual
 // place (%LOCALAPPDATA%\Android: jdk-17, Sdk, Sdk\ndk\<newest>), so nothing has to be set in
 // Windows' environment variables. Variables already set (e.g. on GitHub) win.
+// Test builds (`build --debug`, `dev`) answer syncr-dev:// sign-in links instead of syncr:// (signIn.ts),
+// so the test app and the release app don't both answer the same link.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 const base = join(process.env.LOCALAPPDATA ?? '', 'Android')
 const env = { ...process.env }
@@ -15,5 +17,25 @@ if (!env.NDK_HOME) {
   if (newest) env.NDK_HOME = join(ndk, newest)
 }
 
-const result = spawnSync('npx', ['tauri', 'android', ...process.argv.slice(2)], { stdio: 'inherit', env, shell: true })
+const args = process.argv.slice(2)
+const testBuild = args[0] === 'dev' || args.includes('--debug')
+const scheme = testBuild ? 'syncr-dev' : 'syncr'
+if (testBuild) {
+  // The app checks links against its settings too: the test build's get the test link
+  const link = { 'deep-link': { mobile: [{ scheme: [scheme], host: 'signin', appLink: false }] } }
+  // Through a file: quotes in an inline JSON get lost on the way through the Windows shell
+  const conf = resolve('src-tauri/target/test-build.conf.json')
+  mkdirSync('src-tauri/target', { recursive: true })
+  writeFileSync(conf, JSON.stringify({ plugins: link }))
+  args.push('--config', conf)
+}
+// The deep-link plugin writes the link into Android's app description only when its settings
+// change, so a second test build in a row wouldn't: write it here, and put the release one back
+// after (the file is in git)
+const manifest = 'src-tauri/gen/android/app/src/main/AndroidManifest.xml'
+const manifestBefore = readFileSync(manifest, 'utf8')
+writeFileSync(manifest, manifestBefore.replace(/android:scheme="syncr(-dev)?"/, `android:scheme="${scheme}"`))
+
+const result = spawnSync('npx', ['tauri', 'android', ...args], { stdio: 'inherit', env, shell: true })
+if (testBuild) writeFileSync(manifest, manifestBefore.replace(/android:scheme="syncr(-dev)?"/, 'android:scheme="syncr"'))
 process.exit(result.status ?? 1)
