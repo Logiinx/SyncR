@@ -1,0 +1,5 @@
+<resources>
+    <!-- The test app (.debug) shows under its own name, next to the release app. -->
+    <string name="app_name">"SyncR Dev"</string>
+    <string name="main_activity_title">"SyncR Dev"</string>
+</resources>
