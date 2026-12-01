@@ -1,6 +1,6 @@
-# Builds the Windows installer for SyncR.
-# - Push a tag like v0.1.0  -> builds and creates a DRAFT GitHub release with the installer.
-# - "Run workflow" button   -> builds only; the installer is downloadable from the run page.
+# Builds the Windows installer and the Android app (APK) for SyncR.
+# - Push a tag like v0.1.0  -> builds both, puts them on a DRAFT GitHub release, then publishes it.
+# - "Run workflow" button   -> builds only; installer and APK are downloadable from the run page.
 # - Push to main that changes src-tauri/ -> builds only, to keep the Rust cache fresh.
 #   (A tag build can only reuse caches saved by main, not by earlier tags.)
 name: Build desktop app
@@ -88,14 +88,6 @@ jobs:
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
 
-      # Only runs if everything above succeeded. Publishing after the upload (instead of
-      # releaseDraft: false) means installed apps never see a release without its update files.
-      - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ github.ref_name }}" --draft=false --repo "${{ github.repository }}"
-
       - name: Build only
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: tauri-apps/tauri-action@v0
@@ -110,9 +102,111 @@ jobs:
           name: SyncR-windows-installer
           path: src-tauri/target/release/bundle/nsis/*.exe
 
+  # The Android app (64-bit phones only), signed with the release key from the secrets
+  # ANDROID_KEYSTORE_BASE64 (the .jks file in base64) and ANDROID_KEYSTORE_PASSWORD. A tag without
+  # them fails: an unsigned APK can't update the installed app. Other runs build unsigned without them.
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+      NDK_VERSION: 28.2.13676358 # same as on the PC
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      # The SDK is on GitHub's machines; the Android version we build for and the NDK may not be
+      - name: Android SDK parts
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" --install "platforms;android-37" "ndk;$NDK_VERSION" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      # Same Rust as the Windows build
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+          targets: aarch64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - run: npm ci
+
+      # The key file only lives on this machine for the build (keystore.properties: build.gradle.kts)
+      - name: Signing key
+        if: env.SIGNED == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/syncr-release.jks"
+          {
+            echo "password=$(printf %s "$PASSWORD" | tr -d '\r\n')"
+            echo "keyAlias=syncr"
+            echo "storeFile=$RUNNER_TEMP/syncr-release.jks"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: No signing key
+        if: env.SIGNED != 'true'
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD is not set: no APK for this release"
+            exit 1
+          fi
+          echo "::notice::No Android signing key set up, so this APK is unsigned (check only)"
+
+      - run: npm run android -- build --apk --target aarch64
+
+      # The phone's updater takes the release's .apk file (updater.ts)
+      - name: Name the APK
+        run: |
+          version=$(node -p "require('./package.json').version")
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -n 1)
+          if [ -z "$apk" ]; then echo "::error::No release APK found"; exit 1; fi
+          cp "$apk" "SyncR_${version}_arm64.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SyncR-android
+          path: SyncR_*_arm64.apk
+          retention-days: 7
+
+  # Only once both builds succeeded: the APK joins the draft, then the release goes public.
+  # Publishing last (instead of releaseDraft: false) means installed apps, PC and phone, never
+  # see a release without their update files.
+  publish:
+    needs: [build-windows, build-android]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SyncR-android
+
+      - name: Add the APK and publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" SyncR_*_arm64.apk --clobber --repo "${{ github.repository }}"
+          gh release edit "${{ github.ref_name }}" --draft=false --repo "${{ github.repository }}"
+
   # Once published: running apps hear about it within seconds (update-signal.yml)
   signal:
-    needs: build-windows
+    needs: publish
     if: startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/update-signal.yml
     secrets: inherit
