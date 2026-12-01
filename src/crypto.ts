@@ -4,13 +4,13 @@ import { db } from './db'
 import { download, upload } from './dropbox'
 import { getSecret, setSecret, SYNC_KEY_SECRET } from './secrets'
 import { refreshPassphraseBox } from './pinLock' // (pinLock.ts imports this file too: both only call each other later)
-import { isPcApp } from './platform'
+import { isPcApp, sealsLocalData } from './platform'
 
 // End-to-end encryption for everything stored in Dropbox.
 // AES-256-GCM, key derived from the passphrase with PBKDF2-SHA256.
 // Each device remembers the key. The passphrase is never stored.
-// PC: the key's bytes, encrypted by Windows (secrets.ts), turned into a non-exportable key in
-// memory. Phone and browser: a non-exportable key in IndexedDB (no Windows encryption there).
+// The apps: the key's bytes, encrypted by the system (secrets.ts: Windows, Android's Keystore),
+// turned into a non-exportable key in memory. Browser: a non-exportable key in IndexedDB.
 
 const CRYPTO_FILE = '/crypto.json'
 const ITERATIONS = 600_000
@@ -30,7 +30,7 @@ export const MIN_PASSPHRASE_LENGTH = 8
 
 export { fromBase64, toBase64 } // used by many files through here
 
-const isPc = isPcApp
+const keptBySystem = sealsLocalData // the apps (PC and phone)
 
 async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, [
@@ -40,7 +40,7 @@ async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iter
     { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
     base,
     { name: 'AES-GCM', length: 256 },
-    isPc(), // elsewhere non-exportable: the key can be used but never read out
+    keptBySystem(), // elsewhere non-exportable: the key can be used but never read out
     ['encrypt', 'decrypt'],
   )
 }
@@ -66,7 +66,7 @@ export async function decrypt(key: CryptoKey, data: Uint8Array) {
 let pcKey: { raw: string; key: CryptoKey } | undefined // the PC's key, made from its bytes once
 
 export async function getKey(): Promise<CryptoKey | undefined> {
-  if (!isPc()) return (await db.keys.get('sync'))?.key
+  if (!keptBySystem()) return (await db.keys.get('sync'))?.key
   const raw = getSecret(SYNC_KEY_SECRET)
   if (!raw) return undefined
   if (pcKey?.raw !== raw) {
@@ -77,14 +77,16 @@ export async function getKey(): Promise<CryptoKey | undefined> {
 }
 
 async function saveKey(key: CryptoKey | null) {
-  if (!isPc()) {
+  if (!keptBySystem()) {
     if (key) await db.keys.put({ name: 'sync', key })
     else await db.keys.delete('sync')
   } else {
     const raw = key && toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', key)))
     // Not stored (Windows refused): works until SyncR closes; said, so the next ask isn't a mystery
     if (!(await setSecret(SYNC_KEY_SECRET, raw)) && raw) {
-      const message = t("Unlocked for now, but Windows couldn't store the sync key: SyncR will ask for the passphrase again at the next start.")
+      const message = isPcApp()
+        ? t("Unlocked for now, but Windows couldn't store the sync key: SyncR will ask for the passphrase again at the next start.")
+        : t("Unlocked for now, but Android couldn't store the sync key: SyncR will ask for the passphrase again at the next start.")
       window.dispatchEvent(new CustomEvent('sync-notice', { detail: message })) // SyncButton
     }
     await db.keys.delete('sync') // an old one (up to v0.26), see dropOldKey
@@ -92,10 +94,11 @@ async function saveKey(key: CryptoKey | null) {
   window.dispatchEvent(new Event('sync-key-change'))
 }
 
-// Up to v0.26 the PC kept a non-exportable key in IndexedDB: it can't be moved under Windows
-// encryption, so it's removed and the passphrase asked once (SyncButton). true if there was one.
+// Up to v0.26 the PC kept a non-exportable key in IndexedDB (and the Android app's test builds,
+// until 2026-12): it can't be moved under the system's encryption, so it's removed and the
+// passphrase asked once (SyncButton). true if there was one.
 export async function dropOldKey() {
-  if (!isPc() || !(await db.keys.get('sync'))) return false
+  if (!keptBySystem() || !(await db.keys.get('sync'))) return false
   await db.keys.delete('sync')
   return true
 }
@@ -125,7 +128,7 @@ export async function createPassphrase(passphrase: string) {
 
 // PIN lock on (PC): its passphrase lockbox follows a new passphrase
 function refreshPinLock(key: CryptoKey, file: CryptoFile) {
-  if (isPc()) void refreshPassphraseBox(key, file.salt, file.iterations)
+  if (isPcApp()) void refreshPassphraseBox(key, file.salt, file.iterations)
 }
 
 // ---------- For the PIN lock's passphrase lockbox (pinLock.ts) ----------

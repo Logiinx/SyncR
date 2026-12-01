@@ -3,9 +3,9 @@ import { t } from './i18n'
 import { fromBase64, toBase64 } from './base64'
 import type { DBCore, DBCoreGetManyRequest, DBCoreGetRequest, DBCoreMutateRequest, DBCoreOpenCursorRequest, DBCoreQueryRequest, DBCoreTable, Middleware } from 'dexie'
 
-// On the PC, everything with the user's own words is stored encrypted ("sealed") in the
-// local database, so a copy of SyncR's files is useless without the key (localDb.ts keeps the
-// key, protected by Windows). This layer sits under the database code: the app reads and
+// In the apps (PC and phone), everything with the user's own words is stored encrypted ("sealed")
+// in the local database, so a copy of SyncR's files is useless without the key (localDb.ts keeps
+// the key, protected by Windows or by Android's Keystore). This layer sits under the database code: the app reads and
 // writes plain rows as before, and only the disk sees sealed ones.
 // The lookup fields (a table's id and indexes, e.g. a note's updatedAt) stay readable; all the
 // other fields of a row are one encrypted block. Images (Blob fields) get their own block.

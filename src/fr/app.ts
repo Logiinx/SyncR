@@ -107,12 +107,15 @@ export const app = {
   "Your notes on this PC aren't encrypted yet. Restart SyncR and try again.": 'Vos notes sur ce PC ne sont pas encore chiffrées. Redémarrez SyncR et réessayez.',
   "Sync isn't set up, or Dropbox can't be reached right now": 'La synchronisation n’est pas configurée, ou Dropbox est injoignable pour le moment',
   "Windows couldn't store it, nothing changed": 'Windows n’a pas pu l’enregistrer, rien n’a changé',
-  "Windows couldn't store the key": 'Windows n’a pas pu enregistrer la clé',
   "Your notes on this PC couldn't be encrypted yet: SyncR tries again at the next start.": 'Vos notes sur ce PC n’ont pas encore pu être chiffrées : SyncR réessaiera au prochain démarrage.',
+  "Your notes on this phone couldn't be encrypted yet: SyncR tries again at the next start.": 'Vos notes sur ce téléphone n’ont pas encore pu être chiffrées : SyncR réessaiera au prochain démarrage.',
   'The local key is missing': 'La clé locale est manquante',
   "Notes on this PC can't be opened": 'Impossible d’ouvrir les notes sur ce PC',
   "Windows didn't give back the key that unlocks SyncR's notes on this PC (for example after Windows was reinstalled). Your synced notes are safe in Dropbox: \"Start fresh\" downloads them again, but changes that weren't synced yet are lost.":
     'Windows n’a pas rendu la clé qui déverrouille les notes de SyncR sur ce PC (par exemple après une réinstallation de Windows). Vos notes synchronisées sont en sécurité dans Dropbox : « Repartir de zéro » les télécharge à nouveau, mais les modifications pas encore synchronisées sont perdues.',
+  "Notes on this phone can't be opened": 'Impossible d’ouvrir les notes sur ce téléphone',
+  "Android didn't give back the key that unlocks SyncR's notes on this phone. Your synced notes are safe in Dropbox: \"Start fresh\" downloads them again, but changes that weren't synced yet are lost.":
+    'Android n’a pas rendu la clé qui déverrouille les notes de SyncR sur ce téléphone. Vos notes synchronisées sont en sécurité dans Dropbox : « Repartir de zéro » les télécharge à nouveau, mais les modifications pas encore synchronisées sont perdues.',
   'Start fresh': 'Repartir de zéro',
 
   "What's new": 'Nouveautés',

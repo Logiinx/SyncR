@@ -16,6 +16,8 @@
         { "url": "https://accounts.google.com/o/oauth2/v2/auth*", "app": "inAppBrowser" }
       ]
     },
-    "deep-link:default"
+    "deep-link:default",
+    "allow-protect-secret",
+    "allow-unprotect-secret"
   ]
 }

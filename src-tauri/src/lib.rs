@@ -218,6 +218,53 @@ fn unprotect_secret(data: Vec<u8>) -> Result<String, String> {
   String::from_utf8(dpapi::unprotect(&data)?).map_err(|e| e.to_string())
 }
 
+// Secrets on the phone: the same two commands, done by a key in Android's Keystore
+// (KeystorePlugin.kt in gen/android: it stays in the phone's secure hardware). Async, so the
+// wait for the Kotlin side never holds the main thread.
+#[cfg(target_os = "android")]
+mod keystore {
+  use base64::{engine::general_purpose::STANDARD, Engine};
+  use serde::{Deserialize, Serialize};
+  use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
+  use tauri::{Manager, State, Wry};
+
+  pub struct Keystore(PluginHandle<Wry>);
+
+  #[derive(Serialize, Deserialize)]
+  struct Bytes {
+    data: String, // base64
+  }
+
+  pub fn init() -> TauriPlugin<Wry> {
+    Builder::new("keystore")
+      .setup(|app, api| {
+        let handle = api.register_android_plugin("com.logiinx.syncr", "KeystorePlugin")?;
+        app.manage(Keystore(handle));
+        Ok(())
+      })
+      .build()
+  }
+
+  async fn run(keystore: &Keystore, command: &str, data: &[u8]) -> Result<Vec<u8>, String> {
+    let answer: Bytes = keystore
+      .0
+      .run_mobile_plugin_async(command, Bytes { data: STANDARD.encode(data) })
+      .await
+      .map_err(|e| e.to_string())?;
+    STANDARD.decode(answer.data).map_err(|e| e.to_string())
+  }
+
+  #[tauri::command]
+  pub async fn protect_secret(keystore: State<'_, Keystore>, text: String) -> Result<Vec<u8>, String> {
+    run(&keystore, "protect", text.as_bytes()).await
+  }
+
+  #[tauri::command]
+  pub async fn unprotect_secret(keystore: State<'_, Keystore>, data: Vec<u8>) -> Result<String, String> {
+    String::from_utf8(run(&keystore, "unprotect", &data).await?).map_err(|e| e.to_string())
+  }
+}
+
 // ---------- An email's attached files (mailFiles.ts) ----------
 
 // The only kinds of files opened with a click: documents, pictures, audio and video, zip,
@@ -359,7 +406,10 @@ pub fn run() {
 
   // Android: the Dropbox and Google sign-ins come back through a syncr://signin link (signIn.ts)
   #[cfg(target_os = "android")]
-  let builder = builder.plugin(tauri_plugin_deep_link::init());
+  let builder = builder.plugin(tauri_plugin_deep_link::init())
+    // Stored secrets encrypted by Android's Keystore (secrets.ts)
+    .plugin(keystore::init())
+    .invoke_handler(tauri::generate_handler![keystore::protect_secret, keystore::unprotect_secret]);
 
   #[cfg(windows)]
   let builder = builder

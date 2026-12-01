@@ -1,14 +1,16 @@
 import { invoke } from '@tauri-apps/api/core'
 import { fromBase64, toBase64 } from './crypto'
 import { currentSealKey, openBytes, sealBytes } from './sealing'
-import { isPcApp } from './platform'
+import { sealsLocalData } from './platform'
 
 // Secrets kept per device in localStorage: the sign-ins (with their keys) of Dropbox, Google
-// Calendar and Gmail, and on the PC the sync key (crypto.ts) and the local database's key
-// (localDb.ts). On the PC they're stored encrypted with Windows DPAPI (lib.rs, dpapi): only this
-// Windows user can read them. They're decrypted once at start (loadSecrets, before the app shows) and kept in memory, so reading
-// them stays instant; saving one stores it encrypted again. On the phone and in a browser:
-// plain localStorage (no DPAPI there).
+// Calendar and Gmail, and in the apps the sync key (crypto.ts) and the local database's key
+// (localDb.ts). In the apps they're stored encrypted by the system (lib.rs): on the PC Windows
+// DPAPI (only this Windows user can read them), on the phone a key in Android's Keystore
+// (KeystorePlugin.kt: it never leaves the phone). They're decrypted once at start (loadSecrets,
+// before the app shows) and kept in memory, so reading them stays instant; saving one stores it
+// encrypted again. In a browser (the phone's web version, the dev server): plain localStorage.
+// The stored mark stays "dpapi:" on both (only a mark; renaming it would lose the PC's sign-ins).
 // The PKCE "verifiers" stay plain: they only live for one sign-in and are useless alone.
 // With the PIN lock on (pinLock.ts), the sign-ins and the sync key are also encrypted with the
 // local database's key before Windows encrypts them, so they can't be read until SyncR is unlocked.
@@ -17,7 +19,7 @@ export const DROPBOX_SECRET = 'syncr.dropbox'
 export const GOOGLE_SECRET = 'syncr.google'
 export const GMAIL_SECRET = 'syncr.gmail'
 export const SYNC_KEY_SECRET = 'syncr.sync-key'
-export const LOCAL_KEY_SECRET = 'syncr.local-key' // PC only: the key of the sealed local database (localDb.ts)
+export const LOCAL_KEY_SECRET = 'syncr.local-key' // apps only: the key of the sealed local database (localDb.ts)
 const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET]
 
 const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET]
@@ -59,7 +61,7 @@ export async function loadSecrets() {
   // then tell this window ("secret-change", the key in detail)
   window.addEventListener('storage', async (event) => {
     if (event.key === null || !KEYS.includes(event.key)) return
-    if (isPcApp()) {
+    if (sealsLocalData()) {
       const value = await decrypt(event.key, event.newValue)
       // Decrypting takes a moment: a newer save may have come meanwhile, and its event (which
       // may finish first) has the say. Only the value still stored is taken, and not while
@@ -69,7 +71,7 @@ export async function loadSecrets() {
     }
     window.dispatchEvent(new CustomEvent('secret-change', { detail: event.key }))
   })
-  if (!isPcApp()) return
+  if (!sealsLocalData()) return
   await Promise.all(
     KEYS.map(async (key) => {
       const stored = localStorage.getItem(key)
@@ -110,14 +112,14 @@ export async function saveSignInsAgain() {
 }
 
 export function getSecret(key: string): string | null {
-  if (!isPcApp()) return localStorage.getItem(key)
+  if (!sealsLocalData()) return localStorage.getItem(key)
   return memory.get(key) ?? null
 }
 
 // null removes it. Readable at once; on the PC it's on disk once the returned promise is done.
 // The promise says whether it got there: false = only in memory, gone at the next start.
 export function setSecret(key: string, value: string | null): Promise<boolean> {
-  if (!isPcApp()) {
+  if (!sealsLocalData()) {
     if (value === null) localStorage.removeItem(key)
     else localStorage.setItem(key, value)
     return Promise.resolve(true)

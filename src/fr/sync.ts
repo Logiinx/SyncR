@@ -36,6 +36,7 @@ export const sync = {
   'Enter your passphrase first': 'Saisissez d’abord votre phrase secrète',
   'Disconnect Dropbox': 'Déconnecter Dropbox',
   'SyncR now keeps the sync key encrypted by Windows. Enter your passphrase once to set it up.': 'SyncR garde maintenant la clé de synchronisation chiffrée par Windows. Saisissez votre phrase secrète une fois pour la configurer.',
+  'SyncR now keeps the sync key encrypted by Android. Enter your passphrase once to set it up.': 'SyncR garde maintenant la clé de synchronisation chiffrée par Android. Saisissez votre phrase secrète une fois pour la configurer.',
 
   // The passphrase window
   'The two passphrases are different': 'Les deux phrases secrètes sont différentes',
@@ -47,6 +48,7 @@ export const sync = {
   'Not now': 'Pas maintenant',
   'Creating…': 'Création…',
   "Unlocked for now, but Windows couldn't store the sync key: SyncR will ask for the passphrase again at the next start.": 'Déverrouillé pour l’instant, mais Windows n’a pas pu enregistrer la clé de synchronisation : SyncR redemandera la phrase secrète au prochain démarrage.',
+  "Unlocked for now, but Android couldn't store the sync key: SyncR will ask for the passphrase again at the next start.": 'Déverrouillé pour l’instant, mais Android n’a pas pu enregistrer la clé de synchronisation : SyncR redemandera la phrase secrète au prochain démarrage.',
   'A passphrase was just created on another device. Close this and enter that one.': 'Une phrase secrète vient d’être créée sur un autre appareil. Fermez ceci et saisissez celle-là.',
   'No passphrase found in Dropbox': 'Aucune phrase secrète trouvée dans Dropbox',
 

@@ -4,5 +4,9 @@ import { isTauri } from '@tauri-apps/api/core'
 // Neither: a web page (the phone's PWA, or the dev server).
 export const isAndroidApp = () => isTauri() && typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
 
-// The PC app: the tray, Mail, Video, widgets, the PC updater, Windows encryption
+// The PC app: the tray, Mail, Video, widgets, the PC updater, the PIN lock
 export const isPcApp = () => isTauri() && !isAndroidApp()
+
+// Both apps seal the local database (sealing.ts) and keep the sign-ins and keys encrypted by the
+// system (secrets.ts): Windows on the PC, Android's Keystore on the phone. A web page can't.
+export const sealsLocalData = () => isTauri()

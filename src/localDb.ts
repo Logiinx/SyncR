@@ -5,11 +5,12 @@ import { db, defineSchema, LOCAL_DB_FLAG, sealedDb } from './db'
 import { currentSealKey, previewKey, readyBlob, sealingLayer, setSealKey } from './sealing'
 import { getSecret, LOCAL_KEY_SECRET, openWaitingSecrets, pinLockOn, setSecret } from './secrets'
 import { encrypt, fromBase64, getKey, toBase64 } from './crypto'
-import { isPcApp } from './platform'
+import { isPcApp, sealsLocalData } from './platform'
 
-// At the start on the PC, before the app shows (main.tsx): the key of the sealed local
-// database (sealing.ts), kept like the sign-ins (secrets.ts: protected by Windows), and the
-// one-time move of the old plain database into the sealed one. Phone and browser: nothing.
+// At the start in the apps, before the app shows (main.tsx): the key of the sealed local
+// database (sealing.ts), kept like the sign-ins (secrets.ts: protected by Windows on the PC, by
+// Android's Keystore on the phone), and the one-time move of the old plain database into the
+// sealed one. A web page (the phone's web version): nothing.
 // The move: everything is copied into a new database ("syncr-local") through the sealing
 // layer and checked, then the old one is deleted, so no readable copy stays in its files.
 // Before that, a backup of the old one is kept for 14 days ("syncr-backup"), encrypted with
@@ -22,14 +23,14 @@ const BACKUP_NAME = 'syncr-backup'
 const BACKUP_DAYS = 14
 
 // 'moved': the page must reload to open the new database. 'key-missing': the database is
-// sealed but Windows didn't give back its key (KeyMissing.tsx). 'locked': the PIN lock is on,
+// sealed but the system didn't give back its key (KeyMissing.tsx). 'locked': the PIN lock is on (PC),
 // the key comes from the lock screen (pinLock.ts), then openWithKey.
 export type LocalDbState = 'ready' | 'moved' | 'key-missing' | 'locked'
 
 export async function prepareLocalDb(isPopup: boolean): Promise<LocalDbState> {
-  if (!isPcApp()) return 'ready'
+  if (!sealsLocalData()) return 'ready'
   if (sealedDb) {
-    if (!isPopup) shareLocalKey()
+    if (!isPopup && isPcApp()) shareLocalKey()
     const stored = getSecret(LOCAL_KEY_SECRET)
     if (!stored) return 'key-missing'
     if (pinLockOn()) return 'locked'
@@ -41,7 +42,7 @@ export async function prepareLocalDb(isPopup: boolean): Promise<LocalDbState> {
     let stored = getSecret(LOCAL_KEY_SECRET)
     if (!stored) {
       stored = toBase64(crypto.getRandomValues(new Uint8Array(32)))
-      if (!(await setSecret(LOCAL_KEY_SECRET, stored))) throw new Error(t("Windows couldn't store the key"))
+      if (!(await setSecret(LOCAL_KEY_SECRET, stored))) throw new Error('The system could not store the key') // i18n-ok: only logged, never shown
     }
     await move(fromBase64(stored))
     return 'moved'
@@ -49,7 +50,10 @@ export async function prepareLocalDb(isPopup: boolean): Promise<LocalDbState> {
     // Stays plain for now, tried again at the next start
     console.error('Local database not encrypted', error)
     await db.open().catch(() => {})
-    setTimeout(() => notice(t("Your notes on this PC couldn't be encrypted yet: SyncR tries again at the next start.")), 5000)
+    const message = isPcApp()
+      ? t("Your notes on this PC couldn't be encrypted yet: SyncR tries again at the next start.")
+      : t("Your notes on this phone couldn't be encrypted yet: SyncR tries again at the next start.")
+    setTimeout(() => notice(message), 5000)
     return 'ready'
   }
 }

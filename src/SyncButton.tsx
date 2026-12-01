@@ -12,6 +12,7 @@ import { finishGmailConnect } from './gmail'
 import PassphraseDialog from './PassphraseDialog'
 import type { SyncResult } from './sync'
 import { shortDate } from './dates'
+import { isPcApp } from './platform'
 
 // "2 sent · 1 received · 1 conflict copy" (shown after a ✓)
 function describe(r: SyncResult) {
@@ -71,7 +72,7 @@ function SyncButton() {
   const [signInError, setSignInError] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [askPassphrase, setAskPassphrase] = useState(false)
-  const [keyMoved, setKeyMoved] = useState(false) // the PC's old sync key was removed (crypto.ts, dropOldKey)
+  const [keyMoved, setKeyMoved] = useState(false) // the app's old sync key was removed (crypto.ts, dropOldKey)
   const [message, setMessage] = useState<Message | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const { status, errorMessage, lastSuccessAt } = useSyncExternalStore(subscribe, getStatus)
@@ -280,7 +281,7 @@ function SyncButton() {
       )}
       {askPassphrase && !unlocked && connected && (
         <PassphraseDialog
-          note={keyMoved ? t('SyncR now keeps the sync key encrypted by Windows. Enter your passphrase once to set it up.') : undefined}
+          note={keyMoved ? (isPcApp() ? t('SyncR now keeps the sync key encrypted by Windows. Enter your passphrase once to set it up.') : t('SyncR now keeps the sync key encrypted by Android. Enter your passphrase once to set it up.')) : undefined}
           onClose={() => setAskPassphrase(false)}
         />
       )}

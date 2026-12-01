@@ -51,7 +51,7 @@ describe('which tables are sealed', () => {
   const NOT_SEALED = [
     'alertMarks', // reminder alerts done or snoozed: ids, times, the device's name
     'deletions', // deleted notes: id + time
-    'keys', // the phone's sync key (an unreadable key object; the PC keeps it with Windows)
+    'keys', // the browser's sync key (an unreadable key object; the apps keep it with the system)
     'remoteFiles', // Dropbox file list: paths are ids, revisions, times
     'synced', // last synced revision per note: id, revision, time
     'syncListing', // Dropbox's bookmark of its file list
