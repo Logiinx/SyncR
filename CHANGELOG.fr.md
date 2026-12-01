@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** associez le PC à l’application Android par un code à 6 chiffres (Paramètres → Téléphone)
+
 ## [1.9.0] - 2026-12-01
 
 **Application**

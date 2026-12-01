@@ -5596,6 +5596,89 @@ button {
   border-bottom: none;
 }
 
+/* Settings → Phone (PC, PhoneSettings.tsx): the pairing code in place of the row, big and
+   centered; an error under a row (code ran out, too many wrong codes) */
+.pair-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pair-code-hint {
+  color: var(--text-dim);
+  font-size: 0.9em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pair-code-hint.wrong {
+  color: var(--error);
+}
+
+.pair-code-digits {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialog .settings-error {
+  margin: 8px 0 0;
+}
+
+/* The phone's pairing window: what it's doing (spinner), the PCs found, the code field */
+.dialog .pair-looking {
+  color: var(--text-dim);
+}
+
+.pair-looking .spinner {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.pair-list {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+}
+
+.pair-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.pair-list button:hover {
+  background: var(--hover);
+}
+
+.pair-list button svg {
+  color: var(--text-dim);
+}
+
+.dialog input.pair-field {
+  font-size: 22px;
+  letter-spacing: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialog .pair-detail {
+  color: var(--text-dim);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
 /* Accounts: a connection set up in another section; the whole row opens it */
 .settings-row.settings-jump {
   width: 100%;

@@ -13,16 +13,18 @@ import { sealsLocalData } from './platform'
 // The stored mark stays "dpapi:" on both (only a mark; renaming it would lose the PC's sign-ins).
 // The PKCE "verifiers" stay plain: they only live for one sign-in and are useless alone.
 // With the PIN lock on (pinLock.ts), the sign-ins and the sync key are also encrypted with the
-// local database's key before Windows encrypts them, so they can't be read until SyncR is unlocked.
+// local database's key before Windows encrypts them, so they can't be read until SyncR is unlocked
+// (the phone pairing too: the PC's link waits for the unlock).
 
 export const DROPBOX_SECRET = 'syncr.dropbox'
 export const GOOGLE_SECRET = 'syncr.google'
 export const GMAIL_SECRET = 'syncr.gmail'
 export const SYNC_KEY_SECRET = 'syncr.sync-key'
 export const LOCAL_KEY_SECRET = 'syncr.local-key' // apps only: the key of the sealed local database (localDb.ts)
-const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET]
+export const PHONE_LINK_SECRET = 'syncr.phone-link' // apps only: the PC <-> phone pairing (phoneLink.ts)
+const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET, PHONE_LINK_SECRET]
 
-const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET]
+const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, PHONE_LINK_SECRET]
 
 const MARK = 'dpapi:' // a stored value = MARK + base64 of the encrypted bytes
 const PIN_MARK = 'pin:' // inside: PIN_MARK + base64 of sealBytes() (sealing.ts)

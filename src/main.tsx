@@ -24,6 +24,7 @@ import { startHardware } from './hardware'
 import { startSpotify } from './spotify'
 import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
+import { startPhoneLink } from './phoneLink'
 
 // The desktop reminder pop-up window loads this same page (popupWindow.ts)
 const isPopup = isPopupPage()
@@ -69,6 +70,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followSectionColors()
     followSectionOrder()
     followLinkSites()
+    startPhoneLink()
     root.render(<StrictMode><App /></StrictMode>)
     ready()
   }

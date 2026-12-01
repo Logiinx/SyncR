@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, Mouse, Music, NotebookPen, Palette, Play, Plug, Video, X } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, Monitor as MonitorIcon, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video, X } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -92,7 +92,8 @@ import SecretField from './SecretField'
 import { useNarrow } from './useNarrow'
 import { read, write } from './localState'
 import { saveLanguageChoice, useLanguageChoice } from './language'
-import { isPcApp } from './platform'
+import { isAndroidApp, isPcApp } from './platform'
+import { PcPairWindow, PcSection, PhoneSection } from './PhoneSettings'
 
 // Settings: a sidebar of sections, one shown at a time on its right (on a phone the list fills
 // the window and a section opens in its place). Each setting one row: name on the left, its
@@ -234,6 +235,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const [pinOn, setPinOn] = useState(pinLockOn)
   const [pinDialog, setPinDialog] = useState<PinDialogMode | null>(null)
   const [syncReady, setSyncReady] = useState<boolean | null>(null)
+  // Phone (PhoneSettings.tsx): pairing with the PC opens in place of Settings
+  const [pcPair, setPcPair] = useState(false)
   useEffect(() => {
     if (!isPcApp()) return
     const check = () => void getKey().then((key) => setSyncReady(key !== undefined))
@@ -272,12 +275,13 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   // (bodyRef), so it goes first. Paused while a window takes Settings' place (color rules, PIN,
   // What's new).
   const bodyRef = useRef<HTMLDivElement>(null)
-  const replaced = showRules || !!pinDialog || showWhatsNew
+  const replaced = showRules || !!pinDialog || showWhatsNew || pcPair
   useBack(() => (searching ? search('') : setPhoneOpen(false)), !replaced && (searching || (narrow && phoneOpen)), bodyRef)
 
   if (showRules) return <ColorRulesDialog onClose={() => setShowRules(false)} />
   if (pinDialog) return <PinDialog mode={pinDialog} onClose={() => { setPinDialog(null); setPinOn(pinLockOn()) }} />
   if (showWhatsNew) return <WhatsNewDialog releases={recentReleases()} onClose={() => setShowWhatsNew(false)} />
+  if (pcPair) return <PcPairWindow onClose={() => setPcPair(false)} />
 
   // The sections' contents (Window: PC only), listed in the sidebar at the end; the modules' own
   // in their files (VideoSettings, GamesSettings, HardwareSettings.tsx)
@@ -769,15 +773,18 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </SettingRow>
     </>
   )
-  // The sidebar's sections, in the user's order (Window, Mail and Hardware: PC only; Video where
-  // the Worker allows it), the modules under their heading; Accounts sits at the bottom. off: a
-  // module turned off, grayed.
+  // The sidebar's sections, in the user's order (Window, Phone, Mail and Hardware: PC only; PC:
+  // the Android app only; Video where the Worker allows it), the modules under their heading;
+  // Accounts sits at the bottom. off: a module turned off, grayed.
   const sections = [
     { id: 'notes', icon: NotebookPen, name: t('Notes'), content: notesCard },
     { id: 'links', icon: Link, name: t('Links'), content: linksCard },
     { id: 'alerts', icon: Bell, name: t('Alerts'), content: alertsCard },
     { id: 'look', icon: Palette, name: t('Look'), content: lookCard },
     { id: 'window', icon: AppWindow, name: t('Window'), content: windowCard },
+    // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
+    { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection /> },
+    { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} /> },
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },

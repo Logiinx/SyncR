@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **New:** pair the PC with the Android app by a 6-digit code (Settings → Phone)
+
 ## [1.9.0] - 2026-12-01
 
 **App**
