@@ -6,13 +6,15 @@ import InfoTip from './InfoTip'
 import Spinner from './Spinner'
 import Window from './Window'
 import { SettingRow } from './SettingsCard'
-import { plural, t } from './i18n'
-import { forgetPairing, savePairing, usePairing } from './phoneLink'
+import { decimal, plural, t } from './i18n'
+import { clockTime, nearDay, shortDate } from './dates'
+import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
 
 // Settings → Phone (PC) and Settings → PC (phone): pair the two apps with a 6-digit code, or
 // forget the pairing (phoneLink.ts; mockup .claude/mockups/phone-pairing.html, 1A and 2A). The PC
 // shows the code inside its section; the phone finds the PC on the Wi-Fi and takes the code in a
-// window opened in place of Settings (PcPairWindow).
+// window opened in place of Settings (PcPairWindow). Once paired, both show the link's status
+// and a Ping row (LinkRows).
 
 type ShownCode = { code: string; until: number; renewed: boolean }
 
@@ -105,25 +107,12 @@ export function PhoneSection() {
   }
   return (
     <>
-      <SettingRow
-        label={
-          <>
-            {pairing ? pairing.name : t('Phone')}
-            <InfoTip label={t('About the phone link')}>{t('Links this PC with SyncR on your Android phone, on the home Wi-Fi only.')}</InfoTip>
-          </>
-        }
-        status={pairing ? { ok: true, text: t('Paired') } : { ok: false, text: t('Not paired') }}
-      >
-        {pairing ? (
-          <button className="setting-button" onClick={() => void forgetPairing()}>
-            {t('Forget')}
-          </button>
-        ) : (
-          <button className="setting-button" onClick={() => void pair()}>
-            {t('Pair…')}
-          </button>
-        )}
-      </SettingRow>
+      <LinkRows
+        pairing={pairing}
+        name={t('Phone')}
+        about={<InfoTip label={t('About the phone link')}>{t('Links this PC with SyncR on your Android phone, on the home Wi-Fi only.')}</InfoTip>}
+        onPair={() => void pair()}
+      />
       {error && <p className="dialog-error settings-error">{error}</p>}
     </>
   )
@@ -133,25 +122,104 @@ export function PhoneSection() {
 export function PcSection({ onPair }: { onPair: () => void }) {
   const pairing = usePairing()
   return (
-    <SettingRow
-      label={
-        <>
-          {pairing ? pairing.name : t('PC')}
-          <InfoTip label={t('About the PC link')}>{t('Links this phone with SyncR on your PC, on the home Wi-Fi only.')}</InfoTip>
-        </>
-      }
-      status={pairing ? { ok: true, text: t('Paired') } : { ok: false, text: t('Not paired') }}
-    >
-      {pairing ? (
-        <button className="setting-button" onClick={() => void forgetPairing()}>
-          {t('Forget')}
-        </button>
-      ) : (
-        <button className="setting-button" onClick={onPair}>
-          {t('Pair…')}
-        </button>
+    <LinkRows
+      pairing={pairing}
+      name={t('PC')}
+      about={<InfoTip label={t('About the PC link')}>{t('Links this phone with SyncR on your PC, on the home Wi-Fi only.')}</InfoTip>}
+      onPair={onPair}
+    />
+  )
+}
+
+// "Connected" (green), "Not connected · last seen 14:32" (the date if not today), "Not paired",
+// "Not paired · forgotten on Galaxy Z Fold7" (the other side forgot)
+function linkStatus(pairing: Pairing | null, link: LinkState) {
+  if (!pairing) {
+    if (link.forgottenBy) return { ok: false, text: t('Not paired · forgotten on {name}', { name: link.forgottenBy }) }
+    return { ok: false, text: t('Not paired') }
+  }
+  if (link.connected) return { ok: true, text: t('Connected') }
+  if (!link.lastSeen) return { ok: false, text: t('Not connected') }
+  if (nearDay(link.lastSeen) === t('Today')) return { ok: false, text: t('Not connected · last seen {time}', { time: clockTime(link.lastSeen) }) }
+  return { ok: false, text: t('Not connected · last seen {date}', { date: shortDate(link.lastSeen) }) }
+}
+
+type Pinged = { kind: 'busy' } | { kind: 'answered'; ms: number } | { kind: 'failed'; text: string }
+
+// The same rows on both sides: the other device (its name and status) with Pair… or Forget, then
+// once paired "Try the link" with Ping (grayed while not connected; the other side gets a notice)
+function LinkRows({ pairing, name, about, onPair }: {
+  pairing: Pairing | null
+  name: string
+  about: React.ReactNode
+  onPair: () => void
+}) {
+  const link = useLink()
+  const [pinged, setPinged] = useState<Pinged | null>(null)
+  const connected = useRef(link.connected)
+  connected.current = link.connected
+
+  // A new connection (or a lost one): the last answer no longer says anything
+  useEffect(() => setPinged(null), [link.connected])
+
+  async function tryLink() {
+    setPinged({ kind: 'busy' })
+    try {
+      const ms = await ping()
+      setPinged({ kind: 'answered', ms })
+    } catch (e) {
+      if (!connected.current) return setPinged(null)
+      setPinged({ kind: 'failed', text: e === 'no-answer' ? t('No answer') : t('Not connected') })
+    }
+  }
+
+  const pingStatus =
+    pinged?.kind === 'busy'
+      ? { ok: false, text: t('Pinging…'), busy: true }
+      : pinged?.kind === 'answered'
+        ? { ok: true, text: t('Answered in {ms} ms', { ms: decimal(pinged.ms, 0) }) }
+        : pinged?.kind === 'failed'
+          ? { ok: false, text: pinged.text }
+          : null
+  return (
+    <>
+      <SettingRow
+        label={
+          <>
+            {pairing ? pairing.name : name}
+            {about}
+          </>
+        }
+        status={linkStatus(pairing, link)}
+      >
+        {pairing ? (
+          <button className="setting-button" onClick={() => void forgetPairing()}>
+            {t('Forget')}
+          </button>
+        ) : (
+          <button className="setting-button" onClick={onPair}>
+            {t('Pair…')}
+          </button>
+        )}
+      </SettingRow>
+      {pairing && (
+        <SettingRow
+          label={
+            <>
+              {t('Try the link')}
+              <InfoTip label={t('About Ping')}>
+                {t('Sends a ping to {name}, which shows a short notice. Here you see how fast it answered.', { name: pairing.name })}
+              </InfoTip>
+            </>
+          }
+          status={pingStatus}
+        >
+          <button className="setting-button" disabled={!link.connected || pinged?.kind === 'busy'} onClick={() => void tryLink()}>
+            {t('Ping')}
+          </button>
+        </SettingRow>
       )}
-    </SettingRow>
+    </>
   )
 }
 

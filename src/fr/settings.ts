@@ -360,7 +360,6 @@ export const settings = {
   'Links this PC with SyncR on your Android phone, on the home Wi-Fi only.': 'Relie ce PC à SyncR sur votre téléphone Android, uniquement sur le Wi-Fi de la maison.',
   'About the PC link': 'À propos du lien avec le PC',
   'Links this phone with SyncR on your PC, on the home Wi-Fi only.': 'Relie ce téléphone à SyncR sur votre PC, uniquement sur le Wi-Fi de la maison.',
-  Paired: 'Associé',
   'Not paired': 'Non associé',
   'Pair…': 'Associer…',
   Forget: 'Oublier',
@@ -389,4 +388,15 @@ export const settings = {
   'Wrong code 3 times. The PC shows a new one: type it.': 'Code erroné 3 fois. Le PC en affiche un nouveau : tapez-le.',
   '{name} isn’t showing a code. On the PC: Settings → Phone → Pair…': '{name} n’affiche pas de code. Sur le PC : Paramètres → Téléphone → Associer…',
   'Could not reach {name}: {error}': 'Impossible de joindre {name} : {error}',
+  'Not paired · forgotten on {name}': 'Non associé · oublié sur {name}',
+  'Not connected · last seen {time}': 'Non connecté · vu à {time}',
+  'Not connected · last seen {date}': 'Non connecté · vu le {date}',
+  'Try the link': 'Tester le lien',
+  'About Ping': 'À propos du ping',
+  'Sends a ping to {name}, which shows a short notice. Here you see how fast it answered.':
+    'Envoie un ping à {name}, qui affiche un court message. Ici, vous voyez en combien de temps il a répondu.',
+  'Pinging…': 'Ping en cours…',
+  'Answered in {ms} ms': 'Réponse en {ms} ms',
+  'No answer': 'Pas de réponse',
+  'Ping from {name}': 'Ping de {name}',
 }

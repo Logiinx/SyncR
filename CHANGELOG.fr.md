@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** associez le PC à l’application Android par un code à 6 chiffres (Paramètres → Téléphone)
+- **Nouveau :** voyez si le PC et le téléphone sont connectés, et testez le lien avec Ping
 
 ## [1.9.0] - 2026-12-01
 
