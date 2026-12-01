@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SyncR logo from design/icon.svg (100 units), shrunk to 68% and centered so Android's
+     round crop never cuts the corner arrows. Also the one-color "themed icon". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.68"
+        android:scaleY="0.68"
+        android:translateX="20"
+        android:translateY="20">
+        <path
+            android:pathData="M30,28h40v44h-40z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4.5"
+            android:strokeLineJoin="miter" />
+        <path
+            android:pathData="M39,39H55"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="5.5"
+            android:strokeLineCap="square" />
+        <path
+            android:pathData="M39,50H61M39,59H61"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeAlpha="0.75"
+            android:strokeWidth="3.5"
+            android:strokeLineCap="square" />
+        <path
+            android:pathData="M19,36V17H34M81,64V83H66"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4.5"
+            android:strokeLineCap="butt"
+            android:strokeLineJoin="miter" />
+        <path
+            android:pathData="M33,10.5L41,17L33,23.5ZM67,76.5L59,83L67,89.5Z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>
