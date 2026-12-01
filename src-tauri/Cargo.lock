@@ -860,7 +860,9 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "curve25519-dalek-derive",
+ "digest 0.11.3",
  "fiat-crypto",
+ "rand_core",
  "rustc_version",
  "subtle",
 ]
@@ -4107,6 +4109,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "spake2"
+version = "0.5.0-pre.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d5601a88f45d069ad786f75c4fb13e7f127b0aadda913fb2cd65948d3c9a561"
+dependencies = [
+ "curve25519-dalek",
+ "getrandom 0.4.3",
+ "hkdf",
+ "rand_core",
+ "sha2 0.11.3",
+]
+
+[[package]]
 name = "spki"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4221,12 +4236,14 @@ name = "syncr"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "getrandom 0.4.3",
  "log",
  "reqwest",
  "rustls",
  "serde",
  "serde_json",
  "snow",
+ "spake2",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

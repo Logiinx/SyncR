@@ -54,6 +54,12 @@ fn main() {
     "hardware_helper_remove",
     "hardware_widget",
     "widget_menu",
+    "phone_pair_start",
+    "phone_pair_cancel",
+    "phone_link_key",
+    "local_network",
+    "pc_find",
+    "pc_pair",
   ])))
   .expect("failed to build");
 }

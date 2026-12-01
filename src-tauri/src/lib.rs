@@ -26,9 +26,11 @@ mod widget_menu;
 mod widget_place;
 #[cfg(desktop)]
 mod window_place;
-// The PC <-> phone link on the home Wi-Fi, in both apps. Not called yet (pairing comes next)
+// The PC <-> phone link on the home Wi-Fi, in both apps (the network parts; the commands in
+// phone_service.rs). Parts of it are only used by one of the two apps.
 #[allow(dead_code)]
 mod phone_link;
+mod phone_service;
 
 // Brings the main window back (from the tray, minimized, or behind other windows)
 #[cfg(desktop)]
@@ -456,12 +458,17 @@ pub fn run() {
     .plugin(keystore::init())
     // Updates from GitHub Releases (updater.ts)
     .plugin(apk_updater::init())
+    // The link with the PC: the phone's name, "Nearby devices" (phone_service.rs)
+    .plugin(phone_service::phone::init())
     .invoke_handler(tauri::generate_handler![
       keystore::protect_secret,
       keystore::unprotect_secret,
       apk_updater::update_permission,
       apk_updater::update_progress,
-      apk_updater::install_update
+      apk_updater::install_update,
+      phone_service::phone::local_network,
+      phone_service::phone::pc_find,
+      phone_service::phone::pc_pair
     ]);
 
   #[cfg(windows)]
@@ -520,8 +527,13 @@ pub fn run() {
       hardware::helper::hardware_helper_setup,
       hardware::helper::hardware_helper_remove,
       hardware::widget::hardware_widget,
-      widget_menu::widget_menu
-    ]);
+      widget_menu::widget_menu,
+      phone_service::pc::phone_pair_start,
+      phone_service::pc::phone_pair_cancel,
+      phone_service::pc::phone_link_key
+    ])
+    // The link with the phone: its port, the pairing code (phone_service.rs)
+    .manage(phone_service::pc::PhoneLink::default());
 
   // Remembers the window's size, position (also on another monitor) and maximized state,
   // saved when the app closes and a second after each move (window_place.rs), restored at the

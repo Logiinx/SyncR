@@ -1,0 +1,305 @@
+// The app's commands for the PC <-> phone link (phoneLink.ts; the network parts in
+// phone_link.rs). The PC opens its port only while it shows a pairing code or is paired: never
+// if never paired. The pairing key is kept by the page, encrypted (secrets.ts), and handed to
+// the PC's side at start (phone_link_key). Step 2: pairing; the link itself comes next.
+
+use crate::phone_link;
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde::Serialize;
+
+#[derive(Serialize, Clone)]
+pub struct Paired {
+  key: String, // base64
+  name: String,
+}
+
+#[cfg(desktop)]
+pub mod pc {
+  use super::*;
+  use phone_link::{Key, PairError};
+  use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
+  use std::sync::atomic::{AtomicBool, Ordering};
+  use std::sync::{Arc, Mutex};
+  use std::thread::JoinHandle;
+  use std::time::{Duration, Instant};
+  use tauri::{AppHandle, Emitter, State};
+
+  // A code shows at most this long, gives this many tries, then a new one; after this many
+  // codes used up, pairing stops (someone is guessing: 9 tries in all, not endless)
+  const CODE_TIME: Duration = Duration::from_secs(5 * 60);
+  const TRIES: u8 = 3;
+  const CODES: u8 = 3;
+
+  struct Pairing {
+    code: String,
+    key: Key,
+    left: u8,
+    codes: u8,
+    until: Instant,
+  }
+
+  #[derive(Default)]
+  struct Shared {
+    pairing: Option<Pairing>,
+    key: Option<Key>,
+  }
+
+  struct Running {
+    stop: Arc<AtomicBool>,
+    threads: Vec<JoinHandle<()>>,
+  }
+
+  #[derive(Default)]
+  pub struct PhoneLink {
+    shared: Arc<Mutex<Shared>>,
+    running: Mutex<Option<Running>>,
+  }
+
+  fn pc_name() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".to_string())
+  }
+
+  #[derive(Serialize, Clone)]
+  pub struct Code {
+    code: String,
+    seconds: u64,
+  }
+
+  impl Pairing {
+    fn new() -> Result<Pairing, String> {
+      let code = phone_link::new_code().map_err(|e| e.to_string())?;
+      let key = phone_link::new_key().map_err(|e| e.to_string())?;
+      Ok(Pairing { code, key, left: TRIES, codes: 1, until: Instant::now() + CODE_TIME })
+    }
+
+    fn shown(&self) -> Code {
+      Code { code: self.code.clone(), seconds: CODE_TIME.as_secs() }
+    }
+  }
+
+  // The port, both ways: TCP for connections, UDP for "who's there" calls. A second SyncR on
+  // this PC (the test app next to the release one) can't open it: "port" for the page.
+  fn start(app: &AppHandle, link: &PhoneLink) -> Result<(), String> {
+    let mut running = link.running.lock().unwrap();
+    if running.is_some() {
+      return Ok(());
+    }
+    let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, phone_link::PORT)).map_err(|_| "port".to_string())?;
+    let finder = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, phone_link::PORT)).map_err(|_| "port".to_string())?;
+    let stop = Arc::new(AtomicBool::new(false));
+    let name = pc_name();
+    let answering = {
+      let stop = stop.clone();
+      let name = name.clone();
+      std::thread::spawn(move || phone_link::answer_finders(&finder, &name, &stop))
+    };
+    let accepting = {
+      let stop = stop.clone();
+      let shared = link.shared.clone();
+      let app = app.clone();
+      std::thread::spawn(move || {
+        for stream in listener.incoming() {
+          if stop.load(Ordering::Relaxed) {
+            break;
+          }
+          let Ok(mut stream) = stream else { continue };
+          let from_home = stream.peer_addr().map(|address| phone_link::is_local(address.ip())).unwrap_or(false);
+          if !from_home {
+            continue;
+          }
+          match phone_link::read_mode(&mut stream) {
+            Ok(phone_link::PAIR) => pair(&app, &shared, &mut stream, &name),
+            _ => {} // LINK: step 3; anything else: dropped
+          }
+        }
+      })
+    };
+    *running = Some(Running { stop, threads: vec![answering, accepting] });
+    Ok(())
+  }
+
+  // Closes the port when nothing needs it any more (no code shown, not paired). Waits for both
+  // threads, so a new start right after can open the port again.
+  fn stop_if_idle(link: &PhoneLink) {
+    {
+      let shared = link.shared.lock().unwrap();
+      if shared.pairing.is_some() || shared.key.is_some() {
+        return;
+      }
+    }
+    let Some(running) = link.running.lock().unwrap().take() else { return };
+    running.stop.store(true, Ordering::Relaxed);
+    // The connection thread waits for the next connection: one from here wakes it
+    let _ = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, phone_link::PORT).into(), Duration::from_secs(1));
+    for thread in running.threads {
+      let _ = thread.join();
+    }
+  }
+
+  // One phone trying the code. Wrong: a try less; the last one makes a new code (shown on the
+  // page through "phone-pair-code"), the last code ends pairing ("phone-pair-ended").
+  fn pair(app: &AppHandle, shared: &Arc<Mutex<Shared>>, stream: &mut TcpStream, name: &str) {
+    let (code, key) = {
+      let shared = shared.lock().unwrap();
+      match &shared.pairing {
+        Some(pairing) if Instant::now() < pairing.until => (Some(pairing.code.clone()), pairing.key),
+        _ => (None, [0; 32]),
+      }
+    };
+    let result = phone_link::pair_accept(stream, code.as_deref(), &key, name, || {
+      let mut shared = shared.lock().unwrap();
+      let Some(pairing) = shared.pairing.as_mut() else { return 0 };
+      pairing.left = pairing.left.saturating_sub(1);
+      if pairing.left > 0 {
+        return pairing.left;
+      }
+      let next = if pairing.codes < CODES { phone_link::new_code().ok() } else { None };
+      match next {
+        Some(code) => {
+          pairing.code = code;
+          pairing.left = TRIES;
+          pairing.codes += 1;
+          pairing.until = Instant::now() + CODE_TIME;
+          let _ = app.emit_to("main", "phone-pair-code", pairing.shown());
+        }
+        None => {
+          shared.pairing = None;
+          let _ = app.emit_to("main", "phone-pair-ended", "wrong");
+        }
+      }
+      0
+    });
+    let phone = match result {
+      Ok(phone) => phone,
+      Err(PairError::Failed(error)) => return log::info!("pairing failed: {error}"),
+      Err(_) => return,
+    };
+    // Cancelled meanwhile (or another code): the phone's key isn't kept
+    let mut shared = shared.lock().unwrap();
+    if shared.pairing.as_ref().is_some_and(|pairing| pairing.key == key) {
+      shared.pairing = None;
+      shared.key = Some(key);
+      let _ = app.emit_to("main", "phone-paired", Paired { key: STANDARD.encode(key), name: phone });
+    }
+  }
+
+  /// Pair…: a new code (and a new key for the phone), the port open. Error "port": another app
+  /// holds it.
+  #[tauri::command]
+  pub fn phone_pair_start(app: AppHandle, link: State<'_, PhoneLink>) -> Result<Code, String> {
+    let pairing = Pairing::new()?;
+    let shown = pairing.shown();
+    link.shared.lock().unwrap().pairing = Some(pairing);
+    if let Err(error) = start(&app, &link) {
+      link.shared.lock().unwrap().pairing = None;
+      return Err(error);
+    }
+    Ok(shown)
+  }
+
+  /// Cancel, the code ran out, or Settings closed: no more code; the port closes if not paired
+  #[tauri::command]
+  pub fn phone_pair_cancel(link: State<'_, PhoneLink>) {
+    link.shared.lock().unwrap().pairing = None;
+    stop_if_idle(&link);
+  }
+
+  /// The pairing key kept by the page (at start), or none (Forget): the port opens or closes
+  #[tauri::command]
+  pub fn phone_link_key(app: AppHandle, link: State<'_, PhoneLink>, key: Option<String>) -> Result<(), String> {
+    let key = match key {
+      Some(key) => {
+        let bytes = STANDARD.decode(key).map_err(|e| e.to_string())?;
+        Some(Key::try_from(bytes.as_slice()).map_err(|_| "key: not 32 bytes".to_string())?)
+      }
+      None => None,
+    };
+    link.shared.lock().unwrap().key = key;
+    match key {
+      Some(_) => start(&app, &link),
+      None => {
+        stop_if_idle(&link);
+        Ok(())
+      }
+    }
+  }
+}
+
+#[cfg(target_os = "android")]
+pub mod phone {
+  use super::*;
+  use phone_link::PairError;
+  use serde::Deserialize;
+  use serde_json::{json, Value};
+  use std::net::{Ipv4Addr, SocketAddr};
+  use std::time::Duration;
+  use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
+  use tauri::{Manager, State, Wry};
+
+  pub struct PhonePlugin(PluginHandle<Wry>);
+
+  pub fn init() -> TauriPlugin<Wry> {
+    Builder::new("phone")
+      .setup(|app, api| {
+        let handle = api.register_android_plugin("com.logiinx.syncr", "PhonePlugin")?;
+        app.manage(PhonePlugin(handle));
+        Ok(())
+      })
+      .build()
+  }
+
+  async fn run(plugin: &PhonePlugin, command: &str) -> Result<Value, String> {
+    plugin.0.run_mobile_plugin_async(command, json!({})).await.map_err(|e| e.to_string())
+  }
+
+  /// { allowed }: may SyncR talk to devices on the Wi-Fi (Android 17's "Nearby devices")? Asks
+  /// Android's question if not yet. open: Android's settings page for SyncR instead.
+  #[tauri::command]
+  pub async fn local_network(plugin: State<'_, PhonePlugin>, open: bool) -> Result<Value, String> {
+    run(&plugin, if open { "openSettings" } else { "localNetwork" }).await
+  }
+
+  #[derive(Serialize)]
+  pub struct FoundPc {
+    address: String,
+    name: String,
+  }
+
+  /// The PCs running SyncR on this Wi-Fi (a call to every device, answers for 2 s)
+  #[tauri::command]
+  pub async fn pc_find() -> Result<Vec<FoundPc>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+      let everyone = (Ipv4Addr::BROADCAST, phone_link::PORT).into();
+      let found = phone_link::find_pcs(everyone, Duration::from_secs(2)).map_err(|e| e.to_string())?;
+      Ok(found
+        .into_iter()
+        .filter(|(address, _)| phone_link::is_local(address.ip()))
+        .map(|(address, name)| FoundPc { address: address.to_string(), name })
+        .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+  }
+
+  #[derive(Deserialize)]
+  struct Name {
+    name: String,
+  }
+
+  /// Pairs with the PC at `address`. Errors: "not-pairing", "wrong:<tries left>" (0: a new code
+  /// on the PC), anything else is the network's own message.
+  #[tauri::command]
+  pub async fn pc_pair(plugin: State<'_, PhonePlugin>, address: String, code: String) -> Result<Paired, String> {
+    let address: SocketAddr = address.parse().map_err(|_| "address".to_string())?;
+    let name: Name = serde_json::from_value(run(&plugin, "deviceName").await?).map_err(|e| e.to_string())?;
+    let result = tauri::async_runtime::spawn_blocking(move || phone_link::pair(address, &code, &name.name))
+      .await
+      .map_err(|e| e.to_string())?;
+    match result {
+      Ok(paired) => Ok(Paired { key: STANDARD.encode(paired.key), name: paired.name }),
+      Err(PairError::NotPairing) => Err("not-pairing".to_string()),
+      Err(PairError::Wrong(left)) => Err(format!("wrong:{left}")),
+      Err(PairError::Failed(error)) => Err(error),
+    }
+  }
+}

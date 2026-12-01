@@ -21,6 +21,9 @@
     "allow-unprotect-secret",
     "allow-update-permission",
     "allow-update-progress",
-    "allow-install-update"
+    "allow-install-update",
+    "allow-local-network",
+    "allow-pc-find",
+    "allow-pc-pair"
   ]
 }
