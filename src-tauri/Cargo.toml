@@ -34,6 +34,8 @@ base64 = "0.22"
 # nothing new gets built: rustls with ring, already there through tauri-plugin-updater.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# The PC <-> phone link (phone_link.rs): the Noise protocol, only the parts we use
+snow = { version = "0.10.3", default-features = false, features = ["std", "use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
 
 # The updater only exists on desktop (not Android/iOS).
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

@@ -26,6 +26,9 @@ mod widget_menu;
 mod widget_place;
 #[cfg(desktop)]
 mod window_place;
+// The PC <-> phone link on the home Wi-Fi, in both apps. Not called yet (pairing comes next)
+#[allow(dead_code)]
+mod phone_link;
 
 // Brings the main window back (from the tray, minimized, or behind other windows)
 #[cfg(desktop)]

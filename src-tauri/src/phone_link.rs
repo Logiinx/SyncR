@@ -1,0 +1,350 @@
+// The link between the PC and the phone on the home Wi-Fi (Android app, phase 2). The PC waits,
+// the phone finds it and connects. Every connection is encrypted with the Noise protocol and the
+// key both sides got at pairing: a device without the key can't get past the first message, and
+// each connection gets fresh keys (an old recording can't be read even if the key leaks later).
+// Here: finding the PC and the encrypted connection. Pairing and the app's commands use them.
+
+use std::io::{self, Read, Write};
+use std::net::{IpAddr, SocketAddr, TcpStream, UdpSocket};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// One fixed port, UDP for finding and TCP for the link: a single Fort Firewall rule
+pub const PORT: u16 = 47613;
+
+/// The pairing key: 32 random bytes both sides keep (secrets.ts)
+pub type Key = [u8; 32];
+
+// NNpsk0: no long-term key pairs, only the shared key, mixed in from the first message on
+const NOISE: &str = "Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s";
+// Mixed into the handshake: a connection made by another program or version fails at once
+const PROLOGUE: &[u8] = b"SyncR link 1";
+// Finding: the phone calls on the Wi-Fi, each PC answers with its name
+const ASK: &[u8] = b"SyncR? 1";
+const ANSWER: &[u8] = b"SyncR! 1 ";
+const MAX_NAME: usize = 64;
+// A device that connects and then says nothing (or too slowly) is dropped after this
+const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
+const CONNECT_TIME: Duration = Duration::from_secs(3);
+// A frame's length is two bytes, so a Noise message is at most 65535 bytes; 16 are its seal
+const MAX_FRAME: usize = 65535;
+const SEAL: usize = 16;
+/// The largest message `Sender::send` takes (bigger things are cut into pieces by the caller)
+pub const MAX_MESSAGE: usize = MAX_FRAME - SEAL;
+
+fn bad(what: &str) -> io::Error {
+  io::Error::new(io::ErrorKind::InvalidData, what.to_string())
+}
+
+fn noise_error(error: snow::Error) -> io::Error {
+  // Decrypt = the other side has another key (or the bytes were changed on the way)
+  bad(&format!("link: {error}"))
+}
+
+/// Only devices on the home network get an answer (private, link-local or this PC's own
+/// addresses), never one from the internet even if a router let it through
+pub fn is_local(ip: IpAddr) -> bool {
+  match ip {
+    IpAddr::V4(ip) => ip.is_private() || ip.is_link_local() || ip.is_loopback(),
+    IpAddr::V6(ip) => {
+      ip.is_loopback() || (ip.segments()[0] & 0xffc0) == 0xfe80 || (ip.segments()[0] & 0xfe00) == 0xfc00
+    }
+  }
+}
+
+// --- Finding the PC -------------------------------------------------------------------------
+
+/// The PC's side: answers every "SyncR?" call that reaches `socket` with the PC's name. Runs
+/// until the app closes (a thread of its own).
+pub fn answer_finders(socket: &UdpSocket, name: &str) {
+  let mut answer = ANSWER.to_vec();
+  answer.extend_from_slice(short_name(name).as_bytes());
+  let mut buffer = [0u8; 64];
+  loop {
+    match socket.recv_from(&mut buffer) {
+      Ok((length, from)) => {
+        if &buffer[..length] == ASK && is_local(from.ip()) {
+          let _ = socket.send_to(&answer, from);
+        }
+      }
+      // Windows reports an earlier answer that couldn't be delivered as an error here: not a
+      // reason to stop. The pause keeps a broken socket from using a whole core.
+      Err(_) => std::thread::sleep(Duration::from_millis(50)),
+    }
+  }
+}
+
+fn short_name(name: &str) -> &str {
+  let mut end = name.len().min(MAX_NAME);
+  while !name.is_char_boundary(end) {
+    end -= 1;
+  }
+  &name[..end]
+}
+
+/// The phone's side: calls `to` (the Wi-Fi's broadcast address, so every device hears it) and
+/// collects the PCs that answer within `wait`: their address (connect to the same port) and
+/// name. The call is repeated a few times, as Wi-Fi may drop one.
+pub fn find_pcs(to: SocketAddr, wait: Duration) -> io::Result<Vec<(SocketAddr, String)>> {
+  let socket = UdpSocket::bind(("0.0.0.0", 0))?;
+  socket.set_broadcast(true)?;
+  let start = Instant::now();
+  let mut next_call = start;
+  let mut found: Vec<(SocketAddr, String)> = Vec::new();
+  let mut buffer = [0u8; 128];
+  while start.elapsed() < wait {
+    if Instant::now() >= next_call {
+      socket.send_to(ASK, to)?;
+      next_call += wait / 3;
+    }
+    let until = next_call.min(start + wait);
+    let left = until.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+    socket.set_read_timeout(Some(left))?;
+    let Ok((length, from)) = socket.recv_from(&mut buffer) else { continue };
+    let Some(name) = buffer[..length].strip_prefix(ANSWER) else { continue };
+    let Ok(name) = std::str::from_utf8(name) else { continue };
+    if !found.iter().any(|(address, _)| *address == from) {
+      found.push((from, short_name(name.trim()).to_string()));
+    }
+  }
+  Ok(found)
+}
+
+// --- The encrypted connection ---------------------------------------------------------------
+
+fn write_frame(stream: &mut TcpStream, frame: &[u8]) -> io::Result<()> {
+  let mut bytes = Vec::with_capacity(2 + frame.len());
+  bytes.extend_from_slice(&(frame.len() as u16).to_be_bytes());
+  bytes.extend_from_slice(frame);
+  stream.write_all(&bytes)
+}
+
+fn read_frame(stream: &mut TcpStream) -> io::Result<Vec<u8>> {
+  let mut length = [0u8; 2];
+  stream.read_exact(&mut length)?;
+  let length = u16::from_be_bytes(length) as usize;
+  if length < SEAL {
+    return Err(bad("link: frame too short"));
+  }
+  let mut frame = vec![0u8; length];
+  stream.read_exact(&mut frame)?;
+  Ok(frame)
+}
+
+fn builder(key: &Key) -> io::Result<snow::Builder<'_>> {
+  let params = NOISE.parse().map_err(noise_error)?;
+  snow::Builder::new(params).prologue(PROLOGUE).map_err(noise_error)?.psk(0, key).map_err(noise_error)
+}
+
+/// The phone's side: connects to the PC at `address` and proves both have `key`
+pub fn connect(address: SocketAddr, key: &Key) -> io::Result<(Sender, Receiver)> {
+  let mut stream = TcpStream::connect_timeout(&address, CONNECT_TIME)?;
+  stream.set_read_timeout(Some(HANDSHAKE_TIME))?;
+  stream.set_write_timeout(Some(HANDSHAKE_TIME))?;
+  let mut handshake = builder(key)?.build_initiator().map_err(noise_error)?;
+  let mut buffer = [0u8; 256];
+  let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
+  write_frame(&mut stream, &buffer[..length])?;
+  let answer = read_frame(&mut stream)?;
+  handshake.read_message(&answer, &mut buffer).map_err(noise_error)?;
+  let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
+  halves(stream, noise)
+}
+
+/// The PC's side: a phone connected to the PC's port; checks that it has `key`. Fails (and the
+/// connection should be dropped) for anything else: another key, another program, silence.
+pub fn accept(mut stream: TcpStream, key: &Key) -> io::Result<(Sender, Receiver)> {
+  stream.set_read_timeout(Some(HANDSHAKE_TIME))?;
+  stream.set_write_timeout(Some(HANDSHAKE_TIME))?;
+  let mut handshake = builder(key)?.build_responder().map_err(noise_error)?;
+  let call = read_frame(&mut stream)?;
+  let mut buffer = [0u8; 256];
+  handshake.read_message(&call, &mut buffer).map_err(noise_error)?;
+  let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
+  write_frame(&mut stream, &buffer[..length])?;
+  let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
+  halves(stream, noise)
+}
+
+// Two halves, so one thread can wait for messages while another sends. Each keeps its own
+// counter (the Noise nonce): messages arrive in order over TCP, so both sides count alike.
+fn halves(stream: TcpStream, noise: snow::StatelessTransportState) -> io::Result<(Sender, Receiver)> {
+  stream.set_read_timeout(None)?;
+  stream.set_write_timeout(Some(HANDSHAKE_TIME))?;
+  stream.set_nodelay(true)?;
+  let noise = Arc::new(noise);
+  let sender = Sender { stream: stream.try_clone()?, noise: noise.clone(), nonce: 0 };
+  Ok((sender, Receiver { stream, noise, nonce: 0 }))
+}
+
+pub struct Sender {
+  stream: TcpStream,
+  noise: Arc<snow::StatelessTransportState>,
+  nonce: u64,
+}
+
+impl Sender {
+  pub fn send(&mut self, message: &[u8]) -> io::Result<()> {
+    if message.len() > MAX_MESSAGE {
+      return Err(io::Error::new(io::ErrorKind::InvalidInput, "link: message too long"));
+    }
+    let mut frame = vec![0u8; message.len() + SEAL];
+    let length = self.noise.write_message(self.nonce, message, &mut frame).map_err(noise_error)?;
+    self.nonce += 1;
+    write_frame(&mut self.stream, &frame[..length])
+  }
+
+  /// Ends the connection: the other side's `receive` fails, and so does this side's
+  pub fn close(&self) {
+    let _ = self.stream.shutdown(std::net::Shutdown::Both);
+  }
+}
+
+pub struct Receiver {
+  stream: TcpStream,
+  noise: Arc<snow::StatelessTransportState>,
+  nonce: u64,
+}
+
+impl Receiver {
+  /// Waits for the next message. An error means the connection is over (closed, broken, or a
+  /// message that wasn't sealed with this connection's keys): drop both halves.
+  pub fn receive(&mut self) -> io::Result<Vec<u8>> {
+    let frame = read_frame(&mut self.stream)?;
+    let mut message = vec![0u8; frame.len()];
+    let length = self.noise.read_message(self.nonce, &frame, &mut message).map_err(noise_error)?;
+    self.nonce += 1;
+    message.truncate(length);
+    Ok(message)
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use std::net::TcpListener;
+  use std::thread;
+
+  const KEY: Key = [7; 32];
+
+  // A PC on this machine: accepts one connection with `key`, hands back its result
+  fn pc(key: Key) -> (SocketAddr, thread::JoinHandle<io::Result<(Sender, Receiver)>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let handle = thread::spawn(move || accept(listener.accept()?.0, &key));
+    (address, handle)
+  }
+
+  #[test]
+  fn same_key_talks_both_ways() {
+    let (address, handle) = pc(KEY);
+    let (mut phone_out, mut phone_in) = connect(address, &KEY).unwrap();
+    let (mut pc_out, mut pc_in) = handle.join().unwrap().unwrap();
+    let big = vec![42u8; MAX_MESSAGE];
+    for message in [&b"ping"[..], &[], &big] {
+      phone_out.send(message).unwrap();
+      assert_eq!(pc_in.receive().unwrap(), message);
+    }
+    for count in 0..100u32 {
+      pc_out.send(&count.to_be_bytes()).unwrap();
+    }
+    for count in 0..100u32 {
+      assert_eq!(phone_in.receive().unwrap(), count.to_be_bytes());
+    }
+  }
+
+  #[test]
+  fn other_key_is_refused_on_both_sides() {
+    let (address, handle) = pc(KEY);
+    let phone = connect(address, &[8; 32]);
+    assert!(handle.join().unwrap().is_err());
+    assert!(phone.is_err());
+  }
+
+  #[test]
+  fn another_program_is_refused() {
+    let (address, handle) = pc(KEY);
+    let mut stranger = TcpStream::connect(address).unwrap();
+    // 32 bytes, as the first two say: refused for its content, not for being slow
+    stranger.write_all(b"\x00\x20GET / HTTP/1.1\r\nHost: x\r\n\r\n12345").unwrap();
+    assert!(handle.join().unwrap().is_err());
+  }
+
+  #[test]
+  fn too_long_message_is_refused() {
+    let (address, handle) = pc(KEY);
+    let (mut phone_out, _phone_in) = connect(address, &KEY).unwrap();
+    let _pc = handle.join().unwrap().unwrap();
+    assert!(phone_out.send(&vec![0; MAX_MESSAGE + 1]).is_err());
+  }
+
+  #[test]
+  fn closing_ends_the_other_side() {
+    let (address, handle) = pc(KEY);
+    let (phone_out, _phone_in) = connect(address, &KEY).unwrap();
+    let (_pc_out, mut pc_in) = handle.join().unwrap().unwrap();
+    phone_out.close();
+    assert!(pc_in.receive().is_err());
+  }
+
+  #[test]
+  fn a_message_changed_on_the_way_is_refused() {
+    // A relay between phone and PC that flips one bit of the first message after the handshake
+    let (pc_address, handle) = pc(KEY);
+    let relay = TcpListener::bind("127.0.0.1:0").unwrap();
+    let relay_address = relay.local_addr().unwrap();
+    thread::spawn(move || {
+      let (mut from_phone, _) = relay.accept().unwrap();
+      let mut to_pc = TcpStream::connect(pc_address).unwrap();
+      let mut back = to_pc.try_clone().unwrap();
+      let mut to_phone = from_phone.try_clone().unwrap();
+      thread::spawn(move || io::copy(&mut back, &mut to_phone));
+      let call = read_frame(&mut from_phone).unwrap();
+      write_frame(&mut to_pc, &call).unwrap();
+      let mut message = read_frame(&mut from_phone).unwrap();
+      message[0] ^= 1;
+      write_frame(&mut to_pc, &message).unwrap();
+    });
+    let (mut phone_out, _phone_in) = connect(relay_address, &KEY).unwrap();
+    let (_pc_out, mut pc_in) = handle.join().unwrap().unwrap();
+    phone_out.send(b"hello").unwrap();
+    assert!(pc_in.receive().is_err());
+  }
+
+  #[test]
+  fn phone_finds_the_pc_by_name() {
+    let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let address = socket.local_addr().unwrap();
+    thread::spawn(move || answer_finders(&socket, "DESKTOP-1"));
+    let found = find_pcs(address, Duration::from_millis(600)).unwrap();
+    assert_eq!(found, vec![(address, "DESKTOP-1".to_string())]);
+  }
+
+  #[test]
+  fn other_calls_get_no_answer() {
+    let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let address = socket.local_addr().unwrap();
+    thread::spawn(move || answer_finders(&socket, "DESKTOP-1"));
+    let asker = UdpSocket::bind("127.0.0.1:0").unwrap();
+    asker.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+    asker.send_to(b"SyncR? 2", address).unwrap();
+    assert!(asker.recv_from(&mut [0; 64]).is_err());
+  }
+
+  #[test]
+  fn long_names_are_cut_on_a_letter() {
+    let name = "é".repeat(40);
+    assert_eq!(short_name(&name).len(), 64);
+    assert!(short_name(&name).chars().all(|letter| letter == 'é'));
+  }
+
+  #[test]
+  fn only_home_network_addresses_count() {
+    for ip in ["192.168.1.20", "10.0.0.2", "172.16.5.1", "169.254.1.1", "127.0.0.1", "fe80::1", "fd00::1"] {
+      assert!(is_local(ip.parse().unwrap()), "{ip}");
+    }
+    for ip in ["8.8.8.8", "172.32.0.1", "2001:db8::1"] {
+      assert!(!is_local(ip.parse().unwrap()), "{ip}");
+    }
+  }
+}
