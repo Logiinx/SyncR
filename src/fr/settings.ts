@@ -369,6 +369,8 @@ export const settings = {
   'Wrong code 3 times: here’s a new one': 'Code erroné 3 fois : en voici un nouveau',
   'Your firewall may ask once: allow SyncR': 'Votre pare-feu peut demander une fois : autorisez SyncR',
   'Wrong code too many times. Click Pair… for a new code.': 'Code erroné trop de fois. Cliquez sur Associer… pour un nouveau code.',
+  'Wrong code too many times. On the PC: Settings → Phone → Pair… for a new code.':
+    'Code erroné trop de fois. Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
   'The code ran out. Click Pair… for a new code.': 'Le code a expiré. Cliquez sur Associer… pour un nouveau code.',
   'Another SyncR on this PC is using the link. Close it, then try again.': 'Un autre SyncR sur ce PC utilise le lien. Fermez-le, puis réessayez.',
   'Pair with {name}': 'Associer à {name}',

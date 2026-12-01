@@ -37,7 +37,9 @@ const PAIR_PROLOGUE: &[u8] = b"SyncR pair 1";
 const PHONE_SIDE: &[u8] = b"SyncR phone";
 const PC_SIDE: &[u8] = b"SyncR PC";
 const NOT_PAIRING: &[u8] = b"not pairing";
-const WRONG: &[u8] = b"wrong "; // + one byte: tries left with this code (0: the PC made a new one)
+const WRONG: &[u8] = b"wrong "; // + one byte: tries left with this code (0: the PC made a new one; STOPPED)
+/// Tries left = this: too many wrong codes, the PC stopped pairing
+pub const STOPPED: u8 = u8::MAX;
 // A device that connects and then says nothing (or too slowly) is dropped after this
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
 const CONNECT_TIME: Duration = Duration::from_secs(3);
@@ -205,7 +207,7 @@ pub fn accept(mut stream: TcpStream, key: &Key) -> io::Result<(Sender, Receiver)
 pub enum PairError {
   /// The PC isn't showing a code (Pair… not clicked, or the code ran out)
   NotPairing,
-  /// Wrong code; tries left with this code (0: the PC shows a new one)
+  /// Wrong code; tries left with this code (0: the PC shows a new one; STOPPED: pairing ended)
   Wrong(u8),
   /// Anything else: not reachable, cut off, another program
   Failed(String),
@@ -265,7 +267,11 @@ pub fn new_key() -> io::Result<Key> {
 /// The phone's side: pairs with the PC at `address` using the `code` shown on it, sending the
 /// phone's `name`
 pub fn pair(address: SocketAddr, code: &str, name: &str) -> Result<Paired, PairError> {
-  let mut stream = open(address, PAIR)?;
+  // Port closed: the PC stopped showing its code (Cancel, ran out) or SyncR closed there
+  let mut stream = open(address, PAIR).map_err(|error| match error.kind() {
+    io::ErrorKind::ConnectionRefused => PairError::NotPairing,
+    _ => error.into(),
+  })?;
   let (spake, ours) = spake(code, true);
   write_frame(&mut stream, &ours)?;
   let theirs = read_frame_from(&mut stream, 0)?;
@@ -449,6 +455,12 @@ mod tests {
     let (address, handle) = pairing_pc(None);
     assert_eq!(pair(address, "042917", "Phone"), Err(PairError::NotPairing));
     assert_eq!(handle.join().unwrap(), (Err(PairError::NotPairing), 0));
+  }
+
+  #[test]
+  fn closed_port_is_not_pairing() {
+    let address = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap(); // closed at once
+    assert_eq!(pair(address, "042917", "Phone"), Err(PairError::NotPairing));
   }
 
   #[test]

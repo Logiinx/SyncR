@@ -165,6 +165,7 @@ pub mod pc {
         None => {
           shared.pairing = None;
           let _ = app.emit_to("main", "phone-pair-ended", "wrong");
+          return phone_link::STOPPED;
         }
       }
       0
@@ -298,6 +299,7 @@ pub mod phone {
     match result {
       Ok(paired) => Ok(Paired { key: STANDARD.encode(paired.key), name: paired.name }),
       Err(PairError::NotPairing) => Err("not-pairing".to_string()),
+      Err(PairError::Wrong(phone_link::STOPPED)) => Err("stopped".to_string()),
       Err(PairError::Wrong(left)) => Err(format!("wrong:{left}")),
       Err(PairError::Failed(error)) => Err(error),
     }

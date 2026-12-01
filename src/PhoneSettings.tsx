@@ -39,6 +39,7 @@ export function PhoneSection() {
         setShown({ code: payload.code, until: Date.now() + payload.seconds * 1000, renewed: true }),
       ),
       listen('phone-pair-ended', () => {
+        void invoke('phone_pair_cancel') // the port closes if not paired
         setShown(null)
         setError(t('Wrong code too many times. Click Pair… for a new code.'))
       }),
@@ -240,6 +241,7 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
       const wrong = /^wrong:(\d+)$/.exec(message)
       if (wrong && Number(wrong[1]) > 0) setError(plural(Number(wrong[1]), 'Wrong code · {n} try left', 'Wrong code · {n} tries left'))
       else if (wrong) setError(t('Wrong code 3 times. The PC shows a new one: type it.'))
+      else if (message === 'stopped') setError(t('Wrong code too many times. On the PC: Settings → Phone → Pair… for a new code.'))
       else if (message === 'not-pairing') setError(t('{name} isn’t showing a code. On the PC: Settings → Phone → Pair…', { name: pc.name }))
       else setError(t('Could not reach {name}: {error}', { name: pc.name, error: message }))
     }
