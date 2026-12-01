@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-01
+
 **App**
 - **New:** SyncR as an Android app (.apk on the release page), updates itself
 
