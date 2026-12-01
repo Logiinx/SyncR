@@ -357,6 +357,10 @@ pub fn run() {
     // Opens links from notes in the normal web browser
     .plugin(tauri_plugin_opener::init());
 
+  // Android: the Dropbox and Google sign-ins come back through a syncr://signin link (signIn.ts)
+  #[cfg(target_os = "android")]
+  let builder = builder.plugin(tauri_plugin_deep_link::init());
+
   #[cfg(windows)]
   let builder = builder
     // The own Twitch player's page and video

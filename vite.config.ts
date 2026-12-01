@@ -36,6 +36,9 @@ export default defineConfig({
   // Makes the version from package.json available in the app as __APP_VERSION__
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    // A test build of the apps (Tauri says so while building): the Android app's sign-ins then
+    // come back through the dev server on the PC (signIn.ts)
+    __TEST_BUILD__: JSON.stringify(process.env.TAURI_ENV_DEBUG === 'true'),
   },
   // Dev server only: check files for changes regularly. The normal file watcher
   // sometimes missed edits on Windows and served old code.

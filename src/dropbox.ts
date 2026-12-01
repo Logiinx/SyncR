@@ -5,7 +5,8 @@
 import { DROPBOX_SECRET, getSecret, setSecret } from './secrets'
 import { forgetRemoteListing } from './db'
 import { t } from './i18n'
-import { base64Url, challengeFor, isOwnSignInState, newSignInState, returnKind } from './signIn'
+import { isAndroidApp } from './platform'
+import { addressParams, ANDROID_RETURN, base64Url, challengeFor, isOwnSignInState, newSignInState, openSignInPage, returnKind } from './signIn'
 
 const APP_KEY = '5600l0im00ni2so' // i18n-ok
 const VERIFIER_KEY = 'syncr.dropbox.verifier'
@@ -73,9 +74,11 @@ interface Auth {
 
 // Where Dropbox sends the user back. Must match a Redirect URI in the Dropbox app settings:
 // http://localhost:5173/, https://tauri.localhost/, https://logiinx.github.io/SyncR/
+// The Android app's come back to the web version's address (signIn.ts).
 function redirectUri() {
-  return new URL(import.meta.env.BASE_URL, location.origin).href
+  return isAndroidApp() ? ANDROID_RETURN : appAddress()
 }
+const appAddress = () => new URL(import.meta.env.BASE_URL, location.origin).href
 
 function loadAuth(): Auth | null {
   try {
@@ -104,7 +107,7 @@ export function connectedName() {
 
 // ---------- Sign in / out ----------
 
-// Leaves the app and opens the Dropbox sign-in page. Dropbox comes back with ?state=dropbox-…&code=…
+// Leaves the app and opens the Dropbox sign-in page (Android app: a browser sheet over it). Dropbox comes back with ?state=dropbox-…&code=…
 export async function connect() {
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
   localStorage.setItem(VERIFIER_KEY, verifier)
@@ -117,31 +120,33 @@ export async function connect() {
     redirect_uri: redirectUri(),
     token_access_type: 'offline', // gives a refresh token, so no re-login
   })
-  location.href = `https://www.dropbox.com/oauth2/authorize?${params}`
+  await openSignInPage(`https://www.dropbox.com/oauth2/authorize?${params}`)
 }
 
 // True right after coming back from the Dropbox sign-in page. Also with no state at all: a
 // sign-in started before v0.38.9 (it fails as expired).
-export function isDropboxReturn() {
-  const params = new URL(location.href).searchParams
-  if (params.has('state')) return returnKind() === 'dropbox'
+// `params`: the answer, from the address unless the Android app got it through a link.
+export function isDropboxReturn(params = addressParams()) {
+  if (params.has('state')) return returnKind(params) === 'dropbox'
   return params.has('code') || params.has('error')
 }
 
-// Call once at startup. If we just came back from Dropbox, finish the sign-in.
+// Call once at startup. If we just came back from Dropbox, finish the sign-in. The Android app
+// also calls it with each answer that comes through a link (`params`).
 // Returns why the sign-in failed, if it did (shown after "Dropbox sign-in failed: ", SyncButton.tsx).
-export async function finishConnect(): Promise<string | null> {
-  if (!isDropboxReturn()) return null
-  const url = new URL(location.href)
-  const code = url.searchParams.get('code')
-  const error = url.searchParams.get('error_description') ?? url.searchParams.get('error')
+export async function finishConnect(params?: URLSearchParams): Promise<string | null> {
+  const fromAddress = !params
+  params ??= addressParams()
+  if (!isDropboxReturn(params)) return null
+  const code = params.get('code')
+  const error = params.get('error_description') ?? params.get('error')
 
   // Remove ?code=… from the address bar
-  history.replaceState(null, '', redirectUri())
+  if (fromAddress) history.replaceState(null, '', appAddress())
   const verifier = localStorage.getItem(VERIFIER_KEY)
   localStorage.removeItem(VERIFIER_KEY)
 
-  const ownState = isOwnSignInState('dropbox', url.searchParams.get('state'))
+  const ownState = isOwnSignInState('dropbox', params.get('state'))
 
   if (error) return error // Dropbox's own words
   // Not the latest sign-in started here (an older tab, or a link from someone else)

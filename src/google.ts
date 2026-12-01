@@ -3,8 +3,8 @@ import { t } from './i18n'
 import { db } from './db'
 import { igdbProxyFetch } from './igdb'
 import { getSecret, GOOGLE_SECRET, setSecret } from './secrets'
-import { base64Url, challengeFor, isOwnSignInState, newSignInState, returnKind } from './signIn'
-import { isPcApp } from './platform'
+import { addressParams, ANDROID_RETURN, base64Url, challengeFor, isOwnSignInState, newSignInState, openSignInPage, returnKind } from './signIn'
+import { isAndroidApp, isPcApp } from './platform'
 
 // Google Calendar sign-in (OAuth 2 with PKCE). Google only gives a lasting sign-in (refresh
 // token) to a web app when the request includes the client secret, which can't be in the app
@@ -32,9 +32,10 @@ export const appAddress = () => new URL(import.meta.env.BASE_URL, location.origi
 
 // Where Google sends the user back; must be a redirect URI of the client in Google Cloud. The
 // app's own address, except in the PC app: there the sign-in runs in the normal browser, and
-// SyncR listens for the return on this address (src-tauri/src/lib.rs, google_sign_in).
+// SyncR listens for the return on this address (src-tauri/src/lib.rs, google_sign_in). The
+// Android app's come back to the web version's address (signIn.ts).
 const PC_ADDRESS = 'http://localhost:47615/'
-export const redirectUri = () => (isPcApp() ? PC_ADDRESS : appAddress())
+export const redirectUri = () => (isPcApp() ? PC_ADDRESS : isAndroidApp() ? ANDROID_RETURN : appAddress())
 
 function loadAuth(): Auth | null {
   try {
@@ -56,14 +57,15 @@ export const isConnected = () => loadAuth() !== null
 export const connectedName = () => loadAuth()?.name
 
 // True right after coming back from Google Calendar's sign-in page
-export const isGoogleReturn = () => returnKind() === 'google'
+export const isGoogleReturn = (params = addressParams()) => returnKind(params) === 'google'
 
 // ---------- Sign in / out ----------
 
 type Result = { ok: boolean; text: string }
 
 // Opens Google's sign-in page. Google comes back with ?state=google-…&code=…
-// Phone/browser: leaves the app (finishConnect() completes it on return; returns null).
+// Phone/browser: leaves the app (finishConnect() completes it on return; returns null). The
+// Android app opens it in a browser sheet over the app, and gets the answer through a link.
 // PC app: the page opens in the normal browser and this waits for its return (lib.rs), then
 // completes the sign-in and returns the result.
 export async function connect(): Promise<Result | null> {
@@ -82,7 +84,7 @@ export async function connect(): Promise<Result | null> {
   })
   const url = `https://accounts.google.com/o/oauth2/v2/auth?${params}`
   if (!isPcApp()) {
-    location.href = url
+    await openSignInPage(url)
     return null
   }
   const query = await invoke<string>('google_sign_in', { url })
@@ -94,13 +96,13 @@ export async function tokenRequest(body: Record<string, string>) {
   return igdbProxyFetch('google/token', JSON.stringify(body), REQUEST_TIMEOUT_MS)
 }
 
-// Call once at startup. If we just came back from Google, finish the sign-in.
+// Call once at startup. If we just came back from Google, finish the sign-in. The Android app
+// also calls it with each answer that comes through a link (`params`).
 // Returns null if there was nothing to do, otherwise a message for the user (ok: it worked).
-export async function finishConnect(): Promise<Result | null> {
-  if (!isGoogleReturn()) return null
-  const params = new URL(location.href).searchParams
-  history.replaceState(null, '', appAddress()) // removes ?code=… from the address bar
-  return finish(params)
+export async function finishConnect(params?: URLSearchParams): Promise<Result | null> {
+  if (!isGoogleReturn(params)) return null
+  if (!params) history.replaceState(null, '', appAddress()) // removes ?code=… from the address bar
+  return finish(params ?? addressParams())
 }
 
 // Google's answer (what came after "?"): gets the tokens

@@ -7,6 +7,7 @@ import ContextMenu from './ContextMenu'
 import { dropOldKey, forgetKey, getKey } from './crypto'
 import { connect, disconnect, finishConnect, isConnected, isDropboxReturn } from './dropbox'
 import { finishConnect as finishGoogleConnect } from './google'
+import { onAppSignIn } from './signIn'
 import { finishGmailConnect } from './gmail'
 import PassphraseDialog from './PassphraseDialog'
 import type { SyncResult } from './sync'
@@ -126,26 +127,33 @@ function SyncButton() {
       setAskPassphrase(true)
     })
 
-    // Just came back from the Dropbox sign-in: ask for the passphrase right away
-    const justConnected = isDropboxReturn()
-    finishConnect()
-      .then((error) => {
-        setSignInError(error)
-        if (justConnected && !error) refreshKey().then(() => setAskPassphrase(true))
-      })
-      .catch((e) => setSignInError(String(e)))
-    // Just came back from Google Calendar's or a Gmail account's sign-in (Settings): its
-    // result shows here too
-    for (const finish of [finishGoogleConnect, finishGmailConnect]) {
-      finish()
-        .then((result) => result && showMessage(result.text, result.ok))
-        .catch((e) => showMessage(e instanceof Error ? e.message : String(e)))
+    // Just came back from the Dropbox sign-in: ask for the passphrase right away.
+    // `params`: an answer the Android app got through a link (signIn.ts), else the address.
+    const finishSignIns = (params?: URLSearchParams) => {
+      const justConnected = isDropboxReturn(params)
+      finishConnect(params)
+        .then((error) => {
+          setSignInError(error)
+          if (justConnected && !error) refreshKey().then(() => setAskPassphrase(true))
+        })
+        .catch((e) => setSignInError(String(e)))
+      // Just came back from Google Calendar's or a Gmail account's sign-in (Settings): its
+      // result shows here too. Gmail is PC only (it signs in through Windows' browser).
+      const others = params ? [() => finishGoogleConnect(params)] : [finishGoogleConnect, finishGmailConnect]
+      for (const finish of others) {
+        finish()
+          .then((result) => result && showMessage(result.text, result.ok))
+          .catch((e) => showMessage(e instanceof Error ? e.message : String(e)))
+      }
     }
+    finishSignIns()
+    const stopAppSignIns = onAppSignIn(finishSignIns)
 
     return () => {
       window.removeEventListener('dropbox-change', refreshConnected)
       window.removeEventListener('sync-key-change', refreshKey)
       window.removeEventListener('sync-notice', onNotice)
+      stopAppSignIns()
     }
   }, [])
 
@@ -159,7 +167,7 @@ function SyncButton() {
   async function onClick() {
     hideHover()
     setSignInError(null)
-    if (!connected) connect()
+    if (!connected) connect().catch((e) => setSignInError(String(e)))
     else if (!unlocked) setAskPassphrase(true)
     else {
       const result = await syncByUser()

@@ -71,4 +71,8 @@ export const sync = {
   'Dropbox download failed ({status})': 'Échec du téléchargement Dropbox ({status})',
   'Dropbox upload failed ({status})': 'Échec de l’envoi vers Dropbox ({status})',
   'Dropbox longpoll failed ({status})': 'Échec de l’attente Dropbox ({status})',
+  // Android app: the page a sign-in comes back to (BackToApp.tsx)
+  'Back to SyncR': 'Retour à SyncR',
+  "SyncR finishes the sign-in. If it doesn't open by itself, tap Open SyncR.":
+    'SyncR termine la connexion. S’il ne s’ouvre pas tout seul, touchez Ouvrir SyncR.',
 }

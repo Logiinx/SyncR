@@ -12,6 +12,8 @@ import { startClosingAnimations } from './animations'
 import { loadSecrets } from './secrets'
 import { prepareLocalDb, receiveLocalKey } from './localDb'
 import KeyMissing from './KeyMissing'
+import BackToApp from './BackToApp'
+import { appSignInLink } from './signIn'
 import LockScreen from './LockScreen'
 import { followLanguageChoice, startTrayTexts } from './language'
 import { followTabColors } from './tabColors'
@@ -48,7 +50,10 @@ if (!isPopup) startSpotify()
 // Then the PC's local database gets its key, or is moved into the encrypted one (localDb.ts).
 // PIN lock on: the lock screen first, the app in its place once unlocked (LockScreen.tsx).
 // The pop-up gets the key from the main window instead (PIN lock on, receiveLocalKey).
-void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) => {
+// A sign-in started by the Android app came back to this web page: it only hands it to the app.
+const backToApp = appSignInLink()
+if (backToApp) createRoot(document.getElementById('root')!).render(<StrictMode><BackToApp link={backToApp} /></StrictMode>)
+else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) => {
   if (state === 'moved') return location.reload() // opens the new database
   if (state === 'key-missing' && isPopup) return
   if (state === 'locked' && isPopup) {
