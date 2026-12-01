@@ -18,6 +18,9 @@
     },
     "deep-link:default",
     "allow-protect-secret",
-    "allow-unprotect-secret"
+    "allow-unprotect-secret",
+    "allow-update-permission",
+    "allow-update-progress",
+    "allow-install-update"
   ]
 }

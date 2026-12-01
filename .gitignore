@@ -30,3 +30,6 @@ dist-ssr
 DECISIONS.md
 CLAUDE.md
 DECISIONS-archive.md
+
+# Fake release for testing the Android updater (updater.ts), served by the dev server
+test-update/

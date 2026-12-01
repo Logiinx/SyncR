@@ -2,15 +2,14 @@ import { useEffect, useState } from 'react'
 import { percentText, t } from './i18n'
 import { richText } from './richText'
 import { Check, CircleArrowDown, TriangleAlert } from 'lucide-react'
-import type { Update } from '@tauri-apps/plugin-updater'
 import { finalSync } from './autoSync'
 import { loadBackground } from './desktop'
 import { checkEvery, noteFound, noteSignal } from './updateSignal'
 import { checkWebUpdate, registerServiceWorker } from './pwa'
-import { checkDesktopUpdate, findUpdate, installUpdate } from './updater'
+import { checkAppUpdate, findUpdate, hasAppUpdater, installUpdate, mayInstall, type FoundUpdate } from './updater'
 import Spinner from './Spinner'
 import { updateRelease, WhatsNewDialog } from './WhatsNew'
-import { isPcApp } from './platform'
+import { isAndroidApp, isPcApp } from './platform'
 
 // Asks the bar to check for a new version now (the update icon in the sidebar). Resolves once
 // the check is done (the icon spins until then).
@@ -26,21 +25,23 @@ const EARLY_MS = 5_000 // a timer can fire a little early: don't wait a whole ex
 const MIN_GAP_MS = 60_000 // at most one look a minute, whatever the notes
 // After a note: look now, then again in case GitHub's "latest" file wasn't updated yet
 const AFTER_SIGNAL_MS = [0, 60_000, 180_000]
+// The Android app: every 3 hours while open, and each time it comes back (at most once a minute)
+const PHONE_EVERY_MS = 3 * 60 * 60_000
 let lastLook = 0
 
 function lookDue() {
-  const every = checkEvery(loadBackground().updateCheck) * 60_000
+  const every = isPcApp() ? checkEvery(loadBackground().updateCheck) * 60_000 : PHONE_EVERY_MS
   return every > 0 && Date.now() - lastLook >= every - EARLY_MS
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 // Shows a slim bar at the top when a new version of SyncR is available.
-// Desktop app: downloads and installs it (with the download's progress). Phone / browser:
-// reloads into the new version. Also shows the result of "Check for updates" for a few
+// PC and Android apps: downloads and installs it (with the download's progress; on Android,
+// Android's own screen does the install). The phone's web version: reloads into the new one. Also shows the result of "Check for updates" for a few
 // seconds, as a small gray line.
 function UpdateBanner() {
-  const [update, setUpdate] = useState<Update | null>(null)
+  const [update, setUpdate] = useState<FoundUpdate | null>(null)
   const [applyWebUpdate, setApplyWebUpdate] = useState<(() => void) | null>(null)
   const [installing, setInstalling] = useState(false)
   // The downloaded part (0 to 1); null = downloading, size unknown; undefined = not yet
@@ -48,6 +49,8 @@ function UpdateBanner() {
   const [installError, setInstallError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [notesOpen, setNotesOpen] = useState(false)
+  // The phone, the first time: Android must let SyncR install apps (a switch in its settings)
+  const [askPermission, setAskPermission] = useState(false)
 
   useEffect(() => {
     // At start, then as often as chosen: SyncR can stay in the tray for days (the phone looks each
@@ -58,12 +61,16 @@ function UpdateBanner() {
       void findUpdate().then((found) => {
         if (!found) return
         foundOne = true
-        if (!atStart) noteFound(found.version)
+        if (!atStart && isPcApp()) noteFound(found.version)
         setUpdate((current) => current ?? found)
       })
     }
     look(true)
-    const timer = isPcApp() ? window.setInterval(() => lookDue() && look(), TICK_MS) : undefined
+    const timer = hasAppUpdater() ? window.setInterval(() => lookDue() && look(), TICK_MS) : undefined
+    const onBack = () => {
+      if (isAndroidApp() && document.visibilityState === 'visible' && Date.now() - lastLook >= MIN_GAP_MS) look()
+    }
+    document.addEventListener('visibilitychange', onBack)
     // Instant updates: a note from the release (instantMail.ts)
     let signalTimers: number[] = []
     const onSignal = (event: Event) => {
@@ -78,6 +85,7 @@ function UpdateBanner() {
     registerServiceWorker((apply) => setApplyWebUpdate(() => apply))
     return () => {
       window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onBack)
       signalTimers.forEach((id) => window.clearTimeout(id))
       window.removeEventListener('update-signal', onSignal)
     }
@@ -89,9 +97,9 @@ function UpdateBanner() {
       const done = (event as CustomEvent<() => void>).detail
       setNotice(t('Checking for updates…'))
       try {
-        if (isPcApp()) {
+        if (hasAppUpdater()) {
           lastLook = Date.now() // the quiet check counts from here too
-          const found = await checkDesktopUpdate()
+          const found = await checkAppUpdate()
           if (found) {
             setUpdate(found)
             setNotice(null)
@@ -143,15 +151,31 @@ function UpdateBanner() {
 
   if (update) {
     const onInstall = async () => {
-      setInstalling(true)
       setInstallError(null)
-      setProgress(undefined)
       try {
+        if (!(await mayInstall())) {
+          setAskPermission(true)
+          return
+        }
+        setAskPermission(false)
+        setInstalling(true)
+        setProgress(undefined)
         await installUpdate(update, setProgress)
+        // The phone: Android's install screen is open. If the user says no there, the bar stays.
+        setInstalling(false)
       } catch (error) {
         console.error('Update failed:', error)
         setInstallError(errorText(error))
         setInstalling(false)
+      }
+    }
+
+    // Android's switch, then on with the update once the user comes back with it on
+    const onAllow = async () => {
+      try {
+        if (await mayInstall(true)) await onInstall()
+      } catch (error) {
+        setInstallError(errorText(error))
       }
     }
 
@@ -183,6 +207,8 @@ function UpdateBanner() {
             </>
           ) : installError ? (
             t('Update failed: {error}', { error: installError })
+          ) : askPermission ? (
+            t('Allow SyncR to install updates, then come back.')
           ) : (
             <>
               {richText(t('**{version}** is ready.', { version }))}
@@ -198,8 +224,8 @@ function UpdateBanner() {
           )}
         </span>
         {!installing && (
-          <button className="update-button" onClick={onInstall}>
-            {installError ? t('Try again') : t('Update now')}
+          <button className="update-button" onClick={askPermission && !installError ? onAllow : onInstall}>
+            {installError ? t('Try again') : askPermission ? t('Open settings') : t('Update now')}
           </button>
         )}
         {installing && typeof progress === 'number' && (

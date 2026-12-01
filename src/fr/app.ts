@@ -62,6 +62,15 @@ export const app = {
   'Update failed: {error}': 'Échec de la mise à jour : {error}',
   '**{version}** is ready.': '**{version}** est prête.',
   "What's new in v{version}": 'Nouveautés de la v{version}',
+  // The Android app's updates (updater.ts)
+  'GitHub answered {status}': 'GitHub a répondu {status}',
+  'The download failed ({status})': 'Le téléchargement a échoué ({status})',
+  'The download was cut off': 'Le téléchargement a été interrompu',
+  "The download isn't a newer SyncR": "Le fichier téléchargé n'est pas une version plus récente de SyncR",
+  "Couldn't reach GitHub": 'Impossible de joindre GitHub',
+  "Android couldn't open the installer": "Android n'a pas pu ouvrir l'installateur",
+  'Allow SyncR to install updates, then come back.': 'Autorisez SyncR à installer les mises à jour, puis revenez.',
+  'Open settings': 'Ouvrir les paramètres',
 
   // PIN lock and start-up
   'Use at least {n} characters': 'Utilisez au moins {n} caractères',

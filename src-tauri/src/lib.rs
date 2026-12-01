@@ -265,6 +265,48 @@ mod keystore {
   }
 }
 
+// The phone's updater (updater.ts): UpdaterPlugin.kt in gen/android downloads the APK and opens
+// Android's installer. These commands only pass the calls on.
+#[cfg(target_os = "android")]
+mod apk_updater {
+  use serde_json::{json, Value};
+  use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
+  use tauri::{Manager, State, Wry};
+
+  pub struct ApkUpdater(PluginHandle<Wry>);
+
+  pub fn init() -> TauriPlugin<Wry> {
+    Builder::new("apk-updater")
+      .setup(|app, api| {
+        let handle = api.register_android_plugin("com.logiinx.syncr", "UpdaterPlugin")?;
+        app.manage(ApkUpdater(handle));
+        Ok(())
+      })
+      .build()
+  }
+
+  async fn run(updater: &ApkUpdater, command: &str, args: Value) -> Result<Value, String> {
+    updater.0.run_mobile_plugin_async(command, args).await.map_err(|e| e.to_string())
+  }
+
+  // { allowed }: may SyncR install apps? open: shows Android's switch first
+  #[tauri::command]
+  pub async fn update_permission(updater: State<'_, ApkUpdater>, open: bool) -> Result<Value, String> {
+    run(&updater, "permission", json!({ "open": open })).await
+  }
+
+  // { received, total } bytes of the download
+  #[tauri::command]
+  pub async fn update_progress(updater: State<'_, ApkUpdater>) -> Result<Value, String> {
+    run(&updater, "progress", json!({})).await
+  }
+
+  #[tauri::command]
+  pub async fn install_update(updater: State<'_, ApkUpdater>, url: String) -> Result<(), String> {
+    run(&updater, "install", json!({ "url": url })).await.map(|_| ())
+  }
+}
+
 // ---------- An email's attached files (mailFiles.ts) ----------
 
 // The only kinds of files opened with a click: documents, pictures, audio and video, zip,
@@ -409,7 +451,15 @@ pub fn run() {
   let builder = builder.plugin(tauri_plugin_deep_link::init())
     // Stored secrets encrypted by Android's Keystore (secrets.ts)
     .plugin(keystore::init())
-    .invoke_handler(tauri::generate_handler![keystore::protect_secret, keystore::unprotect_secret]);
+    // Updates from GitHub Releases (updater.ts)
+    .plugin(apk_updater::init())
+    .invoke_handler(tauri::generate_handler![
+      keystore::protect_secret,
+      keystore::unprotect_secret,
+      apk_updater::update_permission,
+      apk_updater::update_progress,
+      apk_updater::install_update
+    ]);
 
   #[cfg(windows)]
   let builder = builder
