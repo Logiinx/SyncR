@@ -419,18 +419,20 @@ export function FollowsWindow({ onClose }: { onClose: () => void }) {
               <li key={follow.id} className="video-follow-row">
                 <ChannelPicture src={follow.icon} />
                 <span className="video-follow-text">
-                  <span className="video-follow-name" title={follow.name}>{follow.name}</span>
+                  <span className="video-follow-title">
+                    <span className="video-follow-name" title={follow.name}>{follow.name}</span>
+                    {/* A pop-up card for each new video (PC): lit when on */}
+                    <PopupBell
+                      on={!!follow.notify}
+                      onChange={(on) => void setFollowNotify(follow.id, on)}
+                      title={follow.notify ? t('New videos in the pop-up: on') : t('New videos in the pop-up: off')}
+                    />
+                  </span>
                   <span className="video-follow-line">
                     <VideoLogo platform={follow.platform} />
                     <span className="video-follow-summary" title={summary}>{summary}</span>
                   </span>
                 </span>
-                {/* A pop-up card for each new video (PC): lit when on */}
-                <PopupBell
-                  on={!!follow.notify}
-                  onChange={(on) => void setFollowNotify(follow.id, on)}
-                  title={follow.notify ? t('New videos in the pop-up: on') : t('New videos in the pop-up: off')}
-                />
                 <button onClick={() => setEditing(follow)} title={t('Edit')}>
                   <Pencil size={15} />
                 </button>

@@ -5991,8 +5991,8 @@ button {
   gap: 10px;
 }
 
-/* Remove shares one control's width with the bell and the switch. Signed out, Remove + the bell +
-   Sign in… don't fit in it: they take room from the address (cut with …) instead of being cut */
+/* Remove shares one control's width with the switch. Signed out, Remove + Sign in… don't fit
+   in it: they take room from the address (cut with …) instead of being cut */
 @media (min-width: 700px) {
   .gmail-account .settings-row-control {
     flex: 1 0 auto;
@@ -9607,6 +9607,14 @@ button.history-row.selected {
   min-width: 0;
 }
 
+/* The follow's name, then its pop-up bell right after it (PopupBell) */
+.video-follow-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .video-follow-name,
 .video-follow-summary {
   overflow: hidden;
@@ -9632,10 +9640,12 @@ button.history-row.selected {
   color: var(--text);
 }
 
-/* PopupBell.tsx: a pop-up on or off (Follows window rows, Gmail accounts in Settings) */
+/* PopupBell.tsx: a pop-up on or off (Follows window rows, Gmail accounts in Settings), always
+   right after the row's name: pulled in to sit close to it, without making the line taller */
 .popup-bell {
   display: flex;
   flex-shrink: 0;
+  margin: -5px 0 -5px -4px;
   padding: 5px;
   border-radius: 6px;
   color: var(--text-dim);

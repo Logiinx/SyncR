@@ -91,6 +91,12 @@ function GmailPart() {
                 <span className="menu-swatch" style={{ background: `var(--text-${account.color})` }} />
               </button>
               <span className="gmail-account-email" title={account.email}>{account.email}</span>
+              <PopupBell
+                on={account.alerts !== false}
+                onChange={(on) => setAccountAlerts(account.email, on)}
+                title={account.alerts !== false ? t('New emails in the pop-up: on') : t('New emails in the pop-up: off')}
+                disabled={!account.enabled || account.expired}
+              />
               {account.expired && <span className="setting-value">{t('signed out')}</span>}
             </span>
           }
@@ -104,12 +110,6 @@ function GmailPart() {
           >
             {t('Remove')}
           </button>
-          <PopupBell
-            on={account.alerts !== false}
-            onChange={(on) => setAccountAlerts(account.email, on)}
-            title={account.alerts !== false ? t('New emails in the pop-up: on') : t('New emails in the pop-up: off')}
-            disabled={!account.enabled || account.expired}
-          />
           {account.expired ? (
             // The instant mail account asks for the Pub/Sub permission again, or it would lose it
             <button className="setting-button" disabled={busy} onClick={() => add(account.pubsub)}>

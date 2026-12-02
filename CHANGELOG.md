@@ -8,6 +8,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** pair the PC with the Android app by a 6-digit code (Settings → Phone)
 - **New:** see if the PC and phone are connected, and Ping to try the link
 
+**Mail** (PC only)
+- **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)
+
 ## [1.9.0] - 2026-12-01
 
 **App**
