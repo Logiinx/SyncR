@@ -2,14 +2,14 @@
 // phone_link.rs). The PC opens its port only while it shows a pairing code or is paired: never
 // if never paired. On the PC the pairing key is kept by the page, encrypted (secrets.ts), and
 // handed to the PC's side at start (phone_link_key); the phone's pairing is kept by Android
-// (PairingStore.kt, phone_pairing). Once paired, the phone connects (pc_connect) and the link
-// runs in link_session.rs; Ping and Forget are the same commands in both apps.
+// (PairingStore.kt, phone_pairing). Once paired, the phone connects by itself while wanted
+// (link_keeper.rs, link_wanted) and the link runs in link_session.rs; Ping and Forget are the
+// same commands in both apps.
 
-use crate::link_session::{Event, Links, Side, Tell};
+use crate::link_session::{Event, Links};
 use crate::phone_link;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
-use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 
 #[derive(Serialize, Clone)]
@@ -19,16 +19,13 @@ pub struct Paired {
 }
 
 // The link's events, for the page (phoneLink.ts)
-fn tell(app: &AppHandle) -> Tell {
-  let app = app.clone();
-  Arc::new(move |event| {
-    let _ = match event {
-      Event::Connected => app.emit_to("main", "link-status", true),
-      Event::Lost => app.emit_to("main", "link-status", false),
-      Event::Pinged => app.emit_to("main", "link-pinged", ()),
-      Event::Forgotten => app.emit_to("main", "link-forgotten", ()),
-    };
-  })
+fn emit(app: &AppHandle, event: Event) {
+  let _ = match event {
+    Event::Connected => app.emit_to("main", "link-status", true),
+    Event::Lost => app.emit_to("main", "link-status", false),
+    Event::Pinged => app.emit_to("main", "link-pinged", ()),
+    Event::Forgotten => app.emit_to("main", "link-forgotten", ()),
+  };
 }
 
 /// Is the other side connected right now (the page asks at start; then events)
@@ -51,15 +48,10 @@ pub fn link_forget(links: State<'_, Links>) -> bool {
   links.forget()
 }
 
-/// Ends the connection (the phone going to the background)
-#[tauri::command]
-pub fn link_end(app: AppHandle, links: State<'_, Links>) {
-  links.end(&tell(&app));
-}
-
 #[cfg(desktop)]
 pub mod pc {
   use super::*;
+  use crate::link_session::{Side, Tell};
   use phone_link::{Key, PairError};
   use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
   use std::sync::atomic::{AtomicBool, Ordering};
@@ -97,6 +89,11 @@ pub mod pc {
   pub struct PhoneLink {
     shared: Arc<Mutex<Shared>>,
     running: Mutex<Option<Running>>,
+  }
+
+  fn tell(app: &AppHandle) -> Tell {
+    let app = app.clone();
+    Arc::new(move |event| emit(&app, event))
   }
 
   fn pc_name() -> String {
@@ -290,24 +287,63 @@ pub mod pc {
 #[cfg(target_os = "android")]
 pub mod phone {
   use super::*;
+  use crate::link_keeper::{Keeper, Outside};
   use phone_link::PairError;
   use serde::Deserialize;
   use serde_json::{json, Value};
   use std::net::{Ipv4Addr, SocketAddr};
+  use std::sync::Arc;
   use std::time::Duration;
   use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
   use tauri::{Manager, Wry};
 
   pub struct PhonePlugin(PluginHandle<Wry>);
 
+  /// Also the link with the PC: its connection (link_session.rs) and what keeps it up
+  /// (link_keeper.rs), for the whole life of the app
   pub fn init() -> TauriPlugin<Wry> {
     Builder::new("phone")
       .setup(|app, api| {
         let handle = api.register_android_plugin("com.logiinx.syncr", "PhonePlugin")?;
         app.manage(PhonePlugin(handle));
+        let links = Links::default();
+        app.manage(links.clone());
+        app.manage(Keeper::start(links, InApp(app.clone())));
         Ok(())
       })
       .build()
+  }
+
+  // The keeper's surroundings in the app: Android keeps the pairing, the page hears the events
+  struct InApp(AppHandle);
+
+  impl InApp {
+    fn plugin(&self, command: &str, args: Value) -> Result<Value, String> {
+      self.0.state::<PhonePlugin>().0.run_mobile_plugin(command, args).map_err(|e| e.to_string())
+    }
+  }
+
+  impl Outside for InApp {
+    fn load(&self) -> Result<Option<String>, String> {
+      let stored: Stored = serde_json::from_value(self.plugin("pairing", json!({}))?).map_err(|e| e.to_string())?;
+      Ok(stored.pairing)
+    }
+
+    fn save(&self, pairing: Option<&str>) -> Result<(), String> {
+      self.plugin("savePairing", json!({ "pairing": pairing })).map(|_| ())
+    }
+
+    fn find(&self) -> Vec<(SocketAddr, String)> {
+      find_local().unwrap_or_default()
+    }
+
+    fn tell(&self, event: Event) {
+      emit(&self.0, event);
+    }
+
+    fn moved(&self, pairing: &str) {
+      let _ = self.0.emit_to("main", "link-moved", pairing);
+    }
   }
 
   async fn run(plugin: &PhonePlugin, command: &str) -> Result<Value, String> {
@@ -330,10 +366,18 @@ pub mod phone {
     Ok(stored.pairing)
   }
 
-  /// Saves the pairing (JSON), or removes it (null)
+  /// Saves the pairing (JSON), or removes it (null); the phone then connects with it
   #[tauri::command]
-  pub async fn phone_save_pairing(plugin: State<'_, PhonePlugin>, pairing: Option<String>) -> Result<(), String> {
-    run_with(&plugin, "savePairing", json!({ "pairing": pairing })).await.map(|_| ())
+  pub async fn phone_save_pairing(keeper: State<'_, Arc<Keeper>>, pairing: Option<String>) -> Result<(), String> {
+    let keeper = keeper.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || keeper.save(pairing)).await.map_err(|e| e.to_string())?
+  }
+
+  /// Should the link be up: true while the page shows, false in the background (ends it)
+  #[tauri::command]
+  pub async fn link_wanted(keeper: State<'_, Arc<Keeper>>, wanted: bool) -> Result<(), String> {
+    let keeper = keeper.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || keeper.want(wanted)).await.map_err(|e| e.to_string())
   }
 
   /// { allowed }: may SyncR talk to devices on the Wi-Fi (Android 17's "Nearby devices")? Asks
@@ -349,20 +393,18 @@ pub mod phone {
     name: String,
   }
 
+  // The PCs running SyncR on this Wi-Fi (a call to every device, answers for 2 s)
+  fn find_local() -> Result<Vec<(SocketAddr, String)>, String> {
+    let everyone = (Ipv4Addr::BROADCAST, phone_link::PORT).into();
+    let found = phone_link::find_pcs(everyone, Duration::from_secs(2)).map_err(|e| e.to_string())?;
+    Ok(found.into_iter().filter(|(address, _)| phone_link::is_local(address.ip())).collect())
+  }
+
   /// The PCs running SyncR on this Wi-Fi (a call to every device, answers for 2 s)
   #[tauri::command]
   pub async fn pc_find() -> Result<Vec<FoundPc>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-      let everyone = (Ipv4Addr::BROADCAST, phone_link::PORT).into();
-      let found = phone_link::find_pcs(everyone, Duration::from_secs(2)).map_err(|e| e.to_string())?;
-      Ok(found
-        .into_iter()
-        .filter(|(address, _)| phone_link::is_local(address.ip()))
-        .map(|(address, name)| FoundPc { address: address.to_string(), name })
-        .collect())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let found = tauri::async_runtime::spawn_blocking(find_local).await.map_err(|e| e.to_string())??;
+    Ok(found.into_iter().map(|(address, name)| FoundPc { address: address.to_string(), name }).collect())
   }
 
   #[derive(Deserialize)]
@@ -386,23 +428,5 @@ pub mod phone {
       Err(PairError::Wrong(left)) => Err(format!("wrong:{left}")),
       Err(PairError::Failed(error)) => Err(error),
     }
-  }
-
-  /// Connects to the paired PC at `address` with `key` (base64); the link then runs on its own.
-  /// Errors: "refused" (the PC answered but has forgotten this phone), "unreachable" (anything
-  /// else: SyncR closed on the PC, another Wi-Fi, the PC got another address).
-  #[tauri::command]
-  pub async fn pc_connect(app: AppHandle, links: State<'_, Links>, address: String, key: String) -> Result<(), String> {
-    let address: SocketAddr = address.parse().map_err(|_| "address".to_string())?;
-    let bytes = STANDARD.decode(key).map_err(|e| e.to_string())?;
-    let key = phone_link::Key::try_from(bytes.as_slice()).map_err(|_| "key: not 32 bytes".to_string())?;
-    let connected = tauri::async_runtime::spawn_blocking(move || phone_link::connect(address, &key))
-      .await
-      .map_err(|e| e.to_string())?;
-    let (sender, receiver) = connected.map_err(|error| match error.kind() {
-      std::io::ErrorKind::PermissionDenied => "refused".to_string(),
-      _ => "unreachable".to_string(),
-    })?;
-    links.start(Side::Phone, sender, receiver, tell(&app)).map_err(|_| "unreachable".to_string())
   }
 }

@@ -27,10 +27,9 @@
     "allow-phone-save-pairing",
     "allow-pc-find",
     "allow-pc-pair",
-    "allow-pc-connect",
+    "allow-link-wanted",
     "allow-link-connected",
     "allow-link-ping",
-    "allow-link-forget",
-    "allow-link-end"
+    "allow-link-forget"
   ]
 }

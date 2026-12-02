@@ -13,9 +13,10 @@ import { t } from './i18n'
 // phone by Android (PairingStore.kt, encrypted by the Keystore), where the background parts can
 // read it without the page. Settings → Phone (PC) / PC (phone) pairs and forgets
 // (PhoneSettings.tsx). Not in the phone's web version: a page can't open such a link.
-// Once paired, the phone connects to the PC (on coming back to the app, then every 30 s while
-// not connected; never in the background) and the link runs in Rust (link_session.rs), which
-// tells the page when it's up or lost. Status, Ping and Forget show in Settings only.
+// Once paired, the phone connects to the PC by itself (link_keeper.rs: retries, a new address,
+// forgotten on the PC) while the page says it's wanted: while the app shows, never in the
+// background for now. The link runs in Rust (link_session.rs), which tells the page when it's
+// up or lost. Status, Ping and Forget show in Settings only.
 
 export type Pairing = {
   key: string // base64, 32 bytes
@@ -50,7 +51,8 @@ async function load() {
   return fromText(stored ?? secret)
 }
 
-// Saves it (null removes it); false if it didn't get to the disk
+// Saves it (null removes it); false if it didn't get to the disk. On the phone through the
+// link's keeper, which then connects with it.
 async function store(pairing: Pairing | null) {
   const text = pairing && JSON.stringify(pairing)
   if (!isAndroidApp()) return setSecret(PHONE_LINK_SECRET, text)
@@ -110,14 +112,12 @@ function setConnected(connected: boolean) {
   setLink({ connected })
   window.clearInterval(seenTimer)
   if (connected) seenTimer = window.setInterval(seen, 60_000)
-  else if (isAndroidApp()) tryLater()
 }
 
 export async function savePairing(pairing: Pairing) {
   await store(pairing)
   changed(pairing)
   setLink({ forgottenBy: null })
-  void connect()
 }
 
 // Forget (Settings): the other side is told if connected and forgets too; then the pairing goes,
@@ -129,7 +129,6 @@ export async function forgetPairing() {
 
 async function forgotten() {
   window.clearInterval(seenTimer)
-  window.clearTimeout(retryTimer)
   if (isPcApp()) await invoke('phone_link_key', { key: null }).catch((error) => console.error('Phone link could not stop', error))
   await store(null)
   writeLocal(LAST_SEEN, null)
@@ -137,7 +136,8 @@ async function forgotten() {
   changed(null)
 }
 
-// The other side forgot: this side forgets too, and Settings says so
+// The other side forgot: this side forgets too, and Settings says so (on the phone the keeper
+// has removed the stored pairing already)
 async function forgottenThere() {
   const name = current?.name ?? null
   await forgotten()
@@ -147,95 +147,27 @@ async function forgottenThere() {
 // Ping: the other side's answer time in ms. Errors: "not-connected", "no-answer".
 export const ping = () => invoke<number>('link_ping')
 
-// --- The phone connecting -------------------------------------------------------------------
-
-let trying = false
-let refused = 0
-let retryTimer: number | undefined
-
-function tryLater(wait = 30_000) {
-  window.clearTimeout(retryTimer)
-  retryTimer = window.setTimeout(() => void connect(), wait)
-}
-
-// The phone only, in the front, paired, not connected yet. "refused" (the PC answered but doesn't
-// know this key) twice in a row = forgotten on the PC (once could be a broken connection).
-// "unreachable": the PC may have another address on the Wi-Fi: the PCs found are tried with the
-// key (only ours accepts it), and the new address is kept.
-async function connect() {
-  const pairing = current
-  if (!isAndroidApp() || !pairing?.address || link.connected || trying) return
-  if (document.visibilityState !== 'visible') return
-  trying = true
-  window.clearTimeout(retryTimer)
-  try {
-    await invoke('pc_connect', { address: pairing.address, key: pairing.key })
-    refused = 0
-    if (stillWanted(pairing)) setConnected(true)
-  } catch (error) {
-    if (error === 'refused') {
-      refused += 1
-      if (refused >= 2) {
-        refused = 0
-        await forgottenThere()
-        return
-      }
-      return tryLater(3000)
-    }
-    refused = 0
-    if (!(await elsewhere(pairing))) tryLater()
-  } finally {
-    trying = false
-  }
-}
-
-async function elsewhere(pairing: Pairing) {
-  const pcs = await invoke<{ address: string; name: string }[]>('pc_find').catch(() => [])
-  for (const pc of pcs) {
-    if (pc.address === pairing.address) continue
-    try {
-      await invoke('pc_connect', { address: pc.address, key: pairing.key })
-    } catch {
-      continue
-    }
-    if (!stillWanted(pairing)) return true
-    const moved = { ...pairing, address: pc.address, name: pc.name }
-    await store(moved)
-    changed(moved)
-    setConnected(true)
-    return true
-  }
-  return false
-}
-
-// Connected, but meanwhile forgotten or gone to the background: the link ends
-function stillWanted(pairing: Pairing) {
-  if (current?.key === pairing.key && document.visibilityState === 'visible') return true
-  void invoke('link_end')
-  return false
-}
-
 // Once the app shows (after the PIN lock: the pairing is behind it; main.tsx). On the PC the key
 // goes to Rust, which opens the port for the phone, and a pairing done in Settings is saved here
-// even if Settings closes meanwhile. The phone connects, and ends the link in the background.
+// even if Settings closes meanwhile. The phone wants the link while it shows: the keeper
+// connects, and ends it in the background.
 export async function startPhoneLink() {
   if (!linkAvailable()) return
   changed(await load()) // only now: on the PC it may have waited for the unlock
-  void listen<boolean>('link-status', ({ payload }) => setConnected(payload))
+  await listen<boolean>('link-status', ({ payload }) => setConnected(payload))
   void listen('link-pinged', () =>
     window.dispatchEvent(new CustomEvent('sync-notice', { detail: t('Ping from {name}', { name: current?.name ?? '' }) })),
   )
-  void listen('link-forgotten', () => void forgottenThere())
+  await listen('link-forgotten', () => void forgottenThere())
   void invoke<boolean>('link_connected').then((connected) => connected && setConnected(true))
   if (isPcApp()) {
     void listen<{ key: string; name: string }>('phone-paired', ({ payload }) => void savePairing({ key: payload.key, name: payload.name }))
     if (current) void invoke('phone_link_key', { key: current.key }).catch((error) => console.error('Phone link could not start', error))
     return
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') return void connect()
-    window.clearTimeout(retryTimer)
-    void invoke('link_end')
-  })
-  void connect()
+  // The PC found at another address (the keeper saved it)
+  await listen<string>('link-moved', ({ payload }) => changed(fromText(payload)))
+  const want = () => void invoke('link_wanted', { wanted: document.visibilityState === 'visible' }).catch((error) => console.error('Phone link:', error))
+  document.addEventListener('visibilitychange', want)
+  want()
 }

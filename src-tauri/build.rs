@@ -62,11 +62,10 @@ fn main() {
     "phone_save_pairing",
     "pc_find",
     "pc_pair",
-    "pc_connect",
+    "link_wanted",
     "link_connected",
     "link_ping",
     "link_forget",
-    "link_end",
   ])))
   .expect("failed to build");
 }

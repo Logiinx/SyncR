@@ -41,6 +41,7 @@ pub type Tell = Arc<dyn Fn(Event) + Send + Sync>;
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Side {
   Pc,
+  #[cfg_attr(desktop, allow(dead_code))] // made by the phone app only
   Phone,
 }
 
