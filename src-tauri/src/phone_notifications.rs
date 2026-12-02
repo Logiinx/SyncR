@@ -27,8 +27,8 @@ const REMOVED: u8 = b'x'; // the key, as text
 const APP: u8 = b'i'; // JSON App
 const APP_LIST: u8 = b'l'; // JSON [AppRow]
 
-/// Notifications that arrived while the link was down pop up on the PC only if they're this
-/// recent (no flood of pop-ups after an hour away; user, 2026-12-02)
+/// Notifications pop up on the PC only if they're this recent (no flood of pop-ups after an hour
+/// away; user, 2026-12-02)
 const FRESH_MS: u64 = 2 * 60 * 1000;
 
 // Size limits (applied on the phone), so one message always fits in the link's frame (64 KB)
@@ -312,6 +312,7 @@ struct OnPc {
 }
 
 /// The PC's list of the phone's notifications (memory only), for the page
+#[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Shown {
   pub notices: Vec<Notice>,
@@ -324,6 +325,7 @@ pub struct PcSide {
   tell: Mutex<Option<TellPc>>,
 }
 
+#[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
 impl PcSide {
   /// Made once, listening on the link. Until step 6's Settings, the test app lets every app
   /// through and the release app none ("only the apps I pick", none picked yet).
@@ -389,11 +391,11 @@ impl PcSide {
   }
 
   // One notification arrived. True if it should pop up: not silent, not popped up before in
-  // this version, and sent live or recent enough.
+  // this version, and recent. Also for one sent live: the phone's reader may start while the
+  // link is up (access just allowed) and hand over all it shows, old ones included.
   fn arrived(state: &mut OnPc, notice: Notice) -> bool {
-    let live = state.incoming.is_none();
     let before = state.seen.insert(notice.key.clone(), notice.posted);
-    let new = !notice.silent && before != Some(notice.posted) && (live || notice.age < FRESH_MS);
+    let new = !notice.silent && before != Some(notice.posted) && notice.age < FRESH_MS;
     match state.incoming.as_mut() {
       Some(incoming) => incoming.insert(notice.key.clone(), notice),
       None => state.list.insert(notice.key.clone(), notice),
@@ -644,10 +646,13 @@ mod tests {
       _ => None,
     });
     assert_eq!(new, vec!["recent"]);
-    // Live: pops up, even if its own time is old; an update pops up again
+    // Live: an old one (the reader starting while linked) doesn't pop up; a new one does, and
+    // again when updated
     pair.phone.posted(&posted("live", "chat.app", "Live", 10 * 60 * 1000, false));
-    assert_eq!(wait(&pair, |told| if let Told::New(key) = told { Some(key) } else { None }), "live");
+    assert!(quiet(&pair).iter().all(|told| !matches!(told, Told::New(_))));
     pair.phone.posted(&posted("live", "chat.app", "Live", 0, false));
+    assert_eq!(wait(&pair, |told| if let Told::New(key) = told { Some(key) } else { None }), "live");
+    pair.phone.posted(&posted("live", "chat.app", "Live", 1, false));
     assert_eq!(wait(&pair, |told| if let Told::New(key) = told { Some(key) } else { None }), "live");
     // Reconnected: nothing pops up again
     pair.pc_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));

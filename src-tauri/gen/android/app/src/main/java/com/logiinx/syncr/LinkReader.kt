@@ -1,45 +1,212 @@
 package com.logiinx.syncr
 
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Base64
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
 
 // SyncR's notification reader ("notification access", allowed by the user in Android's
 // settings). Android keeps it running by itself, also with SyncR swiped away (then in a new
 // process, without the page), so it keeps the link with the PC up (PhoneLink.kt): no permanent
 // notification needed (phase 3's background test). It tries to reconnect at once when a
-// notification comes, the screen turns on or the Wi-Fi comes back. Sending the notifications
-// to the PC comes in phase 3, step 2.
+// notification comes, the screen turns on or the Wi-Fi comes back.
+//
+// It also hands every notification to SyncR's Rust part (phone_notifications.rs), which sends
+// the ones the PC's filter lets through, and does what the PC asks: dismiss, the app list (Rust
+// calls `dismiss` and `apps` below by name).
 class LinkReader : NotificationListenerService() {
   private var screen: BroadcastReceiver? = null
   private var wifi: ConnectivityManager.NetworkCallback? = null
 
+  companion object {
+    private const val SIZE = 64 // app icons and contact photos, in pixels
+
+    // The running reader, for dismissing from the PC
+    @Volatile private var running: LinkReader? = null
+
+    // One thread for all hand-overs: in order, and never on Android's main thread (icons are
+    // drawn, the link may be slow)
+    private val work = Executors.newSingleThreadExecutor()
+
+    // Per app: its name and icon (base64 PNG), memory only. Touched on `work` only.
+    private val apps = HashMap<String, Pair<String, String?>>()
+
+    // Called by Rust (link_android.rs): removes these notifications from the phone (dismissed on
+    // the PC). `keys`: a JSON list.
+    @JvmStatic
+    fun dismiss(keys: String) {
+      val reader = running ?: return
+      try {
+        val list = JSONArray(keys)
+        reader.cancelNotifications(Array(list.length()) { list.getString(it) })
+      } catch (error: Exception) {
+        android.util.Log.e("SyncR", "Notifications not dismissed", error)
+      }
+    }
+
+    // Called by Rust: the phone's apps that have a launcher icon (SyncR excepted), by name, as
+    // JSON [[package, name], …]
+    @JvmStatic
+    fun apps(context: Context): String {
+      val manager = context.packageManager
+      val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+      @Suppress("DEPRECATION") val found = manager.queryIntentActivities(launcher, 0)
+      val names = HashMap<String, String>()
+      for (info in found) {
+        val app = info.activityInfo.packageName
+        if (app != context.packageName) names[app] = info.loadLabel(manager).toString()
+      }
+      val list = JSONArray()
+      names.entries.sortedBy { it.value.lowercase() }.forEach { list.put(JSONArray().put(it.key).put(it.value)) }
+      return list.toString()
+    }
+
+    // A picture as a small square PNG (base64), cropped to fill it
+    private fun png(drawable: Drawable?): String? {
+      drawable ?: return null
+      val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+      val (width, height) = drawable.intrinsicWidth to drawable.intrinsicHeight
+      if (width > 0 && height > 0) {
+        val scale = SIZE / minOf(width, height).toFloat()
+        val (w, h) = (width * scale).toInt() to (height * scale).toInt()
+        drawable.setBounds((SIZE - w) / 2, (SIZE - h) / 2, (SIZE - w) / 2 + w, (SIZE - h) / 2 + h)
+      } else {
+        drawable.setBounds(0, 0, SIZE, SIZE)
+      }
+      drawable.draw(Canvas(bitmap))
+      val out = ByteArrayOutputStream()
+      bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+      bitmap.recycle()
+      return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }
+  }
+
   override fun onListenerConnected() {
+    running = this
     PhoneLink.start(applicationContext)
     PhoneLink.reading(true)
     watch()
+    // Everything it shows now (the PC gets the ones under ~2 min old as pop-ups)
+    val shown = try { activeNotifications } catch (error: Exception) { null } ?: return
+    val ranking = currentRanking
+    for (notification in shown) {
+      val silent = silent(notification, ranking)
+      work.execute { hand(notification, silent) }
+    }
   }
 
   override fun onListenerDisconnected() {
+    running = null
     unwatch()
+    work.execute { PhoneLink.cleared() }
     PhoneLink.reading(false)
   }
 
   override fun onDestroy() {
+    if (running === this) running = null
     unwatch()
     super.onDestroy()
   }
 
-  override fun onNotificationPosted(notification: StatusBarNotification?) {
+  override fun onNotificationPosted(notification: StatusBarNotification?, ranking: RankingMap?) {
     PhoneLink.nudge()
+    notification ?: return
+    val silent = silent(notification, ranking)
+    work.execute { hand(notification, silent) }
+  }
+
+  override fun onNotificationRemoved(notification: StatusBarNotification?) {
+    val key = notification?.key ?: return
+    work.execute { PhoneLink.removed(key) }
+  }
+
+  // In Android's "Silent" part (the PC lists it, never pops it up)
+  private fun silent(notification: StatusBarNotification, map: RankingMap?): Boolean {
+    val ranking = Ranking()
+    return map?.getRanking(notification.key, ranking) == true && ranking.importance < NotificationManager.IMPORTANCE_DEFAULT
+  }
+
+  // Hands one notification to Rust, or says it's gone if it isn't sent (an update may turn a
+  // sent one into one that isn't)
+  private fun hand(notification: StatusBarNotification, silent: Boolean) {
+    val json = try {
+      describe(notification, silent)
+    } catch (error: Exception) {
+      android.util.Log.e("SyncR", "A notification didn't read", error)
+      null
+    }
+    if (json != null) PhoneLink.posted(json) else PhoneLink.removed(notification.key)
+  }
+
+  // The notification as Rust reads it (`Posted` in phone_notifications.rs), or null if not sent:
+  // SyncR's own, ongoing ones (music, downloads, "USB connected"), ones that can't be cleared,
+  // group summaries ("5 new messages": the messages come one by one), empty ones
+  private fun describe(notification: StatusBarNotification, silent: Boolean): String? {
+    val n = notification.notification
+    if (notification.packageName == packageName || notification.isOngoing || !notification.isClearable) return null
+    if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+
+    val extras = n.extras
+    var title = (extras.getCharSequence(Notification.EXTRA_TITLE) ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG))?.toString() ?: ""
+    val lines = ArrayList<String>()
+    val chat = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
+    if (chat != null && chat.messages.isNotEmpty()) {
+      // A chat: its last 3 messages, with who wrote them in a group
+      chat.conversationTitle?.let { title = it.toString() }
+      for (message in chat.messages.takeLast(3)) {
+        val text = message.text?.toString() ?: continue
+        val who = (message.person ?: chat.user).name
+        lines.add(if (chat.isGroupConversation && who != null) "$who: $text" else text)
+      }
+    } else {
+      val inbox = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+      if (inbox != null && inbox.isNotEmpty()) {
+        inbox.takeLast(3).forEach { lines.add(it.toString()) }
+      } else {
+        (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.let { lines.add(it.toString()) }
+      }
+    }
+    if (title.isBlank() && lines.all { it.isBlank() }) return null
+
+    val app = notification.packageName
+    val (name, icon) = apps.getOrPut(app) {
+      val manager = packageManager
+      val info = try { manager.getApplicationInfo(app, 0) } catch (error: Exception) { null }
+      val name = info?.let { manager.getApplicationLabel(it).toString() } ?: app
+      name to info?.let { png(manager.getApplicationIcon(it)) }
+    }
+    val picture = try { png(n.getLargeIcon()?.loadDrawable(this)) } catch (error: Exception) { null }
+
+    return JSONObject()
+      .put("key", notification.key)
+      .put("app", app)
+      .put("title", title)
+      .put("lines", JSONArray(lines))
+      .put("time", if (n.`when` > 0) n.`when` else notification.postTime)
+      .put("posted", notification.postTime)
+      .put("picture", picture ?: JSONObject.NULL)
+      .put("silent", silent)
+      .put("appName", name)
+      .put("icon", icon ?: JSONObject.NULL)
+      .toString()
   }
 
   private fun watch() {

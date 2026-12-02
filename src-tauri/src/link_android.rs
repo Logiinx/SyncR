@@ -1,11 +1,14 @@
 // The phone's link keeper (link_keeper.rs) in the Android app: one per process, shared by the
 // page and the notification reader (LinkReader.kt), made by whichever comes first (after a swipe
 // away Android starts the reader alone, in a new process without Tauri). Kotlin calls in through
-// PhoneLink.kt (start, reading, nudge); the pairing is read and saved by calling PairingStore.kt
-// straight, so it works without the page. The page, when there is one, hears the link's events.
+// PhoneLink.kt (start, reading, nudge, and the reader's notifications for phone_notifications.rs);
+// the pairing is read and saved by calling PairingStore.kt straight, and what the PC asks
+// (dismiss, the app list) by calling LinkReader.kt, so it works without the page. The page, when
+// there is one, hears the link's events.
 
 use crate::link_keeper::{By, Keeper, Outside};
 use crate::link_session::{Event, Links};
+use crate::phone_notifications::{Android, PhoneSide};
 use crate::phone_service;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::jboolean;
@@ -14,21 +17,35 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 
-// What Kotlin hands over at start: the app's context and the PairingStore class (looked up there:
+// What Kotlin hands over at start: the app's context and the classes Rust calls (looked up there:
 // the keeper's own threads can't find the app's classes by name)
 struct Java {
   vm: JavaVM,
   context: GlobalRef,
-  store: GlobalRef,
+  store: GlobalRef,  // PairingStore
+  reader: GlobalRef, // LinkReader
 }
 
 static JAVA: OnceLock<Java> = OnceLock::new();
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
-static KEEPER: OnceLock<Arc<Keeper>> = OnceLock::new();
+static PARTS: OnceLock<(Arc<Keeper>, Arc<PhoneSide>)> = OnceLock::new();
 
-/// The process's keeper (made the first time)
+// The process's keeper and notifications part, on the same link (made the first time)
+fn parts() -> &'static (Arc<Keeper>, Arc<PhoneSide>) {
+  PARTS.get_or_init(|| {
+    let links = Links::default();
+    let side = PhoneSide::start(links.clone(), OnAndroid);
+    (Keeper::start(links, OnAndroid), side)
+  })
+}
+
+/// The process's keeper
 pub fn keeper() -> Arc<Keeper> {
-  KEEPER.get_or_init(|| Keeper::start(Links::default(), OnAndroid)).clone()
+  parts().0.clone()
+}
+
+fn notifications() -> &'static PhoneSide {
+  &parts().1
 }
 
 /// The page is there: it hears the link's events from now on
@@ -94,13 +111,50 @@ impl Outside for OnAndroid {
   }
 }
 
+impl Android for OnAndroid {
+  fn dismiss(&self, keys: &[String]) {
+    let keys = serde_json::to_string(keys).unwrap_or_default();
+    let done = java(|env, java| {
+      let keys = JObject::from(env.new_string(&keys)?);
+      env.call_static_method(&java.reader, "dismiss", "(Ljava/lang/String;)V", &[JValue::Object(&keys)])?;
+      Ok(())
+    });
+    if let Err(error) = done {
+      log::info!("phone notifications: not dismissed: {error}");
+    }
+  }
+
+  fn apps(&self) -> Vec<(String, String)> {
+    let json = java(|env, java| {
+      let args = [JValue::Object(java.context.as_obj())];
+      let text = env.call_static_method(&java.reader, "apps", "(Landroid/content/Context;)Ljava/lang/String;", &args)?.l()?;
+      let text: String = env.get_string(&JString::from(text))?.into();
+      Ok(text)
+    });
+    match json.map(|json| serde_json::from_str(&json)) {
+      Ok(Ok(apps)) => apps,
+      Ok(Err(error)) => {
+        log::info!("phone notifications: app list didn't read: {error}");
+        vec![]
+      }
+      Err(error) => {
+        log::info!("phone notifications: no app list: {error}");
+        vec![]
+      }
+    }
+  }
+}
+
 /// PhoneLink.start(context): Android's side is ready (the app or the reader starting)
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_start(mut env: JNIEnv, _: JClass, context: JObject) {
   if JAVA.get().is_none() {
     let handed = (|| -> jni::errors::Result<Java> {
       let store = env.find_class("com/logiinx/syncr/PairingStore")?;
-      Ok(Java { vm: env.get_java_vm()?, context: env.new_global_ref(&context)?, store: env.new_global_ref(&store)? })
+      let store = env.new_global_ref(&store)?;
+      let reader = env.find_class("com/logiinx/syncr/LinkReader")?;
+      let reader = env.new_global_ref(&reader)?;
+      Ok(Java { vm: env.get_java_vm()?, context: env.new_global_ref(&context)?, store, reader })
     })();
     match handed {
       Ok(java) => {
@@ -122,4 +176,31 @@ pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_reading(_: JNIEnv, _: JC
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_nudge(_: JNIEnv, _: JClass) {
   keeper().nudge();
+}
+
+// A Java string, or None if it can't be read
+fn text(env: &mut JNIEnv, text: &JString) -> Option<String> {
+  env.get_string(text).ok().map(|text| text.into())
+}
+
+/// PhoneLink.posted(json): the reader saw a notification posted or updated
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_posted(mut env: JNIEnv, _: JClass, json: JString) {
+  if let Some(json) = text(&mut env, &json) {
+    notifications().posted(&json);
+  }
+}
+
+/// PhoneLink.removed(key): a notification is gone from the phone
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_removed(mut env: JNIEnv, _: JClass, key: JString) {
+  if let Some(key) = text(&mut env, &key) {
+    notifications().removed(&key);
+  }
+}
+
+/// PhoneLink.cleared(): the reader stopped (notification access turned off)
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_cleared(_: JNIEnv, _: JClass) {
+  notifications().cleared();
 }

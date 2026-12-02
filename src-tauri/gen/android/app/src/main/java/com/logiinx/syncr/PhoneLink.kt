@@ -18,4 +18,10 @@ object PhoneLink {
 
   // Something may have brought the PC back in reach: tries at once if not connected
   @JvmStatic external fun nudge()
+
+  // The reader's notifications (phone_notifications.rs): one posted or updated (JSON), one gone
+  // (its key), or all gone (the reader stopped)
+  @JvmStatic external fun posted(json: String)
+  @JvmStatic external fun removed(key: String)
+  @JvmStatic external fun cleared()
 }
