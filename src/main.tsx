@@ -70,7 +70,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followSectionColors()
     followSectionOrder()
     followLinkSites()
-    startPhoneLink()
+    void startPhoneLink()
     root.render(<StrictMode><App /></StrictMode>)
     ready()
   }

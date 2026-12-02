@@ -21,7 +21,7 @@ export const GOOGLE_SECRET = 'syncr.google'
 export const GMAIL_SECRET = 'syncr.gmail'
 export const SYNC_KEY_SECRET = 'syncr.sync-key'
 export const LOCAL_KEY_SECRET = 'syncr.local-key' // apps only: the key of the sealed local database (localDb.ts)
-export const PHONE_LINK_SECRET = 'syncr.phone-link' // apps only: the PC <-> phone pairing (phoneLink.ts)
+export const PHONE_LINK_SECRET = 'syncr.phone-link' // PC only: the pairing with the phone (phoneLink.ts; the phone's is kept by Android)
 const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET, PHONE_LINK_SECRET]
 
 const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, PHONE_LINK_SECRET]

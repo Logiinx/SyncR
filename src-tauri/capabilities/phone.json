@@ -23,6 +23,8 @@
     "allow-update-progress",
     "allow-install-update",
     "allow-local-network",
+    "allow-phone-pairing",
+    "allow-phone-save-pairing",
     "allow-pc-find",
     "allow-pc-pair",
     "allow-pc-connect",

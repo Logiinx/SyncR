@@ -9,9 +9,10 @@ import { t } from './i18n'
 // The PC <-> phone link (Android app, phase 2), the page's side; the network parts are in Rust
 // (phone_service.rs, phone_link.rs). One phone with one PC: a new pairing replaces the old one.
 // The pairing (its key and the other side's name; on the phone also the PC's address) is kept per
-// device as a secret (secrets.ts: encrypted, behind the PIN lock), never synced. Settings → Phone
-// (PC) / PC (phone) pairs and forgets (PhoneSettings.tsx). Not in the phone's web version: a page
-// can't open such a link.
+// device, never synced: on the PC as a secret (secrets.ts: encrypted, behind the PIN lock), on the
+// phone by Android (PairingStore.kt, encrypted by the Keystore), where the background parts can
+// read it without the page. Settings → Phone (PC) / PC (phone) pairs and forgets
+// (PhoneSettings.tsx). Not in the phone's web version: a page can't open such a link.
 // Once paired, the phone connects to the PC (on coming back to the app, then every 30 s while
 // not connected; never in the background) and the link runs in Rust (link_session.rs), which
 // tells the page when it's up or lost. Status, Ping and Forget show in Settings only.
@@ -23,20 +24,47 @@ export type Pairing = {
 }
 
 const listeners = new Set<() => void>()
-let current = read()
+let current: Pairing | null = null // read at start (startPhoneLink)
 
-function read(): Pairing | null {
-  const stored = getSecret(PHONE_LINK_SECRET)
-  if (!stored) return null
+function fromText(text: string | null): Pairing | null {
+  if (!text) return null
   try {
-    return JSON.parse(stored) as Pairing
+    return JSON.parse(text) as Pairing
   } catch {
     return null
   }
 }
 
-function changed() {
-  current = read()
+// The stored pairing. On the phone it was a secret before (until v2.0, unreleased): moved to
+// Android once, then the secret goes.
+async function load() {
+  const secret = getSecret(PHONE_LINK_SECRET)
+  if (!isAndroidApp()) return fromText(secret)
+  const stored = await invoke<string | null>('phone_pairing').catch((error) => {
+    console.error('Phone link: pairing could not be read', error)
+    return null
+  })
+  if (secret === null) return fromText(stored)
+  if (stored === null && !(await store(fromText(secret)))) return fromText(secret) // tried again next start
+  await setSecret(PHONE_LINK_SECRET, null)
+  return fromText(stored ?? secret)
+}
+
+// Saves it (null removes it); false if it didn't get to the disk
+async function store(pairing: Pairing | null) {
+  const text = pairing && JSON.stringify(pairing)
+  if (!isAndroidApp()) return setSecret(PHONE_LINK_SECRET, text)
+  return invoke('phone_save_pairing', { pairing: text }).then(
+    () => true,
+    (error) => {
+      console.error('Phone link: pairing could not be saved', error)
+      return false
+    },
+  )
+}
+
+function changed(pairing: Pairing | null) {
+  current = pairing
   for (const listener of listeners) listener()
 }
 
@@ -86,8 +114,8 @@ function setConnected(connected: boolean) {
 }
 
 export async function savePairing(pairing: Pairing) {
-  await setSecret(PHONE_LINK_SECRET, JSON.stringify(pairing))
-  changed()
+  await store(pairing)
+  changed(pairing)
   setLink({ forgottenBy: null })
   void connect()
 }
@@ -103,10 +131,10 @@ async function forgotten() {
   window.clearInterval(seenTimer)
   window.clearTimeout(retryTimer)
   if (isPcApp()) await invoke('phone_link_key', { key: null }).catch((error) => console.error('Phone link could not stop', error))
-  await setSecret(PHONE_LINK_SECRET, null)
+  await store(null)
   writeLocal(LAST_SEEN, null)
   link = { connected: false, lastSeen: null, forgottenBy: null }
-  changed()
+  changed(null)
 }
 
 // The other side forgot: this side forgets too, and Settings says so
@@ -171,8 +199,9 @@ async function elsewhere(pairing: Pairing) {
       continue
     }
     if (!stillWanted(pairing)) return true
-    await setSecret(PHONE_LINK_SECRET, JSON.stringify({ ...pairing, address: pc.address, name: pc.name }))
-    changed()
+    const moved = { ...pairing, address: pc.address, name: pc.name }
+    await store(moved)
+    changed(moved)
     setConnected(true)
     return true
   }
@@ -189,9 +218,9 @@ function stillWanted(pairing: Pairing) {
 // Once the app shows (after the PIN lock: the pairing is behind it; main.tsx). On the PC the key
 // goes to Rust, which opens the port for the phone, and a pairing done in Settings is saved here
 // even if Settings closes meanwhile. The phone connects, and ends the link in the background.
-export function startPhoneLink() {
-  changed() // read again: it may have waited for the unlock
+export async function startPhoneLink() {
   if (!linkAvailable()) return
+  changed(await load()) // only now: on the PC it may have waited for the unlock
   void listen<boolean>('link-status', ({ payload }) => setConnected(payload))
   void listen('link-pinged', () =>
     window.dispatchEvent(new CustomEvent('sync-notice', { detail: t('Ping from {name}', { name: current?.name ?? '' }) })),

@@ -1,8 +1,9 @@
 // The app's commands for the PC <-> phone link (phoneLink.ts; the network parts in
 // phone_link.rs). The PC opens its port only while it shows a pairing code or is paired: never
-// if never paired. The pairing key is kept by the page, encrypted (secrets.ts), and handed to
-// the PC's side at start (phone_link_key). Once paired, the phone connects (pc_connect) and the
-// link runs in link_session.rs; Ping and Forget are the same commands in both apps.
+// if never paired. On the PC the pairing key is kept by the page, encrypted (secrets.ts), and
+// handed to the PC's side at start (phone_link_key); the phone's pairing is kept by Android
+// (PairingStore.kt, phone_pairing). Once paired, the phone connects (pc_connect) and the link
+// runs in link_session.rs; Ping and Forget are the same commands in both apps.
 
 use crate::link_session::{Event, Links, Side, Tell};
 use crate::phone_link;
@@ -310,7 +311,29 @@ pub mod phone {
   }
 
   async fn run(plugin: &PhonePlugin, command: &str) -> Result<Value, String> {
-    plugin.0.run_mobile_plugin_async(command, json!({})).await.map_err(|e| e.to_string())
+    run_with(plugin, command, json!({})).await
+  }
+
+  async fn run_with(plugin: &PhonePlugin, command: &str, args: Value) -> Result<Value, String> {
+    plugin.0.run_mobile_plugin_async(command, args).await.map_err(|e| e.to_string())
+  }
+
+  #[derive(Deserialize)]
+  struct Stored {
+    pairing: Option<String>,
+  }
+
+  /// The pairing (JSON, phoneLink.ts), kept by Android (PairingStore.kt): null if not paired
+  #[tauri::command]
+  pub async fn phone_pairing(plugin: State<'_, PhonePlugin>) -> Result<Option<String>, String> {
+    let stored: Stored = serde_json::from_value(run(&plugin, "pairing").await?).map_err(|e| e.to_string())?;
+    Ok(stored.pairing)
+  }
+
+  /// Saves the pairing (JSON), or removes it (null)
+  #[tauri::command]
+  pub async fn phone_save_pairing(plugin: State<'_, PhonePlugin>, pairing: Option<String>) -> Result<(), String> {
+    run_with(&plugin, "savePairing", json!({ "pairing": pairing })).await.map(|_| ())
   }
 
   /// { allowed }: may SyncR talk to devices on the Wi-Fi (Android 17's "Nearby devices")? Asks
