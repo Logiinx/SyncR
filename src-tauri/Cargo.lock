@@ -4237,6 +4237,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
+ "jni 0.21.1",
  "log",
  "reqwest",
  "rustls",

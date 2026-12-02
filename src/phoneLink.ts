@@ -14,9 +14,10 @@ import { t } from './i18n'
 // read it without the page. Settings → Phone (PC) / PC (phone) pairs and forgets
 // (PhoneSettings.tsx). Not in the phone's web version: a page can't open such a link.
 // Once paired, the phone connects to the PC by itself (link_keeper.rs: retries, a new address,
-// forgotten on the PC) while the page says it's wanted: while the app shows, never in the
-// background for now. The link runs in Rust (link_session.rs), which tells the page when it's
-// up or lost. Status, Ping and Forget show in Settings only.
+// forgotten on the PC) while the app shows, and also in the background or closed once the user
+// allowed notification access (LinkReader.kt keeps it). The link runs in Rust
+// (link_session.rs), which tells the page when it's up or lost. Status, Ping and Forget show in
+// Settings only.
 
 export type Pairing = {
   key: string // base64, 32 bytes

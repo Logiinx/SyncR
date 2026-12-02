@@ -1,0 +1,21 @@
+package com.logiinx.syncr
+
+import android.content.Context
+
+// The calls into SyncR's Rust part for the link with the PC (link_android.rs): one link keeper
+// per process, shared by the app's page and the notification reader (LinkReader.kt). Usable
+// without the page: the reader runs alone after SyncR is swiped away.
+object PhoneLink {
+  init {
+    System.loadLibrary("app_lib")
+  }
+
+  // Android's side is ready: the app or the reader starting (more calls change nothing)
+  @JvmStatic external fun start(context: Context)
+
+  // The notification reader runs (true) or stopped (false): it keeps the link up meanwhile
+  @JvmStatic external fun reading(on: Boolean)
+
+  // Something may have brought the PC back in reach: tries at once if not connected
+  @JvmStatic external fun nudge()
+}

@@ -19,7 +19,7 @@ pub struct Paired {
 }
 
 // The link's events, for the page (phoneLink.ts)
-fn emit(app: &AppHandle, event: Event) {
+pub(crate) fn emit(app: &AppHandle, event: Event) {
   let _ = match event {
     Event::Connected => app.emit_to("main", "link-status", true),
     Event::Lost => app.emit_to("main", "link-status", false),
@@ -287,7 +287,8 @@ pub mod pc {
 #[cfg(target_os = "android")]
 pub mod phone {
   use super::*;
-  use crate::link_keeper::{Keeper, Outside};
+  use crate::link_android;
+  use crate::link_keeper::{By, Keeper};
   use phone_link::PairError;
   use serde::Deserialize;
   use serde_json::{json, Value};
@@ -300,50 +301,19 @@ pub mod phone {
   pub struct PhonePlugin(PluginHandle<Wry>);
 
   /// Also the link with the PC: its connection (link_session.rs) and what keeps it up
-  /// (link_keeper.rs), for the whole life of the app
+  /// (link_keeper.rs), shared with the notification reader (link_android.rs)
   pub fn init() -> TauriPlugin<Wry> {
     Builder::new("phone")
       .setup(|app, api| {
         let handle = api.register_android_plugin("com.logiinx.syncr", "PhonePlugin")?;
         app.manage(PhonePlugin(handle));
-        let links = Links::default();
-        app.manage(links.clone());
-        app.manage(Keeper::start(links, InApp(app.clone())));
+        let keeper = link_android::keeper();
+        app.manage(keeper.links());
+        app.manage(keeper);
+        link_android::page(app.clone());
         Ok(())
       })
       .build()
-  }
-
-  // The keeper's surroundings in the app: Android keeps the pairing, the page hears the events
-  struct InApp(AppHandle);
-
-  impl InApp {
-    fn plugin(&self, command: &str, args: Value) -> Result<Value, String> {
-      self.0.state::<PhonePlugin>().0.run_mobile_plugin(command, args).map_err(|e| e.to_string())
-    }
-  }
-
-  impl Outside for InApp {
-    fn load(&self) -> Result<Option<String>, String> {
-      let stored: Stored = serde_json::from_value(self.plugin("pairing", json!({}))?).map_err(|e| e.to_string())?;
-      Ok(stored.pairing)
-    }
-
-    fn save(&self, pairing: Option<&str>) -> Result<(), String> {
-      self.plugin("savePairing", json!({ "pairing": pairing })).map(|_| ())
-    }
-
-    fn find(&self) -> Vec<(SocketAddr, String)> {
-      find_local().unwrap_or_default()
-    }
-
-    fn tell(&self, event: Event) {
-      emit(&self.0, event);
-    }
-
-    fn moved(&self, pairing: &str) {
-      let _ = self.0.emit_to("main", "link-moved", pairing);
-    }
   }
 
   async fn run(plugin: &PhonePlugin, command: &str) -> Result<Value, String> {
@@ -373,11 +343,12 @@ pub mod phone {
     tauri::async_runtime::spawn_blocking(move || keeper.save(pairing)).await.map_err(|e| e.to_string())?
   }
 
-  /// Should the link be up: true while the page shows, false in the background (ends it)
+  /// Should the link be up for the page: true while it shows, false in the background (ends it,
+  /// unless the notification reader keeps it)
   #[tauri::command]
   pub async fn link_wanted(keeper: State<'_, Arc<Keeper>>, wanted: bool) -> Result<(), String> {
     let keeper = keeper.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || keeper.want(wanted)).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || keeper.want(By::Page, wanted)).await.map_err(|e| e.to_string())
   }
 
   /// { allowed }: may SyncR talk to devices on the Wi-Fi (Android 17's "Nearby devices")? Asks
@@ -394,7 +365,7 @@ pub mod phone {
   }
 
   // The PCs running SyncR on this Wi-Fi (a call to every device, answers for 2 s)
-  fn find_local() -> Result<Vec<(SocketAddr, String)>, String> {
+  pub(crate) fn find_local() -> Result<Vec<(SocketAddr, String)>, String> {
     let everyone = (Ipv4Addr::BROADCAST, phone_link::PORT).into();
     let found = phone_link::find_pcs(everyone, Duration::from_secs(2)).map_err(|e| e.to_string())?;
     Ok(found.into_iter().filter(|(address, _)| phone_link::is_local(address.ip())).collect())

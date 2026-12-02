@@ -12,6 +12,9 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // Light icons on the status and gesture bars: the app is dark only
     enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+    // The link with the PC, before the page starts (its keeper may be running already: the
+    // notification reader starts it too)
+    PhoneLink.start(applicationContext)
     super.onCreate(savedInstanceState)
     // Android draws the app under its bars (time, battery; the gesture bar) and the keyboard,
     // so the page is kept between them (folded and open screens alike), on SyncR's background

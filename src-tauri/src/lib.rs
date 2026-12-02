@@ -28,7 +28,10 @@ mod widget_place;
 mod window_place;
 // The PC <-> phone link on the home Wi-Fi, in both apps (the network parts; the commands in
 // phone_service.rs; the live connection in link_session.rs; on the phone, what keeps it up in
-// link_keeper.rs). Parts of it are only used by one of the two apps.
+// link_keeper.rs, shared with the notification reader by link_android.rs). Parts of it are only
+// used by one of the two apps.
+#[cfg(target_os = "android")]
+mod link_android;
 #[cfg(any(target_os = "android", test))]
 mod link_keeper;
 mod link_session;

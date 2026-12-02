@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import app.tauri.PermissionState
 import app.tauri.annotation.Command
-import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
 import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
@@ -19,15 +18,11 @@ import app.tauri.plugin.Plugin
 // knows. The phone's name, as set in Android's settings (e.g. "Galaxy Z Fold7"; the model code
 // if none), shown on the PC. From Android 17 on, talking to devices on the home Wi-Fi needs
 // "Nearby devices" allowed for SyncR: asked once, the first time the user pairs. And the pairing,
-// kept by Android (PairingStore.kt) so the background parts can read it too.
+// kept by Android (PairingStore.kt) so the background parts can read it too (they save it too,
+// through link_android.rs).
 
 private const val LOCAL_NETWORK = "localNetwork"
 private const val ANDROID_17 = 37
-
-@InvokeArg
-class PairingArgs {
-  var pairing: String? = null
-}
 
 @TauriPlugin(permissions = [Permission(strings = ["android.permission.ACCESS_LOCAL_NETWORK"], alias = LOCAL_NETWORK)])
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
@@ -72,16 +67,5 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val answer = JSObject()
     answer.put("pairing", PairingStore.read(activity) ?: org.json.JSONObject.NULL)
     invoke.resolve(answer)
-  }
-
-  // Saves the pairing (JSON), or removes it (null)
-  @Command
-  fun savePairing(invoke: Invoke) {
-    try {
-      PairingStore.write(activity, invoke.parseArgs(PairingArgs::class.java).pairing)
-      invoke.resolve()
-    } catch (error: Exception) {
-      invoke.reject("Android couldn't save the pairing: $error")
-    }
   }
 }

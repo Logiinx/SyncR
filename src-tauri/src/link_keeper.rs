@@ -1,11 +1,15 @@
-// The phone keeping its link with the PC (phase 3, step 1c): connecting, trying again, finding
+// The phone keeping its link with the PC (phase 3, step 1): connecting, trying again, finding
 // the PC at a new address, forgetting when the PC no longer knows this phone. It needs no page:
-// the app's page says when it shows (link_wanted in phone_service.rs), and the background
-// notification reader will keep it going too (step 1d). The pairing is kept by Android
-// (PairingStore.kt); every save of it goes through here, so a save from the page and one from
-// here can't cross. The live connection itself is link_session.rs.
+// it's wanted while the app's page shows (link_wanted in phone_service.rs) or while Android runs
+// SyncR's notification reader (LinkReader.kt, through link_android.rs), which keeps it going with
+// SyncR closed. The pairing is kept by Android (PairingStore.kt); every save of it goes through
+// here, so a save from the page and one from here can't cross. The live connection itself is
+// link_session.rs.
 //
-// When it tries: as soon as it's wanted (and paired), then every 30 s while not connected.
+// When it tries: as soon as it's wanted (and paired), then every 30 s while not connected and
+// the page shows, every 2 min in the background (counted while the phone is awake: its timers
+// wait in deep sleep). Also at once when something may have brought the PC back in reach (a
+// notification, the screen turned on, the Wi-Fi back: nudge), at most once every 10 s.
 // "Refused" (the PC answered but doesn't know this key) twice in a row, 3 s apart = forgotten on
 // the PC (once could be a broken connection). "Unreachable": the PC may have another address on
 // the Wi-Fi, so the PCs found are tried with the key (only ours accepts it) and the new address
@@ -18,11 +22,21 @@ use serde::{Deserialize, Serialize};
 use std::io;
 use std::net::SocketAddr;
 use std::sync::{Arc, Condvar, Mutex, Weak};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 // Shorter in tests, so they don't wait 30 s
 const RETRY: Duration = if cfg!(test) { Duration::from_millis(300) } else { Duration::from_secs(30) };
 const REFUSED_RETRY: Duration = if cfg!(test) { Duration::from_millis(100) } else { Duration::from_secs(3) };
+const BACKGROUND_RETRY: Duration = if cfg!(test) { Duration::from_millis(1500) } else { Duration::from_secs(120) };
+const NUDGE_GAP: Duration = if cfg!(test) { Duration::from_millis(200) } else { Duration::from_secs(10) };
+
+/// Who wants the link up: the page while it shows, the notification reader while Android runs it
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum By {
+  Page,
+  #[cfg_attr(not(target_os = "android"), allow(dead_code))] // Android's reader only
+  Reader,
+}
 
 /// What the keeper needs from around it: Android's storage, the Wi-Fi, the page
 pub trait Outside: Send + Sync + 'static {
@@ -66,10 +80,24 @@ fn parse(text: Option<&str>) -> Option<Paired> {
 struct State {
   loaded: bool,
   pairing: Option<Paired>,
-  wanted: bool,
+  page: bool,   // the page shows
+  reader: bool, // the notification reader runs
   due: Option<Instant>, // the next try (None: none planned)
+  // The last try's start, by the clock (it goes on in deep sleep; Instant doesn't): the nudges' gap
+  tried: Option<SystemTime>,
   refused: u8,
   version: u64, // a change of the pairing or of "wanted": a try started before it is dropped
+}
+
+impl State {
+  fn wanted(&self) -> bool {
+    self.page || self.reader
+  }
+
+  // How long until the next try while not connected
+  fn pace(&self) -> Duration {
+    if self.page { RETRY } else { BACKGROUND_RETRY }
+  }
 }
 
 pub struct Keeper {
@@ -106,17 +134,34 @@ impl Keeper {
     keeper
   }
 
-  /// Should the link be up (the page shows)? Not wanted: the link ends, no more tries.
-  pub fn want(&self, wanted: bool) {
-    if wanted {
+  /// The link, for the app's commands (Ping, Forget, connected?)
+  #[cfg_attr(not(target_os = "android"), allow(dead_code))] // the phone app only
+  pub fn links(&self) -> Links {
+    self.links.clone()
+  }
+
+  /// Should the link be up, for the page (it shows) or the reader (Android runs it)? Wanted by
+  /// neither: the link ends, no more tries. The page showing again tries at once.
+  pub fn want(&self, by: By, on: bool) {
+    if on {
       self.load_once();
     }
     let _turn = self.turn.lock().unwrap();
     let mut state = self.state.lock().unwrap();
-    if state.wanted == wanted {
+    let was = state.wanted();
+    let shown = by == By::Page && on && !state.page;
+    match by {
+      By::Page => state.page = on,
+      By::Reader => state.reader = on,
+    }
+    let wanted = state.wanted();
+    if was == wanted {
+      if shown && state.pairing.is_some() && !self.links.connected() {
+        state.due = Some(Instant::now());
+        self.wake.notify_all();
+      }
       return;
     }
-    state.wanted = wanted;
     state.version += 1;
     state.refused = 0;
     if wanted {
@@ -126,6 +171,19 @@ impl Keeper {
       state.due = None;
       drop(state);
       self.links.end(&self.tell);
+    }
+  }
+
+  /// Something may have brought the PC back in reach (a notification, the screen turned on, the
+  /// Wi-Fi back): tries at once if wanted and not connected, unless a try started less than 10 s
+  /// ago
+  #[cfg_attr(not(target_os = "android"), allow(dead_code))] // Android's reader only
+  pub fn nudge(&self) {
+    let mut state = self.state.lock().unwrap();
+    let recent = state.tried.and_then(|tried| tried.elapsed().ok()).is_some_and(|since| since < NUDGE_GAP);
+    if state.wanted() && state.pairing.is_some() && !recent && !self.links.connected() {
+      state.due = Some(Instant::now());
+      self.wake.notify_all();
     }
   }
 
@@ -143,7 +201,7 @@ impl Keeper {
     state.loaded = true;
     state.version += 1;
     state.refused = 0;
-    state.due = (state.wanted && pairing.is_some() && !self.links.connected()).then(Instant::now);
+    state.due = (state.wanted() && pairing.is_some() && !self.links.connected()).then(Instant::now);
     state.pairing = pairing;
     self.wake.notify_all();
     Ok(())
@@ -183,12 +241,13 @@ impl Keeper {
   fn next_try(&self) -> (Paired, u64) {
     let mut state = self.state.lock().unwrap();
     loop {
-      let ready = state.wanted && state.pairing.is_some() && !self.links.connected();
+      let ready = state.wanted() && state.pairing.is_some() && !self.links.connected();
       match state.due {
         Some(due) if ready => {
           let now = Instant::now();
           if now >= due {
             state.due = None;
+            state.tried = Some(SystemTime::now());
             return (state.pairing.clone().unwrap(), state.version);
           }
           state = self.wake.wait_timeout(state, due - now).unwrap().0;
@@ -204,7 +263,7 @@ impl Keeper {
     let _turn = self.turn.lock().unwrap();
     {
       let mut state = self.state.lock().unwrap();
-      if state.version != version || !state.wanted {
+      if state.version != version || !state.wanted() {
         return; // dropping the halves closes the connection
       }
       if let Some(moved) = moved {
@@ -218,7 +277,7 @@ impl Keeper {
     }
     if let Err(error) = self.links.start(Side::Phone, sender, receiver, self.tell.clone()) {
       log::info!("phone link failed: {error}");
-      self.later(version, RETRY);
+      self.later(version, None);
     }
   }
 
@@ -230,7 +289,7 @@ impl Keeper {
     state.refused += 1;
     if state.refused < 2 {
       drop(state);
-      return self.later(version, REFUSED_RETRY);
+      return self.later(version, Some(REFUSED_RETRY));
     }
     drop(state);
     if self.forgotten(Some(version)) {
@@ -252,13 +311,14 @@ impl Keeper {
       moved.stored.name = name;
       return self.connected(version, Some(moved), sender, receiver);
     }
-    self.later(version, RETRY);
+    self.later(version, None);
   }
 
-  fn later(&self, version: u64, wait: Duration) {
+  // The next try in `wait` (None: at the usual pace)
+  fn later(&self, version: u64, wait: Option<Duration>) {
     let mut state = self.state.lock().unwrap();
-    if state.version == version && state.wanted {
-      state.due = Some(Instant::now() + wait);
+    if state.version == version && state.wanted() {
+      state.due = Some(Instant::now() + wait.unwrap_or(state.pace()));
       self.wake.notify_all();
     }
   }
@@ -293,8 +353,8 @@ impl Keeper {
       }
       Event::Lost => {
         let mut state = self.state.lock().unwrap();
-        if state.wanted {
-          state.due = Some(Instant::now() + RETRY);
+        if state.wanted() {
+          state.due = Some(Instant::now() + state.pace());
           self.wake.notify_all();
         }
       }
@@ -420,9 +480,9 @@ mod tests {
     let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
     quiet(&told, RETRY);
     assert_eq!(pc.tries.load(Ordering::SeqCst), 0);
-    keeper.want(true);
+    keeper.want(By::Page, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
-    keeper.want(false);
+    keeper.want(By::Page, false);
     assert_eq!(next(&told), Told::Event(Event::Lost));
     quiet(&told, RETRY * 2);
     assert_eq!(pc.tries.load(Ordering::SeqCst), 1);
@@ -433,7 +493,7 @@ mod tests {
   fn tries_again_after_a_lost_link() {
     let pc = pc(KEY);
     let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
-    keeper.want(true);
+    keeper.want(By::Page, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
     let lost = Instant::now();
     pc.links.end(&(Arc::new(|_| {}) as Tell));
@@ -446,7 +506,7 @@ mod tests {
   fn refused_twice_forgets() {
     let pc = pc([8; 32]); // paired with another phone since
     let (keeper, around, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
-    keeper.want(true);
+    keeper.want(By::Page, true);
     assert_eq!(next(&told), Told::Saved(None));
     assert_eq!(next(&told), Told::Event(Event::Forgotten));
     quiet(&told, RETRY * 2);
@@ -461,7 +521,7 @@ mod tests {
     let old = nobody();
     let found = vec![(old, "Desk".to_string()), (other.address, "Laptop".to_string()), (pc.address, "Desk 2".to_string())];
     let (keeper, around, told) = keeper(Some(pairing(old, "Desk")), found);
-    keeper.want(true);
+    keeper.want(By::Page, true);
     let moved = pairing(pc.address, "Desk 2");
     assert_eq!(next(&told), Told::Saved(Some(moved.clone())));
     assert_eq!(next(&told), Told::Moved(moved.clone()));
@@ -473,7 +533,7 @@ mod tests {
   #[test]
   fn keeps_looking_while_unreachable() {
     let (keeper, around, told) = keeper(Some(pairing(nobody(), "Desk")), vec![]);
-    keeper.want(true);
+    keeper.want(By::Page, true);
     let started = Instant::now();
     while around.0.finds.load(Ordering::SeqCst) < 2 {
       assert!(started.elapsed() < Duration::from_secs(20));
@@ -487,7 +547,7 @@ mod tests {
   fn forgotten_on_the_pc() {
     let pc = pc(KEY);
     let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
-    keeper.want(true);
+    keeper.want(By::Page, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
     assert!(pc.links.forget());
     assert_eq!(next(&told), Told::Saved(None));
@@ -500,7 +560,7 @@ mod tests {
   fn a_new_pairing_connects_at_once() {
     let pc = pc(KEY);
     let (keeper, _, told) = keeper(None, vec![]);
-    keeper.want(true);
+    keeper.want(By::Page, true);
     quiet(&told, RETRY);
     let text = pairing(pc.address, "Desk");
     keeper.save(Some(text.clone())).unwrap();
@@ -512,5 +572,62 @@ mod tests {
     assert_eq!(next(&told), Told::Saved(None));
     quiet(&told, RETRY * 2);
     assert_eq!(pc.tries.load(Ordering::SeqCst), 1);
+  }
+
+  #[test]
+  fn the_reader_keeps_it_when_the_page_hides() {
+    let pc = pc(KEY);
+    let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
+    keeper.want(By::Page, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    keeper.want(By::Reader, true);
+    keeper.want(By::Page, false);
+    quiet(&told, RETRY * 2);
+    assert!(keeper.links.connected());
+    keeper.want(By::Reader, false);
+    assert_eq!(next(&told), Told::Event(Event::Lost));
+    assert_eq!(pc.tries.load(Ordering::SeqCst), 1);
+  }
+
+  #[test]
+  fn the_background_tries_less_often() {
+    let pc = pc(KEY);
+    let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
+    keeper.want(By::Reader, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    let lost = Instant::now();
+    pc.links.end(&(Arc::new(|_| {}) as Tell));
+    assert_eq!(next(&told), Told::Event(Event::Lost));
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    assert!(lost.elapsed() >= BACKGROUND_RETRY);
+  }
+
+  #[test]
+  fn a_nudge_tries_at_once() {
+    let pc = pc(KEY);
+    let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
+    keeper.want(By::Reader, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    thread::sleep(NUDGE_GAP);
+    pc.links.end(&(Arc::new(|_| {}) as Tell));
+    assert_eq!(next(&told), Told::Event(Event::Lost));
+    let lost = Instant::now();
+    keeper.nudge();
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    assert!(lost.elapsed() < BACKGROUND_RETRY / 2);
+  }
+
+  #[test]
+  fn nudges_right_after_a_try_wait() {
+    let pc = pc(KEY);
+    let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
+    keeper.want(By::Reader, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    let lost = Instant::now();
+    pc.links.end(&(Arc::new(|_| {}) as Tell));
+    assert_eq!(next(&told), Told::Event(Event::Lost));
+    keeper.nudge(); // the last try just started: not again yet, the usual pace
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    assert!(lost.elapsed() >= BACKGROUND_RETRY);
   }
 }

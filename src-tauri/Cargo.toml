@@ -72,6 +72,8 @@ windows-numerics = "0.3.1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-deep-link = "2"
+# Kotlin <-> Rust for the notification reader (link_android.rs); the version Tauri itself uses
+jni = "0.21"
 
 # A smaller app (installer and updates): optimized for size, no debug symbols, stop at once on a
 # crash. No LTO (one optimization pass over the whole program): it saved only ~60 KB of the
