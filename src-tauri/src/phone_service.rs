@@ -4,7 +4,7 @@
 // the PC's side at start (phone_link_key). Once paired, the phone connects (pc_connect) and the
 // link runs in link_session.rs; Ping and Forget are the same commands in both apps.
 
-use crate::link_session::{Event, Links, Tell};
+use crate::link_session::{Event, Links, Side, Tell};
 use crate::phone_link;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
@@ -186,7 +186,7 @@ pub mod pc {
     let Some(key) = shared.lock().unwrap().key else { return };
     match phone_link::accept(stream, &key) {
       Ok((sender, receiver)) => {
-        if let Err(error) = app.state::<Links>().start(sender, receiver, tell(app)) {
+        if let Err(error) = app.state::<Links>().start(Side::Pc, sender, receiver, tell(app)) {
           log::info!("phone link failed: {error}");
         }
       }
@@ -380,6 +380,6 @@ pub mod phone {
       std::io::ErrorKind::PermissionDenied => "refused".to_string(),
       _ => "unreachable".to_string(),
     })?;
-    links.start(sender, receiver, tell(&app)).map_err(|_| "unreachable".to_string())
+    links.start(Side::Phone, sender, receiver, tell(&app)).map_err(|_| "unreachable".to_string())
   }
 }

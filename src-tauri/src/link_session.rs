@@ -1,6 +1,8 @@
 // The PC <-> phone link once connected (phase 2, step 3), the same in both apps: one connection
-// at a time (a newer one replaces it), a small "still here" message every 15 s, lost after 45 s
-// without any message; Ping; Forget told to the other side. The connection itself is made by
+// at a time (a newer one replaces it), a small check from the PC every 15 s that the phone
+// answers, lost after 45 s without any message; Ping; Forget told to the other side. The PC sends
+// the checks because the phone's own timers may wait in deep sleep, but a message coming in
+// always wakes it (phase 3's background test). The connection itself is made by
 // phone_service.rs (the phone connects, the PC accepts) with phone_link.rs. The page hears about
 // it through events: "link-status" (true / false), "link-pinged", "link-forgotten".
 
@@ -18,7 +20,8 @@ const LOST: Duration = if cfg!(test) { Duration::from_millis(1000) } else { Dura
 const PING_TIME: Duration = Duration::from_secs(5);
 
 // A message's first byte says what it is; unknown ones are skipped (a newer version's)
-const ALIVE: u8 = b'A';
+const CHECK_PC: u8 = b'A'; // the PC's check
+const ANSWER: u8 = b'a'; // the phone's answer to it
 const PING: u8 = b'P'; // + 8 bytes: the ping's number, sent back with PONG
 const PONG: u8 = b'p';
 const FORGET: u8 = b'F';
@@ -33,6 +36,13 @@ pub enum Event {
 }
 
 pub type Tell = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// Which end of the link this app is: the PC sends the checks, the phone answers them
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Side {
+  Pc,
+  Phone,
+}
 
 struct Session {
   id: u64,
@@ -70,7 +80,7 @@ pub struct Links(Arc<Inner>);
 impl Links {
   /// A new connection: replaces the one before (ended without a "lost" for it), tells
   /// `Connected`, then `Lost` or `Forgotten` when it ends by itself
-  pub fn start(&self, sender: Sender, mut receiver: Receiver, tell: Tell) -> io::Result<()> {
+  pub fn start(&self, side: Side, sender: Sender, mut receiver: Receiver, tell: Tell) -> io::Result<()> {
     receiver.set_timeout(Some(LOST))?;
     let id = self.0.next.fetch_add(1, Ordering::Relaxed);
     let session = Arc::new(Session { id, sender: Mutex::new(sender), closed: AtomicBool::new(false), pings: Mutex::default() });
@@ -80,7 +90,11 @@ impl Links {
     tell(Event::Connected);
 
     let alive = session.clone();
+    let checks = side == Side::Pc;
     std::thread::spawn(move || {
+      if !checks {
+        return;
+      }
       let step = Duration::from_millis(if cfg!(test) { 50 } else { 250 });
       loop {
         let since = Instant::now();
@@ -90,7 +104,7 @@ impl Links {
           }
           std::thread::sleep(step);
         }
-        if alive.send(&[ALIVE]).is_err() {
+        if alive.send(&[CHECK_PC]).is_err() {
           return alive.close();
         }
       }
@@ -113,11 +127,14 @@ impl Links {
               let _ = waiting.send(());
             }
           }
+          Some(&CHECK_PC) => {
+            let _ = session.send(&[ANSWER]);
+          }
           Some(&FORGET) => {
             forgotten = true;
             break;
           }
-          _ => {} // ALIVE, or a newer version's message
+          _ => {} // ANSWER, or a newer version's message
         }
       }
       session.close();
@@ -220,8 +237,8 @@ mod tests {
     let (pc_tell, pc_events) = recorder();
     let (phone_tell, phone_events) = recorder();
     let (pc_links, phone_links) = (Links::default(), Links::default());
-    pc_links.start(pc_out, pc_in, pc_tell).unwrap();
-    phone_links.start(phone_out, phone_in, phone_tell).unwrap();
+    pc_links.start(Side::Pc, pc_out, pc_in, pc_tell).unwrap();
+    phone_links.start(Side::Phone, phone_out, phone_in, phone_tell).unwrap();
     assert_eq!(next(&pc_events), Event::Connected);
     assert_eq!(next(&phone_events), Event::Connected);
     (pc_links, pc_events, phone_links, phone_events)
@@ -272,7 +289,7 @@ mod tests {
     let ((pc_out, pc_in), _silent_phone) = halves();
     let (tell, told) = recorder();
     let pc = Links::default();
-    pc.start(pc_out, pc_in, tell).unwrap();
+    pc.start(Side::Pc, pc_out, pc_in, tell).unwrap();
     assert_eq!(next(&told), Event::Connected);
     let started = Instant::now();
     assert_eq!(next(&told), Event::Lost);
@@ -281,11 +298,27 @@ mod tests {
   }
 
   #[test]
+  fn the_phone_only_answers() {
+    // The PC's halves are kept but never send anything (a PC gone to sleep): the phone sends
+    // nothing of its own, and loses the link once no check came for a while
+    let ((_pc_out, mut pc_in), (phone_out, phone_in)) = halves();
+    let (tell, told) = recorder();
+    let phone = Links::default();
+    phone.start(Side::Phone, phone_out, phone_in, tell).unwrap();
+    assert_eq!(next(&told), Event::Connected);
+    let started = Instant::now();
+    pc_in.set_timeout(Some(LOST / 2)).unwrap();
+    assert!(pc_in.receive().is_err());
+    assert_eq!(next(&told), Event::Lost);
+    assert!(started.elapsed() >= LOST - Duration::from_millis(100));
+  }
+
+  #[test]
   fn a_newer_connection_replaces_the_old_one() {
     let (pc, pc_events, _phone, phone_events) = linked();
     let ((pc_out, pc_in), (_phone_out, _phone_in)) = halves();
     let (tell, told) = recorder();
-    pc.start(pc_out, pc_in, tell).unwrap();
+    pc.start(Side::Pc, pc_out, pc_in, tell).unwrap();
     assert_eq!(next(&told), Event::Connected);
     // The old connection ends quietly on the PC, as lost on its phone
     assert!(pc_events.recv_timeout(Duration::from_millis(300)).is_err());
