@@ -5,6 +5,7 @@ import { getSecret, PHONE_LINK_SECRET, setSecret } from './secrets'
 import { isAndroidApp, isPcApp } from './platform'
 import { read as readLocal, write as writeLocal } from './localState'
 import { t } from './i18n'
+import { startPhoneNotices } from './phoneNotices'
 
 // The PC <-> phone link (Android app, phase 2), the page's side; the network parts are in Rust
 // (phone_service.rs, phone_link.rs). One phone with one PC: a new pairing replaces the old one.
@@ -162,6 +163,7 @@ export async function startPhoneLink() {
   await listen('link-forgotten', () => void forgottenThere())
   void invoke<boolean>('link_connected').then((connected) => connected && setConnected(true))
   if (isPcApp()) {
+    void startPhoneNotices()
     void listen<{ key: string; name: string }>('phone-paired', ({ payload }) => void savePairing({ key: payload.key, name: payload.name }))
     if (current) void invoke('phone_link_key', { key: current.key }).catch((error) => console.error('Phone link could not start', error))
     return

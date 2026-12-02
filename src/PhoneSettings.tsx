@@ -9,6 +9,7 @@ import { SettingRow } from './SettingsCard'
 import { decimal, plural, t } from './i18n'
 import { clockTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
+import { askPhoneApps, dismissPhoneNotice, usePhoneNotices } from './phoneNotices'
 
 // Settings → Phone (PC) and Settings → PC (phone): pair the two apps with a 6-digit code, or
 // forget the pairing (phoneLink.ts; mockup .claude/mockups/phone-pairing.html, 1A and 2A). The PC
@@ -114,6 +115,51 @@ export function PhoneSection() {
         onPair={() => void pair()}
       />
       {error && <p className="dialog-error settings-error">{error}</p>}
+      {pairing && <NoticesForNow />}
+    </>
+  )
+}
+
+// TEMPORARY (phase 3, steps 2–3): the phone's notifications as a plain list, to try the link
+// before the 📱 list exists. 🔔 = would have popped up. Goes in step 3.
+function NoticesForNow() {
+  const { notices, apps, popped, appList } = usePhoneNotices()
+  const picture = (base64: string | null) =>
+    base64 ? <img src={`data:image/png;base64,${base64}`} alt="" style={{ width: 24, height: 24, borderRadius: 12, flex: 'none' }} /> : null
+  return (
+    <>
+      <SettingRow label={t('Phone notifications (temporary list)')} value={decimal(notices.length, 0)}>
+        <button className="setting-button" onClick={() => void askPhoneApps()}>
+          {t('Phone’s apps')}
+        </button>
+      </SettingRow>
+      {notices.map((notice) => (
+        <div key={notice.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0', opacity: notice.silent ? 0.6 : 1 }}>
+          {picture(apps[notice.app]?.icon ?? null)}
+          {picture(notice.picture)}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div>
+              {popped.includes(notice.key) && '🔔 '}
+              <b>{notice.title}</b> <span className="setting-value">· {apps[notice.app]?.name ?? notice.app} · {clockTime(notice.time)}</span>
+            </div>
+            {notice.lines.map((line, index) => (
+              <div key={index} className="setting-value" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {line}
+              </div>
+            ))}
+          </div>
+          <button className="setting-button" onClick={() => dismissPhoneNotice(notice.key)}>
+            ✕
+          </button>
+        </div>
+      ))}
+      {appList && (
+        <div className="setting-value" style={{ padding: '4px 0' }}>
+          {appList
+            .map((row) => (row.last === null ? row.name : `${row.name} (${t('{n} min ago', { n: decimal(Math.round(row.last / 60_000), 0) })})`))
+            .join(' · ')}
+        </div>
+      )}
     </>
   )
 }

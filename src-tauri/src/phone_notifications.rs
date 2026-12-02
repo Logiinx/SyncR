@@ -378,7 +378,6 @@ impl PcSide {
   }
 
   /// Asks the phone for its app list (answered with `Told::Apps`); false if not connected
-  #[allow(dead_code)] // Settings → Phone's app list, step 6
   pub fn ask_apps(&self) -> bool {
     self.links.send(&[APPS])
   }
@@ -475,6 +474,46 @@ impl Listener for PcSide {
       state.incoming = None;
     }
     self.tell(Told::Changed);
+  }
+}
+
+// ---------- The PC's commands and events (phoneNotices.ts) ----------
+
+#[cfg(desktop)]
+pub mod pc {
+  use super::*;
+  use tauri::{AppHandle, Emitter, Manager, State};
+
+  /// The page hears the changes from now on (at start, lib.rs): "phone-notices" (the list
+  /// changed: ask phone_notices), "phone-notice-new" (a key to pop up), "phone-apps" (the
+  /// phone's app list)
+  pub fn tell_page(app: &AppHandle) {
+    let page = app.clone();
+    app.state::<Arc<PcSide>>().tell_to(Arc::new(move |told| {
+      let _ = match told {
+        Told::Changed => page.emit_to("main", "phone-notices", ()),
+        Told::New(key) => page.emit_to("main", "phone-notice-new", key),
+        Told::Apps(rows) => page.emit_to("main", "phone-apps", rows),
+      };
+    }));
+  }
+
+  /// The phone's notifications now, newest first, with their apps
+  #[tauri::command]
+  pub fn phone_notices(side: State<'_, Arc<PcSide>>) -> Shown {
+    side.shown()
+  }
+
+  /// Dismissed on the PC: gone here and on the phone
+  #[tauri::command]
+  pub fn phone_notices_dismiss(side: State<'_, Arc<PcSide>>, keys: Vec<String>) {
+    side.dismiss(keys);
+  }
+
+  /// Asks the phone for its app list ("phone-apps" answers); false if not connected
+  #[tauri::command]
+  pub fn phone_apps(side: State<'_, Arc<PcSide>>) -> bool {
+    side.ask_apps()
   }
 }
 

@@ -486,6 +486,9 @@ pub fn run() {
       phone_service::link_forget
     ]);
 
+  // The link with the phone, shared by its commands and the phone's notifications on it
+  #[cfg(windows)]
+  let phone_links = link_session::Links::default();
   #[cfg(windows)]
   let builder = builder
     // The own Twitch player's page and video
@@ -548,12 +551,16 @@ pub fn run() {
       phone_service::pc::phone_link_key,
       phone_service::link_connected,
       phone_service::link_ping,
-      phone_service::link_forget
+      phone_service::link_forget,
+      phone_notifications::pc::phone_notices,
+      phone_notifications::pc::phone_notices_dismiss,
+      phone_notifications::pc::phone_apps
     ])
     // The link with the phone: its port, the pairing code (phone_service.rs), the connection
-    // (link_session.rs)
+    // (link_session.rs), the phone's notifications on it (phone_notifications.rs)
     .manage(phone_service::pc::PhoneLink::default())
-    .manage(link_session::Links::default());
+    .manage(phone_notifications::PcSide::start(phone_links.clone()))
+    .manage(phone_links);
 
   // Remembers the window's size, position (also on another monitor) and maximized state,
   // saved when the app closes and a second after each move (window_place.rs), restored at the
@@ -582,6 +589,7 @@ pub fn run() {
       {
         app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
         widget_menu::init(app.handle().clone());
+        phone_notifications::pc::tell_page(app.handle());
 
         // Back to its saved size and place, still hidden (the page shows it)
         if let Some(window) = app.get_webview_window("main") {

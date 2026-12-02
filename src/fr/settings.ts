@@ -101,6 +101,8 @@ export const settings = {
   Connected: 'Connecté',
   'Connected as {name}': 'Connecté en tant que {name}',
   'Not connected': 'Non connecté',
+  'Phone notifications (temporary list)': 'Notifications du téléphone (liste temporaire)',
+  'Phone’s apps': 'Apps du téléphone',
   'Waiting for connection…': 'En attente de connexion…',
   'Checking…': 'Vérification…',
   'No account yet': 'Aucun compte pour l’instant',
