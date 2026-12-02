@@ -37,6 +37,7 @@ mod link_keeper;
 mod link_session;
 #[allow(dead_code)]
 mod phone_link;
+mod phone_notifications;
 mod phone_service;
 
 // Brings the main window back (from the tray, minimized, or behind other windows)

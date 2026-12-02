@@ -4,7 +4,8 @@
 // the checks because the phone's own timers may wait in deep sleep, but a message coming in
 // always wakes it (phase 3's background test). The connection itself is made by
 // phone_service.rs (the phone connects, the PC accepts) with phone_link.rs. The page hears about
-// it through events: "link-status" (true / false), "link-pinged", "link-forgotten".
+// it through events: "link-status" (true / false), "link-pinged", "link-forgotten". Other
+// messages (the phone's notifications, phone_notifications.rs) go to a `Listener`.
 
 use crate::phone_link::{Receiver, Sender};
 use std::collections::HashMap;
@@ -36,6 +37,14 @@ pub enum Event {
 }
 
 pub type Tell = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// Hears the link's other messages (any first byte not used here), and when a connection starts
+/// or ends; set once per app with `Links::listen`. Called on the link's own threads.
+pub trait Listener: Send + Sync {
+  fn connected(&self);
+  fn message(&self, message: &[u8]);
+  fn ended(&self);
+}
 
 /// Which end of the link this app is: the PC sends the checks, the phone answers them
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -72,6 +81,7 @@ impl Session {
 struct Inner {
   current: Mutex<Option<Arc<Session>>>,
   next: AtomicU64,
+  listener: Mutex<Option<Arc<dyn Listener>>>,
 }
 
 /// The link, kept by the app (one per app); cheap to clone for threads
@@ -79,6 +89,23 @@ struct Inner {
 pub struct Links(Arc<Inner>);
 
 impl Links {
+  /// Who hears the other messages (one per app)
+  #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // set by phone_notifications.rs
+  pub fn listen(&self, listener: Arc<dyn Listener>) {
+    *self.0.listener.lock().unwrap() = Some(listener);
+  }
+
+  fn listener(&self) -> Option<Arc<dyn Listener>> {
+    self.0.listener.lock().unwrap().clone()
+  }
+
+  /// Sends a message to the other side; false if not connected
+  #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+  pub fn send(&self, message: &[u8]) -> bool {
+    let Some(session) = self.0.current.lock().unwrap().clone() else { return false };
+    session.send(message).is_ok()
+  }
+
   /// A new connection: replaces the one before (ended without a "lost" for it), tells
   /// `Connected`, then `Lost` or `Forgotten` when it ends by itself
   pub fn start(&self, side: Side, sender: Sender, mut receiver: Receiver, tell: Tell) -> io::Result<()> {
@@ -89,6 +116,9 @@ impl Links {
       old.close();
     }
     tell(Event::Connected);
+    if let Some(listener) = self.listener() {
+      listener.connected();
+    }
 
     let alive = session.clone();
     let checks = side == Side::Pc;
@@ -135,15 +165,28 @@ impl Links {
             forgotten = true;
             break;
           }
-          _ => {} // ANSWER, or a newer version's message
+          Some(&ANSWER) => {}
+          _ => {
+            // Not the link's own: the listener's (or a newer version's, skipped)
+            if let Some(listener) = links.listener() {
+              listener.message(&message);
+            }
+          }
         }
       }
       session.close();
       if links.take(Some(session.id)).is_some() {
+        links.ended();
         tell(if forgotten { Event::Forgotten } else { Event::Lost });
       }
     });
     Ok(())
+  }
+
+  fn ended(&self) {
+    if let Some(listener) = self.listener() {
+      listener.ended();
+    }
   }
 
   // The current connection, taken out (only if it's `id`, when given): no more events from it
@@ -187,6 +230,7 @@ impl Links {
     let Some(session) = self.take(None) else { return false };
     let told = session.send(&[FORGET]).is_ok();
     session.close();
+    self.ended();
     told
   }
 
@@ -195,13 +239,14 @@ impl Links {
   pub fn end(&self, tell: &Tell) {
     if let Some(session) = self.take(None) {
       session.close();
+      self.ended();
       tell(Event::Lost);
     }
   }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
   use super::*;
   use crate::phone_link::{accept, connect, read_mode, Key, LINK};
   use std::net::TcpListener;
@@ -220,7 +265,7 @@ mod tests {
   }
 
   // A connection between a PC and a phone on this machine: (PC's halves, phone's halves)
-  fn halves() -> ((Sender, Receiver), (Sender, Receiver)) {
+  pub(crate) fn halves() -> ((Sender, Receiver), (Sender, Receiver)) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let pc = thread::spawn(move || {
