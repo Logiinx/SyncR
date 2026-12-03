@@ -327,8 +327,9 @@ pub struct PcSide {
 
 #[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
 impl PcSide {
-  /// Made once, listening on the link. Until step 6's Settings, the test app lets every app
-  /// through and the release app none ("only the apps I pick", none picked yet).
+  /// Made once, listening on the link. Until step 6's Settings, the release app lets no app
+  /// through ("only the apps I pick", none picked yet), a dev build and the test app all (the
+  /// test app at start, `pc::tell_page`).
   pub fn start(links: Links) -> Arc<PcSide> {
     let filter = Filter { except: cfg!(debug_assertions), apps: vec![] };
     let state = OnPc { filter, ..OnPc::default() };
@@ -383,7 +384,6 @@ impl PcSide {
   }
 
   /// A new filter (step 6's Settings): sent to the phone, which answers with its full list
-  #[allow(dead_code)] // step 6
   pub fn set_filter(&self, filter: Filter) {
     self.state.lock().unwrap().filter = filter.clone();
     self.links.send(&message(FILTER, &filter));
@@ -488,6 +488,11 @@ pub mod pc {
   /// changed: ask phone_notices), "phone-notice-new" (a key to pop up), "phone-apps" (the
   /// phone's app list)
   pub fn tell_page(app: &AppHandle) {
+    // TEMPORARY until step 6's Settings: the test app ("SyncR Test", a release build) lets
+    // every app through, like a dev build
+    if app.config().identifier.ends_with(".test") {
+      app.state::<Arc<PcSide>>().set_filter(Filter { except: true, apps: vec![] });
+    }
     let page = app.clone();
     app.state::<Arc<PcSide>>().tell_to(Arc::new(move |told| {
       let _ = match told {
