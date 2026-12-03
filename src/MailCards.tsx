@@ -112,7 +112,7 @@ function MailRow({ alert, fading, loading, onAction, onRead }: {
 
 // A row's time: today's only the clock ("14:32", the card above says the day), else as in the
 // notes list ("Yesterday, 09:10", "14 Oct 2026"): the subject needs the room
-const lineTime = (time: number) => (new Date(time).toDateString() === new Date().toDateString() ? clockTime(time) : dayTime(time))
+export const lineTime = (time: number) => (new Date(time).toDateString() === new Date().toDateString() ? clockTime(time) : dayTime(time))
 
 // A card's 3 actions, also the icons of a row: a new mail: ✓ Mark as read (blue) · Keep unread ·
 // trash; one already opened (so read): ✓ Done · Mark as unread · trash (to Gmail's Trash, no

@@ -101,8 +101,6 @@ export const settings = {
   Connected: 'Connecté',
   'Connected as {name}': 'Connecté en tant que {name}',
   'Not connected': 'Non connecté',
-  'Phone notifications (temporary list)': 'Notifications du téléphone (liste temporaire)',
-  'Phone’s apps': 'Apps du téléphone',
   'Waiting for connection…': 'En attente de connexion…',
   'Checking…': 'Vérification…',
   'No account yet': 'Aucun compte pour l’instant',
@@ -356,6 +354,13 @@ export const settings = {
   'needs the helper': 'requiert l’assistant',
   'helper stopped': 'assistant arrêté',
   'helper out of date': 'assistant à mettre à jour',
+  // The phone's notifications on the PC (PhoneButton.tsx, PhoneCards.tsx)
+  'Phone notifications': 'Notifications du téléphone',
+  '{n} notification on the phone': '{n} notification sur le téléphone',
+  '{n} notifications on the phone': '{n} notifications sur le téléphone',
+  '{n} notification': '{n} notification',
+  '{n} notifications': '{n} notifications',
+  'No notifications on the phone': 'Aucune notification sur le téléphone',
   // Phone and PC (PhoneSettings.tsx)
   PC: 'PC',
   'About the phone link': 'À propos du lien avec le téléphone',

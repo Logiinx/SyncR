@@ -4,8 +4,7 @@ import { listen } from '@tauri-apps/api/event'
 
 // The phone's notifications on the PC (phase 3), the page's side: the list lives in Rust
 // (phone_notifications.rs, memory only, empty while the link is down), which says when it
-// changed. PC only. Until step 3's 📱 list, Settings → Phone shows a plain temporary list
-// (PhoneSettings.tsx), which also marks the ones that would pop up.
+// changed. PC only. Shown by the 📱 button in the title bar (PhoneButton.tsx).
 
 export type PhoneNotice = {
   key: string
@@ -24,12 +23,11 @@ export type PhoneAppRow = { app: string; name: string; last: number | null } // 
 export type PhoneNotices = {
   notices: PhoneNotice[] // newest first
   apps: Record<string, PhoneApp>
-  popped: string[] // keys that would have popped up (temporary list only), newest first
   appList: PhoneAppRow[] | null // the phone's apps, once asked
 }
 
 const listeners = new Set<() => void>()
-let state: PhoneNotices = { notices: [], apps: {}, popped: [], appList: null }
+let state: PhoneNotices = { notices: [], apps: {}, appList: null }
 
 function set(change: Partial<PhoneNotices>) {
   state = { ...state, ...change }
@@ -55,9 +53,9 @@ async function refresh() {
 }
 
 // Dismissed on the PC: gone here and on the phone
-export function dismissPhoneNotice(key: string) {
-  set({ notices: state.notices.filter((notice) => notice.key !== key) })
-  void invoke('phone_notices_dismiss', { keys: [key] }).catch((error) => console.error('Phone notification not dismissed', error))
+export function dismissPhoneNotices(keys: string[]) {
+  set({ notices: state.notices.filter((notice) => !keys.includes(notice.key)) })
+  void invoke('phone_notices_dismiss', { keys }).catch((error) => console.error('Phone notification not dismissed', error))
 }
 
 // Asks the phone for its app list (arrives in `appList`); false if not connected
@@ -66,7 +64,6 @@ export const askPhoneApps = () => invoke<boolean>('phone_apps').catch(() => fals
 // At start, on the PC (phoneLink.ts)
 export async function startPhoneNotices() {
   await listen('phone-notices', () => void refresh())
-  await listen<string>('phone-notice-new', ({ payload }) => set({ popped: [payload, ...state.popped.filter((key) => key !== payload)].slice(0, 50) }))
   await listen<PhoneAppRow[]>('phone-apps', ({ payload }) => set({ appList: payload }))
   await refresh()
 }

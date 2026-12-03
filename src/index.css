@@ -398,6 +398,127 @@ button {
   }
 }
 
+/* The 📱 button before the cloud (PhoneButton.tsx, PC once paired): dim while the phone isn't
+   connected, its count of the phone's notifications on its corner */
+.phone-button {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--text-dim);
+  --badge-ring: var(--bg);
+}
+
+.phone-button.connected {
+  color: var(--text);
+}
+
+.phone-button:hover,
+.phone-button.open {
+  --badge-ring: var(--bg-raised);
+  background: var(--hover);
+  color: var(--text);
+}
+
+.phone-button .count-badge {
+  top: -1px;
+  right: -3px;
+}
+
+/* Its list, dropping down from it over the note like a menu (unfolds and folds like one:
+   menu-in, animations.ts): the pop-up's cards and rows (PhoneCards.tsx), scrolling when long.
+   Sizes from the window's height: see "App scale" in CLAUDE.md. */
+.phone-drop {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw / var(--zoom, 1) - 24px));
+  max-height: calc(100vh / var(--zoom, 1) - 60px);
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-overlay);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+  animation: menu-in var(--open-small) var(--ease-open);
+}
+
+.phone-drop > * {
+  flex-shrink: 0;
+}
+
+.phone-drop .reminder-alert,
+.phone-drop .reminder-alerts-head {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.phone-drop .reminder-alert {
+  border-left: 4px solid var(--link);
+}
+
+.phone-drop > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.phone-drop-empty {
+  padding: 18px 14px;
+  color: var(--text-dim);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* A phone notification (PhoneCards.tsx): the contact's photo or the app's icon in the round
+   letter's place; a small app icon before the app's name when the photo is a contact's */
+.phone-picture {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.card-line .phone-picture {
+  width: 22px;
+  height: 22px;
+}
+
+.phone-app-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+/* The newest card's top can't be clicked: a box, not a button, so it needs a button's sizing */
+.phone-card > div.reminder-alert-body {
+  box-sizing: border-box;
+}
+
+/* The text: a chat's last 3 messages, one per line; long ones wrap, 8 lines at most */
+.phone-card-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+  margin-top: 8px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Only ✕ in the bar until Reply and the app's buttons (step 5): at the right end, with its line */
+.phone-card .card-bar-end:only-child {
+  margin-left: auto;
+  border-left: 1px solid var(--border);
+  border-bottom-left-radius: 0;
+}
+
 /* Hover info under the cloud button: status + last sync, then a dim hint (SyncButton.tsx) */
 .sync-info {
   position: fixed;

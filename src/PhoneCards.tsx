@@ -1,0 +1,164 @@
+import { useEffect, useState, type CSSProperties } from 'react'
+import { X } from 'lucide-react'
+import { t } from './i18n'
+import { formatDue } from './reminders'
+import { lineTime } from './MailCards'
+import CardBar, { LineButtons, type BarButton } from './CardBar'
+import type { PhoneApp, PhoneNotice } from './phoneNotices'
+
+// The phone's notifications as cards and rows (mockup phone-notifications.html, 1A/1C and 2): the
+// look of the pop-up's email cards (MailCards.tsx). A strip in the app's color (taken from its
+// icon), the contact's photo or else the app's icon, who + when, the app (small icon + name), the
+// text (a chat: its last 3 messages). The newest as a card, the older ones as one-line rows; a
+// click on a row opens it as a card, again closes it. In the 📱 list (PhoneButton.tsx); the PC
+// pop-up gets them in step 4. Until step 5 (Reply, the app's own buttons) the bar has only ✕.
+
+const png = (base64: string) => `data:image/png;base64,${base64}`
+
+// The app's color from its icon: the average of its opaque pixels, the colorful ones counting
+// more. A gray or black icon (no clear color): the accent blue. Kept per icon (memory only).
+const colors = new Map<string, string | null>()
+
+function iconColor(icon: string): Promise<string | null> {
+  return new Promise((done) => {
+    const image = new Image()
+    image.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 32
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      if (!context) return done(null)
+      context.drawImage(image, 0, 0, 32, 32)
+      const pixels = context.getImageData(0, 0, 32, 32).data
+      let r = 0, g = 0, b = 0, weight = 0, colorful = 0, count = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 200) continue
+        const [pr, pg, pb] = [pixels[i], pixels[i + 1], pixels[i + 2]]
+        const saturation = (Math.max(pr, pg, pb) - Math.min(pr, pg, pb)) / 255
+        const w = saturation * saturation + 0.01
+        r += pr * w
+        g += pg * w
+        b += pb * w
+        weight += w
+        colorful += saturation
+        count++
+      }
+      if (!count || colorful / count < 0.12) return done(null)
+      // Light enough to show on the dark background
+      const lift = Math.max(1, 150 / Math.max(r / weight, g / weight, b / weight))
+      const channel = (sum: number) => Math.min(255, Math.round((sum / weight) * lift))
+      done(`rgb(${channel(r)} ${channel(g)} ${channel(b)})`) // i18n-ok
+    }
+    image.onerror = () => done(null)
+    image.src = png(icon)
+  })
+}
+
+function useAppColor(icon: string | null) {
+  const [, setReady] = useState(0)
+  useEffect(() => {
+    if (!icon || colors.has(icon)) return
+    let live = true
+    void iconColor(icon).then((color) => {
+      colors.set(icon, color)
+      if (live) setReady((n) => n + 1)
+    })
+    return () => {
+      live = false
+    }
+  }, [icon])
+  return (icon && colors.get(icon)) || 'var(--link)'
+}
+
+// The round picture: the contact's photo, else the app's icon, else the app name's first letter
+function Picture({ notice, app }: { notice: PhoneNotice; app: PhoneApp | undefined }) {
+  const picture = notice.picture ?? app?.icon
+  if (picture) return <img className="phone-picture" src={png(picture)} alt="" />
+  const letter = [...(app?.name ?? notice.app)].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? '?'
+  return <span className="mail-letter">{letter}</span>
+}
+
+const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onDismiss })
+
+// One notification, as a card or a row. The same outer box either way: a row opening into a card
+// stays in place (a removed box slides away: animations.ts, EXITS).
+function PhoneItem({ notice, app, card, onDismiss, onClick }: {
+  notice: PhoneNotice
+  app: PhoneApp | undefined
+  card: boolean
+  onDismiss: () => void
+  onClick?: () => void // a row opens as a card, an opened row closes again; none on the newest card
+}) {
+  const color = useAppColor(app?.icon ?? null)
+  const style = { borderLeftColor: color, '--account': color } as CSSProperties
+  const name = notice.title || app?.name
+  if (!card)
+    return (
+      <div className="reminder-alert card-line" style={style}>
+        <button className="card-line-body" onClick={onClick}>
+          <Picture notice={notice} app={app} />
+          <span className="card-line-name">{name}</span>
+          <span className="card-line-text">{notice.lines.at(-1)}</span>
+          <span className="mail-card-time">{lineTime(notice.time)}</span>
+        </button>
+        <LineButtons buttons={[dismissButton(onDismiss)]} />
+      </div>
+    )
+  const top = (
+    <>
+      <span className="mail-card-top">
+        <Picture notice={notice} app={app} />
+        <span className="mail-card-who">
+          <span className="mail-card-line">
+            <span className="mail-card-from">{name}</span>
+            <span className="mail-card-time">{formatDue(notice.time)}</span>
+          </span>
+          <span className="mail-card-account">
+            {notice.picture && app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
+            <span className="mail-alert-account">{app?.name ?? notice.app}</span>
+          </span>
+        </span>
+      </span>
+      {notice.lines.length > 0 && <span className="phone-card-text">{notice.lines.join('\n')}</span>}
+    </>
+  )
+  return (
+    <div className="reminder-alert bar-card phone-card" style={style}>
+      {onClick ? (
+        <button className="reminder-alert-body" onClick={onClick}>
+          {top}
+        </button>
+      ) : (
+        <div className="reminder-alert-body">{top}</div>
+      )}
+      <CardBar buttons={[dismissButton(onDismiss)]} />
+    </div>
+  )
+}
+
+// The newest as a card, the others as rows (newest first); `open` = rows opened as cards
+export function PhoneCards({ notices, apps, onDismiss }: {
+  notices: PhoneNotice[]
+  apps: Record<string, PhoneApp>
+  onDismiss: (notice: PhoneNotice) => void
+}) {
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (key: string) =>
+    setOpen((now) => {
+      const next = new Set(now)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+  return notices.map((notice, i) => {
+    const newest = i === 0
+    return (
+      <PhoneItem
+        key={notice.key}
+        notice={notice}
+        app={apps[notice.app]}
+        card={newest || open.has(notice.key)}
+        onDismiss={() => onDismiss(notice)}
+        onClick={newest ? undefined : () => toggle(notice.key)}
+      />
+    )
+  })
+}

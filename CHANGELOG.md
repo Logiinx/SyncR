@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **New:** pair the PC with the Android app by a 6-digit code (Settings → Phone)
 - **New:** see if the PC and phone are connected, and Ping to try the link
+- **New:** the phone’s notifications in the title bar’s 📱 list, ✕ clears them on both (PC only)
 
 **Mail** (PC only)
 - **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)

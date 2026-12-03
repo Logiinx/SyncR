@@ -42,6 +42,7 @@ import { startNoteHistory } from './noteHistory'
 import UpdateBanner from './UpdateBanner'
 import WhatsNew from './WhatsNew'
 import SyncButton from './SyncButton'
+import PhoneButton from './PhoneButton'
 import WindowControls from './WindowControls'
 import { usePage } from './animations'
 import { isPcApp } from './platform'
@@ -342,6 +343,7 @@ function App() {
           onReorder={reorderTabs}
         />
         <div className="drag-space" data-tauri-drag-region />
+        <PhoneButton />
         <SyncButton />
         <WindowControls />
       </header>
