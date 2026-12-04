@@ -456,8 +456,8 @@ export const settings = {
   'On · apps picked on the PC': 'Activées · applis choisies sur le PC',
   'Needs notification access': 'Requiert l’accès aux notifications',
   'Tap Turn on, then the switch next to SyncR.': 'Touchez Activer, puis l’interrupteur à côté de SyncR.',
-  'If it’s grayed (“Restricted setting”): in App info, ⋮ → Allow restricted settings, then step 1 again.':
-    'S’il est grisé (« Paramètre restreint ») : dans Infos sur l’appli, ⋮ → Autoriser les paramètres restreints, puis refaites l’étape 1.',
+  'If it’s grayed (“Restricted setting”): in App info, {menu} → Allow restricted settings, then step 1 again.':
+    'S’il est grisé (« Paramètre restreint ») : dans Infos sur l’appli, {menu} → Autoriser les paramètres restreints, puis refaites l’étape 1.',
   'Open App info': 'Ouvrir Infos sur l’appli',
   'Battery → Unrestricted, so the link holds with SyncR closed.': 'Batterie → Sans restriction, pour que le lien tienne SyncR fermé.',
   'Set it': 'Régler',

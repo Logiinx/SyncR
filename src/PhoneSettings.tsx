@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, EllipsisVertical } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import InfoTip from './InfoTip'
+import { withIcon } from './richText'
 import Spinner from './Spinner'
 import Window from './Window'
 import { SettingRow } from './SettingsCard'
@@ -194,7 +195,11 @@ function PcNoticeRows() {
         <ol className="pc-notice-steps">
           <li>{t('Tap Turn on, then the switch next to SyncR.')}</li>
           <li>
-            {t('If it’s grayed (“Restricted setting”): in App info, ⋮ → Allow restricted settings, then step 1 again.')}{' '}
+            {withIcon(
+              t('If it’s grayed (“Restricted setting”): in App info, {menu} → Allow restricted settings, then step 1 again.'),
+              'menu',
+              <EllipsisVertical size={13} aria-label={t('More')} />,
+            )}{' '}
             <button className="pc-notice-link" onClick={() => open('app')}>
               {t('Open App info')}
             </button>
