@@ -13,6 +13,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** reply to phone messages from the PC, and use their buttons like “Mark as read” (PC only)
 - **New:** pick which phone apps reach the PC and which pop up (Settings → Phone) (PC only)
 - **New:** a color for the 📱 button and phone pop-ups: Settings → Look → Icon colors (PC only)
+- **Better:** Spotify’s line in the taskbar easy to hit, even for short song names (PC only)
 - **Changed:** pop-ups placed on a picture of your screens, ✉ dragged to a corner (PC only)
 
 **Mail** (PC only)

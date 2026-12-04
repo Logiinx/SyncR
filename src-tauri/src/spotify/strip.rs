@@ -209,6 +209,7 @@ struct Measured {
   artist: String,
   dpi: u32,
   widths: (i32, i32),
+  time: Option<(String, i32)>, // the widest time for the song's length, and its width
 }
 
 // This thread's own state (only the strip thread touches it)
@@ -544,7 +545,7 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   let known = local.measured.as_ref().is_some_and(|measured| measured.title == now.title && measured.artist == now.artist && measured.dpi == spot.dpi);
   if !known {
     let Some(widths) = measure(&now.title, &now.artist, spot.dpi) else { return false };
-    local.measured = Some(Measured { title: now.title.clone(), artist: now.artist.clone(), dpi: spot.dpi, widths });
+    local.measured = Some(Measured { title: now.title.clone(), artist: now.artist.clone(), dpi: spot.dpi, widths, time: None });
   }
   let (title_width, artist_width) = local.measured.as_ref().map_or((0, 0), |measured| measured.widths);
   let mut text_width = title_width.max(artist_width);
@@ -563,17 +564,23 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
     text_width = text_width.max(volume_width);
   }
   // Where the song is, in the artist's place while the mouse is on the progress line (or dragging):
-  // as wide as it needs too. The mouse's part is from the last layout (the strip's width only
-  // changes with what's shown).
+  // the text is never narrower than that time can get for this song while the line shows, so a
+  // short title + artist still gets a line easy to hit, and the strip doesn't grow when the time
+  // shows. The mouse's part is from the last layout (the strip's width only changes with what's shown).
   let timeline = timeline();
   let seeking = SEEKING.get();
   let mouse = if hover { mouse_in_taskbar(spot.taskbar).filter(|(_, y)| (0..spot.height).contains(y)) } else { None };
   let last_x = local.drawn.as_ref().map(|drawn| drawn.x);
   let on_line = seeking.is_some() || mouse.zip(last_x).is_some_and(|((x, y), left)| LAYOUT.get().part(x - left, y) == Some(Part::Line));
   let time = timeline.filter(|_| on_line).map(|timeline| clock(seeking.unwrap_or_else(|| timeline.now()), timeline.length()));
-  if let Some(time) = &time {
-    let Some((_, time_width)) = measure(&now.title, time, spot.dpi) else { return false };
-    text_width = text_width.max(time_width);
+  if let Some(timeline) = timeline {
+    let widest = clock(timeline.length(), timeline.length());
+    let Some(measured) = local.measured.as_mut() else { return false };
+    if measured.time.as_ref().is_none_or(|(text, _)| *text != widest) {
+      let Some((_, width)) = measure(&now.title, &widest, spot.dpi) else { return false };
+      measured.time = Some((widest, width));
+    }
+    text_width = text_width.max(measured.time.as_ref().map_or(0, |(_, width)| *width));
   }
   // Long lines scroll (the volume never does): how far each goes past the text's room, in DIPs
   let room = text_width.min(scaled(TEXT_MAX, spot.dpi));
