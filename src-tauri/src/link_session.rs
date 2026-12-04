@@ -1,6 +1,9 @@
 // The PC <-> phone link once connected (phase 2, step 3), the same in both apps: one connection
 // at a time (a newer one replaces it), a small check from the PC every 15 s that the phone
-// answers, lost after 45 s without any message; Ping; Forget told to the other side. The PC sends
+// answers; nothing heard for 19 s (an answer 4 s late) = shown not connected ("quiet") until the
+// next message; ended after 45 s without any message; Ping; Forget told to the other side.
+// Quiet only changes what the page shows: the connection stays, so a phone answering late
+// doesn't lose it (in the background it would wait 2 min to try again). The PC sends
 // the checks because the phone's own timers may wait in deep sleep, but a message coming in
 // always wakes it (phase 3's background test). The connection itself is made by
 // phone_service.rs (the phone connects, the PC accepts) with phone_link.rs. The page hears about
@@ -17,6 +20,7 @@ use std::time::{Duration, Instant};
 
 // Shorter in tests, so they don't wait 45 s
 const CHECK: Duration = if cfg!(test) { Duration::from_millis(300) } else { Duration::from_secs(15) };
+const QUIET: Duration = if cfg!(test) { Duration::from_millis(500) } else { Duration::from_secs(19) };
 const LOST: Duration = if cfg!(test) { Duration::from_millis(1000) } else { Duration::from_secs(45) };
 const PING_TIME: Duration = Duration::from_secs(5);
 
@@ -34,6 +38,10 @@ pub enum Event {
   Lost,
   Pinged,
   Forgotten,
+  /// Nothing heard for a while: shown not connected, the connection kept
+  Quiet,
+  /// Heard again after Quiet
+  Back,
 }
 
 pub type Tell = Arc<dyn Fn(Event) + Send + Sync>;
@@ -59,6 +67,14 @@ struct Session {
   sender: Mutex<Sender>,
   closed: AtomicBool,
   pings: Mutex<HashMap<u64, mpsc::Sender<()>>>,
+  heard: Mutex<Heard>,
+}
+
+// When the other side was last heard, and whether the page was told it's quiet; changed and told
+// under its lock, so a Quiet and a Back can't cross
+struct Heard {
+  at: Instant,
+  quiet: bool,
 }
 
 impl Session {
@@ -74,6 +90,29 @@ impl Session {
     self.closed.store(true, Ordering::Relaxed);
     self.sender.lock().unwrap().close();
     self.pings.lock().unwrap().clear();
+  }
+
+  // A message came: Back if it was quiet
+  fn on_message(&self, tell: &Tell) {
+    let mut heard = self.heard.lock().unwrap();
+    heard.at = Instant::now();
+    if heard.quiet && !self.closed.load(Ordering::Relaxed) {
+      heard.quiet = false;
+      tell(Event::Back);
+    }
+  }
+
+  // Quiet once nothing came for QUIET
+  fn check_quiet(&self, tell: &Tell) {
+    let mut heard = self.heard.lock().unwrap();
+    if !heard.quiet && heard.at.elapsed() >= QUIET && !self.closed.load(Ordering::Relaxed) {
+      heard.quiet = true;
+      tell(Event::Quiet);
+    }
+  }
+
+  fn quiet(&self) -> bool {
+    self.heard.lock().unwrap().quiet
   }
 }
 
@@ -111,7 +150,13 @@ impl Links {
   pub fn start(&self, side: Side, sender: Sender, mut receiver: Receiver, tell: Tell) -> io::Result<()> {
     receiver.set_timeout(Some(LOST))?;
     let id = self.0.next.fetch_add(1, Ordering::Relaxed);
-    let session = Arc::new(Session { id, sender: Mutex::new(sender), closed: AtomicBool::new(false), pings: Mutex::default() });
+    let session = Arc::new(Session {
+      id,
+      sender: Mutex::new(sender),
+      closed: AtomicBool::new(false),
+      pings: Mutex::default(),
+      heard: Mutex::new(Heard { at: Instant::now(), quiet: false }),
+    });
     if let Some(old) = self.0.current.lock().unwrap().replace(session.clone()) {
       old.close();
     }
@@ -120,24 +165,25 @@ impl Links {
       listener.connected();
     }
 
+    // The PC's checks, and on both sides Quiet
     let alive = session.clone();
     let checks = side == Side::Pc;
+    let watch_tell = tell.clone();
     std::thread::spawn(move || {
-      if !checks {
-        return;
-      }
       let step = Duration::from_millis(if cfg!(test) { 50 } else { 250 });
+      let mut checked = Instant::now();
       loop {
-        let since = Instant::now();
-        while since.elapsed() < CHECK {
-          if alive.closed.load(Ordering::Relaxed) {
-            return;
+        if alive.closed.load(Ordering::Relaxed) {
+          return;
+        }
+        if checks && checked.elapsed() >= CHECK {
+          if alive.send(&[CHECK_PC]).is_err() {
+            return alive.close();
           }
-          std::thread::sleep(step);
+          checked = Instant::now();
         }
-        if alive.send(&[CHECK_PC]).is_err() {
-          return alive.close();
-        }
+        alive.check_quiet(&watch_tell);
+        std::thread::sleep(step);
       }
     });
 
@@ -145,6 +191,7 @@ impl Links {
     std::thread::spawn(move || {
       let mut forgotten = false;
       while let Ok(message) = receiver.receive() {
+        session.on_message(&tell);
         match message.first() {
           Some(&PING) if message.len() == 9 => {
             let mut answer = message.clone();
@@ -198,8 +245,15 @@ impl Links {
     current.take()
   }
 
+  /// A connection is up (maybe quiet): no need to make another
+  #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // the phone's keeper
   pub fn connected(&self) -> bool {
     self.0.current.lock().unwrap().is_some()
+  }
+
+  /// Up and not quiet: what the page shows as connected
+  pub fn answering(&self) -> bool {
+    self.0.current.lock().unwrap().as_ref().is_some_and(|session| !session.quiet())
   }
 
   /// Ping: the time the other side took to answer. Errors: "not-connected", "no-answer" (5 s).
@@ -338,9 +392,40 @@ pub(crate) mod tests {
     pc.start(Side::Pc, pc_out, pc_in, tell).unwrap();
     assert_eq!(next(&told), Event::Connected);
     let started = Instant::now();
+    assert_eq!(next(&told), Event::Quiet);
+    assert!(started.elapsed() >= QUIET - Duration::from_millis(100));
+    assert!(pc.connected() && !pc.answering());
     assert_eq!(next(&told), Event::Lost);
     assert!(started.elapsed() >= LOST - Duration::from_millis(100));
     assert!(!pc.connected());
+  }
+
+  #[test]
+  fn a_late_answer_comes_back() {
+    // The phone's halves answer the PC's first check only once the PC has gone quiet
+    let ((pc_out, pc_in), (mut phone_out, mut phone_in)) = halves();
+    let (tell, told) = recorder();
+    let pc = Links::default();
+    pc.start(Side::Pc, pc_out, pc_in, tell).unwrap();
+    assert_eq!(next(&told), Event::Connected);
+    assert_eq!(phone_in.receive().unwrap(), vec![CHECK_PC]);
+    assert_eq!(next(&told), Event::Quiet);
+    assert!(!pc.answering());
+    phone_out.send(&[ANSWER]).unwrap();
+    assert_eq!(next(&told), Event::Back);
+    assert!(pc.answering());
+    // Then answering in time: no more Quiet
+    let answering = thread::spawn(move || {
+      while let Ok(message) = phone_in.receive() {
+        if message == [CHECK_PC] && phone_out.send(&[ANSWER]).is_err() {
+          break;
+        }
+      }
+    });
+    assert!(told.recv_timeout(LOST * 2).is_err());
+    assert!(pc.answering());
+    pc.forget();
+    answering.join().unwrap();
   }
 
   #[test]
@@ -355,6 +440,7 @@ pub(crate) mod tests {
     let started = Instant::now();
     pc_in.set_timeout(Some(LOST / 2)).unwrap();
     assert!(pc_in.receive().is_err());
+    assert_eq!(next(&told), Event::Quiet);
     assert_eq!(next(&told), Event::Lost);
     assert!(started.elapsed() >= LOST - Duration::from_millis(100));
   }

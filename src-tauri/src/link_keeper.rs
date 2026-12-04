@@ -361,7 +361,7 @@ impl Keeper {
       Event::Forgotten => {
         self.forgotten(None);
       }
-      Event::Pinged => {}
+      Event::Pinged | Event::Quiet | Event::Back => {}
     }
     self.outside.tell(event);
   }

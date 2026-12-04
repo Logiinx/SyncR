@@ -21,17 +21,17 @@ pub struct Paired {
 // The link's events, for the page (phoneLink.ts)
 pub(crate) fn emit(app: &AppHandle, event: Event) {
   let _ = match event {
-    Event::Connected => app.emit_to("main", "link-status", true),
-    Event::Lost => app.emit_to("main", "link-status", false),
+    Event::Connected | Event::Back => app.emit_to("main", "link-status", true),
+    Event::Lost | Event::Quiet => app.emit_to("main", "link-status", false),
     Event::Pinged => app.emit_to("main", "link-pinged", ()),
     Event::Forgotten => app.emit_to("main", "link-forgotten", ()),
   };
 }
 
-/// Is the other side connected right now (the page asks at start; then events)
+/// Is the other side connected (and answering) right now (the page asks at start; then events)
 #[tauri::command]
 pub fn link_connected(links: State<'_, Links>) -> bool {
-  links.connected()
+  links.answering()
 }
 
 /// Ping: the other side's answer time in ms. Errors: "not-connected", "no-answer".
