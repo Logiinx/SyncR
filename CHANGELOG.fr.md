@@ -7,7 +7,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Nouveau :** associez le PC à l’application Android par un code à 6 chiffres (Paramètres → Téléphone)
 - **Nouveau :** voyez si le PC et le téléphone sont connectés, et testez le lien avec Ping
-- **Nouveau :** les notifications du téléphone dans la liste 📱 de la barre de titre, ✕ les efface des deux côtés (PC uniquement)
+- **Nouveau :** les notifications du téléphone dans la liste 📱 de la barre de titre ; ✕ ou un glissé les efface des deux côtés (PC uniquement)
 - **Nouveau :** les nouvelles notifications du téléphone dans le pop-up du PC, selon son mode Ne pas déranger (PC uniquement)
 - **Nouveau :** les pop-ups du téléphone sur l’écran et à l’endroit voulus, parmi 8 ou à la main (Paramètres → Téléphone) (PC uniquement)
 - **Nouveau :** répondez aux messages du téléphone depuis le PC, et utilisez leurs boutons comme « Marquer comme lu » (PC uniquement)

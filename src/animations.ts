@@ -448,9 +448,10 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
   ],
   ['.backdrop', (el) => [play(el, [{ opacity: 1 }, { opacity: 0 }], TIMING.closePhone)]],
   // Due reminder cards (and "N reminders · Done all"): back out past the window's right edge;
-  // the last one leaves with its box
+  // the last one leaves with its box. .drag-card: a card that can be dragged aside (the 📱 list's;
+  // one dragged out is already .closing)
   [
-    '.reminder-alert, .reminder-alerts-head',
+    '.reminder-alert, .reminder-alerts-head, .drag-card',
     (el) => [play(el, [{ transform: 'none' }, { transform: 'translateX(calc(100% + 16px))' }])],
   ],
   ['.reminder-alerts', (el) => [play(el, [{ transform: 'none' }, { transform: 'translateX(100%)' }])]],

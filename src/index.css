@@ -483,6 +483,12 @@ button {
   border-left: 4px solid var(--link);
 }
 
+/* Each card in a .drag-card, dragged aside to dismiss (MailDrag.tsx) */
+.phone-drop .drag-card {
+  --drag-bg: var(--bg-overlay);
+  border-radius: 0;
+}
+
 .phone-drop > * + * {
   border-top: 1px solid var(--border);
 }
@@ -6829,7 +6835,8 @@ button {
   justify-content: flex-start;
 }
 
-.drag-row-under.archive {
+.drag-row-under.archive,
+.drag-row-under.dismiss {
   --drag: var(--text-gray);
 }
 

@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { Archive, Mail, MailOpen, Trash2 } from 'lucide-react'
+import { Archive, Mail, MailOpen, Trash2, X } from 'lucide-react'
 import { animationsOn, EASE_CLOSE, EASE_OPEN, TIMING } from './animations'
 import { currentZoom } from './appearance'
 import { loadBackground, type MailDrag } from './desktop'
@@ -11,32 +11,37 @@ import { t } from './i18n'
 // far enough. Let go before that: it slides back, nothing happens. Far enough: an action that
 // takes the mail away (leaves) slides it out first, the others slide back as it runs.
 // Only a sideways drag counts (a few px, more sideways than up or down); the click after it is
-// dropped, so a normal click still opens the mail.
-export type DragAction = Exclude<MailDrag, 'none'>
+// dropped, so a normal click still opens the mail. Not from a text box (a phone card's Reply).
+// The phone's notifications use it too, with Dismiss on both sides (PhoneCards.tsx: sides).
+export type DragAction = Exclude<MailDrag, 'none'> // an email's
+type RowAction = DragAction | 'dismiss'
+type RowDrag = RowAction | 'none'
 
 const START = 8 // px sideways before it's a drag
 const FAR = 150 // px to let go past to run the action (at most 40% of the row's width)
 
-export const dragActionName = (action: MailDrag, unread: boolean) =>
-  action === 'read' ? (unread ? t('Mark as read') : t('Mark as unread'))
+export const dragActionName = (action: RowDrag, unread: boolean) =>
+  action === 'dismiss' ? t('Dismiss')
+  : action === 'read' ? (unread ? t('Mark as read') : t('Mark as unread'))
   : action === 'archive' ? t('Archive')
   : action === 'trash' ? t('Delete')
   : t('Nothing')
 
-export function DragRow({ item, className = '', unread, leaves, onDrag, children }: {
+export function DragRow<A extends RowAction = DragAction>({ item, className = '', sides, unread, leaves, onDrag, children }: {
   item?: string // data-item, for the list's animations
   className?: string // drag-card: a pop-up card (its closing animation: animations.ts)
+  sides?: { right: A | 'none'; left: A | 'none' } // instead of the emails' (Settings → Alerts)
   unread: boolean // for read: which way it goes
-  leaves: (action: DragAction) => boolean // the mail goes from this list after the action
-  onDrag: (action: DragAction) => void
+  leaves: (action: A) => boolean // the mail goes from this list after the action
+  onDrag: (action: A) => void
   children: ReactNode
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
   const overRef = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; right: MailDrag; left: MailDrag; unread: boolean } | null>(null)
+  const drag = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; right: RowDrag; left: RowDrag; unread: boolean } | null>(null)
   // What the strip behind shows: the side being uncovered and whether it's far enough (unread:
   // as at the start, so its name doesn't flip while it slides back)
-  const [shown, setShown] = useState<{ action: DragAction; right: boolean; far: boolean; unread: boolean } | null>(null)
+  const [shown, setShown] = useState<{ action: RowAction; right: boolean; far: boolean; unread: boolean } | null>(null)
 
   const far = () => Math.min(FAR, (rowRef.current?.offsetWidth ?? 0) * 0.4)
   const move = (to: number, leaving: boolean, done?: () => void) => {
@@ -53,8 +58,8 @@ export function DragRow({ item, className = '', unread, leaves, onDrag, children
   }
 
   function onPointerDown(e: PointerEvent) {
-    if (e.button !== 0) return
-    const { emailDragRight: right, emailDragLeft: left } = loadBackground()
+    if (e.button !== 0 || (e.target as Element).closest('input, textarea')) return
+    const { right, left } = sides ?? { right: loadBackground().emailDragRight, left: loadBackground().emailDragLeft }
     if (right === 'none' && left === 'none') return
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, right, left, unread }
   }
@@ -98,7 +103,7 @@ export function DragRow({ item, className = '', unread, leaves, onDrag, children
     }
     row?.addEventListener('click', dropClick, { capture: true, once: true })
     setTimeout(() => row?.removeEventListener('click', dropClick, { capture: true }), 0)
-    const action = d.dx > 0 ? d.right : d.left
+    const action = (d.dx > 0 ? d.right : d.left) as A | 'none' // the sides were A's, or the emails'
     const end = () => {
       row?.classList.remove('dragging')
       setShown(null)
@@ -106,8 +111,12 @@ export function DragRow({ item, className = '', unread, leaves, onDrag, children
     if (e.type === 'pointercancel' || action === 'none' || Math.abs(d.dx) < far()) return move(0, false, end)
     if (leaves(action)) {
       // Out past its edge; the strip stays while the list closes up (it goes with the row)
+      // (closing: already gone, so no closing animation of its own when it's removed)
       const width = row?.offsetWidth ?? 0
-      move(Math.sign(d.dx) * (width + 16), true, () => onDrag(action))
+      move(Math.sign(d.dx) * (width + 16), true, () => {
+        row?.classList.add('closing')
+        onDrag(action)
+      })
     } else {
       onDrag(action)
       move(0, false, end)
@@ -115,6 +124,7 @@ export function DragRow({ item, className = '', unread, leaves, onDrag, children
   }
 
   const Icon = !shown ? null
+    : shown.action === 'dismiss' ? X
     : shown.action === 'archive' ? Archive
     : shown.action === 'trash' ? Trash2
     : shown.unread ? MailOpen : Mail

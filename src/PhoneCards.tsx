@@ -5,6 +5,7 @@ import { plural, t } from './i18n'
 import { formatDue } from './reminders'
 import { lineTime } from './MailCards'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
+import { DragRow } from './MailDrag'
 import { pressPhoneButton, type NoticeButton, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's notifications as cards and rows (mockup phone-notifications.html, 1A/1C and 2): the
@@ -235,8 +236,13 @@ const flip = (keys: Set<string>, key: string, on: boolean) => {
   return next
 }
 
+// Dragged left or right: dismissed, like ✕ (the emails' drag, MailDrag.tsx; whatever the
+// emails' sides are set to in Settings → Alerts: those name email actions)
+const DISMISS = { right: 'dismiss', left: 'dismiss' } as const
+
 // The newest as a card, the others as rows (newest first); `open` = rows opened as cards,
-// `replying` = cards with the reply box open (told to the pop-up: those don't fade)
+// `replying` = cards with the reply box open (told to the pop-up: those don't fade). Each one can
+// be dragged aside to dismiss it.
 export function PhoneCards({ notices, apps, fading, onDismiss, onReplying }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
@@ -257,17 +263,18 @@ export function PhoneCards({ notices, apps, fading, onDismiss, onReplying }: {
   return notices.map((notice, i) => {
     const newest = i === 0
     return (
-      <PhoneItem
-        key={notice.key}
-        notice={notice}
-        app={apps[notice.app]}
-        card={newest || open.has(notice.key)}
-        fading={!!fading?.has(phoneFadeKey(notice.key))}
-        replying={replying.has(notice.key)}
-        onReply={(on) => reply(notice.key, on)}
-        onDismiss={() => onDismiss(notice)}
-        onClick={newest ? undefined : () => toggle(notice.key)}
-      />
+      <DragRow key={notice.key} className="drag-card" sides={DISMISS} unread={false} leaves={() => true} onDrag={() => onDismiss(notice)}>
+        <PhoneItem
+          notice={notice}
+          app={apps[notice.app]}
+          card={newest || open.has(notice.key)}
+          fading={!!fading?.has(phoneFadeKey(notice.key))}
+          replying={replying.has(notice.key)}
+          onReply={(on) => reply(notice.key, on)}
+          onDismiss={() => onDismiss(notice)}
+          onClick={newest ? undefined : () => toggle(notice.key)}
+        />
+      </DragRow>
     )
   })
 }
