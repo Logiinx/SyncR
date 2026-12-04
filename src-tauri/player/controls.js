@@ -1361,7 +1361,17 @@ function playerControls(env, media) {
             input.max = 15
             input.step = 1
             input.value = custom[key]
-            const show = () => { value.textContent = labels.compressorDb.replace('{value}', signed(sign * custom[key])) }
+            // The app's Settings slider (RulerSlider): blue up to the handle, a tick per value under it
+            const ruler = document.createElement('div')
+            ruler.className = 'ruler'
+            const ticks = document.createElement('div')
+            ticks.className = 'ruler-ticks'
+            for (let tickValue = 0; tickValue <= 15; tickValue++) ticks.append(document.createElement('span'))
+            ruler.append(input, ticks)
+            const show = () => {
+              value.textContent = labels.compressorDb.replace('{value}', signed(sign * custom[key]))
+              ruler.style.setProperty('--fill', `${(custom[key] / 15) * 100}%`)
+            }
             input.oninput = () => {
               custom = { ...custom, [key]: Number(input.value) }
               show()
@@ -1370,7 +1380,7 @@ function playerControls(env, media) {
             }
             input.onchange = () => chooseCompressor('custom')
             show()
-            line.append(text, value, input)
+            line.append(text, value, ruler)
             sliders.append(line)
           }
           slider(labels.compressorQuietUp, 'quiet', 1)
@@ -2059,12 +2069,12 @@ const CONTROLS_CSS = `
   #menu-info:empty { display: none; }
   .menu-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: 6px; text-align: left; }
   .menu-item:hover { background: var(--hover, #262626); }
-  .menu-item:disabled { opacity: 0.4; background: none; }
+  .menu-item:disabled { opacity: 0.35; background: none; }
   .menu-size { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px 0 12px; }
   .menu-size > span:first-child { flex: 1; }
   .menu-size button { width: 30px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--hover, #262626); }
   .menu-size button:hover { background: rgba(255, 255, 255, 0.14); }
-  .menu-size button:disabled { opacity: 0.4; background: var(--hover, #262626); }
+  .menu-size button:disabled { opacity: 0.35; background: var(--hover, #262626); }
   .menu-size svg { width: 16px; height: 16px; }
   .menu-size-value { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
   .menu-note { padding: 2px 12px 6px; font-size: 12px; color: var(--text-dim, #9a9a9a); }
@@ -2091,7 +2101,16 @@ const CONTROLS_CSS = `
   .menu-sliders { padding: 0 12px 2px; }
   .menu-slider { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--text-dim, #9a9a9a); }
   .menu-slider b { font-weight: normal; color: var(--text, #e4e4e4); font-variant-numeric: tabular-nums; }
-  .menu-slider input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--text-blue, #6ea8fe); cursor: pointer; }
+  /* The app's Settings slider (RulerSlider, index.css .ruler): a bar handle on a thin track, blue up
+     to the handle, a tick per value under it */
+  .menu-slider .ruler { grid-column: 1 / -1; }
+  .ruler input { display: block; width: 100%; height: 20px; margin: 0; padding: 0; border: none; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; }
+  .ruler input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--link, #7aa7e0) var(--fill), var(--border-strong, #3a3a3a) var(--fill)); }
+  .ruler input::-webkit-slider-thumb { width: 4px; height: 18px; margin-top: -7px; border-radius: 2px; background: var(--text, #e4e4e4); box-shadow: 0 0 0 2px var(--bg, #161616); -webkit-appearance: none; }
+  .ruler input:focus { outline: none; }
+  .ruler input:focus-visible::-webkit-slider-thumb { background: var(--link, #7aa7e0); }
+  .ruler-ticks { display: flex; justify-content: space-between; align-items: flex-start; height: 8px; padding: 0 1.5px; }
+  .ruler-ticks span { width: 1px; height: 4px; background: #4a4a4a; }
   /* ⚙️ → Keyboard shortcuts: the keys in small boxes in a column, then what they do */
   .menu-key { display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 0 12px; }
   .menu-key > span:first-child { display: flex; gap: 4px; min-width: 96px; flex-shrink: 0; }

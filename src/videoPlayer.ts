@@ -245,7 +245,7 @@ function controlsData() {
     locale: locale(),
     zoom: currentZoom(),
     animations: animationsOn(),
-    colors: grayColors(['--bg', '--bg-sunken', '--border', '--hover', '--text', '--text-dim', '--text-blue', '--text-orange', '--text-red', '--text-green', '--text-purple', '--accent']),
+    colors: grayColors(['--bg', '--bg-sunken', '--border', '--hover', '--text', '--text-dim', '--text-blue', '--link', '--border-strong', '--text-orange', '--text-red', '--text-green', '--text-purple', '--accent']),
     labels: {
       play: t('Play video'),
       pause: t('Pause'),
