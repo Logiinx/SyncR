@@ -69,6 +69,8 @@ pub struct Notice {
   pub picture: Option<String>, // a contact's photo (base64 PNG), if the app gave one
   pub silent: bool, // in Android's "Silent" part: the list only, never a pop-up
   #[serde(default)]
+  pub held: bool, // held back by the phone's Do Not Disturb: the list only, never a pop-up
+  #[serde(default)]
   pub age: u64, // ms between `posted` and its sending (the two clocks may differ)
 }
 
@@ -294,8 +296,11 @@ impl Listener for PhoneSide {
 pub enum Told {
   /// The list or an app's name/icon changed
   Changed,
-  /// A notification to pop up (new, not silent, and recent if it waited for the link)
+  /// A notification to pop up (new, not silent or held, and recent if it waited for the link):
+  /// it joins the pop-up's cards
   New(String),
+  /// The pop-up's cards changed otherwise (one closed, updated or gone from the phone)
+  Popped,
   /// The phone's app list arrived
   Apps(Vec<AppRow>),
 }
@@ -308,6 +313,9 @@ struct OnPc {
   incoming: Option<BTreeMap<String, Notice>>, // a full list being received
   apps: HashMap<String, App>,
   seen: HashMap<String, i64>, // key → its `posted`: popped up (or skipped) already
+  // The PC pop-up's cards: copies, kept while the link is down (user, 2026-12-04) until closed
+  // there or, once linked again, gone from the phone
+  popped: BTreeMap<String, Notice>,
   filter: Filter,
 }
 
@@ -353,7 +361,17 @@ impl PcSide {
   /// The notifications now, newest first, with their apps
   pub fn shown(&self) -> Shown {
     let state = self.state.lock().unwrap();
-    let mut notices: Vec<Notice> = state.list.values().cloned().collect();
+    Self::with_apps(&state, state.list.values())
+  }
+
+  /// The pop-up's cards now, newest first, with their apps
+  pub fn popped(&self) -> Shown {
+    let state = self.state.lock().unwrap();
+    Self::with_apps(&state, state.popped.values())
+  }
+
+  fn with_apps<'a>(state: &OnPc, notices: impl Iterator<Item = &'a Notice>) -> Shown {
+    let mut notices: Vec<Notice> = notices.cloned().collect();
     notices.sort_by(|a, b| b.posted.cmp(&a.posted).then_with(|| a.key.cmp(&b.key)));
     let mut apps: Vec<App> = vec![];
     for notice in &notices {
@@ -366,16 +384,34 @@ impl PcSide {
     Shown { notices, apps }
   }
 
-  /// Dismissed on the PC: gone from the list at once, and from the phone
+  /// Dismissed on the PC (the 📱 list or the pop-up): gone from both at once, and from the phone
+  /// (not connected: from the PC only)
   pub fn dismiss(&self, keys: Vec<String>) {
-    {
+    let popped = {
       let mut state = self.state.lock().unwrap();
+      let mut popped = false;
       for key in &keys {
         state.list.remove(key);
+        popped |= state.popped.remove(key).is_some();
       }
-    }
+      popped
+    };
     self.links.send(&message(DISMISS, &keys));
     self.tell(Told::Changed);
+    if popped {
+      self.tell(Told::Popped);
+    }
+  }
+
+  /// Faded in the pop-up: gone from it, still on the phone and in the 📱 list
+  pub fn close_popped(&self, keys: Vec<String>) {
+    let closed = {
+      let mut state = self.state.lock().unwrap();
+      keys.iter().filter(|key| state.popped.remove(*key).is_some()).count() > 0
+    };
+    if closed {
+      self.tell(Told::Popped);
+    }
   }
 
   /// Asks the phone for its app list (answered with `Told::Apps`); false if not connected
@@ -389,12 +425,16 @@ impl PcSide {
     self.links.send(&message(FILTER, &filter));
   }
 
-  // One notification arrived. True if it should pop up: not silent, not popped up before in
-  // this version, and recent. Also for one sent live: the phone's reader may start while the
-  // link is up (access just allowed) and hand over all it shows, old ones included.
+  // One notification arrived. True if it should pop up: not silent or held by Do Not Disturb,
+  // not popped up before in this version, and recent. Also for one sent live: the phone's reader
+  // may start while the link is up (access just allowed) and hand over all it shows, old ones
+  // included. A new one joins the pop-up's cards; one already there is updated.
   fn arrived(state: &mut OnPc, notice: Notice) -> bool {
     let before = state.seen.insert(notice.key.clone(), notice.posted);
-    let new = !notice.silent && before != Some(notice.posted) && notice.age < FRESH_MS;
+    let new = !notice.silent && !notice.held && before != Some(notice.posted) && notice.age < FRESH_MS;
+    if new || state.popped.contains_key(&notice.key) {
+      state.popped.insert(notice.key.clone(), notice.clone());
+    }
     match state.incoming.as_mut() {
       Some(incoming) => incoming.insert(notice.key.clone(), notice),
       None => state.list.insert(notice.key.clone(), notice),
@@ -421,10 +461,12 @@ impl Listener for PcSide {
         DONE => {
           let Some(incoming) = state.incoming.take() else { return };
           state.list = incoming;
-          // Forget what's no longer on the phone (it may come back as new)
-          let OnPc { list, seen, .. } = &mut *state;
+          // Forget what's no longer on the phone (it may come back as new); its card goes
+          let OnPc { list, seen, popped, .. } = &mut *state;
           seen.retain(|key, _| list.contains_key(key));
-          vec![Told::Changed]
+          let cards = popped.len();
+          popped.retain(|key, _| list.contains_key(key));
+          if popped.len() < cards { vec![Told::Popped, Told::Changed] } else { vec![Told::Changed] }
         }
         POSTED => {
           let Some(notice) = read::<Notice>(rest) else { return };
@@ -435,6 +477,8 @@ impl Listener for PcSide {
           let mut told = if live { vec![Told::Changed] } else { vec![] };
           if new {
             told.push(Told::New(key));
+          } else if state.popped.contains_key(&key) {
+            told.push(Told::Popped); // updated
           }
           told
         }
@@ -444,10 +488,14 @@ impl Listener for PcSide {
           if let Some(incoming) = state.incoming.as_mut() {
             incoming.remove(key);
           }
-          match state.list.remove(key) {
+          let mut told = match state.list.remove(key) {
             Some(_) => vec![Told::Changed],
             None => vec![],
+          };
+          if state.popped.remove(key).is_some() {
+            told.push(Told::Popped);
           }
+          told
         }
         APP => {
           let Some(app) = read::<App>(rest) else { return };
@@ -467,7 +515,8 @@ impl Listener for PcSide {
   }
 
   fn ended(&self) {
-    // Unknown while not connected: the list empties (what popped up stays remembered)
+    // Unknown while not connected: the list empties (what popped up stays remembered, and the
+    // pop-up's cards stay)
     {
       let mut state = self.state.lock().unwrap();
       state.list.clear();
@@ -485,8 +534,8 @@ pub mod pc {
   use tauri::{AppHandle, Emitter, Manager, State};
 
   /// The page hears the changes from now on (at start, lib.rs): "phone-notices" (the list
-  /// changed: ask phone_notices), "phone-notice-new" (a key to pop up), "phone-apps" (the
-  /// phone's app list)
+  /// changed: ask phone_notices), "phone-popped" (the pop-up's cards changed, to every window:
+  /// ask phone_popped), "phone-apps" (the phone's app list)
   pub fn tell_page(app: &AppHandle) {
     // TEMPORARY until step 6's Settings: the test app ("SyncR Test", a release build) lets
     // every app through, like a dev build
@@ -497,7 +546,7 @@ pub mod pc {
     app.state::<Arc<PcSide>>().tell_to(Arc::new(move |told| {
       let _ = match told {
         Told::Changed => page.emit_to("main", "phone-notices", ()),
-        Told::New(key) => page.emit_to("main", "phone-notice-new", key),
+        Told::New(_) | Told::Popped => page.emit("phone-popped", ()),
         Told::Apps(rows) => page.emit_to("main", "phone-apps", rows),
       };
     }));
@@ -513,6 +562,18 @@ pub mod pc {
   #[tauri::command]
   pub fn phone_notices_dismiss(side: State<'_, Arc<PcSide>>, keys: Vec<String>) {
     side.dismiss(keys);
+  }
+
+  /// The pop-up's cards now, newest first, with their apps
+  #[tauri::command]
+  pub fn phone_popped(side: State<'_, Arc<PcSide>>) -> Shown {
+    side.popped()
+  }
+
+  /// Faded in the pop-up: gone from it, still on the phone
+  #[tauri::command]
+  pub fn phone_popped_close(side: State<'_, Arc<PcSide>>, keys: Vec<String>) {
+    side.close_popped(keys);
   }
 
   /// Asks the phone for its app list ("phone-apps" answers); false if not connected
@@ -696,7 +757,8 @@ mod tests {
     assert!(quiet(&pair).iter().all(|told| !matches!(told, Told::New(_))));
     pair.phone.posted(&posted("live", "chat.app", "Live", 0, false));
     assert_eq!(wait(&pair, |told| if let Told::New(key) = told { Some(key) } else { None }), "live");
-    pair.phone.posted(&posted("live", "chat.app", "Live", 1, false));
+    std::thread::sleep(Duration::from_millis(5)); // a later `posted`
+    pair.phone.posted(&posted("live", "chat.app", "Live", 0, false));
     assert_eq!(wait(&pair, |told| if let Told::New(key) = told { Some(key) } else { None }), "live");
     // Reconnected: nothing pops up again
     pair.pc_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
@@ -717,6 +779,59 @@ mod tests {
     pair.phone.posted(&posted("b", "chat.app", "Tom", 0, false));
     link(&pair);
     assert_eq!(changed(&pair), vec!["b"]);
+  }
+
+  fn popped(pair: &Pair) -> Vec<String> {
+    pair.pc.popped().notices.into_iter().map(|notice| notice.key).collect()
+  }
+
+  #[test]
+  fn the_pop_up_cards() {
+    // One held back by Do Not Disturb: in the list, not in the pop-up
+    let mut held: serde_json::Value = serde_json::from_str(&posted("held", "chat.app", "Held", 0, false)).unwrap();
+    held["held"] = true.into();
+    let pair = pair(|phone| {
+      phone.posted(&posted("a", "chat.app", "Léa", 0, false));
+      phone.posted(&held.to_string());
+    });
+    assert_eq!(changed(&pair), vec!["a", "held"]);
+    assert_eq!(popped(&pair), vec!["a"]);
+    // The link drops: the list empties, the cards stay
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    assert_eq!(changed(&pair), Vec::<String>::new());
+    assert_eq!(popped(&pair), vec!["a"]);
+    // Back: one new pops up too; then the phone removes "a": its card goes
+    pair.phone.posted(&posted("b", "chat.app", "Tom", 0, false));
+    link(&pair);
+    changed(&pair);
+    assert_eq!(popped(&pair), vec!["b", "a"]);
+    pair.phone.removed("a");
+    wait(&pair, |told| (told == Told::Popped).then_some(()));
+    assert_eq!(popped(&pair), vec!["b"]);
+    // Faded: gone from the pop-up, still in the list and on the phone
+    pair.pc.close_popped(vec!["b".into()]);
+    assert!(popped(&pair).is_empty());
+    assert!(pair.pc.shown().notices.iter().any(|notice| notice.key == "b"));
+    // ✕ in the pop-up: gone from both and from the phone
+    pair.phone.posted(&posted("c", "chat.app", "Ana", 0, false));
+    wait(&pair, |told| (told == Told::New("c".into())).then_some(()));
+    pair.pc.dismiss(vec!["c".into()]);
+    assert!(popped(&pair).is_empty());
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(*pair.android.dismissed.lock().unwrap(), vec!["c".to_string()]);
+  }
+
+  #[test]
+  fn a_card_gone_while_not_connected_goes_once_linked() {
+    let pair = pair(|phone| phone.posted(&posted("a", "chat.app", "Léa", 0, false)));
+    changed(&pair);
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    changed(&pair);
+    pair.phone.removed("a");
+    assert_eq!(popped(&pair), vec!["a"]);
+    link(&pair);
+    wait(&pair, |told| (told == Told::Popped).then_some(()));
+    assert!(popped(&pair).is_empty());
   }
 
   #[test]

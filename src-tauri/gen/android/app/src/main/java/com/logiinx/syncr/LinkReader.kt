@@ -108,8 +108,8 @@ class LinkReader : NotificationListenerService() {
     val shown = try { activeNotifications } catch (error: Exception) { null } ?: return
     val ranking = currentRanking
     for (notification in shown) {
-      val silent = silent(notification, ranking)
-      work.execute { hand(notification, silent) }
+      val rank = rank(notification, ranking)
+      work.execute { hand(notification, rank) }
     }
   }
 
@@ -129,8 +129,8 @@ class LinkReader : NotificationListenerService() {
   override fun onNotificationPosted(notification: StatusBarNotification?, ranking: RankingMap?) {
     PhoneLink.nudge()
     notification ?: return
-    val silent = silent(notification, ranking)
-    work.execute { hand(notification, silent) }
+    val rank = rank(notification, ranking)
+    work.execute { hand(notification, rank) }
   }
 
   override fun onNotificationRemoved(notification: StatusBarNotification?) {
@@ -138,17 +138,21 @@ class LinkReader : NotificationListenerService() {
     work.execute { PhoneLink.removed(key) }
   }
 
-  // In Android's "Silent" part (the PC lists it, never pops it up)
-  private fun silent(notification: StatusBarNotification, map: RankingMap?): Boolean {
+  // silent: in Android's "Silent" part · held: held back by Do Not Disturb (what it lets through,
+  // like favorite contacts, isn't). The PC lists both, never pops them up.
+  private class Rank(val silent: Boolean, val held: Boolean)
+
+  private fun rank(notification: StatusBarNotification, map: RankingMap?): Rank {
     val ranking = Ranking()
-    return map?.getRanking(notification.key, ranking) == true && ranking.importance < NotificationManager.IMPORTANCE_DEFAULT
+    if (map?.getRanking(notification.key, ranking) != true) return Rank(silent = false, held = false)
+    return Rank(ranking.importance < NotificationManager.IMPORTANCE_DEFAULT, !ranking.matchesInterruptionFilter())
   }
 
   // Hands one notification to Rust, or says it's gone if it isn't sent (an update may turn a
   // sent one into one that isn't)
-  private fun hand(notification: StatusBarNotification, silent: Boolean) {
+  private fun hand(notification: StatusBarNotification, rank: Rank) {
     val json = try {
-      describe(notification, silent)
+      describe(notification, rank)
     } catch (error: Exception) {
       android.util.Log.e("SyncR", "A notification didn't read", error)
       null
@@ -159,7 +163,7 @@ class LinkReader : NotificationListenerService() {
   // The notification as Rust reads it (`Posted` in phone_notifications.rs), or null if not sent:
   // SyncR's own, ongoing ones (music, downloads, "USB connected"), ones that can't be cleared,
   // group summaries ("5 new messages": the messages come one by one), empty ones
-  private fun describe(notification: StatusBarNotification, silent: Boolean): String? {
+  private fun describe(notification: StatusBarNotification, rank: Rank): String? {
     val n = notification.notification
     if (notification.packageName == packageName || notification.isOngoing || !notification.isClearable) return null
     if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
@@ -203,7 +207,8 @@ class LinkReader : NotificationListenerService() {
       .put("time", if (n.`when` > 0) n.`when` else notification.postTime)
       .put("posted", notification.postTime)
       .put("picture", picture ?: JSONObject.NULL)
-      .put("silent", silent)
+      .put("silent", rank.silent)
+      .put("held", rank.held)
       .put("appName", name)
       .put("icon", icon ?: JSONObject.NULL)
       .toString()

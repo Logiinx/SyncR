@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { X } from 'lucide-react'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { formatDue } from './reminders'
 import { lineTime } from './MailCards'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
@@ -10,8 +10,8 @@ import type { PhoneApp, PhoneNotice } from './phoneNotices'
 // look of the pop-up's email cards (MailCards.tsx). A strip in the app's color (taken from its
 // icon), the contact's photo or else the app's icon, who + when, the app (small icon + name), the
 // text (a chat: its last 3 messages). The newest as a card, the older ones as one-line rows; a
-// click on a row opens it as a card, again closes it. In the 📱 list (PhoneButton.tsx); the PC
-// pop-up gets them in step 4. Until step 5 (Reply, the app's own buttons) the bar has only ✕.
+// click on a row opens it as a card, again closes it. In the 📱 list (PhoneButton.tsx) and the PC
+// pop-up (ReminderPopup.tsx). Until step 5 (Reply, the app's own buttons) the bar has only ✕.
 
 const png = (base64: string) => `data:image/png;base64,${base64}`
 
@@ -81,10 +81,11 @@ const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss
 
 // One notification, as a card or a row. The same outer box either way: a row opening into a card
 // stays in place (a removed box slides away: animations.ts, EXITS).
-function PhoneItem({ notice, app, card, onDismiss, onClick }: {
+function PhoneItem({ notice, app, card, fading, onDismiss, onClick }: {
   notice: PhoneNotice
   app: PhoneApp | undefined
   card: boolean
+  fading: boolean // fading out by itself (the pop-up)
   onDismiss: () => void
   onClick?: () => void // a row opens as a card, an opened row closes again; none on the newest card
 }) {
@@ -93,7 +94,7 @@ function PhoneItem({ notice, app, card, onDismiss, onClick }: {
   const name = notice.title || app?.name
   if (!card)
     return (
-      <div className="reminder-alert card-line" style={style}>
+      <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={style}>
         <button className="card-line-body" onClick={onClick}>
           <Picture notice={notice} app={app} />
           <span className="card-line-name">{name}</span>
@@ -122,7 +123,7 @@ function PhoneItem({ notice, app, card, onDismiss, onClick }: {
     </>
   )
   return (
-    <div className="reminder-alert bar-card phone-card" style={style}>
+    <div className={`reminder-alert bar-card phone-card${fading ? ' fading' : ''}`} style={style}>
       {onClick ? (
         <button className="reminder-alert-body" onClick={onClick}>
           {top}
@@ -136,9 +137,10 @@ function PhoneItem({ notice, app, card, onDismiss, onClick }: {
 }
 
 // The newest as a card, the others as rows (newest first); `open` = rows opened as cards
-export function PhoneCards({ notices, apps, onDismiss }: {
+export function PhoneCards({ notices, apps, fading, onDismiss }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
+  fading?: Set<string> // the pop-up's cards fading out by themselves (phoneFadeKey)
   onDismiss: (notice: PhoneNotice) => void
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -156,9 +158,35 @@ export function PhoneCards({ notices, apps, onDismiss }: {
         notice={notice}
         app={apps[notice.app]}
         card={newest || open.has(notice.key)}
+        fading={!!fading?.has(phoneFadeKey(notice.key))}
         onDismiss={() => onDismiss(notice)}
         onClick={newest ? undefined : () => toggle(notice.key)}
       />
     )
   })
+}
+
+// A card's key among the pop-up's fading cards (ReminderPopup.tsx)
+export const phoneFadeKey = (key: string) => `phone:${key}` // i18n-ok
+
+// In the PC pop-up, below the emails (mockup 2.1): "N phone notifications · Dismiss all" above
+// them when there are 2 or more, like the emails' head
+export function PhonePopupCards({ notices, apps, fading, onDismiss }: {
+  notices: PhoneNotice[]
+  apps: Record<string, PhoneApp>
+  fading: Set<string>
+  onDismiss: (keys: string[]) => void
+}) {
+  if (notices.length === 0) return null
+  return (
+    <>
+      {notices.length > 1 && (
+        <div className="reminder-alerts-head">
+          <span>{plural(notices.length, '{n} phone notification', '{n} phone notifications')}</span>
+          <button onClick={() => onDismiss(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>
+        </div>
+      )}
+      <PhoneCards notices={notices} apps={apps} fading={fading} onDismiss={(notice) => onDismiss([notice.key])} />
+    </>
+  )
 }

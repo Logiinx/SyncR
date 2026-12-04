@@ -179,22 +179,23 @@ async function showMainWindow() {
   await win.setFocus()
 }
 
-// Used by the main window: keeps the pop-up open while reminders are due, emails are new or the
-// mouse battery is low, and runs its button clicks. Returns true if the pop-up couldn't open
-// (then the main window shows the reminders' cards; emails and the battery then wait for the
-// pop-up, PC only anyway).
-// videos: how many new-video cards there are (VideoAlertCards.tsx), + 1 for an "Added to queue" card
-export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, videos: number) {
+// Used by the main window: keeps the pop-up open while reminders are due, emails are new, the
+// mouse battery is low or other cards show, and runs its button clicks. Returns true if the
+// pop-up couldn't open (then the main window shows the reminders' cards; the others then wait
+// for the pop-up, PC only anyway).
+// others: how many other cards there are: new videos (VideoAlertCards.tsx), "Added to queue"
+// (1 or 0), the phone's (phoneNotices.ts)
+export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, others: number) {
   const [failed, setFailed] = useState(false)
 
   // Checked on every change (not just "some due / none due"), so a pop-up closed with
   // Alt+F4 comes back within a minute while reminders are still due
   useEffect(() => {
     if (!isPcApp() || due === undefined || failed) return
-    wanted = due.length > 0 || mails.length > 0 || battery !== null || videos > 0
+    wanted = due.length > 0 || mails.length > 0 || battery !== null || others > 0
     if (wanted) openPopup(() => setFailed(true)).catch(() => setFailed(true))
     else closePopup()
-  }, [due, mails, battery, videos, failed])
+  }, [due, mails, battery, others, failed])
 
   useEffect(() => {
     if (!isPcApp()) return

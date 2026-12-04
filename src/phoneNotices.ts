@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { isPcApp } from './platform'
 
 // The phone's notifications on the PC (phase 3), the page's side: the list lives in Rust
 // (phone_notifications.rs, memory only, empty while the link is down), which says when it
@@ -56,6 +57,35 @@ async function refresh() {
 export function dismissPhoneNotices(keys: string[]) {
   set({ notices: state.notices.filter((notice) => !keys.includes(notice.key)) })
   void invoke('phone_notices_dismiss', { keys }).catch((error) => console.error('Phone notification not dismissed', error))
+}
+
+// The PC pop-up's phone cards (step 4): Rust keeps them (also while the link is down, until closed
+// or gone from the phone) and tells every window when they change. Read by the main window (it
+// opens the pop-up) and by the pop-up (it shows them). Empty outside the PC app.
+export type PhonePopped = { notices: PhoneNotice[]; apps: Record<string, PhoneApp> }
+
+export function usePhonePopped() {
+  const [popped, setPopped] = useState<PhonePopped>({ notices: [], apps: {} })
+  useEffect(() => {
+    if (!isPcApp()) return
+    let live = true
+    const read = () =>
+      invoke<{ notices: PhoneNotice[]; apps: PhoneApp[] }>('phone_popped')
+        .then(({ notices, apps }) => live && setPopped({ notices, apps: Object.fromEntries(apps.map((app) => [app.app, app])) }))
+        .catch((error) => console.error('Phone pop-up cards could not be read', error))
+    const stop = listen('phone-popped', () => void read())
+    void stop.then(read)
+    return () => {
+      live = false
+      void stop.then((unlisten) => unlisten())
+    }
+  }, [])
+  return popped
+}
+
+// Faded in the pop-up: gone from it, still on the phone and in the 📱 list
+export function closePhonePopped(keys: string[]) {
+  void invoke('phone_popped_close', { keys }).catch((error) => console.error('Phone pop-up card not closed', error))
 }
 
 // Asks the phone for its app list (arrives in `appList`); false if not connected

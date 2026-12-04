@@ -554,6 +554,8 @@ pub fn run() {
       phone_service::link_forget,
       phone_notifications::pc::phone_notices,
       phone_notifications::pc::phone_notices_dismiss,
+      phone_notifications::pc::phone_popped,
+      phone_notifications::pc::phone_popped_close,
       phone_notifications::pc::phone_apps
     ])
     // The link with the phone: its port, the pairing code (phone_service.rs), the connection

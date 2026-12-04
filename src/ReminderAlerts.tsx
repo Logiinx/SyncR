@@ -12,6 +12,7 @@ import { useModuleOn } from './modules'
 import { popupMonitor, useReminderPopup } from './popupWindow'
 import { useLowAlert } from './mouseBattery'
 import { useQueuedNote } from './queuedNote'
+import { usePhonePopped } from './phoneNotices'
 import { formatDue } from './reminders'
 import { eventColor } from './calendarEvents'
 import { isPcApp } from './platform'
@@ -106,7 +107,8 @@ function ReminderAlerts() {
   const battery = useLowAlert() // PC: the mouse battery's low warning too
   const videos = useShownVideoAlerts(useVideoAlerts()) // PC: new videos of bell channels
   const queued = useQueuedNote() // PC: "Added to queue" (the link shortcut, videoPaste.ts)
-  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0))
+  const phone = usePhonePopped().notices.length // PC: the phone's notifications (phase 3)
+  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0) + phone)
   const showCards = !isPcApp() || popupFailed
   useChime(showCards ? due : undefined)
 

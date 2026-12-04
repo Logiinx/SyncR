@@ -21,10 +21,12 @@ import { useVideoAlerts } from './videoAlerts'
 import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './VideoAlertCards'
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
 import { isPcApp } from './platform'
+import { closePhonePopped, dismissPhoneNotices, usePhonePopped } from './phoneNotices'
+import { phoneFadeKey, PhonePopupCards } from './PhoneCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's low warning,
-// new emails and new videos of bell channels, plays a sound
+// new emails, the phone's notifications (phase 3) and new videos of bell channels, plays a sound
 // for new ones, sizes the window to fit them, and sends button clicks to the main window.
 function ReminderPopup() {
   useLanguage()
@@ -33,6 +35,7 @@ function ReminderPopup() {
   const battery = useLowAlert()
   const queued = useQueuedNote()
   const videos = useShownVideoAlerts(useVideoAlerts()) ?? []
+  const phone = usePhonePopped()
   useGmailAccounts() // redraws the cards when an account's color changes
   usePopupSounds(due, mails, battery, videos.map(({ alert }) => alert.id))
   const listRef = useRef<HTMLDivElement>(null)
@@ -170,14 +173,16 @@ function ReminderPopup() {
   // The same list until the cards change (a new one each time would restart the fade timers)
   const videoKeys = videos.map(({ alert }) => videoFadeKey(alert.id)).join(' ')
   const queuedKey = queued && queuedFadeKey(queued.at)
+  const phoneKeys = phone.notices.map((notice) => phoneFadeKey(notice.key)).join('\n') // a key may hold spaces
   const fadeCards = useMemo(
     () => [
       ...(battery ? [{ key: LOW_ALERT_ID }] : []),
       ...mails,
       ...(videoKeys ? videoKeys.split(' ').map((key) => ({ key })) : []),
+      ...(phoneKeys ? phoneKeys.split('\n').map((key) => ({ key })) : []),
       ...(queuedKey ? [{ key: queuedKey, fadeAfter: QUEUED_FADE_SECONDS }] : []),
     ],
-    [battery, mails, videoKeys, queuedKey],
+    [battery, mails, videoKeys, phoneKeys, queuedKey],
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
@@ -207,6 +212,7 @@ function ReminderPopup() {
           onRead={read}
         />
       )}
+      {!reading && <PhonePopupCards notices={phone.notices} apps={phone.apps} fading={fading} onDismiss={dismissPhoneNotices} />}
       {!reading && <VideoCards shown={videos} fading={fading} onAction={(alert, action) => sendFromPopup({ id: alert.id, action })} />}
       {!reading && queued && (
         <QueuedCard
@@ -240,7 +246,8 @@ function ReminderPopup() {
 }
 
 // One sound for what's new since the last change: the reminder sound if a reminder is among
-// it (also when an email came at the same time), else the email sound (emails, low battery, videos)
+// it (also when an email came at the same time), else the email sound (emails, low battery,
+// videos). None for the phone's notifications: the phone plays its own.
 function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, videos: string[]) {
   const heard = useRef(new Set<string>())
   useEffect(() => {
@@ -257,8 +264,9 @@ function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery:
 // Emails (never by default), counted from when each card appeared. Not while the mouse is over
 // the pop-up or a mail is open to read: then every card starts its delay again afterwards.
 // Opened (read) cards don't fade. A faded email goes as "missed" (mailAlerts.ts); its mail
-// stays unread. A faded battery card goes like Done, a faded video card like ✕. The "Added to
-// queue" card has its own few seconds (fadeAfter), whatever the setting.
+// stays unread. A faded battery card goes like Done, a faded video card like ✕, a faded phone
+// card only from the pop-up (still on the phone). The "Added to queue" card has its own few
+// seconds (fadeAfter), whatever the setting.
 const FADE_OUT_MS = 400 // the fade itself (index.css, .reminder-alert.fading)
 
 function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number }[], reading: boolean) {
@@ -300,6 +308,10 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number }[],
       timers.push(setTimeout(() => {
         setFading((keys) => new Set(keys).add(mail.key))
         const out = loadAppearance().animations ? FADE_OUT_MS : 0
+        if (mail.key.startsWith(phoneFadeKey(''))) {
+          timers.push(setTimeout(() => closePhonePopped([mail.key.slice(phoneFadeKey('').length)]), out))
+          return
+        }
         const message = mail.key === LOW_ALERT_ID ? { id: mail.key, action: 'battery-done' as const }
           : queuedAtOf(mail.key) ? { id: queuedAtOf(mail.key)!, action: 'queued-done' as const }
           : mail.key.startsWith(videoFadeKey('')) ? { id: mail.key.slice(videoFadeKey('').length), action: 'video-close' as const }

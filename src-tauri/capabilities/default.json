@@ -34,6 +34,7 @@
     "allow-link-forget",
     "allow-phone-notices",
     "allow-phone-notices-dismiss",
+    "allow-phone-popped",
     "allow-phone-apps",
     "allow-set-tray-texts",
     "allow-show-tray",

@@ -360,6 +360,8 @@ export const settings = {
   '{n} notifications on the phone': '{n} notifications sur le téléphone',
   '{n} notification': '{n} notification',
   '{n} notifications': '{n} notifications',
+  '{n} phone notification': '{n} notification du téléphone',
+  '{n} phone notifications': '{n} notifications du téléphone',
   'No notifications on the phone': 'Aucune notification sur le téléphone',
   // Phone and PC (PhoneSettings.tsx)
   PC: 'PC',

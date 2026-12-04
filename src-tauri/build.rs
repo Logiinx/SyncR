@@ -68,6 +68,8 @@ fn main() {
     "link_forget",
     "phone_notices",
     "phone_notices_dismiss",
+    "phone_popped",
+    "phone_popped_close",
     "phone_apps",
   ])))
   .expect("failed to build");
