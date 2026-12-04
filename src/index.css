@@ -6504,6 +6504,32 @@ button {
   white-space: nowrap;
 }
 
+/* The phone's Settings → PC: the first-time steps for notifications on the PC, the battery note,
+   and their links to Android's pages (PhoneSettings.tsx) */
+.pc-notice-steps {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  color: var(--text-dim);
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+
+.pc-notice-warn {
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg));
+  color: var(--warn);
+  font-size: 0.9em;
+}
+
+.pc-notice-link {
+  padding: 0;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+}
+
 /* Settings → Phone's app list (PhoneAppsSettings.tsx): a line with the count and a search box,
    then one row per app: checkbox, icon, name + bell (sent apps), when it last notified */
 .phone-apps-head {

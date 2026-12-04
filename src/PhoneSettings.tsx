@@ -134,16 +134,90 @@ export function PhoneSection({ background, onBackground }: {
   )
 }
 
-// The phone: Pair… opens PcPairWindow (onPair), in place of Settings
+// The phone: Pair… opens PcPairWindow (onPair), in place of Settings. Once paired: the
+// notifications on the PC (PcNoticeRows).
 export function PcSection({ onPair }: { onPair: () => void }) {
   const pairing = usePairing()
   return (
-    <LinkRows
-      pairing={pairing}
-      name={t('PC')}
-      about={<InfoTip label={t('About the PC link')}>{t('Links this phone with SyncR on your PC, on the home Wi-Fi only.')}</InfoTip>}
-      onPair={onPair}
-    />
+    <>
+      <LinkRows
+        pairing={pairing}
+        name={t('PC')}
+        about={<InfoTip label={t('About the PC link')}>{t('Links this phone with SyncR on your PC, on the home Wi-Fi only.')}</InfoTip>}
+        onPair={onPair}
+      />
+      {pairing && <PcNoticeRows />}
+    </>
+  )
+}
+
+type NoticeState = { access: boolean; battery: boolean }
+
+// The phone's first-time steps for its notifications on the PC (mockup phone-notifications.html
+// 4): notification access off = Turn on + the steps (Android 13+ may gray the switch for an app
+// installed from a file: "Allow restricted settings" in App info first); on = Turn off (Android
+// lets only its own page remove the access) and, while Android may still stop SyncR in the
+// background, a note to set the battery to Unrestricted. Read again when SyncR shows again (back
+// from Android's settings). The apps are picked on the PC.
+function PcNoticeRows() {
+  const [state, setState] = useState<NoticeState | null>(null)
+
+  useEffect(() => {
+    let live = true
+    const read = () =>
+      void invoke<NoticeState>('phone_notification_state')
+        .then((read) => live && setState(read))
+        .catch((error) => console.error('Notification access unknown', error))
+    const back = () => document.visibilityState === 'visible' && read()
+    read()
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [])
+
+  if (!state) return null
+  const open = (page: 'access' | 'battery' | 'app') =>
+    void invoke('phone_open_page', { page }).catch((error) => console.error('Android settings not opened', error))
+  return (
+    <>
+      <SettingRow
+        label={t('Notifications on the PC')}
+        status={state.access ? { ok: true, text: t('On · apps picked on the PC') } : { ok: false, text: t('Needs notification access') }}
+      >
+        <button className="setting-button" onClick={() => open('access')}>
+          {state.access ? t('Turn off') : t('Turn on')}
+        </button>
+      </SettingRow>
+      {!state.access && (
+        <ol className="pc-notice-steps">
+          <li>{t('Tap Turn on, then the switch next to SyncR.')}</li>
+          <li>
+            {t('If it’s grayed (“Restricted setting”): in App info, ⋮ → Allow restricted settings, then step 1 again.')}{' '}
+            <button className="pc-notice-link" onClick={() => open('app')}>
+              {t('Open App info')}
+            </button>
+          </li>
+          <li>
+            {t('Battery → Unrestricted, so the link holds with SyncR closed.')}{' '}
+            {!state.battery && (
+              <button className="pc-notice-link" onClick={() => open('battery')}>
+                {t('Set it')}
+              </button>
+            )}
+          </li>
+        </ol>
+      )}
+      {state.access && !state.battery && (
+        <p className="pc-notice-warn">
+          {t('Battery is optimized: Android may cut the link while SyncR is closed.')}{' '}
+          <button className="pc-notice-link" onClick={() => open('battery')}>
+            {t('Set to Unrestricted')}
+          </button>
+        </p>
+      )}
+    </>
   )
 }
 

@@ -476,6 +476,8 @@ pub fn run() {
       apk_updater::update_progress,
       apk_updater::install_update,
       phone_service::phone::local_network,
+      phone_service::phone::phone_notification_state,
+      phone_service::phone::phone_open_page,
       phone_service::phone::phone_pairing,
       phone_service::phone::phone_save_pairing,
       phone_service::phone::pc_find,

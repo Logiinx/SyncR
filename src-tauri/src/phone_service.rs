@@ -425,6 +425,25 @@ pub mod phone {
     run(&plugin, if open { "openSettings" } else { "localNetwork" }).await
   }
 
+  /// { access, battery }: notification access on, battery Unrestricted (Settings → PC)
+  #[tauri::command]
+  pub async fn phone_notification_state(plugin: State<'_, PhonePlugin>) -> Result<Value, String> {
+    run(&plugin, "notificationState").await
+  }
+
+  /// Opens one of Android's pages for SyncR: "access" (notification access), "battery" (Android's
+  /// "always run in the background?"), "app" (App info, for "Allow restricted settings")
+  #[tauri::command]
+  pub async fn phone_open_page(plugin: State<'_, PhonePlugin>, page: String) -> Result<(), String> {
+    let command = match page.as_str() {
+      "access" => "openNotificationAccess",
+      "battery" => "openBattery",
+      "app" => "openSettings",
+      _ => return Err("page".into()),
+    };
+    run(&plugin, command).await.map(|_| ())
+  }
+
   #[derive(Serialize)]
   pub struct FoundPc {
     address: String,

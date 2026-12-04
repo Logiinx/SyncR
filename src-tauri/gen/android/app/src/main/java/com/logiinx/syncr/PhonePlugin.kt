@@ -1,9 +1,11 @@
 package com.logiinx.syncr
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import app.tauri.PermissionState
 import app.tauri.annotation.Command
@@ -19,7 +21,8 @@ import app.tauri.plugin.Plugin
 // if none), shown on the PC. From Android 17 on, talking to devices on the home Wi-Fi needs
 // "Nearby devices" allowed for SyncR: asked once, the first time the user pairs. And the pairing,
 // kept by Android (PairingStore.kt) so the background parts can read it too (they save it too,
-// through link_android.rs).
+// through link_android.rs). And the notifications on the PC: notification access and battery
+// (the first-time steps in Settings → PC).
 
 private const val LOCAL_NETWORK = "localNetwork"
 private const val ANDROID_17 = 37
@@ -59,6 +62,44 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
     activity.startActivity(intent)
     invoke.resolve()
+  }
+
+  // { access, battery }: SyncR may read notifications (so the link holds with SyncR closed), and
+  // Android leaves it alone in the background (battery "Unrestricted")
+  @Command
+  fun notificationState(invoke: Invoke) {
+    val answer = JSObject()
+    answer.put("access", LinkReader.access(activity))
+    val power = activity.getSystemService(PowerManager::class.java)
+    answer.put("battery", power?.isIgnoringBatteryOptimizations(activity.packageName) == true)
+    invoke.resolve(answer)
+  }
+
+  // Android's notification access page: SyncR's own switch (Android 11+), else the list of apps
+  @Command
+  fun openNotificationAccess(invoke: Invoke) {
+    val own = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+      .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(activity, LinkReader::class.java).flattenToString())
+    open(own, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    invoke.resolve()
+  }
+
+  // Android's question "Let SyncR always run in the background?" (yes = Unrestricted), else
+  // SyncR's App info (Battery is there)
+  @Command
+  fun openBattery(invoke: Invoke) {
+    @android.annotation.SuppressLint("BatteryLife") // sideloaded, not on the Play Store
+    val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", activity.packageName, null))
+    open(ask, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+    invoke.resolve()
+  }
+
+  private fun open(intent: Intent, otherwise: Intent) {
+    try {
+      activity.startActivity(intent)
+    } catch (error: Exception) {
+      activity.startActivity(otherwise)
+    }
   }
 
   // { pairing }: the stored pairing (JSON), null if not paired

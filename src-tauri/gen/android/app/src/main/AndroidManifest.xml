@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- The notification reader tries the PC again when the Wi-Fi comes back (LinkReader.kt) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Settings → PC: asks "Let SyncR always run in the background?", so the link with the PC holds -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- The phone's app list for the PC's Settings (LinkReader.kt): apps with a launcher icon -->
     <queries>
         <intent>

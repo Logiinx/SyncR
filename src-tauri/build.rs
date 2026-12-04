@@ -58,6 +58,8 @@ fn main() {
     "phone_pair_cancel",
     "phone_link_key",
     "local_network",
+    "phone_notification_state",
+    "phone_open_page",
     "phone_pairing",
     "phone_save_pairing",
     "pc_find",

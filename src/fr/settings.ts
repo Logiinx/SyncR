@@ -447,4 +447,16 @@ export const settings = {
   'No app matches': 'Aucune appli ne correspond',
   'Asking the phone for its apps…': 'Demande des applis au téléphone…',
   'Phone not connected: only the ticked apps show.': 'Téléphone non connecté : seules les applis cochées s’affichent.',
+  // Settings → PC on the phone: its notifications on the PC (PhoneSettings.tsx)
+  'Notifications on the PC': 'Notifications sur le PC',
+  'On · apps picked on the PC': 'Activées · applis choisies sur le PC',
+  'Needs notification access': 'Requiert l’accès aux notifications',
+  'Tap Turn on, then the switch next to SyncR.': 'Touchez Activer, puis l’interrupteur à côté de SyncR.',
+  'If it’s grayed (“Restricted setting”): in App info, ⋮ → Allow restricted settings, then step 1 again.':
+    'S’il est grisé (« Paramètre restreint ») : dans Infos sur l’appli, ⋮ → Autoriser les paramètres restreints, puis refaites l’étape 1.',
+  'Open App info': 'Ouvrir Infos sur l’appli',
+  'Battery → Unrestricted, so the link holds with SyncR closed.': 'Batterie → Sans restriction, pour que le lien tienne SyncR fermé.',
+  'Set it': 'Régler',
+  'Battery is optimized: Android may cut the link while SyncR is closed.': 'Batterie optimisée : Android peut couper le lien quand SyncR est fermé.',
+  'Set to Unrestricted': 'Passer en Sans restriction',
 }
