@@ -108,8 +108,8 @@ export default function SteamImport({ onClose }: { onClose: () => void }) {
       {error ? (
         <p className="dialog-error">{error}</p>
       ) : !rows ? (
-        <p className="steam-import-note">
-          <Spinner size={14} /> {t('Loading your Steam games…')}
+        <p className="loading-line">
+          <Spinner /> {t('Loading your Steam games…')}
         </p>
       ) : (
         <>

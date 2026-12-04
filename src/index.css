@@ -4726,13 +4726,6 @@ button {
   max-height: min(680px, 100%);
 }
 
-.steam-import-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-dim);
-}
-
 .steam-import-head {
   display: flex;
   flex-wrap: wrap;
@@ -5936,16 +5929,7 @@ button {
   margin: 8px 0 0;
 }
 
-/* The phone's pairing window: what it's doing (spinner), the PCs found, the code field */
-.dialog .pair-looking {
-  color: var(--text-dim);
-}
-
-.pair-looking .spinner {
-  margin-right: 6px;
-  vertical-align: -2px;
-}
-
+/* The phone's pairing window: the PCs found, the code field */
 .pair-list {
   display: flex;
   flex-direction: column;

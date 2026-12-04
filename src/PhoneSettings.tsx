@@ -420,8 +420,8 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
     <Window className="dialog pair-window" label={title} onClose={onClose}>
       <h2>{title}</h2>
       {(step.kind === 'asking' || step.kind === 'looking') && (
-        <p className="pair-looking">
-          <Spinner size={12} />
+        <p className="loading-line">
+          <Spinner />
           {step.kind === 'asking' ? t('Asking Android for “Nearby devices”…') : t('Looking for SyncR on your Wi-Fi…')}
         </p>
       )}
@@ -459,8 +459,8 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
             onChange={(e) => void type(e.target.value)}
           />
           {busy && (
-            <p className="pair-looking">
-              <Spinner size={12} />
+            <p className="loading-line">
+              <Spinner />
               {t('Pairing…')}
             </p>
           )}
