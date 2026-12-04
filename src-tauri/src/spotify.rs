@@ -78,6 +78,10 @@ pub struct Config {
   // The widget fades to faint after a while paused, back on hover or when it plays
   #[serde(default = "yes")]
   fade_paused: bool,
+  // Shown as the strip: a full-screen app on the main monitor hides the taskbar, and the strip with
+  // it, so the widget floats on another monitor until it ends (widget_place::float_monitor)
+  #[serde(default = "yes")]
+  float_full_screen: bool,
 }
 
 fn yes() -> bool {
@@ -136,6 +140,26 @@ static TIMELINE: Mutex<Option<Timeline>> = Mutex::new(None);
 // Just after a jump: until then, a place read far from it is Spotify not there yet (ignored)
 static JUMPED: Mutex<Option<Instant>> = Mutex::new(None);
 const JUMP_WAIT: Duration = Duration::from_secs(2);
+// "Float during full screen": the monitor the widget floats on while the strip's taskbar is hidden
+// (an HMONITOR; None: the strip shows as usual). Checked each second by the widget's thread.
+static FLOATING: Mutex<Option<isize>> = Mutex::new(None);
+
+// Checked each second (the widget's thread): a change draws the strip again (the widget is being
+// drawn already)
+fn check_floating() {
+  let place = lock(&CONFIG).as_ref().filter(|config| config.show_as == "strip" && config.float_full_screen).map(|config| config.place);
+  let song = lock(&SONG).is_some();
+  let monitor = place.filter(|_| song).and_then(crate::widget_place::float_monitor).map(|monitor| monitor as isize);
+  let changed = std::mem::replace(&mut *lock(&FLOATING), monitor) != monitor;
+  if changed {
+    strip::refresh();
+  }
+}
+
+// The monitor the widget floats on now (None: not floating), with the settings now
+fn floating(config: &Config) -> Option<isize> {
+  (*lock(&FLOATING)).filter(|_| config.show_as == "strip" && config.float_full_screen)
+}
 
 // Where Spotify is in the song: its place (seconds) when `read`, the song's length and where its
 // time starts (100 ns units, for jumps), playing or not, and whether it takes jumps
@@ -265,9 +289,10 @@ fn appear(now: f32, to: bool, seconds: f32, animations: bool) -> f32 {
 
 // Spotify closed while this look ("strip" or "widget") is the one picked: it fades out, and back
 // in when Spotify opens again. Some(the Animations setting); None: Spotify open, the module off or
-// the other look picked (gone and back at once)
+// the other look picked (gone and back at once). The widget floating for the strip counts as picked.
 fn song_gone(show_as: &str) -> Option<bool> {
-  let animations = lock(&CONFIG).as_ref().filter(|config| config.show_as == show_as)?.animations;
+  let picked = |config: &&Config| config.show_as == show_as || (show_as == "widget" && floating(config).is_some());
+  let animations = lock(&CONFIG).as_ref().filter(picked)?.animations;
   lock(&SONG).is_none().then_some(animations)
 }
 
@@ -281,7 +306,7 @@ fn wheel_notches(rest: &std::cell::Cell<i32>, wparam: usize) -> i32 {
   notches
 }
 
-// What the strip shows (None: nothing, or it's shown as the widget)
+// What the strip shows (None: nothing, or it's shown as the widget, or floating as the widget)
 struct Shown {
   title: String,
   artist: String,
@@ -303,7 +328,7 @@ pub enum Room {
 
 fn strip_shown() -> Option<Shown> {
   let (room, animations, scroll) = match lock(&CONFIG).as_ref() {
-    Some(config) if config.show_as == "strip" => {
+    Some(config) if config.show_as == "strip" && floating(config).is_none() => {
       let room = match config.room.as_str() {
         "keep" => Room::Keep,
         "none" => Room::None,
@@ -336,15 +361,28 @@ pub struct WidgetShown {
   scroll: bool,      // "Scroll long names"
   hide_full_screen: bool,
   fade_paused: bool,
+  float_on: Option<isize>, // floating for the strip, on this monitor (HMONITOR)
 }
 
+// Floating for the strip: always on top (like the strip it stands in for), never steps aside (its
+// monitor has no full-screen app), at its saved place only if that's on its monitor, else in that
+// monitor's corner
 fn widget_shown() -> Option<WidgetShown> {
-  let config = lock(&CONFIG).clone().filter(|config| config.show_as == "widget")?;
+  let config = lock(&CONFIG).clone()?;
+  let float_on = floating(&config);
+  if config.show_as != "widget" && float_on.is_none() {
+    return None;
+  }
   let song = lock(&SONG).clone()?;
   let (cover, volume) = (lock(&COVER).clone(), *lock(&VOLUME));
   let buttons = config.room != "none";
   let tint = cover.as_ref().and_then(|cover| cover.tint).filter(|_| config.cover_colors);
-  let Config { animations, place, on_top, size, background, scroll_names: scroll, hide_full_screen, fade_paused, .. } = config;
+  let Config { animations, mut place, mut on_top, size, background, scroll_names: scroll, mut hide_full_screen, fade_paused, .. } = config;
+  if let Some(monitor) = float_on {
+    place = place.filter(|&(x, y)| crate::widget_place::on_a_monitor(x, y) && crate::widget_place::monitor_at(x, y) as isize == monitor);
+    on_top = true;
+    hide_full_screen = false;
+  }
   Some(WidgetShown {
     title: song.title,
     artist: song.artist,
@@ -362,6 +400,7 @@ fn widget_shown() -> Option<WidgetShown> {
     scroll,
     hide_full_screen,
     fade_paused,
+    float_on,
   })
 }
 

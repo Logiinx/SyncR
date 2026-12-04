@@ -31,6 +31,7 @@ export interface SpotifySettings {
   scrollNames: boolean // a name too long for its room scrolls (strip and widget)
   hideFullScreen: boolean // the widget, when on top, steps aside while a full-screen app is in front on its monitor
   fadePaused: boolean // the widget fades to faint after 2 min paused
+  floatFullScreen: boolean // shown as the strip: the widget stands in for it on another monitor while a full-screen app hides the taskbar
 }
 
 // Names of the choices, for Settings → Spotify and the strip's right-click menu (spotifyMenu.tsx)
@@ -57,6 +58,7 @@ const DEFAULTS: SpotifySettings = {
   scrollNames: true,
   hideFullScreen: false,
   fadePaused: true,
+  floatFullScreen: true,
 }
 
 // As saved on this device, also for the right-click menu (its own page, spotifyMenu.tsx)
@@ -86,8 +88,8 @@ export function useSpotify() {
 
 function send() {
   if (!isPcApp()) return
-  const { on, showAs, room, place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused } = { ...current, ...preview }
-  const config = { on, showAs, room, animations: animationsOn(), place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused }
+  const { on, showAs, room, place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen } = { ...current, ...preview }
+  const config = { on, showAs, room, animations: animationsOn(), place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen }
   invoke('spotify_config', { config }).catch(console.error)
 }
 

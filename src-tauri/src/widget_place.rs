@@ -8,13 +8,13 @@ use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::Graphics::Gdi::{
-  GetMonitorInfoW, MonitorFromPoint, ScreenToClient, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
-  MONITOR_DEFAULTTOPRIMARY,
+  EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, ScreenToClient, HDC, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+  MONITOR_DEFAULTTONULL, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetParent, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
-  SetWindowPos, GWL_EXSTYLE, GWL_STYLE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WS_CAPTION, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+  EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetParent, GetSystemMetrics, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible,
+  IsZoomed, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, SM_CMONITORS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WS_CAPTION, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
   WS_EX_TRANSPARENT,
 };
 
@@ -134,7 +134,49 @@ fn monitor_info(monitor: HMONITOR) -> Option<MONITORINFO> {
 // widget's monitor: where it is, else its saved place, else where it would first go (`first`).
 pub fn full_screen_near(here: Option<(i32, i32)>, saved: Option<(i32, i32)>, first: impl Fn() -> (i32, i32)) -> bool {
   let (x, y) = here.or(saved.filter(|&(x, y)| on_a_monitor(x, y))).unwrap_or_else(first);
-  let monitor = unsafe { MonitorFromPoint(POINT { x: x + 8, y: y + 8 }, MONITOR_DEFAULTTONEAREST) };
+  full_screen_on(monitor_at(x, y))
+}
+
+// The monitor a widget's corner is on (the nearest one)
+pub fn monitor_at(x: i32, y: i32) -> HMONITOR {
+  unsafe { MonitorFromPoint(POINT { x: x + 8, y: y + 8 }, MONITOR_DEFAULTTONEAREST) }
+}
+
+pub fn monitor_count() -> i32 {
+  unsafe { GetSystemMetrics(SM_CMONITORS) }
+}
+
+// "Float during full screen" (the Spotify strip): a full-screen app in front on the main monitor
+// hides its taskbar, and the strip with it, so the widget floats on another monitor meanwhile: the
+// saved place's, if that's another one, else the nearest one (middle to middle). Never one with a
+// full-screen app of its own. None: nothing full screen on the main monitor, or no monitor free.
+pub fn float_monitor(saved: Option<(i32, i32)>) -> Option<HMONITOR> {
+  let main = main_monitor();
+  if monitor_count() < 2 || !full_screen_on(main) {
+    return None;
+  }
+  let mut monitors: Vec<HMONITOR> = Vec::new();
+  // monitors outlives the call, which calls each_monitor once per monitor
+  unsafe { EnumDisplayMonitors(null_mut(), null(), Some(each_monitor), &mut monitors as *mut Vec<HMONITOR> as LPARAM) };
+  let free: Vec<HMONITOR> = monitors.into_iter().filter(|&monitor| monitor != main && !full_screen_on(monitor)).collect();
+  let saved = saved.filter(|&(x, y)| on_a_monitor(x, y)).map(|(x, y)| monitor_at(x, y));
+  if let Some(monitor) = saved.filter(|monitor| free.contains(monitor)) {
+    return Some(monitor);
+  }
+  let middle = |monitor: HMONITOR| monitor_info(monitor).map(|info| (info.rcMonitor.left + info.rcMonitor.right, info.rcMonitor.top + info.rcMonitor.bottom));
+  let (main_x, main_y) = middle(main)?;
+  free.into_iter().min_by_key(|&monitor| middle(monitor).map_or(i64::MAX, |(x, y)| ((x - main_x) as i64).pow(2) + ((y - main_y) as i64).pow(2)))
+}
+
+unsafe extern "system" fn each_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, lparam: LPARAM) -> BOOL {
+  // lparam is the list in float_monitor, alive for the whole EnumDisplayMonitors call
+  let monitors = unsafe { &mut *(lparam as *mut Vec<HMONITOR>) };
+  monitors.push(monitor);
+  1
+}
+
+// A full-screen app in front on this monitor
+pub fn full_screen_on(monitor: HMONITOR) -> bool {
   let Some(info) = monitor_info(monitor) else { return false };
   let mut look = FullScreen { area: info.rcMonitor, found: false };
   // look outlives the call, which calls each_window once per window, front to back

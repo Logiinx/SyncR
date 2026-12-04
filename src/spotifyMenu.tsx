@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AppWindow, Blend, EyeOff, Fullscreen, Lock, MoveHorizontal, Palette, Pin, Scaling, Settings, SunDim } from 'lucide-react'
+import { AppWindow, Blend, EyeOff, Fullscreen, Lock, MoveHorizontal, Palette, PictureInPicture2, Pin, Scaling, Settings, SunDim } from 'lucide-react'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { SIZES } from './hardware'
 import { percentText, t } from './i18n'
@@ -7,11 +7,12 @@ import { BACKGROUNDS, SHOW_AS, type SpotifyMenuChoice, type SpotifySettings, sto
 import type { MenuProps } from './widgetMenu'
 
 // The Spotify strip's and widget's right-click menu, in the widgets' menu page (widgetMenu.tsx).
-// The strip's: Show as, and Spotify settings…. The widget's adds its own options in titled groups
+// The strip's: Show as, Float during full screen and Spotify settings…; also on the widget while it
+// floats for the strip (Rust tells "spotify-widget", the settings say "strip"). The widget's adds its own options in titled groups
 // (Window, Appearance: .claude/mockups/spotify-menu.html, B), with the Hardware widget's words and
 // order where they match. Each change goes to the main window, which saves it
 // (spotify.ts).
-export default function SpotifyMenu({ x, y, send, onClose, widget }: MenuProps<SpotifyMenuChoice> & { widget: boolean }) {
+export default function SpotifyMenu({ x, y, send, onClose, widget, monitors }: MenuProps<SpotifyMenuChoice> & { widget: boolean; monitors: number }) {
   const [settings, setSettings] = useState<SpotifySettings>(storedSpotify)
   const change = (part: Partial<SpotifySettings>) => {
     setSettings((now) => ({ ...now, ...part }))
@@ -36,8 +37,17 @@ export default function SpotifyMenu({ x, y, send, onClose, widget }: MenuProps<S
     },
   }
   const spotifySettings: MenuItem = { label: t('Spotify settings…'), icon: Settings, divider: true, onClick: () => void send('settings') }
-  const items: MenuItem[] = !widget
-    ? [showAs, spotifySettings]
+  const float: MenuItem = {
+    label: t('Float during full screen'),
+    icon: PictureInPicture2,
+    divider: true,
+    disabled: monitors < 2,
+    hint: monitors < 2 ? t('Needs a second monitor') : undefined,
+    checked: settings.floatFullScreen,
+    onClick: () => change({ floatFullScreen: !settings.floatFullScreen }),
+  }
+  const items: MenuItem[] = !widget || settings.showAs !== 'widget'
+    ? [showAs, float, spotifySettings]
     : [
         showAs,
         { label: t('Always on top'), icon: Pin, divider: true, section: t('Window'), checked: settings.onTop, onClick: () => change({ onTop: !settings.onTop }) },

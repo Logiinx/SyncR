@@ -23,6 +23,7 @@ interface OpenAt {
   y: number
   w: number
   h: number
+  monitors: number // how many monitors (the Spotify strip's "Float during full screen" needs two)
 }
 declare global {
   interface Window {
@@ -106,7 +107,7 @@ function WidgetMenu() {
 
   if (!at || !ready || closing) return null
   const props = { x: at.x / devicePixelRatio, y: at.y / devicePixelRatio, send, onClose: () => setClosing(true) }
-  return at.for === 'hardware' ? <HardwareMenu {...props} /> : <SpotifyMenu {...props} widget={at.for === 'spotify-widget'} />
+  return at.for === 'hardware' ? <HardwareMenu {...props} /> : <SpotifyMenu {...props} widget={at.for === 'spotify-widget'} monitors={at.monitors ?? 1} />
 }
 
 applyAppearance(loadAppearance()) // the app's scale, font and animations setting

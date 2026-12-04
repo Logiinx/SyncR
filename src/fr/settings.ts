@@ -243,6 +243,10 @@ export const settings = {
   'Colors from the cover': 'Couleurs de la pochette',
   'Hide during full screen': 'Masquer en plein écran',
   'Fade when paused': 'Estomper en pause',
+  'Float during full screen': 'Flotter en plein écran',
+  'Needs a second monitor': 'Demande un deuxième écran',
+  'While a game or a video is full screen on the main monitor, the taskbar hides, and the strip with it: the widget shows on another monitor until it ends.':
+    'Quand un jeu ou une vidéo est en plein écran sur l’écran principal, la barre des tâches se cache, et la barre Spotify avec elle : le widget s’affiche sur un autre écran jusqu’à la fin.',
   'The floating widget fades after 2 minutes paused, and comes back when the mouse is over it or the music plays.':
     'Le widget flottant s’estompe après 2 minutes en pause, et revient quand la souris passe dessus ou que la musique reprend.',
   'About hiding during full screen': 'À propos du masquage en plein écran',

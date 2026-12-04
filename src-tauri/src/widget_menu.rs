@@ -275,6 +275,7 @@ fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT) {
       "y": mouse.y - area.top,
       "w": (area.right - area.left).max(1),
       "h": (area.bottom - area.top).max(1),
+      "monitors": crate::widget_place::monitor_count(), // "Float during full screen" needs two
     });
     // Called in its page (widgetMenu.tsx), which then needs no right to listen to the app's events
     let _ = menu.eval(format!("window.openWidgetMenu?.({at})"));

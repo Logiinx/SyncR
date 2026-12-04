@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { availableMonitors } from '@tauri-apps/api/window'
 import { X } from 'lucide-react'
 import Dialog from './Dialog'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
@@ -23,6 +24,11 @@ export default function SpotifySection() {
   const song = useSpotifySong(settings.on)
   // Turning it on while ✕ quits SyncR warns once: the song only shows while SyncR runs
   const [quitWarning, setQuitWarning] = useState(false)
+  // "Float during full screen" needs a second monitor (counted when Settings opens)
+  const [monitors, setMonitors] = useState(2)
+  useEffect(() => {
+    availableMonitors().then((list) => setMonitors(list.length), console.error)
+  }, [])
   function toggle(on: boolean) {
     const warn = on && !settings.warned && !loadBackground().closeToTray
     saveSpotify(warn ? { on, warned: true } : { on })
@@ -62,6 +68,13 @@ export default function SpotifySection() {
         </SettingRow>
         <SettingRow label={t('Hide during full screen')} title={fullScreenAbout()}>
           <input type="checkbox" checked={settings.hideFullScreen} disabled={settings.showAs !== 'widget' || !settings.onTop} onChange={(e) => saveSpotify({ hideFullScreen: e.target.checked })} />
+        </SettingRow>
+        <SettingRow
+          label={t('Float during full screen')}
+          value={monitors < 2 ? t('Needs a second monitor') : undefined}
+          title={t('While a game or a video is full screen on the main monitor, the taskbar hides, and the strip with it: the widget shows on another monitor until it ends.')}
+        >
+          <input type="checkbox" checked={settings.floatFullScreen} disabled={settings.showAs !== 'strip' || monitors < 2} onChange={(e) => saveSpotify({ floatFullScreen: e.target.checked })} />
         </SettingRow>
         <SettingRow label={t('Fade when paused')} title={t('The floating widget fades after 2 minutes paused, and comes back when the mouse is over it or the music plays.')}>
           <input type="checkbox" checked={settings.fadePaused} disabled={settings.showAs !== 'widget'} onChange={(e) => saveSpotify({ fadePaused: e.target.checked })} />

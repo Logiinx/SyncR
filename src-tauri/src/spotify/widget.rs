@@ -21,6 +21,10 @@
 // .claude/mockups/spotify-cover-colors.html); a new song's color fades in over half a second.
 // "Hide during full screen" (on by default, only when always on top): gone while a full-screen app
 // is in front on its monitor (widget_place::full_screen_near), checked each second.
+// "Float during full screen" (shown as the strip, on by default): while a full-screen app hides the
+// main monitor's taskbar, and the strip with it, this widget stands in for it on another monitor
+// (widget_place::float_monitor), checked each second; gone and back at once. Its right-click menu
+// is then the strip's (the page sees "strip" in the settings).
 // Spotify opening or closing: it fades in or out over a quarter second (.claude/mockups/
 // spotify-fade.html, B). After a full-screen app: gone at once, fades back in. Show as switched or
 // the module turned off: at once.
@@ -41,7 +45,7 @@
 
 use super::scroll::{Scroll, Slid};
 use super::{
-  appear, ask, clock, ease, fade, frame_seconds, lock, seek, shrink, song_gone, target, timeline, to_byte, volume_line, wheel_notches, widget_locked,
+  appear, ask, check_floating, clock, ease, fade, frame_seconds, lock, seek, shrink, song_gone, target, timeline, to_byte, volume_line, wheel_notches, widget_locked,
   widget_moved, widget_shown, Ask,
   Bar, Cover, WidgetShown, GHOST, PLAYED, PLAYED_PAUSED, TRACK,
   FRAME_MS, ICON_FONTS, NEXT, PAUSE, PLAY, PREVIOUS, SLIDE, VEIL, VOLUME_MS,
@@ -340,6 +344,8 @@ thread_local! {
   static AWAY: Cell<bool> = const { Cell::new(false) };
   // A full-screen app in front on its monitor (checked each second): stepped aside
   static FULL_SCREEN: Cell<bool> = const { Cell::new(false) };
+  // Floating for the strip, on this monitor (WidgetShown::float_on): another one, it's made again there
+  static FLOATED: Cell<Option<isize>> = const { Cell::new(None) };
   static SHAPE: Cell<(f32, f32)> = const { Cell::new((1.0, 0.0)) }; // the drawn scale and side, for the clicks
   static LINE_ON: Cell<bool> = const { Cell::new(false) }; // the progress line takes clicks (Spotify takes jumps)
   static SEEKING: Cell<Option<f64>> = const { Cell::new(None) }; // dragging on the line: where it would land (seconds)
@@ -603,7 +609,14 @@ fn show(tick: bool) {
   LOCAL.with(|local| {
     // Busy already (Windows can call in while the widget is being placed): the next second does it
     let Ok(mut local) = local.try_borrow_mut() else { return };
+    if tick {
+      check_floating();
+    }
     let now = widget_shown();
+    let float_on = now.as_ref().and_then(|now| now.float_on);
+    if FLOATED.replace(float_on) != float_on && !local.widget.is_null() {
+      hide(&mut local);
+    }
     let steps_aside = |now: &WidgetShown| now.on_top && now.hide_full_screen;
     if tick {
       let here = if local.widget.is_null() { None } else { window_place(local.widget) };
@@ -754,10 +767,10 @@ fn draw_and_place(local: &mut Local, now: WidgetShown, tick: bool) -> bool {
   }
   let side = side_for(now.buttons);
   // Where it goes (screen pixels): where it is, the saved place, or the main monitor's corner while
-  // the saved place's monitor is gone (place_now)
+  // the saved place's monitor is gone (place_now). Floating for the strip: its monitor's corner.
   let here = if local.widget.is_null() { None } else { window_place(local.widget) };
   let placed = place_now(here, now.place, AWAY.get(), || {
-    let monitor = main_monitor();
+    let monitor = now.float_on.map_or_else(main_monitor, |monitor| monitor as HMONITOR);
     corner(monitor, pixels(monitor_dpi(monitor) as f32 / 96.0 * size_scale(now.size), side))
   });
   let place = placed.at;

@@ -13,6 +13,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** répondez aux messages du téléphone depuis le PC, et utilisez leurs boutons comme « Marquer comme lu » (PC uniquement)
 - **Nouveau :** choisissez les applis du téléphone envoyées au PC et celles en pop-up (Paramètres → Téléphone) (PC uniquement)
 - **Nouveau :** une couleur pour le bouton 📱 et les pop-ups du téléphone : Paramètres → Apparence → Couleurs des icônes (PC uniquement)
+- **Nouveau :** la barre Spotify passe sur un autre écran pendant un jeu en plein écran (PC uniquement)
 - **Amélioré :** ligne Spotify de la barre des tâches facile à viser, même pour les titres courts (PC uniquement)
 - **Changé :** pop-ups placés sur une image de vos écrans, ✉ glissé vers un coin (PC uniquement)
 - **Corrigé :** la cloche Ne pas déranger visible pendant un menu Spotify ou Matériel (PC uniquement)
