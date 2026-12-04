@@ -1264,7 +1264,6 @@ function playerControls(env, media) {
           element.append(line)
         }
         const offRow = detailed(row(labels.compressorOriginal, !compressing, () => chooseCompressor(false)), labels.compressorAsIs)
-        separator()
         // Under each switch two lines: what the choice under the mouse does and when to use it (the
         // ticked one otherwise; on Original sound: untouched). A click doesn't redraw: the fill
         // slides, except from Original sound, where the other switch and rows come back too.
@@ -1372,8 +1371,7 @@ function playerControls(env, media) {
           customParts = [sliders]
         }
         // Remove background noise: Off, Light, Medium, Strong (levels 0–3); on a page that refuses
-        // the noise remover, each level says it only cuts the deep rumble
-        separator()
+        // the noise remover, each level says it only cuts the deep rumble (title() draws the line above)
         const noiseLines = (level) => {
           if (!level) return [labels.compressorNoiseNone, labels.compressorNoiseAdvice.none]
           if (noiseFailed) return [labels.compressorRumble.replace('{hz}', numbers.format(NOISE[level].cut)), labels.compressorNoiseFailed]
