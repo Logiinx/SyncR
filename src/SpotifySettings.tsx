@@ -71,8 +71,8 @@ export default function SpotifySection() {
         </SettingRow>
         <SettingRow
           label={t('Float during full screen')}
-          value={monitors < 2 ? t('Needs a second monitor') : undefined}
-          title={t('While a game or a video is full screen on the main monitor, the taskbar hides, and the strip with it: the widget shows on another monitor until it ends.')}
+          value={monitors < 2 ? t('Needs a second screen') : undefined}
+          title={t('While a game or a video fills the main screen, the taskbar hides, and the strip with it: the widget shows on another screen until it ends.')}
         >
           <input type="checkbox" checked={settings.floatFullScreen} disabled={settings.showAs !== 'strip' || monitors < 2} onChange={(e) => saveSpotify({ floatFullScreen: e.target.checked })} />
         </SettingRow>

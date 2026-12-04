@@ -89,7 +89,7 @@ export const CLICK_THROUGH: [HardwareSettings['clickThrough'], () => string][] =
 export const clickThroughAbout = () =>
   t('Clicks go to what’s under the widget. Hold Ctrl over it to click it: move it, open its menu. “Left clicks only”: a right-click still opens its menu.')
 // "Hide during full screen" (this widget's and the Spotify widget's)
-export const fullScreenAbout = () => t('The widget steps aside while a game or a video is full screen on its monitor. Only when it’s always on top.')
+export const fullScreenAbout = () => t('The widget steps aside while a game or a video fills its screen. Only when it’s always on top.')
 
 // "Hide during full screen" is off by default since 1.6.2 (user's choice). The whole settings are
 // saved, so an old "on" can't be told from a chosen one: it's turned off once per widget (key), then

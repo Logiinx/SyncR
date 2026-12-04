@@ -42,7 +42,7 @@ export default function SpotifyMenu({ x, y, send, onClose, widget, monitors }: M
     icon: PictureInPicture2,
     divider: true,
     disabled: monitors < 2,
-    hint: monitors < 2 ? t('Needs a second monitor') : undefined,
+    hint: monitors < 2 ? t('Needs a second screen') : undefined,
     checked: settings.floatFullScreen,
     onClick: () => change({ floatFullScreen: !settings.floatFullScreen }),
   }

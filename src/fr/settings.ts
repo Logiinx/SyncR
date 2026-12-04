@@ -244,14 +244,14 @@ export const settings = {
   'Hide during full screen': 'Masquer en plein écran',
   'Fade when paused': 'Estomper en pause',
   'Float during full screen': 'Flotter en plein écran',
-  'Needs a second monitor': 'Demande un deuxième écran',
-  'While a game or a video is full screen on the main monitor, the taskbar hides, and the strip with it: the widget shows on another monitor until it ends.':
+  'Needs a second screen': 'Demande un deuxième écran',
+  'While a game or a video fills the main screen, the taskbar hides, and the strip with it: the widget shows on another screen until it ends.':
     'Quand un jeu ou une vidéo est en plein écran sur l’écran principal, la barre des tâches se cache, et la barre Spotify avec elle : le widget s’affiche sur un autre écran jusqu’à la fin.',
   'The floating widget fades after 2 minutes paused, and comes back when the mouse is over it or the music plays.':
     'Le widget flottant s’estompe après 2 minutes en pause, et revient quand la souris passe dessus ou que la musique reprend.',
   'About hiding during full screen': 'À propos du masquage en plein écran',
   'Only when it’s always on top': 'Seulement s’il est toujours au premier plan',
-  'The widget steps aside while a game or a video is full screen on its monitor. Only when it’s always on top.': 'Le widget s’efface quand un jeu ou une vidéo est en plein écran sur le même écran. Seulement s’il est toujours au premier plan.',
+  'The widget steps aside while a game or a video fills its screen. Only when it’s always on top.': 'Le widget s’efface quand un jeu ou une vidéo est en plein écran sur le même écran. Seulement s’il est toujours au premier plan.',
   "The floating widget takes a dark tint of the album cover's main color.": 'Le widget flottant prend une teinte sombre de la couleur principale de la pochette.',
   'Scroll long names': 'Faire défiler les noms longs',
   'A name too long for its room slides to show all of it: once when the song changes, then while the mouse is over it.':
