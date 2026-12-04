@@ -123,15 +123,6 @@ export function screenChange(monitors: Monitor[], main: Monitor | null, backgrou
   return screenSaved({ screen: found.name, spot }, of)
 }
 
-// The screen a choice shows on now (the main one when it's unplugged), as a name: null = main
-const shownOn = (monitors: Monitor[], main: Monitor | null, choice: ScreenChoice) => {
-  const found = findScreen(monitors, choice)
-  return found && found.name !== main?.name ? found.name : null
-}
-// Do both choices show on the same screen now?
-export const sameScreen = (monitors: Monitor[], main: Monitor | null, a: ScreenChoice, b: ScreenChoice) =>
-  shownOn(monitors, main, a) === shownOn(monitors, main, b)
-
 // "Start with Windows" lives in Windows itself (a sign-in entry made by the autostart
 // plugin), so it's read from there instead of being stored here. It starts SyncR with
 // --hidden, so SyncR knows Windows started it (see startedHidden); the window then shows

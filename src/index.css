@@ -6130,15 +6130,19 @@ button {
   color: var(--text);
 }
 
-/* Settings → Phone → Pop-up: the chosen screen drawn small (its own shape, the taskbar at the
-   bottom), with 8 spots to click (PopupPlaceSettings.tsx) */
+/* Settings → Alerts / Phone → Pop-up: all the screens drawn small as Windows arranges them (their
+   own shapes, the taskbar at the bottom), the spots to click on each (PopupPlaceSettings.tsx) */
 .settings-page .settings-row-tall {
   padding-block: 10px;
 }
 
-.screen-picture {
+.screens-picture {
   position: relative;
-  width: var(--settings-control);
+  flex-shrink: 0;
+}
+
+.screen-picture {
+  position: absolute;
   box-sizing: border-box;
   border: 1.5px solid var(--border-strong);
   border-radius: 6px;
@@ -6150,6 +6154,19 @@ button {
   border-bottom: 1px solid var(--border);
 }
 
+/* The screen's name, dim in its middle */
+.screen-picture-name {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .screen-spot {
   position: absolute;
   display: grid;
@@ -6157,11 +6174,12 @@ button {
   width: 22px;
   height: 14px;
   box-sizing: border-box;
+  padding: 0; /* the button's own would push ✉ off center */
   border: 1.5px solid var(--border-strong);
   border-radius: 3px;
   translate: -50% -50%;
   color: var(--text-dim);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
 }
 
@@ -6170,7 +6188,24 @@ button {
   background: var(--hover);
 }
 
+/* ✉: the other pop-ups, dragged to a corner */
 .screen-spot.others {
+  z-index: 1;
+  border-color: var(--text-dim);
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: grab;
+  touch-action: none;
+}
+
+.screen-spot.others.lifted {
+  z-index: 2;
+  cursor: grabbing;
+}
+
+/* The corner ✉ would land on */
+.screen-spot.target {
+  border-color: var(--link);
   border-style: dashed;
 }
 
@@ -6180,8 +6215,8 @@ button {
   color: var(--text);
 }
 
-/* Where the phone pop-up was moved by hand: a box like a chosen spot, not clickable */
-.screen-spot.hand {
+/* The phone's pop-up where it can't be clicked: moved by hand, or a middle spot in Settings → Alerts */
+.screen-spot.still {
   pointer-events: none;
 }
 
@@ -6189,6 +6224,22 @@ button {
 .screen-move {
   display: block;
   margin-top: 8px;
+}
+
+/* The picture under the name, as wide as the row: beside it there's only the controls' column
+   (170 px), too small for two screens */
+.settings-page .settings-row-picture {
+  flex-wrap: wrap;
+}
+
+.settings-page .settings-row-picture .settings-row-label {
+  flex-basis: 100%;
+}
+
+.settings-page .settings-row-picture .settings-row-control {
+  flex-basis: 100%;
+  max-width: none;
+  justify-content: flex-start;
 }
 
 /* Phone: ‹ and the section's name in the title row, back to the list */
