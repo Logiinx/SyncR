@@ -6501,7 +6501,8 @@ button {
   line-height: 1.6;
 }
 
-.pc-notice-warn {
+/* .dialog so it beats .dialog p's dim text */
+.dialog .pc-notice-warn {
   margin: 4px 0 8px;
   padding: 8px 10px;
   border-radius: 6px;
