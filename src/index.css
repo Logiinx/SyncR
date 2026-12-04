@@ -2487,7 +2487,8 @@ button {
   border-bottom-right-radius: 7px;
 }
 
-/* Reminder and battery cards keep a solid blue Done (user 2026-11-22), wider than the others */
+/* Reminder and battery cards (and the phone's Move by hand frame) keep a solid blue Done (user
+   2026-11-22), wider than the others */
 .card-bar .filled {
   flex-grow: 2;
   background: var(--accent);

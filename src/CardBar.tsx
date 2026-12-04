@@ -4,8 +4,9 @@ import type { ReactNode } from 'react'
 // icon + word, dim until hovered, the main one in blue, each as wide as its words; the last one
 // can be a narrow icon at the right end (`end`): the email's trash (red under the mouse) or a
 // video's ✕. Email cards and reader (MailCards.tsx, MailReader.tsx), video cards (VideoAlertCards.tsx).
-// The bar of reminder and battery cards keeps a solid blue Done (`filled`, user 2026-11-22); a
-// narrow icon can also start the bar (`end: 'back'`: the Postpone choices' way back).
+// Reminder and battery cards (and the phone pop-up's Move by hand frame) keep a solid blue Done
+// (`filled`, user 2026-11-22); a narrow icon can also start the bar (`end: 'back'`: the Postpone
+// choices' way back).
 export interface BarButton {
   label: string
   icon?: ReactNode
