@@ -26,6 +26,8 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **New:** compressor −1 to −3: less wind, engine and hum rumble, talk kept
 - **Changed:** compressor goes −3 to +3; Light, Medium, Strong are now +1, +2, +3
+- **Changed:** compressor’s Clearer voices now works with any strength
+- **Removed:** compressor’s Peaks only and Voice (Custom and Clearer voices do it)
 - **Fixed:** YouTube lives stopping their time bar after a while, as if over
 
 ## [1.9.0] - 2026-12-01

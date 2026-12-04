@@ -733,24 +733,22 @@ function playerControls(env, media) {
     light: { threshold: -26, knee: 12, ratio: 1.8, attack: 0.005, release: 0.25, after: -4, shown: { step: 1, quiet: 1, loud: -6 } },
     medium: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, shown: { step: 2, quiet: 4, loud: -10 } },
     strong: { threshold: -36, knee: 10, ratio: 6, attack: 0.003, release: 0.2, after: -4, shown: { step: 3, quiet: 12, loud: -12 } },
-    // Beside the steps: only loud bursts go down (talk up to −15 dB untouched), and Medium with
-    // clearer voices (voice: less low rumble before the compressor, a lift around 3 kHz after it)
-    peaks: { threshold: -16, knee: 6, ratio: 20, attack: 0.002, release: 0.15, after: -8, shown: { loud: -10 } },
-    voice: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, voice: true, shown: { like: 'medium' } },
   }
   const isStep = (name) => COMPRESSOR[name]?.shown.step !== undefined
   const signed = (dB) => `${dB > 0 ? '+' : dB < 0 ? '−' : ''}${numbers.format(Math.abs(dB))}`
-  // "+2 · Medium", "−1 · Quieter background" ("−1" when short: ⚙️'s row has no room); "Voice" beside the steps
+  // "+2 · Medium", "−1 · Quieter background" ("−1" when short: ⚙️'s row has no room); "Custom" beside the steps
   const strengthName = (name, short) => {
     if (!isStep(name)) return labels.strengths[name]
     const { step } = COMPRESSOR[name].shown
     if (step < 0) return short ? signed(step) : `${signed(step)} · ${labels.compressorQuieter}`
     return `${signed(step)} · ${labels.strengths[name]}`
   }
-  // Clearer voices (voice above), and nothing changed otherwise
+  // Clearer voices, a ✓ row beside any strength (clearer): less low rumble before the compressor,
+  // a lift around 3 kHz after it. A minus step's own cut is higher, so it wins over the rumble's.
   const VOICE = { rumble: 100, lift: 2800, liftQ: 1, liftDb: 3 } // Hz, Hz, width, dB
-  // Custom: the user's own numbers, custom = { quiet: talk up, loud: parts down (0 to 15 dB each),
-  // voice: clearer voices }, kept when another strength is picked. Turned into settings with a
+  let clearer = false
+  // Custom: the user's own numbers, custom = { quiet: talk up, loud: parts down (0 to 15 dB each) },
+  // kept when another strength is picked. Turned into settings with a
   // copy of the browser's compressor curve (Chromium's, its own gain included: matches the steps'
   // measurements within 0.5 dB), trying thresholds and ratios for the closest fit. Normal talk
   // stays as loud when a compressor can do the pair; quiet talk far up with loud parts barely down
@@ -794,21 +792,20 @@ function playerControls(env, media) {
       customFits.set(key, best)
     }
     const { threshold, ratio, after, talk } = customFits.get(key)
-    return { threshold, knee: CUSTOM.knee, ratio, attack: CUSTOM.attack, release: CUSTOM.release, after, voice: custom.voice, talk }
+    return { threshold, knee: CUSTOM.knee, ratio, attack: CUSTOM.attack, release: CUSTOM.release, after, talk }
   }
   const settingsOf = (name) => (name === 'custom' ? customSettings() : COMPRESSOR[name])
-  // Where Custom's sliders start: the ticked strength's numbers (Voice: Medium's, clearer voices
-  // on); Light's when off or on a step that doesn't compress (0 and minus)
+  // Where Custom's sliders start: the ticked strength's numbers; Light's when off or on a step
+  // that doesn't compress (0 and minus)
   function startingCustom() {
-    const ticked = strength === 'voice' ? COMPRESSOR.voice.shown.like : strength
-    const from = compressing && COMPRESSOR[ticked]?.shown.loud !== undefined ? ticked : 'light'
+    const from = compressing && COMPRESSOR[strength]?.shown.loud !== undefined ? strength : 'light'
     const { quiet = 0, loud } = COMPRESSOR[from].shown
-    return { quiet, loud: -loud, voice: strength === 'voice' && compressing }
+    return { quiet, loud: -loud }
   }
-  // What the app saves: the strength's name, Custom with its numbers ("custom-7-9-1")
-  const savedName = () => (strength === 'custom' ? `custom-${custom.quiet}-${custom.loud}-${custom.voice ? 1 : 0}` : strength)
+  // What the app saves: the strength's name, Custom with its numbers ("custom-7-9")
+  const savedName = () => (strength === 'custom' ? `custom-${custom.quiet}-${custom.loud}` : strength)
   // The channel's choice, remembered by the app on this PC (videoPlayer.ts): env.compressor =
-  // { on, strength, custom }, none for a video without a channel (a trailer: off, nothing remembered);
+  // { on, strength, custom, voice }, none for a video without a channel (a trailer: off, nothing remembered);
   // while every channel shares one: that one, plus every: true and own: the channel's own choice
   const known = (name) => Object.hasOwn(COMPRESSOR, name) || (name === 'custom' && !!custom)
   let sound = null // { context, source (once connected), before, rumble, compressor, lift, after }
@@ -823,8 +820,8 @@ function playerControls(env, media) {
   function setStrength() {
     const settings = settingsOf(strength)
     for (const name of ['threshold', 'knee', 'ratio', 'attack', 'release']) sound.compressor[name].value = settings[name]
-    sound.rumble.frequency.value = settings.cut || (settings.voice ? VOICE.rumble : 10) // 10 Hz: below hearing, so no change
-    sound.lift.gain.value = settings.voice ? VOICE.liftDb : 0
+    sound.rumble.frequency.value = settings.cut || (clearer ? VOICE.rumble : 10) // 10 Hz: below hearing, so no change
+    sound.lift.gain.value = clearer ? VOICE.liftDb : 0
     setSoundLevel()
   }
   // The sound is taken only once the browser lets it run (it may wait for a click or key, more so
@@ -885,12 +882,18 @@ function playerControls(env, media) {
   let own = null
   function chooseCompressor(on) {
     setCompressor(on)
-    if (env.compressor) hooks.compressorChosen?.(compressing, savedName(), everyChannel)
+    if (env.compressor) hooks.compressorChosen?.(compressing, savedName(), everyChannel, clearer)
+  }
+  // Clearer voices ticked or unticked: kept with the strength (a no while Off: the row is grayed)
+  function toggleClearer() {
+    if (!compressing) return
+    clearer = !clearer
+    chooseCompressor(strength)
   }
   // Ticked: what plays now becomes every channel's choice. Unticked: back to the channel's own.
   function toggleEveryChannel() {
     if (!everyChannel) {
-      own = { on: compressing, strength, ...(custom ? { custom: { ...custom } } : {}) }
+      own = { on: compressing, strength, voice: clearer, ...(custom ? { custom: { ...custom } } : {}) }
       everyChannel = true
       chooseCompressor(compressing && strength)
     } else {
@@ -900,6 +903,7 @@ function playerControls(env, media) {
   }
   function toggleCompressor() {
     chooseCompressor(!compressing)
+    drawSettings() // the menu too, when it's open
     flash(compressing ? labels.compressorLevel.replace('{level}', strengthName(strength)) : labels.compressorOff, 800)
   }
   // A video's start (and the next one playing in the same page: video-watch.js)
@@ -908,6 +912,7 @@ function playerControls(env, media) {
     everyChannel = !!choice?.every
     own = choice?.own || null
     custom = choice?.custom ? { ...choice.custom } : null
+    clearer = !!choice?.voice
     if (choice && known(choice.strength)) strength = choice.strength
     else if (strength === 'custom' && !custom) strength = 'light'
     setCompressor(choice?.on ? strength : false)
@@ -1184,23 +1189,19 @@ function playerControls(env, media) {
           line.className = 'menu-separator'
           element.append(line)
         }
-        detailed(row(labels.off, !compressing, () => chooseCompressor(false)), labels.compressorAsIs)
+        const offRow = detailed(row(labels.off, !compressing, () => chooseCompressor(false)), labels.compressorAsIs)
         // Then the −3…+3 switch with what each side does above it, the names of 0 and the plus steps
         // under it, and two lines saying what the step under the mouse does and when to use it
         // (the ticked one otherwise). A click doesn't redraw: the fill slides. Every choice reads
         // the same: numbers, then advice.
         const numbersText = (quiet, loud) => labels.compressorDetail.replace('{quiet}', signed(quiet)).replace('{loud}', signed(loud))
         const numbersOf = (name) => {
-          const { shown } = COMPRESSOR[name]
           if (COMPRESSOR[name].cut) return labels.compressorRumble.replace('{hz}', numbers.format(COMPRESSOR[name].cut))
           if (name === 'none') return labels.compressorNone
-          const { quiet = 0, loud } = shown.like ? COMPRESSOR[shown.like].shown : shown // Voice: its step's numbers
+          const { quiet = 0, loud } = COMPRESSOR[name].shown
           return numbersText(quiet, loud)
         }
-        const adviceOf = (name) => {
-          const { like } = COMPRESSOR[name].shown
-          return labels.compressorAdvice[name].replace('{level}', like ? labels.strengths[like] || like : '')
-        }
+        const adviceOf = (name) => labels.compressorAdvice[name]
         const steps = Object.keys(COMPRESSOR).filter(isStep)
         const detail = document.createElement('div')
         const detailNumbers = document.createElement('div')
@@ -1216,7 +1217,9 @@ function playerControls(env, media) {
           setNumbers(shown ? numbersOf(shown) : untouchedNumbers)
           setAdvice(shown ? adviceOf(shown) : labels.compressorUntouched)
         }
-        let customParts = [] // Custom's sliders and Clearer voices, gone when a step is picked
+        let customParts = [] // Custom's sliders, gone when a step is picked
+        let customRow = null
+        let clearerRow = null
         title(labels.compressorStrength, labels.compressorScale)
         const sides = document.createElement('div')
         sides.className = 'menu-switch-sides'
@@ -1230,10 +1233,11 @@ function playerControls(env, media) {
           chooseCompressor(name)
           showDetail(name)
           for (const part of customParts) part.remove()
-          for (const ticked of element.querySelectorAll('.menu-item.on')) {
+          for (const ticked of [offRow, customRow]) {
             ticked.classList.remove('on')
             ticked.querySelector('svg')?.remove()
           }
+          drawClearer()
           const value = $('menu').querySelector('[data-panel="compressor"] .menu-value span')
           if (value) value.textContent = strengthName(name, true)
         }, showDetail)
@@ -1249,11 +1253,8 @@ function playerControls(env, media) {
         detail.classList.add('menu-note')
         showDetail(null)
         element.append(names, detail)
-        // Then the ones beside the steps
-        separator()
-        for (const name of ['peaks', 'voice']) detailed(row(labels.strengths[name], compressing && strength === name, () => chooseCompressor(name)), numbersOf(name), adviceOf(name))
-        // Custom: its numbers under it (where its sliders would start, before it's ever picked),
-        // and while it's ticked its two sliders and Clearer voices. The sound follows a slider
+        // Then Custom beside the steps: its numbers under it (where its sliders would start, before
+        // it's ever picked), and while it's ticked its two sliders. The sound follows a slider
         // while it's dragged; the app saves it once let go.
         // Its advice line says how much louder normal talk comes out, when it does
         const customAdvice = (talk) => (talk >= 1 ? labels.compressorTalk.replace('{talk}', signed(talk)) : labels.compressorAdvice.custom)
@@ -1263,7 +1264,8 @@ function playerControls(env, media) {
         }
         const customTalk = () => (custom ? Math.round(customSettings().talk) : 0)
         const customOn = compressing && strength === 'custom'
-        const customRow = detailed(row(labels.strengths.custom, customOn, () => {
+        separator()
+        customRow = detailed(row(labels.strengths.custom, customOn, () => {
           custom ??= startingCustom()
           chooseCompressor('custom')
         }), customNumbers(), customAdvice(customTalk()))
@@ -1304,13 +1306,21 @@ function playerControls(env, media) {
           slider(labels.compressorQuietUp, 'quiet', 1)
           slider(labels.compressorLoudDown, 'loud', -1)
           element.append(sliders)
-          customParts = [sliders, row(labels.compressorClearer, custom.voice, () => {
-            custom = { ...custom, voice: !custom.voice }
-            chooseCompressor('custom')
-          })]
+          customParts = [sliders]
         }
-        // About the whole list, not the last choice (every channel: only for a video with one)
+        // About the whole list, not the last choice: Clearer voices works with any of them but Off
+        // (grayed then, and a step picked on the switch turns it back on without a redraw), and
+        // every channel (only for a video with one)
         separator()
+        clearerRow = detailed(row(labels.compressorClearer, false, toggleClearer), '')
+        const drawClearer = () => {
+          clearerRow.disabled = !compressing
+          clearerRow.classList.toggle('on', compressing && clearer)
+          clearerRow.querySelector('svg')?.remove()
+          if (compressing && clearer) tick(clearerRow.querySelector('.menu-top'))
+          clearerRow.querySelector('.menu-under').textContent = compressing ? labels.compressorClearerDetail : labels.compressorClearerOff
+        }
+        drawClearer()
         if (env.compressor) detailed(row(labels.compressorEvery, everyChannel, toggleEveryChannel), everyChannel ? labels.compressorEveryOn : labels.compressorEveryOff)
       }, 'compressor')
     }
