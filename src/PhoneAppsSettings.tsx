@@ -124,8 +124,8 @@ export function PhoneAppsSettings() {
                   e.stopPropagation()
                   setQuery('')
                 }}
-                placeholder={t('Find an app')}
-                aria-label={t('Find an app')}
+                placeholder={t('Search apps')}
+                aria-label={t('Search apps')}
                 spellCheck={false}
               />
               {query && (
@@ -149,7 +149,7 @@ export function PhoneAppsSettings() {
                     <PopupBell
                       on={on}
                       onChange={(next) => bell(row.app, next)}
-                      title={on ? t('Its notifications in the pop-up: on') : t('Its notifications in the pop-up: off')}
+                      title={on ? t('New notifications in the pop-up: on') : t('New notifications in the pop-up: off')}
                     />
                   )}
                 </span>
