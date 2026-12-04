@@ -15,6 +15,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** a color for the 📱 button and phone pop-ups: Settings → Look → Icon colors (PC only)
 - **Better:** Spotify’s line in the taskbar easy to hit, even for short song names (PC only)
 - **Changed:** pop-ups placed on a picture of your screens, ✉ dragged to a corner (PC only)
+- **Fixed:** Do Not Disturb’s bell showing while a Spotify or Hardware menu was open (PC only)
 
 **Mail** (PC only)
 - **Better:** an email read or deleted on the linked phone leaves the pop-up at once

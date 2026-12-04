@@ -1,6 +1,6 @@
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify strip
-// and the Spotify widget): a page of its own (widget-menu.html) in a see-through window over the
-// whole monitor, so the menu and its side lists can open anywhere on it, and a click elsewhere
+// and the Spotify widget): a page of its own (widget-menu.html) in a see-through window over (all but one
+// column of) the monitor, so the menu and its side lists can open anywhere on it, and a click elsewhere
 // lands on it and closes the menu, like the app's own menus. Making that window and loading its
 // page takes ~0.1 s (measured), which showed as a pause before the menu, so it's made hidden as
 // soon as the mouse is over its owner (prepare), and a right-click only has to show it (open).
@@ -241,8 +241,17 @@ fn make(area: RECT, open_at: Option<POINT>) {
   });
 }
 
-// Over the whole monitor (placed first: on another monitor's scale, Windows resizes it)
+// What the window covers: the monitor but its left column of pixels. A focused window covering
+// all of it passes for a full-screen app to Windows, which then turned "Do not disturb" on (its
+// bell in the taskbar) while the menu was open. A click in that column still closes the menu
+// (the page closes when it loses the focus).
+fn covered(area: RECT) -> RECT {
+  RECT { left: area.left + 1, ..area }
+}
+
+// Over the monitor (placed first: on another monitor's scale, Windows resizes it)
 fn place(menu: &tauri::WebviewWindow, area: RECT) {
+  let area = covered(area);
   let _ = menu.set_position(tauri::PhysicalPosition::new(area.left, area.top));
   let _ = menu.set_size(tauri::PhysicalSize::new((area.right - area.left).max(1) as u32, (area.bottom - area.top).max(1) as u32));
 }
@@ -259,6 +268,7 @@ fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT) {
       lock(&STATE).area = area;
       place(&menu, area);
     }
+    let area = covered(area);
     let at = serde_json::json!({
       "for": owner.page(),
       "x": mouse.x - area.left,
