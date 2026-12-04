@@ -14,6 +14,7 @@
   --border-strong: #3a3a3a; /* where --border barely shows (raised backgrounds), table cells, slider track */
   --text: #e4e4e4;
   --text-dim: #808080;
+  --text-faint: #4a4a4a; /* much dimmer than --text-dim: the 📱 button while the phone isn't connected */
   --accent: #2d4f7c;
   --link: #7aa7e0; /* links in notes: the accent is too dark to read as text */
   --badge: #3a679f; /* counts of new things (.count-badge): lighter than the accent, white text */
@@ -398,8 +399,10 @@ button {
   }
 }
 
-/* The 📱 button before the cloud (PhoneButton.tsx, PC once paired): dim while the phone isn't
-   connected, its count of the phone's notifications on its corner */
+/* The 📱 button before the cloud (PhoneButton.tsx, PC once paired): a green dot on its lower
+   corner while the phone is connected; an empty ring and a phone much dimmer than the cloud while
+   not (mockup phone-link-status.html, 1B). Its count of the phone's notifications on the upper
+   corner. */
 .phone-button {
   position: relative;
   flex-shrink: 0;
@@ -410,12 +413,30 @@ button {
   height: 32px;
   padding: 0;
   border-radius: 6px;
-  color: var(--text-dim);
+  color: var(--text-faint);
   --badge-ring: var(--bg);
 }
 
 .phone-button.connected {
   color: var(--text);
+}
+
+.phone-button .link-dot {
+  position: absolute;
+  right: 3px;
+  bottom: 4px;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--text-dim);
+  border-radius: 50%;
+  background: var(--badge-ring);
+  box-shadow: 0 0 0 2px var(--badge-ring);
+}
+
+.phone-button.connected .link-dot {
+  border: none;
+  background: var(--ok);
 }
 
 .phone-button:hover,
@@ -464,6 +485,30 @@ button {
 
 .phone-drop > * + * {
   border-top: 1px solid var(--border);
+}
+
+/* The list's top line: "Connected" / "Not connected" on the right (mockup phone-link-status.html,
+   2B), before Dismiss all */
+.phone-drop-right {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.link-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.connected .link-tag {
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
 }
 
 .phone-drop-empty {
