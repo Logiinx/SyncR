@@ -218,6 +218,7 @@ export const settings = {
   synced: 'synchro',
   // Modules: Mouse battery (MouseBatterySettings.tsx, mouseBattery.ts)
   Modules: 'Modules',
+  Connections: 'Connexions',
   'Mouse battery': 'Batterie de la souris',
   'Mouse battery|sidebar': 'Batterie souris',
   'About the mouse battery': 'À propos de la batterie de la souris',

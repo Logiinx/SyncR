@@ -774,25 +774,26 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
   // The sidebar's sections, in the user's order (Window, Phone, Mail and Hardware: PC only; PC:
   // the Android app only; Video where the Worker allows it), the modules under their heading;
-  // Accounts sits at the bottom. off: a module turned off, grayed.
+  // Phone (or PC) and Accounts at the bottom under "Connections". off: a module turned off, grayed.
   const sections = [
     { id: 'notes', icon: NotebookPen, name: t('Notes'), content: notesCard },
     { id: 'links', icon: Link, name: t('Links'), content: linksCard },
     { id: 'alerts', icon: Bell, name: t('Alerts'), content: alertsCard },
     { id: 'look', icon: Palette, name: t('Look'), content: lookCard },
     { id: 'window', icon: AppWindow, name: t('Window'), content: windowCard },
-    // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
-    { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} /> },
-    { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} /> },
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
     { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection />, module: true, off: !hardware.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: Music, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
-    { id: 'accounts', icon: Plug, name: t('Accounts'), content: accountsCard },
+    // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
+    { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
+    { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} />, connection: true },
+    { id: 'accounts', icon: Plug, name: t('Accounts'), content: accountsCard, connection: true },
   ].filter((s) => s.content)
   const firstModule = sections.find((s) => s.module)?.id
+  const firstConnection = sections.find((s) => s.connection)?.id
   const current = sections.find((s) => s.id === section) ?? sections[0]
   // Phone: the list fills the window; a section opens in its place, with ‹ back to the list
   // While searching, the results take the section's place (phone: the list's, under the box) and
@@ -838,8 +839,14 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
               {sections.map(({ id, icon: Icon, name, off }) => (
                 <Fragment key={id}>
                   {id === firstModule && <h3 className="settings-nav-heading">{t('Modules')}</h3>}
+                  {id === firstConnection && (
+                    <>
+                      <div className="settings-nav-spacer" />
+                      <h3 className="settings-nav-heading">{t('Connections')}</h3>
+                    </>
+                  )}
                   <button
-                    className={`settings-nav-item${id === current.id && lit ? ' on' : ''}${id === 'accounts' ? ' last' : ''}${off ? ' off' : ''}`}
+                    className={`settings-nav-item${id === current.id && lit ? ' on' : ''}${off ? ' off' : ''}`}
                     aria-current={id === current.id && lit ? 'page' : undefined}
                     onClick={() => openSection(id)}
                   >

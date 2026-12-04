@@ -5455,7 +5455,8 @@ button {
   color: var(--text-dim);
 }
 
-/* "Modules" over Games, Mail, Video, Hardware: like a section's small headings */
+/* "Modules" over Games, Mail, Video, Hardware, "Connections" over Phone and Accounts: like a
+   section's small headings */
 .settings-nav-heading {
   margin: 14px 10px 4px;
   color: var(--text-dim);
@@ -5463,9 +5464,11 @@ button {
   font-weight: 600;
 }
 
-/* Accounts: alone at the bottom of the sidebar, the version line under it */
-.settings-nav-item.last {
-  margin-top: auto;
+/* "Connections" (Phone or PC, Accounts): pushed to the bottom of the sidebar, the version line
+   under it; its heading keeps its gap when the list fills the sidebar */
+.settings-nav-spacer {
+  flex: 1;
+  margin-top: -2px; /* the list's gap, taken twice around it */
 }
 
 .settings-nav .settings-about {
