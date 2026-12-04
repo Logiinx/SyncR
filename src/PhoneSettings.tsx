@@ -9,6 +9,8 @@ import { SettingRow } from './SettingsCard'
 import { decimal, plural, t } from './i18n'
 import { clockTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
+import { PhonePopupPlace } from './PopupPlaceSettings'
+import type { Background } from './desktop'
 
 // Settings → Phone (PC) and Settings → PC (phone): pair the two apps with a 6-digit code, or
 // forget the pairing (phoneLink.ts; mockup .claude/mockups/phone-pairing.html, 1A and 2A). The PC
@@ -26,8 +28,12 @@ const minutes = (ms: number) => {
 }
 
 // The PC: Pair… shows a code (the port opens) until the phone pairs, the code runs out, Cancel or
-// Settings closes. 3 wrong tries: a new code; 3 codes used up: pairing stops.
-export function PhoneSection() {
+// Settings closes. 3 wrong tries: a new code; 3 codes used up: pairing stops. Once paired: where
+// the phone's pop-up shows (PopupPlaceSettings.tsx).
+export function PhoneSection({ background, onBackground }: {
+  background: Background
+  onBackground: (change: Partial<Background>) => void
+}) {
   const pairing = usePairing()
   const [shown, setShown] = useState<ShownCode | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -114,6 +120,12 @@ export function PhoneSection() {
         onPair={() => void pair()}
       />
       {error && <p className="dialog-error settings-error">{error}</p>}
+      {pairing && (
+        <>
+          <h4 className="settings-card-sub">{t('Pop-up')}</h4>
+          <PhonePopupPlace background={background} onChange={onBackground} />
+        </>
+      )}
     </>
   )
 }

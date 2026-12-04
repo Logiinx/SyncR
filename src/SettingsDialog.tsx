@@ -53,19 +53,15 @@ import { SpecialIcon, type SpecialTab } from './tabIcons'
 import { saveTabColors, useTabColors } from './tabColors'
 import { useSteamProfile } from './steam'
 import {
-  findPopupScreen,
   loadBackground,
-  popupScreenChange,
   saveBackground,
-  screenSpot,
   setStartWithWindows,
   showTray,
   startsWithWindows,
   type Background,
   type MailDrag,
-  type PopupCorner,
 } from './desktop'
-import { availableMonitors, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
+import { PopupPlace } from './PopupPlaceSettings'
 import {
   DEFAULTS,
   FONT_SIZE_MAX,
@@ -87,7 +83,7 @@ import PinDialog, { type PinDialogMode } from './PinDialog'
 import { pinLockOn } from './secrets'
 import { getKey } from './crypto'
 import { ALL_DAY_ALERTS, allDayAlertText, saveAllDayAlert, useAllDayAlert } from './eventAlerts'
-import { percentText, plural, t, textKey, useLanguage, validChoice, type TextKey } from './i18n'
+import { percentText, plural, t, useLanguage, validChoice } from './i18n'
 import SecretField from './SecretField'
 import { useNarrow } from './useNarrow'
 import { read, write } from './localState'
@@ -783,7 +779,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'look', icon: Palette, name: t('Look'), content: lookCard },
     { id: 'window', icon: AppWindow, name: t('Window'), content: windowCard },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
-    { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection /> },
+    { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} /> },
     { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} /> },
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
@@ -1166,82 +1162,6 @@ function SoundChoice({ value, onChange }: { value: SoundId; onChange: (id: Sound
       <button className="settings-play" title={t('Play')} aria-label={t('Play')} disabled={value === 'none'} onClick={() => playSound(value)}>
         <Play size={13} />
       </button>
-    </>
-  )
-}
-
-const CORNERS: { id: PopupCorner; name: TextKey }[] = [
-  { id: 'top-left', name: textKey('Top left') },
-  { id: 'top-right', name: textKey('Top right') },
-  { id: 'bottom-left', name: textKey('Bottom left') },
-  { id: 'bottom-right', name: textKey('Bottom right') },
-]
-
-// PC: where the pop-up shows (screen + corner), e.g. on a second screen, away from a game.
-// The screens are read from Windows when Settings opens; a chosen screen that isn't plugged
-// in is kept, and the pop-up uses the main screen meanwhile. One that Windows renamed is found
-// by its place and size (desktop.ts); one that's the main screen by now shows as Main screen.
-function PopupPlace({
-  background,
-  onChange,
-}: {
-  background: Background
-  onChange: (change: Partial<Background>) => void
-}) {
-  const [monitors, setMonitors] = useState<Monitor[]>([])
-  const [main, setMain] = useState<Monitor | null>(null)
-  useEffect(() => {
-    Promise.all([availableMonitors(), primaryMonitor()])
-      .then(([monitors, main]) => {
-        setMonitors(monitors)
-        setMain(main)
-        const change = popupScreenChange(monitors, main, loadBackground())
-        if (change) onChange(change)
-      })
-      .catch((error) => console.error(error))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when Settings opens
-  }, [])
-  const size = (m: Monitor) => `${m.size.width} × ${m.size.height}`
-  const others = monitors.filter((m) => m.name !== main?.name).sort((a, b) => a.position.x - b.position.x)
-  const chosen = findPopupScreen(monitors, background)
-  const unplugged = background.popupScreen !== null && monitors.length > 0 && !chosen
-  const isMain = !chosen || chosen.name === main?.name
-  const current = unplugged ? null : isMain ? main : chosen
-  // The chosen one without its size (on the row's tooltip), so it fits the dropdown; the others with it
-  const screenName = (name: string, screen: Monitor | null) => (!screen || screen === current ? name : `${name} (${size(screen)})`)
-  return (
-    <>
-      <SettingRow
-        label={t('Pop-up screen')}
-        title={unplugged ? t("The chosen screen isn't plugged in: main screen meanwhile") : current ? size(current) : undefined}
-      >
-        <select
-          value={unplugged ? background.popupScreen! : isMain ? '' : (chosen.name ?? '')}
-          onChange={(e) => {
-            const picked = others.find((m) => m.name === e.target.value)
-            onChange({ popupScreen: picked?.name ?? null, popupScreenSpot: picked ? screenSpot(picked) : null })
-          }}
-        >
-          {unplugged && <option value={background.popupScreen!}>{t('Unplugged screen')}</option>}
-          <option value="">
-            {screenName(t('Main screen'), main)}
-          </option>
-          {others.map((screen, i) => (
-            <option key={screen.name} value={screen.name ?? ''}>
-              {screenName(t('Screen {n}', { n: i + 2 }), screen)}
-            </option>
-          ))}
-        </select>
-      </SettingRow>
-      <SettingRow label={t('Pop-up corner')}>
-        <select value={background.popupCorner} onChange={(e) => onChange({ popupCorner: e.target.value as PopupCorner })}>
-          {CORNERS.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {t(name)}
-            </option>
-          ))}
-        </select>
-      </SettingRow>
     </>
   )
 }

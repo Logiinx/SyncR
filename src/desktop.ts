@@ -20,12 +20,19 @@ export interface Background {
   popupScreen: string | null // the screen the pop-up shows on (its Windows name); null = the main screen
   popupScreenSpot: ScreenSpot | null // that screen's place and size, to find it if Windows renames it
   popupCorner: PopupCorner
+  // The phone's notifications (phase 3): with the other pop-ups (same window, below the emails),
+  // or in their own window at one of 8 spots of their own screen, or where they were moved by hand
+  phonePopupPlace: PhonePopupPlace
+  phonePopupScreen: string | null // like popupScreen, for the phone's own window
+  phonePopupScreenSpot: ScreenSpot | null
   updateCheck: number // minutes between quiet looks for a new version (0: only at start-up, UpdateBanner.tsx)
 }
 
 // read: Mark as read, or Mark as unread when it's read already
 export type MailDrag = 'read' | 'archive' | 'trash' | 'none'
 export type PopupCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+export type PopupSpot = PopupCorner | 'top-middle' | 'bottom-middle' | 'middle-left' | 'middle-right'
+export type PhonePopupPlace = 'with-others' | PopupSpot | 'by-hand'
 export type ScreenSpot = { x: number; y: number; width: number; height: number }
 
 export const BACKGROUND_KEY = 'syncr.background'
@@ -40,6 +47,9 @@ const DEFAULTS: Background = {
   popupScreen: null,
   popupScreenSpot: null,
   popupCorner: 'bottom-right',
+  phonePopupPlace: 'with-others',
+  phonePopupScreen: null,
+  phonePopupScreenSpot: null,
   updateCheck: 60,
 }
 
@@ -62,25 +72,42 @@ export const screenSpot = ({ position, size }: Monitor): ScreenSpot => ({
 const sameSpot = (a: ScreenSpot, b: ScreenSpot) =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 
-// The chosen pop-up screen among those plugged in, if it's there. Windows can renumber its screens
+// A chosen screen: its Windows name (null = the main screen) and its place and size
+export type ScreenChoice = { screen: string | null; spot: ScreenSpot | null }
+// Which one: the other pop-ups' screen, or the phone pop-up's own
+export type ScreenFor = 'popup' | 'phone'
+export const screenChoice = (b: Background, of: ScreenFor): ScreenChoice =>
+  of === 'popup' ? { screen: b.popupScreen, spot: b.popupScreenSpot } : { screen: b.phonePopupScreen, spot: b.phonePopupScreenSpot }
+export const screenSaved = ({ screen, spot }: ScreenChoice, of: ScreenFor): Partial<Background> =>
+  of === 'popup' ? { popupScreen: screen, popupScreenSpot: spot } : { phonePopupScreen: screen, phonePopupScreenSpot: spot }
+
+// The chosen screen among those plugged in, if it's there. Windows can renumber its screens
 // (its names are like DISPLAY2: after a restart, waking from sleep…), so its place and size come
 // first (two screens can even swap names); the name when they changed (screens rearranged).
-export function findPopupScreen(monitors: Monitor[], { popupScreen, popupScreenSpot }: Background) {
-  if (!popupScreen) return undefined
-  const spot = popupScreenSpot
-  return (spot && monitors.find((m) => sameSpot(screenSpot(m), spot))) ?? monitors.find((m) => m.name === popupScreen)
+export function findScreen(monitors: Monitor[], { screen, spot }: ScreenChoice) {
+  if (!screen) return undefined
+  return (spot && monitors.find((m) => sameSpot(screenSpot(m), spot))) ?? monitors.find((m) => m.name === screen)
 }
 
 // What to save so the chosen screen's name and spot stay up to date (null: nothing). Not when it's
 // the main screen now: the main screen always sits at 0,0, a spot that says nothing about this one.
-export function popupScreenChange(monitors: Monitor[], main: Monitor | null, background: Background) {
-  const found = findPopupScreen(monitors, background)
+export function screenChange(monitors: Monitor[], main: Monitor | null, background: Background, of: ScreenFor) {
+  const choice = screenChoice(background, of)
+  const found = findScreen(monitors, choice)
   if (!found?.name || found.name === main?.name) return null
   const spot = screenSpot(found)
-  const known = background.popupScreenSpot
-  if (found.name === background.popupScreen && known && sameSpot(known, spot)) return null
-  return { popupScreen: found.name, popupScreenSpot: spot }
+  if (found.name === choice.screen && choice.spot && sameSpot(choice.spot, spot)) return null
+  return screenSaved({ screen: found.name, spot }, of)
 }
+
+// The screen a choice shows on now (the main one when it's unplugged), as a name: null = main
+const shownOn = (monitors: Monitor[], main: Monitor | null, choice: ScreenChoice) => {
+  const found = findScreen(monitors, choice)
+  return found && found.name !== main?.name ? found.name : null
+}
+// Do both choices show on the same screen now?
+export const sameScreen = (monitors: Monitor[], main: Monitor | null, a: ScreenChoice, b: ScreenChoice) =>
+  shownOn(monitors, main, a) === shownOn(monitors, main, b)
 
 // "Start with Windows" lives in Windows itself (a sign-in entry made by the autostart
 // plugin), so it's read from there instead of being stored here. It starts SyncR with

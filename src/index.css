@@ -6080,6 +6080,56 @@ button {
   color: var(--text);
 }
 
+/* Settings → Phone → Pop-up: the chosen screen drawn small (its own shape, the taskbar at the
+   bottom), with 8 spots to click (PopupPlaceSettings.tsx) */
+.settings-page .settings-row-tall {
+  padding-block: 10px;
+}
+
+.screen-picture {
+  position: relative;
+  width: var(--settings-control);
+  box-sizing: border-box;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.screen-picture-work {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+}
+
+.screen-spot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+  translate: -50% -50%;
+  color: var(--text-dim);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.screen-spot:hover {
+  border-color: var(--text-dim);
+  background: var(--hover);
+}
+
+.screen-spot.others {
+  border-style: dashed;
+}
+
+.screen-spot.chosen {
+  border-color: var(--link);
+  background: color-mix(in srgb, var(--link) 35%, transparent);
+  color: var(--text);
+}
+
 /* Phone: ‹ and the section's name in the title row, back to the list */
 .settings-back {
   display: flex;

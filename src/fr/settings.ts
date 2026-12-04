@@ -93,6 +93,16 @@ export const settings = {
   'Top right': 'En haut à droite',
   'Bottom left': 'En bas à gauche',
   'Bottom right': 'En bas à droite',
+  'Top middle': 'En haut au milieu',
+  'Bottom middle': 'En bas au milieu',
+  'Middle left': 'Au milieu à gauche',
+  'Middle right': 'Au milieu à droite',
+  'With the other pop-ups': 'Avec les autres pop-ups',
+  Screen: 'Écran',
+  Place: 'Emplacement',
+  'About the pop-up place': 'À propos de l’emplacement du pop-up',
+  'Click a spot on the screen. The dashed ✉ spot is where the other pop-ups are: picking it shows the phone’s notifications with them.':
+    'Cliquez un emplacement sur l’écran. Celui en pointillés avec ✉ est celui des autres pop-ups : le choisir affiche les notifications du téléphone avec eux.',
 
   Accounts: 'Comptes',
   'Game search': 'Recherche de jeux',

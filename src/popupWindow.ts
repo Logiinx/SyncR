@@ -4,7 +4,7 @@ import { emit, listen } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { PhysicalPosition } from '@tauri-apps/api/dpi'
 import { availableMonitors, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
-import { findPopupScreen, loadBackground, popupScreenChange, saveBackground } from './desktop'
+import { findScreen, loadBackground, saveBackground, screenChange, screenChoice, type ScreenFor } from './desktop'
 import { openAlertEvent, runAction, type DueItem, type ReminderAction } from './dueReminders'
 import { runMailAction, type MailAction, type MailAlert } from './mailAlerts'
 import { closeLowAlert, type LowAlert } from './mouseBattery'
@@ -69,17 +69,19 @@ export const isPopupPage = () =>
   new URLSearchParams(location.search).get('view') === POPUP_LABEL ||
   (isPcApp() && getCurrentWindow().label === POPUP_LABEL)
 
-// The screen the pop-up shows on (Settings): the chosen one while it's plugged in, else the
+// The screen a pop-up shows on (Settings): the chosen one while it's plugged in, else the
 // main one. Keeps the chosen screen's name and spot up to date (also called once at start, so
-// they're known before Windows next renumbers its screens).
-export async function popupMonitor(): Promise<Monitor | null> {
+// they're known before Windows next renumbers its screens). of: the other pop-ups' screen, or the
+// phone pop-up's own.
+export async function popupMonitor(of: ScreenFor = 'popup'): Promise<Monitor | null> {
   const background = loadBackground()
   const main = await primaryMonitor()
-  if (!background.popupScreen) return main
+  const choice = screenChoice(background, of)
+  if (!choice.screen) return main
   const monitors = await availableMonitors()
-  const change = popupScreenChange(monitors, main, background)
+  const change = screenChange(monitors, main, background, of)
   if (change) saveBackground({ ...loadBackground(), ...change }) // read again: Settings may have saved meanwhile
-  return findPopupScreen(monitors, background) ?? main
+  return findScreen(monitors, choice) ?? main
 }
 
 // Where a pop-up of this height and width (logical pixels) goes: the chosen corner of its screen's work
