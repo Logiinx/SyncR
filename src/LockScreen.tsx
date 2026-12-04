@@ -152,7 +152,7 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
           </div>
 
           {step === 'pin' && (
-            <button type="button" className="lock-link" onClick={() => go('passphrase')}>
+            <button type="button" className="lock-link text-link" onClick={() => go('passphrase')}>
               {t('Forgot your PIN?')}
             </button>
           )}
@@ -160,7 +160,7 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
             <BackButton onClick={() => go('pin')} title={t('Back to PIN')} />
           )}
           {step === 'new-pin' && (
-            <button type="button" className="lock-link" onClick={() => void lockOff()}>
+            <button type="button" className="lock-link text-link" onClick={() => void lockOff()}>
               {t('Turn the PIN lock off instead')}
             </button>
           )}

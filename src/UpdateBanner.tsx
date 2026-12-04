@@ -215,7 +215,7 @@ function UpdateBanner() {
               {update.body?.trim() && (
                 <>
                   <span className="update-dim"> · </span>
-                  <button className="update-link" onClick={() => setNotesOpen(true)}>
+                  <button className="text-link" onClick={() => setNotesOpen(true)}>
                     {t("What's new")}
                   </button>
                 </>

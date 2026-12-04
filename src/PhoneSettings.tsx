@@ -200,14 +200,14 @@ function PcNoticeRows() {
               'menu',
               <EllipsisVertical size={13} aria-label={t('More')} />,
             )}{' '}
-            <button className="pc-notice-link" onClick={() => open('app')}>
+            <button className="text-link" onClick={() => open('app')}>
               {t('Open App info')}
             </button>
           </li>
           <li>
             {t('Battery → Unrestricted, so the link holds with SyncR closed.')}{' '}
             {!state.battery && (
-              <button className="pc-notice-link" onClick={() => open('battery')}>
+              <button className="text-link" onClick={() => open('battery')}>
                 {t('Set it')}
               </button>
             )}
@@ -217,7 +217,7 @@ function PcNoticeRows() {
       {state.access && !state.battery && (
         <p className="pc-notice-warn">
           {t('Battery is optimized: Android may cut the link while SyncR is closed.')}{' '}
-          <button className="pc-notice-link" onClick={() => open('battery')}>
+          <button className="text-link" onClick={() => open('battery')}>
             {t('Set to Unrestricted')}
           </button>
         </p>

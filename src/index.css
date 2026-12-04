@@ -175,6 +175,17 @@ button {
   cursor: pointer;
 }
 
+/* A button that reads as a link in a sentence (Update's What's new, Games' import, lock screen,
+   game prices, the phone's steps): blue, underlined under the mouse */
+.text-link {
+  padding: 0;
+  color: var(--link);
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -4835,16 +4846,6 @@ button {
   padding: 0;
 }
 
-
-.games-empty-import {
-  padding: 0;
-  color: var(--link);
-}
-
-.games-empty-import:hover {
-  text-decoration: underline;
-}
-
 /* Many versions skipped: the notes scroll, the OK button stays in view */
 .whats-new-body {
   overflow-y: auto;
@@ -6525,13 +6526,6 @@ button {
   font-size: 0.9em;
 }
 
-.pc-notice-link {
-  padding: 0;
-  color: var(--link);
-  font: inherit;
-  text-decoration: underline;
-}
-
 /* Settings → Phone's app list (PhoneAppsSettings.tsx): a line with the count and a search box,
    then one row per app: checkbox, icon, name + bell (sent apps), when it last notified */
 .phone-apps-head {
@@ -6797,12 +6791,7 @@ button {
 
 .lock-link {
   margin-top: 12px;
-  color: var(--link);
   font-size: 0.9em;
-}
-
-.lock-link:hover {
-  text-decoration: underline;
 }
 
 .lock-card .back-button {
@@ -6899,15 +6888,6 @@ button {
 
 .update-dim {
   color: var(--text-dim);
-}
-
-.update-link {
-  padding: 0;
-  color: var(--link);
-}
-
-.update-link:hover {
-  text-decoration: underline;
 }
 
 .update-button {
@@ -9752,16 +9732,6 @@ button.history-row.selected {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  cursor: pointer;
-}
-
-.price-link:hover {
-  text-decoration: underline;
 }
 
 /* Games' numbers that sit in columns or change in place (prices, hours, %, times, ratings):
@@ -9819,7 +9789,7 @@ button.history-row.selected {
 }
 
 /* Prices (list and game windows): the pricier of Steam and key is gray; Steam's logo turns yellow
-   when it's the cheapest. After .price-link, so the gray wins over its blue. */
+   when it's the cheapest. After .text-link, so the gray wins over its blue. */
 .price-dearer {
   color: var(--text-dim);
 }

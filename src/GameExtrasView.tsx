@@ -93,7 +93,7 @@ export function GamePricesInfo({ igdbId, name }: { igdbId: number; name: string 
     return (
       <div className="game-prices">
         <div>
-          <button className="price-link" onClick={() => openLink(prices.steamUrl)}>
+          <button className="price-link text-link" onClick={() => openLink(prices.steamUrl)}>
             <SteamIcon /> {t('Free')}
           </button>
         </div>
@@ -110,7 +110,7 @@ export function GamePricesInfo({ igdbId, name }: { igdbId: number; name: string 
   return (
     <div className="game-prices">
       <div>
-        <button className={keyWins ? 'price-link price-dearer' : 'price-link'} onClick={() => openLink(prices.steamUrl)}>
+        <button className={keyWins ? 'price-link text-link price-dearer' : 'price-link text-link'} onClick={() => openLink(prices.steamUrl)}>
           <SteamIcon cheapest={steamWins} /> {steam ? formatEuros(steam.final) : t('Not sold')}
         </button>
         {steam && steam.discount > 0 && (
@@ -123,7 +123,7 @@ export function GamePricesInfo({ igdbId, name }: { igdbId: number; name: string 
       </div>
       {deals && (
         <div>
-          <button className={steamWins ? 'price-link price-dearer' : 'price-link'} onClick={() => openLink(deals.url)}>
+          <button className={steamWins ? 'price-link text-link price-dearer' : 'price-link text-link'} onClick={() => openLink(deals.url)}>
             <KeyRound className="price-icon" aria-label={t('Key')} /> {deals.keyshops ? formatEuros(deals.keyshops) : t('Not sold')}
           </button>
           {keyAtLowest(prices) && <LowestEver />}

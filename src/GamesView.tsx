@@ -184,7 +184,7 @@ function GamesView() {
                   {steam?.steamId ? (
                     <>
                       {t(', or')}{' '}
-                      <button className="games-empty-import" onClick={() => setImporting(true)}>
+                      <button className="text-link" onClick={() => setImporting(true)}>
                         {t('import from Steam…')}
                       </button>
                     </>
