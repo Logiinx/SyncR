@@ -4,7 +4,7 @@ import './fonts.css'
 import './index.css'
 import App from './App.tsx'
 import { applyAppearance, applyBackground, loadAppearance } from './appearance'
-import { popupPageOf } from './popupWindow'
+import { endLeftoverMoving, popupPageOf } from './popupWindow'
 import ReminderPopup, { PhonePopup } from './ReminderPopup'
 import { setUpScrollbars } from './scrollbars'
 import { setUpBoardTab } from './boardTab'
@@ -47,6 +47,7 @@ if (!isPopup) showTray()
 if (!isPopup) startMouseBattery()
 if (!isPopup) startHardware()
 if (!isPopup) startSpotify()
+if (!isPopup) endLeftoverMoving() // the phone pop-up's Move by hand frame, left from a crash
 // The sign-ins are decrypted first, both windows read them. On the PC that can take a moment
 // at start (Windows), so the side panels' second without animation counts from the first draw.
 // Then the PC's local database gets its key, or is moved into the encrypted one (localDb.ts).

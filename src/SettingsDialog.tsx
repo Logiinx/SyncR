@@ -54,6 +54,7 @@ import { saveTabColors, useTabColors } from './tabColors'
 import { useSteamProfile } from './steam'
 import {
   loadBackground,
+  onBackgroundChange,
   saveBackground,
   setStartWithWindows,
   showTray,
@@ -180,6 +181,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   }
 
   const [background, setBackground] = useState(loadBackground)
+  // Saved elsewhere too (the phone pop-up's Done after Move by hand)
+  useEffect(() => onBackgroundChange(() => setBackground(loadBackground())), [])
   function updateBackground(change: Partial<Background>) {
     const next = { ...loadBackground(), ...change }
     setBackground(next)

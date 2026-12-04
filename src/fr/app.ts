@@ -31,6 +31,10 @@ export const app = {
   Maximize: 'Agrandir',
   'SyncR reminder': 'Rappel SyncR',
   'SyncR phone notifications': 'Notifications du téléphone SyncR',
+  'Phone pop-up · drag me': 'Pop-up du téléphone · glissez-moi',
+  'Sample card': 'Carte d’exemple',
+  'Drag this frame where the phone’s notifications should show, then click Done.':
+    'Glissez ce cadre là où les notifications du téléphone doivent s’afficher, puis cliquez Terminé.',
 
   // Tabs and sidebar
   'Rename note': 'Renommer la note',

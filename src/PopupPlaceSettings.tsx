@@ -12,10 +12,12 @@ import {
   screenSaved,
   screenSpot,
   type Background,
+  type HandPlace,
   type PopupCorner,
   type PopupSpot,
   type ScreenFor,
 } from './desktop'
+import { setPhoneMoving, usePhoneMoving } from './popupWindow'
 
 // PC: where the pop-ups show. Settings → Alerts: the pop-up's screen + corner (e.g. on a second
 // screen, away from a game). Settings → Phone: the phone pop-up's place, with the other pop-ups or
@@ -137,9 +139,11 @@ export function PopupPlace({ background, onChange }: { background: Background; o
 // Settings → Phone → Pop-up: its screen, then a picture of that screen with 8 spots. The dashed
 // ✉ spot (only on the other pop-ups' screen) is their corner: picking it = with them, same window.
 // While with them, the dropdown shows their screen; picking another screen gives the phone its own
-// window there, in the same corner.
+// window there, in the same corner. Move by hand…: the phone's window shows a frame to drag anywhere,
+// Done saves where (popupWindow.ts); a blue box then shows that place on the picture.
 export function PhonePopupPlace({ background, onChange }: { background: Background; onChange: Change }) {
   const { monitors, main } = useScreens(onChange)
+  const moving = usePhoneMoving()
   const withOthers = background.phonePopupPlace === 'with-others'
   const popupScreen = screenChoice(background, 'popup')
   const phoneScreen = withOthers ? popupScreen : screenChoice(background, 'phone')
@@ -178,14 +182,18 @@ export function PhonePopupPlace({ background, onChange }: { background: Backgrou
           <>
             {t('Place')}
             <InfoTip label={t('About the pop-up place')}>
-              {t('Click a spot on the screen. The dashed ✉ spot is where the other pop-ups are: picking it shows the phone’s notifications with them.')}
+              {t('Click a spot on the screen, or Move by hand… to drag it anywhere. The dashed ✉ spot is where the other pop-ups are: picking it shows the phone’s notifications with them.')}
             </InfoTip>
+            <button type="button" className="setting-button screen-move" disabled={moving} onClick={() => setPhoneMoving(true)}>
+              {t('Move by hand…')}
+            </button>
           </>
         }
       >
         <ScreenPicture
           monitor={shown}
           chosen={withOthers ? background.popupCorner : background.phonePopupPlace}
+          hand={background.phonePopupPlace === 'by-hand' ? background.phonePopupHand : null}
           others={othersHere ? background.popupCorner : null}
           onPick={pickSpot}
         />
@@ -195,11 +203,12 @@ export function PhonePopupPlace({ background, onChange }: { background: Backgrou
 }
 
 // The chosen screen drawn small (its own shape, the taskbar at the bottom) with 8 spots to click.
-// chosen: the phone's spot ('by-hand': none of them); others: the other pop-ups' corner, if they're
-// on this screen.
-function ScreenPicture({ monitor, chosen, others, onPick }: {
+// chosen: the phone's spot ('by-hand': none of them, a box where it was dropped: hand); others: the
+// other pop-ups' corner, if they're on this screen.
+function ScreenPicture({ monitor, chosen, hand, others, onPick }: {
   monitor: Monitor | null
   chosen: string
+  hand: HandPlace | null
   others: PopupCorner | null
   onPick: (spot: PopupSpot) => void
 }) {
@@ -227,6 +236,13 @@ function ScreenPicture({ monitor, chosen, others, onPick }: {
             </button>
           )
         })}
+        {hand && (
+          <span
+            className="screen-spot chosen hand"
+            style={{ left: `${hand.x * 100}%`, top: `${((hand.top + hand.bottom) / 2) * 100}%` }}
+            title={t('Where you moved it')}
+          />
+        )}
       </div>
     </div>
   )

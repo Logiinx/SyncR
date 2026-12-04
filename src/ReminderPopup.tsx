@@ -14,7 +14,16 @@ import { playEmailSound, playReminderSound } from './sounds'
 import { ReminderCards } from './ReminderAlerts'
 import { loadAppearance } from './appearance'
 import { EASE_CLOSE, EASE_OPEN, TIMING } from './animations'
-import { POPUP_WIDTH, popupPlacer, READER_WIDTH, sendFromPopup, usePhoneOwnWindow } from './popupWindow'
+import {
+  POPUP_WIDTH,
+  popupPlacer,
+  READER_WIDTH,
+  saveMovedPhonePopup,
+  sendFromPopup,
+  setPhoneMoving,
+  usePhoneMoving,
+  usePhoneOwnWindow,
+} from './popupWindow'
 import { LOW_ALERT_ID, useLowAlert, type LowAlert } from './mouseBattery'
 import { BatteryCard } from './BatteryCard'
 import { useVideoAlerts } from './videoAlerts'
@@ -22,7 +31,7 @@ import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './Vid
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
 import { isPcApp } from './platform'
 import { closePhonePopped, dismissPhoneNotices, usePhonePopped, type PhonePopped } from './phoneNotices'
-import { phoneFadeKey, PhonePopupCards } from './PhoneCards'
+import { phoneFadeKey, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's low warning,
@@ -256,11 +265,16 @@ const NO_PHONE: PhonePopped = { notices: [], apps: {} }
 
 // The phone's own pop-up window (Settings → Phone → Pop-up, a spot of its own: popupWindow.ts):
 // only the phone's cards, sized and placed like the other pop-up, fading the same way (paused
-// while the mouse is over this window).
+// while the mouse is over this window). Move by hand…: a frame to drag instead (the cards wait,
+// without fading); placed once, then only sized, so it stays where it's dragged.
 export function PhonePopup() {
   useLanguage()
   const phone = usePhonePopped()
+  const moving = usePhoneMoving()
   const listRef = useRef<HTMLDivElement>(null)
+  const movingRef = useRef(moving)
+  const placedRef = useRef(false) // moving: placed already
+  const refitRef = useRef(() => {})
   useEffect(() => {
     const list = listRef.current
     if (!list) return
@@ -268,11 +282,15 @@ export function PhonePopup() {
     const fit = async () => {
       const place = await popupPlacer('phone')
       const height = Math.min(Math.ceil(list.getBoundingClientRect().height), place(0).maxHeight)
-      if (height > 0) await placeWindow({ width: POPUP_WIDTH, height }, place)
+      if (height <= 0) return
+      if (movingRef.current && placedRef.current) return getCurrentWindow().setSize(new LogicalSize(POPUP_WIDTH, height))
+      await placeWindow({ width: POPUP_WIDTH, height }, place)
+      placedRef.current = movingRef.current
     }
     const refit = () => {
       queue = queue.then(fit).catch((error) => console.error(error))
     }
+    refitRef.current = refit
     const observer = new ResizeObserver(refit)
     observer.observe(list)
     const stop = onBackgroundChange(refit)
@@ -281,22 +299,37 @@ export function PhonePopup() {
       stop()
     }
   }, [])
+  useEffect(() => {
+    movingRef.current = moving
+    placedRef.current = false
+    refitRef.current()
+    if (!moving) return
+    // Takes the keyboard (the user asked for it in Settings), for Esc
+    void getCurrentWindow().setFocus().catch((error) => console.error(error))
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPhoneMoving(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [moving])
   const phoneKeys = phone.notices.map((notice) => phoneFadeKey(notice.key)).join('\n') // a key may hold spaces
   const [replying, setReplying] = useState<Set<string>>(new Set())
   const fadeCards = useMemo(
     () => (phoneKeys ? phoneKeys.split('\n').map((key) => ({ key, opened: replying.has(key) })) : []),
     [phoneKeys, replying],
   )
-  const { fading } = useFade(fadeCards, false)
+  const { fading } = useFade(fadeCards, moving)
   return (
-    <div ref={listRef} className="reminder-popup" role="alert">
-      <PhonePopupCards
-        notices={phone.notices}
-        apps={phone.apps}
-        fading={fading}
-        onDismiss={dismissPhoneNotices}
-        onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
-      />
+    <div ref={listRef} className={`reminder-popup${moving ? ' moving' : ''}`} role="alert">
+      {moving ? (
+        <PhoneMoveFrame onDone={() => void saveMovedPhonePopup()} onCancel={() => setPhoneMoving(false)} />
+      ) : (
+        <PhonePopupCards
+          notices={phone.notices}
+          apps={phone.apps}
+          fading={fading}
+          onDismiss={dismissPhoneNotices}
+          onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
+        />
+      )}
     </div>
   )
 }

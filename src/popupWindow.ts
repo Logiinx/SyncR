@@ -3,7 +3,7 @@ import { t } from './i18n'
 import { emit, listen } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { PhysicalPosition } from '@tauri-apps/api/dpi'
-import { availableMonitors, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
+import { availableMonitors, currentMonitor, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
 import {
   findScreen,
   loadBackground,
@@ -12,7 +12,10 @@ import {
   saveBackground,
   screenChange,
   screenChoice,
+  screenSaved,
+  screenSpot,
   type Background,
+  type HandPlace,
   type PopupSpot,
   type ScreenFor,
 } from './desktop'
@@ -28,6 +31,7 @@ import { addToQueue } from './videoQueue'
 import { closeQueuedNote, loadQueuedNote } from './queuedNote'
 import { showQueueInTab } from './videoPaste'
 import { isPcApp } from './platform'
+import { read, write } from './localState'
 
 // The desktop reminder pop-up: a small always-on-top window in a corner of the screen (both
 // chosen in Settings), shown while reminders are due, new emails came (mailAlerts.ts) or the
@@ -36,7 +40,8 @@ import { isPcApp } from './platform'
 // itself (same database) and sends its button clicks back here, so all changes and syncing
 // happen in the main window.
 // The phone's notifications may have their own pop-up window instead (Settings → Phone → Pop-up):
-// same page, ?view=phone-popup, only their cards (PhonePopup in ReminderPopup.tsx).
+// same page, ?view=phone-popup, only their cards (PhonePopup in ReminderPopup.tsx). Settings →
+// Phone → Move by hand… shows that window with a frame to drag instead (usePhoneMoving below).
 
 export const POPUP_LABEL = 'reminder-popup'
 export const PHONE_POPUP_LABEL = 'phone-popup'
@@ -92,6 +97,8 @@ export const isPopupPage = () => popupPageOf() !== null
 // phone pop-up's own.
 export async function popupMonitor(of: ScreenFor = 'popup'): Promise<Monitor | null> {
   const background = loadBackground()
+  // The phone's window while it's with the others: only while being moved by hand, from their screen
+  if (of === 'phone' && !phoneOwnWindow(background)) of = 'popup'
   const main = await primaryMonitor()
   const choice = screenChoice(background, of)
   if (!choice.screen) return main
@@ -101,11 +108,47 @@ export async function popupMonitor(of: ScreenFor = 'popup'): Promise<Monitor | n
   return findScreen(monitors, choice) ?? main
 }
 
-// The spot a pop-up shows at. The phone's own window: its spot; until Move by hand (3B-3), "by hand"
-// uses the other pop-ups' corner.
-function popupSpot(b: Background, of: ScreenFor): PopupSpot {
-  if (of === 'popup' || b.phonePopupPlace === 'with-others' || b.phonePopupPlace === 'by-hand') return b.popupCorner
+// The spot a pop-up shows at: the phone's own window, its spot or where it was moved by hand; else
+// the other pop-ups' corner
+function popupSpot(b: Background, of: ScreenFor): PopupSpot | HandPlace {
+  if (of === 'popup' || b.phonePopupPlace === 'with-others') return b.popupCorner
+  if (b.phonePopupPlace === 'by-hand') return b.phonePopupHand ?? b.popupCorner
   return b.phonePopupPlace
+}
+
+// Where a window this big (physical pixels) goes in a work area: on one of the spots, MARGIN from the
+// edges; moved by hand, on the same part of the area (its top edge kept when it was dropped in the
+// upper half, so it grows down, else its bottom edge), always inside the area.
+function placeAt(spot: PopupSpot | HandPlace, area: Monitor['workArea'], w: number, h: number, margin: number) {
+  const { position, size } = area
+  if (typeof spot === 'object') {
+    const inside = (v: number, from: number, room: number) => Math.min(Math.max(v, from), from + Math.max(room, 0))
+    const fromTop = (spot.top + spot.bottom) / 2 < 0.5
+    const x = position.x + spot.x * size.width - w / 2
+    const y = fromTop ? position.y + spot.top * size.height : position.y + spot.bottom * size.height - h
+    return { x: inside(x, position.x, size.width - w), y: inside(y, position.y, size.height - h) }
+  }
+  const x = spot.endsWith('left') ? position.x + margin
+    : spot.endsWith('right') ? position.x + size.width - w - margin
+    : position.x + (size.width - w) / 2
+  const y = spot.startsWith('top') ? position.y + margin
+    : spot.startsWith('bottom') ? position.y + size.height - h - margin
+    : position.y + (size.height - h) / 2
+  return { x, y }
+}
+
+// Where a window at this place (physical pixels) sits in a work area, as a HandPlace. Partly off the
+// area (dragged past an edge): where it shows, pulled inside.
+export function handPlace(area: Monitor['workArea'], x: number, y: number, w: number, h: number): HandPlace {
+  const { position, size } = area
+  x = Math.min(Math.max(x, position.x), position.x + Math.max(size.width - w, 0))
+  y = Math.min(Math.max(y, position.y), position.y + Math.max(size.height - h, 0))
+  const part = (v: number, from: number, length: number) => Math.min(Math.max((v - from) / length, 0), 1)
+  return {
+    x: part(x + w / 2, position.x, size.width),
+    top: part(y, position.y, size.height),
+    bottom: part(y + h, position.y, size.height),
+  }
 }
 
 // Where a pop-up of this height and width (logical pixels) goes: the chosen spot of its screen's work
@@ -118,15 +161,9 @@ export async function popupPlacer(of: ScreenFor = 'popup') {
   const spot = popupSpot(loadBackground(), of)
   return (height: number, width = POPUP_WIDTH) => {
     if (!monitor) return { position: new PhysicalPosition(100, 100), scale: 1, maxHeight: 600, maxWidth: 800 }
-    const { position, size } = monitor.workArea
+    const { size } = monitor.workArea
     const scale = monitor.scaleFactor
-    const margin = MARGIN * scale
-    const x = spot.endsWith('left') ? position.x + margin
-      : spot.endsWith('right') ? position.x + size.width - width * scale - margin
-      : position.x + (size.width - width * scale) / 2
-    const y = spot.startsWith('top') ? position.y + margin
-      : spot.startsWith('bottom') ? position.y + size.height - height * scale - margin
-      : position.y + (size.height - height * scale) / 2
+    const { x, y } = placeAt(spot, monitor.workArea, width * scale, height * scale, MARGIN * scale)
     return {
       position: new PhysicalPosition(Math.round(x), Math.round(y)),
       scale,
@@ -209,6 +246,49 @@ function keepPopup(of: ScreenFor, wanted: boolean, onError: () => void) {
   else closePopup(of).catch((error) => console.error(error))
 }
 
+// Settings → Phone → Move by hand…: the phone's window shows a frame to drag, with Done and Cancel,
+// until one of them (PhonePopup in ReminderPopup.tsx). Kept in this device's storage, so both
+// windows see it; ended when SyncR starts (a frame left from a crash).
+const MOVING_KEY = 'syncr.phonePopupMoving'
+const MOVING_CHANGED = 'syncr-phone-moving-changed'
+export function setPhoneMoving(on: boolean) {
+  write(MOVING_KEY, on)
+  window.dispatchEvent(new Event(MOVING_CHANGED))
+}
+export const endLeftoverMoving = () => read(MOVING_KEY, false) && setPhoneMoving(false)
+
+// Done: the phone's window stays where it was dragged, on the screen it's on now (most of it)
+export async function saveMovedPhonePopup() {
+  const win = getCurrentWindow()
+  const [position, size, here, main] = await Promise.all([win.outerPosition(), win.outerSize(), currentMonitor(), primaryMonitor()])
+  const screen = here ?? main
+  if (screen) {
+    const isMain = screen.name === main?.name
+    const choice = { screen: isMain ? null : screen.name, spot: isMain ? null : screenSpot(screen) }
+    saveBackground({
+      ...loadBackground(),
+      ...screenSaved(choice, 'phone'),
+      phonePopupPlace: 'by-hand',
+      phonePopupHand: handPlace(screen.workArea, position.x, position.y, size.width, size.height),
+    })
+  }
+  setPhoneMoving(false)
+}
+export function usePhoneMoving() {
+  const [moving, setMoving] = useState(() => read(MOVING_KEY, false))
+  useEffect(() => {
+    const update = () => setMoving(read(MOVING_KEY, false))
+    const onStorage = (e: StorageEvent) => e.key === MOVING_KEY && update()
+    window.addEventListener(MOVING_CHANGED, update)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(MOVING_CHANGED, update)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
+  return moving
+}
+
 // Does the phone pop-up have its own window now? (Settings → Phone → Pop-up)
 export function usePhoneOwnWindow() {
   const [own, setOwn] = useState(() => phoneOwnWindow(loadBackground()))
@@ -234,6 +314,7 @@ async function showMainWindow() {
 export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, others: number, phone: number) {
   const [failed, setFailed] = useState(false)
   const phoneOwn = usePhoneOwnWindow()
+  const moving = usePhoneMoving()
 
   // Checked on every change (not just "some due / none due"), so a pop-up closed with
   // Alt+F4 comes back within a minute while reminders are still due
@@ -243,8 +324,8 @@ export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[],
     keepPopup('popup', due.length > 0 || mails.length > 0 || battery !== null || here > 0, () => setFailed(true))
   }, [due, mails, battery, others, phone, phoneOwn, failed])
   useEffect(() => {
-    if (isPcApp()) keepPopup('phone', phoneOwn && phone > 0, () => {})
-  }, [phone, phoneOwn])
+    if (isPcApp()) keepPopup('phone', (phoneOwn && phone > 0) || moving, () => {})
+  }, [phone, phoneOwn, moving])
 
   useEffect(() => {
     if (!isPcApp()) return

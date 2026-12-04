@@ -2855,6 +2855,22 @@ button {
   background: var(--bg-overlay);
 }
 
+/* The phone pop-up while moved by hand (PhoneMoveFrame): a dashed blue frame, dragged anywhere */
+.reminder-popup.moving {
+  border: 2px dashed var(--link);
+  cursor: grab;
+}
+
+.phone-move-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+}
+
 .reminder-popup .reminder-alert,
 .reminder-popup .reminder-alerts-head {
   border: none;
@@ -6128,6 +6144,17 @@ button {
   border-color: var(--link);
   background: color-mix(in srgb, var(--link) 35%, transparent);
   color: var(--text);
+}
+
+/* Where the phone pop-up was moved by hand: a box like a chosen spot, not clickable */
+.screen-spot.hand {
+  pointer-events: none;
+}
+
+/* Settings → Phone → Place: Move by hand… under the name */
+.screen-move {
+  display: block;
+  margin-top: 8px;
 }
 
 /* Phone: ‹ and the section's name in the title row, back to the list */

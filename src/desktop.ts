@@ -25,6 +25,7 @@ export interface Background {
   phonePopupPlace: PhonePopupPlace
   phonePopupScreen: string | null // like popupScreen, for the phone's own window
   phonePopupScreenSpot: ScreenSpot | null
+  phonePopupHand: HandPlace | null // where it was moved by hand (phonePopupPlace 'by-hand')
   updateCheck: number // minutes between quiet looks for a new version (0: only at start-up, UpdateBanner.tsx)
 }
 
@@ -34,6 +35,9 @@ export type PopupCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-rig
 export type PopupSpot = PopupCorner | 'top-middle' | 'bottom-middle' | 'middle-left' | 'middle-right'
 export type PhonePopupPlace = 'with-others' | PopupSpot | 'by-hand'
 export type ScreenSpot = { x: number; y: number; width: number; height: number }
+// A pop-up moved by hand, as parts (0 to 1) of its screen's work area: x = its middle across, top and
+// bottom = its edges when it was dropped. So it lands on the same spot of another screen too.
+export type HandPlace = { x: number; top: number; bottom: number }
 
 export const BACKGROUND_KEY = 'syncr.background'
 const DEFAULTS: Background = {
@@ -50,6 +54,7 @@ const DEFAULTS: Background = {
   phonePopupPlace: 'with-others',
   phonePopupScreen: null,
   phonePopupScreenSpot: null,
+  phonePopupHand: null,
   updateCheck: 60,
 }
 
@@ -78,7 +83,7 @@ export function onBackgroundChange(then: () => void) {
   }
 }
 
-// Does the phone pop-up have its own window? ('by-hand': Move by hand, part 3B-3)
+// Does the phone pop-up have its own window?
 export const phoneOwnWindow = (b: Background) => b.phonePopupPlace !== 'with-others'
 
 export const screenSpot = ({ position, size }: Monitor): ScreenSpot => ({

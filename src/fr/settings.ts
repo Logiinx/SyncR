@@ -101,8 +101,10 @@ export const settings = {
   Screen: 'Écran',
   Place: 'Emplacement',
   'About the pop-up place': 'À propos de l’emplacement du pop-up',
-  'Click a spot on the screen. The dashed ✉ spot is where the other pop-ups are: picking it shows the phone’s notifications with them.':
-    'Cliquez un emplacement sur l’écran. Celui en pointillés avec ✉ est celui des autres pop-ups : le choisir affiche les notifications du téléphone avec eux.',
+  'Click a spot on the screen, or Move by hand… to drag it anywhere. The dashed ✉ spot is where the other pop-ups are: picking it shows the phone’s notifications with them.':
+    'Cliquez un emplacement sur l’écran, ou Déplacer à la main… pour le glisser où vous voulez. Celui en pointillés avec ✉ est celui des autres pop-ups : le choisir affiche les notifications du téléphone avec eux.',
+  'Move by hand…': 'Déplacer à la main…',
+  'Where you moved it': 'Là où vous l’avez déplacé',
 
   Accounts: 'Comptes',
   'Game search': 'Recherche de jeux',

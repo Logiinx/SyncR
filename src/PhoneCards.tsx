@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { Reply, SendHorizontal, X } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
+import { Reply, SendHorizontal, Smartphone, X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
@@ -295,5 +295,41 @@ export function PhonePopupCards({ notices, apps, fading, onDismiss, onReplying }
       )}
       <PhoneCards notices={notices} apps={apps} fading={fading} onDismiss={(notice) => onDismiss([notice.key])} onReplying={onReplying} />
     </>
+  )
+}
+
+// Settings → Phone → Move by hand…: a sample card in a dashed frame, dragged anywhere, even to another
+// screen (mockup phone-link-status.html, "Moving it by hand"). Done saves the place, Cancel or Esc
+// doesn't (PhonePopup in ReminderPopup.tsx).
+export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const drag = (e: MouseEvent) => {
+    if (e.button === 0 && !(e.target as Element).closest('button')) void getCurrentWindow().startDragging()
+  }
+  const name = t('Sample card')
+  const style = { borderLeftColor: 'var(--link)', '--account': 'var(--link)' } as CSSProperties
+  return (
+    <div className="phone-move" onMouseDown={drag}>
+      <div className="phone-move-head">
+        <Smartphone size={14} />
+        {t('Phone pop-up · drag me')}
+      </div>
+      <div className="reminder-alert bar-card phone-card" style={style}>
+        <div className="reminder-alert-body">
+          <span className="mail-card-top">
+            <span className="mail-letter">{[...name][0]}</span>
+            <span className="mail-card-who">
+              <span className="mail-card-line">
+                <span className="mail-card-from">{name}</span>
+              </span>
+              <span className="mail-card-account">
+                <span className="mail-alert-account">{t('Phone')}</span>
+              </span>
+            </span>
+          </span>
+          <span className="phone-card-text">{t('Drag this frame where the phone’s notifications should show, then click Done.')}</span>
+        </div>
+        <CardBar buttons={[{ label: t('Cancel'), onClick: onCancel }, { label: t('Done'), primary: true, onClick: onDone }]} />
+      </div>
+    </div>
   )
 }
