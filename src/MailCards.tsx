@@ -45,7 +45,7 @@ function MailCard({ alert, fading, loading, single, onAction, onRead }: {
       >
         <button className="reminder-alert-body" onClick={onRead} title={t('Read')}>
           <span className="mail-card-top">
-            <span className="mail-letter">{senderLetter(alert.from)}</span>
+            <span className="mail-letter">{firstLetter(alert.from)}</span>
             <span className="mail-card-who">
               <span className="mail-card-line">
                 <span className="mail-card-from">{alert.from}</span>
@@ -69,8 +69,9 @@ function MailCard({ alert, fading, loading, single, onAction, onRead }: {
   )
 }
 
-// The sender's first letter or digit, in the round badge ("?" when there's none)
-function senderLetter(from: string) {
+// The first letter or digit of a name, in a round or square badge ("?" when there's none): an
+// email's sender, a phone notification's app or contact, a phone app without an icon
+export function firstLetter(from: string) {
   return [...from].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? '?'
 }
 
@@ -97,7 +98,7 @@ function MailRow({ alert, fading, loading, onAction, onRead }: {
         style={{ borderLeftColor: color, '--account': color } as CSSProperties}
       >
         <button className="card-line-body" onClick={onRead} title={t('Read')}>
-          <span className="mail-letter">{senderLetter(alert.from)}</span>
+          <span className="mail-letter">{firstLetter(alert.from)}</span>
           <span className="card-line-name">{alert.from}</span>
           <span className="card-line-text">{alert.subject}</span>
           <span className="mail-card-time">

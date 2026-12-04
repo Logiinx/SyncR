@@ -5,7 +5,7 @@ import { withIcon } from './richText'
 import PopupBell from './PopupBell'
 import { SettingRow } from './SettingsCard'
 import { plural, t } from './i18n'
-import { lineTime } from './MailCards'
+import { firstLetter, lineTime } from './MailCards'
 import { useLink } from './phoneLink'
 import { appSent, askPhoneApps, savePhoneAppPicks, usePhoneAppPicks, usePhoneNotices, type PhoneAppPicks } from './phoneNotices'
 
@@ -172,6 +172,5 @@ export function PhoneAppsSettings() {
 // The app's icon, else its name's first letter
 function AppIcon({ row }: { row: Row }) {
   if (row.icon) return <img className="phone-app-row-icon" src={png(row.icon)} alt="" />
-  const letter = [...row.name].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? '?'
-  return <span className="phone-app-row-icon letter">{letter}</span>
+  return <span className="phone-app-row-icon letter">{firstLetter(row.name)}</span>
 }

@@ -3,7 +3,7 @@ import { Reply, SendHorizontal, Smartphone, X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
-import { lineTime } from './MailCards'
+import { firstLetter, lineTime } from './MailCards'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
 import { DragRow } from './MailDrag'
 import { pressPhoneButton, type NoticeButton, type PhoneApp, type PhoneNotice } from './phoneNotices'
@@ -75,8 +75,7 @@ function useAppColor(icon: string | null) {
 function Picture({ notice, app }: { notice: PhoneNotice; app: PhoneApp | undefined }) {
   const picture = notice.picture ?? app?.icon
   if (picture) return <img className="phone-picture" src={png(picture)} alt="" />
-  const letter = [...(app?.name ?? notice.app)].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? '?'
-  return <span className="mail-letter">{letter}</span>
+  return <span className="mail-letter">{firstLetter(app?.name ?? notice.app)}</span>
 }
 
 const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onDismiss })
@@ -325,7 +324,7 @@ export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCan
       <div className="reminder-alert bar-card phone-card" style={style}>
         <div className="reminder-alert-body">
           <span className="mail-card-top">
-            <span className="mail-letter">{[...name][0]}</span>
+            <span className="mail-letter">{firstLetter(name)}</span>
             <span className="mail-card-who">
               <span className="mail-card-line">
                 <span className="mail-card-from">{name}</span>
