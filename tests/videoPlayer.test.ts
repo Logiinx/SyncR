@@ -243,6 +243,23 @@ test('the compressor: Clearer voices is kept with the strength', async () => {
   expect(compressorGiven()).toEqual({ on: false, strength: 'none' })
 })
 
+test('the compressor: Less background noise is kept with the strength, also for every channel', async () => {
+  playVideo(video())
+  await settle()
+  send('video-compressor', { on: true, strength: 'bg3', voice: true, noise: true, video: 'youtube-abcdefghijk' })
+  playVideo(video())
+  await settle()
+  expect(compressorGiven()).toEqual({ on: true, strength: 'bg3', voice: true, noise: true })
+  send('video-compressor', { on: true, strength: 'medium', every: true, noise: true, video: 'youtube-abcdefghijk' })
+  playVideo(video())
+  await settle()
+  expect(compressorGiven()).toMatchObject({ on: true, strength: 'medium', noise: true, every: true })
+  send('video-compressor', { on: true, strength: 'bg3', noise: false, video: 'youtube-abcdefghijk' })
+  playVideo(video())
+  await settle()
+  expect(compressorGiven()).toEqual({ on: true, strength: 'bg3' })
+})
+
 test('the compressor: saved Peaks only, Voice and Custom with its box keep their sound', async () => {
   store.set('syncr.videoCompressor', {
     'youtube cpeaks': { on: true, strength: 'peaks', custom: { quiet: 5, loud: 5, voice: true } },

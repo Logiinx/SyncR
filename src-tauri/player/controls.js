@@ -747,6 +747,47 @@ function playerControls(env, media) {
   // a lift around 3 kHz after it. A minus step's own cut is higher, so it wins over the rumble's.
   const VOICE = { rumble: 100, lift: 2800, liftQ: 1, liftDb: 3 } // Hz, Hz, width, dB
   let clearer = false
+  // Less background noise, a ✓ row beside any strength too (noise): RNNoise, a speech noise
+  // remover (rnnoise.js + rnnoise.wasm, served by video_window.rs), first in the chain, so the
+  // compressor never lifts what it removed. Loaded the first time it's needed (noiseNode: a
+  // promise of the node, or of null when the page doesn't let it run: the row is grayed then).
+  let noise = false
+  let noiseNode = null
+  let noiseFailed = false
+  const NOISE_FROM = hooks.noiseFrom || 'https://syncr-video.localhost'
+  function loadNoise() {
+    noiseNode ??= (async () => {
+      const { context } = sound
+      const [binary] = await Promise.all([
+        fetch(`${NOISE_FROM}/rnnoise.wasm`).then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(answer.status))),
+        context.audioWorklet.addModule(`${NOISE_FROM}/rnnoise.js`),
+      ])
+      // Tried here first: refused inside the worklet, it would give silence without an error
+      await WebAssembly.compile(binary)
+      const node = new AudioWorkletNode(context, '@sapphi-red/web-noise-suppressor/rnnoise', { processorOptions: { maxChannels: 2, wasmBinary: binary } })
+      node.onprocessorerror = () => {
+        noiseFailed = true
+        routeNoise()
+      }
+      node.connect(sound.rumble)
+      return node
+    })().catch(() => {
+      noiseFailed = true
+      return null
+    })
+    return noiseNode
+  }
+  // Through the noise remover or around it; until it's loaded, around it (the sound never stops)
+  async function routeNoise() {
+    if (!sound) return
+    const node = noise && !noiseFailed ? await loadNoise() : null
+    const next = (noise && !noiseFailed && node) || sound.rumble // asked again: it may have changed while loading
+    if (noise && noiseFailed) drawSettings() // the row grays once the page has refused it
+    if (sound.next === next) return
+    sound.next = next
+    sound.before.disconnect()
+    sound.before.connect(next)
+  }
   // Custom: the user's own numbers, custom = { quiet: talk up, loud: parts down (0 to 15 dB each) },
   // kept when another strength is picked. Turned into settings with a
   // copy of the browser's compressor curve (Chromium's, its own gain included: matches the steps'
@@ -805,10 +846,10 @@ function playerControls(env, media) {
   // What the app saves: the strength's name, Custom with its numbers ("custom-7-9")
   const savedName = () => (strength === 'custom' ? `custom-${custom.quiet}-${custom.loud}` : strength)
   // The channel's choice, remembered by the app on this PC (videoPlayer.ts): env.compressor =
-  // { on, strength, custom, voice }, none for a video without a channel (a trailer: off, nothing remembered);
+  // { on, strength, custom, voice, noise }, none for a video without a channel (a trailer: off, nothing remembered);
   // while every channel shares one: that one, plus every: true and own: the channel's own choice
   const known = (name) => Object.hasOwn(COMPRESSOR, name) || (name === 'custom' && !!custom)
-  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after }
+  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after }; the noise remover's node goes between before and rumble
   let compressing = false
   let strength = 'light' // the last one picked, which A turns back on
   function setSoundLevel() {
@@ -823,6 +864,7 @@ function playerControls(env, media) {
     sound.rumble.frequency.value = settings.cut || (clearer ? VOICE.rumble : 10) // 10 Hz: below hearing, so no change
     sound.lift.gain.value = clearer ? VOICE.liftDb : 0
     setSoundLevel()
+    routeNoise()
   }
   // The sound is taken only once the browser lets it run (it may wait for a click or key, more so
   // when it starts on with the page): until then the video plays as it is, never silent
@@ -848,7 +890,7 @@ function playerControls(env, media) {
     compressing = !!on
     if (on && !sound) {
       try {
-        const context = new AudioContext()
+        const context = new AudioContext({ sampleRate: 48000 }) // RNNoise's rate; the browser converts for the speakers
         const before = context.createGain()
         const rumble = context.createBiquadFilter()
         rumble.type = 'highpass'
@@ -882,7 +924,7 @@ function playerControls(env, media) {
   let own = null
   function chooseCompressor(on) {
     setCompressor(on)
-    if (env.compressor) hooks.compressorChosen?.(compressing, savedName(), everyChannel, clearer)
+    if (env.compressor) hooks.compressorChosen?.(compressing, savedName(), everyChannel, clearer, noise)
   }
   // Clearer voices ticked or unticked: kept with the strength (a no while Off: the row is grayed)
   function toggleClearer() {
@@ -890,10 +932,16 @@ function playerControls(env, media) {
     clearer = !clearer
     chooseCompressor(strength)
   }
+  // Less background noise, the same way
+  function toggleNoise() {
+    if (!compressing || noiseFailed) return
+    noise = !noise
+    chooseCompressor(strength)
+  }
   // Ticked: what plays now becomes every channel's choice. Unticked: back to the channel's own.
   function toggleEveryChannel() {
     if (!everyChannel) {
-      own = { on: compressing, strength, voice: clearer, ...(custom ? { custom: { ...custom } } : {}) }
+      own = { on: compressing, strength, voice: clearer, noise, ...(custom ? { custom: { ...custom } } : {}) }
       everyChannel = true
       chooseCompressor(compressing && strength)
     } else {
@@ -913,6 +961,7 @@ function playerControls(env, media) {
     own = choice?.own || null
     custom = choice?.custom ? { ...choice.custom } : null
     clearer = !!choice?.voice
+    noise = !!choice?.noise
     if (choice && known(choice.strength)) strength = choice.strength
     else if (strength === 'custom' && !custom) strength = 'light'
     setCompressor(choice?.on ? strength : false)
@@ -1220,6 +1269,7 @@ function playerControls(env, media) {
         let customParts = [] // Custom's sliders, gone when a step is picked
         let customRow = null
         let clearerRow = null
+        let noiseRow = null
         title(labels.compressorStrength, labels.compressorScale)
         const sides = document.createElement('div')
         sides.className = 'menu-switch-sides'
@@ -1238,6 +1288,7 @@ function playerControls(env, media) {
             ticked.querySelector('svg')?.remove()
           }
           drawClearer()
+          drawNoise()
           const value = $('menu').querySelector('[data-panel="compressor"] .menu-value span')
           if (value) value.textContent = strengthName(name, true)
         }, showDetail)
@@ -1308,9 +1359,9 @@ function playerControls(env, media) {
           element.append(sliders)
           customParts = [sliders]
         }
-        // About the whole list, not the last choice: Clearer voices works with any of them but Off
-        // (grayed then, and a step picked on the switch turns it back on without a redraw), and
-        // every channel (only for a video with one)
+        // About the whole list, not the last choice: Clearer voices and Less background noise work
+        // with any of them but Off (grayed then, and a step picked on the switch turns them back on
+        // without a redraw), and every channel (only for a video with one)
         separator()
         clearerRow = detailed(row(labels.compressorClearer, false, toggleClearer), '')
         const drawClearer = () => {
@@ -1321,6 +1372,16 @@ function playerControls(env, media) {
           clearerRow.querySelector('.menu-under').textContent = compressing ? labels.compressorClearerDetail : labels.compressorClearerOff
         }
         drawClearer()
+        noiseRow = detailed(row(labels.compressorNoise, false, toggleNoise), '')
+        const drawNoise = () => {
+          const ticked = compressing && noise && !noiseFailed
+          noiseRow.disabled = !compressing || noiseFailed
+          noiseRow.classList.toggle('on', ticked)
+          noiseRow.querySelector('svg')?.remove()
+          if (ticked) tick(noiseRow.querySelector('.menu-top'))
+          noiseRow.querySelector('.menu-under').textContent = noiseFailed ? labels.compressorNoiseFailed : compressing ? labels.compressorNoiseDetail : labels.compressorClearerOff
+        }
+        drawNoise()
         if (env.compressor) detailed(row(labels.compressorEvery, everyChannel, toggleEveryChannel), everyChannel ? labels.compressorEveryOn : labels.compressorEveryOff)
       }, 'compressor')
     }

@@ -225,7 +225,7 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
     if kind == "text/html" {
       response = response.header(
         "Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; connect-src 'self' https://gql.twitch.tv https://api.betterttv.net https://api.frankerfacez.com https://7tv.io; media-src blob: data:; img-src https://static-cdn.jtvnw.net https://i.ytimg.com https://cdn.betterttv.net https://cdn.frankerfacez.com https://cdn.7tv.app 'self' blob:; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://gql.twitch.tv https://api.betterttv.net https://api.frankerfacez.com https://7tv.io; media-src blob: data:; img-src https://static-cdn.jtvnw.net https://i.ytimg.com https://cdn.betterttv.net https://cdn.frankerfacez.com https://cdn.7tv.app 'self' blob:; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
       );
     }
     response.body(body).unwrap_or_default()
@@ -257,6 +257,12 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
     "/startSkip.js" => return answer(200, "text/javascript", include_bytes!("../player/startSkip.js").to_vec()),
     "/soundMix.js" => return answer(200, "text/javascript", include_bytes!("../player/soundMix.js").to_vec()),
     "/hls.min.js" => return answer(200, "text/javascript", include_bytes!("../player/hls.min.js").to_vec()),
+    // Less background noise (controls.js), also asked by YouTube's page: open to any site, as it's
+    // only the noise remover's own code
+    "/rnnoise.js" | "/rnnoise.wasm" => {
+      let (kind, body): (&str, &[u8]) = if path == "/rnnoise.js" { ("text/javascript", include_bytes!("../player/rnnoise.js")) } else { ("application/wasm", include_bytes!("../player/rnnoise.wasm")) };
+      return Response::builder().status(200).header("Content-Type", kind).header("Access-Control-Allow-Origin", "*").body(body.to_vec()).unwrap_or_default();
+    }
     // The list asked while the window opened (start_early_list); 204: none, the page asks itself
     "/early" => {
       let video = query_value(&uri, "video").unwrap_or("");
@@ -307,15 +313,17 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
     }
     // The compressor picked by hand (controls.js). Also open to any site in the window: the app
     // only takes it for the video that's open, and it only changes the compressor (that channel's,
-    // or every channel's with every=1; voice=1: Clearer voices ticked). The strength is only a short
-    // plain word here: the app checks it against its own list.
+    // or every channel's with every=1; voice=1: Clearer voices ticked; noise=1: Less background
+    // noise ticked). The strength is only a short plain word here: the app checks it against its
+    // own list.
     "/compressor" => {
       let strength = query_value(&uri, "strength").filter(|name| !name.is_empty() && name.len() <= 24 && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'));
       let video = query_value(&uri, "video").filter(|id| id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
       let every = query_value(&uri, "every") == Some("1");
       let voice = query_value(&uri, "voice") == Some("1");
+      let noise = query_value(&uri, "noise") == Some("1");
       if let (Some(on), Some(strength), Some(video)) = (query_value(&uri, "on"), strength, video) {
-        let _ = app.emit_to("main", "video-compressor", serde_json::json!({ "on": on == "1", "strength": strength, "every": every, "voice": voice, "video": video }));
+        let _ = app.emit_to("main", "video-compressor", serde_json::json!({ "on": on == "1", "strength": strength, "every": every, "voice": voice, "noise": noise, "video": video }));
       }
       return answer(204, "text/plain", Vec::new());
     }

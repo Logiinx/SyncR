@@ -162,8 +162,10 @@ const controls = playerControls({
   locale: data.locale,
   hooks: {
     fillTip: (seconds) => fillTip(seconds),
+    // Less background noise's files (rnnoise.js, rnnoise.wasm): from this page's own place
+    noiseFrom: location.origin,
     // The app keeps it for the channel (video_window.rs /compressor)
-    compressorChosen: (on, strength, every, voice) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
+    compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise ? 1 : 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
     besideTime: (seconds) => dayAt(seconds),
     skimming: (seconds, forward) => skimTo(seconds, forward),
     keyframe: (seconds) => nearestKeyframe(seconds),

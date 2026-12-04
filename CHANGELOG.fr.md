@@ -24,6 +24,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** la cloche des pop-ups suit le nom (comptes Gmail, Chaînes suivies)
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** Moins de bruit de fond au compresseur : ni vent ni ronflement entre les mots
 - **Nouveau :** compresseur −1 à −3 : moins de vent, moteur et ronflement, voix gardées
 - **Changé :** compresseur de −3 à +3 ; Léger, Moyen, Fort deviennent +1, +2, +3
 - **Changé :** Voix plus nettes du compresseur marche avec toutes les forces

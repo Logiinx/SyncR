@@ -24,6 +24,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)
 
 **Video** (PC only)
+- **New:** compressor’s Less background noise: no wind or hum between words
 - **New:** compressor −1 to −3: less wind, engine and hum rumble, talk kept
 - **Changed:** compressor goes −3 to +3; Light, Medium, Strong are now +1, +2, +3
 - **Changed:** compressor’s Clearer voices now works with any strength

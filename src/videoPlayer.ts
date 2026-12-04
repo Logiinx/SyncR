@@ -112,6 +112,7 @@ function saveSubtitles(video: PlayableVideo, on: boolean) {
 // Custom's numbers stay saved when another strength is picked, for the next time it's picked.
 // voice: Clearer voices ticked, beside any strength. Saved before it: Peaks only became Custom
 // 0 / −10, Voice became Medium with Clearer voices, Custom's own box became Clearer voices.
+// noise: Less background noise ticked (RNNoise), beside any strength too.
 // "Use on every channel" (COMPRESSOR_EVERY_KEY): while set, every channel uses that one choice
 // instead of its own; each channel's own stays saved and comes back once it's unset.
 const COMPRESSOR_KEY = 'syncr.videoCompressor'
@@ -127,6 +128,7 @@ interface CompressorChoice {
   strength: string
   custom?: CustomCompressor
   voice?: true // Clearer voices
+  noise?: true // Less background noise
 }
 // Saved before Clearer voices was a row of its own
 interface OldChoice extends CompressorChoice {
@@ -146,7 +148,8 @@ function cleanChoice(saved: OldChoice | undefined | null): CompressorChoice {
   if (strength === 'peaks') [strength, custom] = ['custom', { quiet: 0, loud: 10 }]
   if (strength === 'voice') [strength, voice] = ['medium', true]
   if (!STRENGTHS.includes(strength) || (strength === 'custom' && !custom)) strength = 'light'
-  return { on: saved.on === true, strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true as const } : {}) }
+  const noise = saved.noise === true
+  return { on: saved.on === true, strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true as const } : {}), ...(noise ? { noise: true as const } : {}) }
 }
 // For the player: the choice to use, plus while "every channel" is set (every) the channel's own
 // (own), which the player goes back to when it's unset
@@ -157,9 +160,9 @@ function compressorData(video: PlayableVideo): (CompressorChoice & { every?: tru
   return every ? { ...cleanChoice(every), every: true, own } : own
 }
 // strength: a strength's name, or Custom with its numbers as "custom-7-9" (quiet, loud). voice:
-// Clearer voices. every: saved as every channel's choice; otherwise for this channel, and
+// Clearer voices, noise: Less background noise. every: saved as every channel's choice; otherwise for this channel, and
 // "every channel" unset.
-function saveCompressor(video: PlayableVideo, on: boolean, strength: string, every: boolean, voice: boolean) {
+function saveCompressor(video: PlayableVideo, on: boolean, strength: string, every: boolean, voice: boolean, noise: boolean) {
   if (!video.channelId) return
   const all = read<Record<string, CompressorChoice>>(COMPRESSOR_KEY, {})
   const key = channelKey(video)
@@ -167,7 +170,7 @@ function saveCompressor(video: PlayableVideo, on: boolean, strength: string, eve
   const given = /^custom-(\d+)-(\d+)$/.exec(strength)
   const custom = given ? validCustom({ quiet: Number(given[1]), loud: Number(given[2]) }) : validCustom(before?.custom ?? all[key]?.custom)
   if (given ? !custom : !STRENGTHS.includes(strength) || strength === 'custom') return
-  const choice = { on, strength: given ? 'custom' : strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true } : {}) }
+  const choice = { on, strength: given ? 'custom' : strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true } : {}), ...(noise ? { noise: true } : {}) }
   if (every) return write(COMPRESSOR_EVERY_KEY, choice)
   write(COMPRESSOR_EVERY_KEY, null)
   write(COMPRESSOR_KEY, { ...all, [key]: choice })
@@ -283,6 +286,9 @@ function controlsData() {
       compressorClearer: t('Clearer voices'),
       compressorClearerDetail: t('Less bass and hum, voices brought forward'),
       compressorClearerOff: t('Off: the sound stays untouched'),
+      compressorNoise: t('Less background noise'),
+      compressorNoiseDetail: t('Removes wind and hum · music and games too'),
+      compressorNoiseFailed: t("This page doesn't let it run"),
       compressorEvery: t('Use on every channel'),
       compressorEveryOff: t('Each channel keeps its own choice'),
       compressorEveryOn: t("Each channel's own choice comes back when unticked"),
@@ -672,8 +678,8 @@ function listenToBar() {
     if (current?.id === `youtube-${video}`) saveSubtitles(current, on)
   })
   // The compressor picked by hand (controls.js, video_window.rs /compressor). Only for the open video.
-  void listen<{ on: boolean; strength: string; every: boolean; voice: boolean; video: string }>('video-compressor', ({ payload: { on, strength, every, voice, video } }) => {
-    if (current?.id === video) saveCompressor(current, on, strength, every, voice === true)
+  void listen<{ on: boolean; strength: string; every: boolean; voice: boolean; noise: boolean; video: string }>('video-compressor', ({ payload: { on, strength, every, voice, noise, video } }) => {
+    if (current?.id === video) saveCompressor(current, on, strength, every, voice === true, noise === true)
   })
   // Our own Twitch player found something worth saying (player.js). A site could fake this
   // signal, so it only counts for our player's current video.
