@@ -105,15 +105,17 @@ function saveSubtitles(video: PlayableVideo, on: boolean) {
 }
 
 // The compressor's choice per channel (Twitch and YouTube), on this PC: a channel never set gets
-// strength 1 (Light); turned off, it keeps its strength for the A key. Changed in the player
-// (controls.js). Saved before the 1–7 steps: Light, Medium, Strong = 1, 3, 6 (the same sound).
+// Light; turned off, it keeps its strength for the A key. Changed in the player (controls.js).
+// The −3…+3 switch: bg3, bg2, bg1 (quieter background), none, light, medium, strong. Saved on the
+// old 1–7 switch: each step becomes the nearest of Light (1), Medium (3), Strong (6), which keep
+// their sound; saved before it: light, medium, strong, the same names.
 // Custom's numbers stay saved when another strength is picked, for the next time it's picked.
 // "Use on every channel" (COMPRESSOR_EVERY_KEY): while set, every channel uses that one choice
 // instead of its own; each channel's own stays saved and comes back once it's unset.
 const COMPRESSOR_KEY = 'syncr.videoCompressor'
 const COMPRESSOR_EVERY_KEY = 'syncr.videoCompressorEvery'
-const STRENGTHS = ['1', '2', '3', '4', '5', '6', '7', 'peaks', 'voice', 'custom'] // i18n-ok
-const OLD_STRENGTHS: Record<string, string> = { light: '1', medium: '3', strong: '6' } // i18n-ok
+const STRENGTHS = ['bg3', 'bg2', 'bg1', 'none', 'light', 'medium', 'strong', 'peaks', 'voice', 'custom'] // i18n-ok
+const OLD_STRENGTHS: Record<string, string> = { 1: 'light', 2: 'light', 3: 'medium', 4: 'medium', 5: 'medium', 6: 'strong', 7: 'strong' } // i18n-ok
 interface CustomCompressor {
   quiet: number // quiet talk up, 0 to 15 dB
   loud: number // loud parts down, 0 to 15 dB
@@ -131,10 +133,10 @@ function validCustom(custom: CustomCompressor | undefined): CustomCompressor | u
   return quiet !== null && loud !== null ? { quiet, loud, voice: custom?.voice === true } : undefined
 }
 function cleanChoice(saved: CompressorChoice | undefined | null): CompressorChoice {
-  if (!saved) return { on: true, strength: '1' }
+  if (!saved) return { on: true, strength: 'light' }
   const custom = validCustom(saved.custom)
   let strength = OLD_STRENGTHS[saved.strength] ?? saved.strength
-  if (!STRENGTHS.includes(strength) || (strength === 'custom' && !custom)) strength = '1'
+  if (!STRENGTHS.includes(strength) || (strength === 'custom' && !custom)) strength = 'light'
   return { on: saved.on === true, strength, ...(custom ? { custom } : {}) }
 }
 // For the player: the choice to use, plus while "every channel" is set (every) the channel's own
@@ -247,14 +249,20 @@ function controlsData() {
       // Under the switch while no step is ticked or hovered
       compressorUntouched: t('Original, untouched sound'),
       compressorStrength: t('Strength|compressor'),
+      // The minus steps ({background}: "−6"), and 0
+      compressorBackground: t('Background {background} dB · talk and loud parts untouched'),
+      compressorNone: t('No compressor'),
+      // Above the switch (each side), and after a minus step's number ("−1 · Quieter background")
+      compressorQuieter: t('Quieter background'),
+      compressorEvener: t('Evener sound'),
       compressorAdvice: {
-        1: t('Barely noticeable: fine for any video'),
-        2: t('Calm streams with a few loud moments'),
-        3: t('Most streams: talk with some shouting'),
-        4: t('Games with loud action and quiet talk'),
-        5: t('Uneven sound · a bit more background noise'),
-        6: t('Very uneven sound · more background noise'),
-        7: t('Low volume, at night · most background noise'),
+        bg3: t('Noisy streams · may soften whispers too'),
+        bg2: t('Clear hum, crowd or music under the talk'),
+        bg1: t('Faint fan or hum'),
+        none: t('Clearer voices and less noise still apply'),
+        light: t('Barely noticeable: fine for any video'),
+        medium: t('Most streams: talk with some shouting'),
+        strong: t('Very uneven sound · more background noise'),
         peaks: t('Talk untouched: only shouts and bangs go down'),
         voice: t('Like {level}, clearer voices · less bass and hum'),
         custom: t('Your own levels, set with the sliders'),
@@ -270,8 +278,8 @@ function controlsData() {
       compressorEveryOn: t("Each channel's own choice comes back when unticked"),
       compressorLevel: t('Compressor: {level}'),
       compressorOff: t('Compressor off'),
-      // The steps with a name (the others show their number only), then the ones beside them
-      strengths: { 1: t('Light|compressor'), 3: t('Medium|compressor'), 6: t('Strong|compressor'), 7: t('Night|compressor'), peaks: t('Peaks only|compressor'), voice: t('Voice|compressor'), custom: t('Custom|compressor') },
+      // The steps with a name (the minus ones: "Quieter background"), then the ones beside them
+      strengths: { none: t('None|compressor'), light: t('Light|compressor'), medium: t('Medium|compressor'), strong: t('Strong|compressor'), peaks: t('Peaks only|compressor'), voice: t('Voice|compressor'), custom: t('Custom|compressor') },
       off: t('Off|compressor'),
       menuBack: t('Back'),
       auto: t('Auto'),

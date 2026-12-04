@@ -716,26 +716,35 @@ function playerControls(env, media) {
   // so that only happens the first time it's turned on; off then sends the sound straight out.
   // The video's volume is applied before the sound reaches us: it's undone before the compressor
   // and applied again after it, so it compresses the same at any volume.
-  // Strengths 1 to 7, measured with a steady tone: quiet talk = a sound at −45 dB, loud parts one
-  // at −3 dB, normal talk at −20 dB stays about as loud (`after`, in dB, undoes the browser's own
-  // gain). shown: the numbers ⚙️ → Compressor shows (when to use each: the app's labels).
-  // 1, 3 and 6 were Light, Medium and Strong. Retuned: measure again.
+  // The −3…+3 switch (step: its number), measured with a steady tone: quiet talk = a sound at
+  // −45 dB, loud parts one at −3 dB, normal talk at −20 dB stays about as loud (`after`, in dB,
+  // undoes the browser's own gain). shown: the numbers ⚙️ → Compressor shows (when to use each:
+  // the app's labels). Plus = the compressor (Light, Medium, Strong: the 1, 3, 6 of the old 1–7
+  // switch, same sound). Minus = no compressor, a quieter background instead (gate below).
+  // 0 = neither (threshold 0 dB, ratio 1: the compressor changes nothing).
+  const PLAIN = { threshold: 0, knee: 0, ratio: 1, attack: 0.003, release: 0.25, after: 0 }
   const COMPRESSOR = {
-    1: { threshold: -26, knee: 12, ratio: 1.8, attack: 0.005, release: 0.25, after: -4, shown: { quiet: 1, loud: -6 } },
-    2: { threshold: -24, knee: 12, ratio: 3.25, attack: 0.005, release: 0.25, after: -5.5, shown: { quiet: 2, loud: -8 } },
-    3: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, shown: { quiet: 4, loud: -10 } },
-    4: { threshold: -30, knee: 11, ratio: 5, attack: 0.004, release: 0.22, after: -6, shown: { quiet: 6, loud: -11 } },
-    5: { threshold: -32, knee: 10, ratio: 7.5, attack: 0.004, release: 0.22, after: -5.5, shown: { quiet: 9, loud: -12 } },
-    6: { threshold: -36, knee: 10, ratio: 6, attack: 0.003, release: 0.2, after: -4, shown: { quiet: 12, loud: -12 } },
-    7: { threshold: -39, knee: 10, ratio: 17, attack: 0.003, release: 0.2, after: -5, shown: { quiet: 15, loud: -15 } },
-    // Beside the steps: only loud bursts go down (talk up to −15 dB untouched), and step 3 with
+    bg3: { ...PLAIN, gate: { threshold: -48, ratio: 4, range: 20 }, shown: { step: -3, background: -20 } },
+    bg2: { ...PLAIN, gate: { threshold: -50, ratio: 3, range: 12 }, shown: { step: -2, background: -12 } },
+    bg1: { ...PLAIN, gate: { threshold: -50, ratio: 2, range: 6 }, shown: { step: -1, background: -6 } },
+    none: { ...PLAIN, shown: { step: 0 } },
+    light: { threshold: -26, knee: 12, ratio: 1.8, attack: 0.005, release: 0.25, after: -4, shown: { step: 1, quiet: 1, loud: -6 } },
+    medium: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, shown: { step: 2, quiet: 4, loud: -10 } },
+    strong: { threshold: -36, knee: 10, ratio: 6, attack: 0.003, release: 0.2, after: -4, shown: { step: 3, quiet: 12, loud: -12 } },
+    // Beside the steps: only loud bursts go down (talk up to −15 dB untouched), and Medium with
     // clearer voices (voice: less low rumble before the compressor, a lift around 3 kHz after it)
     peaks: { threshold: -16, knee: 6, ratio: 20, attack: 0.002, release: 0.15, after: -8, shown: { loud: -10 } },
-    voice: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, voice: true, shown: { like: '3' } },
+    voice: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, voice: true, shown: { like: 'medium' } },
   }
-  const isStep = (name) => /^\d$/.test(name)
-  // "3 · Medium", or just "4" for a step without a name; "Voice" beside the steps
-  const strengthName = (name) => (!isStep(name) ? labels.strengths[name] : labels.strengths[name] ? `${name} · ${labels.strengths[name]}` : name)
+  const isStep = (name) => COMPRESSOR[name]?.shown.step !== undefined
+  const signed = (dB) => `${dB > 0 ? '+' : dB < 0 ? '−' : ''}${numbers.format(Math.abs(dB))}`
+  // "+2 · Medium", "−1 · Quieter background" ("−1" when short: ⚙️'s row has no room); "Voice" beside the steps
+  const strengthName = (name, short) => {
+    if (!isStep(name)) return labels.strengths[name]
+    const { step } = COMPRESSOR[name].shown
+    if (step < 0) return short ? signed(step) : `${signed(step)} · ${labels.compressorQuieter}`
+    return `${signed(step)} · ${labels.strengths[name]}`
+  }
   // Clearer voices (voice above), and nothing changed otherwise
   const VOICE = { rumble: 100, lift: 2800, liftQ: 1, liftDb: 3 } // Hz, Hz, width, dB
   // Custom: the user's own numbers, custom = { quiet: talk up, loud: parts down (0 to 15 dB each),
@@ -786,9 +795,11 @@ function playerControls(env, media) {
     return { threshold, knee: CUSTOM.knee, ratio, attack: CUSTOM.attack, release: CUSTOM.release, after, voice: custom.voice, talk }
   }
   const settingsOf = (name) => (name === 'custom' ? customSettings() : COMPRESSOR[name])
-  // Where Custom's sliders start: the ticked strength's numbers (Voice: step 3's, clearer voices on)
+  // Where Custom's sliders start: the ticked strength's numbers (Voice: Medium's, clearer voices
+  // on); Light's when off or on a step that doesn't compress (0 and minus)
   function startingCustom() {
-    const from = !compressing ? '1' : strength === 'voice' ? COMPRESSOR.voice.shown.like : strength
+    const ticked = strength === 'voice' ? COMPRESSOR.voice.shown.like : strength
+    const from = compressing && COMPRESSOR[ticked]?.shown.loud !== undefined ? ticked : 'light'
     const { quiet = 0, loud } = COMPRESSOR[from].shown
     return { quiet, loud: -loud, voice: strength === 'voice' && compressing }
   }
@@ -798,9 +809,30 @@ function playerControls(env, media) {
   // { on, strength, custom }, none for a video without a channel (a trailer: off, nothing remembered);
   // while every channel shares one: that one, plus every: true and own: the channel's own choice
   const known = (name) => Object.hasOwn(COMPRESSOR, name) || (name === 'custom' && !!custom)
-  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after }
+  let sound = null // { context, source (once connected), before, rumble, delay, gate, meter, compressor, lift, after }
   let compressing = false
-  let strength = '1' // the last one picked, which A turns back on
+  let strength = 'light' // the last one picked, which A turns back on
+  // The quieter background (gate = { threshold, ratio, range }): the browser has no node for it,
+  // so it's built from plain ones. A level meter (the sound made positive, then smoothed: quick to
+  // rise, slower to fall) drives the gate's volume through a curve: at or above the threshold
+  // nothing changes; under it, every dB lower is turned down (ratio − 1) dB more, at most `range` dB.
+  // The meter reads a steady tone's average, so π/2 turns it back into the tone's level, the one the
+  // numbers use. The sound is held back 15 ms, so a word's start isn't cut while the meter catches up.
+  const GATE_POINTS = 65537 // from −1 to 1: steps of ~−90 dB, fine enough down to −70 dB
+  const gateCurves = new Map()
+  function gateCurve(gate) {
+    const key = gate ? `${gate.threshold} ${gate.ratio} ${gate.range}` : 'none'
+    if (!gateCurves.has(key)) {
+      const curve = new Float32Array(GATE_POINTS)
+      for (let i = 0; i < GATE_POINTS; i++) {
+        const level = 20 * Math.log10((Math.abs((2 * i) / (GATE_POINTS - 1) - 1) * Math.PI) / 2)
+        const down = gate && level < gate.threshold ? Math.min(gate.range, (gate.threshold - level) * (gate.ratio - 1)) : 0
+        curve[i] = Math.pow(10, -down / 20)
+      }
+      gateCurves.set(key, curve)
+    }
+    return gateCurves.get(key)
+  }
   function setSoundLevel() {
     if (!sound) return
     const volume = video.muted ? 0 : video.volume
@@ -812,6 +844,7 @@ function playerControls(env, media) {
     for (const name of ['threshold', 'knee', 'ratio', 'attack', 'release']) sound.compressor[name].value = settings[name]
     sound.rumble.frequency.value = settings.voice ? VOICE.rumble : 10 // 10 Hz: below hearing, so no change
     sound.lift.gain.value = settings.voice ? VOICE.liftDb : 0
+    sound.meter.curve = gateCurve(settings.gate)
     setSoundLevel()
   }
   // The sound is taken only once the browser lets it run (it may wait for a click or key, more so
@@ -842,14 +875,26 @@ function playerControls(env, media) {
         const before = context.createGain()
         const rumble = context.createBiquadFilter()
         rumble.type = 'highpass'
+        const delay = context.createDelay(0.1)
+        delay.delayTime.value = 0.015
+        const gate = context.createGain()
+        gate.gain.value = 0 // all from the meter's curve
+        const positive = context.createWaveShaper()
+        positive.curve = new Float32Array([1, 0, 1])
+        const smooth = context.createBiquadFilter()
+        smooth.type = 'lowpass'
+        smooth.frequency.value = 12
+        smooth.Q.value = -6.02 // in dB here: 0.5, no overshoot, so the level never dips below 0
+        const meter = context.createWaveShaper() // level → the gate's volume
+        rumble.connect(positive).connect(smooth).connect(meter).connect(gate.gain)
         const compressor = context.createDynamicsCompressor()
         const lift = context.createBiquadFilter()
         lift.type = 'peaking'
         lift.frequency.value = VOICE.lift
         lift.Q.value = VOICE.liftQ
         const after = context.createGain()
-        before.connect(rumble).connect(compressor).connect(lift).connect(after).connect(context.destination)
-        sound = { context, source: null, before, rumble, compressor, lift, after }
+        before.connect(rumble).connect(delay).connect(gate).connect(compressor).connect(lift).connect(after).connect(context.destination)
+        sound = { context, source: null, before, rumble, delay, gate, meter, compressor, lift, after }
         context.onstatechange = connectSound
       } catch {
         compressing = false
@@ -881,7 +926,7 @@ function playerControls(env, media) {
       everyChannel = true
       chooseCompressor(compressing && strength)
     } else {
-      setChannelCompressor(own || { on: true, strength: '1' })
+      setChannelCompressor(own || { on: true, strength: 'light' })
       chooseCompressor(compressing && strength)
     }
   }
@@ -896,7 +941,7 @@ function playerControls(env, media) {
     own = choice?.own || null
     custom = choice?.custom ? { ...choice.custom } : null
     if (choice && known(choice.strength)) strength = choice.strength
-    else if (strength === 'custom' && !custom) strength = '1'
+    else if (strength === 'custom' && !custom) strength = 'light'
     setCompressor(choice?.on ? strength : false)
   }
   setChannelCompressor(env.compressor)
@@ -1132,7 +1177,7 @@ function playerControls(env, media) {
       for (const speed of SPEEDS) side.pick(speedName(speed), speed === media.rate(), () => media.setRate(speed))
     }, 'speed')
     if (labels.compressor) {
-      panel('compressor', labels.compressor, compressing ? strengthName(strength) : labels.off, ({ title, row, choices, element }) => { // the menu stays open, to compare them
+      panel('compressor', labels.compressor, compressing ? strengthName(strength, true) : labels.off, ({ title, row, choices, element }) => { // the menu stays open, to compare them
         // A row with what it does on a second line, dim, and when to use it on a third, dimmer
         const detailed = (button, text, advice) => {
           const top = document.createElement('span')
@@ -1172,13 +1217,15 @@ function playerControls(env, media) {
           element.append(line)
         }
         detailed(row(labels.off, !compressing, () => chooseCompressor(false)), labels.compressorAsIs)
-        // Then the 1–7 switch, the names of 1, 3, 6, 7 under it, and two lines saying what the step
-        // under the mouse does and when to use it (the ticked one otherwise). A click doesn't
-        // redraw: the fill slides. Every choice reads the same: numbers, then advice.
-        const signed = (dB) => `${dB > 0 ? '+' : dB < 0 ? '−' : ''}${numbers.format(Math.abs(dB))}`
+        // Then the −3…+3 switch with what each side does above it, the names of 0 and the plus steps
+        // under it, and two lines saying what the step under the mouse does and when to use it
+        // (the ticked one otherwise). A click doesn't redraw: the fill slides. Every choice reads
+        // the same: numbers, then advice.
         const numbersText = (quiet, loud) => labels.compressorDetail.replace('{quiet}', signed(quiet)).replace('{loud}', signed(loud))
         const numbersOf = (name) => {
           const { shown } = COMPRESSOR[name]
+          if (shown.background) return labels.compressorBackground.replace('{background}', signed(shown.background))
+          if (name === 'none') return labels.compressorNone
           const { quiet = 0, loud } = shown.like ? COMPRESSOR[shown.like].shown : shown // Voice: its step's numbers
           return numbersText(quiet, loud)
         }
@@ -1203,7 +1250,15 @@ function playerControls(env, media) {
         }
         let customParts = [] // Custom's sliders and Clearer voices, gone when a step is picked
         title(labels.compressorStrength, labels.compressorScale)
-        choices(steps.map((name) => ({ value: name, text: numbers.format(Number(name)) })), compressing ? strength : null, (name) => {
+        const sides = document.createElement('div')
+        sides.className = 'menu-switch-sides'
+        for (const text of [`◂ ${labels.compressorQuieter}`, `${labels.compressorEvener} ▸`]) {
+          const side = document.createElement('span')
+          side.textContent = text
+          sides.append(side)
+        }
+        element.append(sides)
+        choices(steps.map((name) => ({ value: name, text: signed(COMPRESSOR[name].shown.step) })), compressing ? strength : null, (name) => {
           chooseCompressor(name)
           showDetail(name)
           for (const part of customParts) part.remove()
@@ -1212,8 +1267,9 @@ function playerControls(env, media) {
             ticked.querySelector('svg')?.remove()
           }
           const value = $('menu').querySelector('[data-panel="compressor"] .menu-value span')
-          if (value) value.textContent = strengthName(name)
+          if (value) value.textContent = strengthName(name, true)
         }, showDetail)
+        element.lastElementChild.children[2 + steps.indexOf('none')].classList.add('apart') // after the two fills
         const names = document.createElement('div')
         names.className = 'menu-switch-names'
         names.style.setProperty('--count', steps.length)
@@ -1950,6 +2006,10 @@ const CONTROLS_CSS = `
   .menu-switch button:hover, .menu-switch button.on { color: var(--text, #e4e4e4); }
   .menu-switch i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px - (var(--count) - 1) * 2px) / var(--count)); border-radius: 4px; background: var(--accent, #2d4f7c); transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1); pointer-events: none; } /* like FillSwitch */
   .menu-switch i.ghost { background: color-mix(in srgb, var(--accent, #2d4f7c) 30%, transparent); }
+  .menu-switch button.apart::before, .menu-switch button.apart::after { content: ''; position: absolute; top: 7px; bottom: 7px; width: 1px; background: var(--border, #2a2a2a); } /* 0 set apart: a thin line in the gap on each side */
+  .menu-switch button.apart::before { left: -2px; }
+  .menu-switch button.apart::after { right: -2px; }
+  .menu-switch-sides { display: flex; justify-content: space-between; margin: 0 8px; font-size: 11px; line-height: 15px; color: var(--text-dim, #9a9a9a); } /* above ⚙️ → Compressor's switch: what each side does */
   .menu-switch-names { display: grid; grid-template-columns: repeat(var(--count), 1fr); margin: -2px 6px 2px; font-size: 11px; line-height: 15px; color: var(--text-dim, #9a9a9a); text-align: center; white-space: nowrap; } /* under ⚙️ → Compressor's switch */
   .menu-switch i.ghost.leaving { opacity: 0; transition: opacity 0.15s; } /* the app's FADE_MS */
 

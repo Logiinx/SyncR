@@ -24,6 +24,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** la cloche des pop-ups suit le nom (comptes Gmail, Chaînes suivies)
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** compresseur −1 à −3 : un fond plus discret, les voix intactes
+- **Changé :** compresseur de −3 à +3 ; Léger, Moyen, Fort deviennent +1, +2, +3
 - **Corrigé :** la barre des directs YouTube qui s’arrêtait au bout d’un moment, comme s’ils étaient finis
 
 ## [1.9.0] - 2026-12-01
