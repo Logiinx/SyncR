@@ -10,7 +10,7 @@ import { useLink } from './phoneLink'
 import { appSent, askPhoneApps, savePhoneAppPicks, usePhoneAppPicks, usePhoneNotices, type PhoneAppPicks } from './phoneNotices'
 
 // Settings → Phone → Notifications (PC, once paired; mockup phone-notifications.html 3C): on or
-// off, "Only the apps I pick" / "All except the ones I pick", then the phone's apps with a
+// off, "Only those ticked" / "All but those ticked", then the phone's apps with a
 // checkbox each and a pop-up bell on the ones sent. The list is asked from the phone when this
 // shows (and again when the link comes back); while not connected, only the ticked apps show
 // (remembered with their name and icon).
@@ -105,8 +105,8 @@ export function PhoneAppsSettings() {
       <fieldset className="settings-part" disabled={!picks.on}>
         <SettingRow label={t('Which apps')}>
           <select value={picks.except ? 'except' : 'only'} onChange={(e) => change({ except: e.target.value === 'except' })}>
-            <option value="only">{t('Only the apps I pick')}</option>
-            <option value="except">{t('All except the ones I pick')}</option>
+            <option value="only">{t('Only those ticked')}</option>
+            <option value="except">{t('All but those ticked')}</option>
           </select>
         </SettingRow>
         <div className="phone-apps">

@@ -629,7 +629,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
             onChange={(e) => update({ syncSign: e.target.value as SyncSign })}
           >
             <option value="off">{t('Off')}</option>
-            <option value="sweep">{t('Line under the tabs')}</option>
+            <option value="sweep">{t('Under the tabs')}</option>
             <option value="edge">{t('Glowing edge')}</option>
           </select>
         </span>

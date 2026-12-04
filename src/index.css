@@ -5482,7 +5482,7 @@ button {
   color: var(--text-dim);
 }
 
-/* "Modules" over Games, Mail, Video, Hardware, "Connections" over Phone and Accounts: like a
+/* "Modules" over Games … Spotify, "Connections" over Phone (or PC) and Accounts: like a
    section's small headings */
 .settings-nav-heading {
   margin: 14px 10px 4px;
@@ -5498,7 +5498,8 @@ button {
   margin-top: -2px; /* the list's gap, taken twice around it */
 }
 
-.settings-nav .settings-about {
+/* `.dialog` so it beats `.dialog .settings-about` below */
+.dialog .settings-nav .settings-about {
   margin: 8px 0 0;
 }
 
@@ -6378,8 +6379,8 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* Settings: the quiet "SyncR v… · by Logiinx" line, under the cards of the column that's shortest
-   on the PC (SettingsDialog.tsx). `.dialog` so it beats `.dialog p`'s margin. */
+/* Settings: the quiet "SyncR v… · by Logiinx" line, at the bottom of the sidebar (SettingsDialog.tsx).
+   `.dialog` so it beats `.dialog p`'s margin. */
 .dialog .settings-about {
   margin: 0 0 2px;
   color: var(--text-dim);

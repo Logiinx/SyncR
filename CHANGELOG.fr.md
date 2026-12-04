@@ -17,6 +17,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** ligne Spotify de la barre des tâches facile à viser, même pour les titres courts (PC uniquement)
 - **Changé :** pop-ups placés sur une image de vos écrans, ✉ glissé vers un coin (PC uniquement)
 - **Corrigé :** la cloche Ne pas déranger visible pendant un menu Spotify ou Matériel (PC uniquement)
+- **Petites corrections :** choix coupés dans les Paramètres
 
 **Mail** (PC uniquement)
 - **Amélioré :** un e-mail lu ou supprimé sur le téléphone relié quitte le pop-up aussitôt

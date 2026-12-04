@@ -17,6 +17,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** Spotify’s line in the taskbar easy to hit, even for short song names (PC only)
 - **Changed:** pop-ups placed on a picture of your screens, ✉ dragged to a corner (PC only)
 - **Fixed:** Do Not Disturb’s bell showing while a Spotify or Hardware menu was open (PC only)
+- **Small fixes:** cut-off Settings choices
 
 **Mail** (PC only)
 - **Better:** an email read or deleted on the linked phone leaves the pop-up at once
