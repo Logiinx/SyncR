@@ -80,6 +80,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
   else if (state === 'key-missing') root.render(<StrictMode><KeyMissing /></StrictMode>)
   else if (isPopup) {
     followLanguageChoice()
+    followTabColors() // the ✉ / 📱 icons above the cards
     root.render(<StrictMode>{popupPage === 'phone' ? <PhonePopup /> : <ReminderPopup />}</StrictMode>)
   }
   if (state === 'ready' && !isPopup) showApp()

@@ -8,14 +8,15 @@ All notable changes to SyncR. Newest version first.
 - **New:** pair the PC with the Android app by a 6-digit code (Settings → Phone)
 - **New:** see if the PC and phone are connected, and Ping to try the link
 - **New:** the phone’s notifications in the title bar’s 📱 list; ✕ or a drag clears them on both (PC only)
-- **New:** new phone notifications pop up on the PC, following the phone’s Do Not Disturb (PC only)
+- **New:** phone notifications pop up on the PC in a box of their own, as Do Not Disturb allows (PC only)
 - **New:** phone pop-ups on any screen, at 1 of 8 spots or moved by hand (Settings → Phone) (PC only)
 - **New:** reply to phone messages from the PC, and use their buttons like “Mark as read” (PC only)
-- **New:** a color for the 📱 button: Settings → Look → Icon colors (PC only)
+- **New:** a color for the 📱 button and phone pop-ups: Settings → Look → Icon colors (PC only)
 
 **Mail** (PC only)
 - **Better:** an email read or deleted on the linked phone leaves the pop-up at once
 - **Better:** no second pop-up from the phone’s Gmail for the accounts Mail checks
+- **Better:** a ✉ line above the pop-up’s emails, in the Mail tab’s color, even for one
 - **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)
 
 ## [1.9.0] - 2026-12-01

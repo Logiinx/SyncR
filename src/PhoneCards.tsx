@@ -282,8 +282,9 @@ export function PhoneCards({ notices, apps, fading, onDismiss, onReplying }: {
 // A card's key among the pop-up's fading cards (ReminderPopup.tsx)
 export const phoneFadeKey = (key: string) => `phone:${key}` // i18n-ok
 
-// In the PC pop-up, below the emails (mockup 2.1): "N phone notifications · Dismiss all" above
-// them when there are 2 or more, like the emails' head
+// In the PC pop-up, its own box below SyncR's (mockup popup-shared-look B2), or the phone's own
+// window: a "📱 N phone notifications" line (the phone's color, Settings → Look) above them, its
+// "Dismiss all" from 2, like the emails' head
 export function PhonePopupCards({ notices, apps, fading, onDismiss, onReplying }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
@@ -294,12 +295,13 @@ export function PhonePopupCards({ notices, apps, fading, onDismiss, onReplying }
   if (notices.length === 0) return null
   return (
     <>
-      {notices.length > 1 && (
-        <div className="reminder-alerts-head">
-          <span>{plural(notices.length, '{n} phone notification', '{n} phone notifications')}</span>
-          <button onClick={() => onDismiss(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>
-        </div>
-      )}
+      <div className="reminder-alerts-head">
+        <span className="alerts-head-title">
+          <Smartphone size={13} className="icon-phone" />
+          {plural(notices.length, '{n} phone notification', '{n} phone notifications')}
+        </span>
+        {notices.length > 1 && <button onClick={() => onDismiss(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>}
+      </div>
       <PhoneCards notices={notices} apps={apps} fading={fading} onDismiss={(notice) => onDismiss([notice.key])} onReplying={onReplying} />
     </>
   )

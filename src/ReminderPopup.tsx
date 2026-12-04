@@ -48,7 +48,8 @@ function ReminderPopup() {
   const phone = usePhoneOwnWindow() ? NO_PHONE : popped // in their own window (PhonePopup below)
   useGmailAccounts() // redraws the cards when an account's color changes
   usePopupSounds(due, mails, battery, videos.map(({ alert }) => alert.id))
-  const listRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null) // SyncR's own box (the reader opens in it)
+  const stackRef = useRef<HTMLDivElement>(null) // both boxes: the window's size
 
   // Each new mail's text is downloaded as soon as its card shows (memory only, mailPrefetch.ts)
   useEffect(() => prefetchMails(mails), [mails])
@@ -73,7 +74,7 @@ function ReminderPopup() {
 
   async function read(alert: MailAlert) {
     if (readerSizeRef.current) return
-    const list = listRef.current
+    const list = stackRef.current
     if (isPcApp()) {
       const win = getCurrentWindow()
       cardsSize.current = (await win.innerSize()).toLogical(await win.scaleFactor())
@@ -130,12 +131,13 @@ function ReminderPopup() {
   const refitRef = useRef(() => {})
   useEffect(() => {
     const list = listRef.current
-    if (!list) return
+    const stack = stackRef.current
+    if (!list || !stack) return
     let queue = Promise.resolve()
     const fit = async () => {
       const place = await popupPlacer()
       const reader = readingRef.current ? readerSizeRef.current : null
-      const height = reader?.height ?? Math.min(Math.ceil(list.getBoundingClientRect().height), place(0).maxHeight)
+      const height = reader?.height ?? Math.min(Math.ceil(stack.getBoundingClientRect().height), place(0).maxHeight)
       if (height === 0) return
       await placeWindow({ width: reader?.width ?? POPUP_WIDTH, height }, place)
       // Opening an email: it was drawn cut to the cards' size (below); now that the window is
@@ -155,7 +157,7 @@ function ReminderPopup() {
     }
     refitRef.current = refit
     const observer = new ResizeObserver(refit)
-    observer.observe(list)
+    observer.observe(stack)
     const stop = onBackgroundChange(refit)
     return () => {
       observer.disconnect()
@@ -196,8 +198,11 @@ function ReminderPopup() {
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
+  // Two boxes with a see-through gap (mockup popup-shared-look B): SyncR's own cards, then the
+  // phone's, looking like the phone's own window. An empty box isn't drawn (index.css).
   return (
     <>
+    <div ref={stackRef} className="popup-stack">
     <div
       ref={listRef}
       className={`reminder-popup${reading ? ' reading' : ''}`}
@@ -222,13 +227,6 @@ function ReminderPopup() {
           onRead={read}
         />
       )}
-      {!reading && <PhonePopupCards
-          notices={phone.notices}
-          apps={phone.apps}
-          fading={fading}
-          onDismiss={dismissPhoneNotices}
-          onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
-        />}
       {!reading && <VideoCards shown={videos} fading={fading} onAction={(alert, action) => sendFromPopup({ id: alert.id, action })} />}
       {!reading && queued && (
         <QueuedCard
@@ -254,6 +252,18 @@ function ReminderPopup() {
           />
         </div>
       )}
+    </div>
+    {!reading && (
+      <div className="reminder-popup" role="alert">
+        <PhonePopupCards
+          notices={phone.notices}
+          apps={phone.apps}
+          fading={fading}
+          onDismiss={dismissPhoneNotices}
+          onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
+        />
+      </div>
+    )}
     </div>
     {/* A picture clicked in the email, full size over the whole pop-up (outside its clip) */}
     <ImageViewer />

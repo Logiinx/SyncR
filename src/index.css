@@ -2822,6 +2822,15 @@ button {
 
 /* Small text buttons like the card bar's: dim, lit under the mouse, no pill (user 2026-11-22);
    also the email reader's Show images / Always for … / Show original */
+/* "✉ 2 new emails", "📱 1 phone notification": the kind's icon in its color (Settings → Look).
+   The button's height (padding below), so the line doesn't shrink with 1 card (no button) */
+.alerts-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+
 .reminder-alerts-head button,
 .mail-reader-images button {
   padding: 3px 10px;
@@ -2863,6 +2872,18 @@ button {
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg-overlay);
+}
+
+/* SyncR's box, then the phone's, with the window showing through between them (mockup
+   popup-shared-look B); a box with no cards isn't drawn */
+.popup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reminder-popup:empty {
+  display: none;
 }
 
 /* The phone pop-up while moved by hand (PhoneMoveFrame): a dashed blue frame, dragged anywhere */

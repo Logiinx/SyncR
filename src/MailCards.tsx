@@ -8,6 +8,7 @@ import { clockTime, dayTime } from './dates'
 import { formatDue } from './reminders'
 import Spinner from './Spinner'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
+import { SpecialIcon } from './tabIcons'
 
 // New emails in the desktop pop-up, below the reminders (mockup H, mail-popup-cards.html): a
 // strip in the account's color, the sender's first letter in a circle of that color, sender +
@@ -149,7 +150,8 @@ export function accountColor(email: string) {
 }
 
 // The newest email's card, the older ones as rows below it (when the card goes, the next one
-// becomes the card), with "N new emails · Mark all read" above them when there are 2 or more
+// becomes the card), under a "✉ N new emails" line (the Mail tab's icon and color, so it isn't
+// taken for the phone's block below), its "Mark all read" from 2 emails (mockup popup-shared-look B2)
 export function MailCards({ alerts, fading, loadingKey = null, onAction, onRead }: {
   alerts: MailAlert[]
   fading: Set<string> // keys of cards fading out by themselves
@@ -161,12 +163,13 @@ export function MailCards({ alerts, fading, loadingKey = null, onAction, onRead 
   const all = (action: MailAction) => alerts.forEach((alert) => onAction(alert, action))
   return (
     <>
-      {alerts.length > 1 && (
-        <div className="reminder-alerts-head">
-          <span>{plural(alerts.length, '{n} new email', '{n} new emails')}</span>
-          <button onClick={() => all('mail-read')}>{t('Mark all read')}</button>
-        </div>
-      )}
+      <div className="reminder-alerts-head">
+        <span className="alerts-head-title">
+          <SpecialIcon kind="mail" size={13} />
+          {plural(alerts.length, '{n} new email', '{n} new emails')}
+        </span>
+        {alerts.length > 1 && <button onClick={() => all('mail-read')}>{t('Mark all read')}</button>}
+      </div>
       {alerts.map((alert, i) => {
         const props = {
           alert,

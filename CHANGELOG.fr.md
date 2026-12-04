@@ -8,14 +8,15 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** associez le PC à l’application Android par un code à 6 chiffres (Paramètres → Téléphone)
 - **Nouveau :** voyez si le PC et le téléphone sont connectés, et testez le lien avec Ping
 - **Nouveau :** les notifications du téléphone dans la liste 📱 de la barre de titre ; ✕ ou un glissé les efface des deux côtés (PC uniquement)
-- **Nouveau :** les nouvelles notifications du téléphone dans le pop-up du PC, selon son mode Ne pas déranger (PC uniquement)
+- **Nouveau :** les nouvelles notifications du téléphone dans le pop-up du PC, dans un cadre à part, selon son mode Ne pas déranger (PC uniquement)
 - **Nouveau :** les pop-ups du téléphone sur l’écran et à l’endroit voulus, parmi 8 ou à la main (Paramètres → Téléphone) (PC uniquement)
 - **Nouveau :** répondez aux messages du téléphone depuis le PC, et utilisez leurs boutons comme « Marquer comme lu » (PC uniquement)
-- **Nouveau :** une couleur pour le bouton 📱 : Paramètres → Apparence → Couleurs des icônes (PC uniquement)
+- **Nouveau :** une couleur pour le bouton 📱 et les pop-ups du téléphone : Paramètres → Apparence → Couleurs des icônes (PC uniquement)
 
 **Mail** (PC uniquement)
 - **Amélioré :** un e-mail lu ou supprimé sur le téléphone relié quitte le pop-up aussitôt
 - **Amélioré :** plus de second pop-up venant du Gmail du téléphone pour les comptes de Mail
+- **Amélioré :** une ligne ✉ au-dessus des e-mails du pop-up, dans la couleur de l’onglet Mail, même pour un seul
 - **Changé :** la cloche des pop-ups suit le nom (comptes Gmail, Chaînes suivies)
 
 ## [1.9.0] - 2026-12-01
