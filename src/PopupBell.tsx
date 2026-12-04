@@ -1,8 +1,9 @@
 import { Bell } from 'lucide-react'
 
 // The bell that turns something's pop-up cards on or off, one click: a Video follow's new videos
-// (Follows window), a Gmail account's new emails (Settings → Mail). Dim and empty when off,
-// filled yellow when on. title says what it does and whether it's on.
+// (Follows window), a Gmail account's new emails (Settings → Mail), a phone app's notifications
+// (Settings → Phone). Dim and empty when off, filled yellow when on. title says what it does and
+// whether it's on.
 export default function PopupBell({ on, title, onChange, disabled }: {
   on: boolean
   title: string

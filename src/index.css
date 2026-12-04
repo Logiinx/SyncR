@@ -10213,7 +10213,8 @@ button.history-row.selected {
   color: var(--text);
 }
 
-/* PopupBell.tsx: a pop-up on or off (Follows window rows, Gmail accounts in Settings), always
+/* PopupBell.tsx: a pop-up on or off (Follows window rows, Gmail accounts and phone apps in
+   Settings), always
    right after the row's name: pulled in to sit close to it, without making the line taller */
 .popup-bell {
   display: flex;
