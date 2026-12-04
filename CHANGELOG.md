@@ -24,7 +24,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)
 
 **Video** (PC only)
-- **New:** compressor −1 to −3: a quieter background, talk left as it is
+- **New:** compressor −1 to −3: less wind, engine and hum rumble, talk kept
 - **Changed:** compressor goes −3 to +3; Light, Medium, Strong are now +1, +2, +3
 - **Fixed:** YouTube lives stopping their time bar after a while, as if over
 

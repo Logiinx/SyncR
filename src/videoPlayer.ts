@@ -249,16 +249,16 @@ function controlsData() {
       // Under the switch while no step is ticked or hovered
       compressorUntouched: t('Original, untouched sound'),
       compressorStrength: t('Strength|compressor'),
-      // The minus steps ({background}: "−6"), and 0
-      compressorBackground: t('Background {background} dB · talk and loud parts untouched'),
+      // The minus steps ({hz}: "250"), and 0
+      compressorRumble: t('Deep rumble cut below {hz} Hz · talk untouched'),
       compressorNone: t('No compressor'),
       // Above the switch (each side), and after a minus step's number ("−1 · Quieter background")
       compressorQuieter: t('Quieter background'),
       compressorEvener: t('Evener sound'),
       compressorAdvice: {
-        bg3: t('Noisy streams · may soften whispers too'),
-        bg2: t('Clear hum, crowd or music under the talk'),
-        bg1: t('Faint fan or hum'),
+        bg3: t('Wind or a moving vehicle · voices a bit thinner'),
+        bg2: t('Engine, traffic or fan rumble'),
+        bg1: t('Low hum or rumble'),
         none: t('Clearer voices and less noise still apply'),
         light: t('Barely noticeable: fine for any video'),
         medium: t('Most streams: talk with some shouting'),

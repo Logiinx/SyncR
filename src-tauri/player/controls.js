@@ -720,13 +720,15 @@ function playerControls(env, media) {
   // −45 dB, loud parts one at −3 dB, normal talk at −20 dB stays about as loud (`after`, in dB,
   // undoes the browser's own gain). shown: the numbers ⚙️ → Compressor shows (when to use each:
   // the app's labels). Plus = the compressor (Light, Medium, Strong: the 1, 3, 6 of the old 1–7
-  // switch, same sound). Minus = no compressor, a quieter background instead (gate below).
+  // switch, same sound). Minus = no compressor, the deep rumble cut instead (cut: below that many
+  // Hz; wind, engines, hum), which also works under the talk. A loudness-only gate was tried first:
+  // on real streams the noise is nearly as loud as the talk, so it never acted.
   // 0 = neither (threshold 0 dB, ratio 1: the compressor changes nothing).
   const PLAIN = { threshold: 0, knee: 0, ratio: 1, attack: 0.003, release: 0.25, after: 0 }
   const COMPRESSOR = {
-    bg3: { ...PLAIN, gate: { threshold: -48, ratio: 4, range: 20 }, shown: { step: -3, background: -20 } },
-    bg2: { ...PLAIN, gate: { threshold: -50, ratio: 3, range: 12 }, shown: { step: -2, background: -12 } },
-    bg1: { ...PLAIN, gate: { threshold: -50, ratio: 2, range: 6 }, shown: { step: -1, background: -6 } },
+    bg3: { ...PLAIN, cut: 250, shown: { step: -3 } },
+    bg2: { ...PLAIN, cut: 180, shown: { step: -2 } },
+    bg1: { ...PLAIN, cut: 120, shown: { step: -1 } },
     none: { ...PLAIN, shown: { step: 0 } },
     light: { threshold: -26, knee: 12, ratio: 1.8, attack: 0.005, release: 0.25, after: -4, shown: { step: 1, quiet: 1, loud: -6 } },
     medium: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, shown: { step: 2, quiet: 4, loud: -10 } },
@@ -809,30 +811,9 @@ function playerControls(env, media) {
   // { on, strength, custom }, none for a video without a channel (a trailer: off, nothing remembered);
   // while every channel shares one: that one, plus every: true and own: the channel's own choice
   const known = (name) => Object.hasOwn(COMPRESSOR, name) || (name === 'custom' && !!custom)
-  let sound = null // { context, source (once connected), before, rumble, delay, gate, meter, compressor, lift, after }
+  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after }
   let compressing = false
   let strength = 'light' // the last one picked, which A turns back on
-  // The quieter background (gate = { threshold, ratio, range }): the browser has no node for it,
-  // so it's built from plain ones. A level meter (the sound made positive, then smoothed: quick to
-  // rise, slower to fall) drives the gate's volume through a curve: at or above the threshold
-  // nothing changes; under it, every dB lower is turned down (ratio − 1) dB more, at most `range` dB.
-  // The meter reads a steady tone's average, so π/2 turns it back into the tone's level, the one the
-  // numbers use. The sound is held back 15 ms, so a word's start isn't cut while the meter catches up.
-  const GATE_POINTS = 65537 // from −1 to 1: steps of ~−90 dB, fine enough down to −70 dB
-  const gateCurves = new Map()
-  function gateCurve(gate) {
-    const key = gate ? `${gate.threshold} ${gate.ratio} ${gate.range}` : 'none'
-    if (!gateCurves.has(key)) {
-      const curve = new Float32Array(GATE_POINTS)
-      for (let i = 0; i < GATE_POINTS; i++) {
-        const level = 20 * Math.log10((Math.abs((2 * i) / (GATE_POINTS - 1) - 1) * Math.PI) / 2)
-        const down = gate && level < gate.threshold ? Math.min(gate.range, (gate.threshold - level) * (gate.ratio - 1)) : 0
-        curve[i] = Math.pow(10, -down / 20)
-      }
-      gateCurves.set(key, curve)
-    }
-    return gateCurves.get(key)
-  }
   function setSoundLevel() {
     if (!sound) return
     const volume = video.muted ? 0 : video.volume
@@ -842,9 +823,8 @@ function playerControls(env, media) {
   function setStrength() {
     const settings = settingsOf(strength)
     for (const name of ['threshold', 'knee', 'ratio', 'attack', 'release']) sound.compressor[name].value = settings[name]
-    sound.rumble.frequency.value = settings.voice ? VOICE.rumble : 10 // 10 Hz: below hearing, so no change
+    sound.rumble.frequency.value = settings.cut || (settings.voice ? VOICE.rumble : 10) // 10 Hz: below hearing, so no change
     sound.lift.gain.value = settings.voice ? VOICE.liftDb : 0
-    sound.meter.curve = gateCurve(settings.gate)
     setSoundLevel()
   }
   // The sound is taken only once the browser lets it run (it may wait for a click or key, more so
@@ -875,26 +855,14 @@ function playerControls(env, media) {
         const before = context.createGain()
         const rumble = context.createBiquadFilter()
         rumble.type = 'highpass'
-        const delay = context.createDelay(0.1)
-        delay.delayTime.value = 0.015
-        const gate = context.createGain()
-        gate.gain.value = 0 // all from the meter's curve
-        const positive = context.createWaveShaper()
-        positive.curve = new Float32Array([1, 0, 1])
-        const smooth = context.createBiquadFilter()
-        smooth.type = 'lowpass'
-        smooth.frequency.value = 12
-        smooth.Q.value = -6.02 // in dB here: 0.5, no overshoot, so the level never dips below 0
-        const meter = context.createWaveShaper() // level → the gate's volume
-        rumble.connect(positive).connect(smooth).connect(meter).connect(gate.gain)
         const compressor = context.createDynamicsCompressor()
         const lift = context.createBiquadFilter()
         lift.type = 'peaking'
         lift.frequency.value = VOICE.lift
         lift.Q.value = VOICE.liftQ
         const after = context.createGain()
-        before.connect(rumble).connect(delay).connect(gate).connect(compressor).connect(lift).connect(after).connect(context.destination)
-        sound = { context, source: null, before, rumble, delay, gate, meter, compressor, lift, after }
+        before.connect(rumble).connect(compressor).connect(lift).connect(after).connect(context.destination)
+        sound = { context, source: null, before, rumble, compressor, lift, after }
         context.onstatechange = connectSound
       } catch {
         compressing = false
@@ -1224,7 +1192,7 @@ function playerControls(env, media) {
         const numbersText = (quiet, loud) => labels.compressorDetail.replace('{quiet}', signed(quiet)).replace('{loud}', signed(loud))
         const numbersOf = (name) => {
           const { shown } = COMPRESSOR[name]
-          if (shown.background) return labels.compressorBackground.replace('{background}', signed(shown.background))
+          if (COMPRESSOR[name].cut) return labels.compressorRumble.replace('{hz}', numbers.format(COMPRESSOR[name].cut))
           if (name === 'none') return labels.compressorNone
           const { quiet = 0, loud } = shown.like ? COMPRESSOR[shown.like].shown : shown // Voice: its step's numbers
           return numbersText(quiet, loud)
