@@ -163,7 +163,7 @@ export async function startPhoneLink() {
   await listen('link-forgotten', () => void forgottenThere())
   void invoke<boolean>('link_connected').then((connected) => connected && setConnected(true))
   if (isPcApp()) {
-    void startPhoneNotices()
+    await startPhoneNotices() // the apps it may send, before the link starts
     void listen<{ key: string; name: string }>('phone-paired', ({ payload }) => void savePairing({ key: payload.key, name: payload.name }))
     // The phone connected from a new address: kept, so the PC can knock there after a restart
     await listen<string>('phone-address', ({ payload }) => {

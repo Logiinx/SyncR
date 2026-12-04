@@ -10,6 +10,7 @@ import { decimal, plural, t } from './i18n'
 import { clockTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
 import { PhonePopupPlace } from './PopupPlaceSettings'
+import { PhoneAppsSettings } from './PhoneAppsSettings'
 import type { Background } from './desktop'
 
 // Settings → Phone (PC) and Settings → PC (phone): pair the two apps with a 6-digit code, or
@@ -29,7 +30,7 @@ const minutes = (ms: number) => {
 
 // The PC: Pair… shows a code (the port opens) until the phone pairs, the code runs out, Cancel or
 // Settings closes. 3 wrong tries: a new code; 3 codes used up: pairing stops. Once paired: where
-// the phone's pop-up shows (PopupPlaceSettings.tsx).
+// the phone's notifications (PhoneAppsSettings.tsx) and where its pop-up shows (PopupPlaceSettings.tsx).
 export function PhoneSection({ background, onBackground }: {
   background: Background
   onBackground: (change: Partial<Background>) => void
@@ -124,6 +125,9 @@ export function PhoneSection({ background, onBackground }: {
         <>
           <h4 className="settings-card-sub">{t('Pop-up')}</h4>
           <PhonePopupPlace background={background} onChange={onBackground} />
+          {/* Last: the app list can be long */}
+          <h4 className="settings-card-sub">{t('Notifications')}</h4>
+          <PhoneAppsSettings />
         </>
       )}
     </>

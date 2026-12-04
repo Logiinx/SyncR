@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { isPcApp } from './platform'
+import { getSecret, PHONE_APPS_SECRET, setSecret } from './secrets'
 
 // The phone's notifications on the PC (phase 3), the page's side: the list lives in Rust
 // (phone_notifications.rs, memory only, empty while the link is down), which says when it
@@ -23,12 +24,15 @@ export type PhoneNotice = {
 export type NoticeButton = { index: number; title: string; reply: boolean }
 
 export type PhoneApp = { app: string; name: string; icon: string | null } // icon: base64 PNG
-export type PhoneAppRow = { app: string; name: string; last: number | null } // last: ms ago
+// last: ms ago (its last notification since the phone's reader started), icon: base64 PNG
+export type PhoneAppRow = { app: string; name: string; last: number | null; icon?: string | null }
+// access: SyncR has notification access on the phone
+export type PhoneAppList = { access: boolean; apps: PhoneAppRow[] }
 
 export type PhoneNotices = {
   notices: PhoneNotice[] // newest first
   apps: Record<string, PhoneApp>
-  appList: PhoneAppRow[] | null // the phone's apps, once asked
+  appList: PhoneAppList | null // the phone's apps, once asked
 }
 
 const listeners = new Set<() => void>()
@@ -103,6 +107,58 @@ export const pressPhoneButton = (key: string, index: number, text?: string) =>
 // Asks the phone for its app list (arrives in `appList`); false if not connected
 export const askPhoneApps = () => invoke<boolean>('phone_apps').catch(() => false)
 
+// Which apps are sent (Settings → Phone, step 6; mockup phone-notifications.html 3C): `on` off =
+// none; else only the picked apps, or all except them (`except`). Bells: the sent apps in `quiet`
+// only go in the 📱 list, never pop up. The picked apps' names and icons are kept so they show
+// while the phone isn't connected. Kept on the PC with the sign-ins (behind the PIN lock), never
+// synced, kept after Forget (user, 2026-12-04).
+export type PhoneAppPicks = {
+  on: boolean
+  except: boolean
+  picked: Record<string, { name: string; icon: string | null }>
+  quiet: string[]
+}
+
+const NO_PICKS: PhoneAppPicks = { on: true, except: false, picked: {}, quiet: [] }
+
+function readPicks(): PhoneAppPicks {
+  try {
+    const stored = getSecret(PHONE_APPS_SECRET)
+    return stored ? { ...NO_PICKS, ...(JSON.parse(stored) as Partial<PhoneAppPicks>) } : NO_PICKS
+  } catch {
+    return NO_PICKS
+  }
+}
+
+let picks: PhoneAppPicks | null = null // read once unlocked (the secret is behind the PIN)
+const pickListeners = new Set<() => void>()
+
+export function usePhoneAppPicks() {
+  return useSyncExternalStore(
+    (listener) => {
+      pickListeners.add(listener)
+      return () => pickListeners.delete(listener)
+    },
+    () => (picks ??= readPicks()),
+  )
+}
+
+// Saves the picks and tells Rust (the phone gets the new filter at once if connected)
+export function savePhoneAppPicks(next: PhoneAppPicks) {
+  picks = next
+  void setSecret(PHONE_APPS_SECRET, JSON.stringify(next))
+  for (const listener of pickListeners) listener()
+  void sendPicks(next)
+}
+
+// Is this app sent to the PC with these picks
+export const appSent = (picks: PhoneAppPicks, app: string) => picks.on && (app in picks.picked) !== picks.except
+
+function sendPicks(picks: PhoneAppPicks) {
+  const filter = picks.on ? { except: picks.except, apps: Object.keys(picks.picked) } : { except: false, apps: [] }
+  return invoke('phone_notice_apps', { filter, quiet: picks.quiet }).catch((error) => console.error('Phone apps not set', error))
+}
+
 // Gmail on the phone (user, 2026-12-04): its notifications for the addresses Mail checks stay in
 // the 📱 list but never pop up (the mail's own card does), and one appearing or going (read or
 // deleted on the phone) makes Mail check at once, then again after a few seconds (the Gmail app
@@ -130,9 +186,12 @@ export function watchPhoneMail(emails: () => string[], check: () => void) {
   }
 }
 
-// At start, on the PC (phoneLink.ts)
+// At start, on the PC, before the link starts (phoneLink.ts): the picks go to Rust first, so the
+// phone gets them at the first connection
 export async function startPhoneNotices() {
+  picks = readPicks()
+  await sendPicks(picks)
   await listen('phone-notices', () => void refresh())
-  await listen<PhoneAppRow[]>('phone-apps', ({ payload }) => set({ appList: payload }))
+  await listen<PhoneAppList>('phone-apps', ({ payload }) => set({ appList: payload }))
   await refresh()
 }

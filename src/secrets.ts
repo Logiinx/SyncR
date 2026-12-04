@@ -22,9 +22,10 @@ export const GMAIL_SECRET = 'syncr.gmail'
 export const SYNC_KEY_SECRET = 'syncr.sync-key'
 export const LOCAL_KEY_SECRET = 'syncr.local-key' // apps only: the key of the sealed local database (localDb.ts)
 export const PHONE_LINK_SECRET = 'syncr.phone-link' // PC only: the pairing with the phone (phoneLink.ts; the phone's is kept by Android)
-const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET, PHONE_LINK_SECRET]
+export const PHONE_APPS_SECRET = 'syncr.phone-apps' // PC only: which phone apps are sent (phoneNotices.ts), kept after Forget
+const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET, PHONE_LINK_SECRET, PHONE_APPS_SECRET]
 
-const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, PHONE_LINK_SECRET]
+const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, PHONE_LINK_SECRET, PHONE_APPS_SECRET]
 
 const MARK = 'dpapi:' // a stored value = MARK + base64 of the encrypted bytes
 const PIN_MARK = 'pin:' // inside: PIN_MARK + base64 of sealBytes() (sealing.ts)

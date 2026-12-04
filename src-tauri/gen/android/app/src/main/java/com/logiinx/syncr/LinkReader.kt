@@ -20,6 +20,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Base64
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -93,8 +94,11 @@ class LinkReader : NotificationListenerService() {
       }
     }
 
+    // The app list's icons, drawn once per process (by package)
+    private val listIcons = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     // Called by Rust: the phone's apps that have a launcher icon (SyncR excepted), by name, as
-    // JSON [[package, name], …]
+    // JSON [{app, name, icon}, …] (icon: base64 PNG or null)
     @JvmStatic
     fun apps(context: Context): String {
       val manager = context.packageManager
@@ -106,9 +110,20 @@ class LinkReader : NotificationListenerService() {
         if (app != context.packageName) names[app] = info.loadLabel(manager).toString()
       }
       val list = JSONArray()
-      names.entries.sortedBy { it.value.lowercase() }.forEach { list.put(JSONArray().put(it.key).put(it.value)) }
+      for ((app, name) in names.entries.sortedBy { it.value.lowercase() }) {
+        val icon = listIcons[app] ?: try {
+          png(manager.getApplicationIcon(app))?.also { listIcons[app] = it }
+        } catch (error: Exception) { null }
+        list.put(JSONObject().put("app", app).put("name", name).put("icon", icon ?: JSONObject.NULL))
+      }
       return list.toString()
     }
+
+    // Called by Rust: SyncR has notification access (Android's "Notification read, reply &
+    // control" switch)
+    @JvmStatic
+    fun access(context: Context): Boolean =
+      NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
     // A picture as a small square PNG (base64), cropped to fill it
     private fun png(drawable: Drawable?): String? {

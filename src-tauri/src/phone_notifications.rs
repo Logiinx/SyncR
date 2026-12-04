@@ -7,7 +7,8 @@
 // Messages (first byte, then JSON or text), next to the link's own (link_session.rs: A a P p F,
 // never reuse those: the link would take them as its own):
 // PC → phone: FILTER, DISMISS, APPS, ACT · phone → PC: START, POSTED…, DONE (a full list), POSTED,
-// REMOVED, APP (an app's name and icon, before its first notification), APP_LIST, ACTED.
+// REMOVED, APP (an app's name and icon, before its first notification or the app list), APP_LIST,
+// ACTED.
 
 use crate::link_session::{Links, Listener};
 use serde::{Deserialize, Serialize};
@@ -26,7 +27,7 @@ const POSTED: u8 = b'n'; // JSON Notice: new or updated
 const DONE: u8 = b'D'; // the full list ended
 const REMOVED: u8 = b'x'; // the key, as text
 const APP: u8 = b'i'; // JSON App
-const APP_LIST: u8 = b'l'; // JSON [AppRow]
+const APP_LIST: u8 = b'l'; // JSON AppList (the icons came before, as APP)
 const ACT: u8 = b'B'; // JSON Act: press one of a notification's buttons (Reply: with the text)
 const ACTED: u8 = b'b'; // JSON Acted: pressed or not
 
@@ -133,13 +134,23 @@ pub struct App {
 }
 
 /// A row of the phone's app list (for the PC's Settings): `last` = ms since its last
-/// notification seen by the reader (since the phone started it)
+/// notification seen by the reader (since the phone started it). The icon is added by the PC
+/// (it came as APP: one message can't hold them all).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct AppRow {
   pub app: String,
   pub name: String,
   #[serde(default)]
   pub last: Option<u64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub icon: Option<String>,
+}
+
+/// The phone's app list, and whether SyncR has notification access there (none = nothing read)
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct AppList {
+  pub access: bool,
+  pub apps: Vec<AppRow>,
 }
 
 fn message(kind: u8, json: &impl Serialize) -> Vec<u8> {
@@ -190,8 +201,10 @@ pub struct Posted {
 pub trait Android: Send + Sync {
   /// Removes these notifications from the phone (dismissed on the PC)
   fn dismiss(&self, keys: &[String]);
-  /// The phone's apps that have a launcher icon: (package, name)
-  fn apps(&self) -> Vec<(String, String)>;
+  /// The phone's apps that have a launcher icon, with their icons, by name
+  fn apps(&self) -> Vec<App>;
+  /// SyncR has notification access (its reader may run)
+  fn access(&self) -> bool;
   /// Presses the button at `index` of this notification (Reply: with `text`); false if it's gone
   /// or refused
   fn act(&self, key: &str, index: u32, text: Option<&str>) -> bool;
@@ -298,18 +311,23 @@ impl PhoneSide {
     self.links.send(&[DONE]);
   }
 
+  // The app list: each icon the PC doesn't have yet first (one message each), then the rows
   fn app_list(&self) {
     let found = self.android.apps();
-    let state = self.state.lock().unwrap();
+    let access = self.android.access();
+    let mut state = self.state.lock().unwrap();
     let now = now_ms();
-    let rows: Vec<AppRow> = found
-      .into_iter()
-      .map(|(app, name)| {
-        let last = state.last.get(&app).map(|time| (now - time).max(0) as u64);
-        AppRow { app, name, last }
-      })
-      .collect();
-    self.links.send(&message(APP_LIST, &rows));
+    let mut rows = vec![];
+    for app in found {
+      let app = App { name: cut(&app.name, MAX_TITLE), icon: small(app.icon), ..app };
+      let app = state.apps.entry(app.app.clone()).or_insert(app).clone();
+      if !state.sent_apps.contains(&app.app) && self.links.send(&message(APP, &app)) {
+        state.sent_apps.insert(app.app.clone());
+      }
+      let last = state.last.get(&app.app).map(|time| (now - time).max(0) as u64);
+      rows.push(AppRow { app: app.app, name: app.name, last, icon: None });
+    }
+    self.links.send(&message(APP_LIST, &AppList { access, apps: rows }));
   }
 
   // The PC pressed a button: only one the PC was sent, still the same (checked against the copy
@@ -379,7 +397,7 @@ pub enum Told {
   /// The pop-up's cards changed otherwise (one closed, updated or gone from the phone)
   Popped,
   /// The phone's app list arrived
-  Apps(Vec<AppRow>),
+  Apps(AppList),
   /// A Gmail notification for an address Mail checks appeared or went: check the mail now
   Mail,
 }
@@ -396,7 +414,8 @@ struct OnPc {
   // there or, once linked again, gone from the phone
   popped: BTreeMap<String, Notice>,
   filter: Filter,
-  mail: HashSet<String>, // the addresses SyncR's Mail checks (lower case), from the page
+  quiet_apps: HashSet<String>, // apps whose bell is off in Settings: the 📱 list only
+  mail: HashSet<String>,       // the addresses SyncR's Mail checks (lower case), from the page
 }
 
 impl OnPc {
@@ -430,14 +449,11 @@ pub struct PcSide {
 
 #[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
 impl PcSide {
-  /// Made once, listening on the link. Until step 6's Settings, the release app lets no app
-  /// through ("only the apps I pick", none picked yet), a dev build and the test app all (the
-  /// test app at start, `pc::tell_page`).
+  /// Made once, listening on the link. No app is let through until the page sets the filter
+  /// (Settings → Phone's picks, at start before the link).
   pub fn start(links: Links) -> Arc<PcSide> {
-    let filter = Filter { except: cfg!(debug_assertions), apps: vec![] };
-    let state = OnPc { filter, ..OnPc::default() };
     let side = Arc::new(PcSide {
-      state: Mutex::new(state),
+      state: Mutex::default(),
       links: links.clone(),
       tell: Mutex::default(),
       acting: Mutex::default(),
@@ -550,10 +566,19 @@ impl PcSide {
     self.state.lock().unwrap().mail = emails.iter().map(|email| email.trim().to_lowercase()).collect();
   }
 
-  /// A new filter (step 6's Settings): sent to the phone, which answers with its full list
-  pub fn set_filter(&self, filter: Filter) {
-    self.state.lock().unwrap().filter = filter.clone();
-    self.links.send(&message(FILTER, &filter));
+  /// Settings → Phone's apps: the filter (sent to the phone if it changed, which answers with its
+  /// full list) and the apps that never pop up (bell off)
+  pub fn set_apps(&self, filter: Filter, quiet: Vec<String>) {
+    let changed = {
+      let mut state = self.state.lock().unwrap();
+      state.quiet_apps = quiet.into_iter().collect();
+      let changed = state.filter != filter;
+      state.filter = filter.clone();
+      changed
+    };
+    if changed {
+      self.links.send(&message(FILTER, &filter));
+    }
   }
 
   // One notification arrived. True if it should pop up: not silent or held by Do Not Disturb,
@@ -563,7 +588,7 @@ impl PcSide {
   // already there is updated.
   fn arrived(state: &mut OnPc, notice: Notice) -> bool {
     let before = state.seen.insert(notice.key.clone(), notice.posted);
-    let quiet = notice.silent || notice.held || state.is_mail(&notice);
+    let quiet = notice.silent || notice.held || state.quiet_apps.contains(&notice.app) || state.is_mail(&notice);
     let new = !quiet && before != Some(notice.posted) && notice.age < FRESH_MS;
     if new || state.popped.contains_key(&notice.key) {
       state.popped.insert(notice.key.clone(), notice.clone());
@@ -648,8 +673,11 @@ impl Listener for PcSide {
           vec![]
         }
         APP_LIST => {
-          let Some(rows) = read::<Vec<AppRow>>(rest) else { return };
-          vec![Told::Apps(rows)]
+          let Some(mut list) = read::<AppList>(rest) else { return };
+          for row in &mut list.apps {
+            row.icon = state.apps.get(&row.app).and_then(|app| app.icon.clone());
+          }
+          vec![Told::Apps(list)]
         }
         ACTED => {
           let Some(acted) = read::<Acted>(rest) else { return };
@@ -690,17 +718,12 @@ pub mod pc {
   /// changed: ask phone_notices), "phone-popped" (the pop-up's cards changed, to every window:
   /// ask phone_popped), "phone-apps" (the phone's app list), "phone-mail" (check the mail now)
   pub fn tell_page(app: &AppHandle) {
-    // TEMPORARY until step 6's Settings: the test app ("SyncR Test", a release build) lets
-    // every app through, like a dev build
-    if app.config().identifier.ends_with(".test") {
-      app.state::<Arc<PcSide>>().set_filter(Filter { except: true, apps: vec![] });
-    }
     let page = app.clone();
     app.state::<Arc<PcSide>>().tell_to(Arc::new(move |told| {
       let _ = match told {
         Told::Changed => page.emit_to("main", "phone-notices", ()),
         Told::New(_) | Told::Popped => page.emit("phone-popped", ()),
-        Told::Apps(rows) => page.emit_to("main", "phone-apps", rows),
+        Told::Apps(list) => page.emit_to("main", "phone-apps", list),
         Told::Mail => page.emit_to("main", "phone-mail", ()),
       };
     }));
@@ -749,6 +772,12 @@ pub mod pc {
   pub fn phone_apps(side: State<'_, Arc<PcSide>>) -> bool {
     side.ask_apps()
   }
+
+  /// Settings → Phone: which apps are sent (`filter`) and which never pop up (`quiet`, bell off)
+  #[tauri::command]
+  pub fn phone_notice_apps(side: State<'_, Arc<PcSide>>, filter: Filter, quiet: Vec<String>) {
+    side.set_apps(filter, quiet);
+  }
 }
 
 #[cfg(test)]
@@ -769,8 +798,12 @@ mod tests {
     fn dismiss(&self, keys: &[String]) {
       self.dismissed.lock().unwrap().extend(keys.iter().cloned());
     }
-    fn apps(&self) -> Vec<(String, String)> {
-      vec![("chat.app".into(), "Chat".into()), ("bank.app".into(), "Bank".into())]
+    fn apps(&self) -> Vec<App> {
+      let app = |app: &str, name: &str| App { app: app.into(), name: name.into(), icon: Some(format!("{name}-icon")) };
+      vec![app("bank.app", "Bank"), app("chat.app", "Chat")]
+    }
+    fn access(&self) -> bool {
+      true
     }
     fn act(&self, key: &str, index: u32, text: Option<&str>) -> bool {
       self.pressed.lock().unwrap().push((key.into(), index, text.map(String::from)));
@@ -876,14 +909,14 @@ mod tests {
     });
     assert_eq!(changed(&pair).len(), 2);
     // Only Chat: the bank's never leaves the phone
-    pair.pc.set_filter(Filter { except: false, apps: vec!["chat.app".into()] });
+    pair.pc.set_apps(Filter { except: false, apps: vec!["chat.app".into()] }, vec![]);
     assert_eq!(changed(&pair), vec!["a"]);
     pair.phone.posted(&posted("c", "bank.app", "Bank", 0, false));
     pair.phone.removed("b");
     assert!(quiet(&pair).is_empty());
     assert!(!pair.phone.state.lock().unwrap().sent.contains("c"));
     // All except Chat
-    pair.pc.set_filter(Filter { except: true, apps: vec!["chat.app".into()] });
+    pair.pc.set_apps(Filter { except: true, apps: vec!["chat.app".into()] }, vec![]);
     assert_eq!(changed(&pair), vec!["c"]);
   }
 
@@ -893,7 +926,7 @@ mod tests {
     assert!(!filter.lets("chat.app"));
     assert!(Filter { except: true, apps: vec![] }.lets("chat.app"));
     let pc = PcSide::start(Links::default());
-    assert_eq!(pc.state.lock().unwrap().filter.except, cfg!(debug_assertions));
+    assert_eq!(pc.state.lock().unwrap().filter, Filter::default());
   }
 
   #[test]
@@ -1058,10 +1091,32 @@ mod tests {
   fn the_app_list() {
     let pair = pair(|phone| phone.posted(&posted("a", "chat.app", "Léa", 5000, false)));
     assert!(pair.pc.ask_apps());
-    let rows = wait(&pair, |told| if let Told::Apps(rows) = told { Some(rows) } else { None });
+    let list = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
+    assert!(list.access);
+    let rows = list.apps;
     assert_eq!(rows.len(), 2);
-    assert!(rows[0].last.is_some_and(|last| (5000..60_000).contains(&last)));
-    assert_eq!(rows[1].last, None);
+    assert_eq!(rows[0].last, None);
+    assert!(rows[1].last.is_some_and(|last| (5000..60_000).contains(&last)));
+    // Each icon came before the list; Chat's kept from its notification
+    assert_eq!(rows[0].icon.as_deref(), Some("Bank-icon"));
+    assert_eq!(rows[1].icon.as_deref(), Some("aWNvbg=="));
+    // Asked again: no icon sent twice, still there
+    assert_eq!(pair.phone.state.lock().unwrap().sent_apps.len(), 2);
+    assert!(pair.pc.ask_apps());
+    let again = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
+    assert_eq!(again.apps[0].icon.as_deref(), Some("Bank-icon"));
+  }
+
+  #[test]
+  fn a_bell_off_lists_without_popping_up() {
+    let pair = pair(|_| {});
+    assert_eq!(changed(&pair), Vec::<String>::new());
+    pair.pc.set_apps(Filter { except: true, apps: vec![] }, vec!["bank.app".into()]);
+    pair.phone.posted(&posted("b", "bank.app", "Bank", 0, false));
+    assert_eq!(changed(&pair), vec!["b"]);
+    pair.phone.posted(&posted("a", "chat.app", "Léa", 0, false));
+    wait(&pair, |told| (told == Told::New("a".into())).then_some(()));
+    assert_eq!(popped(&pair), vec!["a"]);
   }
 
   #[test]

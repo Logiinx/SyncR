@@ -37,6 +37,7 @@
     "allow-phone-notice-act",
     "allow-phone-popped",
     "allow-phone-apps",
+    "allow-phone-notice-apps",
     "allow-phone-mail-accounts",
     "allow-set-tray-texts",
     "allow-show-tray",

@@ -8,7 +8,7 @@
 
 use crate::link_keeper::{By, Keeper, Outside};
 use crate::link_session::{Event, Links};
-use crate::phone_notifications::{Android, PhoneSide};
+use crate::phone_notifications::{Android, App, PhoneSide};
 use crate::phone_service;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::jboolean;
@@ -142,7 +142,7 @@ impl Android for OnAndroid {
     }
   }
 
-  fn apps(&self) -> Vec<(String, String)> {
+  fn apps(&self) -> Vec<App> {
     let json = java(|env, java| {
       let args = [JValue::Object(java.context.as_obj())];
       let text = env.call_static_method(&java.reader, "apps", "(Landroid/content/Context;)Ljava/lang/String;", &args)?.l()?;
@@ -160,6 +160,17 @@ impl Android for OnAndroid {
         vec![]
       }
     }
+  }
+
+  fn access(&self) -> bool {
+    let on = java(|env, java| {
+      let args = [JValue::Object(java.context.as_obj())];
+      env.call_static_method(&java.reader, "access", "(Landroid/content/Context;)Z", &args)?.z()
+    });
+    on.unwrap_or_else(|error| {
+      log::info!("phone notifications: access unknown: {error}");
+      false
+    })
   }
 
   fn act(&self, key: &str, index: u32, text: Option<&str>) -> bool {
