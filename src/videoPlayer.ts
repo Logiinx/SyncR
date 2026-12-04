@@ -106,18 +106,21 @@ function saveSubtitles(video: PlayableVideo, on: boolean) {
 
 // The compressor's choice per channel (Twitch and YouTube), on this PC: a channel never set gets
 // Light; turned off, it keeps its strength for the A key. Changed in the player (controls.js).
-// The −3…+3 switch: bg3, bg2, bg1 (quieter background), none, light, medium, strong. Saved on the
-// old 1–7 switch: each step becomes the nearest of Light (1), Medium (3), Strong (6), which keep
-// their sound; saved before it: light, medium, strong, the same names.
+// The volume switch: none, light, medium, strong. Saved on the old 1–7 switch: each step becomes
+// the nearest of Light (1), Medium (3), Strong (6), which keep their sound; saved before it: light,
+// medium, strong, the same names. Saved on the −3…+3 switch: its minus steps (bg1–bg3, a rumble
+// cut) became none with noise level 1–3, which holds the same cut.
 // Custom's numbers stay saved when another strength is picked, for the next time it's picked.
 // voice: Clearer voices ticked, beside any strength. Saved before it: Peaks only became Custom
 // 0 / −10, Voice became Medium with Clearer voices, Custom's own box became Clearer voices.
-// noise: Less background noise ticked (RNNoise), beside any strength too.
+// noise: Remove background noise's level, 1–3 (RNNoise + a rumble cut), beside any strength too;
+// saved as a ✓ before it had levels (true): level 3, the same sound.
 // "Use on every channel" (COMPRESSOR_EVERY_KEY): while set, every channel uses that one choice
 // instead of its own; each channel's own stays saved and comes back once it's unset.
 const COMPRESSOR_KEY = 'syncr.videoCompressor'
 const COMPRESSOR_EVERY_KEY = 'syncr.videoCompressorEvery'
-const STRENGTHS = ['bg3', 'bg2', 'bg1', 'none', 'light', 'medium', 'strong', 'custom'] // i18n-ok
+const STRENGTHS = ['none', 'light', 'medium', 'strong', 'custom'] // i18n-ok
+const OLD_MINUS: Record<string, number> = { bg1: 1, bg2: 2, bg3: 3 } // i18n-ok
 const OLD_STRENGTHS: Record<string, string> = { 1: 'light', 2: 'light', 3: 'medium', 4: 'medium', 5: 'medium', 6: 'strong', 7: 'strong' } // i18n-ok
 interface CustomCompressor {
   quiet: number // quiet talk up, 0 to 15 dB
@@ -128,12 +131,14 @@ interface CompressorChoice {
   strength: string
   custom?: CustomCompressor
   voice?: true // Clearer voices
-  noise?: true // Less background noise
+  noise?: number // Remove background noise's level, 1–3
 }
-// Saved before Clearer voices was a row of its own
-interface OldChoice extends CompressorChoice {
+// Saved before Clearer voices was a row of its own, and before the noise had levels
+interface OldChoice extends Omit<CompressorChoice, 'noise'> {
   custom?: CustomCompressor & { voice?: boolean }
+  noise?: number | boolean
 }
+const noiseLevel = (value: unknown) => (value === true ? 3 : Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 3 ? (value as number) : 0)
 const customNumber = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 15 ? (value as number) : null)
 function validCustom(custom: CustomCompressor | undefined): CustomCompressor | undefined {
   const quiet = customNumber(custom?.quiet)
@@ -147,9 +152,10 @@ function cleanChoice(saved: OldChoice | undefined | null): CompressorChoice {
   let voice = saved.voice === true || (strength === 'custom' && !!custom && saved.custom?.voice === true)
   if (strength === 'peaks') [strength, custom] = ['custom', { quiet: 0, loud: 10 }]
   if (strength === 'voice') [strength, voice] = ['medium', true]
+  let noise = noiseLevel(saved.noise)
+  if (OLD_MINUS[strength]) [strength, noise] = ['none', Math.max(noise, OLD_MINUS[strength])]
   if (!STRENGTHS.includes(strength) || (strength === 'custom' && !custom)) strength = 'light'
-  const noise = saved.noise === true
-  return { on: saved.on === true, strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true as const } : {}), ...(noise ? { noise: true as const } : {}) }
+  return { on: saved.on === true, strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true as const } : {}), ...(noise ? { noise } : {}) }
 }
 // For the player: the choice to use, plus while "every channel" is set (every) the channel's own
 // (own), which the player goes back to when it's unset
@@ -160,9 +166,9 @@ function compressorData(video: PlayableVideo): (CompressorChoice & { every?: tru
   return every ? { ...cleanChoice(every), every: true, own } : own
 }
 // strength: a strength's name, or Custom with its numbers as "custom-7-9" (quiet, loud). voice:
-// Clearer voices, noise: Less background noise. every: saved as every channel's choice; otherwise for this channel, and
+// Clearer voices, noise: Remove background noise's level (0 = off). every: saved as every channel's choice; otherwise for this channel, and
 // "every channel" unset.
-function saveCompressor(video: PlayableVideo, on: boolean, strength: string, every: boolean, voice: boolean, noise: boolean) {
+function saveCompressor(video: PlayableVideo, on: boolean, strength: string, every: boolean, voice: boolean, noise: number) {
   if (!video.channelId) return
   const all = read<Record<string, CompressorChoice>>(COMPRESSOR_KEY, {})
   const key = channelKey(video)
@@ -170,7 +176,7 @@ function saveCompressor(video: PlayableVideo, on: boolean, strength: string, eve
   const given = /^custom-(\d+)-(\d+)$/.exec(strength)
   const custom = given ? validCustom({ quiet: Number(given[1]), loud: Number(given[2]) }) : validCustom(before?.custom ?? all[key]?.custom)
   if (given ? !custom : !STRENGTHS.includes(strength) || strength === 'custom') return
-  const choice = { on, strength: given ? 'custom' : strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true } : {}), ...(noise ? { noise: true } : {}) }
+  const choice = { on, strength: given ? 'custom' : strength, ...(custom ? { custom } : {}), ...(voice ? { voice: true } : {}), ...(noiseLevel(noise) ? { noise: noiseLevel(noise) } : {}) }
   if (every) return write(COMPRESSOR_EVERY_KEY, choice)
   write(COMPRESSOR_EVERY_KEY, null)
   write(COMPRESSOR_KEY, { ...all, [key]: choice })
@@ -252,27 +258,21 @@ function controlsData() {
       quality: t('Quality'),
       speed: t('Speed'),
       normal: t('Normal'),
-      compressor: t('Compressor'),
-      // Beside "Strength", to read the numbers under each choice
+      // ⚙️ → Sound (was "Compressor"): the Original sound row, the Even out volume switch (the
+      // compressor) with Custom, the Remove background noise switch, then the ✓ rows
+      compressor: t('Sound|player'),
+      // Beside "Even out volume", to read the numbers under each choice
       compressorScale: t('10 dB ≈ twice as loud or quiet'),
-      // Under each strength in ⚙️ → Compressor: the numbers ({quiet}, {loud}: "+4", "−10"), then
-      // when to use it (each short enough for one row)
-      compressorAsIs: t('The sound as it is'),
+      compressorOriginal: t('Original sound'),
+      compressorAsIs: t('Nothing changed: the sound as it is'),
+      compressorVolume: t('Even out volume'),
+      // Under the volume switch: the numbers ({quiet}, {loud}: "+4", "−10"), then when to use it
+      // (each short enough for one row); while nothing is ticked or hovered: untouched
       compressorDetail: t('Quiet talk {quiet} dB · loud parts {loud} dB'),
-      // Under the switch while no step is ticked or hovered
       compressorUntouched: t('Original, untouched sound'),
-      compressorStrength: t('Strength|compressor'),
-      // The minus steps ({hz}: "250"), and 0
-      compressorRumble: t('Deep rumble cut below {hz} Hz · talk untouched'),
-      compressorNone: t('No compressor'),
-      // Above the switch (each side), and after a minus step's number ("−1 · Quieter background")
-      compressorQuieter: t('Quieter background'),
-      compressorEvener: t('Evener sound'),
+      compressorNone: t('Volume left as it is'),
       compressorAdvice: {
-        bg3: t('Wind or a moving vehicle · voices a bit thinner'),
-        bg2: t('Engine, traffic or fan rumble'),
-        bg1: t('Low hum or rumble'),
-        none: t('Clearer voices and less noise still apply'),
+        none: t('Clearer voices and noise removal still apply'),
         light: t('Barely noticeable: fine for any video'),
         medium: t('Most streams: talk with some shouting'),
         strong: t('Very uneven sound · more background noise'),
@@ -283,19 +283,33 @@ function controlsData() {
       compressorQuietUp: t('Quiet talk up'),
       compressorLoudDown: t('Loud parts down'),
       compressorDb: t('{value} dB'),
+      // The noise switch's lines ({db}: "−14"); on a page that refuses the noise remover
+      // (YouTube) only the rumble cut ({hz}: "250") is left
+      compressorNoise: t('Remove background noise'),
+      compressorNoiseNone: t('Background noise left as it is'),
+      compressorNoiseNumbers: t('Noise between words {db} dB'),
+      compressorRumble: t('Deep rumble cut below {hz} Hz only'),
+      compressorNoiseFailed: t("The noise remover can't run on this page"),
+      compressorNoiseAdvice: {
+        none: t('Pick a level for noisy streams'),
+        light: t('Light hum, fans or a busy room'),
+        medium: t('Engine, traffic or steady wind'),
+        strong: t('Strong wind · may sound underwater'),
+      },
       compressorClearer: t('Clearer voices'),
       compressorClearerDetail: t('Less bass and hum, voices brought forward'),
-      compressorClearerOff: t('Off: the sound stays untouched'),
-      compressorNoise: t('Less background noise'),
-      compressorNoiseDetail: t('Removes wind and hum · music and games too'),
-      compressorNoiseFailed: t("This page doesn't let it run"),
+      compressorClearerOff: t('Original sound: nothing is changed'),
       compressorEvery: t('Use on every channel'),
       compressorEveryOff: t('Each channel keeps its own choice'),
       compressorEveryOn: t("Each channel's own choice comes back when unticked"),
-      compressorLevel: t('Compressor: {level}'),
-      compressorOff: t('Compressor off'),
-      // The steps with a name (the minus ones: "Quieter background"), then Custom beside them
-      strengths: { none: t('None|compressor'), light: t('Light|compressor'), medium: t('Medium|compressor'), strong: t('Strong|compressor'), custom: t('Custom|compressor') },
+      // ⚙️ row's value ({level}: "Medium") and the A key's flash
+      compressorWithNoise: t('{level} + noise'),
+      compressorNoiseOnly: t('Noise only'),
+      compressorOriginalShort: t('Original|sound'),
+      compressorLevel: t('Sound: {level}'),
+      compressorLessNoise: t('less noise: {level}'),
+      // The names in both switches' cells (Off = none), then Custom beside the volume switch
+      strengths: { none: t('Off|compressor'), light: t('Light|compressor'), medium: t('Medium|compressor'), strong: t('Strong|compressor'), custom: t('Custom|compressor') },
       off: t('Off|compressor'),
       menuBack: t('Back'),
       auto: t('Auto'),
@@ -678,8 +692,8 @@ function listenToBar() {
     if (current?.id === `youtube-${video}`) saveSubtitles(current, on)
   })
   // The compressor picked by hand (controls.js, video_window.rs /compressor). Only for the open video.
-  void listen<{ on: boolean; strength: string; every: boolean; voice: boolean; noise: boolean; video: string }>('video-compressor', ({ payload: { on, strength, every, voice, noise, video } }) => {
-    if (current?.id === video) saveCompressor(current, on, strength, every, voice === true, noise === true)
+  void listen<{ on: boolean; strength: string; every: boolean; voice: boolean; noise: number; video: string }>('video-compressor', ({ payload: { on, strength, every, voice, noise, video } }) => {
+    if (current?.id === video) saveCompressor(current, on, strength, every, voice === true, noise)
   })
   // Our own Twitch player found something worth saying (player.js). A site could fake this
   // signal, so it only counts for our player's current video.

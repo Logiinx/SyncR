@@ -24,11 +24,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** la cloche des pop-ups suit le nom (comptes Gmail, Chaînes suivies)
 
 **Vidéo** (PC uniquement)
-- **Nouveau :** Moins de bruit de fond au compresseur : ni vent ni ronflement entre les mots
-- **Nouveau :** compresseur −1 à −3 : moins de vent, moteur et ronflement, voix gardées
-- **Changé :** compresseur de −3 à +3 ; Léger, Moyen, Fort deviennent +1, +2, +3
-- **Changé :** Voix plus nettes du compresseur marche avec toutes les forces
-- **Supprimé :** Pics seulement et Voix du compresseur (Personnalisé et Voix plus nettes le font)
+- **Nouveau :** ⚙️ → Son → Enlever le bruit de fond : sans vent ni ronflement, 3 niveaux
+- **Changé :** le compresseur devient ⚙️ → Son, avec Égaliser le volume
+- **Changé :** Égaliser le volume a Léger, Moyen, Fort au lieu de 1 à 7
+- **Changé :** Voix plus nettes marche avec tous les niveaux de volume
+- **Supprimé :** Pics seulement et Voix (Personnalisé et Voix plus nettes le font)
 - **Corrigé :** la barre des directs YouTube qui s’arrêtait au bout d’un moment, comme s’ils étaient finis
 
 ## [1.9.0] - 2026-12-01

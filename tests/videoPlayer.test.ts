@@ -243,21 +243,47 @@ test('the compressor: Clearer voices is kept with the strength', async () => {
   expect(compressorGiven()).toEqual({ on: false, strength: 'none' })
 })
 
-test('the compressor: Less background noise is kept with the strength, also for every channel', async () => {
+test('the compressor: the noise level is kept with the strength, also for every channel', async () => {
   playVideo(video())
   await settle()
-  send('video-compressor', { on: true, strength: 'bg3', voice: true, noise: true, video: 'youtube-abcdefghijk' })
+  send('video-compressor', { on: true, strength: 'none', voice: true, noise: 2, video: 'youtube-abcdefghijk' })
   playVideo(video())
   await settle()
-  expect(compressorGiven()).toEqual({ on: true, strength: 'bg3', voice: true, noise: true })
-  send('video-compressor', { on: true, strength: 'medium', every: true, noise: true, video: 'youtube-abcdefghijk' })
+  expect(compressorGiven()).toEqual({ on: true, strength: 'none', voice: true, noise: 2 })
+  send('video-compressor', { on: true, strength: 'medium', every: true, noise: 3, video: 'youtube-abcdefghijk' })
   playVideo(video())
   await settle()
-  expect(compressorGiven()).toMatchObject({ on: true, strength: 'medium', noise: true, every: true })
-  send('video-compressor', { on: true, strength: 'bg3', noise: false, video: 'youtube-abcdefghijk' })
+  expect(compressorGiven()).toMatchObject({ on: true, strength: 'medium', noise: 3, every: true })
+  send('video-compressor', { on: true, strength: 'light', noise: 0, video: 'youtube-abcdefghijk' })
   playVideo(video())
   await settle()
-  expect(compressorGiven()).toEqual({ on: true, strength: 'bg3' })
+  expect(compressorGiven()).toEqual({ on: true, strength: 'light' })
+  send('video-compressor', { on: true, strength: 'light', noise: 7, video: 'youtube-abcdefghijk' }) // not a level: none
+  playVideo(video())
+  await settle()
+  expect(compressorGiven()).toEqual({ on: true, strength: 'light' })
+})
+
+test('the compressor: saved minus steps and a ticked noise row become noise levels, same sound', async () => {
+  store.set('syncr.videoCompressor', {
+    'youtube cbg1': { on: true, strength: 'bg1' },
+    'youtube cbg2': { on: false, strength: 'bg2', voice: true },
+    'youtube cbg3': { on: true, strength: 'bg3' },
+    'youtube cticked': { on: true, strength: 'medium', noise: true },
+    'youtube cboth': { on: true, strength: 'bg1', noise: true },
+  })
+  const now = {
+    bg1: { on: true, strength: 'none', noise: 1 },
+    bg2: { on: false, strength: 'none', voice: true, noise: 2 },
+    bg3: { on: true, strength: 'none', noise: 3 },
+    ticked: { on: true, strength: 'medium', noise: 3 },
+    both: { on: true, strength: 'none', noise: 3 },
+  }
+  for (const [name, choice] of Object.entries(now)) {
+    playVideo({ ...video(), channelId: `c${name}` })
+    await settle()
+    expect(compressorGiven()).toEqual(choice)
+  }
 })
 
 test('the compressor: saved Peaks only, Voice and Custom with its box keep their sound', async () => {
@@ -297,13 +323,13 @@ test('the compressor: Custom keeps its numbers, also once another strength is pi
   playVideo(video())
   await settle()
   expect(compressorGiven()).toEqual({ on: true, strength: 'custom', custom: { quiet: 12, loud: 2 } })
-  send('video-compressor', { on: true, strength: 'bg2', video: 'youtube-abcdefghijk' }) // its numbers stay for next time
+  send('video-compressor', { on: true, strength: 'strong', video: 'youtube-abcdefghijk' }) // its numbers stay for next time
   send('video-compressor', { on: true, strength: 'custom-16-2', video: 'youtube-abcdefghijk' }) // over 15: ignored
   send('video-compressor', { on: true, strength: 'custom', video: 'youtube-abcdefghijk' }) // no numbers: ignored
   send('video-compressor', { on: true, strength: 'custom-1-2-1', video: 'youtube-abcdefghijk' }) // the old form: ignored
   playVideo(video())
   await settle()
-  expect(compressorGiven()).toEqual({ on: true, strength: 'bg2', custom: { quiet: 12, loud: 2 } })
+  expect(compressorGiven()).toEqual({ on: true, strength: 'strong', custom: { quiet: 12, loud: 2 } })
   send('video-compressor', { on: false, strength: 'custom-0-15', video: 'youtube-abcdefghijk' })
   playVideo(video())
   await settle()
@@ -327,10 +353,10 @@ test('the compressor: "Use on every channel" shares one choice, each channel kee
   await settle()
   const shared = { on: true, strength: 'custom', custom: { quiet: 9, loud: 3 }, voice: true, every: true }
   expect(compressorGiven()).toEqual({ ...shared, own: { on: true, strength: 'light' } })
-  send('video-compressor', { on: false, strength: 'bg3', every: true, video: 'youtube-otherchannel' }) // changed while ticked
+  send('video-compressor', { on: false, strength: 'strong', every: true, video: 'youtube-otherchannel' }) // changed while ticked
   playVideo(video())
   await settle()
-  expect(compressorGiven()).toEqual({ on: false, strength: 'bg3', custom: { quiet: 9, loud: 3 }, every: true, own: { on: true, strength: 'none' } })
+  expect(compressorGiven()).toEqual({ on: false, strength: 'strong', custom: { quiet: 9, loud: 3 }, every: true, own: { on: true, strength: 'none' } })
   send('video-compressor', { on: true, strength: 'none', every: false, video: 'youtube-abcdefghijk' }) // unticked: its own again
   playVideo(other)
   await settle()

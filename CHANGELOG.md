@@ -24,11 +24,11 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)
 
 **Video** (PC only)
-- **New:** compressor’s Less background noise: no wind or hum between words
-- **New:** compressor −1 to −3: less wind, engine and hum rumble, talk kept
-- **Changed:** compressor goes −3 to +3; Light, Medium, Strong are now +1, +2, +3
-- **Changed:** compressor’s Clearer voices now works with any strength
-- **Removed:** compressor’s Peaks only and Voice (Custom and Clearer voices do it)
+- **New:** ⚙️ → Sound → Remove background noise: wind and hum gone, 3 levels
+- **Changed:** the compressor is now ⚙️ → Sound, with Even out volume
+- **Changed:** Even out volume has Light, Medium, Strong instead of 1 to 7
+- **Changed:** Clearer voices now works with any volume level
+- **Removed:** Peaks only and Voice (Custom and Clearer voices do it)
 - **Fixed:** YouTube lives stopping their time bar after a while, as if over
 
 ## [1.9.0] - 2026-12-01

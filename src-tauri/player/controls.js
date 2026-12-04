@@ -710,48 +710,43 @@ function playerControls(env, media) {
     media.setMuted(false)
   })
 
-  // ---- Compressor: evens out loud and quiet sound ---------------------------------------------
-  // Loud parts are turned down, then the whole is raised (the browser's compressor adds its own
-  // gain), so quiet talk comes up. Web Audio takes over the video's sound for good once connected,
-  // so that only happens the first time it's turned on; off then sends the sound straight out.
-  // The video's volume is applied before the sound reaches us: it's undone before the compressor
-  // and applied again after it, so it compresses the same at any volume.
-  // The −3…+3 switch (step: its number), measured with a steady tone: quiet talk = a sound at
-  // −45 dB, loud parts one at −3 dB, normal talk at −20 dB stays about as loud (`after`, in dB,
-  // undoes the browser's own gain). shown: the numbers ⚙️ → Compressor shows (when to use each:
-  // the app's labels). Plus = the compressor (Light, Medium, Strong: the 1, 3, 6 of the old 1–7
-  // switch, same sound). Minus = no compressor, the deep rumble cut instead (cut: below that many
-  // Hz; wind, engines, hum), which also works under the talk. A loudness-only gate was tried first:
-  // on real streams the noise is nearly as loud as the talk, so it never acted.
-  // 0 = neither (threshold 0 dB, ratio 1: the compressor changes nothing).
+  // ---- ⚙️ → Sound: evens out loud and quiet sound, removes background noise ---------------------
+  // The compressor: loud parts are turned down, then the whole is raised (the browser's compressor
+  // adds its own gain), so quiet talk comes up. Web Audio takes over the video's sound for good once
+  // connected, so that only happens the first time it's turned on; Original sound then sends the
+  // sound straight out. The video's volume is applied before the sound reaches us: it's undone
+  // before the chain and applied again after it, so it acts the same at any volume.
+  // The Even out volume switch, measured with a steady tone: quiet talk = a sound at −45 dB, loud
+  // parts one at −3 dB, normal talk at −20 dB stays about as loud (`after`, in dB, undoes the
+  // browser's own gain). shown: the numbers the menu shows (when to use each: the app's labels).
+  // Light, Medium, Strong are the 1, 3, 6 of the old 1–7 switch, same sound. none = no compressor
+  // (threshold 0 dB, ratio 1: it changes nothing).
   const PLAIN = { threshold: 0, knee: 0, ratio: 1, attack: 0.003, release: 0.25, after: 0 }
   const COMPRESSOR = {
-    bg3: { ...PLAIN, cut: 250, shown: { step: -3 } },
-    bg2: { ...PLAIN, cut: 180, shown: { step: -2 } },
-    bg1: { ...PLAIN, cut: 120, shown: { step: -1 } },
-    none: { ...PLAIN, shown: { step: 0 } },
-    light: { threshold: -26, knee: 12, ratio: 1.8, attack: 0.005, release: 0.25, after: -4, shown: { step: 1, quiet: 1, loud: -6 } },
-    medium: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, shown: { step: 2, quiet: 4, loud: -10 } },
-    strong: { threshold: -36, knee: 10, ratio: 6, attack: 0.003, release: 0.2, after: -4, shown: { step: 3, quiet: 12, loud: -12 } },
+    none: { ...PLAIN, shown: {} },
+    light: { threshold: -26, knee: 12, ratio: 1.8, attack: 0.005, release: 0.25, after: -4, shown: { quiet: 1, loud: -6 } },
+    medium: { threshold: -28, knee: 12, ratio: 4, attack: 0.005, release: 0.25, after: -6, shown: { quiet: 4, loud: -10 } },
+    strong: { threshold: -36, knee: 10, ratio: 6, attack: 0.003, release: 0.2, after: -4, shown: { quiet: 12, loud: -12 } },
   }
-  const isStep = (name) => COMPRESSOR[name]?.shown.step !== undefined
+  const STEPS = Object.keys(COMPRESSOR)
   const signed = (dB) => `${dB > 0 ? '+' : dB < 0 ? '−' : ''}${numbers.format(Math.abs(dB))}`
-  // "+2 · Medium", "−1 · Quieter background" ("−1" when short: ⚙️'s row has no room); "Custom" beside the steps
-  const strengthName = (name, short) => {
-    if (!isStep(name)) return labels.strengths[name]
-    const { step } = COMPRESSOR[name].shown
-    if (step < 0) return short ? signed(step) : `${signed(step)} · ${labels.compressorQuieter}`
-    return `${signed(step)} · ${labels.strengths[name]}`
-  }
+  const strengthName = (name) => labels.strengths[name]
   // Clearer voices, a ✓ row beside any strength (clearer): less low rumble before the compressor,
-  // a lift around 3 kHz after it. A minus step's own cut is higher, so it wins over the rumble's.
+  // a lift around 3 kHz after it. A noise level's own rumble cut is higher, so it wins.
   const VOICE = { rumble: 100, lift: 2800, liftQ: 1, liftDb: 3 } // Hz, Hz, width, dB
   let clearer = false
-  // Less background noise, a ✓ row beside any strength too (noise): RNNoise, a speech noise
-  // remover (rnnoise.js + rnnoise.wasm, served by video_window.rs), first in the chain, so the
-  // compressor never lifts what it removed. Loaded the first time it's needed (noiseNode: a
-  // promise of the node, or of null when the page doesn't let it run: the row is grayed then).
-  let noise = false
+  // Remove background noise, a second switch beside any strength (noise: its level, 0 = off):
+  // RNNoise, a speech noise remover (rnnoise.js + rnnoise.wasm, served by video_window.rs), first in
+  // the chain, so the compressor never lifts what it removed. Some of the original sound is mixed
+  // back in (mix), as fully cleaned voices can sound "underwater"; it's held back as long as
+  // RNNoise takes (its ring buffer's 512 samples + its own 480: 992 at 48 kHz, measured the same),
+  // or the two would sound hollow together. Each level also cuts the deep rumble below `cut` Hz
+  // (wind, engines), which RNNoise leaves under the talk; it's all that's left on a page that
+  // doesn't let RNNoise run (noiseFailed: YouTube's). shown: "noise between words", measured on a
+  // windy stream. Loaded the first time it's needed (noiseNode: a promise of the node, or of null).
+  const NOISE = [null, { mix: 0.35, cut: 120, shown: -9 }, { mix: 0.2, cut: 180, shown: -14 }, { mix: 0, cut: 250, shown: -20 }]
+  const NOISE_DELAY = 992 / 48000
+  let noise = 0
   let noiseNode = null
   let noiseFailed = false
   const NOISE_FROM = hooks.noiseFrom || 'https://syncr-video.localhost'
@@ -769,7 +764,15 @@ function playerControls(env, media) {
         noiseFailed = true
         routeNoise()
       }
-      node.connect(sound.rumble)
+      // Cleaned (wet) and held-back original (dry), added together before the rumble cut
+      const wet = context.createGain()
+      const delay = context.createDelay(0.1)
+      delay.delayTime.value = NOISE_DELAY
+      const dry = context.createGain()
+      node.connect(wet).connect(sound.rumble)
+      delay.connect(dry).connect(sound.rumble)
+      sound.noise = { node, wet, delay, dry }
+      setNoiseMix()
       return node
     })().catch(() => {
       noiseFailed = true
@@ -777,16 +780,25 @@ function playerControls(env, media) {
     })
     return noiseNode
   }
+  function setNoiseMix() {
+    if (!sound?.noise || !noise) return
+    sound.noise.wet.gain.value = 1 - NOISE[noise].mix
+    sound.noise.dry.gain.value = NOISE[noise].mix
+  }
   // Through the noise remover or around it; until it's loaded, around it (the sound never stops)
   async function routeNoise() {
     if (!sound) return
-    const node = noise && !noiseFailed ? await loadNoise() : null
-    const next = (noise && !noiseFailed && node) || sound.rumble // asked again: it may have changed while loading
-    if (noise && noiseFailed) drawSettings() // the row grays once the page has refused it
-    if (sound.next === next) return
-    sound.next = next
+    if (noise && !noiseFailed) await loadNoise()
+    const through = !!(noise && !noiseFailed && sound.noise) // asked again: it may have changed while loading
+    if (noise && noiseFailed) drawSettings() // its lines say so once the page has refused it
+    setNoiseMix()
+    if (sound.through === through) return
+    sound.through = through
     sound.before.disconnect()
-    sound.before.connect(next)
+    if (through) {
+      sound.before.connect(sound.noise.node)
+      sound.before.connect(sound.noise.delay)
+    } else sound.before.connect(sound.rumble)
   }
   // Custom: the user's own numbers, custom = { quiet: talk up, loud: parts down (0 to 15 dB each) },
   // kept when another strength is picked. Turned into settings with a
@@ -836,8 +848,7 @@ function playerControls(env, media) {
     return { threshold, knee: CUSTOM.knee, ratio, attack: CUSTOM.attack, release: CUSTOM.release, after, talk }
   }
   const settingsOf = (name) => (name === 'custom' ? customSettings() : COMPRESSOR[name])
-  // Where Custom's sliders start: the ticked strength's numbers; Light's when off or on a step
-  // that doesn't compress (0 and minus)
+  // Where Custom's sliders start: the ticked strength's numbers; Light's when off or on None
   function startingCustom() {
     const from = compressing && COMPRESSOR[strength]?.shown.loud !== undefined ? strength : 'light'
     const { quiet = 0, loud } = COMPRESSOR[from].shown
@@ -849,7 +860,7 @@ function playerControls(env, media) {
   // { on, strength, custom, voice, noise }, none for a video without a channel (a trailer: off, nothing remembered);
   // while every channel shares one: that one, plus every: true and own: the channel's own choice
   const known = (name) => Object.hasOwn(COMPRESSOR, name) || (name === 'custom' && !!custom)
-  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after }; the noise remover's node goes between before and rumble
+  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after, noise (once loaded): between before and rumble }
   let compressing = false
   let strength = 'light' // the last one picked, which A turns back on
   function setSoundLevel() {
@@ -861,7 +872,7 @@ function playerControls(env, media) {
   function setStrength() {
     const settings = settingsOf(strength)
     for (const name of ['threshold', 'knee', 'ratio', 'attack', 'release']) sound.compressor[name].value = settings[name]
-    sound.rumble.frequency.value = settings.cut || (clearer ? VOICE.rumble : 10) // 10 Hz: below hearing, so no change
+    sound.rumble.frequency.value = noise ? NOISE[noise].cut : clearer ? VOICE.rumble : 10 // 10 Hz: below hearing, so no change
     sound.lift.gain.value = clearer ? VOICE.liftDb : 0
     setSoundLevel()
     routeNoise()
@@ -926,16 +937,17 @@ function playerControls(env, media) {
     setCompressor(on)
     if (env.compressor) hooks.compressorChosen?.(compressing, savedName(), everyChannel, clearer, noise)
   }
-  // Clearer voices ticked or unticked: kept with the strength (a no while Off: the row is grayed)
+  // Clearer voices ticked or unticked: kept with the strength (a no while on Original sound: the
+  // row is grayed)
   function toggleClearer() {
     if (!compressing) return
     clearer = !clearer
     chooseCompressor(strength)
   }
-  // Less background noise, the same way
-  function toggleNoise() {
-    if (!compressing || noiseFailed) return
-    noise = !noise
+  // A noise level picked: kept with the strength too; picked on Original sound, it turns the rest
+  // back on as it was
+  function chooseNoise(level) {
+    noise = level
     chooseCompressor(strength)
   }
   // Ticked: what plays now becomes every channel's choice. Unticked: back to the channel's own.
@@ -949,10 +961,23 @@ function playerControls(env, media) {
       chooseCompressor(compressing && strength)
     }
   }
+  // "Sound: Medium · less noise: Light", or "Original sound"
+  function soundText() {
+    if (!compressing) return labels.compressorOriginal
+    const level = strengthName(strength) + (noise ? ` · ${labels.compressorLessNoise.replace('{level}', strengthName(STEPS[noise]))}` : '')
+    return labels.compressorLevel.replace('{level}', level)
+  }
+  // ⚙️ row's value: "Medium", "Medium + noise", "Noise only", "Original"
+  function soundValue() {
+    if (!compressing) return labels.compressorOriginalShort
+    if (strength !== 'none') return noise ? labels.compressorWithNoise.replace('{level}', strengthName(strength)) : strengthName(strength)
+    if (noise) return labels.compressorNoiseOnly
+    return clearer ? labels.compressorClearer : labels.off
+  }
   function toggleCompressor() {
     chooseCompressor(!compressing)
     drawSettings() // the menu too, when it's open
-    flash(compressing ? labels.compressorLevel.replace('{level}', strengthName(strength)) : labels.compressorOff, 800)
+    flash(soundText(), 800)
   }
   // A video's start (and the next one playing in the same page: video-watch.js)
   function setChannelCompressor(choice) {
@@ -961,7 +986,7 @@ function playerControls(env, media) {
     own = choice?.own || null
     custom = choice?.custom ? { ...choice.custom } : null
     clearer = !!choice?.voice
-    noise = !!choice?.noise
+    noise = choice?.noise === true ? 3 : Number.isInteger(choice?.noise) && choice.noise >= 1 && choice.noise <= 3 ? choice.noise : 0
     if (choice && known(choice.strength)) strength = choice.strength
     else if (strength === 'custom' && !custom) strength = 'light'
     setCompressor(choice?.on ? strength : false)
@@ -1199,7 +1224,7 @@ function playerControls(env, media) {
       for (const speed of SPEEDS) side.pick(speedName(speed), speed === media.rate(), () => media.setRate(speed))
     }, 'speed')
     if (labels.compressor) {
-      panel('compressor', labels.compressor, compressing ? strengthName(strength, true) : labels.off, ({ title, row, choices, element }) => { // the menu stays open, to compare them
+      panel('compressor', labels.compressor, soundValue(), ({ title, row, choices, element }) => { // the menu stays open, to compare them
         // A row with what it does on a second line, dim, and when to use it on a third, dimmer
         const detailed = (button, text, advice) => {
           const top = document.createElement('span')
@@ -1238,76 +1263,64 @@ function playerControls(env, media) {
           line.className = 'menu-separator'
           element.append(line)
         }
-        const offRow = detailed(row(labels.off, !compressing, () => chooseCompressor(false)), labels.compressorAsIs)
-        // Then the −3…+3 switch with what each side does above it, the names of 0 and the plus steps
-        // under it, and two lines saying what the step under the mouse does and when to use it
-        // (the ticked one otherwise). A click doesn't redraw: the fill slides. Every choice reads
-        // the same: numbers, then advice.
-        const numbersText = (quiet, loud) => labels.compressorDetail.replace('{quiet}', signed(quiet)).replace('{loud}', signed(loud))
-        const numbersOf = (name) => {
-          if (COMPRESSOR[name].cut) return labels.compressorRumble.replace('{hz}', numbers.format(COMPRESSOR[name].cut))
-          if (name === 'none') return labels.compressorNone
-          const { quiet = 0, loud } = COMPRESSOR[name].shown
-          return numbersText(quiet, loud)
+        const offRow = detailed(row(labels.compressorOriginal, !compressing, () => chooseCompressor(false)), labels.compressorAsIs)
+        separator()
+        // Under each switch two lines: what the choice under the mouse does and when to use it (the
+        // ticked one otherwise; on Original sound: untouched). A click doesn't redraw: the fill
+        // slides, except from Original sound, where the other switch and rows come back too.
+        const twoLines = (pairs) => {
+          const detail = document.createElement('div')
+          detail.className = 'menu-note'
+          const top = document.createElement('div')
+          const advice = document.createElement('div')
+          advice.className = 'menu-advice'
+          detail.append(top, advice)
+          const setTop = steady(top, pairs.map(([text]) => text))
+          const setAdvice = steady(advice, pairs.map(([, text]) => text))
+          return { detail, show: ([text, tip]) => { setTop(text); setAdvice(tip) } }
         }
-        const adviceOf = (name) => labels.compressorAdvice[name]
-        const steps = Object.keys(COMPRESSOR).filter(isStep)
-        const detail = document.createElement('div')
-        const detailNumbers = document.createElement('div')
-        const detailAdvice = document.createElement('div')
-        detailAdvice.className = 'menu-advice'
-        detail.append(detailNumbers, detailAdvice)
-        // No step ticked or hovered: zero on both, and the sound left as it is
-        const untouchedNumbers = labels.compressorDetail.replace('{quiet}', '+0').replace('{loud}', '−0')
-        const setNumbers = steady(detailNumbers, [...steps.map(numbersOf), untouchedNumbers])
-        const setAdvice = steady(detailAdvice, [...steps.map(adviceOf), labels.compressorUntouched])
-        const showDetail = (name) => {
-          const shown = name || (compressing && isStep(strength) ? strength : null)
-          setNumbers(shown ? numbersOf(shown) : untouchedNumbers)
-          setAdvice(shown ? adviceOf(shown) : labels.compressorUntouched)
+        const setValue = () => {
+          const value = $('menu').querySelector('[data-panel="compressor"] .menu-value span')
+          if (value) value.textContent = soundValue()
+        }
+        const untick = (...rows) => {
+          for (const ticked of rows) {
+            ticked.classList.remove('on')
+            ticked.querySelector('svg')?.remove()
+          }
+        }
+        // Even out volume: Off (None), Light, Medium, Strong, then Custom beside them
+        const numbersText = (quiet, loud) => labels.compressorDetail.replace('{quiet}', signed(quiet)).replace('{loud}', signed(loud))
+        const volumeLines = (name) => {
+          if (name === 'none') return [labels.compressorNone, labels.compressorAdvice.none]
+          const { quiet = 0, loud } = COMPRESSOR[name].shown
+          return [numbersText(quiet, loud), labels.compressorAdvice[name]]
+        }
+        const untouched = [labels.compressorDetail.replace('{quiet}', '+0').replace('{loud}', '−0'), labels.compressorUntouched]
+        const volume = twoLines([...STEPS.map(volumeLines), untouched])
+        const showVolume = (name) => {
+          const shown = name ?? (compressing && STEPS.includes(strength) ? strength : null)
+          volume.show(shown ? volumeLines(shown) : untouched)
         }
         let customParts = [] // Custom's sliders, gone when a step is picked
         let customRow = null
         let clearerRow = null
-        let noiseRow = null
-        title(labels.compressorStrength, labels.compressorScale)
-        const sides = document.createElement('div')
-        sides.className = 'menu-switch-sides'
-        for (const text of [`◂ ${labels.compressorQuieter}`, `${labels.compressorEvener} ▸`]) {
-          const side = document.createElement('span')
-          side.textContent = text
-          sides.append(side)
-        }
-        element.append(sides)
-        choices(steps.map((name) => ({ value: name, text: signed(COMPRESSOR[name].shown.step) })), compressing ? strength : null, (name) => {
+        title(labels.compressorVolume, labels.compressorScale)
+        choices(STEPS.map((name) => ({ value: name, text: strengthName(name) })), compressing ? strength : null, (name) => {
+          const wasOriginal = !compressing
           chooseCompressor(name)
-          showDetail(name)
+          if (wasOriginal) return drawMenu()
+          showVolume(name)
           for (const part of customParts) part.remove()
-          for (const ticked of [offRow, customRow]) {
-            ticked.classList.remove('on')
-            ticked.querySelector('svg')?.remove()
-          }
+          untick(customRow)
           drawClearer()
-          drawNoise()
-          const value = $('menu').querySelector('[data-panel="compressor"] .menu-value span')
-          if (value) value.textContent = strengthName(name, true)
-        }, showDetail)
-        element.lastElementChild.children[2 + steps.indexOf('none')].classList.add('apart') // after the two fills
-        const names = document.createElement('div')
-        names.className = 'menu-switch-names'
-        names.style.setProperty('--count', steps.length)
-        for (const name of steps) {
-          const cell = document.createElement('span')
-          cell.textContent = labels.strengths[name] || ''
-          names.append(cell)
-        }
-        detail.classList.add('menu-note')
-        showDetail(null)
-        element.append(names, detail)
-        // Then Custom beside the steps: its numbers under it (where its sliders would start, before
-        // it's ever picked), and while it's ticked its two sliders. The sound follows a slider
-        // while it's dragged; the app saves it once let go.
-        // Its advice line says how much louder normal talk comes out, when it does
+          setValue()
+        }, showVolume)
+        showVolume(null)
+        element.append(volume.detail)
+        // Custom: its numbers under it (where its sliders would start, before it's ever picked),
+        // and while it's ticked its two sliders. The sound follows a slider while it's dragged; the
+        // app saves it once let go. Its advice line says how much louder normal talk comes out, when it does
         const customAdvice = (talk) => (talk >= 1 ? labels.compressorTalk.replace('{talk}', signed(talk)) : labels.compressorAdvice.custom)
         const customNumbers = () => {
           const { quiet, loud } = custom || startingCustom()
@@ -1315,7 +1328,6 @@ function playerControls(env, media) {
         }
         const customTalk = () => (custom ? Math.round(customSettings().talk) : 0)
         const customOn = compressing && strength === 'custom'
-        separator()
         customRow = detailed(row(labels.strengths.custom, customOn, () => {
           custom ??= startingCustom()
           chooseCompressor('custom')
@@ -1359,9 +1371,33 @@ function playerControls(env, media) {
           element.append(sliders)
           customParts = [sliders]
         }
-        // About the whole list, not the last choice: Clearer voices and Less background noise work
-        // with any of them but Off (grayed then, and a step picked on the switch turns them back on
-        // without a redraw), and every channel (only for a video with one)
+        // Remove background noise: Off, Light, Medium, Strong (levels 0–3); on a page that refuses
+        // the noise remover, each level says it only cuts the deep rumble
+        separator()
+        const noiseLines = (level) => {
+          if (!level) return [labels.compressorNoiseNone, labels.compressorNoiseAdvice.none]
+          if (noiseFailed) return [labels.compressorRumble.replace('{hz}', numbers.format(NOISE[level].cut)), labels.compressorNoiseFailed]
+          return [labels.compressorNoiseNumbers.replace('{db}', signed(NOISE[level].shown)), labels.compressorNoiseAdvice[STEPS[level]]]
+        }
+        const levels = NOISE.map((_, level) => level)
+        const noiseUntouched = [labels.compressorNoiseNone, labels.compressorUntouched]
+        const noiseNote = twoLines([...levels.map(noiseLines), noiseUntouched])
+        const showNoise = (level) => {
+          const shown = level ?? (compressing ? noise : null)
+          noiseNote.show(shown === null ? noiseUntouched : noiseLines(shown))
+        }
+        title(labels.compressorNoise)
+        choices(levels.map((level) => ({ value: level, text: strengthName(STEPS[level]) })), compressing ? noise : null, (level) => {
+          const wasOriginal = !compressing
+          chooseNoise(level)
+          if (wasOriginal) return drawMenu()
+          showNoise(level)
+          setValue()
+        }, showNoise)
+        showNoise(null)
+        element.append(noiseNote.detail)
+        // About the whole list, not the last choice: Clearer voices works with any of them but
+        // Original sound (grayed then), and every channel (only for a video with one)
         separator()
         clearerRow = detailed(row(labels.compressorClearer, false, toggleClearer), '')
         const drawClearer = () => {
@@ -1372,16 +1408,6 @@ function playerControls(env, media) {
           clearerRow.querySelector('.menu-under').textContent = compressing ? labels.compressorClearerDetail : labels.compressorClearerOff
         }
         drawClearer()
-        noiseRow = detailed(row(labels.compressorNoise, false, toggleNoise), '')
-        const drawNoise = () => {
-          const ticked = compressing && noise && !noiseFailed
-          noiseRow.disabled = !compressing || noiseFailed
-          noiseRow.classList.toggle('on', ticked)
-          noiseRow.querySelector('svg')?.remove()
-          if (ticked) tick(noiseRow.querySelector('.menu-top'))
-          noiseRow.querySelector('.menu-under').textContent = noiseFailed ? labels.compressorNoiseFailed : compressing ? labels.compressorNoiseDetail : labels.compressorClearerOff
-        }
-        drawNoise()
         if (env.compressor) detailed(row(labels.compressorEvery, everyChannel, toggleEveryChannel), everyChannel ? labels.compressorEveryOn : labels.compressorEveryOff)
       }, 'compressor')
     }
@@ -2045,11 +2071,6 @@ const CONTROLS_CSS = `
   .menu-switch button:hover, .menu-switch button.on { color: var(--text, #e4e4e4); }
   .menu-switch i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px - (var(--count) - 1) * 2px) / var(--count)); border-radius: 4px; background: var(--accent, #2d4f7c); transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1); pointer-events: none; } /* like FillSwitch */
   .menu-switch i.ghost { background: color-mix(in srgb, var(--accent, #2d4f7c) 30%, transparent); }
-  .menu-switch button.apart::before, .menu-switch button.apart::after { content: ''; position: absolute; top: 7px; bottom: 7px; width: 1px; background: var(--border, #2a2a2a); } /* 0 set apart: a thin line in the gap on each side */
-  .menu-switch button.apart::before { left: -2px; }
-  .menu-switch button.apart::after { right: -2px; }
-  .menu-switch-sides { display: flex; justify-content: space-between; margin: 0 8px; font-size: 11px; line-height: 15px; color: var(--text-dim, #9a9a9a); } /* above ⚙️ → Compressor's switch: what each side does */
-  .menu-switch-names { display: grid; grid-template-columns: repeat(var(--count), 1fr); margin: -2px 6px 2px; font-size: 11px; line-height: 15px; color: var(--text-dim, #9a9a9a); text-align: center; white-space: nowrap; } /* under ⚙️ → Compressor's switch */
   .menu-switch i.ghost.leaving { opacity: 0; transition: opacity 0.15s; } /* the app's FADE_MS */
 
   #spinner { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
