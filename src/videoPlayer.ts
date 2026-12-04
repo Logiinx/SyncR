@@ -299,9 +299,14 @@ function controlsData() {
       compressorClearer: t('Clearer voices'),
       compressorClearerDetail: t('Less bass and hum, voices brought forward'),
       compressorClearerOff: t('Original sound: nothing is changed'),
-      compressorEvery: t('Use on every channel'),
-      compressorEveryOff: t('Each channel keeps its own choice'),
-      compressorEveryOn: t("Each channel's own choice comes back when unticked"),
+      // "Settings for": where the choices above are kept; two lines under it for each ({name}: the channel's)
+      compressorFor: t('Settings for'),
+      compressorThisVideo: t('This video'),
+      compressorThisChannel: t('This channel'),
+      compressorEveryChannel: t('Every channel'),
+      compressorForVideo: [t('Only until this video closes'), t('Nothing is saved')],
+      compressorForChannel: [t('Saved for {name}'), t('Each channel keeps its own')],
+      compressorForEvery: [t('One choice for all channels'), t('Pick {name} to get its own back')],
       // ⚙️ row's value ({level}: "Medium") and the A key's flash
       compressorWithNoise: t('{level} + noise'),
       compressorNoiseOnly: t('Noise only'),

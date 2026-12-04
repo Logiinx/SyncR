@@ -25,9 +25,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** ⚙️ → Son → Enlever le bruit de fond : sans vent ni ronflement, 3 niveaux
+- **Nouveau :** ⚙️ → Son → Réglages pour → Cette vidéo : essayer sans enregistrer
 - **Changé :** le compresseur devient ⚙️ → Son, avec Égaliser le volume
 - **Changé :** Égaliser le volume a Léger, Moyen, Fort au lieu de 1 à 7
 - **Changé :** Voix plus nettes marche avec tous les niveaux de volume
+- **Changé :** Utiliser sur toutes les chaînes devient ⚙️ → Son → Réglages pour
 - **Supprimé :** Pics seulement et Voix (Personnalisé et Voix plus nettes le font)
 - **Corrigé :** la barre des directs YouTube qui s’arrêtait au bout d’un moment, comme s’ils étaient finis
 

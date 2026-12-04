@@ -929,13 +929,15 @@ function playerControls(env, media) {
     connectSound()
     routeSound()
   }
-  // Picked by hand (⚙️ or A): the app keeps it for the channel, or for every channel while
-  // "Use on every channel" is ticked (everyChannel; own: the channel's own choice meanwhile)
+  // Picked by hand (⚙️ or A): the app keeps it where "Settings for" says: for the channel, for
+  // every channel (everyChannel; own: the channel's own choice meanwhile), or nowhere while it's
+  // "This video" (thisVideo, back to the saved choice with the next video)
   let everyChannel = false
+  let thisVideo = false
   let own = null
   function chooseCompressor(on) {
     setCompressor(on)
-    if (env.compressor) hooks.compressorChosen?.(compressing, savedName(), everyChannel, clearer, noise)
+    if (env.compressor && !thisVideo) hooks.compressorChosen?.(compressing, savedName(), everyChannel, clearer, noise)
   }
   // Clearer voices ticked or unticked: kept with the strength (a no while on Original sound: the
   // row is grayed)
@@ -950,16 +952,20 @@ function playerControls(env, media) {
     noise = level
     chooseCompressor(strength)
   }
-  // Ticked: what plays now becomes every channel's choice. Unticked: back to the channel's own.
-  function toggleEveryChannel() {
-    if (!everyChannel) {
-      own = { on: compressing, strength, voice: clearer, noise, ...(custom ? { custom: { ...custom } } : {}) }
-      everyChannel = true
-      chooseCompressor(compressing && strength)
-    } else {
-      setChannelCompressor(own || { on: true, strength: 'light' })
-      chooseCompressor(compressing && strength)
-    }
+  // "Settings for": 'video', 'channel' or 'every'
+  const scopeOf = () => (thisVideo ? 'video' : everyChannel ? 'every' : 'channel')
+  // Every channel: what plays now becomes every channel's choice. Channel: from Every channel, back
+  // to the channel's own; from This video, what plays now is saved for the channel. This video:
+  // nothing saved from now on.
+  function chooseScope(scope) {
+    const was = scopeOf()
+    if (scope === was) return
+    if (was === 'channel') own = { on: compressing, strength, voice: clearer, noise, ...(custom ? { custom: { ...custom } } : {}) }
+    thisVideo = scope === 'video'
+    if (thisVideo) return
+    if (scope === 'channel' && was === 'every') setChannelCompressor(own || { on: true, strength: 'light' })
+    everyChannel = scope === 'every'
+    chooseCompressor(compressing && strength)
   }
   // "Sound: Medium · less noise: Light", or "Original sound"
   function soundText() {
@@ -983,6 +989,7 @@ function playerControls(env, media) {
   function setChannelCompressor(choice) {
     env.compressor = choice || null
     everyChannel = !!choice?.every
+    thisVideo = false
     own = choice?.own || null
     custom = choice?.custom ? { ...choice.custom } : null
     clearer = !!choice?.voice
@@ -1171,6 +1178,7 @@ function playerControls(env, media) {
       requestAnimationFrame(() => { fill.style.transition = ghost.style.transition = '' })
       line.append(...buttons)
       target.append(line)
+      return line
     }
     return { title, row, pick, choices, element: target }
   }
@@ -1406,7 +1414,30 @@ function playerControls(env, media) {
           clearerRow.querySelector('.menu-under').textContent = compressing ? labels.compressorClearerDetail : labels.compressorClearerOff
         }
         drawClearer()
-        if (env.compressor) detailed(row(labels.compressorEvery, everyChannel, toggleEveryChannel), everyChannel ? labels.compressorEveryOn : labels.compressorEveryOff)
+        // Where all of the above is kept: not a sound setting, so its own group, last, in gray (only
+        // for a video with a channel). A long channel name is cut with "…" (the menu keeps its width).
+        if (env.compressor) {
+          const name = header.channel || labels.compressorThisChannel
+          const scopeLines = {
+            video: labels.compressorForVideo,
+            channel: labels.compressorForChannel.map((text) => text.replace('{name}', name)),
+            every: labels.compressorForEvery.map((text) => text.replace('{name}', name)),
+          }
+          const scopeNote = twoLines(Object.values(scopeLines))
+          scopeNote.detail.classList.add('menu-scope-note')
+          const showScope = (scope) => scopeNote.show(scopeLines[scope ?? scopeOf()])
+          title(labels.compressorFor)
+          const scopes = [['video', labels.compressorThisVideo], ['channel', name], ['every', labels.compressorEveryChannel]]
+          const line = choices(scopes.map(([value, text]) => ({ value, text })), scopeOf(), (scope) => {
+            const backToOwn = scope === 'channel' && everyChannel && !thisVideo
+            chooseScope(scope)
+            if (backToOwn) return drawMenu() // the channel's own choice is back: the switches above change
+            showScope(scope)
+          }, showScope)
+          line.classList.add('menu-scope')
+          showScope(null)
+          element.append(scopeNote.detail)
+        }
       }, 'compressor')
     }
     const tracks = subtitles?.tracks() || []
@@ -2045,6 +2076,14 @@ const CONTROLS_CSS = `
   .menu-advice { color: color-mix(in srgb, var(--text-dim, #9a9a9a) 78%, var(--bg, #161616)); }
   .menu-title.with-aside { display: flex; justify-content: space-between; gap: 10px; }
   .menu-title-aside { color: color-mix(in srgb, var(--text-dim, #9a9a9a) 78%, var(--bg, #161616)); }
+  /* ⚙️ → Sound → Settings for: where the choice is kept, not a sound setting, so a gray fill; a long
+     channel name is cut with "…" instead of widening the menu (contain: no width of its own) */
+  .menu-scope, .menu-scope-note { contain: inline-size; }
+  .menu-switch.menu-scope { grid-template-columns: repeat(var(--count), minmax(0, 1fr)); }
+  .menu-switch.menu-scope button { min-width: 0; padding: 0 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .menu-switch.menu-scope i { background: color-mix(in srgb, var(--text, #e4e4e4) 20%, var(--bg-sunken, #101010)); }
+  .menu-switch.menu-scope i.ghost { background: color-mix(in srgb, var(--text, #e4e4e4) 8%, transparent); }
+  .menu-scope-note .menu-steady > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .menu-steady { display: grid; }
   .menu-steady > span { grid-area: 1 / 1; }
   .menu-steady > span + span { visibility: hidden; }

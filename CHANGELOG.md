@@ -25,9 +25,11 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **New:** ⚙️ → Sound → Remove background noise: wind and hum gone, 3 levels
+- **New:** ⚙️ → Sound → Settings for → This video: try without saving
 - **Changed:** the compressor is now ⚙️ → Sound, with Even out volume
 - **Changed:** Even out volume has Light, Medium, Strong instead of 1 to 7
 - **Changed:** Clearer voices now works with any volume level
+- **Changed:** Use on every channel is now ⚙️ → Sound → Settings for
 - **Removed:** Peaks only and Voice (Custom and Clearer voices do it)
 - **Fixed:** YouTube lives stopping their time bar after a while, as if over
 
