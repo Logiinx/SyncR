@@ -487,28 +487,27 @@ button {
   border-top: 1px solid var(--border);
 }
 
-/* The list's top line: "Connected" / "Not connected" on the right (mockup phone-link-status.html,
-   2B), before Dismiss all */
-.phone-drop-right {
+/* The list's top line: a dot before the phone's name, green while connected, an empty ring while
+   not (mockup phone-link-status.html, 2A; the same look as the 📱 button's) */
+.phone-drop-name {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   gap: 8px;
-  margin-left: 8px;
-  white-space: nowrap;
+  min-width: 0;
 }
 
-.link-tag {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--hover);
-  color: var(--text-dim);
-  font-size: 11px;
+.phone-drop-name .link-dot {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--text-dim);
+  border-radius: 50%;
 }
 
-.connected .link-tag {
-  background: color-mix(in srgb, var(--ok) 15%, transparent);
-  color: var(--ok);
+.connected .phone-drop-name .link-dot {
+  border: none;
+  background: var(--ok);
 }
 
 .phone-drop-empty {
