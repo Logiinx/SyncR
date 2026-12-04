@@ -103,6 +103,33 @@ export const pressPhoneButton = (key: string, index: number, text?: string) =>
 // Asks the phone for its app list (arrives in `appList`); false if not connected
 export const askPhoneApps = () => invoke<boolean>('phone_apps').catch(() => false)
 
+// Gmail on the phone (user, 2026-12-04): its notifications for the addresses Mail checks stay in
+// the 📱 list but never pop up (the mail's own card does), and one appearing or going (read or
+// deleted on the phone) makes Mail check at once, then again after a few seconds (the Gmail app
+// may clear its notification before Google has the change). `emails`: the addresses Mail checks
+// now. PC only; runs until the returned function stops it.
+const MAIL_AGAIN_MS = 5000
+
+export function watchPhoneMail(emails: () => string[], check: () => void) {
+  const tell = (list: string[]) =>
+    void invoke('phone_mail_accounts', { emails: list }).catch((error) => console.error('Phone mail addresses not set', error))
+  const onChange = () => tell(emails())
+  let again = 0
+  const stop = listen('phone-mail', () => {
+    check()
+    window.clearTimeout(again)
+    again = window.setTimeout(check, MAIL_AGAIN_MS)
+  })
+  onChange()
+  window.addEventListener('gmail-change', onChange)
+  return () => {
+    window.removeEventListener('gmail-change', onChange)
+    window.clearTimeout(again)
+    void stop.then((unlisten) => unlisten())
+    tell([]) // Mail turned off: the phone's Gmail pops up again
+  }
+}
+
 // At start, on the PC (phoneLink.ts)
 export async function startPhoneNotices() {
   await listen('phone-notices', () => void refresh())

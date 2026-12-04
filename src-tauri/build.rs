@@ -72,6 +72,7 @@ fn main() {
     "phone_popped",
     "phone_popped_close",
     "phone_apps",
+    "phone_mail_accounts",
   ])))
   .expect("failed to build");
 }

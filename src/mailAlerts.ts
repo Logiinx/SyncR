@@ -5,6 +5,7 @@ import { read, write } from './localState'
 import { currentSealKey, openString, sealString } from './sealing'
 import { senderAddress } from './safeSenders'
 import { isPcApp } from './platform'
+import { watchPhoneMail } from './phoneNotices'
 
 // New emails for the pop-up (PC). The main window checks each Gmail account that's on every
 // minute (useMailCheck) and keeps the cards to show in localStorage, which the pop-up window
@@ -280,9 +281,13 @@ export function useMailCheck(on: boolean) {
     run()
     const timer = setInterval(run, CHECK_EVERY_MS)
     window.addEventListener('gmail-change', run)
+    // The phone's Gmail notifications for these addresses: no pop-up, and a check when they change
+    const checkedEmails = () => loadAccounts().filter((a) => a.enabled && !a.expired).map((a) => a.email)
+    const stopPhone = isPcApp() ? watchPhoneMail(checkedEmails, run) : undefined
     return () => {
       clearInterval(timer)
       window.removeEventListener('gmail-change', run)
+      stopPhone?.()
     }
   }, [on])
 }

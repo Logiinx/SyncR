@@ -12,6 +12,8 @@ All notable changes to SyncR. Newest version first.
 - **New:** reply to phone messages from the PC, and use their buttons like “Mark as read” (PC only)
 
 **Mail** (PC only)
+- **Better:** an email read or deleted on the linked phone leaves the pop-up at once
+- **Better:** no second pop-up from the phone’s Gmail for the accounts Mail checks
 - **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)
 
 ## [1.9.0] - 2026-12-01

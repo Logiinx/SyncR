@@ -12,6 +12,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** répondez aux messages du téléphone depuis le PC, et utilisez leurs boutons comme « Marquer comme lu » (PC uniquement)
 
 **Mail** (PC uniquement)
+- **Amélioré :** un e-mail lu ou supprimé sur le téléphone relié quitte le pop-up aussitôt
+- **Amélioré :** plus de second pop-up venant du Gmail du téléphone pour les comptes de Mail
 - **Changé :** la cloche des pop-ups suit le nom (comptes Gmail, Chaînes suivies)
 
 ## [1.9.0] - 2026-12-01

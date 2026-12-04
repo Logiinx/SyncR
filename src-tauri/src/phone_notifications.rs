@@ -11,9 +11,7 @@
 
 use crate::link_session::{Links, Listener};
 use serde::{Deserialize, Serialize};
-#[cfg(any(target_os = "android", test))]
-use std::collections::HashSet;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
@@ -40,6 +38,11 @@ const MAX_REPLY: usize = 4000;
 /// Notifications pop up on the PC only if they're this recent (no flood of pop-ups after an hour
 /// away; user, 2026-12-02)
 const FRESH_MS: u64 = 2 * 60 * 1000;
+
+/// The phone's Gmail app: its notifications for an address SyncR's Mail checks never pop up on
+/// the PC (the mail's own card does), and one appearing or going makes Mail check at once
+/// (user, 2026-12-04)
+const GMAIL: &str = "com.google.android.gm";
 
 // Size limits (applied on the phone), so one message always fits in the link's frame (64 KB)
 #[cfg(any(target_os = "android", test))]
@@ -77,6 +80,8 @@ pub struct Notice {
   pub app: String, // the app's package name
   pub title: String,
   pub lines: Vec<String>,
+  #[serde(default)]
+  pub sub: Option<String>, // the small line at the top (Gmail: the account's address)
   pub time: i64, // the time it shows (ms since 1970, the phone's clock)
   pub posted: i64, // when it was posted or last updated (the same clock)
   #[serde(default)]
@@ -227,6 +232,7 @@ impl PhoneSide {
     };
     let mut notice = posted.notice;
     notice.title = cut(&notice.title, MAX_TITLE);
+    notice.sub = notice.sub.map(|sub| cut(&sub, MAX_TITLE));
     let skip = notice.lines.len().saturating_sub(MAX_LINES);
     notice.lines = notice.lines.iter().skip(skip).map(|line| cut(line, MAX_LINE)).collect();
     notice.picture = small(notice.picture);
@@ -374,6 +380,8 @@ pub enum Told {
   Popped,
   /// The phone's app list arrived
   Apps(Vec<AppRow>),
+  /// A Gmail notification for an address Mail checks appeared or went: check the mail now
+  Mail,
 }
 
 pub type TellPc = Arc<dyn Fn(Told) + Send + Sync>;
@@ -388,6 +396,19 @@ struct OnPc {
   // there or, once linked again, gone from the phone
   popped: BTreeMap<String, Notice>,
   filter: Filter,
+  mail: HashSet<String>, // the addresses SyncR's Mail checks (lower case), from the page
+}
+
+impl OnPc {
+  // A Gmail notification for an address SyncR's Mail checks (Gmail puts the address in `sub`)
+  fn is_mail(&self, notice: &Notice) -> bool {
+    notice.app == GMAIL && notice.sub.as_ref().is_some_and(|sub| self.mail.contains(&sub.trim().to_lowercase()))
+  }
+
+  // Its watched Gmail notifications, to tell whether any appeared or went
+  fn mail_in(&self, list: &BTreeMap<String, Notice>) -> HashSet<(String, i64)> {
+    list.values().filter(|notice| self.is_mail(notice)).map(|notice| (notice.key.clone(), notice.posted)).collect()
+  }
 }
 
 /// The PC's list of the phone's notifications (memory only), for the page
@@ -523,6 +544,12 @@ impl PcSide {
     self.links.send(&[APPS])
   }
 
+  /// The addresses SyncR's Mail checks (the page, when they change): their Gmail notifications
+  /// stay in the 📱 list but never pop up
+  pub fn set_mail(&self, emails: Vec<String>) {
+    self.state.lock().unwrap().mail = emails.iter().map(|email| email.trim().to_lowercase()).collect();
+  }
+
   /// A new filter (step 6's Settings): sent to the phone, which answers with its full list
   pub fn set_filter(&self, filter: Filter) {
     self.state.lock().unwrap().filter = filter.clone();
@@ -530,12 +557,14 @@ impl PcSide {
   }
 
   // One notification arrived. True if it should pop up: not silent or held by Do Not Disturb,
-  // not popped up before in this version, and recent. Also for one sent live: the phone's reader
-  // may start while the link is up (access just allowed) and hand over all it shows, old ones
-  // included. A new one joins the pop-up's cards; one already there is updated.
+  // not mail SyncR's Mail already shows, not popped up before in this version, and recent. Also
+  // for one sent live: the phone's reader may start while the link is up (access just allowed)
+  // and hand over all it shows, old ones included. A new one joins the pop-up's cards; one
+  // already there is updated.
   fn arrived(state: &mut OnPc, notice: Notice) -> bool {
     let before = state.seen.insert(notice.key.clone(), notice.posted);
-    let new = !notice.silent && !notice.held && before != Some(notice.posted) && notice.age < FRESH_MS;
+    let quiet = notice.silent || notice.held || state.is_mail(&notice);
+    let new = !quiet && before != Some(notice.posted) && notice.age < FRESH_MS;
     if new || state.popped.contains_key(&notice.key) {
       state.popped.insert(notice.key.clone(), notice.clone());
     }
@@ -564,18 +593,24 @@ impl Listener for PcSide {
         }
         DONE => {
           let Some(incoming) = state.incoming.take() else { return };
+          let mail_changed = state.mail_in(&state.list) != state.mail_in(&incoming);
           state.list = incoming;
           // Forget what's no longer on the phone (it may come back as new); its card goes
           let OnPc { list, seen, popped, .. } = &mut *state;
           seen.retain(|key, _| list.contains_key(key));
           let cards = popped.len();
           popped.retain(|key, _| list.contains_key(key));
-          if popped.len() < cards { vec![Told::Popped, Told::Changed] } else { vec![Told::Changed] }
+          let mut told = if popped.len() < cards { vec![Told::Popped, Told::Changed] } else { vec![Told::Changed] };
+          if mail_changed {
+            told.push(Told::Mail);
+          }
+          told
         }
         POSTED => {
           let Some(notice) = read::<Notice>(rest) else { return };
           let key = notice.key.clone();
           let live = state.incoming.is_none();
+          let mail = live && state.is_mail(&notice);
           let new = Self::arrived(&mut state, notice);
           // A full list is shown once complete (at DONE)
           let mut told = if live { vec![Told::Changed] } else { vec![] };
@@ -583,6 +618,9 @@ impl Listener for PcSide {
             told.push(Told::New(key));
           } else if state.popped.contains_key(&key) {
             told.push(Told::Popped); // updated
+          }
+          if mail {
+            told.push(Told::Mail);
           }
           told
         }
@@ -592,10 +630,13 @@ impl Listener for PcSide {
           if let Some(incoming) = state.incoming.as_mut() {
             incoming.remove(key);
           }
-          let mut told = match state.list.remove(key) {
-            Some(_) => vec![Told::Changed],
-            None => vec![],
-          };
+          let mut told = vec![];
+          if let Some(notice) = state.list.remove(key) {
+            told.push(Told::Changed);
+            if state.is_mail(&notice) {
+              told.push(Told::Mail); // read, archived or deleted from the phone's notification
+            }
+          }
           if state.popped.remove(key).is_some() {
             told.push(Told::Popped);
           }
@@ -647,7 +688,7 @@ pub mod pc {
 
   /// The page hears the changes from now on (at start, lib.rs): "phone-notices" (the list
   /// changed: ask phone_notices), "phone-popped" (the pop-up's cards changed, to every window:
-  /// ask phone_popped), "phone-apps" (the phone's app list)
+  /// ask phone_popped), "phone-apps" (the phone's app list), "phone-mail" (check the mail now)
   pub fn tell_page(app: &AppHandle) {
     // TEMPORARY until step 6's Settings: the test app ("SyncR Test", a release build) lets
     // every app through, like a dev build
@@ -660,6 +701,7 @@ pub mod pc {
         Told::Changed => page.emit_to("main", "phone-notices", ()),
         Told::New(_) | Told::Popped => page.emit("phone-popped", ()),
         Told::Apps(rows) => page.emit_to("main", "phone-apps", rows),
+        Told::Mail => page.emit_to("main", "phone-mail", ()),
       };
     }));
   }
@@ -693,6 +735,13 @@ pub mod pc {
   pub async fn phone_notice_act(side: State<'_, Arc<PcSide>>, key: String, index: u32, text: Option<String>) -> Result<bool, String> {
     let side = side.inner().clone();
     tauri::async_runtime::spawn_blocking(move || side.act(&key, index, text)).await.map_err(|error| error.to_string())
+  }
+
+  /// The addresses SyncR's Mail checks: their phone Gmail notifications never pop up, and
+  /// "phone-mail" says when one appeared or went
+  #[tauri::command]
+  pub fn phone_mail_accounts(side: State<'_, Arc<PcSide>>, emails: Vec<String>) {
+    side.set_mail(emails);
   }
 
   /// Asks the phone for its app list ("phone-apps" answers); false if not connected
@@ -943,6 +992,45 @@ mod tests {
     assert!(popped(&pair).is_empty());
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(*pair.android.dismissed.lock().unwrap(), vec!["c".to_string()]);
+  }
+
+  fn gmail(key: &str, account: &str) -> String {
+    let mut notice: serde_json::Value = serde_json::from_str(&posted(key, GMAIL, "Shop", 0, false)).unwrap();
+    notice["sub"] = account.into();
+    notice.to_string()
+  }
+
+  #[test]
+  fn gmail_for_a_checked_address_never_pops_up() {
+    let pair = pair(|_| {});
+    changed(&pair);
+    pair.pc.set_mail(vec!["Me@Gmail.com".into()]);
+    // A checked address (any case): in the list, no pop-up, the mail checked now
+    pair.phone.posted(&gmail("m", " me@gmail.com"));
+    assert_eq!(changed(&pair), vec!["m"]);
+    let told = quiet(&pair);
+    assert!(told.contains(&Told::Mail), "{told:?}");
+    assert!(!told.iter().any(|told| matches!(told, Told::New(_))), "{told:?}");
+    assert!(popped(&pair).is_empty());
+    // Another address, or no address: pops up as usual, no check
+    pair.phone.posted(&gmail("o", "other@gmail.com"));
+    wait(&pair, |told| (told == Told::New("o".into())).then_some(()));
+    pair.phone.posted(&posted("n", GMAIL, "Shop", 0, false));
+    wait(&pair, |told| (told == Told::New("n".into())).then_some(()));
+    assert!(!quiet(&pair).contains(&Told::Mail));
+    // Gone from the phone (read or deleted there): checked again; another one gone: not
+    pair.phone.removed("m");
+    assert!(quiet(&pair).contains(&Told::Mail));
+    pair.phone.removed("o");
+    assert!(!quiet(&pair).contains(&Told::Mail));
+    // Linked again with it on the phone: checked once the full list is in
+    pair.phone.posted(&gmail("m2", "me@gmail.com"));
+    quiet(&pair);
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    changed(&pair);
+    link(&pair);
+    assert!(quiet(&pair).contains(&Told::Mail));
+    assert!(!popped(&pair).contains(&"m2".to_string()));
   }
 
   #[test]

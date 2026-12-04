@@ -247,6 +247,9 @@ class LinkReader : NotificationListenerService() {
       .put("app", app)
       .put("title", title)
       .put("lines", JSONArray(lines))
+      // The small line at the top (Gmail: the account's address; the PC uses it to skip the
+      // pop-up for mail SyncR's Mail already shows)
+      .put("sub", extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: JSONObject.NULL)
       .put("time", if (n.`when` > 0) n.`when` else notification.postTime)
       .put("posted", notification.postTime)
       .put("picture", picture ?: JSONObject.NULL)
