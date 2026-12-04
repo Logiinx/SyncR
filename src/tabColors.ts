@@ -4,27 +4,30 @@ import { COLORS } from './cardColors'
 import { changed, db } from './db'
 import type { SpecialTab } from './tabIcons'
 
-// The Games, Reminders, Mail and Video icons' colors (Settings → App): synced, so every device
-// shows the same. Off (the default): the icons take the grey of the text next to them.
+// The Games, Reminders, Mail and Video icons' colors, and the phone's (the 📱 button, the phone
+// pop-up's icon), in Settings → Look: synced, so every device shows the same. Off (the default):
+// the icons take the grey of the text next to them. The phone alone can be white (its default).
 const SETTING = 'tabcolors' // lower case: Dropbox lists file names in lower case
+
+export type ColorIcon = SpecialTab | 'phone'
 
 export interface TabColors {
   on: boolean
-  colors: Record<SpecialTab, string> // a palette id (cardColors.ts): 'green', …
+  colors: Record<ColorIcon, string> // a palette id (cardColors.ts): 'green', …; the phone: or 'white'
 }
 
 export const TAB_COLOR_DEFAULTS: TabColors = {
   on: false,
-  colors: { games: 'green', reminders: 'yellow', mail: 'blue', video: 'red' },
+  colors: { games: 'green', reminders: 'yellow', mail: 'blue', video: 'red', phone: 'white' },
 }
 
 // What was saved, with the defaults for anything missing or unknown (an older or newer version)
 function valid(value: unknown): TabColors {
   const saved = (value ?? {}) as Partial<TabColors>
   const colors = { ...TAB_COLOR_DEFAULTS.colors }
-  for (const kind of Object.keys(colors) as SpecialTab[]) {
+  for (const kind of Object.keys(colors) as ColorIcon[]) {
     const color = saved.colors?.[kind]
-    if (COLORS.some(({ id }) => id === color)) colors[kind] = color as string
+    if (COLORS.some(({ id }) => id === color) || (kind === 'phone' && color === 'white')) colors[kind] = color as string
   }
   return { on: saved.on === true, colors }
 }
@@ -37,7 +40,7 @@ export const useTabColors = () => useLiveQuery(load, [])
 function apply({ on, colors }: TabColors) {
   const root = document.documentElement
   for (const [kind, color] of Object.entries(colors)) {
-    root.style.setProperty(`--tab-${kind}`, on ? `var(--text-${color})` : 'currentColor')
+    root.style.setProperty(`--tab-${kind}`, on ? (color === 'white' ? 'var(--text)' : `var(--text-${color})`) : 'currentColor')
   }
 }
 

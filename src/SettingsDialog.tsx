@@ -48,9 +48,9 @@ import { useGmailAccounts } from './gmail'
 import { useInstantStatus } from './instantMail'
 import { signalsWork } from './updateSignal'
 import { colorMenuItems } from './cardColors'
-import ContextMenu from './ContextMenu'
+import ContextMenu, { type MenuItem } from './ContextMenu'
 import { SpecialIcon, type SpecialTab } from './tabIcons'
-import { saveTabColors, useTabColors } from './tabColors'
+import { type ColorIcon, saveTabColors, useTabColors } from './tabColors'
 import { useSteamProfile } from './steam'
 import {
   loadBackground,
@@ -251,9 +251,9 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const languageChoice = useLanguageChoice()
   // The special tabs' icon colors: one button per tab this device has, a click opens the color list
   const tabColors = useTabColors()
-  const [tabColorMenu, setTabColorMenu] = useState<{ kind: SpecialTab; x: number; y: number } | null>(null)
+  const [tabColorMenu, setTabColorMenu] = useState<{ kind: ColorIcon; x: number; y: number } | null>(null)
   const [syncColorMenu, setSyncColorMenu] = useState<{ x: number; y: number } | null>(null)
-  const tabNames: Record<SpecialTab, string> = { games: t('Games'), reminders: t('Reminders'), mail: t('Mail'), video: t('Video') }
+  const tabNames: Record<ColorIcon, string> = { games: t('Games'), reminders: t('Reminders'), mail: t('Mail'), video: t('Video'), phone: t('Phone') }
   const colorTabs: SpecialTab[] = [
     'games',
     'reminders',
@@ -636,10 +636,10 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </SettingRow>
       {tabColors && (
         <>
-          <SettingRow label={<>{t('Colored tab icons')} <Synced /></>}>
+          <SettingRow label={<>{t('Colored icons')} <Synced /></>}>
             <input type="checkbox" checked={tabColors.on} onChange={(e) => saveTabColors({ on: e.target.checked })} />
           </SettingRow>
-          <SettingRow label={t('Tab colors')}>
+          <SettingRow label={t('Icon colors')}>
             <span className="tab-color-buttons">
               {colorTabs.map((kind) => (
                 <button
@@ -653,6 +653,21 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
                   <SpecialIcon kind={kind} size={16} />
                 </button>
               ))}
+              {/* The phone (PC): not a tab, set apart by a thin line (mockup icon-colors-settings.html, D) */}
+              {(isPcApp() || import.meta.env.DEV) && (
+                <>
+                  <span className="tab-color-sep" />
+                  <button
+                    className="tab-color-button"
+                    title={tabNames.phone}
+                    aria-label={tabNames.phone}
+                    disabled={!tabColors.on}
+                    onClick={(e) => setTabColorMenu({ kind: 'phone', x: e.clientX, y: e.clientY })}
+                  >
+                    <Smartphone size={16} className="icon-phone" />
+                  </button>
+                </>
+              )}
             </span>
           </SettingRow>
         </>
@@ -672,10 +687,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           y={tabColorMenu.y}
           onClose={() => setTabColorMenu(null)}
           header={{ title: tabNames[tabColorMenu.kind] }}
-          items={colorMenuItems(
-            tabColors.colors[tabColorMenu.kind],
-            (color) => color && saveTabColors({ colors: { ...tabColors.colors, [tabColorMenu.kind]: color } }),
-            false,
+          items={tabColorItems(tabColorMenu.kind, tabColors.colors[tabColorMenu.kind], (color) =>
+            saveTabColors({ colors: { ...tabColors.colors, [tabColorMenu.kind]: color } }),
           )}
         />
       )}
@@ -866,6 +879,15 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </Window>
     </>
   )
+}
+
+// An icon's color list (Settings → Look → Icon colors), without Default; the phone's starts with
+// White, its default (not a note color: only here)
+function tabColorItems(kind: ColorIcon, current: string, pick: (color: string) => void): MenuItem[] {
+  const colors = colorMenuItems(current, (color) => color && pick(color), false)
+  if (kind !== 'phone') return colors
+  const white = { label: t('White'), swatch: 'var(--text)', checked: current === 'white', onClick: () => pick('white') }
+  return [white, ...colors.map((item, index) => (index === 0 ? { ...item, divider: true } : item))]
 }
 
 // The section Settings opens on (the last one looked at, this device only)

@@ -421,6 +421,11 @@ button {
   color: var(--text);
 }
 
+/* The phone's color (Settings → Look → Icon colors) only while connected: not connected stays dim */
+.phone-button.connected > svg {
+  color: var(--tab-phone);
+}
+
 .phone-button .link-dot {
   position: absolute;
   right: 3px;
@@ -6386,8 +6391,8 @@ button {
   width: calc(var(--settings-control) - 26px);
 }
 
-/* Settings → App: one button per special tab, its icon in its color; a click opens the color list
-   (like the account's color dot above) */
+/* Settings → Look: one button per special tab (and the phone), its icon in its color; a click
+   opens the color list (like the account's color dot above) */
 .tab-color-buttons {
   display: flex;
   gap: 4px;
@@ -6406,6 +6411,15 @@ button {
 
 .tab-color-button:disabled {
   cursor: default;
+}
+
+/* Before the phone's button: it isn't a tab (mockup icon-colors-settings.html, D) */
+.tab-color-sep {
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border-strong);
 }
 
 .gmail-account-email {
@@ -6737,6 +6751,7 @@ button {
   --tab-reminders: currentColor;
   --tab-mail: currentColor;
   --tab-video: currentColor;
+  --tab-phone: currentColor;
 }
 
 .icon-games {
@@ -6753,6 +6768,11 @@ button {
 
 .icon-video {
   color: var(--tab-video);
+}
+
+/* The phone's color (white by default): the 📱 button while connected, the phone pop-up's icon */
+.icon-phone {
+  color: var(--tab-phone);
 }
 
 /* The entry above the notes list (Sidebar.tsx) */

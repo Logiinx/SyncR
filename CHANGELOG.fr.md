@@ -11,6 +11,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** les nouvelles notifications du téléphone dans le pop-up du PC, selon son mode Ne pas déranger (PC uniquement)
 - **Nouveau :** les pop-ups du téléphone sur l’écran et à l’endroit voulus, parmi 8 ou à la main (Paramètres → Téléphone) (PC uniquement)
 - **Nouveau :** répondez aux messages du téléphone depuis le PC, et utilisez leurs boutons comme « Marquer comme lu » (PC uniquement)
+- **Nouveau :** une couleur pour le bouton 📱 : Paramètres → Apparence → Couleurs des icônes (PC uniquement)
 
 **Mail** (PC uniquement)
 - **Amélioré :** un e-mail lu ou supprimé sur le téléphone relié quitte le pop-up aussitôt

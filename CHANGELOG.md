@@ -11,6 +11,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** new phone notifications pop up on the PC, following the phone’s Do Not Disturb (PC only)
 - **New:** phone pop-ups on any screen, at 1 of 8 spots or moved by hand (Settings → Phone) (PC only)
 - **New:** reply to phone messages from the PC, and use their buttons like “Mark as read” (PC only)
+- **New:** a color for the 📱 button: Settings → Look → Icon colors (PC only)
 
 **Mail** (PC only)
 - **Better:** an email read or deleted on the linked phone leaves the pop-up at once
