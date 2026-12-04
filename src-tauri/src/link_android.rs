@@ -4,7 +4,7 @@
 // PhoneLink.kt (start, reading, nudge, and the reader's notifications for phone_notifications.rs);
 // the pairing is read and saved by calling PairingStore.kt straight, and what the PC asks
 // (dismiss, the app list, pressing a button) by calling LinkReader.kt, so it works without the page. The page, when
-// there is one, hears the link's events.
+// there is one, hears the link's events. The PC's knocks are heard here too.
 
 use crate::link_keeper::{By, Keeper, Outside};
 use crate::link_session::{Event, Links};
@@ -13,8 +13,10 @@ use crate::phone_service;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::jboolean;
 use jni::{JNIEnv, JavaVM};
-use std::net::SocketAddr;
+use crate::phone_link;
+use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 // What Kotlin hands over at start: the app's context and the classes Rust calls (looked up there:
@@ -35,8 +37,24 @@ fn parts() -> &'static (Arc<Keeper>, Arc<PhoneSide>) {
   PARTS.get_or_init(|| {
     let links = Links::default();
     let side = PhoneSide::start(links.clone(), OnAndroid);
-    (Keeper::start(links, OnAndroid), side)
+    let keeper = Keeper::start(links, OnAndroid);
+    hear_knocks(keeper.clone());
+    (keeper, side)
   })
+}
+
+// The PC's knocks (start, unlock, wake) on the link's port, for the life of the process. The
+// port taken (an old process still closing): tried again after a while.
+fn hear_knocks(keeper: Arc<Keeper>) {
+  std::thread::spawn(move || loop {
+    match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, phone_link::PORT)) {
+      Ok(socket) => phone_link::hear_knocks(&socket, || keeper.knocked()),
+      Err(error) => {
+        log::info!("phone link: knocks not heard: {error}");
+        std::thread::sleep(Duration::from_secs(30));
+      }
+    }
+  });
 }
 
 /// The process's keeper

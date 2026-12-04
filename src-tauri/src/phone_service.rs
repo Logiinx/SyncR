@@ -4,7 +4,8 @@
 // handed to the PC's side at start (phone_link_key); the phone's pairing is kept by Android
 // (PairingStore.kt, phone_pairing). Once paired, the phone connects by itself while wanted
 // (link_keeper.rs, link_wanted) and the link runs in link_session.rs; Ping and Forget are the
-// same commands in both apps.
+// same commands in both apps. The PC knocks at the phone's last address when its port opens and
+// after a wake-up, so the phone connects at once (knocking).
 
 use crate::link_session::{Event, Links};
 use crate::phone_link;
@@ -53,11 +54,12 @@ pub mod pc {
   use super::*;
   use crate::link_session::{Side, Tell};
   use phone_link::{Key, PairError};
-  use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
+  use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream, UdpSocket};
   use std::sync::atomic::{AtomicBool, Ordering};
+  use std::sync::mpsc::{self, RecvTimeoutError};
   use std::sync::{Arc, Mutex};
   use std::thread::JoinHandle;
-  use std::time::{Duration, Instant};
+  use std::time::{Duration, Instant, SystemTime};
   use tauri::Manager;
 
   // A code shows at most this long, gives this many tries, then a new one; after this many
@@ -78,11 +80,13 @@ pub mod pc {
   struct Shared {
     pairing: Option<Pairing>,
     key: Option<Key>,
+    phone: Option<IpAddr>, // where the phone last connected from: knocked at (kept by the page)
   }
 
   struct Running {
     stop: Arc<AtomicBool>,
     threads: Vec<JoinHandle<()>>,
+    knock: mpsc::Sender<()>, // knock again from the start; dropped: the knocks end
   }
 
   #[derive(Default)]
@@ -156,8 +160,51 @@ pub mod pc {
         }
       })
     };
-    *running = Some(Running { stop, threads: vec![answering, accepting] });
+    let (knock, knocks) = mpsc::channel();
+    let knocking = {
+      let shared = link.shared.clone();
+      let app = app.clone();
+      std::thread::spawn(move || knocking(&app, &shared, &knocks))
+    };
+    *running = Some(Running { stop, threads: vec![answering, accepting, knocking], knock });
     Ok(())
+  }
+
+  // Knocks at the phone's last address while it isn't on the link, so it connects at once
+  // (phone_link::knock): when the port opens (start, PIN unlock), again after these seconds (the
+  // Wi-Fi may take a while), and the same after the PC wakes up, seen as the clock jumping ahead
+  // during a wait
+  const KNOCKS: [u64; 5] = [0, 3, 10, 30, 60];
+  const TICK: Duration = Duration::from_secs(5);
+
+  fn knocking(app: &AppHandle, shared: &Mutex<Shared>, again: &mpsc::Receiver<()>) {
+    let mut start = Instant::now();
+    let mut next = 0;
+    loop {
+      let due = KNOCKS.get(next).map(|&after| start + Duration::from_secs(after));
+      if due.is_some_and(|due| Instant::now() >= due) {
+        next += 1;
+        let phone = shared.lock().unwrap().phone;
+        if let Some(ip) = phone
+          && !app.state::<Links>().answering()
+          && let Err(error) = phone_link::knock((ip, phone_link::PORT).into())
+        {
+          log::info!("phone link: knock not sent: {error}");
+        }
+        continue;
+      }
+      let wait = due.map_or(TICK, |due| due.saturating_duration_since(Instant::now()).min(TICK));
+      let clock = SystemTime::now();
+      let woke = match again.recv_timeout(wait) {
+        Ok(()) => true,
+        Err(RecvTimeoutError::Timeout) => clock.elapsed().is_ok_and(|waited| waited > wait + TICK * 2),
+        Err(RecvTimeoutError::Disconnected) => return,
+      };
+      if woke {
+        start = Instant::now();
+        next = 0;
+      }
+    }
   }
 
   // Closes the port when nothing needs it any more (no code shown, not paired). Waits for both
@@ -171,6 +218,7 @@ pub mod pc {
     }
     let Some(running) = link.running.lock().unwrap().take() else { return };
     running.stop.store(true, Ordering::Relaxed);
+    drop(running.knock);
     // The connection thread waits for the next connection: one from here wakes it
     let _ = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, phone_link::PORT).into(), Duration::from_secs(1));
     for thread in running.threads {
@@ -179,13 +227,20 @@ pub mod pc {
   }
 
   // The paired phone connecting: checked with the key (anything else is dropped), then the link
-  // runs on its own (link_session.rs), replacing an older connection
+  // runs on its own (link_session.rs), replacing an older connection. A new address is told to
+  // the page ("phone-address"), which keeps it for the knocks after a restart.
   fn connected(app: &AppHandle, shared: &Arc<Mutex<Shared>>, stream: TcpStream) {
     let Some(key) = shared.lock().unwrap().key else { return };
+    let from = stream.peer_addr().ok().map(|address| address.ip());
     match phone_link::accept(stream, &key) {
       Ok((sender, receiver)) => {
         if let Err(error) = app.state::<Links>().start(Side::Pc, sender, receiver, tell(app)) {
-          log::info!("phone link failed: {error}");
+          return log::info!("phone link failed: {error}");
+        }
+        let mut shared = shared.lock().unwrap();
+        if from.is_some() && from != shared.phone {
+          shared.phone = from;
+          let _ = app.emit_to("main", "phone-address", from.map(|ip| ip.to_string()));
         }
       }
       Err(error) => log::info!("phone link refused: {error}"),
@@ -236,6 +291,7 @@ pub mod pc {
     if shared.pairing.as_ref().is_some_and(|pairing| pairing.key == key) {
       shared.pairing = None;
       shared.key = Some(key);
+      shared.phone = None; // the new phone's comes with its first connection
       app.state::<Links>().end(&tell(app)); // the phone paired before
       let _ = app.emit_to("main", "phone-paired", Paired { key: STANDARD.encode(key), name: phone });
     }
@@ -262,9 +318,10 @@ pub mod pc {
     stop_if_idle(&link);
   }
 
-  /// The pairing key kept by the page (at start), or none (Forget): the port opens or closes
+  /// The pairing key kept by the page (at start, after the PIN lock), or none (Forget): the port
+  /// opens or closes. `phone`: the phone's last address, knocked at.
   #[tauri::command]
-  pub fn phone_link_key(app: AppHandle, link: State<'_, PhoneLink>, key: Option<String>) -> Result<(), String> {
+  pub fn phone_link_key(app: AppHandle, link: State<'_, PhoneLink>, key: Option<String>, phone: Option<String>) -> Result<(), String> {
     let key = match key {
       Some(key) => {
         let bytes = STANDARD.decode(key).map_err(|e| e.to_string())?;
@@ -272,9 +329,19 @@ pub mod pc {
       }
       None => None,
     };
-    link.shared.lock().unwrap().key = key;
+    {
+      let mut shared = link.shared.lock().unwrap();
+      shared.key = key;
+      shared.phone = phone.and_then(|phone| phone.parse().ok());
+    }
     match key {
-      Some(_) => start(&app, &link),
+      Some(_) => {
+        // Already open (a code was shown): the knocks start over
+        if let Some(running) = link.running.lock().unwrap().as_ref() {
+          let _ = running.knock.send(());
+        }
+        start(&app, &link)
+      }
       None => {
         app.state::<Links>().end(&tell(&app));
         stop_if_idle(&link);

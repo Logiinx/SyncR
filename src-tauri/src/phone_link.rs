@@ -27,6 +27,8 @@ const PROLOGUE: &[u8] = b"SyncR link 1";
 const ASK: &[u8] = b"SyncR? 1";
 const ANSWER: &[u8] = b"SyncR! 1 ";
 const MAX_NAME: usize = 64;
+// The PC's knock: "connect now" (knock)
+const KNOCK: &[u8] = b"SyncR knock 1";
 // The first byte of each connection says what it's for
 pub const LINK: u8 = b'L';
 pub const PAIR: u8 = b'P';
@@ -126,6 +128,36 @@ pub fn find_pcs(to: SocketAddr, wait: Duration) -> io::Result<Vec<(SocketAddr, S
     }
   }
   Ok(found)
+}
+
+// --- The knock ------------------------------------------------------------------------------
+
+/// The PC's side: a small packet to the phone's last address (start, unlock, wake), so it
+/// connects at once instead of at its next try. It carries nothing: anyone could send it, and
+/// all it can do is make the phone try (at most once per 10 s, link_keeper.rs).
+#[cfg_attr(not(any(desktop, test)), allow(dead_code))] // the PC only
+pub fn knock(to: SocketAddr) -> io::Result<()> {
+  let socket = UdpSocket::bind(if to.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" })?;
+  socket.send_to(KNOCK, to)?;
+  Ok(())
+}
+
+/// The phone's side: calls `knocked` for each knock reaching `socket` from the home network.
+/// Runs for the life of the app (a thread of its own).
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // the phone only
+pub fn hear_knocks(socket: &UdpSocket, knocked: impl Fn()) {
+  let mut buffer = [0u8; 32];
+  loop {
+    match socket.recv_from(&mut buffer) {
+      Ok((length, from)) => {
+        if &buffer[..length] == KNOCK && is_local(from.ip()) {
+          knocked();
+        }
+      }
+      // The pause keeps a broken socket from using a whole core
+      Err(_) => std::thread::sleep(Duration::from_millis(50)),
+    }
+  }
 }
 
 // --- The encrypted connection ---------------------------------------------------------------
@@ -410,6 +442,7 @@ impl Receiver {
 mod tests {
   use super::*;
   use std::net::TcpListener;
+  use std::sync::mpsc;
   use std::thread;
 
   const KEY: Key = [7; 32];
@@ -601,6 +634,20 @@ mod tests {
     asker.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
     asker.send_to(b"SyncR? 2", address).unwrap();
     assert!(asker.recv_from(&mut [0; 64]).is_err());
+  }
+
+  #[test]
+  fn the_phone_hears_only_knocks() {
+    let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let address = socket.local_addr().unwrap();
+    let (heard, knocks) = mpsc::channel();
+    thread::spawn(move || hear_knocks(&socket, move || heard.send(()).unwrap()));
+    let other = UdpSocket::bind("127.0.0.1:0").unwrap();
+    other.send_to(b"SyncR knock 2", address).unwrap();
+    other.send_to(ASK, address).unwrap();
+    assert!(knocks.recv_timeout(Duration::from_millis(300)).is_err());
+    knock(address).unwrap();
+    knocks.recv_timeout(Duration::from_secs(1)).unwrap();
   }
 
   #[test]

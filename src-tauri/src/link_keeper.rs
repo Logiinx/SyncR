@@ -9,7 +9,8 @@
 // When it tries: as soon as it's wanted (and paired), then every 30 s while not connected and
 // the page shows, every 2 min in the background (counted while the phone is awake: its timers
 // wait in deep sleep). Also at once when something may have brought the PC back in reach (a
-// notification, the screen turned on, the Wi-Fi back: nudge), at most once every 10 s.
+// notification, the screen turned on, the Wi-Fi back, the PC knocking: nudge), at most once every
+// 10 s.
 // "Refused" (the PC answered but doesn't know this key) twice in a row, 3 s apart = forgotten on
 // the PC (once could be a broken connection). "Unreachable": the PC may have another address on
 // the Wi-Fi, so the PCs found are tried with the key (only ours accepts it) and the new address
@@ -185,6 +186,17 @@ impl Keeper {
       state.due = Some(Instant::now());
       self.wake.notify_all();
     }
+  }
+
+  /// The PC knocked (phone_link::knock: it just started, was unlocked or woke up): like a nudge,
+  /// and a link gone quiet is ended first, as the PC isn't on it any more. A live one stays (a
+  /// knock carries no proof it's from our PC).
+  #[cfg_attr(not(target_os = "android"), allow(dead_code))] // Android's knock listener only
+  pub fn knocked(&self) {
+    if self.links.connected() && !self.links.answering() {
+      self.links.end(&self.tell);
+    }
+    self.nudge();
   }
 
   /// Saves the pairing (JSON; None: forgotten), then connects with it if wanted. A new key ends
@@ -469,6 +481,26 @@ mod tests {
     Pc { address, links, tries }
   }
 
+  // A PC that takes the key, then says nothing: the phone's link goes quiet. Its address and
+  // how many connections came.
+  fn silent_pc() -> (SocketAddr, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let tries = Arc::new(AtomicUsize::new(0));
+    let counted = tries.clone();
+    thread::spawn(move || {
+      let mut held = Vec::new();
+      for stream in listener.incoming() {
+        let Ok(mut stream) = stream else { continue };
+        counted.fetch_add(1, Ordering::SeqCst);
+        if read_mode(&mut stream).ok() == Some(LINK) {
+          held.extend(accept(stream, &KEY).ok());
+        }
+      }
+    });
+    (address, tries)
+  }
+
   // An address where nothing answers (a port opened, then closed)
   fn nobody() -> SocketAddr {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap()
@@ -615,6 +647,31 @@ mod tests {
     keeper.nudge();
     assert_eq!(next(&told), Told::Event(Event::Connected));
     assert!(lost.elapsed() < BACKGROUND_RETRY / 2);
+  }
+
+  #[test]
+  fn a_knock_keeps_a_live_link() {
+    let pc = pc(KEY);
+    let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
+    keeper.want(By::Reader, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    thread::sleep(NUDGE_GAP);
+    keeper.knocked();
+    quiet(&told, RETRY);
+    assert_eq!(pc.tries.load(Ordering::SeqCst), 1);
+  }
+
+  #[test]
+  fn a_knock_replaces_a_quiet_link() {
+    let (address, tries) = silent_pc();
+    let (keeper, _, told) = keeper(Some(pairing(address, "Desk")), vec![]);
+    keeper.want(By::Reader, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    assert_eq!(next(&told), Told::Event(Event::Quiet)); // the last try is older than the gap by now
+    keeper.knocked();
+    assert_eq!(next(&told), Told::Event(Event::Lost));
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    assert_eq!(tries.load(Ordering::SeqCst), 2);
   }
 
   #[test]

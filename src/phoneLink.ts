@@ -23,7 +23,7 @@ import { startPhoneNotices } from './phoneNotices'
 export type Pairing = {
   key: string // base64, 32 bytes
   name: string // the other side: the phone's model on the PC, the PC's Windows name on the phone
-  address?: string // phone only: where the PC answered ("192.168.1.20:47613")
+  address?: string // the other side's last address: on the phone where the PC answered ("192.168.1.20:47613"), on the PC where the phone connected from ("192.168.1.30", knocked at after a restart)
 }
 
 const listeners = new Set<() => void>()
@@ -165,7 +165,13 @@ export async function startPhoneLink() {
   if (isPcApp()) {
     void startPhoneNotices()
     void listen<{ key: string; name: string }>('phone-paired', ({ payload }) => void savePairing({ key: payload.key, name: payload.name }))
-    if (current) void invoke('phone_link_key', { key: current.key }).catch((error) => console.error('Phone link could not start', error))
+    // The phone connected from a new address: kept, so the PC can knock there after a restart
+    await listen<string>('phone-address', ({ payload }) => {
+      if (current && current.address !== payload) void savePairing({ ...current, address: payload })
+    })
+    if (current) {
+      void invoke('phone_link_key', { key: current.key, phone: current.address ?? null }).catch((error) => console.error('Phone link could not start', error))
+    }
     return
   }
   // The PC found at another address (the keeper saved it)
