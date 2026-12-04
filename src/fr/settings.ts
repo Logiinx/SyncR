@@ -96,9 +96,9 @@ export const settings = {
   'Middle right': 'Au milieu à droite',
   Place: 'Emplacement',
   'About the pop-up place': 'À propos de l’emplacement du pop-up',
-  'Click a spot on any screen, or Move by hand… to drag it anywhere. ✉ is where the other pop-ups are: click it to show the phone’s notifications with them, or drag it to another corner to move them.':
-    'Cliquez un emplacement sur n’importe quel écran, ou Déplacer à la main… pour le glisser où vous voulez. ✉ est l’emplacement des autres pop-ups : cliquez-le pour afficher les notifications du téléphone avec eux, ou glissez-le vers un autre coin pour les déplacer.',
-  'Click a corner of any screen, or drag ✉ there.': 'Cliquez un coin de n’importe quel écran, ou glissez-y ✉.',
+  'Click a spot on any screen, or Move by hand… to drag it anywhere. {mail} is where the other pop-ups are: click it to show the phone’s notifications with them, or drag it to another corner to move them.':
+    'Cliquez un emplacement sur n’importe quel écran, ou Déplacer à la main… pour le glisser où vous voulez. {mail} est l’emplacement des autres pop-ups : cliquez-le pour afficher les notifications du téléphone avec eux, ou glissez-le vers un autre coin pour les déplacer.',
+  'Click a corner of any screen, or drag {mail} there.': 'Cliquez un coin de n’importe quel écran, ou glissez-y {mail}.',
   'With the other pop-ups (drag it to move them)': 'Avec les autres pop-ups (glissez-le pour les déplacer)',
   'The pop-ups: drag to a corner of any screen': 'Les pop-ups : glissez vers un coin de n’importe quel écran',
   'The phone’s pop-up (Settings → Phone)': 'Le pop-up du téléphone (Paramètres → Téléphone)',
@@ -432,8 +432,8 @@ export const settings = {
   // Settings → Phone → Notifications (PhoneAppsSettings.tsx)
   'Notifications': 'Notifications',
   'About phone notifications': 'À propos des notifications du téléphone',
-  'Shows the phone’s notifications on this PC: in the 📱 list of the title bar and, for apps with the bell, in the pop-up. Only the apps chosen below leave the phone. It needs notification access on the phone: SyncR → Settings → PC.':
-    'Affiche les notifications du téléphone sur ce PC : dans la liste 📱 de la barre de titre et, pour les applis avec la cloche, dans la pop-up. Seules les applis choisies ci-dessous quittent le téléphone. Il faut l’accès aux notifications sur le téléphone : SyncR → Paramètres → PC.',
+  'Shows the phone’s notifications on this PC: in the {phone} list of the title bar and, for apps with the bell, in the pop-up. Only the apps chosen below leave the phone. It needs notification access on the phone: SyncR → Settings → PC.':
+    'Affiche les notifications du téléphone sur ce PC : dans la liste {phone} de la barre de titre et, pour les applis avec la cloche, dans la pop-up. Seules les applis choisies ci-dessous quittent le téléphone. Il faut l’accès aux notifications sur le téléphone : SyncR → Paramètres → PC.',
   'Notification access is on': 'Accès aux notifications activé',
   'Notification access is off on the phone': 'Accès aux notifications coupé sur le téléphone',
   'Which apps': 'Quelles applis',

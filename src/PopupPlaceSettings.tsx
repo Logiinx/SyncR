@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { availableMonitors, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
 import InfoTip from './InfoTip'
+import { withIcon } from './richText'
+import { SpecialIcon } from './tabIcons'
 import { SettingRow } from './SettingsCard'
 import { t, textKey, type TextKey } from './i18n'
 import { currentZoom } from './appearance'
@@ -80,7 +82,7 @@ export function PopupPlace({ background, onChange }: { background: Background; o
       label={
         <>
           {t('Place')}
-          <InfoTip label={t('About the pop-up place')}>{t('Click a corner of any screen, or drag ✉ there.')}</InfoTip>
+          <InfoTip label={t('About the pop-up place')}>{withIcon(t('Click a corner of any screen, or drag {mail} there.'), 'mail', <SpecialIcon kind="mail" size={13} />)}</InfoTip>
         </>
       }
     >
@@ -99,7 +101,7 @@ export function PhonePopupPlace({ background, onChange }: { background: Backgrou
         <>
           {t('Place')}
           <InfoTip label={t('About the pop-up place')}>
-            {t('Click a spot on any screen, or Move by hand… to drag it anywhere. ✉ is where the other pop-ups are: click it to show the phone’s notifications with them, or drag it to another corner to move them.')}
+            {withIcon(t('Click a spot on any screen, or Move by hand… to drag it anywhere. {mail} is where the other pop-ups are: click it to show the phone’s notifications with them, or drag it to another corner to move them.'), 'mail', <SpecialIcon kind="mail" size={13} />)}
           </InfoTip>
           <button type="button" className="setting-button screen-move" disabled={moving} onClick={() => setPhoneMoving(true)}>
             {t('Move by hand…')}
@@ -285,9 +287,7 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
                       }}
                       {...mailEvents}
                     >
-                      <span aria-hidden className="icon-mail">
-                        ✉
-                      </span>
+                      <SpecialIcon kind="mail" size={10} />
                     </button>
                   )
                 }

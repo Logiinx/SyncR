@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { Search, Smartphone, X } from 'lucide-react'
 import InfoTip from './InfoTip'
+import { withIcon } from './richText'
 import PopupBell from './PopupBell'
 import { SettingRow } from './SettingsCard'
 import { plural, t } from './i18n'
@@ -93,7 +94,7 @@ export function PhoneAppsSettings() {
           <>
             {t('Phone notifications')}
             <InfoTip label={t('About phone notifications')}>
-              {t('Shows the phone’s notifications on this PC: in the 📱 list of the title bar and, for apps with the bell, in the pop-up. Only the apps chosen below leave the phone. It needs notification access on the phone: SyncR → Settings → PC.')}
+              {withIcon(t('Shows the phone’s notifications on this PC: in the {phone} list of the title bar and, for apps with the bell, in the pop-up. Only the apps chosen below leave the phone. It needs notification access on the phone: SyncR → Settings → PC.'), 'phone', <Smartphone size={13} className="icon-phone" />)}
             </InfoTip>
           </>
         }
