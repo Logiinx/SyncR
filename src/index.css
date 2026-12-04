@@ -512,7 +512,95 @@ button {
   overflow-wrap: anywhere;
 }
 
-/* Only ✕ in the bar until Reply and the app's buttons (step 5): at the right end, with its line */
+/* Reply (mockup 2.2): a field + Send + ✕ in the bar's place. The field grows with its text up to
+   about 4 lines; Send and ✕ stay at its bottom. */
+.phone-reply {
+  border-top: 1px solid var(--border);
+}
+
+.phone-reply-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+}
+
+.phone-reply textarea {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 30px;
+  max-height: 78px; /* 4 lines */
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  field-sizing: content;
+  resize: none;
+  outline: none;
+}
+
+.phone-reply textarea:focus {
+  border-color: var(--link);
+}
+
+.phone-reply-send {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.phone-reply-send:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+.phone-reply-send:disabled {
+  background: color-mix(in srgb, var(--accent) 45%, var(--bg));
+  color: var(--text-dim);
+  cursor: default;
+}
+
+.phone-reply-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+
+.phone-reply-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Not sent / a button not done on the phone: a red line under the field or the bar */
+.phone-card-problem {
+  padding: 0 10px 8px;
+  color: var(--error);
+  font-size: 12px;
+}
+
+.card-bar + .phone-card-problem {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* Only ✕ in the bar (a notification without buttons): at the right end, with its line */
 .phone-card .card-bar-end:only-child {
   margin-left: auto;
   border-left: 1px solid var(--border);

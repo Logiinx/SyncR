@@ -363,6 +363,10 @@ export const settings = {
   '{n} phone notification': '{n} notification du téléphone',
   '{n} phone notifications': '{n} notifications du téléphone',
   'No notifications on the phone': 'Aucune notification sur le téléphone',
+  Reply: 'Répondre',
+  Send: 'Envoyer',
+  'Not sent': 'Non envoyé',
+  'Not done on the phone': 'Pas fait sur le téléphone',
   // Phone and PC (PhoneSettings.tsx)
   PC: 'PC',
   'About the phone link': 'À propos du lien avec le téléphone',

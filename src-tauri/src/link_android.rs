@@ -3,7 +3,7 @@
 // away Android starts the reader alone, in a new process without Tauri). Kotlin calls in through
 // PhoneLink.kt (start, reading, nudge, and the reader's notifications for phone_notifications.rs);
 // the pairing is read and saved by calling PairingStore.kt straight, and what the PC asks
-// (dismiss, the app list) by calling LinkReader.kt, so it works without the page. The page, when
+// (dismiss, the app list, pressing a button) by calling LinkReader.kt, so it works without the page. The page, when
 // there is one, hears the link's events.
 
 use crate::link_keeper::{By, Keeper, Outside};
@@ -142,6 +142,22 @@ impl Android for OnAndroid {
         vec![]
       }
     }
+  }
+
+  fn act(&self, key: &str, index: u32, text: Option<&str>) -> bool {
+    let done = java(|env, java| {
+      let key = JObject::from(env.new_string(key)?);
+      let text = match text {
+        Some(text) => JObject::from(env.new_string(text)?),
+        None => JObject::null(),
+      };
+      let args = [JValue::Object(&key), JValue::Int(index as i32), JValue::Object(&text)];
+      env.call_static_method(&java.reader, "act", "(Ljava/lang/String;ILjava/lang/String;)Z", &args)?.z()
+    });
+    done.unwrap_or_else(|error| {
+      log::info!("phone notifications: button not pressed: {error}");
+      false
+    })
   }
 }
 

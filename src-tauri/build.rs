@@ -68,6 +68,7 @@ fn main() {
     "link_forget",
     "phone_notices",
     "phone_notices_dismiss",
+    "phone_notice_act",
     "phone_popped",
     "phone_popped_close",
     "phone_apps",

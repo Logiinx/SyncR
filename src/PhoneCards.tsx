@@ -1,17 +1,18 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { Reply, SendHorizontal, X } from 'lucide-react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
 import { lineTime } from './MailCards'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
-import type { PhoneApp, PhoneNotice } from './phoneNotices'
+import { pressPhoneButton, type NoticeButton, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's notifications as cards and rows (mockup phone-notifications.html, 1A/1C and 2): the
 // look of the pop-up's email cards (MailCards.tsx). A strip in the app's color (taken from its
 // icon), the contact's photo or else the app's icon, who + when, the app (small icon + name), the
 // text (a chat: its last 3 messages). The newest as a card, the older ones as one-line rows; a
 // click on a row opens it as a card, again closes it. In the 📱 list (PhoneButton.tsx) and the PC
-// pop-up (ReminderPopup.tsx). Until step 5 (Reply, the app's own buttons) the bar has only ✕.
+// pop-up (ReminderPopup.tsx).
 
 const png = (base64: string) => `data:image/png;base64,${base64}`
 
@@ -79,19 +80,98 @@ function Picture({ notice, app }: { notice: PhoneNotice; app: PhoneApp | undefin
 
 const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onDismiss })
 
+// The reply box in the bar's place (mockup 2.2): Enter sends, Shift+Enter starts a new line (it
+// grows to about 4 lines), Escape or ✕ closes it. Not sent (link down, notification gone): the
+// text stays, with "Not sent" in red. In the pop-up it takes the keyboard (the pop-up never does
+// otherwise, popupWindow.ts).
+function ReplyBox({ onSend, onClose }: { onSend: (text: string) => Promise<boolean>; onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    void getCurrentWindow()
+      .setFocus()
+      .catch(() => {})
+      .finally(() => field.current?.focus())
+  }, [])
+  const busy = useRef(false) // at once, so Enter pressed twice sends only once
+  const send = async () => {
+    if (!text.trim() || busy.current) return
+    busy.current = true
+    setSending(true)
+    setFailed(false)
+    const done = await onSend(text)
+    busy.current = false
+    setSending(false)
+    if (done) onClose()
+    else setFailed(true)
+  }
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation() // closes the box, not the 📱 list
+      onClose()
+    } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault()
+      void send()
+    }
+  }
+  return (
+    <div className="phone-reply">
+      <div className="phone-reply-row">
+        <textarea
+          ref={field}
+          rows={1}
+          value={text}
+          placeholder={t('Reply')}
+          onChange={(e) => {
+            setText(e.target.value)
+            setFailed(false)
+          }}
+          onKeyDown={onKey}
+        />
+        <button className="phone-reply-send" disabled={!text.trim() || sending} onClick={() => void send()}>
+          <SendHorizontal size={14} />
+          {t('Send')}
+        </button>
+        <button className="phone-reply-close" title={t('Cancel')} aria-label={t('Cancel')} onClick={onClose}>
+          <X size={15} />
+        </button>
+      </div>
+      {failed && <div className="phone-card-problem">{t('Not sent')}</div>}
+    </div>
+  )
+}
+
 // One notification, as a card or a row. The same outer box either way: a row opening into a card
-// stays in place (a removed box slides away: animations.ts, EXITS).
-function PhoneItem({ notice, app, card, fading, onDismiss, onClick }: {
+// stays in place (a removed box slides away: animations.ts, EXITS). The card's bar: Reply (blue),
+// the notification's own buttons ("Mark as read"…), ✕; a row: Reply and ✕ as icons (Reply opens
+// it as a card with the box open).
+function PhoneItem({ notice, app, card, fading, replying, onReply, onDismiss, onClick }: {
   notice: PhoneNotice
   app: PhoneApp | undefined
   card: boolean
   fading: boolean // fading out by itself (the pop-up)
+  replying: boolean // the reply box is open
+  onReply: (open: boolean) => void
   onDismiss: () => void
   onClick?: () => void // a row opens as a card, an opened row closes again; none on the newest card
 }) {
   const color = useAppColor(app?.icon ?? null)
+  const pressing = useRef(false) // at once, so a double click presses only once
+  const [failed, setFailed] = useState(false)
   const style = { borderLeftColor: color, '--account': color } as CSSProperties
   const name = notice.title || app?.name
+  const reply = notice.buttons.find((button) => button.reply)
+  const replyButton: BarButton[] = reply ? [{ label: t('Reply'), icon: <Reply size={15} />, primary: true, onClick: () => onReply(true) }] : []
+  const press = async (button: NoticeButton) => {
+    if (pressing.current) return
+    pressing.current = true
+    setFailed(false)
+    const done = await pressPhoneButton(notice.key, button.index)
+    pressing.current = false
+    setFailed(!done)
+  }
   if (!card)
     return (
       <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={style}>
@@ -101,7 +181,7 @@ function PhoneItem({ notice, app, card, fading, onDismiss, onClick }: {
           <span className="card-line-text">{notice.lines.at(-1)}</span>
           <span className="mail-card-time">{lineTime(notice.time)}</span>
         </button>
-        <LineButtons buttons={[dismissButton(onDismiss)]} />
+        <LineButtons buttons={[...replyButton, dismissButton(onDismiss)]} />
       </div>
     )
   const top = (
@@ -122,6 +202,11 @@ function PhoneItem({ notice, app, card, fading, onDismiss, onClick }: {
       {notice.lines.length > 0 && <span className="phone-card-text">{notice.lines.join('\n')}</span>}
     </>
   )
+  const bar: BarButton[] = [
+    ...replyButton,
+    ...notice.buttons.filter((button) => !button.reply).map((button) => ({ label: button.title, onClick: () => void press(button) })),
+    dismissButton(onDismiss),
+  ]
   return (
     <div className={`reminder-alert bar-card phone-card${fading ? ' fading' : ''}`} style={style}>
       {onClick ? (
@@ -131,25 +216,44 @@ function PhoneItem({ notice, app, card, fading, onDismiss, onClick }: {
       ) : (
         <div className="reminder-alert-body">{top}</div>
       )}
-      <CardBar buttons={[dismissButton(onDismiss)]} />
+      {replying && reply ? (
+        <ReplyBox onSend={(text) => pressPhoneButton(notice.key, reply.index, text)} onClose={() => onReply(false)} />
+      ) : (
+        <>
+          <CardBar buttons={bar} />
+          {failed && <div className="phone-card-problem">{t('Not done on the phone')}</div>}
+        </>
+      )}
     </div>
   )
 }
 
-// The newest as a card, the others as rows (newest first); `open` = rows opened as cards
-export function PhoneCards({ notices, apps, fading, onDismiss }: {
+const flip = (keys: Set<string>, key: string, on: boolean) => {
+  const next = new Set(keys)
+  if (on) next.add(key)
+  else next.delete(key)
+  return next
+}
+
+// The newest as a card, the others as rows (newest first); `open` = rows opened as cards,
+// `replying` = cards with the reply box open (told to the pop-up: those don't fade)
+export function PhoneCards({ notices, apps, fading, onDismiss, onReplying }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
   fading?: Set<string> // the pop-up's cards fading out by themselves (phoneFadeKey)
   onDismiss: (notice: PhoneNotice) => void
+  onReplying?: (keys: Set<string>) => void
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
-  const toggle = (key: string) =>
-    setOpen((now) => {
-      const next = new Set(now)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
+  const [replying, setReplying] = useState<Set<string>>(new Set())
+  const toggle = (key: string) => setOpen((now) => flip(now, key, !now.has(key)))
+  const reply = (key: string, on: boolean) => {
+    if (on) setOpen((now) => flip(now, key, true)) // a row's Reply opens it as a card
+    setReplying((now) => flip(now, key, on))
+  }
+  useEffect(() => {
+    onReplying?.(replying)
+  }, [replying]) // eslint-disable-line react-hooks/exhaustive-deps
   return notices.map((notice, i) => {
     const newest = i === 0
     return (
@@ -159,6 +263,8 @@ export function PhoneCards({ notices, apps, fading, onDismiss }: {
         app={apps[notice.app]}
         card={newest || open.has(notice.key)}
         fading={!!fading?.has(phoneFadeKey(notice.key))}
+        replying={replying.has(notice.key)}
+        onReply={(on) => reply(notice.key, on)}
         onDismiss={() => onDismiss(notice)}
         onClick={newest ? undefined : () => toggle(notice.key)}
       />
@@ -171,11 +277,12 @@ export const phoneFadeKey = (key: string) => `phone:${key}` // i18n-ok
 
 // In the PC pop-up, below the emails (mockup 2.1): "N phone notifications · Dismiss all" above
 // them when there are 2 or more, like the emails' head
-export function PhonePopupCards({ notices, apps, fading, onDismiss }: {
+export function PhonePopupCards({ notices, apps, fading, onDismiss, onReplying }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
   fading: Set<string>
   onDismiss: (keys: string[]) => void
+  onReplying: (keys: Set<string>) => void
 }) {
   if (notices.length === 0) return null
   return (
@@ -186,7 +293,7 @@ export function PhonePopupCards({ notices, apps, fading, onDismiss }: {
           <button onClick={() => onDismiss(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>
         </div>
       )}
-      <PhoneCards notices={notices} apps={apps} fading={fading} onDismiss={(notice) => onDismiss([notice.key])} />
+      <PhoneCards notices={notices} apps={apps} fading={fading} onDismiss={(notice) => onDismiss([notice.key])} onReplying={onReplying} />
     </>
   )
 }

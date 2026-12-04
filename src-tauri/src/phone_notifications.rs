@@ -4,16 +4,19 @@
 // phone answers with everything it shows now, then each change. A dismiss on either side is told
 // to the other. Nothing is stored on disk on either side: memory only.
 //
-// Messages (first byte, then JSON or text), next to the link's own (link_session.rs):
-// PC → phone: FILTER, DISMISS, APPS · phone → PC: START, POSTED…, DONE (a full list), POSTED,
-// REMOVED, APP (an app's name and icon, before its first notification), APP_LIST.
+// Messages (first byte, then JSON or text), next to the link's own (link_session.rs: A a P p F,
+// never reuse those: the link would take them as its own):
+// PC → phone: FILTER, DISMISS, APPS, ACT · phone → PC: START, POSTED…, DONE (a full list), POSTED,
+// REMOVED, APP (an app's name and icon, before its first notification), APP_LIST, ACTED.
 
 use crate::link_session::{Links, Listener};
 use serde::{Deserialize, Serialize};
 #[cfg(any(target_os = "android", test))]
 use std::collections::HashSet;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 #[cfg(any(target_os = "android", test))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -26,6 +29,13 @@ const DONE: u8 = b'D'; // the full list ended
 const REMOVED: u8 = b'x'; // the key, as text
 const APP: u8 = b'i'; // JSON App
 const APP_LIST: u8 = b'l'; // JSON [AppRow]
+const ACT: u8 = b'B'; // JSON Act: press one of a notification's buttons (Reply: with the text)
+const ACTED: u8 = b'b'; // JSON Acted: pressed or not
+
+/// How long the PC waits for the phone to say a button was pressed
+const ACT_WAIT: Duration = Duration::from_secs(10);
+/// A reply's longest text (fits in the link's frame)
+const MAX_REPLY: usize = 4000;
 
 /// Notifications pop up on the PC only if they're this recent (no flood of pop-ups after an hour
 /// away; user, 2026-12-02)
@@ -40,6 +50,10 @@ const MAX_LINE: usize = 400;
 const MAX_LINES: usize = 3; // a chat: its last 3 messages
 #[cfg(any(target_os = "android", test))]
 const MAX_PICTURE: usize = 40 * 1024; // base64
+#[cfg(any(target_os = "android", test))]
+const MAX_BUTTONS: usize = 3; // like Android
+#[cfg(any(target_os = "android", test))]
+const MAX_BUTTON: usize = 40; // a button's words
 
 /// Which apps are sent, set on the PC: only `apps`, or all except `apps`
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -72,6 +86,36 @@ pub struct Notice {
   pub held: bool, // held back by the phone's Do Not Disturb: the list only, never a pop-up
   #[serde(default)]
   pub age: u64, // ms between `posted` and its sending (the two clocks may differ)
+  #[serde(default)]
+  pub buttons: Vec<Button>, // its own buttons the PC can press (none opening an app on the phone)
+}
+
+/// One of a notification's own buttons: `index` = its place in Android's list, `reply` = it takes
+/// a text (Reply)
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Button {
+  pub index: u32,
+  pub title: String,
+  #[serde(default)]
+  pub reply: bool,
+}
+
+/// The PC asks the phone to press a button (`id` = the PC's number for the answer)
+#[derive(Serialize, Deserialize)]
+struct Act {
+  id: u64,
+  key: String,
+  index: u32,
+  title: String,
+  #[serde(default)]
+  text: Option<String>,
+}
+
+/// The phone's answer: pressed or not
+#[derive(Serialize, Deserialize)]
+struct Acted {
+  id: u64,
+  done: bool,
 }
 
 /// An app's name and icon (base64 PNG)
@@ -143,6 +187,9 @@ pub trait Android: Send + Sync {
   fn dismiss(&self, keys: &[String]);
   /// The phone's apps that have a launcher icon: (package, name)
   fn apps(&self) -> Vec<(String, String)>;
+  /// Presses the button at `index` of this notification (Reply: with `text`); false if it's gone
+  /// or refused
+  fn act(&self, key: &str, index: u32, text: Option<&str>) -> bool;
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -183,6 +230,10 @@ impl PhoneSide {
     let skip = notice.lines.len().saturating_sub(MAX_LINES);
     notice.lines = notice.lines.iter().skip(skip).map(|line| cut(line, MAX_LINE)).collect();
     notice.picture = small(notice.picture);
+    notice.buttons.truncate(MAX_BUTTONS);
+    for button in &mut notice.buttons {
+      button.title = cut(&button.title, MAX_BUTTON);
+    }
     let app = App { app: notice.app.clone(), name: cut(&posted.app_name, MAX_TITLE), icon: small(posted.icon) };
 
     let mut state = self.state.lock().unwrap();
@@ -254,6 +305,21 @@ impl PhoneSide {
       .collect();
     self.links.send(&message(APP_LIST, &rows));
   }
+
+  // The PC pressed a button: only one the PC was sent, still the same (checked against the copy
+  // here: an update could have moved the buttons)
+  fn act(&self, act: Act) {
+    let same = {
+      let state = self.state.lock().unwrap();
+      let notice = state.all.get(&act.key).filter(|_| state.sent.contains(&act.key));
+      notice.is_some_and(|notice| {
+        let reply = act.text.is_some();
+        notice.buttons.iter().any(|button| button.index == act.index && button.title == act.title && button.reply == reply)
+      })
+    };
+    let done = same && self.android.act(&act.key, act.index, act.text.as_deref());
+    self.links.send(&message(ACTED, &Acted { id: act.id, done }));
+  }
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -280,6 +346,11 @@ impl Listener for PhoneSide {
         }
       }
       APPS => self.app_list(),
+      ACT => {
+        if let Some(act) = read::<Act>(rest) {
+          self.act(act);
+        }
+      }
       _ => {}
     }
   }
@@ -331,6 +402,9 @@ pub struct PcSide {
   state: Mutex<OnPc>,
   links: Links,
   tell: Mutex<Option<TellPc>>,
+  // Buttons pressed, waiting for the phone's answer (by number); dropped when the link ends
+  acting: Mutex<HashMap<u64, mpsc::Sender<bool>>>,
+  next: AtomicU64,
 }
 
 #[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
@@ -341,7 +415,13 @@ impl PcSide {
   pub fn start(links: Links) -> Arc<PcSide> {
     let filter = Filter { except: cfg!(debug_assertions), apps: vec![] };
     let state = OnPc { filter, ..OnPc::default() };
-    let side = Arc::new(PcSide { state: Mutex::new(state), links: links.clone(), tell: Mutex::default() });
+    let side = Arc::new(PcSide {
+      state: Mutex::new(state),
+      links: links.clone(),
+      tell: Mutex::default(),
+      acting: Mutex::default(),
+      next: AtomicU64::new(1),
+    });
     links.listen(side.clone());
     side
   }
@@ -412,6 +492,30 @@ impl PcSide {
     if closed {
       self.tell(Told::Popped);
     }
+  }
+
+  /// Presses a notification's button on the phone (Reply: with `text`) and waits for the answer:
+  /// false if not connected, the button or notification is gone, or the phone refused
+  pub fn act(&self, key: &str, index: u32, text: Option<String>) -> bool {
+    if text.as_ref().is_some_and(|text| text.trim().is_empty() || text.chars().count() > MAX_REPLY) {
+      return false;
+    }
+    let title = {
+      let state = self.state.lock().unwrap();
+      let notice = state.list.get(key).or_else(|| state.popped.get(key));
+      let button = notice.and_then(|notice| notice.buttons.iter().find(|button| button.index == index));
+      match button {
+        Some(button) if button.reply == text.is_some() => button.title.clone(),
+        _ => return false,
+      }
+    };
+    let id = self.next.fetch_add(1, Ordering::Relaxed);
+    let (to, answer) = mpsc::channel();
+    self.acting.lock().unwrap().insert(id, to);
+    let act = Act { id, key: key.to_string(), index, title, text };
+    let done = self.links.send(&message(ACT, &act)) && answer.recv_timeout(ACT_WAIT).unwrap_or(false);
+    self.acting.lock().unwrap().remove(&id);
+    done
   }
 
   /// Asks the phone for its app list (answered with `Told::Apps`); false if not connected
@@ -506,6 +610,13 @@ impl Listener for PcSide {
           let Some(rows) = read::<Vec<AppRow>>(rest) else { return };
           vec![Told::Apps(rows)]
         }
+        ACTED => {
+          let Some(acted) = read::<Acted>(rest) else { return };
+          if let Some(to) = self.acting.lock().unwrap().remove(&acted.id) {
+            let _ = to.send(acted.done);
+          }
+          vec![]
+        }
         _ => vec![],
       }
     };
@@ -522,6 +633,7 @@ impl Listener for PcSide {
       state.list.clear();
       state.incoming = None;
     }
+    self.acting.lock().unwrap().clear(); // the ones waiting: not pressed
     self.tell(Told::Changed);
   }
 }
@@ -576,6 +688,13 @@ pub mod pc {
     side.close_popped(keys);
   }
 
+  /// Presses a notification's button on the phone (Reply: with `text`): true once the phone did
+  #[tauri::command]
+  pub async fn phone_notice_act(side: State<'_, Arc<PcSide>>, key: String, index: u32, text: Option<String>) -> Result<bool, String> {
+    let side = side.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || side.act(&key, index, text)).await.map_err(|error| error.to_string())
+  }
+
   /// Asks the phone for its app list ("phone-apps" answers); false if not connected
   #[tauri::command]
   pub fn phone_apps(side: State<'_, Arc<PcSide>>) -> bool {
@@ -594,6 +713,7 @@ mod tests {
   #[derive(Clone, Default)]
   struct FakeAndroid {
     dismissed: Arc<Mutex<Vec<String>>>,
+    pressed: Arc<Mutex<Vec<(String, u32, Option<String>)>>>,
   }
 
   impl Android for FakeAndroid {
@@ -602,6 +722,10 @@ mod tests {
     }
     fn apps(&self) -> Vec<(String, String)> {
       vec![("chat.app".into(), "Chat".into()), ("bank.app".into(), "Bank".into())]
+    }
+    fn act(&self, key: &str, index: u32, text: Option<&str>) -> bool {
+      self.pressed.lock().unwrap().push((key.into(), index, text.map(String::from)));
+      key != "refused"
     }
   }
 
@@ -875,5 +999,59 @@ mod tests {
     quiet(&pair);
     pair.phone.posted("{not json");
     assert!(quiet(&pair).is_empty());
+  }
+
+  fn with_buttons(key: &str) -> String {
+    let mut json: serde_json::Value = serde_json::from_str(&posted(key, "chat.app", "Léa", 0, false)).unwrap();
+    json["buttons"] = serde_json::json!([
+      { "index": 0, "title": "Reply", "reply": true },
+      { "index": 2, "title": "Mark as read" },
+      { "index": 3, "title": "Archive" },
+      { "index": 4, "title": "One too many" }
+    ]);
+    json.to_string()
+  }
+
+  #[test]
+  fn buttons_pressed_from_the_pc() {
+    let pair = pair(|phone| {
+      phone.posted(&with_buttons("a"));
+      phone.posted(&with_buttons("refused"));
+    });
+    changed(&pair);
+    assert_eq!(pair.pc.shown().notices[0].buttons.len(), MAX_BUTTONS); // at most 3, like Android
+    assert!(pair.pc.act("a", 0, Some("On my way".into())));
+    assert!(pair.pc.act("a", 2, None));
+    let pressed = vec![("a".to_string(), 0, Some("On my way".to_string())), ("a".to_string(), 2, None)];
+    assert_eq!(*pair.android.pressed.lock().unwrap(), pressed);
+    // Not pressed: the phone refused, a reply without text (or a text for a plain button), an
+    // empty or too long text, a button or notification the PC doesn't have
+    assert!(!pair.pc.act("refused", 2, None));
+    assert!(!pair.pc.act("a", 0, None));
+    assert!(!pair.pc.act("a", 2, Some("text".into())));
+    assert!(!pair.pc.act("a", 0, Some("  ".into())));
+    assert!(!pair.pc.act("a", 0, Some("x".repeat(MAX_REPLY + 1))));
+    assert!(!pair.pc.act("a", 4, None));
+    assert!(!pair.pc.act("gone", 2, None));
+    assert_eq!(pair.android.pressed.lock().unwrap().len(), 3);
+    // The phone's copy changed (an update moved the buttons): refused there
+    let mut moved: serde_json::Value = serde_json::from_str(&with_buttons("a")).unwrap();
+    moved["buttons"][1]["title"] = "Delete".into();
+    let moved = serde_json::from_value::<Posted>(moved).unwrap().notice;
+    pair.phone.state.lock().unwrap().all.insert("a".into(), moved);
+    assert!(!pair.pc.act("a", 2, None));
+    assert_eq!(pair.android.pressed.lock().unwrap().len(), 3);
+  }
+
+  #[test]
+  fn a_button_while_not_connected_is_not_pressed() {
+    let pair = pair(|phone| phone.posted(&with_buttons("a")));
+    changed(&pair);
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    changed(&pair);
+    // The pop-up's card stays, its buttons don't reach the phone
+    assert_eq!(popped(&pair), vec!["a"]);
+    assert!(!pair.pc.act("a", 2, None));
+    assert!(pair.android.pressed.lock().unwrap().is_empty());
   }
 }

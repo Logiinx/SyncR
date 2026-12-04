@@ -10,6 +10,7 @@
     "core:default",
     "core:window:allow-set-size",
     "core:window:allow-set-position",
+    "core:window:allow-set-focus",
     "opener:default",
     "allow-protect-secret",
     "allow-unprotect-secret",
@@ -17,6 +18,7 @@
     "allow-save-attachment",
     "allow-phone-popped",
     "allow-phone-popped-close",
-    "allow-phone-notices-dismiss"
+    "allow-phone-notices-dismiss",
+    "allow-phone-notice-act"
   ]
 }

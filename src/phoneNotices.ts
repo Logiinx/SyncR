@@ -16,7 +16,11 @@ export type PhoneNotice = {
   posted: number
   picture: string | null // a contact's photo (base64 PNG)
   silent: boolean
+  buttons: NoticeButton[] // its own buttons the PC can press (none opening an app on the phone)
 }
+
+// `index` = its place in Android's list, `reply` = it takes a text (Reply)
+export type NoticeButton = { index: number; title: string; reply: boolean }
 
 export type PhoneApp = { app: string; name: string; icon: string | null } // icon: base64 PNG
 export type PhoneAppRow = { app: string; name: string; last: number | null } // last: ms ago
@@ -87,6 +91,14 @@ export function usePhonePopped() {
 export function closePhonePopped(keys: string[]) {
   void invoke('phone_popped_close', { keys }).catch((error) => console.error('Phone pop-up card not closed', error))
 }
+
+// Presses one of a notification's own buttons on the phone (Reply: with the text): true once the
+// phone did; false when not connected, the notification or button is gone, or the app refused
+export const pressPhoneButton = (key: string, index: number, text?: string) =>
+  invoke<boolean>('phone_notice_act', { key, index, text: text ?? null }).catch((error) => {
+    console.error('Phone notification button not pressed', error)
+    return false
+  })
 
 // Asks the phone for its app list (arrives in `appList`); false if not connected
 export const askPhoneApps = () => invoke<boolean>('phone_apps').catch(() => false)

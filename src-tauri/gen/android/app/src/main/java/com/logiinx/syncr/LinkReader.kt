@@ -2,6 +2,7 @@ package com.logiinx.syncr
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,8 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Base64
@@ -30,8 +33,8 @@ import java.util.concurrent.Executors
 // notification comes, the screen turns on or the Wi-Fi comes back.
 //
 // It also hands every notification to SyncR's Rust part (phone_notifications.rs), which sends
-// the ones the PC's filter lets through, and does what the PC asks: dismiss, the app list (Rust
-// calls `dismiss` and `apps` below by name).
+// the ones the PC's filter lets through, and does what the PC asks: dismiss, the app list, pressing
+// a button (Rust calls `dismiss`, `apps` and `act` below by name).
 class LinkReader : NotificationListenerService() {
   private var screen: BroadcastReceiver? = null
   private var wifi: ConnectivityManager.NetworkCallback? = null
@@ -59,6 +62,34 @@ class LinkReader : NotificationListenerService() {
         reader.cancelNotifications(Array(list.length()) { list.getString(it) })
       } catch (error: Exception) {
         android.util.Log.e("SyncR", "Notifications not dismissed", error)
+      }
+    }
+
+    // Called by Rust: presses the button at `index` of this notification (Reply: with `text`).
+    // False if it's gone or refused.
+    @JvmStatic
+    fun act(key: String, index: Int, text: String?): Boolean {
+      val reader = running ?: return false
+      return try {
+        val found = reader.getActiveNotifications(arrayOf(key))?.firstOrNull() ?: return false
+        val action = found.notification.actions?.getOrNull(index) ?: return false
+        val intent = action.actionIntent ?: return false
+        if (text == null) {
+          intent.send()
+          return true
+        }
+        val all = action.remoteInputs ?: return false
+        val inputs = all.filter { it.allowFreeFormInput }
+        if (inputs.isEmpty()) return false
+        val results = Bundle()
+        inputs.forEach { results.putCharSequence(it.resultKey, text) }
+        val filled = Intent()
+        RemoteInput.addResultsToIntent(all, filled, results)
+        intent.send(reader, 0, filled)
+        true
+      } catch (error: Exception) {
+        android.util.Log.e("SyncR", "Button not pressed", error)
+        false
       }
     }
 
@@ -199,6 +230,18 @@ class LinkReader : NotificationListenerService() {
     }
     val picture = try { png(n.getLargeIcon()?.loadDrawable(this)) } catch (error: Exception) { null }
 
+    // Its own buttons the PC can press (at most 3, like Android): not the ones opening an app,
+    // which Android blocks from the background (before Android 12 that can't be told: all sent)
+    val buttons = JSONArray()
+    n.actions?.forEachIndexed { index, action ->
+      val intent = action.actionIntent
+      val title = action.title?.toString()
+      if (buttons.length() >= 3 || intent == null || title.isNullOrBlank()) return@forEachIndexed
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && intent.isActivity) return@forEachIndexed
+      val reply = action.remoteInputs?.any { it.allowFreeFormInput } == true
+      buttons.put(JSONObject().put("index", index).put("title", title).put("reply", reply))
+    }
+
     return JSONObject()
       .put("key", notification.key)
       .put("app", app)
@@ -209,6 +252,7 @@ class LinkReader : NotificationListenerService() {
       .put("picture", picture ?: JSONObject.NULL)
       .put("silent", rank.silent)
       .put("held", rank.held)
+      .put("buttons", buttons)
       .put("appName", name)
       .put("icon", icon ?: JSONObject.NULL)
       .toString()

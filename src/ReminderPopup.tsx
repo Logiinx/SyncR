@@ -174,15 +174,16 @@ function ReminderPopup() {
   const videoKeys = videos.map(({ alert }) => videoFadeKey(alert.id)).join(' ')
   const queuedKey = queued && queuedFadeKey(queued.at)
   const phoneKeys = phone.notices.map((notice) => phoneFadeKey(notice.key)).join('\n') // a key may hold spaces
+  const [replying, setReplying] = useState<Set<string>>(new Set()) // phone cards being answered: they don't fade
   const fadeCards = useMemo(
     () => [
       ...(battery ? [{ key: LOW_ALERT_ID }] : []),
       ...mails,
       ...(videoKeys ? videoKeys.split(' ').map((key) => ({ key })) : []),
-      ...(phoneKeys ? phoneKeys.split('\n').map((key) => ({ key })) : []),
+      ...(phoneKeys ? phoneKeys.split('\n').map((key) => ({ key, opened: replying.has(key) })) : []),
       ...(queuedKey ? [{ key: queuedKey, fadeAfter: QUEUED_FADE_SECONDS }] : []),
     ],
-    [battery, mails, videoKeys, phoneKeys, queuedKey],
+    [battery, mails, videoKeys, phoneKeys, replying, queuedKey],
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
@@ -212,7 +213,13 @@ function ReminderPopup() {
           onRead={read}
         />
       )}
-      {!reading && <PhonePopupCards notices={phone.notices} apps={phone.apps} fading={fading} onDismiss={dismissPhoneNotices} />}
+      {!reading && <PhonePopupCards
+          notices={phone.notices}
+          apps={phone.apps}
+          fading={fading}
+          onDismiss={dismissPhoneNotices}
+          onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
+        />}
       {!reading && <VideoCards shown={videos} fading={fading} onAction={(alert, action) => sendFromPopup({ id: alert.id, action })} />}
       {!reading && queued && (
         <QueuedCard
