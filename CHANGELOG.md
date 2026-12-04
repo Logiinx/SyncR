@@ -23,6 +23,9 @@ All notable changes to SyncR. Newest version first.
 - **Better:** a ✉ line above the pop-up’s emails, in the Mail tab’s color, even for one
 - **Changed:** the pop-up bell sits right after the name (Gmail accounts, Follows)
 
+**Video** (PC only)
+- **Fixed:** YouTube lives stopping their time bar after a while, as if over
+
 ## [1.9.0] - 2026-12-01
 
 **App**

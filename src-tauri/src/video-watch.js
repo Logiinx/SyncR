@@ -302,14 +302,31 @@
     // Subtitles just asked for: { value: their track ('' = off), at }
     const ASK_SHOWS = 3000 // ms
     let asked = null
+    // A stream watched live: YouTube's own length stays put (measured: frozen for minutes while the
+    // stream went on), so the bar ended there and the time ran past it ("50:12 / 49:55"). Its
+    // progress state's seekableEnd is where the stream has got to; loaded runs a little past it.
+    const liveNow = () => !!player.getVideoData?.()?.isLive
+    const liveEdge = () => {
+      const state = liveNow() && player.getProgressState?.()
+      return state && state.seekableEnd > 0 ? state : null
+    }
     const media = {
       element,
       paused: () => ![1, 3].includes(player.getPlayerState()),
       // YouTube's own short form (its Share button's)
       link: (at) => `https://youtu.be/${player.getVideoData().video_id}${at ? `?t=${at}` : ''}`,
       time: () => player.getCurrentTime() || 0,
-      duration: () => player.getDuration() || 0,
-      bufferedEnd: () => (player.getVideoLoadedFraction() || 0) * (player.getDuration() || 0),
+      duration: () => {
+        const edge = liveEdge()
+        return edge ? Math.max(edge.seekableEnd, player.getCurrentTime() || 0) : player.getDuration() || 0
+      },
+      bufferedEnd: () => {
+        const edge = liveEdge()
+        if (edge) return Math.min(edge.loaded || 0, edge.seekableEnd)
+        return (player.getVideoLoadedFraction() || 0) * (player.getDuration() || 0)
+      },
+      // controls.js: no end card near a live stream's end (it keeps moving)
+      live: liveNow,
       play: () => player.playVideo(),
       pause: () => player.pauseVideo(),
       seek: (seconds) => player.seekTo(seconds, true),

@@ -23,6 +23,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** une ligne ✉ au-dessus des e-mails du pop-up, dans la couleur de l’onglet Mail, même pour un seul
 - **Changé :** la cloche des pop-ups suit le nom (comptes Gmail, Chaînes suivies)
 
+**Vidéo** (PC uniquement)
+- **Corrigé :** la barre des directs YouTube qui s’arrêtait au bout d’un moment, comme s’ils étaient finis
+
 ## [1.9.0] - 2026-12-01
 
 **Application**
