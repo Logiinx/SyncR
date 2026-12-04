@@ -4,8 +4,8 @@ import './fonts.css'
 import './index.css'
 import App from './App.tsx'
 import { applyAppearance, applyBackground, loadAppearance } from './appearance'
-import { isPopupPage } from './popupWindow'
-import ReminderPopup from './ReminderPopup'
+import { popupPageOf } from './popupWindow'
+import ReminderPopup, { PhonePopup } from './ReminderPopup'
 import { setUpScrollbars } from './scrollbars'
 import { setUpBoardTab } from './boardTab'
 import { startClosingAnimations } from './animations'
@@ -26,8 +26,9 @@ import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
 import { startPhoneLink } from './phoneLink'
 
-// The desktop reminder pop-up window loads this same page (popupWindow.ts)
-const isPopup = isPopupPage()
+// The desktop pop-up windows (reminders etc., the phone's own) load this same page (popupWindow.ts)
+const popupPage = popupPageOf() // the reminder pop-up, or the phone's own one
+const isPopup = popupPage !== null
 
 // Before the first paint, so the app never shows at the wrong size.
 // Not in the pop-up: it measures itself in plain pixels to size its window (only the background).
@@ -78,7 +79,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
   else if (state === 'key-missing') root.render(<StrictMode><KeyMissing /></StrictMode>)
   else if (isPopup) {
     followLanguageChoice()
-    root.render(<StrictMode><ReminderPopup /></StrictMode>)
+    root.render(<StrictMode>{popupPage === 'phone' ? <PhonePopup /> : <ReminderPopup />}</StrictMode>)
   }
   if (state === 'ready' && !isPopup) showApp()
   else if (state !== 'locked') ready()

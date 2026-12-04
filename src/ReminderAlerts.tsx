@@ -100,7 +100,9 @@ function ReminderAlerts() {
   useMailCheck(mailOn) // PC: new emails go to the pop-up too
   useEffect(() => (mailOn ? startMailbox() : undefined), [mailOn]) // PC: the Mail tab's list, ready before the tab opens
   useEffect(() => {
-    if (isPcApp()) popupMonitor().catch((error) => console.error(error)) // PC: notes where the pop-up's screen is
+    if (!isPcApp()) return // PC: notes where the pop-ups' screens are
+    popupMonitor().catch((error) => console.error(error))
+    popupMonitor('phone').catch((error) => console.error(error))
   }, [])
   useInstantMail(mailOn) // PC: and within seconds, once set up (Settings → Mail)
   const mails = useMailAlerts()
@@ -108,7 +110,7 @@ function ReminderAlerts() {
   const videos = useShownVideoAlerts(useVideoAlerts()) // PC: new videos of bell channels
   const queued = useQueuedNote() // PC: "Added to queue" (the link shortcut, videoPaste.ts)
   const phone = usePhonePopped().notices.length // PC: the phone's notifications (phase 3)
-  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0) + phone)
+  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0), phone)
   const showCards = !isPcApp() || popupFailed
   useChime(showCards ? due : undefined)
 

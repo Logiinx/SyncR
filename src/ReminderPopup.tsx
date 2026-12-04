@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useLanguage } from './i18n'
 import { LogicalSize } from '@tauri-apps/api/dpi'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { BACKGROUND_KEY, loadBackground } from './desktop'
+import { loadBackground, onBackgroundChange } from './desktop'
 import { useDueReminders, type DueItem } from './dueReminders'
 import { useMailAlerts, type MailAction, type MailAlert } from './mailAlerts'
 import MailReader from './MailReader'
@@ -14,14 +14,14 @@ import { playEmailSound, playReminderSound } from './sounds'
 import { ReminderCards } from './ReminderAlerts'
 import { loadAppearance } from './appearance'
 import { EASE_CLOSE, EASE_OPEN, TIMING } from './animations'
-import { POPUP_WIDTH, popupPlacer, READER_WIDTH, sendFromPopup } from './popupWindow'
+import { POPUP_WIDTH, popupPlacer, READER_WIDTH, sendFromPopup, usePhoneOwnWindow } from './popupWindow'
 import { LOW_ALERT_ID, useLowAlert, type LowAlert } from './mouseBattery'
 import { BatteryCard } from './BatteryCard'
 import { useVideoAlerts } from './videoAlerts'
 import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './VideoAlertCards'
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
 import { isPcApp } from './platform'
-import { closePhonePopped, dismissPhoneNotices, usePhonePopped } from './phoneNotices'
+import { closePhonePopped, dismissPhoneNotices, usePhonePopped, type PhonePopped } from './phoneNotices'
 import { phoneFadeKey, PhonePopupCards } from './PhoneCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
@@ -35,7 +35,8 @@ function ReminderPopup() {
   const battery = useLowAlert()
   const queued = useQueuedNote()
   const videos = useShownVideoAlerts(useVideoAlerts()) ?? []
-  const phone = usePhonePopped()
+  const popped = usePhonePopped()
+  const phone = usePhoneOwnWindow() ? NO_PHONE : popped // in their own window (PhonePopup below)
   useGmailAccounts() // redraws the cards when an account's color changes
   usePopupSounds(due, mails, battery, videos.map(({ alert }) => alert.id))
   const listRef = useRef<HTMLDivElement>(null)
@@ -146,11 +147,10 @@ function ReminderPopup() {
     refitRef.current = refit
     const observer = new ResizeObserver(refit)
     observer.observe(list)
-    const onStorage = (e: StorageEvent) => e.key === BACKGROUND_KEY && refit()
-    window.addEventListener('storage', onStorage)
+    const stop = onBackgroundChange(refit)
     return () => {
       observer.disconnect()
-      window.removeEventListener('storage', onStorage)
+      stop()
     }
   }, [])
   // The first frame of an open email: cut to the cards' size, so nothing jumps before the
@@ -252,6 +252,55 @@ function ReminderPopup() {
   )
 }
 
+const NO_PHONE: PhonePopped = { notices: [], apps: {} }
+
+// The phone's own pop-up window (Settings → Phone → Pop-up, a spot of its own: popupWindow.ts):
+// only the phone's cards, sized and placed like the other pop-up, fading the same way (paused
+// while the mouse is over this window).
+export function PhonePopup() {
+  useLanguage()
+  const phone = usePhonePopped()
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    let queue = Promise.resolve()
+    const fit = async () => {
+      const place = await popupPlacer('phone')
+      const height = Math.min(Math.ceil(list.getBoundingClientRect().height), place(0).maxHeight)
+      if (height > 0) await placeWindow({ width: POPUP_WIDTH, height }, place)
+    }
+    const refit = () => {
+      queue = queue.then(fit).catch((error) => console.error(error))
+    }
+    const observer = new ResizeObserver(refit)
+    observer.observe(list)
+    const stop = onBackgroundChange(refit)
+    return () => {
+      observer.disconnect()
+      stop()
+    }
+  }, [])
+  const phoneKeys = phone.notices.map((notice) => phoneFadeKey(notice.key)).join('\n') // a key may hold spaces
+  const [replying, setReplying] = useState<Set<string>>(new Set())
+  const fadeCards = useMemo(
+    () => (phoneKeys ? phoneKeys.split('\n').map((key) => ({ key, opened: replying.has(key) })) : []),
+    [phoneKeys, replying],
+  )
+  const { fading } = useFade(fadeCards, false)
+  return (
+    <div ref={listRef} className="reminder-popup" role="alert">
+      <PhonePopupCards
+        notices={phone.notices}
+        apps={phone.apps}
+        fading={fading}
+        onDismiss={dismissPhoneNotices}
+        onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
+      />
+    </div>
+  )
+}
+
 // One sound for what's new since the last change: the reminder sound if a reminder is among
 // it (also when an email came at the same time), else the email sound (emails, low battery,
 // videos). None for the phone's notifications: the phone plays its own.
@@ -300,6 +349,11 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number }[],
     for (const key of since.current.keys()) {
       if (!mails.some((mail) => mail.key === key)) since.current.delete(key) // gone
     }
+    // Gone cards aren't fading any more: one coming back (a phone chat's new message) shows again
+    setFading((keys) => {
+      const kept = new Set([...keys].filter((key) => mails.some((mail) => mail.key === key)))
+      return kept.size === keys.size ? keys : kept
+    })
     if (paused) {
       since.current.clear() // the delay starts again once the pause ends
       setFading(new Set())

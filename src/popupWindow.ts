@@ -4,7 +4,18 @@ import { emit, listen } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { PhysicalPosition } from '@tauri-apps/api/dpi'
 import { availableMonitors, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
-import { findScreen, loadBackground, saveBackground, screenChange, screenChoice, type ScreenFor } from './desktop'
+import {
+  findScreen,
+  loadBackground,
+  onBackgroundChange,
+  phoneOwnWindow,
+  saveBackground,
+  screenChange,
+  screenChoice,
+  type Background,
+  type PopupSpot,
+  type ScreenFor,
+} from './desktop'
 import { openAlertEvent, runAction, type DueItem, type ReminderAction } from './dueReminders'
 import { runMailAction, type MailAction, type MailAlert } from './mailAlerts'
 import { closeLowAlert, type LowAlert } from './mouseBattery'
@@ -24,8 +35,12 @@ import { isPcApp } from './platform'
 // The main window opens and closes it; the pop-up (ReminderPopup.tsx) shows the reminders
 // itself (same database) and sends its button clicks back here, so all changes and syncing
 // happen in the main window.
+// The phone's notifications may have their own pop-up window instead (Settings → Phone → Pop-up):
+// same page, ?view=phone-popup, only their cards (PhonePopup in ReminderPopup.tsx).
 
 export const POPUP_LABEL = 'reminder-popup'
+export const PHONE_POPUP_LABEL = 'phone-popup'
+const labelOf = (of: ScreenFor) => (of === 'popup' ? POPUP_LABEL : PHONE_POPUP_LABEL)
 export const POPUP_WIDTH = 390
 export const READER_WIDTH = 600 // while an email is open to read (MailReader.tsx)
 const MARGIN = 12 // from the screen edges
@@ -63,11 +78,13 @@ function onPopupMessage(handle: (message: PopupMessage) => void): () => void {
   return () => channel.close()
 }
 
-// Is this page the pop-up? By its window label in the desktop app (works whatever its
-// address), or by ?view=reminder-popup (browser test)
-export const isPopupPage = () =>
-  new URLSearchParams(location.search).get('view') === POPUP_LABEL ||
-  (isPcApp() && getCurrentWindow().label === POPUP_LABEL)
+// Is this page a pop-up, and which? By its window label in the desktop app (works whatever its
+// address), or by ?view=reminder-popup / ?view=phone-popup (browser test)
+export function popupPageOf(): ScreenFor | null {
+  const labels = [new URLSearchParams(location.search).get('view'), isPcApp() ? getCurrentWindow().label : null]
+  return labels.includes(POPUP_LABEL) ? 'popup' : labels.includes(PHONE_POPUP_LABEL) ? 'phone' : null
+}
+export const isPopupPage = () => popupPageOf() !== null
 
 // The screen a pop-up shows on (Settings): the chosen one while it's plugged in, else the
 // main one. Keeps the chosen screen's name and spot up to date (also called once at start, so
@@ -84,25 +101,32 @@ export async function popupMonitor(of: ScreenFor = 'popup'): Promise<Monitor | n
   return findScreen(monitors, choice) ?? main
 }
 
-// Where a pop-up of this height and width (logical pixels) goes: the chosen corner of its screen's work
-// area (the screen without the taskbar). In physical pixels with that screen's scale, so it
-// also lands right on a second screen with another scale than the main one.
-// maxHeight / maxWidth: the most it may grow (logical pixels), the work area's size.
-export async function popupPlace(height: number, width = POPUP_WIDTH) {
-  return (await popupPlacer())(height, width)
+// The spot a pop-up shows at. The phone's own window: its spot; until Move by hand (3B-3), "by hand"
+// uses the other pop-ups' corner.
+function popupSpot(b: Background, of: ScreenFor): PopupSpot {
+  if (of === 'popup' || b.phonePopupPlace === 'with-others' || b.phonePopupPlace === 'by-hand') return b.popupCorner
+  return b.phonePopupPlace
 }
 
-// The same, with the screen and corner looked up once: for the many steps of an animation
-export async function popupPlacer() {
-  const monitor = await popupMonitor()
-  const { popupCorner } = loadBackground()
+// Where a pop-up of this height and width (logical pixels) goes: the chosen spot of its screen's work
+// area (the screen without the taskbar). A middle spot keeps the window centred on it as it grows.
+// In physical pixels with that screen's scale, so it also lands right on a second screen with
+// another scale than the main one. maxHeight / maxWidth: the most it may grow (logical pixels), the
+// work area's size. The screen and spot are looked up once: for the many steps of an animation.
+export async function popupPlacer(of: ScreenFor = 'popup') {
+  const monitor = await popupMonitor(of)
+  const spot = popupSpot(loadBackground(), of)
   return (height: number, width = POPUP_WIDTH) => {
     if (!monitor) return { position: new PhysicalPosition(100, 100), scale: 1, maxHeight: 600, maxWidth: 800 }
     const { position, size } = monitor.workArea
     const scale = monitor.scaleFactor
     const margin = MARGIN * scale
-    const x = popupCorner.endsWith('left') ? position.x + margin : position.x + size.width - width * scale - margin
-    const y = popupCorner.startsWith('top') ? position.y + margin : position.y + size.height - height * scale - margin
+    const x = spot.endsWith('left') ? position.x + margin
+      : spot.endsWith('right') ? position.x + size.width - width * scale - margin
+      : position.x + (size.width - width * scale) / 2
+    const y = spot.startsWith('top') ? position.y + margin
+      : spot.startsWith('bottom') ? position.y + size.height - height * scale - margin
+      : position.y + (size.height - height * scale) / 2
     return {
       position: new PhysicalPosition(Math.round(x), Math.round(y)),
       scale,
@@ -112,30 +136,35 @@ export async function popupPlacer() {
   }
 }
 
-let opening = false
-let wanted = false // something to show: false once all is done (a pop-up still opening then closes)
+// Per window: opening = being created; wanted = something to show (false once all is done: a
+// pop-up still opening then closes)
+const state: Record<ScreenFor, { opening: boolean; wanted: boolean }> = {
+  popup: { opening: false, wanted: false },
+  phone: { opening: false, wanted: false },
+}
 
-async function openPopup(onError: () => void) {
+async function openPopup(of: ScreenFor, onError: () => void) {
   // Marked at once: two changes in a row (e.g. reminders and emails loading at start) must not
   // both open one, the second would fail and the main window would stop closing the pop-up
-  if (opening) return
-  opening = true
+  if (state[of].opening) return
+  state[of].opening = true
   let created = false
   try {
-    if (await WebviewWindow.getByLabel(POPUP_LABEL)) return
-    await createPopup(onError)
+    if (await WebviewWindow.getByLabel(labelOf(of))) return
+    await createPopup(of, onError)
     created = true // "opening" ends when Tauri says it's there (createPopup)
   } finally {
-    if (!created) opening = false
+    if (!created) state[of].opening = false
   }
 }
 
-async function createPopup(onError: () => void) {
+async function createPopup(of: ScreenFor, onError: () => void) {
   const height = 150 // first guess; the pop-up resizes itself to fit
-  const { position, scale } = await popupPlace(height)
-  const popup = new WebviewWindow(POPUP_LABEL, {
-    url: 'index.html?view=reminder-popup',
-    title: t('SyncR reminder'),
+  const { position, scale } = (await popupPlacer(of))(height)
+  const label = labelOf(of)
+  const popup = new WebviewWindow(label, {
+    url: `index.html?view=${label}`,
+    title: of === 'popup' ? t('SyncR reminder') : t('SyncR phone notifications'),
     x: position.x / scale, // the window options take logical pixels
     y: position.y / scale,
     width: POPUP_WIDTH,
@@ -159,18 +188,32 @@ async function createPopup(onError: () => void) {
     useHttpsScheme: true,
   })
   popup.once('tauri://created', () => {
-    opening = false
-    if (!wanted) closePopup() // everything was done while it opened
+    state[of].opening = false
+    if (!state[of].wanted) closePopup(of) // everything was done while it opened
   })
   popup.once('tauri://error', (error) => {
-    console.error('Reminder pop-up failed', error)
-    opening = false
+    console.error(`Pop-up ${label} failed`, error)
+    state[of].opening = false
     onError()
   })
 }
 
-async function closePopup() {
-  await (await WebviewWindow.getByLabel(POPUP_LABEL))?.destroy()
+async function closePopup(of: ScreenFor) {
+  await (await WebviewWindow.getByLabel(labelOf(of)))?.destroy()
+}
+
+// Opens or closes one pop-up window
+function keepPopup(of: ScreenFor, wanted: boolean, onError: () => void) {
+  state[of].wanted = wanted
+  if (wanted) openPopup(of, onError).catch(onError)
+  else closePopup(of).catch((error) => console.error(error))
+}
+
+// Does the phone pop-up have its own window now? (Settings → Phone → Pop-up)
+export function usePhoneOwnWindow() {
+  const [own, setOwn] = useState(() => phoneOwnWindow(loadBackground()))
+  useEffect(() => onBackgroundChange(() => setOwn(phoneOwnWindow(loadBackground()))), [])
+  return own
 }
 
 // A click on a card: the main window comes back from the tray / minimized / behind others
@@ -186,18 +229,22 @@ async function showMainWindow() {
 // pop-up couldn't open (then the main window shows the reminders' cards; the others then wait
 // for the pop-up, PC only anyway).
 // others: how many other cards there are: new videos (VideoAlertCards.tsx), "Added to queue"
-// (1 or 0), the phone's (phoneNotices.ts)
-export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, others: number) {
+// (1 or 0). phone: the phone's (phoneNotices.ts), in their own window when chosen in Settings (if
+// that one can't open, they're still in the 📱 list).
+export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, others: number, phone: number) {
   const [failed, setFailed] = useState(false)
+  const phoneOwn = usePhoneOwnWindow()
 
   // Checked on every change (not just "some due / none due"), so a pop-up closed with
   // Alt+F4 comes back within a minute while reminders are still due
   useEffect(() => {
     if (!isPcApp() || due === undefined || failed) return
-    wanted = due.length > 0 || mails.length > 0 || battery !== null || others > 0
-    if (wanted) openPopup(() => setFailed(true)).catch(() => setFailed(true))
-    else closePopup()
-  }, [due, mails, battery, others, failed])
+    const here = others + (phoneOwn ? 0 : phone)
+    keepPopup('popup', due.length > 0 || mails.length > 0 || battery !== null || here > 0, () => setFailed(true))
+  }, [due, mails, battery, others, phone, phoneOwn, failed])
+  useEffect(() => {
+    if (isPcApp()) keepPopup('phone', phoneOwn && phone > 0, () => {})
+  }, [phone, phoneOwn])
 
   useEffect(() => {
     if (!isPcApp()) return

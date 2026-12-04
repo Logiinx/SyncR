@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "phone-popup",
+  "platforms": ["windows"],
+  "description": "the phone's own pop-up (PhonePopup in ReminderPopup.tsx): sizes and places itself, takes the keyboard for Reply, shows and closes the phone's cards",
+  "windows": [
+    "phone-popup"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-set-focus",
+    "allow-protect-secret",
+    "allow-unprotect-secret",
+    "allow-phone-popped",
+    "allow-phone-popped-close",
+    "allow-phone-notices-dismiss",
+    "allow-phone-notice-act"
+  ]
+}

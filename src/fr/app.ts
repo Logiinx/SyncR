@@ -30,6 +30,7 @@ export const app = {
   Restore: 'Restaurer',
   Maximize: 'Agrandir',
   'SyncR reminder': 'Rappel SyncR',
+  'SyncR phone notifications': 'Notifications du téléphone SyncR',
 
   // Tabs and sidebar
   'Rename note': 'Renommer la note',

@@ -59,9 +59,27 @@ export function loadBackground(): Background {
   return { ...DEFAULTS, ...(reminderSound === false && { reminderSoundId: 'none' as const }), ...stored }
 }
 
+const CHANGED = 'syncr-background-changed'
+
 export function saveBackground(background: Background) {
   write(BACKGROUND_KEY, background)
+  window.dispatchEvent(new Event(CHANGED))
 }
+
+// Calls `then` when these settings change: saved in this window (Settings), or in another of
+// SyncR's windows (same storage)
+export function onBackgroundChange(then: () => void) {
+  const onStorage = (e: StorageEvent) => e.key === BACKGROUND_KEY && then()
+  window.addEventListener(CHANGED, then)
+  window.addEventListener('storage', onStorage)
+  return () => {
+    window.removeEventListener(CHANGED, then)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+// Does the phone pop-up have its own window? ('by-hand': Move by hand, part 3B-3)
+export const phoneOwnWindow = (b: Background) => b.phonePopupPlace !== 'with-others'
 
 export const screenSpot = ({ position, size }: Monitor): ScreenSpot => ({
   x: position.x,

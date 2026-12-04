@@ -9,6 +9,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** see if the PC and phone are connected, and Ping to try the link
 - **New:** the phone’s notifications in the title bar’s 📱 list, ✕ clears them on both (PC only)
 - **New:** new phone notifications pop up on the PC, following the phone’s Do Not Disturb (PC only)
+- **New:** phone pop-ups on any screen, at 1 of 8 spots (Settings → Phone) (PC only)
 - **New:** reply to phone messages from the PC, and use their buttons like “Mark as read” (PC only)
 
 **Mail** (PC only)
