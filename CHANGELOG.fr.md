@@ -17,6 +17,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Rappels**
 - **Nouveau :** les événements récurrents peuvent s’arrêter à une date ou après un nombre de fois
 
+**Notes**
+- **Nouveau :** des images plus petites dans les notes : clic droit sur une image → Taille
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** bouton EN DIRECT pour revenir au direct sur YouTube et Twitch
 - **Nouveau :** le même moment d’une VOD Twitch vu par un autre streamer : menu ⋯

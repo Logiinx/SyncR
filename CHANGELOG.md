@@ -17,6 +17,9 @@ All notable changes to SyncR. Newest version first.
 **Reminders**
 - **New:** repeating events can end on a date or after a number of times
 
+**Notes**
+- **New:** smaller pictures in notes: right-click a picture → Size
+
 **Video** (PC only)
 - **New:** LIVE button to go back to live in YouTube and Twitch streams
 - **New:** a Twitch VOD's same moment from another streamer's view: ⋯ menu

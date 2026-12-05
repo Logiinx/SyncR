@@ -16,7 +16,7 @@ import { ownSaves } from './ownSaves'
 import { endSession } from './noteHistory'
 import Toolbar from './Toolbar'
 import ContextMenu from './ContextMenu'
-import { Image, imageMenuItems } from './image'
+import { Image, imageMenuItems, imageSizeItem } from './image'
 import { OpenLinksOnClick } from './links'
 import { LinkPreviews, linkMenu } from './linkPreviews'
 import { tableExtensions } from './tables'
@@ -124,7 +124,7 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     saving.current = saveNoteContent(note.id, content, editor.getText({ blockSeparator: '\n' }))
     return saving.current
   }
-  const [imageMenu, setImageMenu] = useState<{ pos: number; src: string; x: number; y: number } | null>(null)
+  const [imageMenu, setImageMenu] = useState<{ pos: number; src: string; box: HTMLElement; x: number; y: number } | null>(null)
   const [tableMenu, setTableMenu] = useState<{ x: number; y: number } | null>(null)
   const [cardMenu, setCardMenu] = useState<(NonNullable<ReturnType<typeof linkMenu>> & { x: number; y: number }) | null>(null)
 
@@ -206,7 +206,7 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     return () => window.removeEventListener('syncr-jump', jump)
   }, [editor, note.id])
 
-  // Right-click (long press on a phone) on an image: menu with "Copy image" and "Delete image". In a table:
+  // Right-click (long press on a phone) on an image: menu with "Copy image", "Size" and "Delete image". In a table:
   // the table menu. On a link card: its menu (linkPreviews.ts). Elsewhere in the note, the normal
   // menu (copy, paste, spelling) stays.
   function onContextMenu(e: React.MouseEvent) {
@@ -227,11 +227,11 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
       setTableMenu({ x: e.clientX, y: e.clientY })
       return
     }
-    const box = target.closest('.note-image')
+    const box = target.closest<HTMLElement>('.note-image')
     if (!box) return
     e.preventDefault()
     const src = box.querySelector('img')?.getAttribute('src') ?? ''
-    setImageMenu({ pos: editor.view.posAtDOM(box, 0), src, x: e.clientX, y: e.clientY })
+    setImageMenu({ pos: editor.view.posAtDOM(box, 0), src, box, x: e.clientX, y: e.clientY })
   }
 
   function deleteImage(pos: number) {
@@ -255,6 +255,7 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
           onClose={() => setImageMenu(null)}
           items={[
             ...imageMenuItems(imageMenu.src),
+            imageSizeItem(editor, imageMenu.pos, imageMenu.box),
             { label: t('Delete image'), icon: Trash2, danger: true, onClick: () => deleteImage(imageMenu.pos) },
           ]}
         />

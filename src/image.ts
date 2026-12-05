@@ -6,7 +6,7 @@ import { db } from './db'
 import { readyBlob } from './sealing'
 import { openImageViewer } from './ImageViewer'
 import { invoke } from '@tauri-apps/api/core'
-import { Copy, Download } from 'lucide-react'
+import { Copy, Download, Scaling } from 'lucide-react'
 import type { MenuItem } from './ContextMenu'
 import { isPcApp } from './platform'
 import { fromBase64, toBase64 } from './base64'
@@ -72,18 +72,25 @@ function cursorBelow({ tr }: { tr: Transaction }) {
 
 // An image in a note, on its own line. The note stores only the attachment id and the size
 // (the size reserves the space before the image has loaded, so the page doesn't jump).
+// size: the share of the note width it was made to take (Size › in its menu), null = full width.
 // Only our own images are recognized: images in pasted web pages are dropped.
-export const Image = Node.create({
+export const Image = Node.create<{ resizable: boolean }>({
   name: 'image',
   group: 'block',
   atom: true, // one unit: can be selected, deleted, copied, but has no editable inside
   draggable: true,
+
+  // Board cards turn it off: their pictures always take the card's width
+  addOptions() {
+    return { resizable: true }
+  },
 
   addAttributes() {
     return {
       id: { default: null, parseHTML: (el) => el.getAttribute('data-attachment') },
       width: { default: null, parseHTML: (el) => Number(el.getAttribute('width')) || null },
       height: { default: null, parseHTML: (el) => Number(el.getAttribute('height')) || null },
+      size: { default: null, parseHTML: (el) => Number(el.getAttribute('data-size')) || null },
     }
   },
 
@@ -91,24 +98,30 @@ export const Image = Node.create({
     return [{ tag: 'img[data-attachment]' }] // i18n-ok
   },
 
-  // Used when copying: pasting it into a note keeps the same image
+  // Used when copying: pasting it into a note keeps the same image, at the same size
   renderHTML({ node }) {
-    const { id, width, height } = node.attrs
-    return ['img', { 'data-attachment': id, width, height }]
+    const { id, width, height, size } = node.attrs
+    return ['img', { 'data-attachment': id, width, height, 'data-size': size }]
   },
 
   addNodeView() {
+    const resizable = this.options.resizable
     return ({ node }) => {
-      const { id, width, height } = node.attrs
+      const { id } = node.attrs
       // A box around the image. While the image isn't on this device yet (sync is still
       // downloading it), the box shows "Image loading…" at the image's size (index.css reads data-loading).
       const box = document.createElement('div')
       box.className = 'note-image'
       box.dataset.loading = t('Image loading…')
-      if (width && height) {
-        box.style.width = `${width}px`
-        box.style.aspectRatio = `${width} / ${height}`
+      // Its real size, or the share of the note width it was given, whichever is smaller
+      // (never bigger than the real picture: it would get blurry). index.css keeps it within the note.
+      const showSize = ({ width, height, size }: Record<string, number | null>) => {
+        const real = width ? `${width}px` : ''
+        const share = resizable && size ? `${size}%` : ''
+        box.style.width = real && share ? `min(${share}, ${real})` : share || real
+        box.style.aspectRatio = width && height ? `${width} / ${height}` : ''
       }
+      showSize(node.attrs)
       const img = document.createElement('img')
       box.append(img)
 
@@ -128,6 +141,12 @@ export const Image = Node.create({
       img.addEventListener('click', () => openImageViewer(img.src))
       return {
         dom: box,
+        // A new size: change the box only (redrawing it would reload the picture and flash)
+        update: (updated) => {
+          if (updated.type !== node.type || updated.attrs.id !== id) return false
+          showSize(updated.attrs)
+          return true
+        },
         destroy: () => window.removeEventListener('attachments-changed', load),
       }
     }
@@ -186,6 +205,47 @@ export function imageMenuItems(src: string, { save = false } = {}): MenuItem[] {
   const items: MenuItem[] = [{ label: t('Copy image'), icon: Copy, disabled: !src, hint: waiting, onClick: () => copyImage(src) }]
   if (save && isPcApp()) items.push({ label: t('Save image…'), icon: Download, disabled: !src, hint: waiting, onClick: () => saveImage(src) })
   return items
+}
+
+// "Size ›" in a note picture's menu (pos: the picture in the note, box: its .note-image): a share
+// of the note width. Sizes that would be past the picture's real size show the same as Full
+// width, so they're grayed. Grayed in a note that can't be edited.
+export function imageSizeItem(editor: Editor, pos: number, box: HTMLElement): MenuItem {
+  const node = editor.state.doc.nodeAt(pos)
+  const width: number | null = node?.attrs.width ?? null
+  // The room the note gives it: where it sits (the note, a section…) less its padding
+  const parent = box.parentElement
+  const style = parent && getComputedStyle(parent)
+  const room = parent && style ? parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) : 0
+  const set = (size: number | null) => {
+    const now = editor.state.doc.nodeAt(pos)
+    if (now?.type.name !== 'image') return // the note changed meanwhile (e.g. sync)
+    editor.chain().focus().command(({ tr }) => !!tr.setNodeMarkup(pos, undefined, { ...now.attrs, size })).run()
+  }
+  const choice = (label: string, size: number | null): MenuItem => {
+    const tooBig = size !== null && !!width && room > 0 && (room * size) / 100 >= width
+    return {
+      label,
+      checked: (node?.attrs.size ?? null) === size,
+      disabled: tooBig,
+      hint: tooBig ? t('Already at its real size') : undefined,
+      onClick: () => set(size),
+    }
+  }
+  return {
+    label: t('Size'),
+    icon: Scaling,
+    disabled: node?.type.name !== 'image' || !editor.isEditable,
+    submenu: {
+      title: t('Size'),
+      items: [
+        choice(t('Small ({n}%)', { n: 25 }), 25),
+        choice(t('Medium ({n}%)', { n: 50 }), 50),
+        choice(t('Large ({n}%)', { n: 75 }), 75),
+        choice(t('Full width'), null),
+      ],
+    },
+  }
 }
 
 // An image's file, as the page would get it. Most web pictures (in emails) refuse to be read by

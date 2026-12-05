@@ -21,7 +21,7 @@ import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
 import { useFoldAnimation, useListItem } from './animations'
 import { currentZoom } from './appearance'
 import { linkMenu } from './linkPreviews'
-import { imageMenuItems } from './image'
+import { Image, imageMenuItems } from './image'
 import { syncSoon } from './autoSync'
 
 const SAVE_DELAY_MS = 500
@@ -98,6 +98,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
   // edited (the editor allows it, and the "change" listener below saves it in the card).
   // No trailing paragraph: in notes it keeps a line free below a list at the end, but on a
   // card it looks like an empty line that can't be removed. Enter on an empty item ends a list.
+  // Pictures always take the card's width (a size given in a note is ignored here).
   const cardExtensions = useMemo(
     () =>
       extensions.map((extension) =>
@@ -105,7 +106,9 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
           ? TaskItem.configure({ nested: true, onReadOnlyChecked: () => true })
           : extension.name === 'starterKit'
             ? StarterKit.configure({ link: false, codeBlock: false, blockquote: false, bulletList: false, trailingNode: false })
-            : extension,
+            : extension.name === 'image'
+              ? Image.configure({ resizable: false })
+              : extension,
       ),
     [],
   )
