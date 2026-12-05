@@ -8,6 +8,7 @@ import {
   updateEvent,
   updateSeries,
   type Repeat,
+  type RepeatEnd,
   type SeriesRepeat,
 } from './calendarEvents'
 import SubmitButton from './SubmitButton'
@@ -15,7 +16,8 @@ import SubmitButton from './SubmitButton'
 // Add (event = null) or edit an event of the main Google Calendar (calendarEvents.ts). For a
 // repeating event, only this date changes, unless "All events in the series" is ticked.
 // The title is the main thing (it's what the phone's notification shows), then the date and
-// time, the alert and (new events) how it repeats. Notes are optional, hidden behind
+// time, the alert and (new events) how it repeats and when that ends (never, on a last date, or
+// after a number of times: a row under Repeat, shown while it repeats). Notes are optional, hidden behind
 // "Add notes". No end time: new events last 15 minutes, edits keep the length.
 // Saving and deleting need internet: the window stays open with the error if they fail.
 // The title can have several lines (Google keeps them); its box grows with it. PC: Enter in the
@@ -38,6 +40,12 @@ const REPEATS: [Repeat, TextKey][] = [
   ['WEEKLY', textKey('Every week')],
   ['MONTHLY', textKey('Every month')],
   ['YEARLY', textKey('Every year')],
+]
+
+const ENDS: [RepeatEnd['kind'], TextKey][] = [
+  ['never', textKey('Never')],
+  ['until', textKey('On a date')],
+  ['count', textKey('After … times')],
 ]
 
 // <input type="datetime-local"> works with local time as "2026-10-15T18:00"
@@ -93,6 +101,11 @@ function EventDialog(props: {
   // Google when ticked; null until then)
   const [wholeSeries, setWholeSeries] = useState(false)
   const [seriesRule, setSeriesRule] = useState<SeriesRepeat | null>(null)
+  // When the repeat ends. The last date and the number of times are kept apart, so switching
+  // between them doesn't lose what was typed.
+  const [endKind, setEndKind] = useState<RepeatEnd['kind']>('never')
+  const [lastDay, setLastDay] = useState('')
+  const [times, setTimes] = useState('10')
   const [description, setDescription] = useState(event?.description ?? '')
   const [showNotes, setShowNotes] = useState(!!event?.description)
   const [saving, setSaving] = useState(false)
@@ -112,15 +125,28 @@ function EventDialog(props: {
   // Parsed as local time; NaN when the field is empty. "2026-10-15" alone would be read as UTC
   const start = new Date(allDay ? `${when}T00:00` : when).getTime()
   const loadingSeries = wholeSeries && seriesRule === null
-  const canSave = title.trim() !== '' && !Number.isNaN(start) && !saving && !loadingSeries
+  const repeats = (!event || wholeSeries) && !loadingSeries && repeat !== 'none'
+  const showEnd = repeats && repeat !== 'custom' // a custom rule keeps its own end
+  const count = Number(times)
+  const end: RepeatEnd | null = !showEnd || endKind === 'never'
+    ? { kind: 'never' }
+    : endKind === 'until'
+      ? (lastDay ? { kind: 'until', day: lastDay } : null)
+      : (Number.isInteger(count) && count >= 1 && count <= 999 ? { kind: 'count', count } : null)
+  // A new event can't end before it starts. A series may: its first date is earlier than this one.
+  const endsTooSoon = !event && end?.kind === 'until' && !Number.isNaN(start) && end.day < toDayValue(start)
+  const canSave = title.trim() !== '' && !Number.isNaN(start) && !saving && !loadingSeries && end !== null && !endsTooSoon
 
   function toggleSeries(on: boolean) {
     setWholeSeries(on)
     if (!on || seriesRule !== null || !event) return
     loadSeriesRepeat(event)
-      .then((rule) => {
+      .then(({ repeat: rule, end: ruleEnd }) => {
         setSeriesRule(rule)
         setRepeat(rule)
+        setEndKind(ruleEnd.kind)
+        if (ruleEnd.kind === 'until') setLastDay(ruleEnd.day)
+        if (ruleEnd.kind === 'count') setTimes(String(ruleEnd.count))
       })
       .catch((e) => {
         setError(e instanceof Error ? e.message : String(e))
@@ -134,9 +160,9 @@ function EventDialog(props: {
     setError(null)
     const fields = { title: title.trim(), description: description.trim(), start, alert: allDay ? ('keep' as const) : alert }
     try {
-      if (event && wholeSeries) await updateSeries(event, fields, repeat as SeriesRepeat)
+      if (event && wholeSeries) await updateSeries(event, fields, repeat as SeriesRepeat, end!)
       else if (event) await updateEvent(event, fields)
-      else await createEvent(fields, repeat as Repeat)
+      else await createEvent(fields, repeat as Repeat, end!)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -204,6 +230,34 @@ function EventDialog(props: {
           </label>
         )}
       </div>
+      {showEnd && (
+        <div className="event-options">
+          <label>
+            <span>{t('Ends')}</span>
+            <select value={endKind} onChange={(e) => setEndKind(e.target.value as RepeatEnd['kind'])}>
+              {ENDS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {t(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {endKind === 'until' ? (
+            <label>
+              <span>{t('Last date')}</span>
+              <input type="date" value={lastDay} onChange={(e) => setLastDay(e.target.value)} />
+            </label>
+          ) : endKind === 'count' ? (
+            <label>
+              <span>{t('Number of times')}</span>
+              <input type="number" min={1} max={999} value={times} onChange={(e) => setTimes(e.target.value)} />
+            </label>
+          ) : (
+            <span className="event-option-gap" />
+          )}
+        </div>
+      )}
+      {endsTooSoon && <p className="dialog-error">{t('The last date is before the start.')}</p>}
       {event?.seriesId && (
         <label className="dialog-check">
           <input type="checkbox" checked={wholeSeries} onChange={(e) => toggleSeries(e.target.checked)} />

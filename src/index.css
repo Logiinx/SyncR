@@ -9275,14 +9275,21 @@ button.history-row.selected {
   resize: none;
 }
 
-/* Alert and Repeat side by side, small label above each */
+/* Alert and Repeat side by side, small label above each; under them, when the repeat ends
+   (Ends + its last date or number of times) */
 .event-options {
   display: flex;
   gap: 12px;
   margin-bottom: 16px;
 }
 
-.event-options label {
+.event-options:has(+ .event-options) {
+  margin-bottom: 10px;
+}
+
+/* Ends: Never has nothing next to it, so it stays as wide as Alert above */
+.event-options label,
+.event-option-gap {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -9433,6 +9440,19 @@ button.history-row.selected {
 
 .dialog select:focus {
   outline: 1px solid var(--accent);
+}
+
+/* The repeat's last date or number of times, next to Ends: the same size as the menus (a
+   number box is naturally 2 px shorter than a menu, so all get one height) */
+.event-options input {
+  margin-bottom: 0;
+  padding: 7px 8px;
+  font-size: 1.15em;
+}
+
+.event-options select,
+.event-options input {
+  height: 38px;
 }
 
 .event-add-notes {

@@ -12,6 +12,9 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** ✕ and Close all in the phone pop-up keep the notification on the phone (PC only)
 - **Fixed:** Spotify strip's tooltip covering a sliding song name (PC only)
 
+**Reminders**
+- **New:** repeating events can end on a date or after a number of times
+
 ## [2.0.0] - 2026-12-05
 
 **App**

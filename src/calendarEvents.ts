@@ -147,7 +147,41 @@ function googleDay(time: number) {
 const googleAlerts = (alert: number | null) =>
   alert === null ? { useDefault: false, overrides: [] } : { useDefault: false, overrides: [{ method: 'popup', minutes: alert }] }
 
-export async function createEvent(fields: EventFields, repeat: Repeat) {
+// When a repeating event stops: never, after its last day (local, "2026-10-21"), or after a
+// number of times in all (counted from the series' first date)
+export type RepeatEnd = { kind: 'never' } | { kind: 'until'; day: string } | { kind: 'count'; count: number }
+
+const NO_END: RepeatEnd = { kind: 'never' }
+
+const sameEnd = (a: RepeatEnd, b: RepeatEnd) => JSON.stringify(a) === JSON.stringify(b)
+
+// "20270303T225959Z": a time in UTC, as repeat rules write it
+const utcStamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+
+// The repeat rule line. The last day counts whole: for a timed event, its last second in local
+// time, written in UTC (what Google Calendar writes); for an all-day event, the day itself.
+// Exported for the tests (tests/repeatEnd.test.ts), like seriesRepeat.
+export function ruleLine(repeat: Exclude<Repeat, 'none'>, end: RepeatEnd, allDay: boolean) {
+  let rule = `RRULE:FREQ=${repeat}`
+  if (end.kind === 'count') rule += `;COUNT=${end.count}`
+  if (end.kind === 'until') {
+    const [year, month, day] = end.day.split('-')
+    rule += `;UNTIL=${allDay ? year + month + day : utcStamp(new Date(+year, +month - 1, +day, 23, 59, 59))}`
+  }
+  return rule
+}
+
+// A rule's UNTIL as a local day: "20270303", "20270303T225959Z" (UTC) or without the Z (local)
+function untilDay(value: string) {
+  const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(value)
+  if (!match) return null
+  const [, year, month, day, hours, minutes, seconds, utc] = match
+  if (!hours) return `${year}-${month}-${day}`
+  const parts = [+year, +month - 1, +day, +hours, +minutes, +seconds] as const
+  return googleDay(utc ? Date.UTC(...parts) : new Date(...parts).getTime()).date
+}
+
+export async function createEvent(fields: EventFields, repeat: Repeat, end: RepeatEnd = NO_END) {
   await calendarApi('calendars/primary/events', {
     method: 'POST',
     body: JSON.stringify({
@@ -156,7 +190,7 @@ export async function createEvent(fields: EventFields, repeat: Repeat) {
       start: googleTime(fields.start),
       end: googleTime(fields.start + NEW_EVENT_MS),
       ...(fields.alert !== 'keep' && { reminders: googleAlerts(fields.alert) }),
-      ...(repeat !== 'none' && { recurrence: [`RRULE:FREQ=${repeat}`] }),
+      ...(repeat !== 'none' && { recurrence: [ruleLine(repeat, end, false)] }),
     }),
   })
   await refreshEvents()
@@ -213,29 +247,39 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 // A series' repeat rule as one of the simple choices. Google Calendar writes e.g.
 // "RRULE:FREQ=MONTHLY;WKST=MO;INTERVAL=1;BYMONTHDAY=3": its extra parts only repeat what the
-// start date says, so that's "Every month". Anything more (every 2 weeks, an end date, several
-// days, "first Monday") is 'custom'.
-function seriesRepeat(recurrence: string[] = []): SeriesRepeat {
+// start date says, so that's "Every month". Its end (a last day or a number of times) comes
+// apart. Anything more (every 2 weeks, several days, "first Monday") is 'custom'.
+export function seriesRepeat(recurrence: string[] = []): { repeat: SeriesRepeat; end: RepeatEnd } {
+  const custom = { repeat: 'custom' as const, end: NO_END }
   const rules = recurrence.filter((line) => line.startsWith('RRULE:'))
-  if (rules.length !== 1) return 'custom'
+  if (rules.length !== 1) return custom
   const parts = rules[0].slice('RRULE:'.length).split(';').map((part) => part.split('=')) // i18n-ok
   const freq = parts.find(([key]) => key === 'FREQ')?.[1]
-  if (freq !== 'DAILY' && freq !== 'WEEKLY' && freq !== 'MONTHLY' && freq !== 'YEARLY') return 'custom'
-  const plain = parts.every(
-    ([key, value]) =>
+  if (freq !== 'DAILY' && freq !== 'WEEKLY' && freq !== 'MONTHLY' && freq !== 'YEARLY') return custom
+  let end: RepeatEnd = NO_END
+  const plain = parts.every(([key, value]) => {
+    if (key === 'UNTIL' || key === 'COUNT') {
+      const day = key === 'UNTIL' ? untilDay(value) : null
+      const count = key === 'COUNT' && /^\d+$/.test(value) ? Number(value) : 0
+      if (end.kind !== 'never' || (!day && count < 1)) return false // both, or unreadable
+      end = day ? { kind: 'until', day } : { kind: 'count', count }
+      return true
+    }
+    return (
       key === 'FREQ' ||
       key === 'WKST' ||
       (key === 'INTERVAL' && value === '1') ||
       (key === 'BYDAY' && /^[A-Z]{2}$/.test(value)) || // one weekday, without "1" (first) etc.
-      ((key === 'BYMONTHDAY' || key === 'BYMONTH') && /^\d+$/.test(value)),
-  )
-  return plain ? freq : 'custom'
+      ((key === 'BYMONTHDAY' || key === 'BYMONTH') && /^\d+$/.test(value))
+    )
+  })
+  return plain ? { repeat: freq, end } : custom
 }
 
 const series = (event: CalendarEvent): Promise<GoogleEvent> =>
   calendarApi(`calendars/primary/events/${encodeURIComponent(event.seriesId!)}`)
 
-// For the event window: how the series repeats (needs internet)
+// For the event window: how the series repeats and when it ends (needs internet)
 export async function loadSeriesRepeat(event: CalendarEvent) {
   return seriesRepeat((await series(event)).recurrence)
 }
@@ -243,9 +287,9 @@ export async function loadSeriesRepeat(event: CalendarEvent) {
 // Changes all events of the series. What changed is found by comparing with this one date
 // (event), then applied to the series. A new time applies to all dates; a new date moves the
 // whole series by the same number of days (e.g. every 3rd → every 5th of the month).
-export async function updateSeries(event: CalendarEvent, fields: EventFields, repeat: SeriesRepeat) {
+export async function updateSeries(event: CalendarEvent, fields: EventFields, repeat: SeriesRepeat, end: RepeatEnd) {
   const master = await series(event)
-  const current = seriesRepeat(master.recurrence)
+  const { repeat: current, end: currentEnd } = seriesRepeat(master.recurrence)
   const changes: Record<string, unknown> = {}
   if (fields.title !== event.title) changes.summary = fields.title
   if (fields.description !== event.description) changes.description = fields.description
@@ -269,11 +313,11 @@ export async function updateSeries(event: CalendarEvent, fields: EventFields, re
     }
   }
   if (fields.alert !== 'keep') changes.reminders = googleAlerts(fields.alert)
-  // A new choice, or a new day for a simple rule ("on the 3rd" must become "on the 5th"):
+  // A new choice or end, or a new day for a simple rule ("on the 3rd" must become "on the 5th"):
   // write the rule again. Other lines (dates deleted on their own) stay.
-  if (repeat !== 'custom' && (repeat !== current || days !== 0)) {
+  if (repeat !== 'custom' && (repeat !== current || !sameEnd(end, currentEnd) || days !== 0)) {
     const others = (master.recurrence ?? []).filter((line) => !line.startsWith('RRULE:'))
-    changes.recurrence = [...others, `RRULE:FREQ=${repeat}`]
+    changes.recurrence = [...others, ruleLine(repeat, end, event.allDay)]
   }
   if (Object.keys(changes).length === 0) return
   await calendarApi(`calendars/primary/events/${encodeURIComponent(event.seriesId!)}`, {

@@ -12,6 +12,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** ✕ et Tout fermer dans le pop-up du téléphone laissent la notification sur le téléphone (PC uniquement)
 - **Corrigé :** l'info-bulle de la bande Spotify qui cachait un nom en train de défiler (PC uniquement)
 
+**Rappels**
+- **Nouveau :** les événements récurrents peuvent s’arrêter à une date ou après un nombre de fois
+
 ## [2.0.0] - 2026-12-05
 
 **Application**
