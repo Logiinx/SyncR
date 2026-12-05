@@ -4,7 +4,7 @@
 // cover and text at half strength. Spotify closed, or shown as the widget: no strip. Spotify
 // opening or closing: it fades in or out over a quarter second, like the widget.
 // Hover: a soft highlight like the taskbar's own icons, a tooltip with the full title and artist
-// only when one of them is cut, ⏮ and ⏭ at the ends, ⏯ on the cover under a dark veil (the cover or the text hovered). Their room: made on hover (the strip grows
+// only when one of them is cut and can't slide, ⏮ and ⏭ at the ends, ⏯ on the cover under a dark veil (the cover or the text hovered). Their room: made on hover (the strip grows
 // to the left, as its right edge is held by the battery) or always kept, or no ⏮ ⏭ at all
 // (Settings → Spotify).
 // Clicks: ⏮ ⏭, and the cover or the text for play/pause; the reading thread asks Spotify.
@@ -549,8 +549,10 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   }
   let (title_width, artist_width) = local.measured.as_ref().map_or((0, 0), |measured| measured.widths);
   let mut text_width = title_width.max(artist_width);
-  // The tooltip: only when the title or the artist is cut (empty: Windows shows none)
-  let tip = if text_width <= scaled(TEXT_MAX, spot.dpi) {
+  // The tooltip: only when the title or the artist is cut and can't slide (empty: Windows shows
+  // none). A sliding name shows itself whole, and the tooltip would cover it while it slides.
+  let scrolls = now.scroll && now.animations && now.playing;
+  let tip = if scrolls || text_width <= scaled(TEXT_MAX, spot.dpi) {
     String::new()
   } else if now.artist.is_empty() {
     now.title.clone()
@@ -588,8 +590,7 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   let past = |width: i32| (width - room).max(0) as f32 / dips;
   let artist_past = if volume.is_some() || time.is_some() { 0.0 } else { past(artist_width) };
   let song = format!("{}\n{}", now.title, now.artist);
-  let allowed = now.scroll && now.animations && now.playing;
-  let slid = local.scroll.step(&song, [past(title_width), artist_past, 0.0], hover, allowed, seconds);
+  let slid = local.scroll.step(&song, [past(title_width), artist_past, 0.0], hover, scrolls, seconds);
   let to_pixels = |slid: Option<(f32, f32)>| slid.map(|(offset, past)| ((offset * dips).round() as i32, (past * dips).round() as i32));
   let mut layout = Layout::new(spot.dpi, text_width, now.room, ease(local.open));
   if timeline.is_some_and(|timeline| timeline.seekable()) {

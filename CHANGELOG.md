@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Google Messages in a SyncR window: ↗ in a chat or under Chats (PC only)
 - **Better:** phone message cards show the last messages as bubbles, yours on the right (PC only)
 - **Changed:** ✕ and Close all in the phone pop-up keep the notification on the phone (PC only)
+- **Fixed:** Spotify strip's tooltip covering a sliding song name (PC only)
 
 ## [2.0.0] - 2026-12-05
 
