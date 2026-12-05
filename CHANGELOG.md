@@ -16,6 +16,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** repeating events can end on a date or after a number of times
 
 **Video** (PC only)
+- **New:** a Twitch VOD's same moment from another streamer's view: ⋯ menu
 - **New:** up to 5 saved places for the video window: ⋯ menu, or Ctrl+1…5
 - **Fixed:** video window's ⋯ menu not black with the All black background
 

@@ -16,6 +16,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** les événements récurrents peuvent s’arrêter à une date ou après un nombre de fois
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** le même moment d’une VOD Twitch vu par un autre streamer : menu ⋯
 - **Nouveau :** jusqu’à 5 emplacements enregistrés pour la fenêtre vidéo : menu ⋯, ou Ctrl+1…5
 - **Corrigé :** le menu ⋯ de la fenêtre vidéo qui n’était pas noir avec le fond Tout noir
 
