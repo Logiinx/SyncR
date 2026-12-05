@@ -479,9 +479,10 @@ struct MenuState {
   open: bool,
   closed: Option<Instant>,
   size: (f64, f64), // as its page measured it, without the screen's scale
+  left: f64,        // the bar's button's left edge: where the menu opens
   at: f64,          // the middle of the bar's button: where the popups open
 }
-static MENU_STATE: Mutex<MenuState> = Mutex::new(MenuState { open: false, closed: None, size: (0.0, 0.0), at: 0.0 });
+static MENU_STATE: Mutex<MenuState> = Mutex::new(MenuState { open: false, closed: None, size: (0.0, 0.0), left: 0.0, at: 0.0 });
 // A click on the button first takes the keyboard away from what it should close, which closes it
 const JUST_CLOSED: Duration = Duration::from_millis(400);
 
@@ -526,7 +527,6 @@ fn close_menu(app: &AppHandle) {
 // Under the bar's button, inside the window. Taller than the window: it scrolls. A popup that's
 // open closes instead, as it did on a second click when each extension had its own button.
 pub fn toggle_menu(app: &AppHandle, left: f64, at: f64) {
-  use tauri::{PhysicalPosition, PhysicalSize, Rect};
   let popup_just_closed = POPUP_STATE
     .lock()
     .map(|state| state.closed.as_ref().is_some_and(|(_, time)| time.elapsed() < JUST_CLOSED))
@@ -541,13 +541,7 @@ pub fn toggle_menu(app: &AppHandle, left: f64, at: f64) {
     focus_site(app);
     return;
   }
-  let (Some(player), Some(bar), Some(menu)) = (app.get_window(VIDEO_WINDOW), app.get_webview(VIDEO_BAR), app.get_webview(VIDEO_MENU)) else {
-    return;
-  };
-  let (Ok(scale), Ok(room), Ok(top)) = (player.scale_factor(), player.inner_size(), bar.size().map(|size| size.height as i32)) else {
-    return;
-  };
-  let size = {
+  {
     let Ok(mut state) = MENU_STATE.lock() else {
       return;
     };
@@ -555,8 +549,31 @@ pub fn toggle_menu(app: &AppHandle, left: f64, at: f64) {
       return; // Its page hasn't started yet
     }
     state.open = true;
+    state.left = left;
     state.at = at;
-    state.size
+  }
+  // The window places, again: a screen may have been plugged in or out since
+  super::video_places::send(app);
+  if place_menu(app) {
+    if let Some(menu) = app.get_webview(VIDEO_MENU) {
+      let _ = menu.show();
+      let _ = menu.set_focus();
+    }
+  }
+}
+
+// The open menu's box: under the bar's button, as big as its page says (it grows while open:
+// a right-click menu on a window place, a name being typed)
+fn place_menu(app: &AppHandle) -> bool {
+  use tauri::{PhysicalPosition, PhysicalSize, Rect};
+  let (Some(player), Some(bar), Some(menu)) = (app.get_window(VIDEO_WINDOW), app.get_webview(VIDEO_BAR), app.get_webview(VIDEO_MENU)) else {
+    return false;
+  };
+  let (Ok(scale), Ok(room), Ok(top)) = (player.scale_factor(), player.inner_size(), bar.size().map(|size| size.height as i32)) else {
+    return false;
+  };
+  let Ok((size, left)) = MENU_STATE.lock().map(|state| (state.size, state.left)) else {
+    return false;
   };
   let (room_width, room_height) = (room.width as i32, room.height as i32);
   let width = ((size.0 * scale).ceil() as i32).min(room_width);
@@ -565,8 +582,7 @@ pub fn toggle_menu(app: &AppHandle, left: f64, at: f64) {
     position: PhysicalPosition::new((left.round() as i32).min(room_width - width).max(0), top).into(),
     size: PhysicalSize::new(width as u32, height as u32).into(),
   });
-  let _ = menu.show();
-  let _ = menu.set_focus();
+  true
 }
 
 // Everything the menu's page says
@@ -578,20 +594,42 @@ pub fn video_menu(
   extension: Option<String>,
   width: Option<f64>,
   height: Option<f64>,
+  slot: Option<usize>,
+  name: Option<String>,
 ) -> Result<(), String> {
   if webview.label() != VIDEO_MENU {
     return Err("Only for the video menu".to_string());
   }
   match action.as_str() {
-    "ready" => bar_ready(app),
+    "ready" => {
+      super::video_places::send(&app);
+      bar_ready(app);
+    }
     "size" => {
       let (Some(width), Some(height)) = (width, height) else {
         return Err("Which size?".to_string());
       };
-      if let Ok(mut state) = MENU_STATE.lock() {
-        state.size = (width, height);
+      let open = MENU_STATE
+        .lock()
+        .map(|mut state| {
+          state.size = (width, height);
+          state.open
+        })
+        .unwrap_or(false);
+      if open {
+        place_menu(&app);
       }
     }
+    // The window places (video_places.rs): go there (also Ctrl+1…5 in the menu) closes the menu;
+    // the others keep it open, and its list comes back changed
+    "place-go" => {
+      close_menu(&app);
+      focus_site(&app);
+      super::video_places::go(&app, slot.ok_or("Which place?")?);
+    }
+    "place-save" => super::video_places::save(&app, slot, name),
+    "place-rename" => super::video_places::rename(&app, slot.ok_or("Which place?")?, &name.unwrap_or_default()),
+    "place-delete" => super::video_places::delete(&app, slot.ok_or("Which place?")?),
     "close" => close_menu(&app),
     "escape" => {
       close_menu(&app);

@@ -19,6 +19,8 @@ mod trailer_player;
 #[cfg(windows)]
 mod video_extensions;
 #[cfg(windows)]
+mod video_places;
+#[cfg(windows)]
 mod messages_window;
 #[cfg(windows)]
 mod video_window;

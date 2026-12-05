@@ -15,6 +15,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Rappels**
 - **Nouveau :** les événements récurrents peuvent s’arrêter à une date ou après un nombre de fois
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** jusqu’à 5 emplacements enregistrés pour la fenêtre vidéo : menu ⋯, ou Ctrl+1…5
+
 ## [2.0.0] - 2026-12-05
 
 **Application**

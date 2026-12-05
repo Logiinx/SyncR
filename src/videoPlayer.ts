@@ -544,7 +544,7 @@ function noteFor(video: PlayableVideo, way: Way) {
 // What the bar shows (public/video-bar.html): it has its own storage and no access to the app's
 // translations or colors, so it gets them in its address.
 function barData(video: PlayableVideo, way: Way) {
-  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-green', '--text-blue'])
+  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-green', '--text-blue', '--accent'])
   const data = {
     title: video.title,
     via: viaText(way),
@@ -570,6 +570,16 @@ function barData(video: PlayableVideo, way: Way) {
       // Its menu (video-menu.html) gets the same address
       browser: t('Open in browser'),
       anotherWay: t('Try another way'),
+      // Window places (video_places.rs): "{n}" filled in by the menu
+      place: t('Place {n}'),
+      savePlace: t('Save this place…'),
+      placeName: t('Name (optional)'),
+      enterToSave: t('Enter to save'),
+      placesFull: t('All 5 places are used: delete one first'),
+      screenGone: t("Its screen isn't connected"),
+      rename: t('Rename'),
+      saveHere: t("Save the window's place here"),
+      delete: t('Delete'),
       minimize: t('Minimize'),
       maximize: t('Maximize'),
       restore: t('Restore'),

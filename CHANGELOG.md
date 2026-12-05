@@ -15,6 +15,9 @@ All notable changes to SyncR. Newest version first.
 **Reminders**
 - **New:** repeating events can end on a date or after a number of times
 
+**Video** (PC only)
+- **New:** up to 5 saved places for the video window: ⋯ menu, or Ctrl+1…5
+
 ## [2.0.0] - 2026-12-05
 
 **App**

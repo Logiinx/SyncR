@@ -25,6 +25,15 @@
   const report = (t, length) => {
     fetch(`https://syncr-video.localhost/position?t=${Math.floor(t)}&length=${Math.floor(length)}&video=${encodeURIComponent(videoOf())}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
   }
+  // Ctrl+1…5: the window to that saved place (video_places.rs). By the key's place, not its letter:
+  // on a French keyboard Ctrl+1 types "&". The number row or the number pad.
+  addEventListener('keydown', (event) => {
+    const number = /^(?:Digit|Numpad)([1-5])$/.exec(event.code)?.[1]
+    if (!number || !event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!event.repeat) fetch(`https://syncr-video.localhost/place?n=${number}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
+  }, true)
   // Its end at once, as the next video of a playlist follows. Caught on the way down: this event
   // doesn't bubble up.
   addEventListener('ended', ({ target }) => {

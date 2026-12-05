@@ -348,6 +348,14 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
       let _ = app.emit_to("main", "video-next", ());
       return answer(204, "text/plain", Vec::new());
     }
+    // Ctrl+1…5 (video-watch.js): the window to that saved place (video_places.rs). Also open to any
+    // site in the window: all it can do is move this window to a place the user saved.
+    "/place" => {
+      if let Some(number) = number("n").filter(|number| (1.0..=5.0).contains(number)) {
+        super::video_places::go(&app, number as usize - 1);
+      }
+      return answer(204, "text/plain", Vec::new());
+    }
     // The controls faded (controls.js): the pointer goes with them. The page's "cursor: none" alone
     // is sometimes only applied once the mouse moves (user, 2026-11-19, in the window). Also open to
     // any site in the window: all it can do is hide the pointer over the video until the mouse moves.
@@ -575,7 +583,7 @@ fn left_button_down() -> bool {
   false
 }
 
-fn fit_video_window(window: &tauri::Window, change_width: bool) {
+pub(crate) fn fit_video_window(window: &tauri::Window, change_width: bool) {
   use tauri::{PhysicalPosition, PhysicalSize};
   let Some((ratio, beside)) = *VIDEO_SHAPE.lock().unwrap() else {
     return;
