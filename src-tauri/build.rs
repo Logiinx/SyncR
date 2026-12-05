@@ -24,6 +24,7 @@ fn main() {
     "open_video_player",
     "video_bar",
     "video_menu",
+    "video_menu_pov",
     "video_player_way",
     "video_player_note",
     "video_player_next",

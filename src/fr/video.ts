@@ -495,4 +495,15 @@ export const video = {
   'Number of videos': 'Nombre de vidéos',
   'Time left': 'Temps restant',
   'Latest video': 'Dernière vidéo',
+  // Another streamer's POV (videoPov.ts)
+  'Other POV…': 'Autre POV…',
+  'Twitch name': 'Nom Twitch',
+  'Enter to look up · same moment': 'Entrée pour chercher · même moment',
+  'Looking for their VOD…': 'Recherche de sa VOD…',
+  "That isn't a Twitch name": "Ce n'est pas un nom Twitch",
+  'No Twitch channel with that name': 'Aucune chaîne Twitch à ce nom',
+  "That's the video already playing": "C'est la vidéo déjà en cours",
+  'Twitch no longer has this video, so its moment is unknown': "Twitch n'a plus cette vidéo, son moment est donc inconnu",
+  "{name} wasn't live then, or that VOD is gone": "{name} n'était pas en live à ce moment, ou cette VOD a disparu",
+  'Could not look it up: {error}': 'Recherche impossible : {error}',
 }

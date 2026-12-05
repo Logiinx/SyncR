@@ -51,7 +51,7 @@
   button span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   img, svg { width: 16px; height: 16px; flex-shrink: 0; }
   svg { fill: none; stroke: var(--text-dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #extensions, #places { display: flex; flex-direction: column; }
+  #extensions, #places, #pov { display: flex; flex-direction: column; }
   /* Window places (video_places.rs): number, name (or a dim "Place 2"), its shortcut on the right */
   .num { width: 16px; flex-shrink: 0; color: var(--text-dim); font-size: 13px; text-align: center; }
   .dim { color: var(--text-dim); }
@@ -71,6 +71,9 @@
     font: inherit;
   }
   .hint { padding: 0 10px 6px 36px; color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+  /* Why no other POV was found: can be long, so it wraps within the box's width */
+  .hint.wraps { box-sizing: border-box; max-width: 252px; white-space: normal; }
+  .blank { width: 16px; flex-shrink: 0; }
   /* Right-click on a place: its own small menu, over the list where the mouse is */
   #context {
     position: absolute;
@@ -87,6 +90,7 @@
 </style>
 <div id="list">
   <div id="places"></div>
+  <div id="pov"></div>
   <button id="another-way"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span></span></button>
   <button id="browser"><svg viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span></span></button>
   <div id="extensions"></div>
@@ -252,6 +256,110 @@
   addEventListener('contextmenu', (event) => event.preventDefault())
   drawPlaces()
 
+  // ---- Another streamer's POV (videoPov.ts, looked up by the main window) ----
+  // Twitch only. The row opens a name box with the last names used under it (typing narrows
+  // them); Enter or a name looks it up. The app answers with a problem (shown under the box) or,
+  // found, plays it and closes the menu.
+  const povBox = document.getElementById('pov')
+  const EYE = '<svg viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>'
+  let povNames = null // null: not a Twitch video, no row
+  let povTyping = false
+  let povLooking = false
+  let povProblem = ''
+  let povInput = null // kept while typing, so redrawing keeps its focus and text
+  let povInputRow = null
+
+  function lookPov(name) {
+    if (!name.trim() || povLooking) return
+    povInput.value = name
+    povLooking = true
+    povProblem = ''
+    send('pov', { name: name.trim() })
+    drawPov()
+  }
+
+  function stopPov() {
+    povTyping = povLooking = false
+    povProblem = ''
+    povInput = povInputRow = null
+  }
+
+  function drawPov() {
+    const rows = []
+    if (povNames && !povTyping) {
+      const row = document.createElement('button')
+      row.innerHTML = EYE
+      row.append(Object.assign(document.createElement('span'), { textContent: labels.otherPov }))
+      row.onclick = () => {
+        povTyping = true
+        drawPov()
+      }
+      rows.push(row)
+    } else if (povNames) {
+      if (!povInput) {
+        povInput = document.createElement('input')
+        povInput.maxLength = 60
+        povInput.placeholder = labels.twitchName
+        povInput.oninput = () => {
+          povProblem = ''
+          drawPov()
+        }
+        povInput.onkeydown = (event) => {
+          if (event.key === 'Enter') lookPov(povInput.value)
+          else if (event.key === 'Escape') {
+            event.stopPropagation()
+            stopPov()
+            drawPov()
+          }
+        }
+        povInputRow = Object.assign(document.createElement('div'), { className: 'name-row' })
+        povInputRow.innerHTML = EYE
+        povInputRow.append(povInput)
+        setTimeout(() => povInput?.focus())
+      }
+      povInput.disabled = povLooking
+      rows.push(povInputRow)
+      if (povLooking) {
+        const row = Object.assign(document.createElement('div'), { className: 'name-row dim' })
+        row.append(Object.assign(document.createElement('span'), { className: 'blank' }), labels.povLooking)
+        rows.push(row)
+      } else {
+        const typed = povInput.value.trim().toLowerCase()
+        for (const name of povNames.filter((name) => name.toLowerCase().includes(typed))) {
+          const row = document.createElement('button')
+          row.append(Object.assign(document.createElement('span'), { className: 'blank' }), Object.assign(document.createElement('span'), { textContent: name }))
+          row.onclick = () => lookPov(name)
+          rows.push(row)
+        }
+        rows.push(Object.assign(document.createElement('div'), { className: povProblem ? 'hint wraps' : 'hint', textContent: povProblem || labels.enterToLook }))
+      }
+    }
+    // The box stays in the page: taken out, even for a moment, it would lose its focus
+    if (povInputRow && povBox.firstChild === povInputRow) {
+      while (povInputRow.nextSibling) povInputRow.nextSibling.remove()
+      povBox.append(...rows.slice(1))
+    } else povBox.replaceChildren(...rows)
+    sendSize()
+  }
+
+  // From the app: null or { names } (a video opened, or the names changed), { problem } (not
+  // found), { reset: true } (found and playing: back to the plain row)
+  window.setPov = (state) => {
+    if (!state) {
+      povNames = null
+      stopPov()
+    } else {
+      if (state.names) povNames = state.names
+      if (state.reset) stopPov()
+      if (state.problem) {
+        povLooking = false
+        povProblem = state.problem
+        setTimeout(() => povInput?.focus())
+      }
+    }
+    drawPov()
+  }
+
   // The extensions with a popup, once the app has checked which are on; none, no line
   window.setExtensions = (items) => {
     extensions.replaceChildren(...(items.length ? [document.createElement('hr')] : []), ...items.map((item) => {
@@ -275,7 +383,14 @@
   sendSize()
 
   // Clicking anywhere else, or another window: closes
-  addEventListener('blur', () => send('close'))
+  // A name being typed for another POV is dropped: the menu opens again on the plain row
+  addEventListener('blur', () => {
+    send('close')
+    if (povTyping) {
+      stopPov()
+      drawPov()
+    }
+  })
   addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !closeContext()) send('escape')
     // Ctrl+1…5, as over the video: by the key's place (a French keyboard types "&" for 1)

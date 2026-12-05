@@ -32,6 +32,7 @@ vi.mock('../src/video', () => ({
   loadFollowsNow: async () => {},
   setFollowStartSkip: async () => {},
 }))
+vi.mock('../src/videoPov', () => ({ findPov: async () => ({ problem: 'not-found' }), povNames: () => [], startOf: async () => null }))
 vi.mock('../src/videoPlaylists', () => ({ nextInPlaylist: async () => null }))
 const queued: string[] = [] // put first (opened by hand)
 const joined: string[] = [] // joined at the top only when not in it (opened by ⏭ or one after another)

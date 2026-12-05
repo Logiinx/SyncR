@@ -43,7 +43,7 @@ export function pickNextPart<T extends Timed>(videos: T[], video: Timed, length 
   return found
 }
 
-const asPart = (video: Pick<VideoRow, 'id' | 'title' | 'url' | 'thumbnail' | 'duration' | 'live'>, channelId: string): Part => ({
+export const asPart = (video: Pick<VideoRow, 'id' | 'title' | 'url' | 'thumbnail' | 'duration' | 'live'>, channelId: string): Part => ({
   id: video.id,
   platform: 'twitch',
   title: video.title,
@@ -56,7 +56,7 @@ const asPart = (video: Pick<VideoRow, 'id' | 'title' | 'url' | 'thumbnail' | 'du
 })
 
 // This video as this device knows it: from a follow's check, or added by its link
-async function knownVideo(videoId: string): Promise<Timed | undefined> {
+export async function knownVideo(videoId: string): Promise<Timed | undefined> {
   return (await db.videos.get(videoId)) ?? (await db.addedVideos.get(alertMarkId(videoId)).then((added) => added && { ...added, id: added.videoId }))
 }
 

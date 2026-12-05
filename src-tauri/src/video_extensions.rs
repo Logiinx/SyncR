@@ -603,6 +603,7 @@ pub fn video_menu(
   match action.as_str() {
     "ready" => {
       super::video_places::send(&app);
+      send_pov(&app);
       bar_ready(app);
     }
     "size" => {
@@ -642,6 +643,13 @@ pub fn video_menu(
       focus_site(&app);
       app.emit_to("main", "video-bar", serde_json::json!({ "action": action })).map_err(|e| e.to_string())?;
     }
+    // Another streamer's POV (videoPov.ts): looked up by the main window; the menu stays open,
+    // saying it looks, until the answer comes (video_menu_pov)
+    "pov" => {
+      use tauri::Emitter;
+      let name = name.ok_or("Which name?")?;
+      app.emit_to("main", "video-bar", serde_json::json!({ "action": action, "name": name })).map_err(|e| e.to_string())?;
+    }
     "open" => {
       let folder = extension.ok_or("Which extension?")?;
       let at = MENU_STATE.lock().map(|state| state.at).unwrap_or(0.0);
@@ -655,6 +663,31 @@ pub fn video_menu(
     }
     _ => return Err("Unknown action".to_string()),
   }
+  Ok(())
+}
+
+// The menu's "Other POV" row, from the main window (videoPlayer.ts): null (not a Twitch video) or
+// { names }, an answer { problem } or { looking }. close: found, it plays now. Kept for a menu page
+// that starts after it was sent.
+static POV_STATE: Mutex<String> = Mutex::new(String::new());
+
+fn send_pov(app: &AppHandle) {
+  let state = POV_STATE.lock().map(|state| state.clone()).unwrap_or_default();
+  if let (false, Some(menu)) = (state.is_empty(), app.get_webview(VIDEO_MENU)) {
+    let _ = menu.eval(format!("window.setPov?.({state})"));
+  }
+}
+
+#[tauri::command]
+pub fn video_menu_pov(app: AppHandle, state: Value, close: bool) -> Result<(), String> {
+  if let Ok(mut kept) = POV_STATE.lock() {
+    *kept = state.to_string();
+  }
+  if close {
+    close_menu(&app);
+    focus_site(&app);
+  }
+  send_pov(&app);
   Ok(())
 }
 

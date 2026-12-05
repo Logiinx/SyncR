@@ -595,6 +595,7 @@ pub fn run() {
       trailer_player::show_trailer_player,
       trailer_player::close_trailer_player,
       video_extensions::video_menu,
+      video_extensions::video_menu_pov,
       video_extensions::video_extensions_list,
       video_extensions::video_extension_add,
       video_extensions::video_extension_remove,

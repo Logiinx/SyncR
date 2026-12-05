@@ -9,6 +9,7 @@ import { read, write } from './localState'
 import { addOrFindVideo, channelKey, followOfChannel, loadFollowsNow, markOpened, setFollowStartSkip, setWatched, watchWatched } from './video'
 import { askNextPart, knownNextPart, PART_GAP } from './videoParts'
 import { nextInPlaylist } from './videoPlaylists'
+import { findPov, povNames, startOf } from './videoPov'
 import { nearlyDone, resumePosition, savePosition, videoClock } from './videoPositions'
 import { leaveQueue, queueOpened, queueStarted } from './videoQueue'
 import { isPcApp } from './platform'
@@ -571,6 +572,11 @@ function barData(video: PlayableVideo, way: Way) {
       // Its menu (video-menu.html) gets the same address
       browser: t('Open in browser'),
       anotherWay: t('Try another way'),
+      // Another streamer's POV (videoPov.ts)
+      otherPov: t('Other POV…'),
+      twitchName: t('Twitch name'),
+      enterToLook: t('Enter to look up · same moment'),
+      povLooking: t('Looking for their VOD…'),
       // Window places (video_places.rs): "{n}" filled in by the menu
       place: t('Place {n}'),
       savePlace: t('Save this place…'),
@@ -648,6 +654,36 @@ function nextWay(video: PlayableVideo, way: Way): Way {
   return ways[(ways.indexOf(way) + 1) % ways.length]
 }
 
+// ---- Another streamer's POV (videoPov.ts, the ⋯ menu's row) ----
+// Twitch only (also a stream still live, watched behind its live point)
+function tellMenuPov(video: PlayableVideo, change: { problem?: string; reset?: boolean } = {}, close = false) {
+  const state = video.platform === 'twitch' ? { names: povNames(), ...change } : null
+  void invoke('video_menu_pov', { state, close }).catch((error) => console.error('Video menu failed', error))
+}
+
+// Their past stream at the moment reached in the open video
+async function lookPov(video: PlayableVideo, typed: string) {
+  const problem = (text: string) => current === video && tellMenuPov(video, { problem: text })
+  try {
+    const start = await startOf(video)
+    const seconds = playedTo?.videoId === video.id ? playedTo.t : startAt(video)
+    const answer = start === null ? ({ problem: 'gone' } as const) : await findPov(typed, video.id, start + seconds * 1000)
+    if (current !== video) return // another video was opened in the meantime
+    if ('video' in answer) {
+      tellMenuPov(video, { reset: true }, true)
+      console.info('Other POV found', answer) // played in the window from step 3
+      return
+    }
+    if (answer.problem === 'not-a-name') problem(t("That isn't a Twitch name"))
+    else if (answer.problem === 'no-channel') problem(t('No Twitch channel with that name'))
+    else if (answer.problem === 'same') problem(t("That's the video already playing"))
+    else if (answer.problem === 'gone') problem(t('Twitch no longer has this video, so its moment is unknown'))
+    else problem(t("{name} wasn't live then, or that VOD is gone", { name: answer.name ?? typed }))
+  } catch (error) {
+    problem(t('Could not look it up: {error}', { error: error instanceof Error ? error.message : String(error) }))
+  }
+}
+
 // The bar's clicks that need the app. Listens from the first video on.
 let listening = false
 function listenToBar() {
@@ -659,7 +695,7 @@ function listenToBar() {
   void listen('video-next', () => {
     if (Date.now() >= reportsFrom) playNextNow()
   })
-  void listen<{ action: string; on?: boolean }>('video-bar', ({ payload: { action, on } }) => {
+  void listen<{ action: string; on?: boolean; name?: string }>('video-bar', ({ payload: { action, on, name } }) => {
     if (action === 'always-on-top') savePlayerSettings({ alwaysOnTop: !!on })
     if (!current) return
     if (action === 'watched') {
@@ -674,6 +710,7 @@ function listenToBar() {
       forgetFails(current)
       changeWay(current, nextWay(current, currentWay))
     }
+    if (action === 'pov' && name) void lookPov(current, name)
   })
   // How far the page's video is (video-watch.js). A report much shorter than the video is an ad.
   // One that names another video is a late one from the last video: dropped. No name (a page that
@@ -778,6 +815,7 @@ function startWatching(video: PlayableVideo, playlistId: string | null, after: U
   currentWay = rememberedWay(video)
   newWayShown()
   stopWatching()
+  tellMenuPov(video)
 }
 
 // Also when it's ticked in the list while the window is open
