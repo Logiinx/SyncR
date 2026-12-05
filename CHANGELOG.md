@@ -17,6 +17,7 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **New:** up to 5 saved places for the video window: ⋯ menu, or Ctrl+1…5
+- **Fixed:** video window's ⋯ menu not black with the All black background
 
 ## [2.0.0] - 2026-12-05
 

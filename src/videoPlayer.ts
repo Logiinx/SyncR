@@ -554,6 +554,7 @@ function barData(video: PlayableVideo, way: Way) {
     zoom: currentZoom(),
     colors,
     black: playerBlack(),
+    allBlack: loadAppearance().background === 'all-black', // i18n-ok
     dim: loadPlayerSettings().dimBar,
     animations: animationsOn(),
     labels: {

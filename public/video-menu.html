@@ -14,7 +14,7 @@
   html, body { height: 100%; margin: 0; }
   body {
     overflow-y: auto;
-    background: var(--bg, #161616);
+    background: var(--menu-bg, var(--bg, #161616));
     color: var(--text);
     font: 16px 'SyncR UI', sans-serif;
     user-select: none;
@@ -78,7 +78,7 @@
     flex-direction: column;
     padding: 4px;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    background: var(--bg);
+    background: var(--menu-bg, var(--bg));
     white-space: nowrap;
   }
   #context[hidden] { display: none; }
@@ -111,8 +111,10 @@
   for (const [name, color] of Object.entries(data.colors || {})) document.documentElement.style.setProperty(name, color)
   // The app's scale, as in the main window
   if (data.zoom) document.documentElement.style.zoom = data.zoom
-  // Black player (Settings → Video): a touch lighter than the black bar, so it stands out over a dark video
-  if (data.black) document.body.style.background = 'var(--bg-raised)'
+  // Black player (Settings → Video, or Background: Black): a touch lighter than the black bar, so
+  // it stands out over a dark video. Background: All black: black, as all of SyncR's menus then.
+  // The right-click menu on a place takes the same.
+  if (data.black) document.documentElement.style.setProperty('--menu-bg', data.allBlack ? 'var(--bg)' : 'var(--bg-raised)')
 
   for (const id of ['another-way', 'browser']) {
     const row = document.getElementById(id)

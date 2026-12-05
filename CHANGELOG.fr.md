@@ -17,6 +17,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** jusqu’à 5 emplacements enregistrés pour la fenêtre vidéo : menu ⋯, ou Ctrl+1…5
+- **Corrigé :** le menu ⋯ de la fenêtre vidéo qui n’était pas noir avec le fond Tout noir
 
 ## [2.0.0] - 2026-12-05
 
