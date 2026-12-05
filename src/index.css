@@ -737,6 +737,21 @@ button {
   box-sizing: border-box;
 }
 
+/* A chat app's card: its last 4 messages as the chat view's bubbles, each 4 lines at most */
+.phone-card-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.phone-card-chat .phone-bubble-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
 /* The text: a chat's last 3 messages, one per line; long ones wrap, 8 lines at most */
 .phone-card-text {
   display: -webkit-box;

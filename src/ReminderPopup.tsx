@@ -260,6 +260,7 @@ function ReminderPopup() {
           apps={phone.apps}
           fading={fading}
           onDismiss={dismissPhoneNotices}
+          onClose={closePhonePopped}
           onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
         />
       </div>
@@ -337,6 +338,7 @@ export function PhonePopup() {
           apps={phone.apps}
           fading={fading}
           onDismiss={dismissPhoneNotices}
+          onClose={closePhonePopped}
           onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
         />
       )}

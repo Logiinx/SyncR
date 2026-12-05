@@ -387,6 +387,7 @@ export const settings = {
   Send: 'Envoyer',
   'Not sent': 'Non envoyé',
   'Not done on the phone': 'Pas fait sur le téléphone',
+  'Close all': 'Tout fermer',
   // The phone's chats in the 📱 list (PhoneButton.tsx, PhoneChats.tsx)
   Chats: 'Discussions',
   'You: {text}': 'Vous : {text}',

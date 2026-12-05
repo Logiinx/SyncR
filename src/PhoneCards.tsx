@@ -6,14 +6,14 @@ import { formatDue } from './reminders'
 import { firstLetter, lineTime } from './MailCards'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
 import { DragRow } from './MailDrag'
-import { pressPhoneButton, type NoticeButton, type PhoneApp, type PhoneNotice } from './phoneNotices'
+import { pressPhoneButton, type ChatMessage, type NoticeButton, type NoticeChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's notifications as cards and rows (mockup phone-notifications.html, 1A/1C and 2): the
 // look of the pop-up's email cards (MailCards.tsx). A strip in the app's color (taken from its
 // icon), the contact's photo or else the app's icon, who + when, the app (small icon + name), the
-// text (a chat: its last 3 messages). The newest as a card, the older ones as one-line rows; a
-// click on a row opens it as a card, again closes it. In the 📱 list (PhoneButton.tsx) and the PC
-// pop-up (ReminderPopup.tsx).
+// text (a chat app's: its last 4 messages as bubbles, mockup phone-messages.html 6). The newest as
+// a card, the older ones as one-line rows; a click on a row opens it as a card, again closes it.
+// In the 📱 list (PhoneButton.tsx) and the PC pop-up (ReminderPopup.tsx).
 
 export const png = (base64: string) => `data:image/png;base64,${base64}`
 
@@ -79,7 +79,53 @@ export function Picture({ picture, app, appId }: { picture: string | null; app: 
   return <span className="mail-letter">{firstLetter(app?.name ?? appId)}</span>
 }
 
+// A group's senders each in one of the notes' text colors, always the same for a name
+const SENDER_COLORS = ['orange', 'purple', 'green', 'pink', 'yellow', 'blue', 'red'] // i18n-ok
+function senderColor(name: string) {
+  let hash = 0
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0
+  return `var(--text-${SENDER_COLORS[Math.abs(hash) % SENDER_COLORS.length]})` // i18n-ok
+}
+
+// A chat message as a bubble, theirs left, yours right in blue; `named`: its sender's name above
+// (groups). In the chat view (PhoneChats.tsx) and chat notifications' cards.
+export function ChatBubble({ message, named }: { message: ChatMessage; named?: boolean }) {
+  return (
+    <span className={`phone-bubble${message.from === null ? ' me' : ''}`}>
+      {named && message.from !== null && (
+        <span className="phone-bubble-from" style={{ color: senderColor(message.from) }}>
+          {message.from}
+        </span>
+      )}
+      <span className="phone-bubble-text">{message.text}</span>
+    </span>
+  )
+}
+
+// A chat message as one line (rows): "You: …", in a group "Ana: …"
+export function messageLine(message: ChatMessage, group: boolean) {
+  if (message.from === null) return t('You: {text}', { text: message.text })
+  return group ? t('{name}: {text}', { name: message.from, text: message.text }) : message.text
+}
+
+// A chat notification's card: its last 4 messages as bubbles (a click opens the whole chat in the
+// 📱 list); a group's sender named when it changes
+const CARD_BUBBLES = 4
+
+function CardBubbles({ chat }: { chat: NoticeChat }) {
+  const shown = chat.messages.slice(-CARD_BUBBLES)
+  return (
+    <span className="phone-card-chat">
+      {shown.map((message, i) => (
+        <ChatBubble key={i} message={message} named={chat.group && (i === 0 || shown[i - 1].from !== message.from)} />
+      ))}
+    </span>
+  )
+}
+
 const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onDismiss })
+// The PC pop-up's ✕: only closes the card, it stays on the phone and in the 📱 list (user, 2026-12-05)
+const closeButton = (onClose: () => void): BarButton => ({ label: t('Close'), icon: <X size={15} />, end: 'close', onClick: onClose })
 
 // The reply box in the bar's place (mockup 2.2): Enter sends, Shift+Enter starts a new line (it
 // grows to about 4 lines), Escape or ✕ closes it. Not sent (link down, notification gone): the
@@ -160,16 +206,17 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
 // the notification's own buttons ("Mark as read"…), ✕; a row: Reply and ✕ as icons (Reply opens
 // it as a card with the box open). A chat's notification in the 📱 list: a click on its row, or on
 // its card's top (even the newest), opens the chat instead (`onClick` set by PhoneCards).
-function PhoneItem({ notice, app, card, fading, replying, onReply, onDismiss, onClick }: {
+function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClick }: {
   notice: PhoneNotice
   app: PhoneApp | undefined
   card: boolean
   fading: boolean // fading out by itself (the pop-up)
   replying: boolean // the reply box is open
   onReply: (open: boolean) => void
-  onDismiss: () => void
+  close: BarButton // ✕: Dismiss (📱 list) or Close (pop-up)
   onClick?: () => void // a row opens as a card, an opened row closes again; none on the newest card
 }) {
+  const chat = notice.chat?.messages.length ? notice.chat : null
   const color = useAppColor(app?.icon ?? null)
   const pressing = useRef(false) // at once, so a double click presses only once
   const [failed, setFailed] = useState(false)
@@ -191,10 +238,10 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, onDismiss, on
         <button className="card-line-body" onClick={onClick}>
           <Picture picture={notice.picture} app={app} appId={notice.app} />
           <span className="card-line-name">{name}</span>
-          <span className="card-line-text">{notice.lines.at(-1)}</span>
+          <span className="card-line-text">{chat ? messageLine(chat.messages.at(-1)!, chat.group) : notice.lines.at(-1)}</span>
           <span className="mail-card-time">{lineTime(notice.time)}</span>
         </button>
-        <LineButtons buttons={[...replyButton, dismissButton(onDismiss)]} />
+        <LineButtons buttons={[...replyButton, close]} />
       </div>
     )
   const top = (
@@ -212,13 +259,13 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, onDismiss, on
           </span>
         </span>
       </span>
-      {notice.lines.length > 0 && <span className="phone-card-text">{notice.lines.join('\n')}</span>}
+      {chat ? <CardBubbles chat={chat} /> : notice.lines.length > 0 && <span className="phone-card-text">{notice.lines.join('\n')}</span>}
     </>
   )
   const bar: BarButton[] = [
     ...replyButton,
     ...notice.buttons.filter((button) => !button.reply).map((button) => ({ label: button.title, onClick: () => void press(button) })),
-    dismissButton(onDismiss),
+    close,
   ]
   return (
     <div className={`reminder-alert bar-card phone-card${fading ? ' fading' : ''}`} style={style}>
@@ -254,14 +301,16 @@ const DISMISS = { right: 'dismiss', left: 'dismiss' } as const
 
 // The newest as a card, the others as rows (newest first); `open` = rows opened as cards,
 // `replying` = cards with the reply box open (told to the pop-up: those don't fade). Each one can
-// be dragged aside to dismiss it. `chats` = the notifications that are a kept chat's, opened by
-// `onChat` (the 📱 list).
-export function PhoneCards({ notices, apps, fading, chats, onDismiss, onReplying, onChat }: {
+// be dragged aside to dismiss it (also on the phone); ✕ dismisses it too, or with `onClose` (the
+// pop-up) only closes it. `chats` = the notifications that are a kept chat's, opened by `onChat`
+// (the 📱 list).
+export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, onReplying, onChat }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
   fading?: Set<string> // the pop-up's cards fading out by themselves (phoneFadeKey)
   chats?: Set<string>
   onDismiss: (notice: PhoneNotice) => void
+  onClose?: (notice: PhoneNotice) => void
   onReplying?: (keys: Set<string>) => void
   onChat?: (key: string) => void
 }) {
@@ -288,7 +337,7 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onReplying
           fading={!!fading?.has(phoneFadeKey(notice.key))}
           replying={replying.has(notice.key)}
           onReply={(on) => reply(notice.key, on)}
-          onDismiss={() => onDismiss(notice)}
+          close={onClose ? closeButton(() => onClose(notice)) : dismissButton(() => onDismiss(notice))}
           onClick={click}
         />
       </DragRow>
@@ -301,12 +350,14 @@ export const phoneFadeKey = (key: string) => `phone:${key}` // i18n-ok
 
 // In the PC pop-up, its own box below SyncR's (mockup popup-shared-look B2), or the phone's own
 // window: a "📱 N phone notifications" line (the phone's color, Settings → Look) above them, its
-// "Dismiss all" from 2, like the emails' head
-export function PhonePopupCards({ notices, apps, fading, onDismiss, onReplying }: {
+// "Close all" from 2, like the emails' head. ✕ and Close all only close cards here (still on the
+// phone and in the 📱 list); dragging one aside dismisses it on the phone too (user, 2026-12-05).
+export function PhonePopupCards({ notices, apps, fading, onDismiss, onClose, onReplying }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
   fading: Set<string>
   onDismiss: (keys: string[]) => void
+  onClose: (keys: string[]) => void
   onReplying: (keys: Set<string>) => void
 }) {
   if (notices.length === 0) return null
@@ -317,9 +368,16 @@ export function PhonePopupCards({ notices, apps, fading, onDismiss, onReplying }
           <Smartphone size={13} className="icon-phone" />
           {plural(notices.length, '{n} phone notification', '{n} phone notifications')}
         </span>
-        {notices.length > 1 && <button onClick={() => onDismiss(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>}
+        {notices.length > 1 && <button onClick={() => onClose(notices.map((notice) => notice.key))}>{t('Close all')}</button>}
       </div>
-      <PhoneCards notices={notices} apps={apps} fading={fading} onDismiss={(notice) => onDismiss([notice.key])} onReplying={onReplying} />
+      <PhoneCards
+        notices={notices}
+        apps={apps}
+        fading={fading}
+        onDismiss={(notice) => onDismiss([notice.key])}
+        onClose={(notice) => onClose([notice.key])}
+        onReplying={onReplying}
+      />
     </>
   )
 }

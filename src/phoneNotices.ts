@@ -18,7 +18,11 @@ export type PhoneNotice = {
   picture: string | null // a contact's photo (base64 PNG)
   silent: boolean
   buttons: NoticeButton[] // its own buttons the PC can press (none opening an app on the phone)
+  chat?: NoticeChat // a chat app's notification (phase 4): the messages it holds now
 }
+
+// A chat notification's messages (usually the unread ones and your replies since), oldest first
+export type NoticeChat = { id: string; group: boolean; messages: ChatMessage[] }
 
 // `index` = its place in Android's list, `reply` = it takes a text (Reply)
 export type NoticeButton = { index: number; title: string; reply: boolean }

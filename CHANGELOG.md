@@ -6,6 +6,8 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** phone chats in the 📱 list, as bubbles, kept once read on the phone (PC only)
+- **Better:** phone message cards show the last messages as bubbles, yours on the right (PC only)
+- **Changed:** ✕ and Close all in the phone pop-up keep the notification on the phone (PC only)
 
 ## [2.0.0] - 2026-12-05
 

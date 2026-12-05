@@ -5,7 +5,7 @@ import { formatDue } from './reminders'
 import { lineTime } from './MailCards'
 import { notConnected } from './PhoneSettings'
 import { useLink } from './phoneLink'
-import { Picture, ReplyBox, useAppColor } from './PhoneCards'
+import { ChatBubble, messageLine, Picture, ReplyBox, useAppColor } from './PhoneCards'
 import { pressPhoneButton, type ChatMessage, type KeptChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's chats in the 📱 list (phase 4, step 3; mockup phone-messages.html 1A, 2A and 3):
@@ -36,9 +36,7 @@ function bubbles(chat: KeptChat): Bubble[] {
 // The last message as a row's text: "You: …", in a group "Ana: …"
 function preview(chat: KeptChat) {
   const last = bubbles(chat).at(-1)
-  if (!last) return ''
-  if (last.from === null) return t('You: {text}', { text: last.text })
-  return chat.group ? t('{name}: {text}', { name: last.from, text: last.text }) : last.text
+  return last ? messageLine(last, chat.group) : ''
 }
 
 // One chat as a row (mockup 2A): unread (its notification still on the phone) in the app's color,
@@ -61,14 +59,6 @@ function ChatRow({ chat, app, onOpen }: { chat: KeptChat; app: PhoneApp | undefi
 
 export function ChatRows({ chats, apps, onOpen }: { chats: KeptChat[]; apps: Record<string, PhoneApp>; onOpen: (chat: KeptChat) => void }) {
   return chats.map((chat) => <ChatRow key={chatId(chat)} chat={chat} app={apps[chat.app]} onOpen={() => onOpen(chat)} />)
-}
-
-// A group's senders each in one of the notes' text colors, always the same for a name
-const SENDER_COLORS = ['orange', 'purple', 'green', 'pink', 'yellow', 'blue', 'red'] // i18n-ok
-function senderColor(name: string) {
-  let hash = 0
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0
-  return `var(--text-${SENDER_COLORS[Math.abs(hash) % SENDER_COLORS.length]})` // i18n-ok
 }
 
 const STAMP_AFTER_MS = 60 * 60_000 // a time line before a message an hour or more after the last
@@ -160,16 +150,7 @@ export function ChatView({ chat, app, notice, onBack }: {
               </div>,
             )
           const named = chat.group && message.from !== null && (stamp || gap || before?.from !== message.from)
-          parts.push(
-            <div key={i} className={`phone-bubble${message.from === null ? ' me' : ''}`}>
-              {named && (
-                <span className="phone-bubble-from" style={{ color: senderColor(message.from!) }}>
-                  {message.from}
-                </span>
-              )}
-              {message.text}
-            </div>,
-          )
+          parts.push(<ChatBubble key={i} message={message} named={named} />)
           if (message.here)
             parts.push(
               <div key={`h${i}`} className="phone-bubble-note">
