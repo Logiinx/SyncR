@@ -352,6 +352,9 @@ function controlsData() {
       rememberFollowed: t('Only for followed channels'),
       rememberMusic: t('Not for music videos'),
       rememberLive: t('Not while it’s live'),
+      // "● LIVE" after the time while a stream is still live; its tooltip when behind (controls.js)
+      live: t('LIVE'),
+      backToLive: t('Back to live'),
       rememberLate: t('Only in the first 30 minutes'),
       rememberNoPicturesYet: t('No preview pictures from YouTube yet'), // a past live, for some hours (video-watch.js)
       rememberNoPictures: t('No preview pictures for this video'),

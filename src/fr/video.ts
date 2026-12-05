@@ -336,6 +336,8 @@ export const video = {
   'Game changes': 'Changements de jeu',
   'Most replayed': 'Moments les plus revus',
   'Go to a time': 'Aller à un moment',
+  'LIVE': 'EN DIRECT',
+  'Back to live': 'Revenir au direct',
   'Twitch answered {status}': 'Twitch a répondu {status}',
   'A place in the video, like 1:23:45, then Enter': 'Un moment de la vidéo, comme 1:23:45, puis Entrée',
   'A time of day like 21:30, or a place in the video like 1:23:45, then Enter': 'Une heure comme 21:30, ou un moment de la vidéo comme 1:23:45, puis Entrée',

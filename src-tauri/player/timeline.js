@@ -121,7 +121,7 @@ gamesButton.className = 'button'
 gamesButton.id = 'games'
 gamesButton.title = labels.games
 gamesButton.hidden = true
-$('time').after(gamesButton)
+$('live').after(gamesButton) // after the time and its "● LIVE" (controls.js)
 let gameShown = -1 // the game the button shows (its index), so it's only drawn again when that changes
 const gameIndexAt = (seconds) => {
   let found = 0

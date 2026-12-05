@@ -19,6 +19,7 @@
 //   rate(), setRate(speed), qualities(): [{ value, text }], quality(): the value ticked,
 //   qualityText(): shown on the ⚙️ button, setQuality(value),
 //   link(seconds or none): the video's address, starting at that second (none: no right-click menu),
+//   live(): a stream still live, atLive(): at its latest point (or close), goLive(): go there,
 //   subtitles (only a player that has them): { tracks(): [{ value, text }], track(): the value on
 //     or '' when off, setTrack(value or ''), toggle(), size(), setSize(n), moved(), resetPlace() }
 // }
@@ -93,6 +94,7 @@ function playerControls(env, media) {
           <span id="level-text"></span>
         </div>
         <button class="button" id="time"><span id="time-now"></span><span id="time-beside"></span></button>
+        <button class="button" id="live" hidden><span id="live-dot"></span><span id="live-text"></span></button>
         <div id="spacer"></div>
         <button class="button" id="subtitles" hidden></button>
         <button class="button" id="settings"><svg id="settings-wait" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><svg id="settings-gear" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span id="settings-text"></span></button>
@@ -149,6 +151,7 @@ function playerControls(env, media) {
     $('time-now').textContent = `${clock(shown)} / ${clock(length)}`
     const beside = hooks.besideTime?.(shown)
     $('time-beside').textContent = beside ? `· ${beside}` : ''
+    drawLive()
     // The loaded part shows at least as wide as the tip's area over it (loadedLeast): ~30 s ahead
     // on a long video is only a sliver under the knob
     const now = media.time()
@@ -159,6 +162,25 @@ function playerControls(env, media) {
   }
 
   // gathered: one of the quick jumps above; otherwise at once (the bar, a chapter)
+  // A stream still live: "● LIVE" after the time (YouTube's way, user 2026-12-06), the dot red at
+  // the live point, gray behind it, where a click goes back to the latest point the player can reach
+  $('live-text').textContent = labels.live || 'LIVE'
+  function drawLive() {
+    const on = !!media.live?.()
+    $('live').hidden = !on
+    if (!on) return
+    const behind = !media.atLive()
+    $('live').classList.toggle('behind', behind)
+    $('live').title = behind ? labels.backToLive || '' : ''
+  }
+  $('live').onclick = () => {
+    if (!$('live').classList.contains('behind')) return
+    clearTimeout(gatherTimer)
+    gatherTimer = pending = null
+    media.goLive()
+    drawTime()
+  }
+
   function jumpTo(seconds, gathered) {
     const length = media.duration()
     if (!length) return
@@ -2007,6 +2029,11 @@ const CONTROLS_CSS = `
   /* Slides out to the right while the time is hovered (or its Go to box is open), like the volume */
   #time-beside.on-hover { max-width: 0; margin-left: -4px; opacity: 0; transition: max-width 0.2s, margin 0.2s, opacity 0.2s; }
   #time:hover #time-beside.on-hover, #time.open #time-beside.on-hover, #time:focus-visible #time-beside.on-hover { max-width: 120px; margin-left: 0; opacity: 1; }
+  #live { width: auto; height: 28px; gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap; }
+  #live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-red, #f0716b); }
+  #live.behind #live-dot { background: var(--text-dim, #9a9a9a); }
+  /* At the live point it's only a sign: nothing to click */
+  #live:not(.behind) { cursor: default; background: none; }
   #spacer { flex: 1; min-width: 0; }
   #settings { flex: 0 1 auto; width: auto; min-width: 40px; gap: 6px; padding: 0 8px; box-sizing: border-box; }
   #settings span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -2019,6 +2046,9 @@ const CONTROLS_CSS = `
   @container (max-width: 490px) { #settings span { display: none; } }
   @container (max-width: 410px) { #back, #forward { display: none; } }
   @container (max-width: 330px) { #time { display: none; } }
+  /* "● LIVE" is the dot only on a narrow bar (the French word is ~70 px), and stays when the time
+     goes (user 2026-12-06: the only quick way back) */
+  @container (max-width: 680px) { #live-text { display: none; } }
   @container (max-width: 540px) { #time-beside { display: none; } }
 
   /* The list on the right, a row's panel on its left, bottoms in line */

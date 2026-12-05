@@ -31,6 +31,7 @@ const stored = (name, fallback) => {
 // it; at its end the video waits for more instead of ending (no end card, never "frozen").
 let live = false
 let liveTold = false // the app was told it's over (or never was live)
+const LIVE_NEAR = 15 // seconds from its end that still count as live (controls.js's "● LIVE")
 
 // ---- Quality --------------------------------------------------------------------------------
 let hls = null
@@ -100,6 +101,10 @@ const media = {
   time: () => video.currentTime,
   duration: () => video.duration || 0,
   live: () => live,
+  // Its latest point is the end of what Twitch has recorded so far: the list comes again about every
+  // 10 s piece, so playing there sits up to one piece behind it
+  atLive: () => (video.duration || 0) - video.currentTime < LIVE_NEAR,
+  goLive: () => { video.currentTime = Math.max((video.duration || 0) - 1, 0) },
   bufferedEnd() {
     let end = 0
     for (let i = 0; i < video.buffered.length; i++) {

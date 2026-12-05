@@ -315,6 +315,7 @@
     // stream went on), so the bar ended there and the time ran past it ("50:12 / 49:55"). Its
     // progress state's seekableEnd is where the stream has got to; loaded runs a little past it.
     const liveNow = () => !!player.getVideoData?.()?.isLive
+    const LIVE_NEAR = 15 // seconds behind where it has got to that still count as live
     const liveEdge = () => {
       const state = liveNow() && player.getProgressState?.()
       return state && state.seekableEnd > 0 ? state : null
@@ -336,6 +337,20 @@
       },
       // controls.js: no end card near a live stream's end (it keeps moving)
       live: liveNow,
+      // controls.js's "● LIVE": YouTube's own word when its progress state has it, else close to
+      // where the stream has got to. Going back uses YouTube's own jump (its LIVE button's): the
+      // latest point it plays without stalling, as low a delay as the stream allows.
+      atLive: () => {
+        const edge = liveEdge()
+        if (!edge) return true
+        if (typeof edge.isAtLiveHead === 'boolean') return edge.isAtLiveHead
+        return edge.seekableEnd - (player.getCurrentTime() || 0) < LIVE_NEAR
+      },
+      goLive: () => {
+        if (player.seekToLiveHead) return player.seekToLiveHead()
+        const edge = liveEdge()
+        if (edge) player.seekTo(edge.seekableEnd, true)
+      },
       play: () => player.playVideo(),
       pause: () => player.pauseVideo(),
       seek: (seconds) => player.seekTo(seconds, true),
