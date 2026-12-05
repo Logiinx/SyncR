@@ -5,7 +5,8 @@ import { expect, test, vi } from 'vitest'
 vi.mock('../src/db', () => ({ alertMarkId: (id: string) => id, db: {} }))
 vi.mock('../src/igdb', () => ({ igdbProxyFetch: async () => new Response('{}') }))
 
-const { pickPov, twitchLogin } = await import('../src/videoPov')
+const videoPov = await import('../src/videoPov')
+const { pickPov, twitchLogin } = videoPov
 
 const HOUR = 3_600_000
 const start = Date.parse('2026-11-01T12:00:00Z')
@@ -43,4 +44,14 @@ test('a Twitch name as typed or pasted', () => {
   expect(twitchLogin('two words')).toBeNull()
   expect(twitchLogin('youtube.com/@name')).toBeNull()
   expect(twitchLogin('')).toBeNull()
+})
+
+test('back to the same moment in the first video', () => {
+  const { sameMoment } = videoPov
+  // 10 min into a POV that started 1 h after the first video: 1 h 10 in the first one
+  expect(sameMoment(start + HOUR, 600, start)).toBe(4200)
+  // Before its start, or past its end: kept inside it
+  expect(sameMoment(start, 0, start + HOUR)).toBe(0)
+  expect(sameMoment(start + 5 * HOUR, 0, start, 3600)).toBe(3600)
+  expect(sameMoment(start + 5 * HOUR, 0, start)).toBe(5 * 3600)
 })

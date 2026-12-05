@@ -33,7 +33,8 @@ export function twitchLogin(typed: string): string | null {
   return match ? match[1].toLowerCase() : null
 }
 
-export type PovFound = { video: Part & { channel: string; channelIcon: string | null }; at: number }
+// start: when it started (ms), to find the same moment again from it (sameMoment)
+export type PovFound = { video: Part & { channel: string; channelIcon: string | null }; at: number; start: number }
 export type PovProblem = 'not-a-name' | 'no-channel' | 'not-found' | 'same'
 
 // When the open video started (ms): from this device's lists, or else Twitch's (opened from a
@@ -70,7 +71,14 @@ export async function findPov(typed: string, openId: string, moment: number): Pr
   if (!found) return { problem: 'not-found', name: channel.name }
   if (found.video.id === openId) return { problem: 'same' }
   rememberPovName(channel.name)
-  return { video: { ...asPart(found.video, channel.id), channel: channel.name, channelIcon: channel.icon ?? null }, at: found.at }
+  return { video: { ...asPart(found.video, channel.id), channel: channel.name, channelIcon: channel.icon ?? null }, at: found.at, start: found.video.published }
+}
+
+// The same moment in another video (seconds in it): `seconds` into a video that started at `from`
+// (ms), in one that started at `to`. Kept inside it (length in seconds; 0 or still live: no end).
+export function sameMoment(from: number, seconds: number, to: number, length = 0): number {
+  const at = Math.max(0, Math.floor((from + seconds * 1000 - to) / 1000))
+  return length > 0 ? Math.min(at, length) : at
 }
 
 // The last 5 names used, newest first, to click instead of typing (this device only)

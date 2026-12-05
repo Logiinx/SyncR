@@ -9,7 +9,7 @@ import { read, write } from './localState'
 import { addOrFindVideo, channelKey, followOfChannel, loadFollowsNow, markOpened, setFollowStartSkip, setWatched, watchWatched } from './video'
 import { askNextPart, knownNextPart, PART_GAP } from './videoParts'
 import { nextInPlaylist } from './videoPlaylists'
-import { findPov, povNames, startOf } from './videoPov'
+import { findPov, povNames, sameMoment, startOf, type PovFound } from './videoPov'
 import { nearlyDone, resumePosition, savePosition, videoClock } from './videoPositions'
 import { leaveQueue, queueOpened, queueStarted } from './videoQueue'
 import { isPcApp } from './platform'
@@ -661,17 +661,27 @@ function tellMenuPov(video: PlayableVideo, change: { problem?: string; reset?: b
   void invoke('video_menu_pov', { state, close }).catch((error) => console.error('Video menu failed', error))
 }
 
+// A POV playing (user, 2026-12-05): the video it was looked up from, to go back to (the first one,
+// even after a 3rd POV), with its list. povStart: when the POV started (ms), for the same moment.
+// It leaves no traces: not in To watch or the Queue, never Watched by itself, no part after it.
+let povFrom: { video: PlayableVideo; start: number; playlist: string | null; upNext: UpNext[]; byHand: boolean } | null = null
+let povStart = 0
+
+// Where the open video is now (seconds)
+const playingAt = (video: PlayableVideo) => (playedTo?.videoId === video.id ? playedTo.t : startAt(video))
+
 // Their past stream at the moment reached in the open video
 async function lookPov(video: PlayableVideo, typed: string) {
   const problem = (text: string) => current === video && tellMenuPov(video, { problem: text })
   try {
-    const start = await startOf(video)
-    const seconds = playedTo?.videoId === video.id ? playedTo.t : startAt(video)
-    const answer = start === null ? ({ problem: 'gone' } as const) : await findPov(typed, video.id, start + seconds * 1000)
+    const start = povFrom ? povStart : await startOf(video)
+    const answer = start === null ? ({ problem: 'gone' } as const) : await findPov(typed, video.id, start + playingAt(video) * 1000)
     if (current !== video) return // another video was opened in the meantime
     if ('video' in answer) {
       tellMenuPov(video, { reset: true }, true)
-      console.info('Other POV found', answer) // played in the window from step 3
+      // The first streamer's name again: the way back
+      if (povFrom?.video.id === answer.video.id) backFromPov()
+      else if (start !== null) playPov(video, start, answer)
       return
     }
     if (answer.problem === 'not-a-name') problem(t("That isn't a Twitch name"))
@@ -682,6 +692,37 @@ async function lookPov(video: PlayableVideo, typed: string) {
   } catch (error) {
     problem(t('Could not look it up: {error}', { error: error instanceof Error ? error.message : String(error) }))
   }
+}
+
+// The POV in the window, at the same moment; the bar's chip goes back to the first streamer
+function playPov(from: PlayableVideo, fromStart: number, { video: found, at, start }: PovFound) {
+  const pov: PlayableVideo = { ...found, watched: false }
+  const first = povFrom ?? { video: from, start: fromStart, playlist, upNext, byHand }
+  const name = headerData(first.video).channel
+  const back = { text: name || t('Back'), tip: name ? t('Back to {name}', { name }) : t('Back') }
+  linkStart = { videoId: pov.id, t: at }
+  queue = queue
+    .then(async () => {
+      const note = { note: t('Same moment: {time}', { time: videoClock(at) }), noteStays: false }
+      if (!(await switchVideo(from, pov, null, [], false, back, note))) return
+      povFrom = first
+      povStart = start
+    })
+    .catch((error) => console.error('Video player failed', error))
+}
+
+// The chip: the first streamer again, at the moment reached in the POV
+function backFromPov() {
+  const from = povFrom
+  const pov = current
+  if (!from || !pov) return
+  const { video } = from
+  linkStart = { videoId: video.id, t: sameMoment(povStart, playingAt(pov), from.start, video.live ? 0 : video.duration) }
+  queue = queue
+    .then(async () => {
+      await switchVideo(pov, video, from.playlist, from.upNext, from.byHand)
+    })
+    .catch((error) => console.error('Video player failed', error))
 }
 
 // The bar's clicks that need the app. Listens from the first video on.
@@ -711,6 +752,7 @@ function listenToBar() {
       changeWay(current, nextWay(current, currentWay))
     }
     if (action === 'pov' && name) void lookPov(current, name)
+    if (action === 'back') backFromPov()
   })
   // How far the page's video is (video-watch.js). A report much shorter than the video is an ad.
   // One that names another video is a late one from the last video: dropped. No name (a page that
@@ -727,14 +769,14 @@ function listenToBar() {
     playedTo = { videoId: current.id, t: Math.floor(seconds) }
     // Once per opening: dragged elsewhere while it plays, it stays there. A watched one played again
     // stays out: the Queue never shows watched videos, it would stay in it unseen
-    if (!current.music && !watchedNow && !queuedNow && resumePosition(current.id)) {
+    if (!povFrom && !current.music && !watchedNow && !queuedNow && resumePosition(current.id)) {
       queuedNow = true
       if (byHand) queueOpened(current.id)
       else queueStarted(current.id)
     }
     if (current.platform === 'twitch' && currentWay === 'own' && seconds > 0) forgetFails(current)
-    // Not with an unknown length: the report could be an ad's
-    if (liveNow) return
+    // Not with an unknown length: the report could be an ad's. A POV just stops at its end.
+    if (liveNow || povFrom) return
     if (current.duration > 0 && !current.music && !watchedNow && !undone && loadPlayerSettings().watchedNearEnd && nearlyDone({ t: seconds, length })) void setWatched(current.id, true)
     // Music is never watched by itself (cleared by hand): played to its end, it's done with the Queue
     if (current.duration > 0 && current.music && nearlyDone({ t: seconds, length })) leaveQueue([current.id])
@@ -763,7 +805,7 @@ function listenToBar() {
     // Over (or never live): its next part may be there already, or come after a restart
     if (code === 'finished') {
       liveNow = false
-      void searchPart(current)
+      if (!povFrom) void searchPart(current)
       return
     }
     const text = code === 'subscriber' ? t('Subscriber-only video') : code === 'sound' ? t('Original sound') : '' // i18n-ok
@@ -798,6 +840,7 @@ function listenToBar() {
 // What goes with a video starting in the window
 function startWatching(video: PlayableVideo, playlistId: string | null, after: UpNext[], openedByHand: boolean) {
   current = video
+  povFrom = null // a POV sets it again once it plays
   playedTo = null
   closedAtEnd = null
   endSeen = false
@@ -892,7 +935,7 @@ function searchPart(video: PlayableVideo) {
 
 // The ⏭ button: the next video now (the one left keeps its spot, like closing the window)
 export function playNextNow() {
-  if (current) goNext(current, false)
+  if (current && !povFrom) goNext(current, false)
 }
 
 // What plays after the open video: a Twitch stream's next part, its playlist's next, or the first
@@ -927,30 +970,40 @@ function goNext(from: PlayableVideo, atEnd: boolean) {
       // A part goes in To watch, like a pasted link (its channel's words may not match it), with its real marks
       const next = found.part ? await addOrFindVideo(listed.url).then(({ video }) => ({ ...video, thumbnail: listed.thumbnail }), () => listed) : listed
       if (current !== from) return
-      const way = rememberedWay(next)
-      shownNext = await nextToShow(next, playlistId ?? null, after)
-      // Not the new page's reports for the old video. It becomes the current one once the window
-      // has it: if this fails, the window still shows the old one.
-      reportsFrom = Date.now() + REPORTS_AFTER
-      await invoke<void>('video_player_next', {
-        address: playerAddress(next, way),
-        video: next.id.slice('youtube-'.length), // only used in place, which is YouTube to YouTube
-        start: startAt(next),
-        subtitles: subtitlesOn(next),
-        inPlace: way === 'own' && currentWay === 'own' && next.platform === 'youtube' && from.platform === 'youtube',
-        upcoming: shownNext, // for a page that plays it in place
-        startSkip: startSkipData(next), // the same
-        compressor: compressorData(next), // the same
-        site: next.platform, // the taskbar button's icon
-        title: next.title,
-        via: viaText(way),
-        ...noteFor(next, way),
-      })
-      startWatching(next, playlistId ?? null, after, false)
-      followWatched(next)
-      void markOpened(next.id)
+      if (await switchVideo(from, next, playlistId ?? null, after, false)) void markOpened(next.id)
     })
     .catch((error) => console.error('Video player failed', error))
+}
+
+// Another video in the open window, in place of `from`. back: the bar's chip to the first streamer
+// (a POV, which has nothing after it). note: in place of where it continues. false: another video
+// was opened in the meantime.
+async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId: string | null, after: UpNext[], openedByHand: boolean, back: { text: string; tip: string } | null = null, note?: { note: string; noteStays: boolean }) {
+  const way = rememberedWay(next)
+  const upcoming = back ? null : await nextToShow(next, playlistId, after)
+  if (current !== from) return false
+  shownNext = upcoming
+  // Not the new page's reports for the old video. It becomes the current one once the window
+  // has it: if this fails, the window still shows the old one.
+  reportsFrom = Date.now() + REPORTS_AFTER
+  await invoke<void>('video_player_next', {
+    address: playerAddress(next, way),
+    video: next.id.slice('youtube-'.length), // only used in place, which is YouTube to YouTube
+    start: startAt(next),
+    subtitles: subtitlesOn(next),
+    inPlace: way === 'own' && currentWay === 'own' && next.platform === 'youtube' && from.platform === 'youtube',
+    upcoming: shownNext, // for a page that plays it in place
+    startSkip: startSkipData(next), // the same
+    compressor: compressorData(next), // the same
+    site: next.platform, // the taskbar button's icon
+    title: next.title,
+    back,
+    via: viaText(way),
+    ...(note ?? noteFor(next, way)),
+  })
+  startWatching(next, playlistId, after, openedByHand)
+  followWatched(next)
+  return true
 }
 
 let closedAtEnd: PlayableVideo | null = null

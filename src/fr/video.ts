@@ -506,4 +506,6 @@ export const video = {
   'Twitch no longer has this video, so its moment is unknown': "Twitch n'a plus cette vidéo, son moment est donc inconnu",
   "{name} wasn't live then, or that VOD is gone": "{name} n'était pas en live à ce moment, ou cette VOD a disparu",
   'Could not look it up: {error}': 'Recherche impossible : {error}',
+  'Back to {name}': 'Retour à {name}',
+  'Same moment: {time}': 'Même moment : {time}',
 }
