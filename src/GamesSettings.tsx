@@ -26,7 +26,7 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
       />
       <fieldset className="settings-part" disabled={!on}>
         <h4 className="settings-card-sub">{t('My games')}</h4>
-        <SettingRow label={t('HowLongToBeat time')} title={t('On the tiles, list rows and Playing cards. A game’s window always shows all of them.')}>
+        <SettingRow label={t('HowLongToBeat time')} about={t('On the tiles, list rows and Playing cards. A game’s window always shows all of them.')}>
           <select value={playtime} onChange={(e) => setShortPlaytime(e.target.value as ShortPlaytime)}>
             <option value="off">{t('Off')}</option>
             <option value="main">{t('Main story')}</option>
@@ -38,14 +38,14 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
         {playtime !== 'off' && (
           <SettingRow
             label={t('Join hours played and HowLongToBeat time')}
-            title={t('On Playing cards: “42 h / 52 h” instead of “42 h played · 52 h”')}
+            about={t('On Playing cards: “42 h / 52 h” instead of “42 h played · 52 h”')}
           >
             <input type="checkbox" checked={joinTimes} onChange={(e) => setJoinTimes(e.target.checked)} />
           </SettingRow>
         )}
         <SettingRow
           label={t('Prices on the right of covers')}
-          title={t('Covers with prices: Steam and key prices stacked on the right, the HowLongToBeat time under the year. Tiles too narrow for it keep the usual layout.')}
+          about={t('Covers with prices: Steam and key prices stacked on the right, the HowLongToBeat time under the year. Tiles too narrow for it keep the usual layout.')}
         >
           <input type="checkbox" checked={pricesRight} onChange={(e) => setPricesRight(e.target.checked)} />
         </SettingRow>

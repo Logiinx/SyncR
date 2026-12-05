@@ -142,7 +142,7 @@ export const games = {
   'Everything (100%) on HowLongToBeat': 'Tout (100 %) sur HowLongToBeat',
   'Games settings': 'Paramètres des jeux',
   'HowLongToBeat time': 'Durée HowLongToBeat',
-  'Join hours played and HowLongToBeat time': 'Joindre heures jouées et durée HowLongToBeat',
+  'Join hours played and HowLongToBeat time': 'Joindre heures jouées et HowLongToBeat',
   'Prices on the right of covers': 'Prix à droite des jaquettes',
   'Covers with prices: Steam and key prices stacked on the right, the HowLongToBeat time under the year. Tiles too narrow for it keep the usual layout.':
     'Jaquettes avec prix : prix Steam et clé l’un sous l’autre à droite, la durée HowLongToBeat sous l’année. Les tuiles trop étroites gardent la disposition habituelle.',

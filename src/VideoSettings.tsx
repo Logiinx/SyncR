@@ -120,30 +120,30 @@ export default function VideoSection() {
       />
       <fieldset className="settings-part" disabled={!on}>
         <h4 className="settings-card-sub">{t('List')}</h4>
-        <SettingRow label={t('Rewatch as a section in To watch')} title={t('At the bottom of To watch, instead of its own button between To watch and Watched')}>
+        <SettingRow label={t('Rewatch as a section in To watch')} about={t('At the bottom of To watch, instead of its own button between To watch and Watched')}>
           <input type="checkbox" checked={rewatchSection} onChange={(e) => setRewatchSection(e.target.checked)} />
         </SettingRow>
         <SettingRow
           label={t('Put finished playlists in Rewatch')}
-          title={t('Those that don’t check for new videos once a day, unless they’re in one of your folders. Turning this off leaves them where they are.')}
+          about={t('Those that don’t check for new videos once a day, unless they’re in one of your folders. Turning this off leaves them where they are.')}
         >
           <input type="checkbox" checked={autoRewatch} onChange={(e) => void setAutoRewatch(e.target.checked)} />
         </SettingRow>
-        <SettingRow label={t('Bigger pictures')} title={t('Easier to see, fewer videos fit on the screen')}>
+        <SettingRow label={t('Bigger pictures')} about={t('Easier to see, fewer videos fit on the screen')}>
           <input type="checkbox" checked={bigPictures} onChange={(e) => setBigPictures(e.target.checked)} />
         </SettingRow>
-        <SettingRow label={t('Show “Music” next to its icon')} title={t('Off: the music note alone, its name when hovered')}>
+        <SettingRow label={t('Show “Music” next to its icon')} about={t('Off: the music note alone, its name when hovered')}>
           <input type="checkbox" checked={musicName} onChange={(e) => setMusicName(e.target.checked)} />
         </SettingRow>
         <SettingRow
           label={t('Clearer YouTube titles (DeArrow)')}
-          title={t('Less clickbaity titles chosen by DeArrow’s users. The hover card shows YouTube’s own title under it.')}
+          about={t('Less clickbaity titles chosen by DeArrow’s users. The hover card shows YouTube’s own title under it.')}
         >
           <input type="checkbox" checked={deArrow} onChange={(e) => setDeArrow(e.target.checked)} />
         </SettingRow>
         {sections && (
           <>
-            <SettingRow label={<>{t('Colored sections')} <Synced /></>} title={t('Queue, From your follows, Added by you and Rewatch. Off: in gray.')}>
+            <SettingRow label={<>{t('Colored sections')} <Synced /></>} about={t('Queue, From your follows, Added by you and Rewatch. Off: in gray.')}>
               <input type="checkbox" checked={sections.on} onChange={(e) => void saveSectionColors({ on: e.target.checked })} />
             </SettingRow>
             <SettingRow label={t('Section colors')}>
@@ -163,7 +163,7 @@ export default function VideoSection() {
                 ))}
               </span>
             </SettingRow>
-            <SettingRow label={t('Line in the section’s color')} title={t('The thin line beside what’s in a section. Off: gray.')}>
+            <SettingRow label={t('Line in the section’s color')} about={t('The thin line beside what’s in a section. Off: gray.')}>
               <input type="checkbox" checked={sections.line} disabled={!sections.on} onChange={(e) => void saveSectionColors({ line: e.target.checked })} />
             </SettingRow>
           </>
@@ -178,36 +178,36 @@ export default function VideoSection() {
         {pieceRow('listTime', t('Time left'))}
         {pieceRow('listLatest', t('Latest video'))}
         <h4 className="settings-card-sub">{t('Pop-up')}</h4>
-        <SettingRow label={t('New video cards')} title={t('For channels with the bell (Follows). Large: like the hover cards.')}>
+        <SettingRow label={t('New video cards')} about={t('For channels with the bell (Follows). Large: like the hover cards.')}>
           <select value={popupCards} onChange={(e) => setPopupCardSize(e.target.value as PopupCardSize)}>
             <option value="large">{t('Large cards')}</option>
             <option value="compact">{t('Compact cards')}</option>
           </select>
         </SettingRow>
         <h4 className="settings-card-sub">{t('Player')}</h4>
-        <SettingRow label={t('A copied video link')} title={t('Ctrl+V in the Video tab, or Ctrl+Alt+Shift+V anywhere in Windows')}>
+        <SettingRow label={t('A copied video link')} about={t('Ctrl+V in the Video tab, or Ctrl+Alt+Shift+V anywhere in Windows')}>
           <select value={player.copiedLink} onChange={(e) => updatePlayer({ copiedLink: e.target.value as PlayerSettings['copiedLink'] })}>
             <option value="queue">{t('Goes in the queue')}</option>
             <option value="play">{t('Plays at once')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Black player')} title={appBlack ? t('On with the black background (Look → Background)') : t('The bar, its ⋯ menu and the screen shown when a video can’t play, in black: an OLED screen’s pixels are off there. From the next video opened.')}>
+        <SettingRow label={t('Black player')} about={appBlack ? t('On with the black background (Look → Background)') : t('The bar, its ⋯ menu and the screen shown when a video can’t play, in black: an OLED screen’s pixels are off there. From the next video opened.')}>
           <input type="checkbox" checked={player.black || appBlack} disabled={appBlack} onChange={(e) => updatePlayer({ black: e.target.checked })} />
         </SettingRow>
-        <SettingRow label={t('Dim the bar when the mouse is away')} title={t('3 seconds after the mouse leaves the window or rests on the video, the bar fades dark: on an OLED screen, what stays lit in one place wears it. From the next video opened.')}>
+        <SettingRow label={t('Dim the bar when the mouse is away')} about={t('3 seconds after the mouse leaves the window or rests on the video, the bar fades dark: on an OLED screen, what stays lit in one place wears it. From the next video opened.')}>
           <input type="checkbox" checked={player.dimBar} onChange={(e) => updatePlayer({ dimBar: e.target.checked })} />
         </SettingRow>
         <SettingRow label={t('Mark as watched closes the video player')}>
           <input type="checkbox" checked={player.watchedCloses} onChange={(e) => updatePlayer({ watchedCloses: e.target.checked })} />
         </SettingRow>
-        <SettingRow label={t('Play the next video at the end')} title={t('The next one of its playlist, or of the list you opened it from')}>
+        <SettingRow label={t('Play the next video at the end')} about={t('The next one of its playlist, or of the list you opened it from')}>
           <select value={player.autoNext} onChange={(e) => updatePlayer({ autoNext: e.target.value as PlayerSettings['autoNext'] })}>
             <option value="off">{t('Never')}</option>
             <option value="playlists">{t('In playlists')}</option>
             <option value="always">{t('Always')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Close the video player when a video ends')} title={t('When no next video plays after it')}>
+        <SettingRow label={t('Close the video player when a video ends')} about={t('When no next video plays after it')}>
           <input type="checkbox" checked={player.endCloses} onChange={(e) => updatePlayer({ endCloses: e.target.checked })} />
         </SettingRow>
         <SettingRow
@@ -220,14 +220,14 @@ export default function VideoSection() {
         >
           <input type="checkbox" checked={player.watchedNearEnd} onChange={(e) => updatePlayer({ watchedNearEnd: e.target.checked })} />
         </SettingRow>
-        <SettingRow label={t('YouTube start quality')} title={t('Or the highest under it. The player can still change it for one video.')}>
+        <SettingRow label={t('YouTube start quality')} about={t('Or the highest under it. The player can still change it for one video.')}>
           <select value={player.quality} onChange={(e) => updatePlayer({ quality: e.target.value as PlayerSettings['quality'] })}>
             {YOUTUBE_QUALITIES.map(([value, label]) => (
               <option key={value} value={value}>{label || t('Auto')}</option>
             ))}
           </select>
         </SettingRow>
-        <SettingRow label={t('YouTube subtitles')} title={t('Their language. On or off is remembered for each channel, with the button in the player.')}>
+        <SettingRow label={t('YouTube subtitles')} about={t('Their language. On or off is remembered for each channel, with the button in the player.')}>
           <select
             value={player.subtitleLanguage}
             onChange={(e) => updatePlayer({ subtitleLanguage: e.target.value as PlayerSettings['subtitleLanguage'] })}
@@ -241,7 +241,7 @@ export default function VideoSection() {
           <SettingRow
             label={t('Saved sound of Twitch muted parts')}
             value={soundSpace ? fileSize(soundSpace) : undefined}
-            title={t('For channels with “Save the sound of muted parts” on. Deleted once its video leaves the list, and the oldest above 2 GB.')}
+            about={t('For channels with “Save the sound of muted parts” on. Deleted once its video leaves the list, and the oldest above 2 GB.')}
           >
             <button className="setting-button" disabled={!soundSpace} onClick={() => setDeletingSound(true)}>
               {t('Delete')}

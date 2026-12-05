@@ -15,6 +15,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** une couleur pour le bouton 📱 et les pop-ups du téléphone : Paramètres → Apparence → Couleurs des icônes (PC uniquement)
 - **Nouveau :** la barre Spotify passe sur un autre écran pendant un jeu en plein écran (PC uniquement)
 - **Amélioré :** ligne Spotify de la barre des tâches facile à viser, même pour les titres courts (PC uniquement)
+- **Amélioré :** dans les Paramètres, chaque explication est un ⓘ après le nom, plus une bulle au survol
 - **Changé :** pop-ups placés sur une image de vos écrans, ✉ glissé vers un coin (PC uniquement)
 - **Corrigé :** la cloche Ne pas déranger visible pendant un menu Spotify ou Matériel (PC uniquement)
 - **Petites corrections :** choix coupés dans les Paramètres

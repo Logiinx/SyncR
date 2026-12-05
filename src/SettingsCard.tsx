@@ -10,20 +10,21 @@ export function Synced() {
   return <span className="tag-dim">{t('synced')}</span>
 }
 
-// One setting: its name (and a dim detail) on the left, its control on the right. `title`: a
-// longer explanation on hover. `status`: a button's connection state, a line under the name.
-export function SettingRow({ label, value, title, className, status, children }: {
+// One setting: its name (and a dim detail) on the left, its control on the right. `about`: a
+// longer explanation, in an ⓘ after the name (never a hover-only title). `status`: a button's connection state, a line under the name.
+export function SettingRow({ label, value, about, className, status, children }: {
   label: React.ReactNode
   value?: string
-  title?: string
+  about?: string
   className?: string
   status?: { ok: boolean; text: string; busy?: boolean } | null
   children: React.ReactNode
 }) {
   return (
-    <div className={`settings-row${className ? ` ${className}` : ''}`} title={title} onClick={flipFromRow}>
+    <div className={`settings-row${className ? ` ${className}` : ''}`} onClick={flipFromRow}>
       <span className="settings-row-label">
         {label}
+        {about && <InfoTip label={typeof label === 'string' ? t('About “{name}”', { name: label }) : t('About this setting')}>{about}</InfoTip>}
         {value && <span className="setting-value"> {value}</span>}
         {status?.text && <RowStatus {...status} under="name" />}
       </span>
