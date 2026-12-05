@@ -3,6 +3,8 @@ import { t } from './i18n'
 import { X } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { useBack } from './backStack'
+import ContextMenu from './ContextMenu'
+import { imageMenuItems } from './image'
 
 // Opens the full-screen view of an image (an image clicked in a note, image.ts, or in an
 // email, MailReader.tsx)
@@ -13,7 +15,7 @@ export function openImageViewer(url: string) {
 // Full-screen image view, fitted to the window (never bigger than its real size). The scroll
 // wheel zooms around the mouse (fitted up to 8× real size); zoomed in, drag to move it. Click
 // the image: fit ↔ real size (around the click). Close: click the dark area, ✕, Escape, or the
-// phone's back button. Mounted once per window (App.tsx, ReminderPopup.tsx).
+// phone's back button. Right-click (long press on a phone) the image: Copy image, Save image…. Mounted once per window (App.tsx, ReminderPopup.tsx).
 // Sizes are in screen pixels (mouse, window), divided by the app scaling when drawn.
 
 const MARGIN = 16 // screen px around the fitted image
@@ -45,10 +47,12 @@ function ImageViewer() {
   }
   const overlay = useRef<HTMLDivElement>(null)
   const press = useRef<Press | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     const onOpen = (e: Event) => {
       setUrl((e as CustomEvent<string>).detail)
+      setMenu(null)
       setSize(null)
       setView(null)
     }
@@ -64,7 +68,7 @@ function ImageViewer() {
     if (!url) return
     overlay.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || document.querySelector('.image-viewer .context-menu')) return // the menu's own
       e.preventDefault()
       e.stopPropagation()
       close()
@@ -75,7 +79,11 @@ function ImageViewer() {
 
   function close() {
     setUrl(null)
+    setMenu(null)
   }
+
+  // The menu's backdrop sits inside the viewer: its clicks and wheel are the menu's, not the viewer's
+  const inMenu = (e: React.SyntheticEvent) => !!(e.target as Element).closest('.menu-backdrop')
 
   // Fitted and centered in the window
   function fitted(): View {
@@ -96,7 +104,7 @@ function ImageViewer() {
   }
 
   function onPointerDown(e: React.PointerEvent) {
-    if (e.button !== 0 || !view || (e.target as Element).closest('.image-viewer-close')) return
+    if (e.button !== 0 || !view || inMenu(e) || (e.target as Element).closest('.image-viewer-close')) return
     press.current = { x: e.clientX, y: e.clientY, from: view, onImage: e.target instanceof HTMLImageElement, moved: false }
     overlay.current?.setPointerCapture(e.pointerId)
   }
@@ -129,11 +137,17 @@ function ImageViewer() {
       ref={overlay}
       className={zoomed ? 'image-viewer zoomed' : 'image-viewer'}
       tabIndex={-1}
-      onWheel={(e) => viewNow.current && zoomTo(viewNow.current.scale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY)}
+      onWheel={(e) => !inMenu(e) && viewNow.current && zoomTo(viewNow.current.scale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={() => (press.current = null)}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        if (inMenu(e) || !(e.target instanceof HTMLImageElement) || !size) return
+        press.current = null // a phone's long press: lifting the finger doesn't zoom
+        setMenu({ x: e.clientX, y: e.clientY })
+      }}
     >
       <div className="image-viewer-stage">
         <img
@@ -160,6 +174,7 @@ function ImageViewer() {
       <button className="image-viewer-close" aria-label={t('Close')} title={t('Close (Esc)')} onClick={close}>
         <X size={18} />
       </button>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={imageMenuItems(url, { save: true })} onClose={() => setMenu(null)} />}
     </div>
   )
 }

@@ -20,6 +20,7 @@ import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
 import { useFoldAnimation, useListItem } from './animations'
 import { currentZoom } from './appearance'
 import { linkMenu } from './linkPreviews'
+import { imageMenuItems } from './image'
 import { syncSoon } from './autoSync'
 
 const SAVE_DELAY_MS = 500
@@ -71,6 +72,7 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
     y: number
     editing?: boolean
     link?: ReturnType<typeof linkMenu>
+    image?: string // right-clicked on a picture: its address ('' while it downloads)
   } | null>(null)
   const [editing, setEditing] = useState(autoFocus)
   const [editingTitle, setEditingTitle] = useState(false)
@@ -266,7 +268,9 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
         if (window.matchMedia('(pointer: coarse)').matches) return
         event.preventDefault()
         const link = editor ? linkMenu(editor, event.target as HTMLElement, editing) : null
-        setMenu({ x: event.clientX, y: event.clientY, editing, link })
+        const picture = (event.target as HTMLElement).closest('.note-image')
+        const image = picture ? (picture.querySelector('img')?.getAttribute('src') ?? '') : undefined
+        setMenu({ x: event.clientX, y: event.clientY, editing, link, image })
       }}
     >
       {(card.title || editingTitle) && (
@@ -337,6 +341,7 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
           header={menu.link?.header}
           items={[
             ...(menu.link?.items ?? []),
+            ...(menu.image === undefined ? [] : imageMenuItems(menu.image)),
             // Edit: phone only (on the PC a double-click edits; a double tap is unreliable)
             ...(menu.editing || !window.matchMedia('(pointer: coarse)').matches
               ? []

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n'
-import { Copy, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { EditorContent, useEditor, wrappingInputRule, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Blockquote } from '@tiptap/extension-blockquote'
@@ -16,7 +16,7 @@ import { ownSaves } from './ownSaves'
 import { endSession } from './noteHistory'
 import Toolbar from './Toolbar'
 import ContextMenu from './ContextMenu'
-import { copyImage, Image } from './image'
+import { Image, imageMenuItems } from './image'
 import { OpenLinksOnClick } from './links'
 import { LinkPreviews, linkMenu } from './linkPreviews'
 import { tableExtensions } from './tables'
@@ -254,14 +254,7 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
           y={imageMenu.y}
           onClose={() => setImageMenu(null)}
           items={[
-            // Not while the image is still downloading (nothing to copy yet)
-            {
-              label: t('Copy image'),
-              icon: Copy,
-              disabled: !imageMenu.src,
-              hint: imageMenu.src ? undefined : t('Still downloading'),
-              onClick: () => copyImage(imageMenu.src),
-            },
+            ...imageMenuItems(imageMenu.src),
             { label: t('Delete image'), icon: Trash2, danger: true, onClick: () => deleteImage(imageMenu.pos) },
           ]}
         />

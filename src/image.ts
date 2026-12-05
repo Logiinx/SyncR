@@ -5,6 +5,11 @@ import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { db } from './db'
 import { readyBlob } from './sealing'
 import { openImageViewer } from './ImageViewer'
+import { invoke } from '@tauri-apps/api/core'
+import { Copy, Download } from 'lucide-react'
+import type { MenuItem } from './ContextMenu'
+import { isPcApp } from './platform'
+import { toBase64 } from './base64'
 
 const MAX_WIDTH = 2000 // wider images are scaled down
 const JPEG_QUALITY = 0.85
@@ -173,12 +178,43 @@ export async function insertImages(editor: Editor, files: File[]) {
   }
 }
 
+// The right-click menu's items for a picture, the same everywhere (notes, Board, image viewer,
+// Mail, game covers): Copy image, and Save image… (PC only) where asked. Grayed while the
+// picture is still downloading (no src yet).
+export function imageMenuItems(src: string, { save = false } = {}): MenuItem[] {
+  const waiting = src ? undefined : t('Still downloading')
+  const items: MenuItem[] = [{ label: t('Copy image'), icon: Copy, disabled: !src, hint: waiting, onClick: () => copyImage(src) }]
+  if (save && isPcApp()) items.push({ label: t('Save image…'), icon: Download, disabled: !src, hint: waiting, onClick: () => saveImage(src) })
+  return items
+}
+
+// An image's file, as the page would get it
+async function imageBlob(src: string): Promise<Blob> {
+  return (await fetch(src)).blob()
+}
+
+// "Save as" window for an image (the one mail attachments use), named after its address when it
+// has one, else "image.png" (.jpg…)
+async function saveImage(src: string) {
+  try {
+    const blob = await imageBlob(src)
+    const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg').replace(/\+.*/, '') || 'png' // i18n-ok
+    const named = /^https?:/.test(src) ? decodeURIComponent(new URL(src).pathname.split('/').pop() ?? '') : ''
+    const name = /\.\w{2,4}$/.test(named) ? named : `image.${ext}` // i18n-ok
+    const data = toBase64(new Uint8Array(await blob.arrayBuffer())).replace(/\+/g, '-').replace(/\//g, '_')
+    await invoke('save_attachment', { name, data })
+  } catch (error) {
+    console.error(error)
+    showAppMessage(t('Image'), t("This image couldn't be saved."))
+  }
+}
+
 // Puts an image on the clipboard. Clipboards only take PNG, so other formats are redrawn as
 // PNG first. The PNG is handed over as a promise: browsers only allow writing right after
 // the click, so nothing may be awaited before write().
 export async function copyImage(src: string) {
   const png = (async () => {
-    const blob = await (await fetch(src)).blob()
+    const blob = await imageBlob(src)
     if (blob.type === 'image/png') return blob
     const bitmap = await createImageBitmap(blob)
     const canvas = document.createElement('canvas')
