@@ -24,6 +24,10 @@ const RETRIES: [u64; 5] = [3, 5, 10, 15, 30];
 // POINTER_GAP, in case another mouse or a touchpad moves it while this one sleeps.
 const WATCH_POINTER: Duration = Duration::from_millis(500);
 const POINTER_GAP: Duration = Duration::from_secs(10);
+// When the module starts (usually with the PC): the receiver may not be ready yet, so until it
+// answers, ask this often during the first STARTING, instead of waiting a minute
+const STARTING: Duration = Duration::from_secs(30);
+const STARTING_EVERY: Duration = Duration::from_secs(2);
 
 // What the page sends (mouseBattery.ts)
 #[derive(Clone, serde::Deserialize)]
@@ -136,6 +140,7 @@ pub fn mouse_battery_tip(text: String) {
 fn run(app: AppHandle, receiver: Receiver<()>) {
   let mut retries: &[u64] = &[];
   let mut pointer_check: Option<Instant> = None; // the last check started by the pointer
+  let started = Instant::now();
   loop {
     let reading = hid::read_battery();
     let now = {
@@ -150,6 +155,7 @@ fn run(app: AppHandle, receiver: Receiver<()>) {
     let _ = app.emit("mouse-battery", now);
     strip::refresh();
     let wait = match retries.split_first() {
+      _ if !answering && started.elapsed() < STARTING => STARTING_EVERY,
       Some((&first, rest)) if !answering => {
         retries = rest;
         Duration::from_secs(first)

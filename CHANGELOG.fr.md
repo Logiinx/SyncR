@@ -18,6 +18,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** dans les Paramètres, chaque explication est un ⓘ après le nom, plus une bulle au survol
 - **Changé :** pop-ups placés sur une image de vos écrans, ✉ glissé vers un coin (PC uniquement)
 - **Corrigé :** la cloche Ne pas déranger visible pendant un menu Spotify ou Matériel (PC uniquement)
+- **Corrigé :** la batterie de la souris en Zz et – un moment après le démarrage du PC (PC uniquement)
 - **Petites corrections :** choix coupés dans les Paramètres
 
 **Mail** (PC uniquement)

@@ -18,6 +18,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** in Settings, each explanation is an ⓘ after the name, not a hover tip
 - **Changed:** pop-ups placed on a picture of your screens, ✉ dragged to a corner (PC only)
 - **Fixed:** Do Not Disturb’s bell showing while a Spotify or Hardware menu was open (PC only)
+- **Fixed:** mouse battery shown as Zz and – for a while after the PC starts (PC only)
 - **Small fixes:** cut-off Settings choices
 
 **Mail** (PC only)
