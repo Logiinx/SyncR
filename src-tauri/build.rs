@@ -70,6 +70,7 @@ fn main() {
     "link_ping",
     "link_forget",
     "phone_notices",
+    "phone_chats",
     "phone_notices_dismiss",
     "phone_notice_act",
     "phone_popped",

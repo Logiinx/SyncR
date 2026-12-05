@@ -619,6 +619,7 @@ pub fn run() {
       phone_service::link_ping,
       phone_service::link_forget,
       phone_notifications::pc::phone_notices,
+      phone_notifications::pc::phone_chats,
       phone_notifications::pc::phone_notices_dismiss,
       phone_notifications::pc::phone_notice_act,
       phone_notifications::pc::phone_popped,

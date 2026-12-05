@@ -33,6 +33,7 @@
     "allow-link-ping",
     "allow-link-forget",
     "allow-phone-notices",
+    "allow-phone-chats",
     "allow-phone-notices-dismiss",
     "allow-phone-notice-act",
     "allow-phone-popped",

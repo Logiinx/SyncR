@@ -73,7 +73,6 @@ pub struct Filter {
 }
 
 impl Filter {
-  #[cfg(any(target_os = "android", test))]
   fn lets(&self, app: &str) -> bool {
     self.apps.iter().any(|picked| picked == app) != self.except
   }
@@ -121,6 +120,24 @@ pub struct ChatMessage {
   pub text: String,
   pub time: i64, // ms since 1970, the phone's clock
 }
+
+/// A chat kept on the PC (phase 4, step 2): every message its notifications showed since the PC
+/// app opened, also once read or dismissed on the phone and while the link is down. Memory only.
+#[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct KeptChat {
+  pub app: String,
+  pub id: String,
+  pub title: String, // from its latest notification (the contact or group name)
+  pub group: bool,
+  pub picture: Option<String>, // from its latest notification that had one
+  pub messages: Vec<ChatMessage>, // oldest first
+  pub key: Option<String>, // its notification on the phone now (unread, Reply possible); none once gone
+}
+
+/// The most kept per chat (the oldest go) and chats in all (the one quiet the longest goes)
+const MAX_KEPT_MESSAGES: usize = 500;
+const MAX_KEPT_CHATS: usize = 50;
 
 /// One of a notification's own buttons: `index` = its place in Android's list, `reply` = it takes
 /// a text (Reply)
@@ -464,9 +481,46 @@ struct OnPc {
   filter: Filter,
   quiet_apps: HashSet<String>, // apps whose bell is off in Settings: the 📱 list only
   mail: HashSet<String>,       // the addresses SyncR's Mail checks (lower case), from the page
+  chats: BTreeMap<(String, String), KeptChat>, // by app and chat id (`key` filled when read)
 }
 
 impl OnPc {
+  // A chat notification's messages join the ones kept: new ones added (the same sender, text and
+  // time = already there), in time order, the oldest dropped past the limit
+  fn keep_chat(&mut self, notice: &Notice) {
+    let Some(chat) = &notice.chat else { return };
+    let here = (notice.app.clone(), chat.id.clone());
+    let kept = self.chats.entry(here.clone()).or_insert_with(|| KeptChat {
+      app: notice.app.clone(),
+      id: chat.id.clone(),
+      title: String::new(),
+      group: false,
+      picture: None,
+      messages: vec![],
+      key: None,
+    });
+    kept.title = notice.title.clone();
+    kept.group = chat.group;
+    if notice.picture.is_some() {
+      kept.picture = notice.picture.clone();
+    }
+    for message in &chat.messages {
+      if !kept.messages.contains(message) {
+        kept.messages.push(message.clone());
+      }
+    }
+    kept.messages.sort_by_key(|message| message.time); // stable: same time keeps its order
+    let extra = kept.messages.len().saturating_sub(MAX_KEPT_MESSAGES);
+    kept.messages.drain(..extra);
+    if self.chats.len() > MAX_KEPT_CHATS {
+      let others = self.chats.iter().filter(|(at, _)| **at != here);
+      let quietest = others.min_by_key(|(_, chat)| last_time(chat)).map(|(at, _)| at.clone());
+      if let Some(at) = quietest {
+        self.chats.remove(&at);
+      }
+    }
+  }
+
   // A Gmail notification for an address SyncR's Mail checks (Gmail puts the address in `sub`)
   fn is_mail(&self, notice: &Notice) -> bool {
     notice.app == GMAIL && notice.sub.as_ref().is_some_and(|sub| self.mail.contains(&sub.trim().to_lowercase()))
@@ -478,12 +532,25 @@ impl OnPc {
   }
 }
 
+// A kept chat's newest message time (none yet: never)
+fn last_time(chat: &KeptChat) -> i64 {
+  chat.messages.last().map_or(i64::MIN, |message| message.time)
+}
+
 /// The PC's list of the phone's notifications (memory only), for the page
 #[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Shown {
   pub notices: Vec<Notice>,
   pub apps: Vec<App>, // the apps of these notices
+}
+
+/// The chats kept on the PC, for the page
+#[cfg_attr(target_os = "android", allow(dead_code))] // the PC's half
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Chats {
+  pub chats: Vec<KeptChat>, // newest message first
+  pub apps: Vec<App>,       // the apps of these chats
 }
 
 pub struct PcSide {
@@ -533,6 +600,28 @@ impl PcSide {
   pub fn popped(&self) -> Shown {
     let state = self.state.lock().unwrap();
     Self::with_apps(&state, state.popped.values())
+  }
+
+  /// The chats kept, newest message first, each with its notification on the phone now (if any)
+  pub fn chats(&self) -> Chats {
+    let state = self.state.lock().unwrap();
+    let mut chats: Vec<KeptChat> = state.chats.values().cloned().collect();
+    for chat in &mut chats {
+      let on_phone = state.list.values().filter(|notice| {
+        notice.app == chat.app && notice.chat.as_ref().is_some_and(|its| its.id == chat.id)
+      });
+      chat.key = on_phone.max_by_key(|notice| notice.posted).map(|notice| notice.key.clone());
+    }
+    chats.sort_by(|a, b| last_time(b).cmp(&last_time(a)).then_with(|| a.id.cmp(&b.id)));
+    let mut apps: Vec<App> = vec![];
+    for chat in &chats {
+      if !apps.iter().any(|app| app.app == chat.app) {
+        if let Some(app) = state.apps.get(&chat.app) {
+          apps.push(app.clone());
+        }
+      }
+    }
+    Chats { chats, apps }
   }
 
   fn with_apps<'a>(state: &OnPc, notices: impl Iterator<Item = &'a Notice>) -> Shown {
@@ -617,15 +706,20 @@ impl PcSide {
   /// Settings → Phone's apps: the filter (sent to the phone if it changed, which answers with its
   /// full list) and the apps that never pop up (bell off)
   pub fn set_apps(&self, filter: Filter, quiet: Vec<String>) {
-    let changed = {
+    let (changed, chats_gone) = {
       let mut state = self.state.lock().unwrap();
       state.quiet_apps = quiet.into_iter().collect();
       let changed = state.filter != filter;
       state.filter = filter.clone();
-      changed
+      let chats = state.chats.len();
+      state.chats.retain(|(app, _), _| filter.lets(app)); // an app no longer sent: its chats go
+      (changed, state.chats.len() < chats)
     };
     if changed {
       self.links.send(&message(FILTER, &filter));
+    }
+    if chats_gone {
+      self.tell(Told::Changed);
     }
   }
 
@@ -641,6 +735,7 @@ impl PcSide {
     if new || state.popped.contains_key(&notice.key) {
       state.popped.insert(notice.key.clone(), notice.clone());
     }
+    state.keep_chat(&notice);
     match state.incoming.as_mut() {
       Some(incoming) => incoming.insert(notice.key.clone(), notice),
       None => state.list.insert(notice.key.clone(), notice),
@@ -781,6 +876,12 @@ pub mod pc {
   #[tauri::command]
   pub fn phone_notices(side: State<'_, Arc<PcSide>>) -> Shown {
     side.shown()
+  }
+
+  /// The chats kept on the PC, newest first, with their apps (they change with "phone-notices")
+  #[tauri::command]
+  pub fn phone_chats(side: State<'_, Arc<PcSide>>) -> Chats {
+    side.chats()
   }
 
   /// Dismissed on the PC: gone here and on the phone
@@ -1234,6 +1335,91 @@ mod tests {
     assert_eq!(changed(&pair).len(), 1);
     let notice = pair.pc.shown().notices[0].clone();
     assert!(message(POSTED, &notice).len() < 65535 - 16 - 1000);
+  }
+
+  // A Google Messages-like chat notification: `messages` = (from, text, time), none = you
+  fn chat_posted(key: &str, app: &str, id: &str, title: &str, messages: &[(Option<&str>, &str, i64)]) -> String {
+    let mut json: serde_json::Value = serde_json::from_str(&posted(key, app, title, 0, false)).unwrap();
+    let messages: Vec<_> = messages.iter().map(|(from, text, time)| serde_json::json!({ "from": from, "text": text, "time": time })).collect();
+    json["chat"] = serde_json::json!({ "id": id, "group": false, "messages": messages });
+    json.to_string()
+  }
+
+  // The chats kept: (id, key on the phone, messages as "from:text", you = "me")
+  fn chats(pair: &Pair) -> Vec<(String, Option<String>, Vec<String>)> {
+    let said = |message: &ChatMessage| format!("{}:{}", message.from.as_deref().unwrap_or("me"), message.text);
+    let chats = pair.pc.chats().chats;
+    chats.into_iter().map(|chat| (chat.id, chat.key, chat.messages.iter().map(said).collect())).collect()
+  }
+
+  #[test]
+  fn chats_are_kept_after_their_notification() {
+    let pair = pair(|phone| phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "hi", 1), (Some("Léa"), "there?", 2)])));
+    assert_eq!(changed(&pair), vec!["a"]);
+    let both = vec!["Léa:hi".to_string(), "Léa:there?".into()];
+    assert_eq!(chats(&pair), vec![("7".into(), Some("a".into()), both.clone())]);
+    // Your reply updates the notification: added once, nothing doubled
+    pair.phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "hi", 1), (Some("Léa"), "there?", 2), (None, "yes", 3)]));
+    changed(&pair);
+    let three = vec!["Léa:hi".to_string(), "Léa:there?".into(), "me:yes".into()];
+    assert_eq!(chats(&pair), vec![("7".into(), Some("a".into()), three.clone())]);
+    // Read on the phone: the chat stays, without a notification (no Reply)
+    pair.phone.removed("a");
+    changed(&pair);
+    assert_eq!(chats(&pair), vec![("7".into(), None, three.clone())]);
+    // The next notification holds only the new message: added after the others
+    pair.phone.posted(&chat_posted("b", "chat.app", "7", "Léa", &[(Some("Léa"), "ok", 4)]));
+    changed(&pair);
+    let four = [three.clone(), vec!["Léa:ok".into()]].concat();
+    assert_eq!(chats(&pair), vec![("7".into(), Some("b".into()), four.clone())]);
+    // Also dismissed from the PC and while the link is down
+    pair.pc.dismiss(vec!["b".into()]);
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    changed(&pair);
+    assert_eq!(chats(&pair), vec![("7".into(), None, four)]);
+  }
+
+  #[test]
+  fn chats_are_apart_by_app_and_id_newest_first() {
+    let pair = pair(|phone| {
+      phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "old", 10)]));
+      phone.posted(&chat_posted("b", "chat.app", "8", "Tom", &[(Some("Tom"), "new", 20)]));
+      phone.posted(&chat_posted("c", "other.app", "7", "Zoé", &[(Some("Zoé"), "newest", 30)]));
+      phone.posted(&posted("d", "chat.app", "Not a chat", 0, false));
+    });
+    changed(&pair);
+    let ids: Vec<_> = pair.pc.chats().chats.into_iter().map(|chat| (chat.app, chat.id, chat.title)).collect();
+    let expected = [("other.app", "7", "Zoé"), ("chat.app", "8", "Tom"), ("chat.app", "7", "Léa")];
+    assert_eq!(ids, expected.map(|(app, id, title)| (app.to_string(), id.to_string(), title.to_string())));
+    // An app no longer sent: its chats go, the others stay
+    pair.pc.set_apps(Filter { except: true, apps: vec!["other.app".into()] }, vec![]);
+    let ids: Vec<_> = pair.pc.chats().chats.into_iter().map(|chat| chat.id).collect();
+    assert_eq!(ids, vec!["8", "7"]);
+  }
+
+  #[test]
+  fn kept_chats_have_limits() {
+    let mut state = OnPc::default();
+    let notice = |id: &str, from: i64, count: i64| -> Notice {
+      let messages: Vec<_> = (from..from + count).map(|time| (Some("Léa"), "x", time)).collect();
+      serde_json::from_str(&chat_posted("a", "chat.app", id, "Léa", &messages)).unwrap()
+    };
+    // The oldest messages go past the limit
+    for part in 0..6 {
+      state.keep_chat(&notice("7", part * 100, 100));
+    }
+    let messages = &state.chats[&("chat.app".to_string(), "7".to_string())].messages;
+    assert_eq!(messages.len(), MAX_KEPT_MESSAGES);
+    assert_eq!((messages[0].time, messages.last().unwrap().time), (100, 599));
+    // The chat quiet the longest goes past the limit, never the one just added
+    for n in 0..MAX_KEPT_CHATS as i64 {
+      state.keep_chat(&notice(&format!("c{n}"), 1000 + n, 1));
+    }
+    assert_eq!(state.chats.len(), MAX_KEPT_CHATS);
+    assert!(!state.chats.contains_key(&("chat.app".to_string(), "7".to_string())));
+    state.keep_chat(&notice("older", 0, 1));
+    assert!(state.chats.contains_key(&("chat.app".to_string(), "older".to_string())));
+    assert!(!state.chats.contains_key(&("chat.app".to_string(), "c0".to_string())));
   }
 
   fn with_buttons(key: &str) -> String {

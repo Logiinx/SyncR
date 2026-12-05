@@ -91,6 +91,40 @@ export function usePhonePopped() {
   return popped
 }
 
+// The chats the PC kept (phase 4): every message their notifications showed since the PC app
+// opened, also once read on the phone. Rust keeps them (phone_notifications.rs, memory only); read
+// only while something shows them, again at each change. Empty outside the PC app.
+export type ChatMessage = { from: string | null; text: string; time: number } // from: null = you
+export type KeptChat = {
+  app: string
+  id: string
+  title: string
+  group: boolean
+  picture: string | null
+  messages: ChatMessage[] // oldest first
+  key: string | null // its notification on the phone now (unread, Reply possible)
+}
+export type PhoneChats = { chats: KeptChat[]; apps: Record<string, PhoneApp> } // newest first
+
+export function usePhoneChats() {
+  const [chats, setChats] = useState<PhoneChats>({ chats: [], apps: {} })
+  useEffect(() => {
+    if (!isPcApp()) return
+    let live = true
+    const read = () =>
+      invoke<{ chats: KeptChat[]; apps: PhoneApp[] }>('phone_chats')
+        .then(({ chats, apps }) => live && setChats({ chats, apps: Object.fromEntries(apps.map((app) => [app.app, app])) }))
+        .catch((error) => console.error('Phone chats could not be read', error))
+    const stop = listen('phone-notices', () => void read())
+    void stop.then(read)
+    return () => {
+      live = false
+      void stop.then((unlisten) => unlisten())
+    }
+  }, [])
+  return chats
+}
+
 // Faded in the pop-up: gone from it, still on the phone and in the 📱 list
 export function closePhonePopped(keys: string[]) {
   void invoke('phone_popped_close', { keys }).catch((error) => console.error('Phone pop-up card not closed', error))
