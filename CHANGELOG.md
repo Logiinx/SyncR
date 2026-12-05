@@ -36,6 +36,9 @@ All notable changes to SyncR. Newest version first.
 - **Removed:** Peaks only and Voice (Custom and Clearer voices do it)
 - **Fixed:** YouTube lives stopping their time bar after a while, as if over
 
+**Reminders**
+- **Fixed:** “Couldn’t delete the event” when a first try had worked
+
 ## [1.9.0] - 2026-12-01
 
 **App**

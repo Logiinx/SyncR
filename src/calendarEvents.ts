@@ -187,10 +187,21 @@ export async function updateEvent(event: CalendarEvent, fields: EventFields) {
   await refreshEvents()
 }
 
+// Deletes an event. Already gone (410, or 404) counts as done: a first try whose answer got lost
+// (timed out) may have deleted it, so trying again must not show an error.
+async function deleteById(id: string) {
+  try {
+    await calendarApi(`calendars/primary/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  } catch (e) {
+    const status = (e as { status?: number }).status
+    if (status !== 410 && status !== 404) throw e
+  }
+  await refreshEvents()
+}
+
 // For one date of a repeating event: only that date goes
 export async function deleteEvent(event: CalendarEvent) {
-  await calendarApi(`calendars/primary/events/${encodeURIComponent(event.id)}`, { method: 'DELETE' })
-  await refreshEvents()
+  await deleteById(event.id)
 }
 
 // ---------- All events of a repeating event (the series) ----------
@@ -273,8 +284,7 @@ export async function updateSeries(event: CalendarEvent, fields: EventFields, re
 }
 
 export async function deleteSeries(event: CalendarEvent) {
-  await calendarApi(`calendars/primary/events/${encodeURIComponent(event.seriesId!)}`, { method: 'DELETE' })
-  await refreshEvents()
+  await deleteById(event.seriesId!)
 }
 
 // ---------- Game release events (games.ts) ----------

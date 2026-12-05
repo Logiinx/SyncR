@@ -36,6 +36,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Supprimé :** Pics seulement et Voix (Personnalisé et Voix plus nettes le font)
 - **Corrigé :** la barre des directs YouTube qui s’arrêtait au bout d’un moment, comme s’ils étaient finis
 
+**Rappels**
+- **Corrigé :** « Impossible de supprimer l’événement » alors qu’un premier essai avait marché
+
 ## [1.9.0] - 2026-12-01
 
 **Application**
