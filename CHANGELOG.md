@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **New:** phone chats in the 📱 list, as bubbles, kept once read on the phone (PC only)
+
 ## [2.0.0] - 2026-12-05
 
 **App**

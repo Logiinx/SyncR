@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** les discussions du téléphone dans la liste 📱, en bulles, gardées une fois lues sur le téléphone (PC uniquement)
+
 ## [2.0.0] - 2026-12-05
 
 **Application**

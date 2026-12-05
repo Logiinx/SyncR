@@ -133,6 +133,9 @@ pub struct KeptChat {
   pub picture: Option<String>, // from its latest notification that had one
   pub messages: Vec<ChatMessage>, // oldest first
   pub key: Option<String>, // its notification on the phone now (unread, Reply possible); none once gone
+  // Messages may be missing just before the first one at each of these times: a notification that
+  // shared no message with the kept ones (read on the phone in between, where you may have written)
+  pub gaps: Vec<i64>,
 }
 
 /// The most kept per chat (the oldest go) and chats in all (the one quiet the longest goes)
@@ -498,11 +501,16 @@ impl OnPc {
       picture: None,
       messages: vec![],
       key: None,
+      gaps: vec![],
     });
     kept.title = notice.title.clone();
     kept.group = chat.group;
     if notice.picture.is_some() {
       kept.picture = notice.picture.clone();
+    }
+    let apart = !kept.messages.is_empty() && !chat.messages.iter().any(|message| kept.messages.contains(message));
+    if let (true, Some(first)) = (apart, chat.messages.iter().map(|message| message.time).min()) {
+      kept.gaps.push(first);
     }
     for message in &chat.messages {
       if !kept.messages.contains(message) {
@@ -512,6 +520,8 @@ impl OnPc {
     kept.messages.sort_by_key(|message| message.time); // stable: same time keeps its order
     let extra = kept.messages.len().saturating_sub(MAX_KEPT_MESSAGES);
     kept.messages.drain(..extra);
+    let oldest = kept.messages.first().map_or(i64::MAX, |message| message.time);
+    kept.gaps.retain(|&time| time > oldest); // a gap before the oldest kept says nothing
     if self.chats.len() > MAX_KEPT_CHATS {
       let others = self.chats.iter().filter(|(at, _)| **at != here);
       let quietest = others.min_by_key(|(_, chat)| last_time(chat)).map(|(at, _)| at.clone());
@@ -1377,6 +1387,28 @@ mod tests {
     pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
     changed(&pair);
     assert_eq!(chats(&pair), vec![("7".into(), None, four)]);
+  }
+
+  #[test]
+  fn kept_chats_mark_where_messages_may_be_missing() {
+    let gaps = |pair: &Pair| pair.pc.chats().chats[0].gaps.clone();
+    let pair = pair(|phone| phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "hi", 1), (Some("Léa"), "there?", 2)])));
+    changed(&pair);
+    assert_eq!(gaps(&pair), Vec::<i64>::new()); // the first one: nothing before it to miss
+    // An update sharing a message: nothing missing
+    pair.phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "there?", 2), (None, "yes", 3)]));
+    changed(&pair);
+    assert_eq!(gaps(&pair), Vec::<i64>::new());
+    // Read on the phone, then a notification with only new messages: maybe some missing before them
+    pair.phone.removed("a");
+    changed(&pair);
+    pair.phone.posted(&chat_posted("b", "chat.app", "7", "Léa", &[(Some("Léa"), "ok", 6), (Some("Léa"), "and?", 7)]));
+    changed(&pair);
+    assert_eq!(gaps(&pair), vec![6]);
+    // The same notification again: nothing new, no new gap
+    pair.phone.posted(&chat_posted("b", "chat.app", "7", "Léa", &[(Some("Léa"), "ok", 6), (Some("Léa"), "and?", 7)]));
+    changed(&pair);
+    assert_eq!(gaps(&pair), vec![6]);
   }
 
   #[test]

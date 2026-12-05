@@ -387,6 +387,15 @@ export const settings = {
   Send: 'Envoyer',
   'Not sent': 'Non envoyé',
   'Not done on the phone': 'Pas fait sur le téléphone',
+  // The phone's chats in the 📱 list (PhoneButton.tsx, PhoneChats.tsx)
+  Chats: 'Discussions',
+  'You: {text}': 'Vous : {text}',
+  '{name}: {text}': '{name} : {text}',
+  'Reply to {name}': 'Répondre à {name}',
+  'Sent from the PC': 'Envoyé depuis le PC',
+  'Messages written on the phone may be missing here': 'Des messages écrits sur le téléphone peuvent manquer ici',
+  'Read on the phone: you can answer again at the next message': 'Lu sur le téléphone : vous pourrez répondre au prochain message',
+  'This app can’t be answered from the PC': 'Impossible de répondre à cette app depuis le PC',
   // Phone and PC (PhoneSettings.tsx)
   PC: 'PC',
   'About the phone link': 'À propos du lien avec le téléphone',

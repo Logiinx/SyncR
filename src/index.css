@@ -539,6 +539,177 @@ button {
   text-align: center;
 }
 
+/* Notifications | Chats (mockup phone-messages.html 2A): after the phone's name, small like the
+   head's text; the count dim after "Notifications". A track on --bg, as in windows. */
+.phone-drop .reminder-alerts-head {
+  gap: 8px;
+}
+
+.phone-drop .phone-drop-name {
+  flex: 1;
+}
+
+.phone-drop-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phone-drop-switch.fill-switch {
+  flex-shrink: 0;
+  background: var(--bg);
+}
+
+.phone-drop-switch.fill-switch > button {
+  gap: 5px;
+  padding: 1px 9px;
+  font-size: 12px;
+}
+
+.phone-drop-switch.fill-switch > button:hover {
+  background: none; /* not the head buttons' fill (.reminder-alerts-head button) */
+}
+
+.phone-drop-count {
+  color: var(--text-dim);
+}
+
+/* A chat read on the phone (no notification there now): no color strip, its name dim, not bold */
+.reminder-alert.card-line.phone-chat-read .card-line-name {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+/* One chat filling the list (PhoneChats.tsx, mockup 1A and 3): head, messages, reply field */
+.phone-chat {
+  display: flex;
+  flex-direction: column;
+  height: min(480px, calc(100vh / var(--zoom, 1) - 62px));
+}
+
+.phone-chat-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 12px 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.phone-chat-back {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+
+.phone-chat-back:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.phone-chat-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.phone-chat-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phone-chat-app {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.phone-chat-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+/* A short chat sits at the bottom, by the reply field (still scrolls when long) */
+.phone-chat-messages > :first-child {
+  margin-top: auto;
+}
+
+/* Theirs on the left, yours on the right in the accent blue */
+.phone-bubble {
+  flex-shrink: 0;
+  align-self: flex-start;
+  max-width: 78%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 7%);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.phone-bubble.me {
+  align-self: flex-end;
+  background: var(--accent);
+}
+
+.phone-bubble-from {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.phone-bubble-note {
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin: -1px 4px 2px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.phone-chat-stamp,
+.phone-chat-gap {
+  flex-shrink: 0;
+  align-self: center;
+  margin: 6px 0 2px;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-align: center;
+}
+
+.phone-chat-gap {
+  margin: 2px 0 6px;
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+/* Why it can't answer now, under the grayed field */
+.phone-chat-why {
+  flex-shrink: 0;
+  padding: 0 12px 8px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.phone-reply textarea:disabled {
+  border-color: var(--border);
+  color: var(--text-faint);
+}
+
 /* A phone notification (PhoneCards.tsx): the contact's photo or the app's icon in the round
    letter's place; a small app icon before the app's name when the photo is a contact's */
 .phone-picture {

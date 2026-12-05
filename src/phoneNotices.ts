@@ -103,6 +103,7 @@ export type KeptChat = {
   picture: string | null
   messages: ChatMessage[] // oldest first
   key: string | null // its notification on the phone now (unread, Reply possible)
+  gaps: number[] // messages may be missing just before the first one at each of these times
 }
 export type PhoneChats = { chats: KeptChat[]; apps: Record<string, PhoneApp> } // newest first
 

@@ -15,7 +15,7 @@ import { pressPhoneButton, type NoticeButton, type PhoneApp, type PhoneNotice } 
 // click on a row opens it as a card, again closes it. In the 📱 list (PhoneButton.tsx) and the PC
 // pop-up (ReminderPopup.tsx).
 
-const png = (base64: string) => `data:image/png;base64,${base64}`
+export const png = (base64: string) => `data:image/png;base64,${base64}`
 
 // The app's color from its icon: the average of its opaque pixels, the colorful ones counting
 // more. A gray or black icon (no clear color): the accent blue. Kept per icon (memory only).
@@ -55,7 +55,7 @@ function iconColor(icon: string): Promise<string | null> {
   })
 }
 
-function useAppColor(icon: string | null) {
+export function useAppColor(icon: string | null) {
   const [, setReady] = useState(0)
   useEffect(() => {
     if (!icon || colors.has(icon)) return
@@ -72,10 +72,11 @@ function useAppColor(icon: string | null) {
 }
 
 // The round picture: the contact's photo, else the app's icon, else the app name's first letter
-function Picture({ notice, app }: { notice: PhoneNotice; app: PhoneApp | undefined }) {
-  const picture = notice.picture ?? app?.icon
-  if (picture) return <img className="phone-picture" src={png(picture)} alt="" />
-  return <span className="mail-letter">{firstLetter(app?.name ?? notice.app)}</span>
+// (`appId`: the app's package name, when its name isn't known)
+export function Picture({ picture, app, appId }: { picture: string | null; app: PhoneApp | undefined; appId: string }) {
+  const shown = picture ?? app?.icon
+  if (shown) return <img className="phone-picture" src={png(shown)} alt="" />
+  return <span className="mail-letter">{firstLetter(app?.name ?? appId)}</span>
 }
 
 const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onDismiss })
@@ -83,18 +84,25 @@ const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss
 // The reply box in the bar's place (mockup 2.2): Enter sends, Shift+Enter starts a new line (it
 // grows to about 4 lines), Escape or ✕ closes it. Not sent (link down, notification gone): the
 // text stays, with "Not sent" in red. In the pop-up it takes the keyboard (the pop-up never does
-// otherwise, popupWindow.ts).
-function ReplyBox({ onSend, onClose }: { onSend: (text: string) => Promise<boolean>; onClose: () => void }) {
+// otherwise, popupWindow.ts). In a chat (PhoneChats.tsx): no ✕ (`onClose` none), it stays open and
+// empties once sent, and Escape closes the 📱 list; grayed (`disabled`) while it can't answer.
+export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
+  onSend: (text: string) => Promise<boolean>
+  onClose?: () => void
+  placeholder?: string
+  disabled?: boolean
+}) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
+    if (disabled) return
     void getCurrentWindow()
       .setFocus()
       .catch(() => {})
       .finally(() => field.current?.focus())
-  }, [])
+  }, [disabled])
   const busy = useRef(false) // at once, so Enter pressed twice sends only once
   const send = async () => {
     if (!text.trim() || busy.current) return
@@ -104,11 +112,12 @@ function ReplyBox({ onSend, onClose }: { onSend: (text: string) => Promise<boole
     const done = await onSend(text)
     busy.current = false
     setSending(false)
-    if (done) onClose()
-    else setFailed(true)
+    if (!done) setFailed(true)
+    else if (onClose) onClose()
+    else setText('')
   }
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && onClose) {
       e.stopPropagation() // closes the box, not the 📱 list
       onClose()
     } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -123,20 +132,23 @@ function ReplyBox({ onSend, onClose }: { onSend: (text: string) => Promise<boole
           ref={field}
           rows={1}
           value={text}
-          placeholder={t('Reply')}
+          placeholder={placeholder ?? t('Reply')}
+          disabled={disabled}
           onChange={(e) => {
             setText(e.target.value)
             setFailed(false)
           }}
           onKeyDown={onKey}
         />
-        <button className="phone-reply-send" disabled={!text.trim() || sending} onClick={() => void send()}>
+        <button className="phone-reply-send" disabled={disabled || !text.trim() || sending} onClick={() => void send()}>
           <SendHorizontal size={14} />
           {t('Send')}
         </button>
-        <button className="phone-reply-close" title={t('Cancel')} aria-label={t('Cancel')} onClick={onClose}>
-          <X size={15} />
-        </button>
+        {onClose && (
+          <button className="phone-reply-close" title={t('Cancel')} aria-label={t('Cancel')} onClick={onClose}>
+            <X size={15} />
+          </button>
+        )}
       </div>
       {failed && <div className="phone-card-problem">{t('Not sent')}</div>}
     </div>
@@ -146,7 +158,8 @@ function ReplyBox({ onSend, onClose }: { onSend: (text: string) => Promise<boole
 // One notification, as a card or a row. The same outer box either way: a row opening into a card
 // stays in place (a removed box slides away: animations.ts, EXITS). The card's bar: Reply (blue),
 // the notification's own buttons ("Mark as read"…), ✕; a row: Reply and ✕ as icons (Reply opens
-// it as a card with the box open).
+// it as a card with the box open). A chat's notification in the 📱 list: a click on its row, or on
+// its card's top (even the newest), opens the chat instead (`onClick` set by PhoneCards).
 function PhoneItem({ notice, app, card, fading, replying, onReply, onDismiss, onClick }: {
   notice: PhoneNotice
   app: PhoneApp | undefined
@@ -176,7 +189,7 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, onDismiss, on
     return (
       <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={style}>
         <button className="card-line-body" onClick={onClick}>
-          <Picture notice={notice} app={app} />
+          <Picture picture={notice.picture} app={app} appId={notice.app} />
           <span className="card-line-name">{name}</span>
           <span className="card-line-text">{notice.lines.at(-1)}</span>
           <span className="mail-card-time">{lineTime(notice.time)}</span>
@@ -187,7 +200,7 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, onDismiss, on
   const top = (
     <>
       <span className="mail-card-top">
-        <Picture notice={notice} app={app} />
+        <Picture picture={notice.picture} app={app} appId={notice.app} />
         <span className="mail-card-who">
           <span className="mail-card-line">
             <span className="mail-card-from">{name}</span>
@@ -241,13 +254,16 @@ const DISMISS = { right: 'dismiss', left: 'dismiss' } as const
 
 // The newest as a card, the others as rows (newest first); `open` = rows opened as cards,
 // `replying` = cards with the reply box open (told to the pop-up: those don't fade). Each one can
-// be dragged aside to dismiss it.
-export function PhoneCards({ notices, apps, fading, onDismiss, onReplying }: {
+// be dragged aside to dismiss it. `chats` = the notifications that are a kept chat's, opened by
+// `onChat` (the 📱 list).
+export function PhoneCards({ notices, apps, fading, chats, onDismiss, onReplying, onChat }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
   fading?: Set<string> // the pop-up's cards fading out by themselves (phoneFadeKey)
+  chats?: Set<string>
   onDismiss: (notice: PhoneNotice) => void
   onReplying?: (keys: Set<string>) => void
+  onChat?: (key: string) => void
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [replying, setReplying] = useState<Set<string>>(new Set())
@@ -261,6 +277,8 @@ export function PhoneCards({ notices, apps, fading, onDismiss, onReplying }: {
   }, [replying]) // eslint-disable-line react-hooks/exhaustive-deps
   return notices.map((notice, i) => {
     const newest = i === 0
+    const chat = onChat && chats?.has(notice.key)
+    const click = chat ? () => onChat(notice.key) : newest ? undefined : () => toggle(notice.key)
     return (
       <DragRow key={notice.key} className="drag-card" sides={DISMISS} unread={false} leaves={() => true} onDrag={() => onDismiss(notice)}>
         <PhoneItem
@@ -271,7 +289,7 @@ export function PhoneCards({ notices, apps, fading, onDismiss, onReplying }: {
           replying={replying.has(notice.key)}
           onReply={(on) => reply(notice.key, on)}
           onDismiss={() => onDismiss(notice)}
-          onClick={newest ? undefined : () => toggle(notice.key)}
+          onClick={click}
         />
       </DragRow>
     )
