@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "messages-bar",
+  "platforms": ["windows"],
+  "description": "the Google Messages window's bar (public/video-bar.html, plain): its own command, nothing else. Google's page below it gets no capability at all.",
+  "webviews": [
+    "google-messages-bar"
+  ],
+  "permissions": [
+    "allow-messages-bar"
+  ]
+}

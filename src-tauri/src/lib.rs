@@ -19,6 +19,8 @@ mod trailer_player;
 #[cfg(windows)]
 mod video_extensions;
 #[cfg(windows)]
+mod messages_window;
+#[cfg(windows)]
 mod video_window;
 #[cfg(windows)]
 mod widget_menu;
@@ -576,6 +578,8 @@ pub fn run() {
       open_attachment,
       save_attachment,
       download_image,
+      messages_window::open_messages_window,
+      messages_window::messages_bar,
       video_window::open_video_player,
       video_window::video_bar,
       video_window::video_player_way,
@@ -641,16 +645,16 @@ pub fn run() {
   // after it (registered in setup(), it missed the main window and remembered nothing).
   // Visibility isn't managed by it: the window starts hidden (tauri.conf.json) and the page
   // shows it once it has drawn its first screen (WindowControls.tsx), so it appears in place.
-  // The pop-ups (reminders, the phone's own) place themselves (ReminderPopup.tsx), so they're left out, and so does the video
-  // window (video_window.rs: this plugin only writes to disk when the app quits cleanly), and the
-  // widgets' right-click menu (widget_menu.rs).
+  // The pop-ups (reminders, the phone's own) place themselves (ReminderPopup.tsx), so they're left out, and so do the video
+  // and Google Messages windows (window_place::OwnPlace: this plugin only writes to disk when the app quits cleanly), and
+  // the widgets' right-click menu (widget_menu.rs).
   #[cfg(desktop)]
   let builder = {
     builder.plugin(
       tauri_plugin_window_state::Builder::default()
         .with_state_flags(window_place::flags())
         .skip_initial_state("main") // put back by window_place::restore (setup below)
-        .with_denylist(&["reminder-popup", "phone-popup", video_extensions::HOST, video_extensions::POPUP, video_window::VIDEO_WINDOW, widget_menu::MENU])
+        .with_denylist(&["reminder-popup", "phone-popup", video_extensions::HOST, video_extensions::POPUP, video_window::VIDEO_WINDOW, messages_window::MESSAGES_WINDOW, widget_menu::MENU])
         .build(),
     )
   };

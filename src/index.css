@@ -597,7 +597,8 @@ button {
   border-bottom: 1px solid var(--border);
 }
 
-.phone-chat-back {
+.phone-chat-back,
+.phone-chat-open {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -608,7 +609,36 @@ button {
   color: var(--text-dim);
 }
 
-.phone-chat-back:hover {
+.phone-chat-back:hover,
+.phone-chat-open:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* ↗ Google Messages' window (PC, messagesWindow.ts), at the head's right end */
+.phone-chat-open {
+  margin-left: auto;
+}
+
+/* "↗ Open Google Messages" under the Chats rows, on the right (mockup phone-messages.html 2A); a
+   small dim text button like the list head's */
+.phone-chats-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 8px;
+}
+
+.phone-chats-foot button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.phone-chats-foot button:hover {
   background: var(--hover);
   color: var(--text);
 }

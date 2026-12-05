@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, ExternalLink } from 'lucide-react'
 import { t } from './i18n'
 import { formatDue } from './reminders'
 import { lineTime } from './MailCards'
 import { notConnected } from './PhoneSettings'
 import { useLink } from './phoneLink'
+import { isPcApp } from './platform'
+import { GOOGLE_MESSAGES, openGoogleMessages } from './messagesWindow'
 import { ChatBubble, messageLine, Picture, ReplyBox, useAppColor } from './PhoneCards'
 import { chatId, pressPhoneButton, type ChatMessage, type KeptChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
@@ -55,8 +57,25 @@ function ChatRow({ chat, app, onOpen }: { chat: KeptChat; app: PhoneApp | undefi
   )
 }
 
+// The rows, then "↗ Open Google Messages" at the bottom right once a Google Messages chat is kept
+// (PC, mockup 2A: its window for the history, new chats, pictures)
 export function ChatRows({ chats, apps, onOpen }: { chats: KeptChat[]; apps: Record<string, PhoneApp>; onOpen: (chat: KeptChat) => void }) {
-  return chats.map((chat) => <ChatRow key={chatId(chat)} chat={chat} app={apps[chat.app]} onOpen={() => onOpen(chat)} />)
+  const google = isPcApp() && chats.some((chat) => chat.app === GOOGLE_MESSAGES)
+  return (
+    <>
+      {chats.map((chat) => (
+        <ChatRow key={chatId(chat)} chat={chat} app={apps[chat.app]} onOpen={() => onOpen(chat)} />
+      ))}
+      {google && (
+        <div className="phone-chats-foot">
+          <button onClick={openGoogleMessages}>
+            <ExternalLink size={13} />
+            {t('Open Google Messages')}
+          </button>
+        </div>
+      )}
+    </>
+  )
 }
 
 const STAMP_AFTER_MS = 60 * 60_000 // a time line before a message an hour or more after the last
@@ -128,6 +147,11 @@ export function ChatView({ chat, app, notice, onBack }: {
           <span className="phone-chat-name">{chat.title || app?.name}</span>
           <span className="phone-chat-app">{app?.name ?? chat.app}</span>
         </span>
+        {isPcApp() && chat.app === GOOGLE_MESSAGES && (
+          <button className="phone-chat-open" title={t('Open Google Messages')} aria-label={t('Open Google Messages')} onClick={openGoogleMessages}>
+            <ExternalLink size={15} />
+          </button>
+        )}
       </div>
       <div className="phone-chat-messages" ref={scroller}>
         {list.map((message, i) => {

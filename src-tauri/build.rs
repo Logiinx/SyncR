@@ -19,6 +19,8 @@ fn main() {
     "open_attachment",
     "save_attachment",
     "download_image",
+    "open_messages_window",
+    "messages_bar",
     "open_video_player",
     "video_bar",
     "video_menu",
