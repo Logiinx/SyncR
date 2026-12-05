@@ -6,14 +6,12 @@ import { lineTime } from './MailCards'
 import { notConnected } from './PhoneSettings'
 import { useLink } from './phoneLink'
 import { ChatBubble, messageLine, Picture, ReplyBox, useAppColor } from './PhoneCards'
-import { pressPhoneButton, type ChatMessage, type KeptChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
+import { chatId, pressPhoneButton, type ChatMessage, type KeptChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's chats in the 📱 list (phase 4, step 3; mockup phone-messages.html 1A, 2A and 3):
 // the Chats side of the list's switch (ChatRows) and one chat filling the list (ChatView). Built
 // from the chat apps' notifications (Google Messages, WhatsApp…), kept by Rust until the PC app
 // closes (usePhoneChats).
-
-export const chatId = (chat: { app: string; id: string }) => `${chat.app}\n${chat.id}` // i18n-ok
 
 // Sent from the PC (memory only, until the app closes), by chat: shown at once, and "Sent from the
 // PC" under them. The app usually adds your reply to its notification a moment later; that copy

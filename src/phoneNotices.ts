@@ -109,16 +109,20 @@ export type KeptChat = {
   key: string | null // its notification on the phone now (unread, Reply possible)
   gaps: number[] // messages may be missing just before the first one at each of these times
 }
-export type PhoneChats = { chats: KeptChat[]; apps: Record<string, PhoneApp> } // newest first
+// read: false until first read (a chat asked for by the pop-up waits for it)
+export type PhoneChats = { chats: KeptChat[]; apps: Record<string, PhoneApp>; read: boolean } // newest first
+
+// One chat's id among all apps' (`app`: package name, `id`: the chat's id in it)
+export const chatId = (chat: { app: string; id: string }) => `${chat.app}\n${chat.id}` // i18n-ok
 
 export function usePhoneChats() {
-  const [chats, setChats] = useState<PhoneChats>({ chats: [], apps: {} })
+  const [chats, setChats] = useState<PhoneChats>({ chats: [], apps: {}, read: false })
   useEffect(() => {
     if (!isPcApp()) return
     let live = true
     const read = () =>
       invoke<{ chats: KeptChat[]; apps: PhoneApp[] }>('phone_chats')
-        .then(({ chats, apps }) => live && setChats({ chats, apps: Object.fromEntries(apps.map((app) => [app.app, app])) }))
+        .then(({ chats, apps }) => live && setChats({ chats, apps: Object.fromEntries(apps.map((app) => [app.app, app])), read: true }))
         .catch((error) => console.error('Phone chats could not be read', error))
     const stop = listen('phone-notices', () => void read())
     void stop.then(read)

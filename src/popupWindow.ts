@@ -58,10 +58,14 @@ export type BatteryAction = 'battery-open' | 'battery-done'
 // The "Added to queue" card (queuedNote.ts): open = a click on its text (the Queue in the Video
 // tab), watch = Watch, done = ✕ or faded
 export type QueuedAction = 'queued-open' | 'queued-watch' | 'queued-done'
+// A click on a phone chat's card (mockup phone-messages.html 5A): SyncR comes up, the 📱 list
+// opens on that chat (PhoneButton.tsx, OPEN_PHONE_CHAT)
+export type PhoneAction = 'phone-chat'
 export interface PopupMessage {
-  id: string // an event alert's key (DueItem.key), an email's (MailAlert.key, "mail:…"), LOW_ALERT_ID, a video's id or the queued card's time
-  action: ReminderAction | MailAction | BatteryAction | VideoAlertAction | QueuedAction
+  id: string // an event alert's key (DueItem.key), an email's (MailAlert.key, "mail:…"), LOW_ALERT_ID, a video's id, the queued card's time or a chat's (chatId)
+  action: ReminderAction | MailAction | BatteryAction | VideoAlertAction | QueuedAction | PhoneAction
 }
+export const OPEN_PHONE_CHAT = 'open-phone-chat' // i18n-ok
 const EVENT = 'reminder-popup-action'
 
 export function sendFromPopup(message: PopupMessage) {
@@ -345,6 +349,10 @@ export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[],
       else if (action === 'open') {
         showMainWindow()
         openAlertEvent(id)
+      }
+      else if (action === 'phone-chat') {
+        showMainWindow()
+        window.dispatchEvent(new CustomEvent(OPEN_PHONE_CHAT, { detail: id }))
       }
       else runAction(id, action as Exclude<ReminderAction, 'open'>)
     })

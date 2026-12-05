@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** les discussions du téléphone dans la liste 📱, en bulles, gardées une fois lues sur le téléphone (PC uniquement)
+- **Nouveau :** un clic sur un message du téléphone dans le pop-up ouvre sa discussion (PC uniquement)
 - **Amélioré :** les cartes de messages du téléphone montrent les derniers messages en bulles, les vôtres à droite (PC uniquement)
 - **Changé :** ✕ et Tout fermer dans le pop-up du téléphone laissent la notification sur le téléphone (PC uniquement)
 

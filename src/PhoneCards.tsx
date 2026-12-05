@@ -6,7 +6,8 @@ import { formatDue } from './reminders'
 import { firstLetter, lineTime } from './MailCards'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
 import { DragRow } from './MailDrag'
-import { pressPhoneButton, type ChatMessage, type NoticeButton, type NoticeChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
+import { sendFromPopup } from './popupWindow'
+import { chatId, pressPhoneButton, type ChatMessage, type NoticeButton, type NoticeChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's notifications as cards and rows (mockup phone-notifications.html, 1A/1C and 2): the
 // look of the pop-up's email cards (MailCards.tsx). A strip in the app's color (taken from its
@@ -302,8 +303,8 @@ const DISMISS = { right: 'dismiss', left: 'dismiss' } as const
 // The newest as a card, the others as rows (newest first); `open` = rows opened as cards,
 // `replying` = cards with the reply box open (told to the pop-up: those don't fade). Each one can
 // be dragged aside to dismiss it (also on the phone); ✕ dismisses it too, or with `onClose` (the
-// pop-up) only closes it. `chats` = the notifications that are a kept chat's, opened by `onChat`
-// (the 📱 list).
+// pop-up) only closes it. A chat's notification (row or card top) is opened by `onChat`: in the 📱
+// list only those in `chats` (a kept chat's), in the pop-up (no `chats`) any.
 export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, onReplying, onChat }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
@@ -312,7 +313,7 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
   onDismiss: (notice: PhoneNotice) => void
   onClose?: (notice: PhoneNotice) => void
   onReplying?: (keys: Set<string>) => void
-  onChat?: (key: string) => void
+  onChat?: (notice: PhoneNotice) => void
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [replying, setReplying] = useState<Set<string>>(new Set())
@@ -326,8 +327,8 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
   }, [replying]) // eslint-disable-line react-hooks/exhaustive-deps
   return notices.map((notice, i) => {
     const newest = i === 0
-    const chat = onChat && chats?.has(notice.key)
-    const click = chat ? () => onChat(notice.key) : newest ? undefined : () => toggle(notice.key)
+    const chat = onChat && notice.chat?.messages.length && (!chats || chats.has(notice.key))
+    const click = chat ? () => onChat(notice) : newest ? undefined : () => toggle(notice.key)
     return (
       <DragRow key={notice.key} className="drag-card" sides={DISMISS} unread={false} leaves={() => true} onDrag={() => onDismiss(notice)}>
         <PhoneItem
@@ -352,6 +353,8 @@ export const phoneFadeKey = (key: string) => `phone:${key}` // i18n-ok
 // window: a "📱 N phone notifications" line (the phone's color, Settings → Look) above them, its
 // "Close all" from 2, like the emails' head. ✕ and Close all only close cards here (still on the
 // phone and in the 📱 list); dragging one aside dismisses it on the phone too (user, 2026-12-05).
+// A click on a chat's card or row closes it here too and opens the chat in SyncR (mockup
+// phone-messages.html 5A).
 export function PhonePopupCards({ notices, apps, fading, onDismiss, onClose, onReplying }: {
   notices: PhoneNotice[]
   apps: Record<string, PhoneApp>
@@ -377,6 +380,10 @@ export function PhonePopupCards({ notices, apps, fading, onDismiss, onClose, onR
         onDismiss={(notice) => onDismiss([notice.key])}
         onClose={(notice) => onClose([notice.key])}
         onReplying={onReplying}
+        onChat={(notice) => {
+          sendFromPopup({ id: chatId({ app: notice.app, id: notice.chat!.id }), action: 'phone-chat' })
+          onClose([notice.key])
+        }}
       />
     </>
   )

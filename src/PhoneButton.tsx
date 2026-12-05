@@ -4,10 +4,11 @@ import { plural, t } from './i18n'
 import { currentZoom } from './appearance'
 import { CountBadge } from './CountBadge'
 import { PhoneCards } from './PhoneCards'
-import { ChatRows, ChatView, chatId } from './PhoneChats'
+import { ChatRows, ChatView } from './PhoneChats'
 import { notConnected } from './PhoneSettings'
 import { useLink, usePairing, type LinkState } from './phoneLink'
-import { dismissPhoneNotices, usePhoneChats, usePhoneNotices, type PhoneApp, type PhoneNotice } from './phoneNotices'
+import { OPEN_PHONE_CHAT } from './popupWindow'
+import { chatId, dismissPhoneNotices, usePhoneChats, usePhoneNotices, type PhoneApp, type PhoneNotice } from './phoneNotices'
 import { isPcApp } from './platform'
 import { FillSwitch } from './tabLines'
 
@@ -17,17 +18,45 @@ import { FillSwitch } from './tabLines'
 // much dimmer phone while not (mockup phone-link-status.html, 1B); the list's top line has the same
 // dot before the phone's name (2A). A click drops the list down from it, over the note, like a
 // menu: closes on a click outside, Escape or the button. While the link is down the list stays
-// open and says so; it fills again by itself when the phone is back.
+// open and says so; it fills again by itself when the phone is back. A click on a chat's card in
+// the PC pop-up opens the list on that chat (OPEN_PHONE_CHAT, mockup phone-messages.html 5A).
 export default function PhoneButton() {
   const pairing = usePairing()
   const link = useLink()
   const { notices, apps } = usePhoneNotices()
   const [place, setPlace] = useState<{ right: number; top: number } | null>(null)
+  // The chat to open first (from the pop-up); `asked` counts the asks, so each opens it anew
+  const [start, setStart] = useState<{ chat: string; asked: number } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
+
+  // Under the button, its right edge under the button's, moved right if a narrow window would cut
+  // its left side (its width: index.css, .phone-drop)
+  const placeUnder = () => {
+    if (!button.current) return null
+    const rect = button.current.getBoundingClientRect()
+    const zoom = currentZoom()
+    const page = window.innerWidth / zoom
+    const width = Math.min(400, page - 24)
+    return { right: Math.min((window.innerWidth - rect.right) / zoom, page - width - 12), top: rect.bottom / zoom + 4 }
+  }
+  const close = () => {
+    setStart(null)
+    setPlace(null)
+  }
+
+  useEffect(() => {
+    const onOpenChat = (e: Event) => {
+      const chat = (e as CustomEvent<string>).detail
+      setStart((now) => ({ chat, asked: (now?.asked ?? 0) + 1 }))
+      setPlace(placeUnder())
+    }
+    window.addEventListener(OPEN_PHONE_CHAT, onOpenChat)
+    return () => window.removeEventListener(OPEN_PHONE_CHAT, onOpenChat)
+  }, [])
 
   useEffect(() => {
     if (!place) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPlace(null)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [place])
@@ -35,14 +64,8 @@ export default function PhoneButton() {
   if (!isPcApp() || !pairing) return null
 
   const toggle = () => {
-    if (place || !button.current) return setPlace(null)
-    const rect = button.current.getBoundingClientRect()
-    const zoom = currentZoom()
-    // Its right edge under the button's, moved right if a narrow window would cut its left side
-    // (its width: index.css, .phone-drop)
-    const page = window.innerWidth / zoom
-    const width = Math.min(400, page - 24)
-    setPlace({ right: Math.min((window.innerWidth - rect.right) / zoom, page - width - 12), top: rect.bottom / zoom + 4 })
+    setStart(null)
+    setPlace(place ? null : placeUnder())
   }
   const count = link.connected ? notices.length : 0
   const label = link.connected ? t('Phone notifications') : `${pairing.name} · ${notConnected(link)}`
@@ -61,9 +84,16 @@ export default function PhoneButton() {
         <CountBadge count={count} title={plural(count, '{n} notification on the phone', '{n} notifications on the phone')} />
       </button>
       {place && (
-        <div className="menu-backdrop" onMouseDown={() => setPlace(null)}>
+        <div className="menu-backdrop" onMouseDown={close}>
           <div className="phone-drop" style={place} onMouseDown={(e) => e.stopPropagation()}>
-            <PhoneDrop name={pairing.name} link={link} notices={count > 0 ? notices : []} apps={apps} />
+            <PhoneDrop
+              key={start?.asked ?? 0}
+              name={pairing.name}
+              link={link}
+              notices={count > 0 ? notices : []}
+              apps={apps}
+              start={start?.chat ?? null}
+            />
           </div>
         </div>
       )}
@@ -77,15 +107,18 @@ let lastSide: Side = 'notices'
 
 // The list's inside, mounted only while it's open (the kept chats are read only then). The switch
 // shows once a chat is kept; a chat opened (from its row or its notification) fills the list.
-function PhoneDrop({ name, link, notices, apps }: {
+// `start`: the chat to open first (the pop-up's); not kept (any more): the list as usual.
+function PhoneDrop({ name, link, notices, apps, start }: {
   name: string
   link: LinkState
   notices: PhoneNotice[] // empty while not connected
   apps: Record<string, PhoneApp>
+  start: string | null // chatId
 }) {
-  const { chats, apps: chatApps } = usePhoneChats()
+  const { chats, apps: chatApps, read } = usePhoneChats()
   const [picked, setPicked] = useState<Side>(lastSide)
-  const [open, setOpen] = useState<string | null>(null) // chatId
+  const [open, setOpen] = useState<string | null>(start) // chatId
+  if (open && !read) return null // the kept chats not read yet: no flash of the list first
   const side = chats.length > 0 ? picked : 'notices'
   const count = notices.length
   const chat = open ? chats.find((one) => chatId(one) === open) : undefined
@@ -103,8 +136,8 @@ function PhoneDrop({ name, link, notices, apps }: {
     setPicked(next)
   }
   const chatKeys = new Set(chats.flatMap((one) => (one.key ? [one.key] : [])))
-  const openNotice = (key: string) => {
-    const one = chats.find((kept) => kept.key === key)
+  const openNotice = (notice: PhoneNotice) => {
+    const one = chats.find((kept) => kept.key === notice.key)
     if (one) setOpen(chatId(one))
   }
   const sides = [
