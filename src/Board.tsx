@@ -10,9 +10,11 @@ import {
   isEmptyCard,
   moveCard,
   moveToGroup,
+  saveCardContent,
   setCardDeleted,
   type Card as CardData,
 } from './db'
+import type { JSONContent } from '@tiptap/react'
 import Card from './Card'
 import CardGroup from './CardGroup'
 import GameCard from './GameCard'
@@ -60,8 +62,11 @@ function Board({ onClose }: Props) {
   const cardMoving = useRef(false)
   // The card just added gets the keyboard focus
   const [newCardId, setNewCardId] = useState<string | null>(null)
-  // The card (or group) just deleted, while "Undo" is offered: what it brings back
-  const [undo, setUndo] = useState<{ ids: string[]; label: string } | null>(null)
+  // The message at the bottom for a few seconds: something just deleted, with "Undo" (restore),
+  // or what Ctrl+Z just brought back (no button)
+  const [undo, setUndo] = useState<{ label: string; restore?: () => void } | null>(null)
+  // The picture deleted last on a card (this session only): what Undo and Ctrl+Z put back
+  const lastImage = useRef<{ cardId: string; before: { content: JSONContent; text: string }; after: string; at: number } | null>(null)
   // A pinned game's details (click its card), and the "Remove game?" question from there
   const [openGame, setOpenGame] = useState<string | null>(null)
   const [dialog, setDialog] = useState<DialogRequest | null>(null)
@@ -99,8 +104,59 @@ function Board({ onClose }: Props) {
 
   function deleteCard(id: string) {
     setCardDeleted(id, true)
-    setUndo({ ids: [id], label: t('Card deleted') }) // a newer delete replaces the offer (the older one stays deleted)
+    setUndo({ label: t('Card deleted'), restore: () => restoreCards([id]) }) // a newer delete replaces the offer (Ctrl+Z still reaches the older one)
   }
+
+  function restoreCards(ids: string[]) {
+    for (const id of ids) setCardDeleted(id, false)
+  }
+
+  function imageDeleted(cardId: string, before: { content: JSONContent; text: string }, after: JSONContent) {
+    lastImage.current = { cardId, before, after: JSON.stringify(after), at: Date.now() }
+    setUndo({ label: t('Image deleted'), restore: () => void restoreImage() })
+  }
+
+  // Puts the picture back, unless the card changed since (then nothing). Says whether it did.
+  async function restoreImage() {
+    const last = lastImage.current
+    lastImage.current = null
+    const card = last && (await db.cards.get(last.cardId))
+    if (!last || !card || card.deleted || JSON.stringify(card.content) !== last.after) return false
+    await saveCardContent(last.cardId, last.before.content, last.before.text)
+    return true
+  }
+
+  // Ctrl+Z (when not typing in a text): brings back the last thing deleted on the Board, even
+  // once the Undo message is gone: the picture deleted last (this session), or the newest
+  // deleted card or group (a group with its cards), whichever came last. Each press goes one
+  // further back (deleted cards are kept 90 days, db.ts). Empty cards removed on their own don't
+  // count, nor a game's old card once the game is pinned again.
+  async function undoLast() {
+    const all = await db.cards.toArray()
+    const pinned = new Set(all.flatMap((card) => (!card.deleted && card.game ? [card.game.id] : [])))
+    const deleted = all.filter((card) => card.deleted && !isEmptyCard(card) && !(card.game && pinned.has(card.game.id)))
+    const newest = deleted.reduce((max, card) => Math.max(max, card.updatedAt), 0)
+    if (lastImage.current && lastImage.current.at > newest && (await restoreImage())) {
+      return setUndo({ label: t('Image restored') })
+    }
+    const batch = deleted.filter((card) => card.updatedAt === newest)
+    if (!batch.length) return
+    restoreCards(batch.map((card) => card.id))
+    setUndo({ label: batch.some((card) => card.group) ? t('Group restored') : t('Card restored') })
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || e.defaultPrevented) return // i18n-ok
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target && (target.isContentEditable || target.closest('input, textarea, select'))) return // the text's own undo
+      e.preventDefault()
+      void undoLast()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Moving a card (or a group, by its header): press on it and drag (on a touch screen, hold it
   // a moment first, so a swipe still scrolls). It follows the pointer and the others slide out
@@ -373,6 +429,7 @@ function Board({ onClose }: Props) {
         card={card}
         autoFocus={card.id === newCardId}
         onDelete={() => deleteCard(card.id)}
+        onImageDeleted={(before, after) => imageDeleted(card.id, before, after)}
         onPress={(event) => pressCard(card.id, event)}
         moveToGroupItems={moveToGroupItems}
       />
@@ -397,7 +454,7 @@ function Board({ onClose }: Props) {
   }
 
   function undoDelete() {
-    for (const id of undo?.ids ?? []) setCardDeleted(id, false)
+    undo?.restore?.()
     setUndo(null)
   }
 
@@ -449,7 +506,7 @@ function Board({ onClose }: Props) {
                   cards={inside}
                   onPress={(event) => pressCard(card.id, event)}
                   onDialog={setDialog}
-                  onDeleted={(ids) => setUndo({ ids, label: t('Group deleted') })}
+                  onDeleted={(ids) => setUndo({ label: t('Group deleted'), restore: () => restoreCards(ids) })}
                   onNewCard={() => addCard(card.id)}
                 >
                   {withSeparator(inside, renderCard)}
@@ -460,7 +517,7 @@ function Board({ onClose }: Props) {
         {undo && (
           <div className="board-undo">
             {undo.label}
-            <button onClick={undoDelete}>{t('Undo')}</button>
+            {undo.restore && <button onClick={undoDelete}>{t('Undo')}</button>}
           </div>
         )}
         {/* Phone only (CSS): the header "+" is hard to reach with the thumb */}

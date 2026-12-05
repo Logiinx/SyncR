@@ -41,6 +41,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Supprimé :** Pics seulement et Voix (Personnalisé et Voix plus nettes le font)
 - **Corrigé :** la barre des directs YouTube qui s’arrêtait au bout d’un moment, comme s’ils étaient finis
 
+**Board**
+- **Nouveau :** Ctrl+Z ramène la dernière carte, le dernier groupe ou la dernière image supprimés, même plus tard (PC uniquement)
+- **Nouveau :** Supprimer l’image d’un clic droit sur une image d’une carte (PC uniquement)
+- **Petites corrections :** « Supprimer la carte » plus clair dans le menu des cartes
+
 **Rappels**
 - **Corrigé :** « Impossible de supprimer l’événement » alors qu’un premier essai avait marché
 

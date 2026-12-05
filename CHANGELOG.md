@@ -41,6 +41,11 @@ All notable changes to SyncR. Newest version first.
 - **Removed:** Peaks only and Voice (Custom and Clearer voices do it)
 - **Fixed:** YouTube lives stopping their time bar after a while, as if over
 
+**Board**
+- **New:** Ctrl+Z brings back the last deleted card, group or picture, even later (PC only)
+- **New:** Delete image when right-clicking a picture on a card (PC only)
+- **Small fixes:** clearer “Delete card” in the card menu
+
 **Reminders**
 - **Fixed:** “Couldn’t delete the event” when a first try had worked
 

@@ -5,6 +5,7 @@ import { TaskItem } from '@tiptap/extension-list'
 import StarterKit from '@tiptap/starter-kit'
 import { Baseline, ChevronDown, Ellipsis, FolderInput, Heading, Palette, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import {
+  isEmptyCard,
   saveCardContent,
   setCardDeleted,
   setCardColor,
@@ -46,6 +47,8 @@ interface Props {
   card: CardData
   autoFocus: boolean // just added with "+": starts in edit mode, cursor in it
   onDelete: () => void
+  // Delete image: the card as it was before, and after (Board.tsx: Undo and Ctrl+Z)
+  onImageDeleted: (before: { content: JSONContent; text: string }, after: JSONContent) => void
   onPress: (event: React.PointerEvent) => void // pressed (not while editing): may start a drag (Board.tsx)
   moveToGroupItems: () => MenuItem[] // "Move to group"'s list (Board.tsx)
 }
@@ -53,14 +56,15 @@ interface Props {
 // One card on the Board: the same editor as notes, saved shortly after you stop typing.
 // Not editable until you double-click it (or right-click → Edit), so a click and drag moves it
 // (Board.tsx). Clicking out of it or Escape ends editing. Checkboxes can be ticked anytime.
-// Everything else is in its menu (right-click; "⋯" on the phone): Delete (the Board offers Undo
-// for a few seconds), priority (moves up with the other priority cards, blue tint), title.
+// Everything else is in its menu (right-click; "⋯" on the phone): Delete card (the Board offers
+// Undo for a few seconds, then Ctrl+Z), priority (moves up with the other priority cards, blue
+// tint), title. Right-click on a picture: only the picture's menu (Copy image, Delete image).
 // Optional title (menu → Add title, or typed first on a new card): bold, centered; clicking it
 // folds the text away. Emptying it removes it.
 // A card with a title but no text is kept.
 // Left empty when editing ends: removed silently, nothing to undo. (Left empty when the
 // Board closes: the Board removes it the next time it opens.)
-function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
+function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupItems }: Props) {
   // Set while a save is waiting; cleared once it's done.
   const saveTimer = useRef<number | undefined>(undefined)
   // editing: as it was when the menu opened, so
@@ -72,7 +76,7 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
     y: number
     editing?: boolean
     link?: ReturnType<typeof linkMenu>
-    image?: string // right-clicked on a picture: its address ('' while it downloads)
+    image?: { src: string; pos: number } // right-clicked on a picture: its address ('' while it downloads), its place
   } | null>(null)
   const [editing, setEditing] = useState(autoFocus)
   const [editingTitle, setEditingTitle] = useState(false)
@@ -173,6 +177,23 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
     else editor.commands.focus('end')
   }
 
+  // Delete image (the picture's menu): saved at once, so the Board can offer Undo and Ctrl+Z.
+  // The picture was all the card had: the whole card goes instead, picture included, so Undo
+  // brings both back (no blank card left behind).
+  function deleteImage(pos: number) {
+    if (!editor) return
+    const node = editor.state.doc.nodeAt(pos)
+    if (node?.type.name !== 'image') return // the card changed meanwhile (e.g. sync)
+    const tr = editor.state.tr.delete(pos, pos + node.nodeSize)
+    if (isEmptyCard({ ...card, content: tr.doc.toJSON() })) return onDelete()
+    const before = { content: editor.getJSON(), text: editor.getText({ blockSeparator: '\n' }) }
+    editor.view.dispatch(tr)
+    window.clearTimeout(saveTimer.current) // the change started the usual wait: save now instead
+    saveTimer.current = undefined
+    void save(editor).then(syncSoon)
+    onImageDeleted(before, editor.getJSON())
+  }
+
   // A card just added with "+": cursor in its title first (Enter, Tab or ↓ go on to the text,
   // Escape drops the card). The text is editable already, so clicking it skips the title.
   // An effect, not just the starting state: the card can appear before the Board knows it's the
@@ -268,8 +289,10 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
         if (window.matchMedia('(pointer: coarse)').matches) return
         event.preventDefault()
         const link = editor ? linkMenu(editor, event.target as HTMLElement, editing) : null
-        const picture = (event.target as HTMLElement).closest('.note-image')
-        const image = picture ? (picture.querySelector('img')?.getAttribute('src') ?? '') : undefined
+        const picture = editor && (event.target as HTMLElement).closest('.note-image')
+        const image = picture
+          ? { src: picture.querySelector('img')?.getAttribute('src') ?? '', pos: editor.view.posAtDOM(picture, 0) }
+          : undefined
         setMenu({ x: event.clientX, y: event.clientY, editing, link, image })
       }}
     >
@@ -339,9 +362,12 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
           y={menu.y}
           onClose={() => setMenu(null)}
           header={menu.link?.header}
-          items={[
+          items={menu.image ? [
+            // On a picture: only the picture's items, so "Delete" can't be mistaken for the card's
+            ...imageMenuItems(menu.image.src),
+            { label: t('Delete image'), icon: Trash2, danger: true, onClick: () => deleteImage(menu.image!.pos) },
+          ] : [
             ...(menu.link?.items ?? []),
-            ...(menu.image === undefined ? [] : imageMenuItems(menu.image)),
             // Edit: phone only (on the PC a double-click edits; a double tap is unreliable)
             ...(menu.editing || !window.matchMedia('(pointer: coarse)').matches
               ? []
@@ -364,7 +390,7 @@ function Card({ card, autoFocus, onDelete, onPress, moveToGroupItems }: Props) {
               onClick: () => setCardPriority(card.id, !card.priority),
             },
             { label: t('Move to group'), icon: FolderInput, submenu: { title: t('Move to group'), items: moveToGroupItems() } },
-            { label: t('Delete'), icon: Trash2, danger: true, onClick: onDelete },
+            { label: t('Delete card'), icon: Trash2, danger: true, onClick: onDelete },
           ]}
         />
       )}

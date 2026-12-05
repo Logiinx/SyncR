@@ -1900,6 +1900,11 @@ button {
   color: var(--text-dim);
 }
 
+/* "Card restored" (Ctrl+Z, Board.tsx): no Undo button, same height as with it */
+.board-undo:not(:has(button)) {
+  padding-block: 10px;
+}
+
 .board-undo button {
   padding: 4px 10px;
   border-radius: 6px;

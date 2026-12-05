@@ -6,7 +6,12 @@ export const board = {
   Priority: 'Prioritaire',
   'Card deleted': 'Carte supprimée',
   'Group deleted': 'Groupe supprimé',
+  'Image deleted': 'Image supprimée',
   Undo: 'Annuler',
+  'Card restored': 'Carte restaurée',
+  'Group restored': 'Groupe restauré',
+  'Image restored': 'Image restaurée',
+  'Delete card': 'Supprimer la carte',
 
   // Cards
   Title: 'Titre',
