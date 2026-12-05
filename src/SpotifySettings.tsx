@@ -7,7 +7,7 @@ import { loadBackground } from './desktop'
 import { fullScreenAbout } from './hardware'
 import { t } from './i18n'
 import { withIcon } from './richText'
-import { type Room, SHOW_AS, type ShowAs, saveSpotify, useSpotify, useSpotifySong } from './spotify'
+import { type Room, SHOW_AS, type ShowAs, type SpotifySettings, THEMES, saveSpotify, useSpotify, useSpotifySong } from './spotify'
 
 // ⏮ ⏭ on the strip: its right edge is held by the battery, so their room comes from the left.
 // On the widget, "Strip grows" acts as "Room kept" (nothing moves under the mouse). None: no ⏮ ⏭
@@ -59,6 +59,15 @@ export default function SpotifySection() {
             {ROOM.map(([id, name]) => (
               <option key={id} value={id}>
                 {name()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Theme')} about={t('The floating widget’s box. Black is pure black: an OLED screen’s pixels are off there.')}>
+          <select value={settings.theme} disabled={settings.showAs !== 'widget'} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
+            {THEMES.map(([theme, label]) => (
+              <option key={theme} value={theme}>
+                {label()}
               </option>
             ))}
           </select>

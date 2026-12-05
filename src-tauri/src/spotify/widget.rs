@@ -125,13 +125,14 @@ const LINE_THICK: f32 = 4.0; // the mouse over the widget
 const KNOB: f32 = 10.0;
 
 const HEIGHT: f32 = PAD + COVER + PAD;
-const BG: u32 = 0x161616;
+pub(super) const DARK: u32 = 0x161616; // the box, per theme (Settings)
+pub(super) const BLACK: u32 = 0x000000; // pure black: an AMOLED screen's pixels off
 const TEXT: u32 = 0xe4e4e4;
 const DIM: u32 = 0x808080;
 const PAUSED: f32 = 0.5; // cover and text, paused
 const EMPTY: f32 = 0.12; // no cover yet: a faint white square
 // The cover's tint (look C): full from the box's left edge to this far past the cover's left, then
-// fading into the dark box until TINT_FADED past it (the mockup's 30 and 230 px)
+// fading into the box (dark or black) until TINT_FADED past it (the mockup's 30 and 230 px)
 const TINT_FULL: f32 = 22.0;
 const TINT_FADED: f32 = 222.0;
 const TINT_SECONDS: f32 = 0.5; // a new song's tint fades in
@@ -236,7 +237,8 @@ struct Look {
   bar: Option<Bar>, // None: no length known
   cover: Option<Arc<Cover>>, // held here, so a new cover can't reuse the old one's place and look the same
   background: u32,
-  tint: u32, // the cover's tint as drawn now (mid-fade too); BG: none
+  box_color: u32, // the theme's (DARK or BLACK)
+  tint: u32,      // the cover's tint as drawn now (mid-fade too); box_color: none
   part: Option<Part>, // under the mouse (⏮ ⏭ get a box)
   open: u8,           // ⏮ ⏭ faded in, 0 to 255
   veil: u8,           // the cover's veil and ⏯, 0 to 255
@@ -254,6 +256,7 @@ impl PartialEq for Look {
     same_cover
       && self.slid == other.slid
       && self.bar == other.bar
+      && self.box_color == other.box_color
       && (self.scale, self.side, &self.title, &self.artist, &self.album, self.playing, self.background, self.tint, self.part, self.open, self.veil, self.alpha)
         == (
           other.scale,
@@ -286,7 +289,8 @@ struct Local {
   open: f32, // ⏮ ⏭ coming in: 0 (gone) to 1 (there)
   veil: f32, // the cover's veil and ⏯, 0 to 1
   scroll: Scroll,
-  // The tint fading from one color to the next (BG: none): how far, 0 to 1
+  // The tint fading from one color to the next (the box color: none; a new theme fades too): how
+  // far, 0 to 1
   tint_from: u32,
   tint_to: u32,
   tint_done: f32,
@@ -324,8 +328,8 @@ thread_local! {
       open: 0.0,
       veil: 0.0,
       scroll: Scroll::new(),
-      tint_from: BG,
-      tint_to: BG,
+      tint_from: DARK,
+      tint_to: DARK,
       tint_done: 1.0,
       last_frame: None,
       moving: false,
@@ -823,7 +827,7 @@ fn draw_and_place(local: &mut Local, now: WidgetShown, tick: bool) -> bool {
   let time = timeline.filter(|_| on_line).map(|timeline| clock(seeking.unwrap_or_else(|| timeline.now()), timeline.length()));
   local.veil = fade(local.veil, target(toggles(part)), seconds, now.animations);
   // A new tint fades in from the one shown now; none shown yet (just appeared): at once
-  let tint = now.tint.unwrap_or(BG);
+  let tint = now.tint.unwrap_or(now.box_color);
   if tint != local.tint_to {
     local.tint_from = local.drawn.as_ref().map_or(tint, |drawn| drawn.tint);
     local.tint_to = tint;
@@ -867,6 +871,7 @@ fn draw_and_place(local: &mut Local, now: WidgetShown, tick: bool) -> bool {
     bar,
     cover: now.cover,
     background: now.background,
+    box_color: now.box_color,
     tint,
     part,
     open: to_byte(ease(local.open)),
@@ -1081,13 +1086,13 @@ impl Painter {
       let target: &ID2D1RenderTarget = &target;
       // Never quite 0: Windows lets clicks through fully clear pixels, and the box must stay draggable
       let bg_alpha = (look.background.min(100) as f32 / 100.0).max(1.0 / 255.0);
-      let bg = target.CreateSolidColorBrush(&color(BG, bg_alpha), None).ok()?;
-      // The cover's tint behind the cover, fading into the dark box (two stops, drawn as the page
+      let bg = target.CreateSolidColorBrush(&color(look.box_color, bg_alpha), None).ok()?;
+      // The cover's tint behind the cover, fading into the box (two stops, drawn as the page
       // would mix them)
-      let tinted = if look.tint == BG {
+      let tinted = if look.tint == look.box_color {
         None
       } else {
-        let stops = [D2D1_GRADIENT_STOP { position: 0.0, color: color(look.tint, bg_alpha) }, D2D1_GRADIENT_STOP { position: 1.0, color: color(BG, bg_alpha) }];
+        let stops = [D2D1_GRADIENT_STOP { position: 0.0, color: color(look.tint, bg_alpha) }, D2D1_GRADIENT_STOP { position: 1.0, color: color(look.box_color, bg_alpha) }];
         let stops = target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP).ok()?;
         let cover_left = PAD + side;
         let line = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {

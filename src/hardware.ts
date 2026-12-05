@@ -27,7 +27,7 @@ export interface HardwareSettings {
   // A: rows like LibreHardwareMonitor · B: one line, values only · C: a tile per hardware · D: rows
   // with a bar under each value (design/hardware-looks.html)
   look: 'rows' | 'line' | 'tiles' | 'bars'
-  theme: 'dark' | 'blue' // the widget's colors: SyncR's dark, or a deep SyncR blue with white text
+  theme: 'dark' | 'black' | 'blue' // the widget's colors: SyncR's dark, pure black (AMOLED), or a deep SyncR blue with white text
   frame: 'none' | 'gray' | 'blue' // the line around its box
   size: number // its size in %, on top of Windows' scaling of its monitor (SIZES)
   background: number // how solid its box is, in % (BACKGROUNDS): 0 = no box, only the text and frame
@@ -74,6 +74,7 @@ export const LOOKS: [HardwareSettings['look'], () => string][] = [
 ]
 export const THEMES: [HardwareSettings['theme'], () => string][] = [
   ['dark', () => t('Dark')],
+  ['black', () => t('Black')],
   ['blue', () => t('SyncR blue')],
 ]
 export const FRAMES: [HardwareSettings['frame'], () => string][] = [

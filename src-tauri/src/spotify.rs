@@ -66,6 +66,9 @@ pub struct Config {
   size: u32,
   #[serde(default = "see_through")]
   background: u32,
+  // The widget's colors: "dark" (or anything else) · "black" (pure black, an AMOLED screen's pixels off)
+  #[serde(default)]
+  theme: String,
   // The widget's box takes a dark tint of the cover's main color (look C, spotify-cover-colors.html)
   #[serde(default = "yes")]
   cover_colors: bool,
@@ -357,6 +360,7 @@ pub struct WidgetShown {
   on_top: bool,
   size: u32,
   background: u32,
+  box_color: u32,    // the theme's: Dark or Black
   tint: Option<u32>, // the cover's tint, when "Colors from the cover" is on
   scroll: bool,      // "Scroll long names"
   hide_full_screen: bool,
@@ -377,6 +381,7 @@ fn widget_shown() -> Option<WidgetShown> {
   let (cover, volume) = (lock(&COVER).clone(), *lock(&VOLUME));
   let buttons = config.room != "none";
   let tint = cover.as_ref().and_then(|cover| cover.tint).filter(|_| config.cover_colors);
+  let box_color = if config.theme == "black" { widget::BLACK } else { widget::DARK };
   let Config { animations, mut place, mut on_top, size, background, scroll_names: scroll, mut hide_full_screen, fade_paused, .. } = config;
   if let Some(monitor) = float_on {
     place = place.filter(|&(x, y)| crate::widget_place::on_a_monitor(x, y) && crate::widget_place::monitor_at(x, y) as isize == monitor);
@@ -396,6 +401,7 @@ fn widget_shown() -> Option<WidgetShown> {
     on_top,
     size,
     background,
+    box_color,
     tint,
     scroll,
     hide_full_screen,

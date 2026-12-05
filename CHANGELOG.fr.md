@@ -14,6 +14,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** choisissez les applis du téléphone envoyées au PC et celles en pop-up (Paramètres → Téléphone) (PC uniquement)
 - **Nouveau :** une couleur pour le bouton 📱 et les pop-ups du téléphone : Paramètres → Apparence → Couleurs des icônes (PC uniquement)
 - **Nouveau :** la barre Spotify passe sur un autre écran pendant un jeu en plein écran (PC uniquement)
+- **Nouveau :** un thème noir pur pour les widgets Spotify et Matériel (PC uniquement)
 - **Nouveau :** Copier l’image d’un clic droit : images du Board, vue en grand, jaquettes
 - **Nouveau :** Enregistrer l’image… d’un clic droit dans la vue en grand (PC uniquement)
 - **Amélioré :** ligne Spotify de la barre des tâches facile à viser, même pour les titres courts (PC uniquement)

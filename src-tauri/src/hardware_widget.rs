@@ -152,10 +152,11 @@ fn colors(theme: &str, frame: &str, background: u32) -> Colors {
     let track = (0xffffff, 0.18);
     Colors { bg: 0x1e3554, bg_alpha, text: 0xffffff, dim: 0xbcc2cc, warm: 0xf0a052, hot: 0xff8a85, bar: 0xffffff, track, icon: "#ffffff", frame }
   } else {
-    // --bg, --text, --text-dim, --text-orange, --text-red, --link (the settings cards' icons);
-    // bars in --text-blue on --hover (white at 8 %)
+    // --bg (Black: pure black, an AMOLED screen's pixels off), --text, --text-dim, --text-orange,
+    // --text-red, --link (the settings cards' icons); bars in --text-blue on --hover (white at 8 %)
     let track = (0xffffff, 0.08);
-    Colors { bg: 0x161616, bg_alpha, text: 0xe4e4e4, dim: 0x808080, warm: 0xf0a052, hot: 0xf0716b, bar: 0x6fa9f2, track, icon: "#7aa7e0", frame }
+    let bg = if theme == "black" { 0x000000 } else { 0x161616 };
+    Colors { bg, bg_alpha, text: 0xe4e4e4, dim: 0x808080, warm: 0xf0a052, hot: 0xf0716b, bar: 0x6fa9f2, track, icon: "#7aa7e0", frame }
   }
 }
 
@@ -220,7 +221,7 @@ pub struct Content {
   #[serde(default)]
   look: String, // "rows" (A, or anything else) · "bars" (D) · "tiles" (C) · "line" (B): Look
   #[serde(default)]
-  theme: String, // "dark" (or anything else) · "blue"
+  theme: String, // "dark" (or anything else) · "black" · "blue"
   #[serde(default)]
   frame: String, // "none" · "gray" · "blue" (or anything else)
   #[serde(default = "full")]

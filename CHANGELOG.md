@@ -14,6 +14,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** pick which phone apps reach the PC and which pop up (Settings → Phone) (PC only)
 - **New:** a color for the 📱 button and phone pop-ups: Settings → Look → Icon colors (PC only)
 - **New:** Spotify’s strip moves to another screen while a game is full screen (PC only)
+- **New:** a pure black theme for the Spotify and Hardware widgets (PC only)
 - **New:** Copy image by right-clicking a picture: Board, full view, game covers
 - **New:** Save image… when right-clicking a picture in the full view (PC only)
 - **Better:** Spotify’s line in the taskbar easy to hit, even for short song names (PC only)

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { AppWindow, Blend, EyeOff, Fullscreen, Lock, MoveHorizontal, Palette, PictureInPicture2, Pin, Scaling, Settings, SunDim } from 'lucide-react'
+import { AppWindow, Blend, EyeOff, Fullscreen, Lock, MoveHorizontal, Palette, PictureInPicture2, Pin, Pipette, Scaling, Settings, SunDim } from 'lucide-react'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { SIZES } from './hardware'
 import { percentText, t } from './i18n'
-import { BACKGROUNDS, SHOW_AS, type SpotifyMenuChoice, type SpotifySettings, storedSpotify } from './spotify'
+import { BACKGROUNDS, SHOW_AS, type SpotifyMenuChoice, type SpotifySettings, THEMES, storedSpotify } from './spotify'
 import type { MenuProps } from './widgetMenu'
 
 // The Spotify strip's and widget's right-click menu, in the widgets' menu page (widgetMenu.tsx).
@@ -54,7 +54,22 @@ export default function SpotifyMenu({ x, y, send, onClose, widget, monitors }: M
         { label: t('Hide during full screen'), icon: Fullscreen, disabled: !settings.onTop, hint: settings.onTop ? undefined : t('Only when it’s always on top'), checked: settings.hideFullScreen, onClick: () => change({ hideFullScreen: !settings.hideFullScreen }) },
         { label: t('Lock position and size'), icon: Lock, checked: settings.locked, onClick: () => change({ locked: !settings.locked }) },
         { label: t('Fade when paused'), icon: SunDim, checked: settings.fadePaused, onClick: () => change({ fadePaused: !settings.fadePaused }) },
-        { label: t('Colors from the cover'), icon: Palette, divider: true, section: t('Appearance'), checked: settings.coverColors, onClick: () => change({ coverColors: !settings.coverColors }) },
+        {
+          label: t('Theme'),
+          icon: Palette,
+          divider: true,
+          section: t('Appearance'),
+          submenu: {
+            title: t('Theme'),
+            items: THEMES.map(([theme, label]) => ({
+              label: label(),
+              checked: settings.theme === theme,
+              onPreview: preview({ theme }),
+              onClick: () => change({ theme }),
+            })),
+          },
+        },
+        { label: t('Colors from the cover'), icon: Pipette, checked: settings.coverColors, onClick: () => change({ coverColors: !settings.coverColors }) },
         { label: t('Scroll long names'), icon: MoveHorizontal, checked: settings.scrollNames, onClick: () => change({ scrollNames: !settings.scrollNames }) },
         {
           label: t('Background'),

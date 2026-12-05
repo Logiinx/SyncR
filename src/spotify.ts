@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
 import { read, write } from './localState'
 import { subscribe as onLanguageChange, t } from './i18n'
-import { fullScreenOffOnce, nextSize } from './hardware'
+import { type HardwareSettings, THEMES as HARDWARE_THEMES, fullScreenOffOnce, nextSize } from './hardware'
 import { isPcApp } from './platform'
 
 // Spotify module (PC, Settings → Spotify): what Spotify plays, as a strip in the taskbar or a
@@ -27,6 +27,7 @@ export interface SpotifySettings {
   locked: boolean
   size: number
   background: number
+  theme: Exclude<HardwareSettings['theme'], 'blue'> // the widget's colors, as the Hardware widget's but without SyncR blue
   coverColors: boolean // the widget's box takes a dark tint of the cover's main color
   scrollNames: boolean // a name too long for its room scrolls (strip and widget)
   hideFullScreen: boolean // the widget, when on top, steps aside while a full-screen app is in front on its monitor
@@ -42,6 +43,8 @@ export const SHOW_AS: [ShowAs, () => string][] = [
 
 // The widget's Background › list (its menu); Size › is the Hardware widget's (SIZES)
 export const BACKGROUNDS = [100, 80, 60, 40, 20, 0]
+// The widget's themes: the Hardware widget's names (Dark, Black), its SyncR blue left out
+export const THEMES = HARDWARE_THEMES.filter((item): item is [SpotifySettings['theme'], () => string] => item[0] !== 'blue')
 
 const KEY = 'syncr.spotify'
 const DEFAULTS: SpotifySettings = {
@@ -54,6 +57,7 @@ const DEFAULTS: SpotifySettings = {
   locked: false,
   size: 100,
   background: 60,
+  theme: 'dark',
   coverColors: true,
   scrollNames: true,
   hideFullScreen: false,
@@ -88,8 +92,8 @@ export function useSpotify() {
 
 function send() {
   if (!isPcApp()) return
-  const { on, showAs, room, place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen } = { ...current, ...preview }
-  const config = { on, showAs, room, animations: animationsOn(), place, onTop, locked, size, background, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen }
+  const { on, showAs, room, place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen } = { ...current, ...preview }
+  const config = { on, showAs, room, animations: animationsOn(), place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen }
   invoke('spotify_config', { config }).catch(console.error)
 }
 

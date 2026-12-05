@@ -254,6 +254,7 @@ export const settings = {
   'About this setting': 'À propos de ce réglage',
   'Only when it’s always on top': 'Seulement s’il est toujours au premier plan',
   'The widget steps aside while a game or a video fills its screen. Only when it’s always on top.': 'Le widget s’efface quand un jeu ou une vidéo est en plein écran sur le même écran. Seulement s’il est toujours au premier plan.',
+  'The floating widget’s box. Black is pure black: an OLED screen’s pixels are off there.': 'Le fond du widget flottant. Noir est un noir pur : les pixels d’un écran OLED y sont éteints.',
   "The floating widget takes a dark tint of the album cover's main color.": 'Le widget flottant prend une teinte sombre de la couleur principale de la pochette.',
   'Scroll long names': 'Faire défiler les noms longs',
   'A name too long for its room slides to show all of it: once when the song changes, then while the mouse is over it.':
