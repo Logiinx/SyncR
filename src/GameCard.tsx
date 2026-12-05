@@ -5,7 +5,7 @@ import { Ellipsis, FolderInput, Gamepad2, Palette, PinOff, Sparkles } from 'luci
 import { changed, db, setCardColor, setCardPriority, type Card } from './db'
 import { colorMenuItems, tintStyle } from './cardColors'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import Cover from './GameCover'
+import Cover, { coverMenuItems, onCover } from './GameCover'
 import { useListItem } from './animations'
 
 interface Props {
@@ -21,7 +21,7 @@ interface Props {
 // (only while the game is in your list). Shows the game's current name and cover, and keeps
 // its own copy of them up to date, so the card still shows if the game is removed later.
 function GameCard({ card, onDelete, onPress, onOpen, moveToGroupItems }: Props) {
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; cover?: boolean } | null>(null) // cover: right-clicked on it
   const ref = useRef<HTMLDivElement>(null)
   useListItem(ref)
   const game = useLiveQuery(() => db.games.get(card.game.id), [card.game.id])
@@ -56,7 +56,7 @@ function GameCard({ card, onDelete, onPress, onOpen, moveToGroupItems }: Props) 
       }}
       onContextMenu={(event) => {
         event.preventDefault()
-        setMenu({ x: event.clientX, y: event.clientY })
+        setMenu({ x: event.clientX, y: event.clientY, cover: onCover(event) })
       }}
     >
       <Cover coverId={coverId} />
@@ -80,7 +80,9 @@ function GameCard({ card, onDelete, onPress, onOpen, moveToGroupItems }: Props) 
           y={menu.y}
           onClose={() => setMenu(null)}
           items={[
-            ...(inList ? [{ label: t('Open'), icon: Gamepad2, onClick: () => onOpen(card.game.id) }] : []),
+            // Copy image first when right-clicked on the cover, like the game menu (gameMenu.ts)
+            ...(menu.cover && coverId ? coverMenuItems(coverId) : []),
+            ...(inList ? [{ label: t('Open'), icon: Gamepad2, divider: true, onClick: () => onOpen(card.game.id) }] : []),
             { label: t('Card color'), icon: Palette, divider: true, submenu: { title: t('Card color'), items: colorMenuItems(card.color, (color) => setCardColor(card.id, color)) } },
             {
               label: card.priority ? t('Remove priority') : t('Mark as priority'),

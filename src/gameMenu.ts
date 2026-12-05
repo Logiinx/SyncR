@@ -7,6 +7,7 @@ import type { MenuItem } from './ContextMenu'
 import type { DialogRequest } from './Dialog'
 import { openLink } from './links'
 import { playtimeLink, playtimePageQuestion } from './playtimes'
+import { coverMenuItems } from './GameCover'
 import { moveInPlayOrder, playOrderPlace } from './playOrder'
 
 // A game's right-click menu, the same wherever a game of your list shows (Games, Reminders).
@@ -17,8 +18,15 @@ import { moveInPlayOrder, playOrderPlace } from './playOrder'
 // "Move to Library" from Playing asks how it ended first (onAskEnding shows endingMenuItems).
 export function gameMenuItems(
   game: Game,
-  view: { pinned: boolean; hltbId?: number | null; place?: PlayPlace; onWatch: () => void; onRemove: () => void; onAsk: (request: DialogRequest) => void; onAskEnding: () => void },
+  view: { pinned: boolean; hltbId?: number | null; place?: PlayPlace; onCover?: boolean; onWatch: () => void; onRemove: () => void; onAsk: (request: DialogRequest) => void; onAskEnding: () => void },
 ): MenuItem[] {
+  const items = gameItems(game, view)
+  // Right-clicked on the cover: Copy image first, then the game's own items
+  if (!view.onCover || !game.coverId) return items
+  return [...coverMenuItems(game.coverId), { ...items[0], divider: true }, ...items.slice(1)]
+}
+
+function gameItems(game: Game, view: Parameters<typeof gameMenuItems>[1]): MenuItem[] {
   return [
     ...STATUSES.filter((s) => s.status !== game.status).map(({ status, label }) => ({
       label: status === 'playing' ? t('Start playing') : t('Move to {place}', { place: t(label) }),
@@ -93,16 +101,16 @@ export const endingHeader = () => ({ title: t('How did it end?'), subtitle: t('M
 
 // The menu to open at x, y: whether the game has a Board card ("Pin to Board" or "Unpin from
 // Board") and its HowLongToBeat page are looked up once here, not kept up to date while no menu is open
-// On a touch screen, a Not started game's place in the play order (Move up / Move down).
+// onCover: right-clicked on its cover (Copy image first). On a touch screen, a Not started game's place in the play order (Move up / Move down).
 type PlayPlace = { first: boolean; last: boolean }
-export type GameMenu = { game: Game; x: number; y: number; pinned: boolean; hltbId?: number | null; place?: PlayPlace }
+export type GameMenu = { game: Game; x: number; y: number; pinned: boolean; hltbId?: number | null; place?: PlayPlace; onCover?: boolean }
 
 const touchScreen = () => !matchMedia('(hover: hover) and (pointer: fine)').matches
-export async function gameMenuAt(game: Game, x: number, y: number): Promise<GameMenu> {
+export async function gameMenuAt(game: Game, x: number, y: number, onCover = false): Promise<GameMenu> {
   const [card, playtime, place] = await Promise.all([
     pinnedCard(game.id),
     db.playtimes.get(game.id),
     game.status === 'upnext' && touchScreen() ? playOrderPlace(game) : undefined,
   ])
-  return { game, x, y, pinned: !!card, hltbId: playtime?.hltbId, place }
+  return { game, x, y, pinned: !!card, hltbId: playtime?.hltbId, place, onCover }
 }

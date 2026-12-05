@@ -14,7 +14,8 @@ import { GameExtrasInfo, GamePlaytimeInfo, GamePricesInfo, GameSaleRow, TrailerB
 import { useNarrow } from './useNarrow'
 import { PriceWatchView } from './PriceWatchView'
 import { isHundred, playedTime, updateSteamStats } from './steam'
-import { WindowCover } from './GameCover'
+import { coverMenuItems, WindowCover } from './GameCover'
+import ContextMenu from './ContextMenu'
 import { FillSwitch } from './tabLines'
 
 // A game's details (click a game in the Games tab, the Board or the Reminders tab). PC: the
@@ -39,6 +40,7 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
   const played = isPlayed(game)
   const [trailerOpen, setTrailerOpen] = useState(false) // PC: the trailer view; phone: a panel below
   const [endingAt, setEndingAt] = useState<{ x: number; y: number } | null>(null) // "How did it end?" (Playing → Library)
+  const [coverMenu, setCoverMenu] = useState<{ x: number; y: number } | null>(null) // right-click on the cover: Copy image
   const narrow = useNarrow()
   // The box (Window focuses it on opening, also back from the trailer view: a new window)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -66,14 +68,14 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
       className="dialog game-dialog"
       label={game.name}
       onClose={onClose}
-      escapeCloses={!endingAt} // Escape closes the "How did it end?" menu first
+      escapeCloses={!endingAt && !coverMenu} // Escape closes an open menu first
       ref={dialogRef}
       inRow
       beside={trailerOpen && <TrailerPanel igdbId={game.igdbId} />}
     >
       {/* Left (PC): the cover and the actions. Phone: the cover beside the title, actions as icons */}
       <div className="gd-side">
-        <WindowCover coverId={game.coverId} className="gd-cover" />
+        <WindowCover coverId={game.coverId} className="gd-cover" onMenu={(x, y) => setCoverMenu({ x, y })} />
         <div className="gd-actions">
           {/* The main action, in blue, first */}
           <TrailerButton
@@ -227,6 +229,7 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
           }}
         />
       </div>
+      {coverMenu && game.coverId && <ContextMenu x={coverMenu.x} y={coverMenu.y} items={coverMenuItems(game.coverId)} onClose={() => setCoverMenu(null)} />}
     </Window>
   )
 }

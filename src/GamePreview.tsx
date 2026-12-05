@@ -5,7 +5,7 @@ import CloseButton from './CloseButton'
 import Window from './Window'
 import { ADD_PLACES, addGame, allPlatforms, isReleased, releaseAndPlatforms, statusLabel } from './games'
 import type { FoundGame } from './igdb'
-import { WindowCover } from './GameCover'
+import { coverMenuItems, WindowCover } from './GameCover'
 import type { GameStatus } from './db'
 import { GameExtrasInfo, GamePricesInfo, TrailerButton, TrailerPanel, TrailerTheater } from './GameExtrasView'
 import { useNarrow } from './useNarrow'
@@ -20,7 +20,7 @@ function GamePreview(props: { game: FoundGame; release: string; status?: GameSta
   const { game, release, status, onClose } = props
   const label = statusLabel(status)
   const [trailerOpen, setTrailerOpen] = useState(false)
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null) // "Add to list"
+  const [menu, setMenu] = useState<{ x: number; y: number; cover?: boolean } | null>(null) // "Add to list", or Copy image (cover: right-clicked on it)
   const narrow = useNarrow() // PC: the trailer opens in its own view; phone: below the window
   const popupRef = useRef<HTMLDivElement>(null)
   // So Escape still works once added: the clicked button is gone (Window focuses it on opening,
@@ -58,7 +58,7 @@ function GamePreview(props: { game: FoundGame; release: string; status?: GameSta
       beside={trailerOpen && <TrailerPanel igdbId={game.igdbId} />}
     >
       <div className="calendar-popup-head">
-        <WindowCover coverId={game.coverId} className="calendar-popup-cover" />
+        <WindowCover coverId={game.coverId} className="calendar-popup-cover" onMenu={(x, y) => setMenu({ x, y, cover: true })} />
         <div className="calendar-popup-main">
           <div className="dialog-head gd-head">
             <h2>{game.name}</h2>
@@ -98,7 +98,7 @@ function GamePreview(props: { game: FoundGame; release: string; status?: GameSta
         <ContextMenu
           x={menu.x}
           y={menu.y}
-          items={ADD_PLACES.map((place) => ({ label: t(place.label), icon: Plus, onClick: () => add(place.status, place.completed) }))}
+          items={menu.cover && game.coverId ? coverMenuItems(game.coverId) : ADD_PLACES.map((place) => ({ label: t(place.label), icon: Plus, onClick: () => add(place.status, place.completed) }))}
           onClose={() => setMenu(null)}
         />
       )}

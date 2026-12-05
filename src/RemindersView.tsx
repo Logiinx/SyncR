@@ -6,7 +6,7 @@ import ContextMenu from './ContextMenu'
 import EndingMenu from './EndingMenu'
 import Dialog, { type DialogRequest } from './Dialog'
 import GameDialog from './GameDialog'
-import Cover from './GameCover'
+import Cover, { onCover } from './GameCover'
 import MonthGrid, { byDay, dayKey, sameMonth } from './MonthGrid'
 import { calendarLayouts, type CalendarLayout } from './GameCalendar'
 import { FillSwitch } from './tabLines'
@@ -71,7 +71,7 @@ function RemindersView() {
   const [openWatch, setOpenWatch] = useState<string | null>(null)
   const [gameMenu, setGameMenu] = useState<GameMenu | null>(null)
   const [endingMenu, setEndingMenu] = useState<GameMenu | null>(null) // "How did it end?" (Playing → Library)
-  const openGameMenu = (game: Game, x: number, y: number) => gameMenuAt(game, x, y).then(setGameMenu)
+  const openGameMenu = (game: Game, x: number, y: number, cover: boolean) => gameMenuAt(game, x, y, cover).then(setGameMenu)
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | 'new' | null>(null)
   const [newEventStart, setNewEventStart] = useState<number | undefined>() // added from a day in the grid
   const [dayMenu, setDayMenu] = useState<{ date: Date; x: number; y: number } | null>(null)
@@ -199,7 +199,7 @@ function RemindersView() {
         onClick={() => setOpenGame(game.id)}
         onContextMenu={(e) => {
           e.preventDefault()
-          openGameMenu(game, e.clientX, e.clientY)
+          openGameMenu(game, e.clientX, e.clientY, onCover(e))
         }}
       >
         <Cover coverId={game.coverId} />
@@ -334,6 +334,7 @@ function RemindersView() {
             pinned: gameMenu.pinned,
             hltbId: gameMenu.hltbId,
             place: gameMenu.place,
+            onCover: gameMenu.onCover,
             onAsk: setDialog,
             onAskEnding: () => setEndingMenu(gameMenu),
             onWatch: () => {
@@ -387,7 +388,7 @@ function ReminderGrid(props: {
   onNewEvent: (day: Date) => void
   onDayMenu: (day: Date, x: number, y: number) => void
   onGame: (id: string) => void
-  onGameMenu: (game: Game, x: number, y: number) => void
+  onGameMenu: (game: Game, x: number, y: number, cover: boolean) => void
 }) {
   const { events, games } = props
   const today = new Date()
@@ -436,7 +437,7 @@ function ReminderGrid(props: {
               onClick={() => props.onGame(game.id)}
               onContextMenu={(e) => {
                 e.preventDefault()
-                props.onGameMenu(game, e.clientX, e.clientY)
+                props.onGameMenu(game, e.clientX, e.clientY, onCover(e))
               }}
               title={game.name}
             >

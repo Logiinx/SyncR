@@ -15,7 +15,7 @@ import { PreorderBadge, WatchBell } from './PriceWatchView'
 import { isHundred, PLAYING_ON_OPEN, playedText, playedTime, refreshPlaying, useSteamProfile } from './steam'
 import SteamImport from './SteamImport'
 import { isComplete, searchGames, useConnection, type FoundGame, type SameAs } from './igdb'
-import Cover from './GameCover'
+import Cover, { onCover } from './GameCover'
 import AddOrInList from './AddOrInList'
 import GameCalendar, { calendarLayouts, DEFAULT_TOP, TOP_LEVELS, type CalendarLayout } from './GameCalendar'
 import ContextMenu, { type MenuItem } from './ContextMenu'
@@ -101,13 +101,13 @@ function GamesView() {
   const [layout, setLayout] = useLocalState<CalendarLayout>('syncr.calendarLayout', 'grid') // PC only
   const [top, setTop] = useLocalState('syncr.calendarTop', DEFAULT_TOP)
 
-  function openMenu(game: Game, x: number, y: number) {
-    gameMenuAt(game, x, y).then(setMenu)
+  function openMenu(game: Game, x: number, y: number, cover?: boolean) {
+    gameMenuAt(game, x, y, cover).then(setMenu)
   }
   // The same menu from the search results and the calendar (they know only the game's id)
-  function openMenuOf(id: string, x: number, y: number) {
+  function openMenuOf(id: string, x: number, y: number, cover?: boolean) {
     const game = games?.find((g) => g.id === id)
-    if (game) openMenu(game, x, y)
+    if (game) openMenu(game, x, y, cover)
   }
 
   async function askRemove(game: Game) {
@@ -115,11 +115,12 @@ function GamesView() {
   }
 
   // The shared game menu (gameMenu.ts)
-  function menuItems({ game, pinned, hltbId, place, x, y }: GameMenu): MenuItem[] {
+  function menuItems({ game, pinned, hltbId, place, onCover, x, y }: GameMenu): MenuItem[] {
     return gameMenuItems(game, {
       pinned,
       hltbId,
       place,
+      onCover,
       onAsk: setDialog,
       onAskEnding: () => setEndingMenu({ game, pinned, x, y }),
       onWatch: () => {
@@ -321,7 +322,7 @@ function ToPlayShelf({ games, layout, onOpen, onMenu }: {
   games: Game[]
   layout: ShelfLayout
   onOpen: (id: string) => void
-  onMenu: (game: Game, x: number, y: number) => void
+  onMenu: (game: Game, x: number, y: number, cover?: boolean) => void
 }) {
   // Not started: in the play order set by hand (playOrder.ts). A dropped game shows in its new
   // place at once (pending), until the saved order comes back from the database.
@@ -350,7 +351,7 @@ function ToPlayShelf({ games, layout, onOpen, onMenu }: {
           {part.status === 'playing' && part.games.length > 0 ? (
             <div className="playing-cards">
               {part.games.map((game) => (
-                <PlayingCard key={game.id} game={game} onOpen={() => onOpen(game.id)} onMenu={(x, y) => onMenu(game, x, y)} />
+                <PlayingCard key={game.id} game={game} onOpen={() => onOpen(game.id)} onMenu={(x, y, cover) => onMenu(game, x, y, cover)} />
               ))}
             </div>
           ) : (
@@ -374,7 +375,7 @@ function ToPlayShelf({ games, layout, onOpen, onMenu }: {
 // like the game window), then the game's note when it has one (dim, 2 lines at most, all of it in
 // its tooltip). A line too long wraps between its pieces (user: nothing cut off). Wide cards side
 // by side on the PC, slim full-width rows on the phone (CSS).
-function PlayingCard({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number) => void }) {
+function PlayingCard({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number, cover: boolean) => void }) {
   const stats = game.steamStats
   const time = useShortTime(game.id)
   // What you played next to the HowLongToBeat time (Games settings): "42 h played · ⌛ 52 h", or
@@ -404,7 +405,7 @@ function PlayingCard({ game, onOpen, onMenu }: { game: Game; onOpen: () => void;
       onClick={onOpen}
       onContextMenu={(e) => {
         e.preventDefault()
-        onMenu(e.clientX, e.clientY)
+        onMenu(e.clientX, e.clientY, onCover(e))
       }}
     >
       <span className="game-row-cover">
@@ -485,7 +486,7 @@ function GameShelf({
   layout: ShelfLayout
   emptyText: string
   onOpen: (id: string) => void
-  onMenu: (game: Game, x: number, y: number) => void
+  onMenu: (game: Game, x: number, y: number, cover?: boolean) => void
   onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void // Not started: drag into the play order
 }) {
   if (games.length === 0) return <p className="games-shelf-empty">{emptyText}</p>
@@ -497,7 +498,7 @@ function GameShelf({
       onDragStart={onPointerDown && ((e) => e.preventDefault())} // a cover's picture isn't dragged out
     >
       {games.map((game) => (
-        <Item key={game.id} game={game} onOpen={() => onOpen(game.id)} onMenu={(x, y) => onMenu(game, x, y)} />
+        <Item key={game.id} game={game} onOpen={() => onOpen(game.id)} onMenu={(x, y, cover) => onMenu(game, x, y, cover)} />
       ))}
     </div>
   )
@@ -558,7 +559,7 @@ function ComingSoon({ games, wide, onOpen }: { games: Game[]; wide: boolean; onO
 
 // One game in the grid: big cover, name (2 lines max), and one short line: the countdown while
 // waiting (or the vague date), "★ 4.5" once rated, else the release year. Badge: GameBadge
-function GameTile({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number) => void }) {
+function GameTile({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number, cover: boolean) => void }) {
   const when = releaseText(game, 'short')
   const time = useShortTime(game.id)
   const ref = useRef<HTMLDivElement>(null)
@@ -580,7 +581,7 @@ function GameTile({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; on
       onClick={onOpen}
       onContextMenu={(e) => {
         e.preventDefault()
-        onMenu(e.clientX, e.clientY)
+        onMenu(e.clientX, e.clientY, onCover(e))
       }}
       title={game.status === 'waiting' ? `${game.name}\n${formatRelease(game.releaseDate, game.releaseLabel)}` : game.name}
     >
@@ -650,7 +651,7 @@ function PricesRight({ children }: { children: ReactNode }) {
 // review (Playing and Library games) or the note. "★ 4.5" on the right (badge on the cover), only for
 // Playing and Library games (like in the details; the rating stays saved if the status changes back).
 // Platforms only show in the details (and in search results).
-function GameRow({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number) => void }) {
+function GameRow({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number, cover: boolean) => void }) {
   const played = isPlayed(game)
   const text = (played && game.review.trim()) || game.note.trim()
   const preview = text && (played && game.review.trim() ? `“${text}”` : text)
@@ -666,7 +667,7 @@ function GameRow({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onM
       onClick={onOpen}
       onContextMenu={(e) => {
         e.preventDefault()
-        onMenu(e.clientX, e.clientY)
+        onMenu(e.clientX, e.clientY, onCover(e))
       }}
     >
       <span className="game-row-cover">
@@ -783,7 +784,7 @@ function NewsLine({ game, kind, icon: Icon, what, detail, onOpen, onDismiss }: {
 function GameSearch({ inList, onOpen, onMenu }: {
   inList: Map<string, GameStatus>
   onOpen: (id: string) => void
-  onMenu: (id: string, x: number, y: number) => void // a game in your list: its right-click menu
+  onMenu: (id: string, x: number, y: number, cover: boolean) => void // a game in your list: its right-click menu
 }) {
   const connection = useConnection() // undefined while loading
   const connected = isComplete(connection)
@@ -865,7 +866,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
                 onContextMenu={(e) => {
                   if (!status) return
                   e.preventDefault()
-                  onMenu(id, e.clientX, e.clientY)
+                  onMenu(id, e.clientX, e.clientY, onCover(e))
                 }}
               >
                 <Cover coverId={found.coverId} />

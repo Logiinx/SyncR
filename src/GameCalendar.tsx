@@ -5,7 +5,7 @@ import { CalendarDays, List } from 'lucide-react'
 import { addGame, gameId, releaseText, statusLabel, tabOf } from './games'
 import { CALENDAR_MONTHS, popularUpcoming, type UpcomingGame } from './igdb'
 import type { GameStatus } from './db'
-import Cover from './GameCover'
+import Cover, { onCover } from './GameCover'
 import AddOrInList from './AddOrInList'
 import GamePreview from './GamePreview'
 import MonthGrid, { byDay, dayKey, sameMonth } from './MonthGrid'
@@ -39,7 +39,7 @@ function GameCalendar(props: {
   layout: CalendarLayout
   top: number
   onOpen: (id: string) => void // a game in your list: its game window
-  onMenu: (id: string, x: number, y: number) => void // a game in your list: its right-click menu
+  onMenu: (id: string, x: number, y: number, cover: boolean) => void // a game in your list: its right-click menu
 }) {
   const { inList, layout, top, onOpen, onMenu } = props
   const [loaded, setLoaded] = useState<UpcomingGame[] | null>(null) // Steam's top 1000
@@ -73,7 +73,7 @@ function GameCalendar(props: {
   const menu: MenuGame = (game, event) => {
     if (!statusOf(game)) return
     event.preventDefault()
-    onMenu(gameId(game.igdbId), event.clientX, event.clientY)
+    onMenu(gameId(game.igdbId), event.clientX, event.clientY, onCover(event))
   }
   const grid = layout === 'grid' && !narrow
   const vague = games.filter((g) => !g.exact && !(grid && g.monthOnly))
