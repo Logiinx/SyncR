@@ -9,7 +9,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { Copy, Download } from 'lucide-react'
 import type { MenuItem } from './ContextMenu'
 import { isPcApp } from './platform'
-import { toBase64 } from './base64'
+import { fromBase64, toBase64 } from './base64'
 
 const MAX_WIDTH = 2000 // wider images are scaled down
 const JPEG_QUALITY = 0.85
@@ -188,9 +188,16 @@ export function imageMenuItems(src: string, { save = false } = {}): MenuItem[] {
   return items
 }
 
-// An image's file, as the page would get it
+// An image's file, as the page would get it. Most web pictures (in emails) refuse to be read by
+// the page: the PC app downloads those itself (lib.rs, download_image).
 async function imageBlob(src: string): Promise<Blob> {
-  return (await fetch(src)).blob()
+  try {
+    return await (await fetch(src)).blob()
+  } catch (error) {
+    if (!isPcApp() || !/^https?:/i.test(src)) throw error
+    const picture = await invoke<{ type: string; data: string }>('download_image', { url: src })
+    return new Blob([fromBase64(picture.data)], { type: picture.type })
+  }
 }
 
 // "Save as" window for an image (the one mail attachments use), named after its address when it

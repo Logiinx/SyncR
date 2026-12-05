@@ -16,6 +16,7 @@
     "allow-unprotect-secret",
     "allow-open-attachment",
     "allow-save-attachment",
+    "allow-download-image",
     "allow-phone-popped",
     "allow-phone-popped-close",
     "allow-phone-notices-dismiss",

@@ -13,6 +13,9 @@ import { darkenMail } from './mailDark'
 import { addSafeSender, isSafeSender, isTracker, trustFor } from './safeSenders'
 import Spinner from './Spinner'
 import { blockBrowserMenu } from './browserMenu'
+import ContextMenu from './ContextMenu'
+import { imageMenuItems } from './image'
+import { currentZoom } from './appearance'
 
 // A mail opened to read, in the desktop pop-up (which grows into a bigger window meanwhile,
 // ReminderPopup.tsx). Head: ‹ Back (to the list), when + account, sender, subject, ✕ (= Done).
@@ -42,6 +45,8 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
   const [ready, setReady] = useState(false) // the frame is shown once its colors are done
   const [alreadyDark, setAlreadyDark] = useState(false) // dark mode changed nothing
   const frameRef = useRef<HTMLIFrameElement>(null)
+  // Right-click on a picture: its address ('' while it loads), where the menu shows
+  const [imageMenu, setImageMenu] = useState<{ x: number; y: number; src: string } | null>(null)
   const readyFor = useRef<string | null>(null) // the mail onReady was called for
   const tellReady = (extra: number) => {
     if (readyFor.current === alert.key) return 0
@@ -67,7 +72,10 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
   const showImages = images || (!!body && isSafeSender(body.sender))
   const frame = useMemo(() => body && frameDocument(body, showImages, dark), [body, showImages, dark])
   const doc = frame?.doc
-  useEffect(() => setReady(false), [doc])
+  useEffect(() => {
+    setReady(false)
+    setImageMenu(null)
+  }, [doc])
 
   // The frame changes width (window resized): fit the mail again
   useEffect(() => {
@@ -79,7 +87,8 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
   }, [fitWidth, doc])
 
   // Links in the mail open in the browser (the frame itself never navigates). Pictures that
-  // aren't links and aren't tiny (icons, small logos) open full size (ImageViewer.tsx).
+  // aren't links and aren't tiny (icons, small logos) open full size (ImageViewer.tsx). Any
+  // picture shown (web ones once allowed) has a right-click menu: Copy image, Save image….
   function onFrameLoad() {
     const frameDoc = frameRef.current?.contentDocument
     if (!frameDoc) return
@@ -111,6 +120,22 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
       } else if (target instanceof frameDoc.defaultView!.HTMLImageElement && viewable(target)) {
         openImageViewer(target.currentSrc || target.src)
       }
+    })
+    frameDoc.addEventListener('contextmenu', (e) => {
+      const img = e.target as HTMLImageElement
+      // By tag name: the frame's elements come from another page, instanceof fails there.
+      // A blocked or broken picture (nothing shown) gets no menu.
+      if (img.tagName !== 'IMG' || (img.complete && !img.naturalWidth)) return
+      e.preventDefault()
+      // The frame's mouse position is in its own page's pixels: to the window's screen pixels
+      const frame = frameRef.current!
+      const box = frame.getBoundingClientRect()
+      const zoom = currentZoom()
+      setImageMenu({
+        x: box.left + (frame.clientLeft + e.clientX) * zoom,
+        y: box.top + (frame.clientTop + e.clientY) * zoom,
+        src: img.complete ? img.currentSrc || img.src : '',
+      })
     })
   }
 
@@ -185,6 +210,9 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
       )}
       {body && <MailFilesRow key={alert.key} alert={alert} files={body.files} />}
       <MailBar opened onAction={onAction} />
+      {imageMenu && (
+        <ContextMenu x={imageMenu.x} y={imageMenu.y} items={imageMenuItems(imageMenu.src, { save: true })} onClose={() => setImageMenu(null)} />
+      )}
     </div>
   )
 }

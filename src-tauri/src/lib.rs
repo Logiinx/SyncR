@@ -440,6 +440,69 @@ async fn save_attachment(
   Ok(true)
 }
 
+// A web picture from an email, for Copy image and Save image… (image.ts, imageBlob): most sites
+// don't let the page itself read their pictures. Asked only by a right-click menu, for a picture
+// the email already shows. Only http(s), only pictures, at most 30 MB.
+#[cfg(windows)]
+#[derive(serde::Serialize)]
+struct Picture {
+  #[serde(rename = "type")]
+  kind: String,
+  data: String, // base64
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn download_image(url: String) -> Result<Picture, String> {
+  use base64::Engine;
+  use std::sync::OnceLock;
+  use std::time::Duration;
+  const MAX_BYTES: usize = 30 * 1024 * 1024;
+  static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+  let web = |url: &reqwest::Url| matches!(url.scheme(), "http" | "https");
+  let address = reqwest::Url::parse(&url).map_err(|e| e.to_string())?;
+  if !web(&address) {
+    return Err("Not a web address".to_string());
+  }
+  let client = CLIENT.get_or_init(|| {
+    // Same as the updater and the video player, which may or may not have done this first
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+      let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    // Named like a browser: some sites refuse other programs
+    reqwest::Client::builder()
+      .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)")
+      .connect_timeout(Duration::from_secs(10))
+      .read_timeout(Duration::from_secs(30))
+      .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+        if web(attempt.url()) && attempt.previous().len() < 5 { attempt.follow() } else { attempt.stop() }
+      }))
+      .build()
+      .unwrap_or_default()
+  });
+  let mut response = client.get(address).send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?;
+  let kind = response
+    .headers()
+    .get(reqwest::header::CONTENT_TYPE)
+    .and_then(|value| value.to_str().ok())
+    .map(|value| value.split(';').next().unwrap_or("").trim().to_ascii_lowercase())
+    .unwrap_or_default();
+  if !kind.starts_with("image/") {
+    return Err(format!("Not a picture ({kind})"));
+  }
+  if response.content_length().is_some_and(|size| size as usize > MAX_BYTES) {
+    return Err("Picture too big".to_string());
+  }
+  let mut bytes = Vec::new();
+  while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+    bytes.extend_from_slice(&chunk);
+    if bytes.len() > MAX_BYTES {
+      return Err("Picture too big".to_string());
+    }
+  }
+  Ok(Picture { kind, data: base64::engine::general_purpose::STANDARD.encode(bytes) })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default();
@@ -512,6 +575,7 @@ pub fn run() {
       unprotect_secret,
       open_attachment,
       save_attachment,
+      download_image,
       video_window::open_video_player,
       video_window::video_bar,
       video_window::video_player_way,

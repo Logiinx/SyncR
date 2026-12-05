@@ -18,6 +18,7 @@ fn main() {
     "install_update",
     "open_attachment",
     "save_attachment",
+    "download_image",
     "open_video_player",
     "video_bar",
     "video_menu",

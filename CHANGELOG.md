@@ -24,6 +24,7 @@ All notable changes to SyncR. Newest version first.
 - **Small fixes:** cut-off Settings choices
 
 **Mail** (PC only)
+- **New:** Copy image and Save image… when right-clicking a picture in an email
 - **Better:** an email read or deleted on the linked phone leaves the pop-up at once
 - **Better:** no second pop-up from the phone’s Gmail for the accounts Mail checks
 - **Better:** a ✉ line above the pop-up’s emails, in the Mail tab’s color, even for one

@@ -24,6 +24,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** choix coupés dans les Paramètres
 
 **Mail** (PC uniquement)
+- **Nouveau :** Copier et Enregistrer l’image d’un clic droit sur une image d’un e-mail
 - **Amélioré :** un e-mail lu ou supprimé sur le téléphone relié quitte le pop-up aussitôt
 - **Amélioré :** plus de second pop-up venant du Gmail du téléphone pour les comptes de Mail
 - **Amélioré :** une ligne ✉ au-dessus des e-mails du pop-up, dans la couleur de l’onglet Mail, même pour un seul
