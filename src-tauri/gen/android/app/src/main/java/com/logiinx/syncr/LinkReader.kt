@@ -217,15 +217,32 @@ class LinkReader : NotificationListenerService() {
     val extras = n.extras
     var title = (extras.getCharSequence(Notification.EXTRA_TITLE) ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG))?.toString() ?: ""
     val lines = ArrayList<String>()
+    var chatJson: JSONObject? = null
     val chat = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
     if (chat != null && chat.messages.isNotEmpty()) {
-      // A chat: its last 3 messages, with who wrote them in a group
+      // A chat: its last 3 messages, with who wrote them in a group (for PCs before phase 4)
       chat.conversationTitle?.let { title = it.toString() }
       for (message in chat.messages.takeLast(3)) {
         val text = message.text?.toString() ?: continue
         val who = (message.person ?: chat.user).name
         lines.add(if (chat.isGroupConversation && who != null) "$who: $text" else text)
       }
+      // And all its messages (Rust keeps the newest that fit): `from` = who wrote it, none = you.
+      // Your own have no sender (Google Messages) or the chat's user as sender (other apps).
+      val me = chat.user
+      val messages = JSONArray()
+      for (message in chat.messages) {
+        val text = message.text?.toString() ?: continue
+        val person = message.person
+        val mine = person == null || (person.key?.let { it == me.key } ?: (person.name?.toString() == me.name?.toString()))
+        messages.put(JSONObject()
+          .put("from", if (mine) JSONObject.NULL else person?.name?.toString() ?: "")
+          .put("text", text)
+          .put("time", message.timestamp))
+      }
+      // The conversation's id stays the same across notifications (none: this notification only)
+      val id = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) n.shortcutId else null) ?: notification.key
+      chatJson = JSONObject().put("id", id).put("group", chat.isGroupConversation).put("messages", messages)
     } else {
       val inbox = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
       if (inbox != null && inbox.isNotEmpty()) {
@@ -271,6 +288,7 @@ class LinkReader : NotificationListenerService() {
       .put("silent", rank.silent)
       .put("held", rank.held)
       .put("buttons", buttons)
+      .put("chat", chatJson ?: JSONObject.NULL)
       .put("appName", name)
       .put("icon", icon ?: JSONObject.NULL)
       .toString()

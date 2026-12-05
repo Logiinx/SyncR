@@ -58,6 +58,12 @@ const MAX_PICTURE: usize = 40 * 1024; // base64
 const MAX_BUTTONS: usize = 3; // like Android
 #[cfg(any(target_os = "android", test))]
 const MAX_BUTTON: usize = 40; // a button's words
+#[cfg(any(target_os = "android", test))]
+const MAX_MESSAGE: usize = 1000; // one chat message
+/// A chat's messages, all together (JSON bytes): the newest that fit are kept. With the rest of
+/// a notice at its largest (picture, title, lines…, ~52 KB) it still fits in a frame.
+#[cfg(any(target_os = "android", test))]
+const MAX_CHAT: usize = 10 * 1024;
 
 /// Which apps are sent, set on the PC: only `apps`, or all except `apps`
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -94,6 +100,26 @@ pub struct Notice {
   pub age: u64, // ms between `posted` and its sending (the two clocks may differ)
   #[serde(default)]
   pub buttons: Vec<Button>, // its own buttons the PC can press (none opening an app on the phone)
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub chat: Option<Chat>, // a chat notification's messages (`lines` stays for older PCs)
+}
+
+/// A chat notification (Android's messaging kind: Google Messages, WhatsApp…): what it holds
+/// now, usually the unread messages and your replies since
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Chat {
+  pub id: String, // the conversation, the same across notifications (Android's shortcut id)
+  #[serde(default)]
+  pub group: bool,
+  pub messages: Vec<ChatMessage>, // oldest first
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ChatMessage {
+  #[serde(default)]
+  pub from: Option<String>, // who wrote it; none = you
+  pub text: String,
+  pub time: i64, // ms since 1970, the phone's clock
 }
 
 /// One of a notification's own buttons: `index` = its place in Android's list, `reply` = it takes
@@ -181,6 +207,27 @@ fn small(picture: Option<String>) -> Option<String> {
   picture.filter(|picture| !picture.is_empty() && picture.len() <= MAX_PICTURE)
 }
 
+/// A chat cut to fit: each message to MAX_MESSAGE, then the newest ones within MAX_CHAT
+#[cfg(any(target_os = "android", test))]
+fn fit(mut chat: Chat) -> Chat {
+  chat.id = cut(&chat.id, MAX_TITLE);
+  let mut room = MAX_CHAT;
+  let mut kept = Vec::new();
+  for mut message in chat.messages.into_iter().rev() {
+    message.text = cut(&message.text, MAX_MESSAGE);
+    message.from = message.from.map(|from| cut(&from, MAX_TITLE));
+    let size = serde_json::to_vec(&message).map_or(usize::MAX, |bytes| bytes.len());
+    if size > room {
+      break;
+    }
+    room -= size;
+    kept.push(message);
+  }
+  kept.reverse();
+  chat.messages = kept;
+  chat
+}
+
 // ---------- On the phone ----------
 
 /// What the phone's reader hands over for each notification (JSON from LinkReader.kt): the
@@ -249,6 +296,7 @@ impl PhoneSide {
     let skip = notice.lines.len().saturating_sub(MAX_LINES);
     notice.lines = notice.lines.iter().skip(skip).map(|line| cut(line, MAX_LINE)).collect();
     notice.picture = small(notice.picture);
+    notice.chat = notice.chat.map(fit);
     notice.buttons.truncate(MAX_BUTTONS);
     for button in &mut notice.buttons {
       button.title = cut(&button.title, MAX_BUTTON);
@@ -1142,6 +1190,50 @@ mod tests {
     quiet(&pair);
     pair.phone.posted("{not json");
     assert!(quiet(&pair).is_empty());
+  }
+
+  #[test]
+  fn a_chat_keeps_its_newest_messages_that_fit() {
+    let pair = pair(|_| {});
+    assert_eq!(changed(&pair), Vec::<String>::new());
+    let mut messages: Vec<_> = (0..100)
+      .map(|n| serde_json::json!({ "from": "Léa", "text": format!("{n} {}", "x".repeat(500)), "time": n }))
+      .collect();
+    messages.push(serde_json::json!({ "text": "y".repeat(5000), "time": 100 })); // yours, very long
+    let mut json: serde_json::Value = serde_json::from_str(&posted("a", "chat.app", "Léa", 0, false)).unwrap();
+    json["chat"] = serde_json::json!({ "id": "7", "group": false, "messages": messages });
+    pair.phone.posted(&json.to_string());
+    assert_eq!(changed(&pair), vec!["a"]);
+    let chat = pair.pc.shown().notices[0].chat.clone().unwrap();
+    assert_eq!(chat.id, "7");
+    let last = chat.messages.last().unwrap();
+    assert_eq!((last.from.clone(), last.text.chars().count(), last.time), (None, MAX_MESSAGE + 1, 100));
+    let size: usize = chat.messages.iter().map(|message| serde_json::to_vec(message).unwrap().len()).sum();
+    assert!(size <= MAX_CHAT && size > MAX_CHAT - 600);
+    // Oldest first, none skipped in between
+    let first = chat.messages[0].time;
+    assert!(first > 0);
+    assert!(chat.messages.iter().zip(first..).all(|(message, time)| message.time == time));
+  }
+
+  #[test]
+  fn the_largest_notice_fits_in_a_frame() {
+    // Control characters take 6 bytes each in JSON: the worst case
+    let worst = |count: usize| "\u{1}".repeat(count);
+    let messages: Vec<_> = (0..50).map(|n| serde_json::json!({ "from": worst(1000), "text": worst(5000), "time": n })).collect();
+    let json = serde_json::json!({
+      "key": worst(150), "app": "chat.app", "title": worst(1000), "sub": worst(1000),
+      "lines": [worst(1000), worst(1000), worst(1000)], "time": 0, "posted": now_ms(), "silent": false,
+      "picture": "p".repeat(MAX_PICTURE), "appName": "Chat",
+      "buttons": [{ "index": 0, "title": worst(100), "reply": true }, { "index": 1, "title": worst(100) }, { "index": 2, "title": worst(100) }],
+      "chat": { "id": worst(1000), "group": true, "messages": messages }
+    });
+    let pair = pair(|_| {});
+    assert_eq!(changed(&pair), Vec::<String>::new());
+    pair.phone.posted(&json.to_string());
+    assert_eq!(changed(&pair).len(), 1);
+    let notice = pair.pc.shown().notices[0].clone();
+    assert!(message(POSTED, &notice).len() < 65535 - 16 - 1000);
   }
 
   fn with_buttons(key: &str) -> String {
