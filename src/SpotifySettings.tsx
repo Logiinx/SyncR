@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import Dialog from './Dialog'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { loadBackground } from './desktop'
-import { fullScreenAbout } from './hardware'
+import { STRIP_SIZES, type StripSize, fullScreenAbout } from './hardware'
 import { t } from './i18n'
 import { withIcon } from './richText'
 import { type Room, SHOW_AS, type ShowAs, type SpotifySettings, THEMES, saveSpotify, useSpotify, useSpotifySong } from './spotify'
@@ -48,6 +48,15 @@ export default function SpotifySection() {
         <SettingRow label={t('Show as')}>
           <select value={settings.showAs} onChange={(e) => saveSpotify({ showAs: e.target.value as ShowAs })}>
             {SHOW_AS.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Strip size')} about={t('The taskbar strip’s cover and text. The floating widget has its own size, in its right-click menu.')}>
+          <select value={settings.stripSize} disabled={settings.showAs !== 'strip'} onChange={(e) => saveSpotify({ stripSize: e.target.value as StripSize })}>
+            {STRIP_SIZES.map(([id, name]) => (
               <option key={id} value={id}>
                 {name()}
               </option>

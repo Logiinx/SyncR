@@ -8,6 +8,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** les discussions du téléphone dans la liste 📱, en bulles, gardées une fois lues sur le téléphone (PC uniquement)
 - **Nouveau :** un clic sur un message du téléphone dans le pop-up ouvre sa discussion (PC uniquement)
 - **Nouveau :** Google Messages dans une fenêtre SyncR : ↗ dans une discussion ou sous Discussions (PC uniquement)
+- **Nouveau :** bandes Spotify et batterie petites, moyennes ou grandes : Paramètres (PC uniquement)
+- **Amélioré :** bandes Spotify et batterie de la souris plus grandes dans la barre des tâches (PC uniquement)
 - **Amélioré :** les cartes de messages du téléphone montrent les derniers messages en bulles, les vôtres à droite (PC uniquement)
 - **Changé :** ✕ et Tout fermer dans le pop-up du téléphone laissent la notification sur le téléphone (PC uniquement)
 - **Corrigé :** l'info-bulle de la bande Spotify qui cachait un nom en train de défiler (PC uniquement)

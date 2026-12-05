@@ -5,6 +5,7 @@ import InfoTip from './InfoTip'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { clockTime } from './dates'
 import { loadBackground } from './desktop'
+import { STRIP_SIZES, type StripSize } from './hardware'
 import { percentText, t } from './i18n'
 import { withIcon } from './richText'
 import { LOW_LEVELS, saveMouseBattery, useMouseBattery, useMouseBatteryStatus } from './mouseBattery'
@@ -67,6 +68,15 @@ export default function MouseBatterySection() {
             {LOW_LEVELS.map((level) => (
               <option key={level} value={level}>
                 {percentText(level)}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Strip size')}>
+          <select value={settings.size} onChange={(e) => saveMouseBattery({ size: e.target.value as StripSize })}>
+            {STRIP_SIZES.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name()}
               </option>
             ))}
           </select>

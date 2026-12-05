@@ -39,9 +39,9 @@ const CHECK_EVERY: Duration = Duration::from_secs(1);
 // (one per check) after a song change, in case it was still the last song's
 const COVER_READS: u8 = 3;
 const COVER_MAX: u32 = 4 * 1024 * 1024; // bytes; a cover is usually about 30 KB
-// The cover's pixels for the strip and the widget: this many on each side (the strip's 32 px at
-// 400% scale), made smaller by them as needed
-const COVER_SIDE: u32 = 128;
+// The cover's pixels for the strip and the widget: this many on each side (the strip's largest,
+// 40 px, at 400% scale), made smaller by them as needed
+const COVER_SIDE: u32 = 160;
 
 // What the page sends (spotify.ts)
 #[derive(Clone, serde::Deserialize)]
@@ -51,6 +51,8 @@ pub struct Config {
   show_as: String, // "strip" (in the taskbar) · "widget" (floating)
   #[serde(default)]
   room: String, // the strip's room for ⏮ ⏭: "grow" (made on hover, to the left) · "keep" (always kept) · "none" (no ⏮ ⏭)
+  #[serde(default)]
+  strip_size: String, // the strip's size: "small" · "medium" · "large" (or anything else)
   #[serde(default = "yes")]
   animations: bool, // the app's Animations setting: ⏮ ⏭ and the cover's ⏯ fade in
   // The widget's: its saved top left on screen (pixels; None: never moved), above other windows
@@ -317,6 +319,7 @@ struct Shown {
   cover: Option<Arc<Cover>>,
   volume: Option<u8>,
   room: Room,
+  size: strip::Size,
   animations: bool,
   scroll: bool, // "Scroll long names"
 }
@@ -330,20 +333,25 @@ pub enum Room {
 }
 
 fn strip_shown() -> Option<Shown> {
-  let (room, animations, scroll) = match lock(&CONFIG).as_ref() {
+  let (room, size, animations, scroll) = match lock(&CONFIG).as_ref() {
     Some(config) if config.show_as == "strip" && floating(config).is_none() => {
       let room = match config.room.as_str() {
         "keep" => Room::Keep,
         "none" => Room::None,
         _ => Room::Grow,
       };
-      (room, config.animations, config.scroll_names)
+      let size = match config.strip_size.as_str() {
+        "small" => strip::SMALL,
+        "medium" => strip::MEDIUM,
+        _ => strip::LARGE,
+      };
+      (room, size, config.animations, config.scroll_names)
     }
     _ => return None,
   };
   let song = lock(&SONG).clone()?;
   let (cover, volume) = (lock(&COVER).clone(), *lock(&VOLUME));
-  Some(Shown { title: song.title, artist: song.artist, playing: song.playing, cover, volume, room, animations, scroll })
+  Some(Shown { title: song.title, artist: song.artist, playing: song.playing, cover, volume, room, size, animations, scroll })
 }
 
 // What the widget shows (None: nothing, or it's shown as the strip)

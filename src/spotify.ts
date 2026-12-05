@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
 import { read, write } from './localState'
 import { subscribe as onLanguageChange, t } from './i18n'
-import { type HardwareSettings, THEMES as HARDWARE_THEMES, fullScreenOffOnce, nextSize } from './hardware'
+import { type HardwareSettings, type StripSize, THEMES as HARDWARE_THEMES, fullScreenOffOnce, nextSize } from './hardware'
 import { isPcApp } from './platform'
 
 // Spotify module (PC, Settings → Spotify): what Spotify plays, as a strip in the taskbar or a
@@ -19,6 +19,7 @@ export interface SpotifySettings {
   on: boolean
   showAs: ShowAs // in the taskbar, left of the mouse battery, or floating on the desktop
   room: Room // the strip's room for ⏮ ⏭: made on hover (it grows to the left), always kept, or no ⏮ ⏭ at all (just ⏯)
+  stripSize: StripSize // the strip's cover and text (.claude/mockups/spotify-strip-bigger.html)
   warned: boolean // "✕ quits SyncR, and Spotify's song with it" was shown once
   // The floating widget's: its top left on screen (pixels) once moved, above other windows or on
   // the desktop, can't be dragged, size (%) and how solid its box is (%)
@@ -51,6 +52,7 @@ const DEFAULTS: SpotifySettings = {
   on: false,
   showAs: 'strip',
   room: 'grow',
+  stripSize: 'large',
   warned: false,
   place: null,
   onTop: true,
@@ -92,8 +94,8 @@ export function useSpotify() {
 
 function send() {
   if (!isPcApp()) return
-  const { on, showAs, room, place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen } = { ...current, ...preview }
-  const config = { on, showAs, room, animations: animationsOn(), place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen }
+  const { on, showAs, room, stripSize, place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen } = { ...current, ...preview }
+  const config = { on, showAs, room, stripSize, animations: animationsOn(), place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen }
   invoke('spotify_config', { config }).catch(console.error)
 }
 

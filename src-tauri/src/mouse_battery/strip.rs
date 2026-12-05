@@ -40,6 +40,18 @@ const MOUSE_GLYPH: &str = "\u{E962}"; // "Mouse" in Windows' icon fonts
 const ICON_FONTS: &[&str] = &["Segoe Fluent Icons", "Segoe MDL2 Assets"]; // Windows 11, Windows 10
 const TEXT_FONTS: &[&str] = &["Segoe UI Variable Text", "Segoe UI"]; // the clock's, Windows 11 then 10
 
+// The strip's sizes (Settings → Mouse battery → Strip size), at 100%: the mouse icon and the
+// percent. Small is the first look; the mouse grows with the text.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Size {
+  icon: i32,
+  text: i32,
+}
+
+pub const SMALL: Size = Size { icon: 16, text: 12 };
+pub const MEDIUM: Size = Size { icon: 17, text: 13 };
+pub const LARGE: Size = Size { icon: 19, text: 14 };
+
 // The running strip thread's hidden window (0: none), the number of the latest start or stop (an
 // older thread that comes up late closes itself), and the app (clicks)
 static CONTROLLER: Mutex<isize> = Mutex::new(0);
@@ -74,6 +86,7 @@ pub fn refresh() {
 struct Look {
   dpi: u32,
   height: i32,
+  size: Size,
   text: String,
   low: bool,
   charging: bool,
@@ -266,6 +279,7 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   let look = Look {
     dpi: spot.dpi,
     height: spot.height,
+    size: now.size,
     text: now.text,
     low: now.low,
     charging: now.charging,
@@ -319,7 +333,7 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
 // hovering.
 fn draw(look: &Look) -> Option<Canvas> {
   let size = |px: i32| scaled(px, look.dpi);
-  let (pad, gap, icon_px, text_px) = (size(6), size(4), size(16), size(12));
+  let (pad, gap, icon_px, text_px) = (size(6), size(4), size(look.size.icon), size(look.size.text));
   let ruler = Canvas::new(1, 1)?;
   let icon_width = ruler.with_font(ICON_FONTS, icon_px, FW_NORMAL, |canvas| canvas.measure(MOUSE_GLYPH).0)?;
   let text_width = ruler.with_font(TEXT_FONTS, text_px, FW_NORMAL, |canvas| canvas.measure(&look.text).0)?;
@@ -340,7 +354,9 @@ fn draw(look: &Look) -> Option<Canvas> {
   // A badge on the mouse's bottom right corner, at full strength, with a thin gap cut around it like
   // Windows' badges: "Zz" (the taskbar's white or black) when there's no answer, else a blue bolt
   // while charging (the two never meet: charging is only known from an answer)
-  let (badge_x, badge_y) = ((pad + icon_width) as f32 - size(2) as f32, height as f32 / 2.0 + size(5) as f32);
+  // (5 px below the middle for the first mouse, further for a bigger one)
+  let below_middle = scaled((look.size.icon * 5 + 8) / 16, look.dpi);
+  let (badge_x, badge_y) = ((pad + icon_width) as f32 - size(2) as f32, height as f32 / 2.0 + below_middle as f32);
   let scale = look.dpi as f32 / 96.0;
   let badge_gap = 1.5 * scale;
   let badge = if look.dim {

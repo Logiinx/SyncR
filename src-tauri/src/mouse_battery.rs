@@ -35,6 +35,8 @@ const STARTING_EVERY: Duration = Duration::from_secs(2);
 pub struct Config {
   on: bool,
   low: u8, // at or below this percent the number turns red
+  #[serde(default)]
+  size: String, // the strip's: "small" · "medium" · "large" (or anything else)
 }
 
 #[derive(Clone, Copy, serde::Serialize)]
@@ -75,20 +77,27 @@ fn status() -> Status {
 
 // What the strip shows: the percent (or a dash before any answer), whether it's at or below the
 // low level, charging (only while it answers: an old answer's charging may be over), and no answer
-// to the last check (dimmed)
+// to the last check (dimmed), at the strip's size
 struct Shown {
   text: String,
   low: bool,
   charging: bool,
   dim: bool,
+  size: strip::Size,
 }
 
 fn shown() -> Shown {
-  let (status, low) = (status(), config().map_or(0, |config| config.low));
+  let config = config();
+  let (status, low) = (status(), config.as_ref().map_or(0, |config| config.low));
+  let size = match config.as_ref().map(|config| config.size.as_str()) {
+    Some("small") => strip::SMALL,
+    Some("medium") => strip::MEDIUM,
+    _ => strip::LARGE,
+  };
   let dim = !status.answering;
   match status.last {
-    Some(reading) => Shown { text: format!("{}%", reading.percent), low: reading.percent <= low, charging: reading.charging && !dim, dim },
-    None => Shown { text: "–".to_string(), low: false, charging: false, dim },
+    Some(reading) => Shown { text: format!("{}%", reading.percent), low: reading.percent <= low, charging: reading.charging && !dim, dim, size },
+    None => Shown { text: "–".to_string(), low: false, charging: false, dim, size },
   }
 }
 

@@ -87,6 +87,13 @@ export const CLICK_THROUGH: [HardwareSettings['clickThrough'], () => string][] =
   ['all', () => t('All clicks')],
   ['left', () => t('Left clicks only')],
 ]
+// The taskbar strips' sizes (Spotify's and the mouse battery's: Settings → their window)
+export type StripSize = 'small' | 'medium' | 'large'
+export const STRIP_SIZES: [StripSize, () => string][] = [
+  ['small', () => t('Small')],
+  ['medium', () => t('Medium')],
+  ['large', () => t('Large')],
+]
 export const clickThroughAbout = () =>
   t('Clicks go to what’s under the widget. Hold Ctrl over it to click it: move it, open its menu. “Left clicks only”: a right-click still opens its menu.')
 // "Hide during full screen" (this widget's and the Spotify widget's)

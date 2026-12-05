@@ -55,7 +55,23 @@ const CONTROLLER_CLASS: &str = "SyncRSpotifyControl";
 const STRIP_CLASS: &str = "SyncRSpotifyStrip";
 const TEXT_FONTS: &[&str] = &["Segoe UI Variable Text", "Segoe UI"]; // the clock's, Windows 11 then 10
 const ARTIST_STRENGTH: f32 = 0.62; // the artist line, against the title's full white (or black)
-const TEXT_MAX: i32 = 150; // the text's width before it's cut with "…" (at 100%)
+// The strip's sizes (Settings → Spotify → Strip size), at 100%: the cover's side, the title's and
+// the artist's text, a line's height, the text's width before it's cut with "…", and how far two
+// lines go up from the middle (bigger ones would touch the progress line).
+// .claude/mockups/spotify-strip-bigger.html: Small = A (the first look), Medium = B, Large = D.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Size {
+  cover: i32,
+  title: i32,
+  artist: i32,
+  line: i32,
+  text_max: i32,
+  lift: i32,
+}
+
+pub const SMALL: Size = Size { cover: 32, title: 12, artist: 12, line: 16, text_max: 150, lift: 0 };
+pub const MEDIUM: Size = Size { cover: 36, title: 14, artist: 13, line: 18, text_max: 190, lift: 2 };
+pub const LARGE: Size = Size { cover: 40, title: 15, artist: 13, line: 18, text_max: 230, lift: 2 };
 const EDGE: i32 = 10; // a scrolling line's soft ends (at 100%)
 // The progress line (at 100%): its bottom this far above the hover highlight's, thin and thick, the
 // knob, and the part that takes the mouse: from this far above the highlight's bottom to the screen's
@@ -122,7 +138,7 @@ struct Layout {
 }
 
 impl Layout {
-  fn new(dpi: u32, text_width: i32, room: Room, open: f32) -> Layout {
+  fn new(dpi: u32, strip_size: Size, text_width: i32, room: Room, open: f32) -> Layout {
     let size = |px: i32| scaled(px, dpi);
     let full_side = size(26);
     let side = match room {
@@ -131,9 +147,9 @@ impl Layout {
       Room::None => 0,
     };
     let cover_left = size(4) + side;
-    let cover_side = size(32);
+    let cover_side = size(strip_size.cover);
     let text_left = cover_left + cover_side + size(8);
-    let text_right = text_left + text_width.min(size(TEXT_MAX));
+    let text_right = text_left + text_width.min(size(strip_size.text_max));
     Layout { side, cover_left, cover_side, text_left, text_right, width: text_right + side + size(6), line_top: i32::MAX }
   }
 
@@ -166,6 +182,7 @@ fn toggles(part: Option<Part>) -> bool {
 struct Look {
   dpi: u32,
   height: i32,
+  size: Size,
   layout: Layout,
   title: String,
   artist: String, // or the volume, or where the song is (the mouse on the progress line)
@@ -193,6 +210,7 @@ impl PartialEq for Look {
     same_cover
       && self.bar == other.bar
       && self.alpha == other.alpha
+      && self.size == other.size
       && (self.dpi, self.height, self.layout, &self.title, &self.artist, self.playing, self.hover, self.part, self.open, self.veil, self.light, self.slid)
         == (other.dpi, other.height, other.layout, &other.title, &other.artist, other.playing, other.hover, other.part, other.open, other.veil, other.light, other.slid)
   }
@@ -203,11 +221,12 @@ struct Drawn {
   x: i32,
 }
 
-// The lines' widths (title, artist), kept for the song and scale they were measured for
+// The lines' widths (title, artist), kept for the song, scale and size they were measured for
 struct Measured {
   title: String,
   artist: String,
   dpi: u32,
+  size: Size,
   widths: (i32, i32),
   time: Option<(String, i32)>, // the widest time for the song's length, and its width
 }
@@ -541,18 +560,19 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   let hover = HOVER.get();
   local.buttons = now.room != Room::None;
   local.open = fade(local.open, target(hover && local.buttons), seconds, now.animations);
-  // The text's width, measured again only for a new song or scale
-  let known = local.measured.as_ref().is_some_and(|measured| measured.title == now.title && measured.artist == now.artist && measured.dpi == spot.dpi);
+  // The text's width, measured again only for a new song, scale or size
+  let size = now.size;
+  let known = local.measured.as_ref().is_some_and(|measured| measured.title == now.title && measured.artist == now.artist && measured.dpi == spot.dpi && measured.size == size);
   if !known {
-    let Some(widths) = measure(&now.title, &now.artist, spot.dpi) else { return false };
-    local.measured = Some(Measured { title: now.title.clone(), artist: now.artist.clone(), dpi: spot.dpi, widths, time: None });
+    let Some(widths) = measure(&now.title, &now.artist, spot.dpi, size) else { return false };
+    local.measured = Some(Measured { title: now.title.clone(), artist: now.artist.clone(), dpi: spot.dpi, size, widths, time: None });
   }
   let (title_width, artist_width) = local.measured.as_ref().map_or((0, 0), |measured| measured.widths);
   let mut text_width = title_width.max(artist_width);
   // The tooltip: only when the title or the artist is cut and can't slide (empty: Windows shows
   // none). A sliding name shows itself whole, and the tooltip would cover it while it slides.
   let scrolls = now.scroll && now.animations && now.playing;
-  let tip = if scrolls || text_width <= scaled(TEXT_MAX, spot.dpi) {
+  let tip = if scrolls || text_width <= scaled(size.text_max, spot.dpi) {
     String::new()
   } else if now.artist.is_empty() {
     now.title.clone()
@@ -562,7 +582,7 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   // The volume in the artist's place while the wheel turns: as wide as it needs, never narrower
   let volume = now.volume.filter(|_| VOLUME_SHOWN.get()).map(volume_line);
   if let Some(volume) = &volume {
-    let Some((_, volume_width)) = measure(&now.title, volume, spot.dpi) else { return false };
+    let Some((_, volume_width)) = measure(&now.title, volume, spot.dpi, size) else { return false };
     text_width = text_width.max(volume_width);
   }
   // Where the song is, in the artist's place while the mouse is on the progress line (or dragging):
@@ -579,20 +599,20 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
     let widest = clock(timeline.length(), timeline.length());
     let Some(measured) = local.measured.as_mut() else { return false };
     if measured.time.as_ref().is_none_or(|(text, _)| *text != widest) {
-      let Some((_, width)) = measure(&now.title, &widest, spot.dpi) else { return false };
+      let Some((_, width)) = measure(&now.title, &widest, spot.dpi, size) else { return false };
       measured.time = Some((widest, width));
     }
     text_width = text_width.max(measured.time.as_ref().map_or(0, |(_, width)| *width));
   }
   // Long lines scroll (the volume never does): how far each goes past the text's room, in DIPs
-  let room = text_width.min(scaled(TEXT_MAX, spot.dpi));
+  let room = text_width.min(scaled(size.text_max, spot.dpi));
   let dips = spot.dpi as f32 / 96.0;
   let past = |width: i32| (width - room).max(0) as f32 / dips;
   let artist_past = if volume.is_some() || time.is_some() { 0.0 } else { past(artist_width) };
   let song = format!("{}\n{}", now.title, now.artist);
   let slid = local.scroll.step(&song, [past(title_width), artist_past, 0.0], hover, scrolls, seconds);
   let to_pixels = |slid: Option<(f32, f32)>| slid.map(|(offset, past)| ((offset * dips).round() as i32, (past * dips).round() as i32));
-  let mut layout = Layout::new(spot.dpi, text_width, now.room, ease(local.open));
+  let mut layout = Layout::new(spot.dpi, size, text_width, now.room, ease(local.open));
   if timeline.is_some_and(|timeline| timeline.seekable()) {
     layout.line_top = spot.height - scaled(INSET + LINE_BOTTOM + LINE_REACH, spot.dpi);
   }
@@ -616,6 +636,7 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   let look = Look {
     dpi: spot.dpi,
     height: spot.height,
+    size,
     layout,
     title: now.title,
     artist: volume.or(time).unwrap_or(now.artist),
@@ -672,11 +693,10 @@ fn mouse_in_taskbar(taskbar: HWND) -> Option<(i32, i32)> {
 }
 
 // The title's (semibold) and the artist's widths, in pixels
-fn measure(title: &str, artist: &str, dpi: u32) -> Option<(i32, i32)> {
-  let text_px = scaled(12, dpi);
+fn measure(title: &str, artist: &str, dpi: u32, size: Size) -> Option<(i32, i32)> {
   let ruler = Canvas::new(1, 1)?;
-  let title_width = ruler.with_font(TEXT_FONTS, text_px, FW_SEMIBOLD, |canvas| canvas.measure(title).0)?;
-  let artist_width = ruler.with_font(TEXT_FONTS, text_px, FW_NORMAL, |canvas| canvas.measure(artist).0)?;
+  let title_width = ruler.with_font(TEXT_FONTS, scaled(size.title, dpi), FW_SEMIBOLD, |canvas| canvas.measure(title).0)?;
+  let artist_width = ruler.with_font(TEXT_FONTS, scaled(size.artist, dpi), FW_NORMAL, |canvas| canvas.measure(artist).0)?;
   Some((title_width, artist_width))
 }
 
@@ -700,18 +720,18 @@ fn over(top: [f32; 4], below: [f32; 4]) -> [f32; 4] {
   [top[0] + below[0] * rest, top[1] + below[1] * rest, top[2] + below[2] * rest, top[3] + below[3] * rest]
 }
 
-// [4][⏮ 26][cover 32][8][title over artist, up to 150][⏭ 26][6] at 100% (⏮ ⏭'s room: 0 until
+// [4][⏮ 26][cover][8][title over artist, up to the size's width][⏭ 26][6] at 100% (⏮ ⏭'s room: 0 until
 // hovered when it's made on hover), as tall as the taskbar. Premultiplied colors (as Windows wants
 // them); the empty parts are nearly invisible but not fully, so the whole strip takes the mouse.
 fn draw(look: &Look) -> Option<Canvas> {
   let size = |px: i32| scaled(px, look.dpi);
   let Layout { side, cover_left, cover_side, text_left, text_right, width, .. } = look.layout;
-  let (text_px, line, icon_px, play_px) = (size(12), size(16), size(13), size(14));
+  let (line, icon_px, play_px) = (size(look.size.line), size(13), size(14));
   let height = look.height;
   let cover_top = (height - cover_side) / 2;
-  // Two lines centered on the cover; just the title when there's no artist
+  // Two lines centered on the cover (bigger ones a little higher); just the title when there's no artist
   let two_lines = !look.artist.is_empty();
-  let title_top = if two_lines { (height - 2 * line) / 2 } else { (height - line) / 2 };
+  let title_top = if two_lines { (height - 2 * line) / 2 - size(look.size.lift) } else { (height - line) / 2 };
   let artist_top = title_top + line;
   let mut canvas = Canvas::new(width.max(1) as usize, height.max(1) as usize)?;
   // Cut with "…", or whole and slid left while it scrolls (then cut to the text's room below)
@@ -719,9 +739,9 @@ fn draw(look: &Look) -> Option<Canvas> {
     None => canvas.text(text, text_left, top, text_right, top + line, DT_LEFT | DT_END_ELLIPSIS),
     Some((offset, past)) => canvas.text(text, text_left - offset, top, text_right - offset + past + 1, top + line, DT_LEFT),
   };
-  canvas.with_font(TEXT_FONTS, text_px, FW_SEMIBOLD, |canvas| line_text(canvas, &look.title, title_top, look.slid[0]))?;
+  canvas.with_font(TEXT_FONTS, size(look.size.title), FW_SEMIBOLD, |canvas| line_text(canvas, &look.title, title_top, look.slid[0]))?;
   if two_lines {
-    canvas.with_font(TEXT_FONTS, text_px, FW_NORMAL, |canvas| line_text(canvas, &look.artist, artist_top, look.slid[1]))?;
+    canvas.with_font(TEXT_FONTS, size(look.size.artist), FW_NORMAL, |canvas| line_text(canvas, &look.artist, artist_top, look.slid[1]))?;
   }
   if look.slid.iter().any(Option::is_some) {
     let columns = canvas.width;

@@ -5,6 +5,7 @@ import { read, write } from './localState'
 import { percentText, subscribe as onLanguageChange, t } from './i18n'
 import { clockTime } from './dates'
 import { isPcApp } from './platform'
+import type { StripSize } from './hardware'
 
 // Mouse battery module (PC, Settings → Hardware): its settings, kept on this device, never synced.
 // The checks and the taskbar strip are in Rust (mouse_battery.rs, strip.rs): this sends them the
@@ -13,11 +14,12 @@ import { isPcApp } from './platform'
 export interface MouseBatterySettings {
   on: boolean // shows the mouse and its percent inside the taskbar, left of the notification area
   low: number // at or below this percent, the number turns red
+  size: StripSize // the strip's text and mouse
   warned: boolean // "✕ quits SyncR, and the battery with it" was shown once
 }
 
 const KEY = 'syncr.mouseBattery'
-const DEFAULTS: MouseBatterySettings = { on: false, low: 15, warned: false }
+const DEFAULTS: MouseBatterySettings = { on: false, low: 15, size: 'large', warned: false }
 export const LOW_LEVELS = [5, 10, 15, 20, 25, 30, 40, 50]
 
 let current: MouseBatterySettings = { ...DEFAULTS, ...read<Partial<MouseBatterySettings>>(KEY, {}) }
@@ -44,8 +46,8 @@ export function useMouseBattery() {
 
 function send() {
   if (!isPcApp()) return
-  const { on, low } = current
-  invoke('mouse_battery_config', { config: { on, low } }).catch(console.error)
+  const { on, low, size } = current
+  invoke('mouse_battery_config', { config: { on, low, size } }).catch(console.error)
 }
 
 // Main window only (main.tsx), once at start

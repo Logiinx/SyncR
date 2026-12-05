@@ -8,6 +8,8 @@ All notable changes to SyncR. Newest version first.
 - **New:** phone chats in the 📱 list, as bubbles, kept once read on the phone (PC only)
 - **New:** a click on a phone message in the pop-up opens its chat (PC only)
 - **New:** Google Messages in a SyncR window: ↗ in a chat or under Chats (PC only)
+- **New:** Small, Medium or Large Spotify and battery strips: Settings (PC only)
+- **Better:** bigger Spotify and mouse battery strips in the taskbar (PC only)
 - **Better:** phone message cards show the last messages as bubbles, yours on the right (PC only)
 - **Changed:** ✕ and Close all in the phone pop-up keep the notification on the phone (PC only)
 - **Fixed:** Spotify strip's tooltip covering a sliding song name (PC only)
