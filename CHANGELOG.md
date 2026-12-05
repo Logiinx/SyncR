@@ -20,6 +20,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** a Twitch VOD's same moment from another streamer's view: ⋯ menu
 - **New:** up to 5 saved places for the video window: ⋯ menu, or Ctrl+1…5
 - **Fixed:** video window's ⋯ menu not black with the All black background
+- **Small fixes:** player's bar cut in small windows
 
 ## [2.0.0] - 2026-12-05
 

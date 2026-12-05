@@ -152,6 +152,7 @@ function playerControls(env, media) {
     const beside = hooks.besideTime?.(shown)
     $('time-beside').textContent = beside ? `· ${beside}` : ''
     drawLive()
+    fitBarIfChanged()
     // The loaded part shows at least as wide as the tip's area over it (loadedLeast): ~30 s ahead
     // on a long video is only a sliver under the knob
     const now = media.time()
@@ -173,6 +174,32 @@ function playerControls(env, media) {
     $('live').classList.toggle('behind', behind)
     $('live').title = behind ? labels.backToLive || '' : ''
   }
+  // ---- A narrow bar (small window, large app scale): parts go in this order until the rest fits
+  // uncut: the gear's text, the word LIVE (its dot stays: user 2026-12-06, the only quick way back),
+  // ±5 s, the time, then the chat button while it can't show, the games button, ⏭. Measured, not
+  // set widths: Twitch's bar has two buttons more than YouTube's, and texts change with the language.
+  const DROPS = ['drop-gear', 'drop-live', 'drop-jumps', 'drop-time', 'drop-chat', 'drop-games', 'drop-next']
+  const cut = (element) => !!element && element.offsetParent !== null && element.scrollWidth > element.clientWidth + 0.5
+  const barFits = (bar) => bar.scrollWidth <= bar.clientWidth && !cut($('time')) && !cut($('settings-text'))
+  function fitBar() {
+    const bar = $('bar')
+    bar.classList.remove(...DROPS)
+    for (const step of DROPS) {
+      if (barFits(bar)) return
+      bar.classList.add(step)
+    }
+  }
+  // Only when something that takes room has changed (drawTime runs several times a second)
+  let fitted = ''
+  function fitBarIfChanged() {
+    const bar = $('bar')
+    const key = [$('bottom').clientWidth, $('time-now').textContent.length, $('settings-text').textContent, $('chat-button').className, ...[...bar.children].map((part) => (part.hidden ? 0 : 1))].join('|')
+    if (key === fitted) return
+    fitted = key
+    fitBar()
+  }
+  new ResizeObserver(fitBarIfChanged).observe($('bottom'))
+
   $('live').onclick = () => {
     if (!$('live').classList.contains('behind')) return
     clearTimeout(gatherTimer)
@@ -2041,14 +2068,10 @@ const CONTROLS_CSS = `
   #settings em { font-style: normal; color: var(--text-dim, #9a9a9a); }
   #settings-wait, #settings.switching #settings-gear { display: none; }
   #settings.switching #settings-wait { display: block; flex-shrink: 0; animation: turn 0.8s linear infinite; }
-  /* A small window at a large app scale: the least needed go first */
+  /* A small window at a large app scale: the least needed go first (fitBar measures which) */
   #bottom { container-type: inline-size; }
-  @container (max-width: 490px) { #settings span { display: none; } }
-  @container (max-width: 410px) { #back, #forward { display: none; } }
-  @container (max-width: 330px) { #time { display: none; } }
-  /* "● LIVE" is the dot only on a narrow bar (the French word is ~70 px), and stays when the time
-     goes (user 2026-12-06: the only quick way back) */
-  @container (max-width: 680px) { #live-text { display: none; } }
+  #bar.drop-gear #settings-text, #bar.drop-live #live-text, #bar.drop-jumps :is(#back, #forward), #bar.drop-time #time,
+  #bar.drop-chat #chat-button.off, #bar.drop-games #games, #bar.drop-next #next { display: none; }
   @container (max-width: 540px) { #time-beside { display: none; } }
 
   /* The list on the right, a row's panel on its left, bottoms in line */

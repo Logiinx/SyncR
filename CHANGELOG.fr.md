@@ -20,6 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** le même moment d’une VOD Twitch vu par un autre streamer : menu ⋯
 - **Nouveau :** jusqu’à 5 emplacements enregistrés pour la fenêtre vidéo : menu ⋯, ou Ctrl+1…5
 - **Corrigé :** le menu ⋯ de la fenêtre vidéo qui n’était pas noir avec le fond Tout noir
+- **Petites corrections :** barre du lecteur coupée dans les petites fenêtres
 
 ## [2.0.0] - 2026-12-05
 
