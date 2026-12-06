@@ -12,6 +12,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** onglets qui clignotent en bleu au toucher sur le téléphone
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** glisser un emplacement de fenêtre sur un autre dans le menu ⋯ pour les échanger
 - **Changé :** une vidéo copiée passe en tête de la file, plus à la fin : Ctrl+Alt+Maj+V ou Ctrl+V
 
 ## [2.1.0] - 2026-12-06

@@ -58,7 +58,15 @@
   .keys { margin-left: auto; padding-left: 14px; color: var(--text-dim); font-size: 13px; flex-shrink: 0; }
   .off { opacity: 0.45; }
   .off:hover { background: none; cursor: default; }
-  .name-row { display: flex; align-items: center; gap: 10px; padding: 4px 10px; }
+  /* Dragging a place onto another (they swap numbers): it floats over the list, the other takes its spot */
+  body.ordering, body.ordering button { cursor: grabbing; }
+  body.ordering button:hover { background: none; }
+  button.dragged {
+    position: relative;
+    z-index: 1;
+    background: linear-gradient(var(--hover), var(--hover)), var(--menu-bg, var(--bg, #161616));
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  }  .name-row { display: flex; align-items: center; gap: 10px; padding: 4px 10px; }
   input {
     box-sizing: border-box;
     width: 190px;
@@ -157,9 +165,81 @@
       row.classList.add('off')
       row.title = labels.screenGone
     }
-    row.onclick = () => place.here && send('place-go', { slot })
+    row.dataset.slot = slot
+    row.onclick = () => place.here && !dropped && send('place-go', { slot })
     row.oncontextmenu = (event) => openContext(event, slot)
+    row.onpointerdown = (event) => startDrag(event, row, slot)
     return row
+  }
+
+  // Drag a place onto another: the two swap numbers, so their shortcuts too (video_places.rs).
+  // 5 px to start, as Games' lists; the row follows the mouse (moved, never scaled), the one it's
+  // over jumps to its spot; Escape or a drop elsewhere gives up, and the drop's click goes nowhere.
+  const zoom = Number(data.zoom) || 1
+  let drag = null // { slot, row, startY, moving, target }
+  let dropped = false
+  function startDrag(event, row, slot) {
+    if (event.button !== 0 || editing !== null) return
+    drag = { slot, row, startY: event.clientY, moving: false, target: null }
+    row.setPointerCapture(event.pointerId)
+    row.onpointermove = moveDrag
+    row.onpointerup = () => endDrag(true, true)
+    row.onlostpointercapture = () => endDrag(false, true)
+  }
+  function moveDrag(event) {
+    if (!drag) return
+    const rows = [...placesBox.querySelectorAll('[data-slot]')]
+    let dy = event.clientY - drag.startY
+    if (!drag.moving) {
+      if (Math.abs(dy) < 5) return
+      drag.moving = true
+      closeContext()
+      drag.row.classList.add('dragged')
+      document.body.classList.add('ordering')
+      // Where each row was (the one swapped with moves), and it stays within them
+      drag.boxes = rows.map((row) => row.getBoundingClientRect())
+      const box = drag.row.getBoundingClientRect()
+      drag.min = drag.boxes[0].top - box.top
+      drag.max = drag.boxes[rows.length - 1].bottom - box.bottom
+    }
+    dy = Math.min(Math.max(dy, drag.min), drag.max)
+    drag.row.style.translate = `0 ${Math.round(dy / zoom)}px`
+    const at = drag.boxes.findIndex(({ top, bottom }) => event.clientY >= top && event.clientY < bottom)
+    const target = at >= 0 && rows[at] !== drag.row ? rows[at] : null
+    // The one it's over takes its spot, to show the swap before the drop
+    if (target !== drag.target) {
+      if (drag.target) drag.target.style.translate = ''
+      if (target) target.style.translate = `0 ${Math.round((drag.boxes[rows.indexOf(drag.row)].top - drag.boxes[at].top) / zoom)}px`
+      drag.target = target
+    }
+  }
+  // released: the mouse is up (else no click until it is)
+  function endDrag(drop, released) {
+    if (!drag) return
+    const { slot, row, moving, target } = drag
+    drag = null
+    row.onpointermove = row.onpointerup = row.onlostpointercapture = null
+    if (!moving) return
+    document.body.classList.remove('ordering')
+    row.classList.remove('dragged')
+    row.style.translate = ''
+    if (target) target.style.translate = ''
+    dropped = true
+    const clear = () => setTimeout(() => (dropped = false))
+    if (released) clear()
+    else addEventListener('pointerup', clear, { once: true, capture: true })
+    if (!drop || !target) return
+    const to = Number(target.dataset.slot)
+    // At once here; the app's list then comes back the same
+    ;[places[slot], places[to]] = [places[to], places[slot]]
+    drawPlaces()
+    send('place-swap', { slot, to })
+  }
+  // Whether a drag was given up
+  function cancelDrag() {
+    if (!drag?.moving) return false
+    endDrag(false, false)
+    return true
   }
 
   // Enter saves (an empty name: just the number), Escape gives up
@@ -216,6 +296,7 @@
 
   window.setPlaces = (list) => {
     places = list
+    cancelDrag()
     if (editing !== null && places[editing] === undefined) editing = null
     closeContext()
     drawPlaces()
@@ -392,7 +473,7 @@
     }
   })
   addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !closeContext()) send('escape')
+    if (event.key === 'Escape' && !cancelDrag() && !closeContext()) send('escape')
     // Ctrl+1…5, as over the video: by the key's place (a French keyboard types "&" for 1)
     const number = /^(?:Digit|Numpad)([1-5])$/.exec(event.code)?.[1]
     if (number && event.ctrlKey && !event.altKey && !event.shiftKey) {

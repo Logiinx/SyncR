@@ -12,6 +12,7 @@ All notable changes to SyncR. Newest version first.
 - **Small fixes:** tabs flashing blue when tapped on the phone
 
 **Video** (PC only)
+- **New:** drag a saved window place onto another in the ⋯ menu to swap them
 - **Changed:** a copied video goes first in the queue, not last: Ctrl+Alt+Shift+V or Ctrl+V
 
 ## [2.1.0] - 2026-12-06

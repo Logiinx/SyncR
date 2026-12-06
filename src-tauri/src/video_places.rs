@@ -1,6 +1,6 @@
 // The video window's places (DECISIONS.md, "Video: window places"): up to 5 sizes and places,
 // saved and used from the bar's ⋯ menu (public/video-menu.html; right-click a place: Rename, Save
-// the window's place here, Delete) or with Ctrl+1…5 (video-watch.js, the menu's page). Each keeps
+// the window's place here, Delete; drag one onto another: they swap numbers) or with Ctrl+1…5 (video-watch.js, the menu's page). Each keeps
 // its number, which is its shortcut; a new one takes the first free number. A place is in screen
 // pixels: its spot and width, the height then following each video's shape (fit_video_window),
 // or "maximized" on a screen (saved while maximized or in full screen). Its screen is the one
@@ -134,6 +134,20 @@ pub fn delete(app: &AppHandle, slot: usize) {
       return;
     }
     places[slot] = None;
+    write(app, &places);
+  }
+  send(app);
+}
+
+// A place dragged onto another number (the menu): the two swap numbers, so their shortcuts too
+pub fn swap(app: &AppHandle, slot: usize, to: usize) {
+  {
+    let _changing = CHANGING.lock().unwrap();
+    let mut places = read(app);
+    if slot >= COUNT || to >= COUNT || slot == to || places[slot].is_none() {
+      return;
+    }
+    places.swap(slot, to);
     write(app, &places);
   }
   send(app);

@@ -596,6 +596,7 @@ pub fn video_menu(
   height: Option<f64>,
   slot: Option<usize>,
   name: Option<String>,
+  to: Option<usize>,
 ) -> Result<(), String> {
   if webview.label() != VIDEO_MENU {
     return Err("Only for the video menu".to_string());
@@ -631,6 +632,7 @@ pub fn video_menu(
     "place-save" => super::video_places::save(&app, slot, name),
     "place-rename" => super::video_places::rename(&app, slot.ok_or("Which place?")?, &name.unwrap_or_default()),
     "place-delete" => super::video_places::delete(&app, slot.ok_or("Which place?")?),
+    "place-swap" => super::video_places::swap(&app, slot.ok_or("Which place?")?, to.ok_or("Which number?")?),
     "close" => close_menu(&app),
     "escape" => {
       close_menu(&app);
