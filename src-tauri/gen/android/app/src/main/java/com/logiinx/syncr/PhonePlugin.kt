@@ -6,9 +6,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.graphics.Color
 import android.provider.Settings
+import android.view.View
 import app.tauri.PermissionState
 import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
 import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
@@ -26,6 +29,11 @@ import app.tauri.plugin.Plugin
 
 private const val LOCAL_NETWORK = "localNetwork"
 private const val ANDROID_17 = 37
+
+@InvokeArg
+class BackgroundArgs {
+  lateinit var color: String // "#rgb" or "#rrggbb"
+}
 
 @TauriPlugin(permissions = [Permission(strings = ["android.permission.ACCESS_LOCAL_NETWORK"], alias = LOCAL_NETWORK)])
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
@@ -108,5 +116,20 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val answer = JSObject()
     answer.put("pairing", PairingStore.read(activity) ?: org.json.JSONObject.NULL)
     invoke.resolve(answer)
+  }
+
+  // The page's background color, painted behind the phone's bars and kept (MainActivity.kt)
+  @Command
+  fun backgroundColor(invoke: Invoke) {
+    val text = invoke.parseArgs(BackgroundArgs::class.java).color.trim()
+    val long = if (text.length == 4) "#" + text.drop(1).map { "$it$it" }.joinToString("") else text
+    val color = try {
+      Color.parseColor(long)
+    } catch (error: IllegalArgumentException) {
+      return invoke.reject("color")
+    }
+    saveBackground(activity, color)
+    activity.runOnUiThread { activity.findViewById<View>(android.R.id.content).setBackgroundColor(color) }
+    invoke.resolve()
   }
 }

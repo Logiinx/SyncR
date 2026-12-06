@@ -64,6 +64,7 @@ fn main() {
     "local_network",
     "phone_notification_state",
     "phone_open_page",
+    "phone_background",
     "phone_pairing",
     "phone_save_pairing",
     "pc_find",

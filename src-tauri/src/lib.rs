@@ -545,6 +545,7 @@ pub fn run() {
       phone_service::phone::local_network,
       phone_service::phone::phone_notification_state,
       phone_service::phone::phone_open_page,
+      phone_service::phone::phone_background,
       phone_service::phone::phone_pairing,
       phone_service::phone::phone_save_pairing,
       phone_service::phone::pc_find,

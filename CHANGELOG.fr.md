@@ -14,6 +14,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** dates plus courtes : l’année n’apparaît que si ce n’est pas l’année en cours
 - **Changé :** ✕ et Tout fermer dans le pop-up du téléphone laissent la notification sur le téléphone (PC uniquement)
 - **Corrigé :** l'info-bulle de la bande Spotify qui cachait un nom en train de défiler (PC uniquement)
+- **Corrigé :** la barre du haut du téléphone qui restait grise avec le fond Noir (app Android)
 
 **Rappels**
 - **Nouveau :** les événements récurrents peuvent s’arrêter à une date ou après un nombre de fois

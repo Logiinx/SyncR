@@ -25,6 +25,7 @@
     "allow-local-network",
     "allow-phone-notification-state",
     "allow-phone-open-page",
+    "allow-phone-background",
     "allow-phone-pairing",
     "allow-phone-save-pairing",
     "allow-pc-find",

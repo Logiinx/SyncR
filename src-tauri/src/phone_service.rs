@@ -444,6 +444,12 @@ pub mod phone {
     run(&plugin, command).await.map(|_| ())
   }
 
+  /// The page's background (--bg, e.g. "#000"), painted behind the phone's bars (appearance.ts)
+  #[tauri::command]
+  pub async fn phone_background(plugin: State<'_, PhonePlugin>, color: String) -> Result<(), String> {
+    run_with(&plugin, "backgroundColor", json!({ "color": color })).await.map(|_| ())
+  }
+
   #[derive(Serialize)]
   pub struct FoundPc {
     address: String,

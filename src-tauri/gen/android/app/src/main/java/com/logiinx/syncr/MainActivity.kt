@@ -1,5 +1,6 @@
 package com.logiinx.syncr
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -7,6 +8,18 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+
+// The page's background behind the phone's bars: --bg in index.css (#161616), or black with
+// Settings → Background on Black / All black. The page sends it (PhonePlugin.backgroundColor),
+// and it's kept for the next start.
+private const val LOOK = "look"
+private const val BACKGROUND = "background"
+
+fun savedBackground(context: Context) =
+  context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).getInt(BACKGROUND, Color.parseColor("#161616"))
+
+fun saveBackground(context: Context, color: Int) =
+  context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).edit().putInt(BACKGROUND, color).apply()
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,7 +32,7 @@ class MainActivity : TauriActivity() {
     // Android draws the app under its bars (time, battery; the gesture bar) and the keyboard,
     // so the page is kept between them (folded and open screens alike), on SyncR's background
     val content = findViewById<View>(android.R.id.content)
-    content.setBackgroundColor(Color.parseColor("#161616")) // --bg in index.css
+    content.setBackgroundColor(savedBackground(this))
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val kinds = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
       val room = insets.getInsets(kinds)

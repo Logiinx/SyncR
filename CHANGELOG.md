@@ -14,6 +14,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** shorter dates: the year only shows when it isn't this year
 - **Changed:** ✕ and Close all in the phone pop-up keep the notification on the phone (PC only)
 - **Fixed:** Spotify strip's tooltip covering a sliding song name (PC only)
+- **Fixed:** phone's top bar staying gray with the Black background (Android app)
 
 **Reminders**
 - **New:** repeating events can end on a date or after a number of times
