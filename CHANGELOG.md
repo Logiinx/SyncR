@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
 **App**
 - **New:** phone chats in the 📱 list, as bubbles, kept once read on the phone (PC only)
 - **New:** a click on a phone message in the pop-up opens its chat (PC only)
@@ -16,12 +18,6 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Spotify strip's tooltip covering a sliding song name (PC only)
 - **Fixed:** phone's top bar staying gray with the Black background (Android app)
 
-**Reminders**
-- **New:** repeating events can end on a date or after a number of times
-
-**Notes**
-- **New:** smaller pictures in notes: drag a corner, or right-click → Size
-
 **Video** (PC only)
 - **New:** LIVE button to go back to live in YouTube and Twitch streams
 - **New:** a Twitch VOD's same moment from another streamer's view: ⋯ menu
@@ -29,6 +25,12 @@ All notable changes to SyncR. Newest version first.
 - **Better:** brighter video dates, to spot newer and older videos at a glance
 - **Fixed:** video window's ⋯ menu not black with the All black background
 - **Small fixes:** player's bar cut in small windows
+
+**Reminders**
+- **New:** repeating events can end on a date or after a number of times
+
+**Notes**
+- **New:** smaller pictures in notes: drag a corner, or right-click → Size
 
 **Mail** (PC only)
 - **Fixed:** new mail sometimes popping up 15–20 seconds late

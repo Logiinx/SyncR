@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
 **Application**
 - **Nouveau :** les discussions du téléphone dans la liste 📱, en bulles, gardées une fois lues sur le téléphone (PC uniquement)
 - **Nouveau :** un clic sur un message du téléphone dans le pop-up ouvre sa discussion (PC uniquement)
@@ -16,12 +18,6 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** l'info-bulle de la bande Spotify qui cachait un nom en train de défiler (PC uniquement)
 - **Corrigé :** la barre du haut du téléphone qui restait grise avec le fond Noir (app Android)
 
-**Rappels**
-- **Nouveau :** les événements récurrents peuvent s’arrêter à une date ou après un nombre de fois
-
-**Notes**
-- **Nouveau :** des images plus petites dans les notes : tirer un coin, ou clic droit → Taille
-
 **Vidéo** (PC uniquement)
 - **Nouveau :** bouton EN DIRECT pour revenir au direct sur YouTube et Twitch
 - **Nouveau :** le même moment d’une VOD Twitch vu par un autre streamer : menu ⋯
@@ -29,6 +25,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** dates des vidéos plus claires, pour repérer d’un coup d’œil les plus récentes
 - **Corrigé :** le menu ⋯ de la fenêtre vidéo qui n’était pas noir avec le fond Tout noir
 - **Petites corrections :** barre du lecteur coupée dans les petites fenêtres
+
+**Rappels**
+- **Nouveau :** les événements récurrents peuvent s’arrêter à une date ou après un nombre de fois
+
+**Notes**
+- **Nouveau :** des images plus petites dans les notes : tirer un coin, ou clic droit → Taille
 
 **Mail** (PC uniquement)
 - **Corrigé :** nouveaux mails qui apparaissaient parfois 15 à 20 secondes en retard
