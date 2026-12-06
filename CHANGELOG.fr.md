@@ -8,6 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** noms des réglages et explications ⓘ plus clairs partout dans Paramètres
 - **Changé :** la section Fenêtre des Paramètres s’appelle maintenant Application
 - **Changé :** le fond Tout noir s’appelle maintenant OLED
+- **Changé :** Recherche de jeux dans Paramètres → Comptes s’appelle maintenant Proxy
 - **Petites corrections :** onglets qui clignotent en bleu au toucher sur le téléphone
 
 **Vidéo** (PC uniquement)

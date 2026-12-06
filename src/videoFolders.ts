@@ -66,7 +66,7 @@ const musicName = localSwitch('syncr.video.musicName', true)
 export const setMusicName = musicName.set
 export const useMusicName = musicName.use
 
-// Bigger pictures in the list's video rows: 224 x 126 instead of 192 x 108 (user, 2026-11-18)
+// Bigger thumbnails in the list's video rows: 224 x 126 instead of 192 x 108 (user, 2026-11-18)
 const bigPictures = localSwitch('syncr.video.bigPictures')
 export const setBigPictures = bigPictures.set
 export const useBigPictures = bigPictures.use

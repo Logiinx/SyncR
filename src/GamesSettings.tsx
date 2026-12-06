@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
+import { aboutLabel, ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
 import InfoTip from './InfoTip'
 import { richText } from './richText'
 import { checkSteamProfile, followSteam, saveSteamFollow, saveSteamProfile, useSteamFollow, useSteamProfile, type SteamProfile } from './steam'
@@ -8,7 +8,7 @@ import { plural, t, useLanguage } from './i18n'
 import { setJoinTimes, setPricesRight, setShortPlaytime, useJoinTimes, usePricesRight, useShortPlaytime, type ShortPlaytime } from './gamesOptions'
 
 // Settings → Games (also My games' ⚙️): Games on or off (modules.ts), how My games shows (this
-// device only, gamesOptions.ts), the Steam profile. proxyReady: the game search proxy answers
+// device only, gamesOptions.ts), the Steam profile. proxyReady: the proxy answers
 // (Settings → Accounts).
 export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
   const on = useModuleOn('games')
@@ -19,13 +19,13 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
     <>
       <ModuleSwitch
         name={t('Games')}
-        about={t('Your game lists in a Games tab, with release days, prices and Steam playtimes kept up to date. Off: the tab closes and nothing is checked. This device only.')}
+        about={t('A Games tab with your game lists, kept up to date with release dates, prices and Steam playtimes. Off: the tab closes and nothing is checked. This device only.')}
         on={on}
         onChange={(next) => setModuleOn('games', next)}
       />
       <fieldset className="settings-part" disabled={!on}>
-        <h4 className="settings-card-sub">{t('My games')}</h4>
-        <SettingRow label={t('HowLongToBeat time')} about={t('On the tiles, list rows and Playing cards. A game’s window always shows all of them.')}>
+        <h4 className="settings-card-sub">{t('Lists')}</h4>
+        <SettingRow label={t('HowLongToBeat time')} about={t('Which time shows on tiles, list rows and Playing cards. A game’s window always shows all three.')}>
           <select value={playtime} onChange={(e) => setShortPlaytime(e.target.value as ShortPlaytime)}>
             <option value="off">{t('Off')}</option>
             <option value="main">{t('Main story')}</option>
@@ -36,15 +36,15 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
         {/* Nothing to join without the HowLongToBeat time (user: hidden, not grayed) */}
         {playtime !== 'off' && (
           <SettingRow
-            label={t('Join hours played and HowLongToBeat time')}
-            about={t('On Playing cards: “42 h / 52 h” instead of “42 h played · 52 h”')}
+            label={t('Show played time as “42 h / 52 h”')}
+            about={t('On Playing cards, instead of “42 h played · 52 h”.')}
           >
             <input type="checkbox" checked={joinTimes} onChange={(e) => setJoinTimes(e.target.checked)} />
           </SettingRow>
         )}
         <SettingRow
-          label={t('Prices on the right of covers')}
-          about={t('Covers with prices: Steam and key prices stacked on the right, the HowLongToBeat time under the year. Tiles too narrow for it keep the usual layout.')}
+          label={t('Prices beside the cover')}
+          about={t('On covers with prices: Steam and key prices go on the right, and the HowLongToBeat time under the year. Tiles too narrow for it stay as they are.')}
         >
           <input type="checkbox" checked={pricesRight} onChange={(e) => setPricesRight(e.target.checked)} />
         </SettingRow>
@@ -72,7 +72,7 @@ function SteamPart({ proxyReady }: { proxyReady: boolean }) {
   useEffect(() => {
     if (!profile) return
     if (!profile.link.trim()) return setStatus({ ok: false, text: t('Not set up') })
-    if (!proxyReady) return setStatus({ ok: false, text: t('Needs the game search proxy (Accounts)') })
+    if (!proxyReady) return setStatus({ ok: false, text: t('Needs the proxy (Accounts)') })
     if (profile.name) setStatus({ ok: true, text: t('Connected as {name}', { name: profile.name }) })
     let current = true
     const timer = window.setTimeout(async () => {
@@ -120,9 +120,9 @@ function SteamPart({ proxyReady }: { proxyReady: boolean }) {
       <SettingRow
         label={
           <>
-            {t('Follow my Steam account')}
-            <InfoTip label={t('How Follow my Steam account works')}>
-              {t('Moves games for you, based on your Steam account (checked about every 30 minutes):')}
+            {t('Move games based on Steam')}
+            <InfoTip label={aboutLabel(t('Move games based on Steam'))}>
+              {t('About every 30 minutes, SyncR checks your Steam account and moves games for you:')}
               <ul>
                 <li>{richText(t('A **To buy** game you own on Steam → **To play › Not started**'))}</li>
                 <li>{richText(t('A **Not started** game you play for 1 hour on Steam → **Playing**'))}</li>

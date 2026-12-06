@@ -34,7 +34,7 @@ export const settings = {
   Chips: 'Pastilles',
   Folded: 'Repliés',
   'Make cards for': 'Créer des cartes pour',
-  'Only the sites below': 'Seulement les sites ci-dessous',
+  'Only the sites below': 'Les sites ci-dessous',
   'All links': 'Tous les liens',
   Sites: 'Sites',
   'Sites with cards': 'Sites avec cartes',
@@ -104,7 +104,7 @@ export const settings = {
   'Where you moved it': 'Là où vous l’avez déplacé',
 
   Accounts: 'Comptes',
-  'Game search': 'Recherche de jeux',
+  Proxy: 'Proxy',
   'Not checked yet': 'Pas encore vérifié',
   'Not set up': 'Non configuré',
   Connected: 'Connecté',
@@ -116,23 +116,20 @@ export const settings = {
   '{n} account': '{n} compte',
   '{n} accounts': '{n} comptes',
   'instant mail on': 'e-mail instantané activé',
-  'Proxy address': 'Adresse du proxy',
-  'In their sections': 'Dans leurs sections',
-  'About the game search proxy': 'À propos du proxy de recherche de jeux',
-  'Your Cloudflare Worker. Game search, Steam, Video and the Google sign-ins (Calendar, Gmail) go through it.':
-    'Votre Worker Cloudflare. La recherche de jeux, Steam, Vidéo et les connexions Google (Agenda, Gmail) passent par lui.',
-  'About safe senders': 'À propos des expéditeurs sûrs',
-  'Proxy password': 'Mot de passe du proxy',
+  Address: 'Adresse',
+  'Other accounts': 'Autres comptes',
+  'Your own Cloudflare Worker. Game search, Steam, Video and the Google sign-ins (Calendar, Gmail) go through it.':
+    'Votre propre Worker Cloudflare. La recherche de jeux, Steam, Vidéo et les connexions Google (Agenda, Gmail) passent par lui.',
+  Password: 'Mot de passe',
   password: 'mot de passe',
-  'Needs the game search proxy (Accounts)': 'Nécessite le proxy de recherche de jeux (Comptes)',
+  'Needs the proxy (Accounts)': 'Nécessite le proxy (Comptes)',
   '{name}: game details are private (Steam → Profile → Privacy)': '{name} : les détails des jeux sont privés (Steam → Profil → Confidentialité)',
   'Connected as {name} · {n} game': 'Connecté en tant que {name} · {n} jeu',
   'Connected as {name} · {n} games': 'Connecté en tant que {name} · {n} jeux',
   'Steam profile': 'Profil Steam',
-  'Follow my Steam account': 'Suivre mon compte Steam',
-  'How Follow my Steam account works': 'Fonctionnement de « Suivre mon compte Steam »',
-  'Moves games for you, based on your Steam account (checked about every 30 minutes):':
-    'Déplace vos jeux à votre place, selon votre compte Steam (vérifié environ toutes les 30 minutes) :',
+  'Move games based on Steam': 'Déplacer les jeux selon Steam',
+  'About every 30 minutes, SyncR checks your Steam account and moves games for you:':
+    'Environ toutes les 30 minutes, SyncR regarde votre compte Steam et déplace vos jeux à votre place :',
   'A **To buy** game you own on Steam → **To play › Not started**': 'Un jeu **À acheter** que vous possédez sur Steam → **À jouer › Pas commencé**',
   'A **Not started** game you play for 1 hour on Steam → **Playing**': 'Un jeu **Pas commencé** auquel vous jouez 1 heure sur Steam → **En cours**',
   'Each move shows a line at the top of Games. Nothing else moves, and you can always move a game back.':
@@ -140,27 +137,29 @@ export const settings = {
   'Finish the sign-in in your browser…': 'Terminez la connexion dans votre navigateur…',
   Disconnect: 'Déconnecter',
   'Connect…': 'Connecter…',
-  'About the checkboxes': 'À propos des cases à cocher',
-  "An account's checkbox turns it on or off. On: its mail shows in the Mail tab. The bell: its new emails pop up with a sound. Bell off: they show as missed in the Mail tab instead.":
-    'La case d’un compte l’active ou le désactive. Activé : son courrier apparaît dans l’onglet Mail. La cloche : ses nouveaux e-mails s’affichent en pop-up avec un son. Cloche désactivée : ils apparaissent comme manqués dans l’onglet Mail.',
+  'Checkbox: shows the account’s mail in the Mail tab. Bell: its new emails also pop up with a sound; with the bell off, they show as missed in the Mail tab instead.':
+    'Case : affiche le courrier du compte dans l’onglet Mail. Cloche : ses nouveaux e-mails s’affichent aussi en pop-up avec un son ; cloche désactivée, ils apparaissent comme manqués dans l’onglet Mail.',
   'New emails in the pop-up: on': 'Nouveaux e-mails en pop-up : activé',
   'New emails in the pop-up: off': 'Nouveaux e-mails en pop-up : désactivé',
   'signed out': 'déconnecté',
   'Sign in…': 'Se connecter…',
   'Emails from {email}': 'E-mails de {email}',
-  'New emails in Primary': 'Nouveaux e-mails dans Principale',
+  'Another account': 'Autre compte',
+  'SyncR reads each account’s Primary inbox only (not Promotions, Social…).':
+    'SyncR ne lit que la boîte Principale de chaque compte (pas Promotions, Réseaux sociaux…).',
   'Add account…': 'Ajouter un compte…',
   'Account color': 'Couleur du compte',
   'Instant mail': 'E-mail instantané',
+  'New emails show within seconds instead of within a minute. Needs your own Google Cloud project and one account signed in with the Pub/Sub permission.':
+    'Les nouveaux e-mails arrivent en quelques secondes au lieu d’une minute. Nécessite votre propre projet Google Cloud et un compte connecté avec l’autorisation Pub/Sub.',
   'Google Cloud project ID': 'ID du projet Google Cloud',
   'e.g. syncr-123456': 'ex. syncr-123456',
   'Pub/Sub permission': 'Autorisation Pub/Sub',
   'not yet': 'pas encore',
   'Safe senders': 'Expéditeurs sûrs',
-  'Web images show by themselves in their emails. Add one from an email: "Always for …"':
-    'Les images web s’affichent d’elles-mêmes dans leurs e-mails. Ajoutez-en un depuis un e-mail : « Toujours pour … »',
-  'Web images show by themselves in their emails': 'Les images web s’affichent d’elles-mêmes dans leurs e-mails',
-  'None yet. Add one from an email: "Always for …"': 'Aucun pour l’instant. Ajoutez-en un depuis un e-mail : « Toujours pour … »',
+  'Their emails show web images right away. To add one, click “Always for …” in an email.':
+    'Leurs e-mails affichent les images web tout de suite. Pour en ajouter un, cliquez sur « Toujours pour … » dans un e-mail.',
+  'None yet. To add one, click “Always for …” in an email.': 'Aucun pour l’instant. Pour en ajouter un, cliquez sur « Toujours pour … » dans un e-mail.',
 
   Links: 'Liens',
   'Look|widget layout': 'Disposition',
@@ -180,8 +179,8 @@ export const settings = {
   'Sync visual indicator': 'Indicateur visuel de synchro',
   'A short flash after a sync that sent or got changes, and when you click the sync button.':
     'Un bref éclat après une synchronisation qui a envoyé ou reçu des changements, et quand vous cliquez sur le bouton de synchronisation.',
-  'Line under the tabs': 'Ligne sous les onglets',
-  'Glowing window edge': 'Bord de fenêtre lumineux',
+  'Line under tabs': 'Sous les onglets',
+  'Glowing edge': 'Bord lumineux',
   'Colored icons': 'Icônes en couleur',
   'Icon colors': 'Couleurs des icônes',
   White: 'Blanc',
@@ -201,7 +200,7 @@ export const settings = {
   'Every 15 minutes': 'Toutes les 15 min',
   'Every hour': 'Toutes les heures',
   'Every 6 hours': 'Toutes les 6 heures',
-  'Only when SyncR starts': 'Seulement au démarrage de SyncR',
+  'Only at start-up': 'Au démarrage',
   'Lock with a PIN': 'Verrouiller par code PIN',
   'Set up sync first.': 'Configurez d’abord la synchronisation.',
   'Asks for a PIN when SyncR starts; until you type it, your notes, sign-ins and sync key stay locked.':
@@ -278,12 +277,12 @@ export const settings = {
   // Modules: Hardware (HardwareSettings.tsx, hardware.ts)
   Hardware: 'Matériel',
   'Hardware widget': 'Widget Matériel',
-  'Your Gmail inboxes in a Mail tab, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.':
-    'Vos boîtes Gmail dans un onglet Mail, et les nouveaux e-mails dans les pop-ups. Désactivé : l’onglet se ferme et aucun e-mail n’est vérifié. Cet appareil uniquement.',
-  'Your YouTube and Twitch follows in a Video tab, with new videos in the pop-up and video links played in SyncR’s player. Off: the tab closes, links open in your browser and nothing is checked. This device only.':
-    'Vos chaînes YouTube et Twitch suivies dans un onglet Vidéo, avec les nouvelles vidéos dans les pop-ups et les liens de vidéos lus dans le lecteur de SyncR. Désactivé : l’onglet se ferme, les liens s’ouvrent dans votre navigateur et rien n’est vérifié. Cet appareil uniquement.',
-  'Your game lists in a Games tab, with release days, prices and Steam playtimes kept up to date. Off: the tab closes and nothing is checked. This device only.':
-    'Vos listes de jeux dans un onglet Jeux, avec les dates de sortie, les prix et le temps de jeu Steam tenus à jour. Désactivé : l’onglet se ferme et rien n’est vérifié. Cet appareil uniquement.',
+  'A Mail tab with your Gmail inboxes, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.':
+    'Un onglet Mail avec vos boîtes Gmail, et les nouveaux e-mails dans les pop-ups. Désactivé : l’onglet se ferme et aucun e-mail n’est vérifié. Cet appareil uniquement.',
+  'A Video tab with your YouTube and Twitch follows, new videos in the pop-up, and video links played in SyncR’s player. Off: the tab closes, links open in your browser and nothing is checked. This device only.':
+    'Un onglet Vidéo avec vos chaînes YouTube et Twitch suivies, les nouvelles vidéos dans les pop-ups, et les liens de vidéos lus dans le lecteur de SyncR. Désactivé : l’onglet se ferme, les liens s’ouvrent dans votre navigateur et rien n’est vérifié. Cet appareil uniquement.',
+  'A Games tab with your game lists, kept up to date with release dates, prices and Steam playtimes. Off: the tab closes and nothing is checked. This device only.':
+    'Un onglet Jeux avec vos listes de jeux, tenues à jour avec les dates de sortie, les prix et le temps de jeu Steam. Désactivé : l’onglet se ferme et rien n’est vérifié. Cet appareil uniquement.',
   'Shows your CPU and GPU temperatures, loads, power, clocks, fan and memory in a small widget on your desktop.':
     'Affiche les températures, charges, consommations et fréquences du processeur et de la carte graphique, le ventilateur et la mémoire dans un petit widget sur votre bureau.',
   Readings: 'Mesures',

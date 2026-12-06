@@ -432,7 +432,7 @@ button {
   color: var(--text);
 }
 
-/* The phone's color (Settings → Look → Icon colors) only while connected: not connected stays dim */
+/* The phone's color (Settings → Appearance → Icon colors) only while connected: not connected stays dim */
 .phone-button.connected > svg {
   color: var(--tab-phone);
 }
@@ -3061,7 +3061,7 @@ button {
 
 /* Small text buttons like the card bar's: dim, lit under the mouse, no pill (user 2026-11-22);
    also the email reader's Show images / Always for … / Show original */
-/* "✉ 2 new emails", "📱 1 phone notification": the kind's icon in its color (Settings → Look).
+/* "✉ 2 new emails", "📱 1 phone notification": the kind's icon in its color (Settings → Appearance).
    The button's height (padding below), so the line doesn't shrink with 1 card (no button) */
 .alerts-head-title {
   display: inline-flex;
@@ -6719,7 +6719,7 @@ button {
   width: calc(var(--settings-control) - 26px);
 }
 
-/* Settings → Look: one button per special tab (and the phone), its icon in its color; a click
+/* Settings → Appearance: one button per special tab (and the phone), its icon in its color; a click
    opens the color list (like the account's color dot above) */
 .tab-color-buttons {
   display: flex;
@@ -10991,7 +10991,7 @@ button.history-row.selected {
   background: var(--bg-raised);
 }
 
-/* Video settings → List → Bigger pictures */
+/* Video settings → List → Bigger thumbnails */
 .video-list.big-pictures .video-thumb {
   width: min(224px, 40%);
 }

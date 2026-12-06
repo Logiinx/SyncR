@@ -3,7 +3,7 @@ import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, 
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
-import { RowStatus, SettingRow, Synced } from './SettingsCard'
+import { aboutLabel, RowStatus, SettingRow, Synced } from './SettingsCard'
 import { SettingsResults, SettingsSearchBox } from './SettingsSearch'
 import InfoTip from './InfoTip'
 import ColorRulesDialog from './ColorRulesDialog'
@@ -95,7 +95,7 @@ import { PcPairWindow, PcSection, PhoneSection } from './PhoneSettings'
 // Settings: a sidebar of sections, one shown at a time on its right (on a phone the list fills
 // the window and a section opens in its place). Each setting one row: name on the left, its
 // control on the right. Each connection is set up in its section (Steam in Games, Google Calendar
-// in Alerts, Gmail in Mail); Accounts holds the game search proxy they share and shows how each
+// in Alerts, Gmail in Mail); Accounts holds the proxy they share and shows how each
 // one is doing, a click opening its section. Changes are saved right away.
 // Closed with Escape or a click outside it.
 // start: opens on that section instead of the last one (a module's ⚙️, the taskbar battery, the
@@ -244,7 +244,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     return () => window.removeEventListener('sync-key-change', check)
   }, [])
 
-  // Accounts: the game search proxy, and the state of the connections set up in other sections
+  // Accounts: the proxy, and the state of the connections set up in other sections
   const mail = isPcApp() || import.meta.env.DEV // Gmail: PC only (and the browser while developing)
   const gmailAccounts = useGmailAccounts()
   const allDayAlert = useAllDayAlert()
@@ -495,7 +495,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const accountsCard = (
     <>
       <ProxyRows status={proxyStatus} />
-      <h4 className="settings-card-sub">{t('In their sections')}</h4>
+      <h4 className="settings-card-sub">{t('Other accounts')}</h4>
       <JumpRow
         label="Steam"
         ok={!!steam?.name}
@@ -579,8 +579,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
             onChange={(e) => update({ syncSign: e.target.value as SyncSign })}
           >
             <option value="off">{t('Off')}</option>
-            <option value="sweep">{t('Line under the tabs')}</option>
-            <option value="edge">{t('Glowing window edge')}</option>
+            <option value="sweep">{t('Line under tabs')}</option>
+            <option value="edge">{t('Glowing edge')}</option>
           </select>
         </span>
       </SettingRow>
@@ -897,7 +897,7 @@ function useProxyStatus(connection: IgdbConnection | null) {
   return status
 }
 
-// Accounts: the game search proxy's address and password (synced), its check under them (status:
+// Accounts: the proxy's address and password (synced), its check under them (status:
 // useProxyStatus, in the dialog, so Games' Steam part follows the same check). Video, Steam and the
 // Google sign-ins go through it too.
 function ProxyRows({ status }: { status: { ok: boolean; text: string } }) {
@@ -919,23 +919,23 @@ function ProxyRows({ status }: { status: { ok: boolean; text: string } }) {
   return (
     <>
       <h4 className="settings-card-sub">
-        {t('Game search')} <Synced />
-        <InfoTip label={t('About the game search proxy')}>
-          {t('Your Cloudflare Worker. Game search, Steam, Video and the Google sign-ins (Calendar, Gmail) go through it.')}
+        {t('Proxy')} <Synced />
+        <InfoTip label={aboutLabel(t('Proxy'))}>
+          {t('Your own Cloudflare Worker. Game search, Steam, Video and the Google sign-ins (Calendar, Gmail) go through it.')}
         </InfoTip>
       </h4>
-      <SettingRow label={t('Proxy address')} className="settings-row-field">
+      <SettingRow label={t('Address')} className="settings-row-field">
         <input
           type="url"
           placeholder="https://….workers.dev"
-          aria-label={t('Proxy address')}
+          aria-label={t('Address')}
           value={connection?.url ?? ''}
           onChange={(e) => change({ url: e.target.value.trim() })}
           disabled={!connection}
           spellCheck={false}
         />
       </SettingRow>
-      <SettingRow label={t('Proxy password')} className="settings-row-field">
+      <SettingRow label={t('Password')} className="settings-row-field">
         <SecretField
           value={connection?.password ?? ''}
           onChange={(password) => change({ password })}
@@ -966,7 +966,7 @@ function JumpRow({ label, ok, text, onClick }: { label: string; ok: boolean; tex
 
 // Alerts → Reminders: Google Calendar sign-in (google.ts), per device. Phone/browser: Connect
 // leaves the app for Google's page; the result shows under the cloud button on return. PC app:
-// Google's page opens in the browser; the result shows here. Needs the game search proxy.
+// Google's page opens in the browser; the result shows here. Needs the proxy.
 function CalendarRow() {
   const [connected, setConnected] = useState(isGoogleConnected)
   const [busy, setBusy] = useState(false)
@@ -981,7 +981,7 @@ function CalendarRow() {
 
   const status = connected
     ? connectedText()
-    : (message ?? (!isComplete(proxy) ? t('Needs the game search proxy (Accounts)') : t('Not connected')))
+    : (message ?? (!isComplete(proxy) ? t('Needs the proxy (Accounts)') : t('Not connected')))
 
   async function toggle() {
     setBusy(true)
@@ -1038,7 +1038,7 @@ const updateChoices = () => [
   { minutes: 15, name: t('Every 15 minutes') },
   { minutes: 60, name: t('Every hour') },
   { minutes: 360, name: t('Every 6 hours') },
-  { minutes: 0, name: t('Only when SyncR starts') },
+  { minutes: 0, name: t('Only at start-up') },
 ]
 
 // Email pop-ups fade by themselves after… (0: they stay until closed)

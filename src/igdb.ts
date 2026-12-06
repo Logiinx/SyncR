@@ -53,7 +53,7 @@ function proxyUrl(typed: string) {
 // Another request to the same proxy, e.g. Google Calendar's sign-in (google.ts)
 export async function igdbProxyFetch(path: string, body: string, timeoutMs: number) {
   const connection = await loadConnection()
-  if (!isComplete(connection)) throw new Error(t('Set up the game search proxy first (Settings → Accounts)'))
+  if (!isComplete(connection)) throw new Error(t('Set up the proxy first (Settings → Accounts)'))
   try {
     return await fetch(`${proxyUrl(connection.url)}/${path}`, {
       method: 'POST',
@@ -70,7 +70,7 @@ export async function igdbProxyFetch(path: string, body: string, timeoutMs: numb
 // connection: to check one that isn't saved yet (Settings); otherwise the saved one.
 export async function igdb<T>(endpoint: string, query: string, connection?: IgdbConnection): Promise<T[]> {
   connection ??= await loadConnection()
-  if (!isComplete(connection)) throw new Error(t('Game search is not set up (Settings → Accounts)'))
+  if (!isComplete(connection)) throw new Error(t('Set up the proxy first (Settings → Accounts)'))
   let response: Response
   try {
     response = await fetch(`${proxyUrl(connection.url)}/${endpoint}`, {
@@ -81,12 +81,12 @@ export async function igdb<T>(endpoint: string, query: string, connection?: Igdb
       signal: AbortSignal.timeout(30_000),
     })
   } catch {
-    throw new Error(t('Could not reach the game search proxy (offline, or wrong address?)'))
+    throw new Error(t("Could not reach SyncR's proxy (offline, or wrong address?)"))
   }
-  if (response.status === 401) throw new Error(t('Wrong password for the game search proxy'))
+  if (response.status === 401) throw new Error(t('Wrong proxy password'))
   if (!response.ok) throw new Error(t('Game search failed ({status}): {details}', { status: response.status, details: await response.text() }))
   if (!response.headers.get('Content-Type')?.includes('application/json')) {
-    throw new Error(t('The game search proxy address is wrong (it answered with a web page)'))
+    throw new Error(t('The proxy address is wrong (it answered with a web page)'))
   }
   return response.json()
 }

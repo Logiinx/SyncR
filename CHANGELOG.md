@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** clearer setting names and ⓘ explanations everywhere in Settings
 - **Changed:** Settings → Look is now Appearance, and Window is now App
 - **Changed:** the All black background is now called OLED
+- **Changed:** Game search in Settings → Accounts is now called Proxy
 - **Small fixes:** tabs flashing blue when tapped on the phone
 
 **Video** (PC only)

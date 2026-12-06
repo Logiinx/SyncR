@@ -136,7 +136,7 @@ function GamesView() {
   return (
     <PlaytimesContext.Provider value={playtimes}>
     <main className="page games-page" ref={pageRef}>
-      {/* Wide only for the month grid (not for the "set up the game search" text, which then
+      {/* Wide only for the month grid (not for the "set up the proxy" text, which then
           sat further left than in My games) */}
       <div className={view === 'calendar' && layout === 'grid' && connected ? 'games wide' : 'games'}>
         {/* over-grid: its background as wide as the cover grid, which scrolls under it */}
@@ -150,7 +150,7 @@ function GamesView() {
         >
           <FillSwitch className="games-views-switch" options={views()} value={view} onChange={setView} />
           {/* Only with the game search set up: otherwise they do nothing, and the taller header
-              put the "set up the game search" text lower than in My games */}
+              put the "set up the proxy" text lower than in My games */}
           {view === 'calendar' && connected && (
             <div className="calendar-controls">
               <FillSwitch
@@ -170,7 +170,7 @@ function GamesView() {
             <GameCalendar inList={inList} layout={layout} top={top} onOpen={setOpenId} onMenu={openMenuOf} />
           ) : (
             connection && (
-              <p className="games-empty">{t('To see upcoming games, set up the game search in Settings → Accounts.')}</p>
+              <p className="games-empty">{t('To see upcoming games, set up the proxy in Settings → Accounts.')}</p>
             )
           )
         ) : (
@@ -607,7 +607,7 @@ function GameTile({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; on
   )
 }
 
-// "Prices on the right of covers" (Games settings): the tile's line and its prices as two columns,
+// "Prices beside the cover" (Games settings): the tile's line and its prices as two columns,
 // the time under the year and the key under Steam. Where they don't fit side by side (narrow tile,
 // long countdown, sale tag) or there are no prices, the usual layout. Checked again whenever a part changes size: the
 // window's width, prices or times arriving.
@@ -824,7 +824,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
 
   if (connection === undefined) return null
   if (!connected) {
-    return <p className="games-empty">{t('To search for games, set up the game search in Settings → Accounts.')}</p>
+    return <p className="games-empty">{t('To search for games, set up the proxy in Settings → Accounts.')}</p>
   }
 
   return (

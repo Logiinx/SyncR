@@ -152,7 +152,7 @@ export async function refreshPlaying(minAge = PLAYING_EVERY) {
   }
 }
 
-// ---------- Follow my Steam account (Settings → Games, synced) ----------
+// ---------- Move games based on Steam (Settings → Games, synced) ----------
 
 const FOLLOW_SETTING = 'steam-follow'
 const FOLLOW_EVERY = 30 * 60_000 // at most this often per device

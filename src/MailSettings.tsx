@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { aboutLabel, ModuleSwitch, SettingRow } from './SettingsCard'
 import InfoTip from './InfoTip'
 import ContextMenu from './ContextMenu'
 import PopupBell from './PopupBell'
@@ -21,7 +21,7 @@ export default function MailSection() {
     <>
       <ModuleSwitch
         name={t('Mail')}
-        about={t('Your Gmail inboxes in a Mail tab, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.')}
+        about={t('A Mail tab with your Gmail inboxes, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.')}
         on={on}
         onChange={(next) => {
           setModuleOn('mail', next)
@@ -64,13 +64,13 @@ function GmailPart() {
   }
 
   const status = message?.text ??
-    (!isComplete(proxy) ? t('Needs the game search proxy (Accounts)') : accounts.length === 0 ? t('No account yet') : null)
+    (!isComplete(proxy) ? t('Needs the proxy (Accounts)') : accounts.length === 0 ? t('No account yet') : null)
   return (
     <>
       <h4 className="settings-card-sub">
         Gmail
-        <InfoTip label={t('About the checkboxes')}>
-          {t("An account's checkbox turns it on or off. On: its mail shows in the Mail tab. The bell: its new emails pop up with a sound. Bell off: they show as missed in the Mail tab instead.")}
+        <InfoTip label={aboutLabel('Gmail')}>
+          {t('Checkbox: shows the account’s mail in the Mail tab. Bell: its new emails also pop up with a sound; with the bell off, they show as missed in the Mail tab instead.')}
         </InfoTip>
       </h4>
       {accounts.map((account) => (
@@ -125,7 +125,8 @@ function GmailPart() {
         </SettingRow>
       ))}
       <SettingRow
-        label={t('New emails in Primary')}
+        label={t('Another account')}
+        about={t('SyncR reads each account’s Primary inbox only (not Promotions, Social…).')}
         status={status ? { ok: !!message?.ok, text: status, busy: busy && isPcApp() } : null}
       >
         <button className="setting-button" disabled={busy || !isComplete(proxy)} onClick={() => add()}>
@@ -143,7 +144,12 @@ function GmailPart() {
       )}
       {accounts.length > 0 && (
         <>
-          <h4 className="settings-card-sub">{t('Instant mail')}</h4>
+          <h4 className="settings-card-sub">
+            {t('Instant mail')}
+            <InfoTip label={aboutLabel(t('Instant mail'))}>
+              {t('New emails show within seconds instead of within a minute. Needs your own Google Cloud project and one account signed in with the Pub/Sub permission.')}
+            </InfoTip>
+          </h4>
           <SettingRow label={t('Google Cloud project ID')} className="settings-row-field">
             <input
               type="text"
@@ -185,8 +191,8 @@ function SafeSenders() {
     <>
       <h4 className="settings-card-sub">
         {t('Safe senders')}
-        <InfoTip label={t('About safe senders')}>
-          {t('Web images show by themselves in their emails. Add one from an email: "Always for …"')}
+        <InfoTip label={aboutLabel(t('Safe senders'))}>
+          {t('Their emails show web images right away. To add one, click “Always for …” in an email.')}
         </InfoTip>
       </h4>
       {list.map((entry) => (
@@ -202,7 +208,7 @@ function SafeSenders() {
           </button>
         </SettingRow>
       ))}
-      {!list.length && <p className="settings-empty">{t('None yet. Add one from an email: "Always for …"')}</p>}
+      {!list.length && <p className="settings-empty">{t('None yet. To add one, click “Always for …” in an email.')}</p>}
     </>
   )
 }

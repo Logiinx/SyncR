@@ -3,7 +3,7 @@ import { t } from './i18n'
 import { Eye, EyeOff } from 'lucide-react'
 
 // A passphrase, PIN or password box with an eye that shows what's typed (PassphraseDialog,
-// LockScreen, PinDialog, the game search proxy's password in Settings).
+// LockScreen, PinDialog, the proxy's password in Settings).
 // The eye is handled by the parent, so one eye can show a "Repeat" box below too.
 // Edge's own reveal eye (the PC app's WebView2) is hidden here (index.css), or there'd be two.
 function SecretField({

@@ -53,8 +53,8 @@ export const games = {
   '{platforms} +{n} more': '{platforms} +{n} autres',
 
   // Search and the upcoming games
-  'To search for games, set up the game search in Settings → Accounts.': 'Pour chercher des jeux, configurez la recherche de jeux dans Paramètres → Comptes.',
-  'To see upcoming games, set up the game search in Settings → Accounts.': 'Pour voir les jeux à venir, configurez la recherche de jeux dans Paramètres → Comptes.',
+  'To search for games, set up the proxy in Settings → Accounts.': 'Pour chercher des jeux, configurez le proxy dans Paramètres → Comptes.',
+  'To see upcoming games, set up the proxy in Settings → Accounts.': 'Pour voir les jeux à venir, configurez le proxy dans Paramètres → Comptes.',
   'Search for a game above to start your list': 'Cherchez un jeu ci-dessus pour commencer votre liste',
   ', or': ', ou',
   'import from Steam…': 'importez depuis Steam…',
@@ -142,12 +142,14 @@ export const games = {
   'Everything (100%) on HowLongToBeat': 'Tout (100 %) sur HowLongToBeat',
   'Games settings': 'Paramètres des jeux',
   'HowLongToBeat time': 'Durée HowLongToBeat',
-  'Join hours played and HowLongToBeat time': 'Joindre heures jouées et HowLongToBeat',
-  'Prices on the right of covers': 'Prix à droite des jaquettes',
-  'Covers with prices: Steam and key prices stacked on the right, the HowLongToBeat time under the year. Tiles too narrow for it keep the usual layout.':
-    'Jaquettes avec prix : prix Steam et clé l’un sous l’autre à droite, la durée HowLongToBeat sous l’année. Les tuiles trop étroites gardent la disposition habituelle.',
-  'On Playing cards: “42 h / 52 h” instead of “42 h played · 52 h”': 'Sur les cartes En cours : « 42 h / 52 h » au lieu de « 42 h de jeu · 52 h »',
-  'On the tiles, list rows and Playing cards. A game’s window always shows all of them.': 'Sur les vignettes, les lignes de la liste et les cartes En cours. La fenêtre d’un jeu les montre toujours toutes.',
+  Lists: 'Listes',
+  'Show played time as “42 h / 52 h”': 'Temps de jeu sous la forme « 42 h / 52 h »',
+  'Prices beside the cover': 'Prix à côté de la jaquette',
+  'On covers with prices: Steam and key prices go on the right, and the HowLongToBeat time under the year. Tiles too narrow for it stay as they are.':
+    'Sur les jaquettes avec prix : les prix Steam et clé passent à droite, et la durée HowLongToBeat sous l’année. Les vignettes trop étroites restent comme avant.',
+  'On Playing cards, instead of “42 h played · 52 h”.': 'Sur les cartes En cours, au lieu de « 42 h de jeu · 52 h ».',
+  'Which time shows on tiles, list rows and Playing cards. A game’s window always shows all three.':
+    'La durée affichée sur les vignettes, les lignes de liste et les cartes En cours. La fenêtre d’un jeu montre toujours les trois.',
   'Add its link': 'Ajouter son lien',
   'Not found on HowLongToBeat': 'Introuvable sur HowLongToBeat',
   'No HowLongToBeat page yet': 'Pas encore de page HowLongToBeat',
@@ -238,14 +240,12 @@ export const games = {
   'Adding…': 'Ajout…',
   'Steam failed ({status})': 'Échec de Steam ({status})',
 
-  // Game search connection
-  'Set up the game search proxy first (Settings → Accounts)': 'Configurez d’abord le proxy de recherche de jeux (Paramètres → Comptes)',
+  // The proxy connection
+  'Set up the proxy first (Settings → Accounts)': 'Configurez d’abord le proxy (Paramètres → Comptes)',
   "Could not reach SyncR's proxy (offline, or wrong address?)": 'Impossible de joindre le proxy de SyncR (hors ligne ou mauvaise adresse ?)',
-  'Game search is not set up (Settings → Accounts)': 'La recherche de jeux n’est pas configurée (Paramètres → Comptes)',
-  'Could not reach the game search proxy (offline, or wrong address?)': 'Impossible de joindre le proxy de recherche de jeux (hors ligne ou mauvaise adresse ?)',
-  'Wrong password for the game search proxy': 'Mauvais mot de passe pour le proxy de recherche de jeux',
+  'Wrong proxy password': 'Mauvais mot de passe du proxy',
   'Game search failed ({status}): {details}': 'Échec de la recherche de jeux ({status}) : {details}',
-  'The game search proxy address is wrong (it answered with a web page)': 'L’adresse du proxy de recherche de jeux est erronée (il a répondu par une page web)',
+  'The proxy address is wrong (it answered with a web page)': 'L’adresse du proxy est erronée (il a répondu par une page web)',
   // Next Steam sale guess (saleGuess.ts)
   'Steam Winter Sale': 'Soldes d’hiver Steam',
   'Steam Spring Sale': 'Soldes de printemps Steam',
