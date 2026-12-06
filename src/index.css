@@ -1087,6 +1087,12 @@ button {
   pointer-events: none;
 }
 
+/* Phones: no tap highlight (a blue box flashing over the tab) on tabs and filled switches: the
+   sliding line or fill already shows the tap */
+[data-line] {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Filled switches (FillSwitch in tabLines.tsx): the chosen button's blue fill and a faint one
    under the mouse, behind the text. They slide the same way; the moving copy sits in the row
    (first, so the buttons and their text cover it). One look everywhere (user's pick, from the
