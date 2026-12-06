@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 // An account whose alerts are off (Settings → Mail, the bell; mailAlerts.ts): its new mail
 // never makes a pop-up card, and counts as missed (Mail tab) instead. Gmail, localStorage and
@@ -47,6 +47,7 @@ type Mail = typeof import('../src/mailAlerts')
 let mail: Mail
 
 beforeEach(async () => {
+  vi.useFakeTimers() // the re-checks after a change without new mail wait on it
   vi.resetModules()
   env.store.clear()
   env.raw.clear()
@@ -57,6 +58,7 @@ beforeEach(async () => {
   env.store.set('syncr.gmail.seen', { 'loud@x': [], 'quiet@x': [] })
   mail = await import('../src/mailAlerts')
 })
+afterEach(() => vi.useRealTimers())
 
 describe('alerts off for an account', () => {
   test('its new mail is missed, not a card; the other account still pops up', async () => {
@@ -95,5 +97,42 @@ describe('alerts off for an account', () => {
     env.unread = { 'quiet@x': [] }
     await mail.checkMail()
     expect(missed()).toEqual([])
+  })
+})
+
+// Gmail may signal a new mail before its search lists it (mailAlerts.ts, HOLD_MS)
+describe('a change without new mail yet', () => {
+  const historyOf = (email: string) => (env.store.get('syncr.gmail.history') as Record<string, string>)[email]
+
+  test('looks again 5 s later and pops up the mail found then', async () => {
+    env.accounts = [{ email: 'loud@x', enabled: true }]
+    env.store.set('syncr.gmail.history', { 'loud@x': '1' })
+    await mail.checkMail()
+    expect(cards()).toEqual([])
+    expect(historyOf('loud@x')).toBe('1') // held: the next check still looks
+    env.unread = { 'loud@x': ['a'] }
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(cards()).toEqual(['mail:loud@x:a'])
+    expect(historyOf('loud@x')).toBe('2')
+  })
+
+  test('nothing new for 30 s: the history moves on, no endless re-checks', async () => {
+    env.accounts = [{ email: 'loud@x', enabled: true }]
+    env.store.set('syncr.gmail.history', { 'loud@x': '1' })
+    await mail.checkMail()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(historyOf('loud@x')).toBe('1')
+    expect(vi.getTimerCount()).toBe(0) // only the first nothing-new check plans re-checks
+    await vi.advanceTimersByTimeAsync(15_000)
+    await mail.checkMail() // the minute check
+    expect(historyOf('loud@x')).toBe('2')
+  })
+
+  test('the very first check of an account holds nothing', async () => {
+    env.store.delete('syncr.gmail.seen')
+    env.accounts = [{ email: 'loud@x', enabled: true }]
+    await mail.checkMail()
+    expect(historyOf('loud@x')).toBe('1')
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

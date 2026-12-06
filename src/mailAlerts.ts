@@ -145,6 +145,13 @@ let checking = false
 let again = false // asked while checking (e.g. instant mail's signal): one more check after
 // Cards closed during this run of SyncR: a check that started before keeps them out
 const closed = new Set<string>()
+// A mailbox that changed without new mail in the list: Gmail may signal a new mail before its
+// search (unread, Primary) shows it. Its history id stays where it was for HOLD_MS, so the
+// checks after still look, and two more come soon (RECHECK_MS) instead of the next signal.
+const HOLD_MS = 30_000
+const RECHECK_MS = [5_000, 15_000]
+const holding = new Map<string, number>() // per account: since when its history id is held
+let rechecks: ReturnType<typeof setTimeout>[] = []
 
 // Whether anything changed in the account's mailbox since the history id (new mail, mail read,
 // moved…), and the id to remember now. Gmail's "history" costs less than listing the unread
@@ -186,6 +193,7 @@ export async function checkMail() {
     alerts = alerts.filter((alert) => !hushed.includes(alert))
     missed = [...new Set([...hushed.map((alert) => alert.key), ...missed])]
     let anyChange = false
+    let recheck = false
     for (const { email } of accounts) {
       try {
         const { changed, historyId } = await mailboxChange(email, history[email])
@@ -210,7 +218,15 @@ export async function checkMail() {
         ]
         missed = missed.filter((key) => !key.startsWith(`mail:${email}:`) || unreadIds.has(key.split(':')[2]))
         seen[email] = [...new Set([...unreadIds, ...(known ?? [])])].slice(0, MAX_SEEN)
-        history[email] = historyId
+        if (known && fresh.length === 0 && Date.now() - (holding.get(email) ?? Date.now()) < HOLD_MS) {
+          if (!holding.has(email)) {
+            holding.set(email, Date.now())
+            recheck = true
+          }
+        } else {
+          holding.delete(email)
+          history[email] = historyId
+        }
         checked[email] = startedAt
       } catch (error) {
         console.error(error)
@@ -232,6 +248,10 @@ export async function checkMail() {
     alerts = alerts.filter((alert) => !closed.has(alert.key)).sort((a, b) => b.date - a.date)
     if (JSON.stringify(alerts) !== JSON.stringify(loadMailAlerts())) saveMailAlerts(alerts)
     if (anyChange) window.dispatchEvent(new Event('mailbox-change')) // the Mail tab reloads
+    if (recheck) {
+      rechecks.forEach(clearTimeout)
+      rechecks = RECHECK_MS.map((ms) => setTimeout(() => void checkMail().catch((error) => console.error(error)), ms))
+    }
   } finally {
     checking = false
     if (again) {

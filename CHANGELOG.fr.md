@@ -27,6 +27,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** le menu ⋯ de la fenêtre vidéo qui n’était pas noir avec le fond Tout noir
 - **Petites corrections :** barre du lecteur coupée dans les petites fenêtres
 
+**Mail** (PC uniquement)
+- **Corrigé :** nouveaux mails qui apparaissaient parfois 15 à 20 secondes en retard
+
 ## [2.0.0] - 2026-12-05
 
 **Application**

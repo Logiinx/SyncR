@@ -27,6 +27,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** video window's ⋯ menu not black with the All black background
 - **Small fixes:** player's bar cut in small windows
 
+**Mail** (PC only)
+- **Fixed:** new mail sometimes popping up 15–20 seconds late
+
 ## [2.0.0] - 2026-12-05
 
 **App**
