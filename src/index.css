@@ -4001,21 +4001,63 @@ button {
 /* Fit the note width; smaller images keep their real size */
 /* The box has the image's size and proportions (set in image.ts), shrunk to the note width */
 .tiptap .note-image {
+  position: relative;
   max-width: 100%;
   margin: 4px 0;
   border-radius: 4px;
-  overflow: hidden;
 }
 
 .tiptap .note-image img {
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: inherit; /* not overflow: hidden on the box: it would cut the resize handle */
   cursor: zoom-in;
 }
 
 .tiptap .note-image.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
+}
+
+/* Resize handle (image.ts): a square on the bottom right corner, only with a mouse, while the
+   mouse is on the picture or it's selected; the size tag only while dragging */
+.note-image-handle,
+.note-image-size {
+  display: none;
+  position: absolute;
+}
+
+.note-image-handle {
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--bg);
+  border-radius: 2px;
+  background: var(--text);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tiptap[contenteditable='true'] .note-image:is(:hover, .ProseMirror-selectednode, .resizing):not(.missing) .note-image-handle {
+    display: block;
+  }
+}
+
+.note-image.resizing .note-image-size {
+  display: block;
+  top: 6px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 60%);
+  color: var(--text);
+  font-family: 'SyncR UI', system-ui, sans-serif; /* interface text, not the note's font */
+  font-size: 12px;
+  line-height: normal;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Not on this device yet: sync is downloading it */

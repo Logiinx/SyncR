@@ -1,5 +1,5 @@
 import { Node, type Editor } from '@tiptap/react'
-import { t } from './i18n'
+import { percentText, t } from './i18n'
 import { showAppMessage } from './appMessage'
 import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { db } from './db'
@@ -10,6 +10,7 @@ import { Copy, Download, Scaling } from 'lucide-react'
 import type { MenuItem } from './ContextMenu'
 import { isPcApp } from './platform'
 import { fromBase64, toBase64 } from './base64'
+import { currentZoom } from './appearance'
 
 const MAX_WIDTH = 2000 // wider images are scaled down
 const JPEG_QUALITY = 0.85
@@ -106,8 +107,9 @@ export const Image = Node.create<{ resizable: boolean }>({
 
   addNodeView() {
     const resizable = this.options.resizable
-    return ({ node }) => {
+    return ({ node, editor, getPos }) => {
       const { id } = node.attrs
+      let attrs = node.attrs // the latest, for the handle
       // A box around the image. While the image isn't on this device yet (sync is still
       // downloading it), the box shows "Image loading…" at the image's size (index.css reads data-loading).
       const box = document.createElement('div')
@@ -139,14 +141,22 @@ export const Image = Node.create<{ resizable: boolean }>({
 
       // Click / tap = full-screen view (dragging the image doesn't count as a click)
       img.addEventListener('click', () => openImageViewer(img.src))
+      if (resizable) addResizeHandle(box, () => attrs, showSize, (size) => {
+        const pos = getPos()
+        if (typeof pos !== 'number' || editor.state.doc.nodeAt(pos)?.attrs.id !== id) return
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...attrs, size }))
+      }, () => editor.isEditable)
       return {
         dom: box,
         // A new size: change the box only (redrawing it would reload the picture and flash)
         update: (updated) => {
           if (updated.type !== node.type || updated.attrs.id !== id) return false
-          showSize(updated.attrs)
+          attrs = updated.attrs
+          showSize(attrs)
           return true
         },
+        // The handle's presses are its own: the editor doesn't select or drag the picture with them
+        stopEvent: (e) => e.target instanceof Element && !!e.target.closest('.note-image-handle'),
         destroy: () => window.removeEventListener('attachments-changed', load),
       }
     }
@@ -207,16 +217,73 @@ export function imageMenuItems(src: string, { save = false } = {}): MenuItem[] {
   return items
 }
 
+const MIN_SIZE = 10 // % of the note width: smaller can't be grabbed again
+
+// The corner square that resizes a note picture with the mouse (index.css shows it only with a
+// mouse, while the mouse is on the picture or it's selected). While dragging, only the box
+// changes and its size shows in a tag; letting go saves it once (one undo step). Dragged to the
+// note's width or the picture's real size, it goes back to "Full width" (no size saved).
+type Attrs = Record<string, number | null>
+function addResizeHandle(box: HTMLElement, attrs: () => Attrs, showSize: (attrs: Attrs) => void,
+  save: (size: number | null) => void, editable: () => boolean) {
+  const handle = document.createElement('span')
+  handle.className = 'note-image-handle'
+  const tag = document.createElement('span')
+  tag.className = 'note-image-size'
+  box.append(handle, tag)
+  handle.addEventListener('dragstart', (e) => e.preventDefault())
+  handle.addEventListener('click', (e) => e.preventDefault())
+
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !editable()) return
+    const room = imageRoom(box)
+    if (room <= 0) return
+    e.preventDefault()
+    const zoom = currentZoom() // the mouse moves in screen pixels, the box is in the page's
+    const startX = e.clientX
+    const startWidth = box.offsetWidth
+    const real = attrs().width
+    const max = Math.min(room, real ?? room)
+    const min = Math.min(max, (room * MIN_SIZE) / 100)
+    let size = attrs().size ?? null
+    handle.setPointerCapture(e.pointerId)
+    box.classList.add('resizing')
+
+    const move = (ev: PointerEvent) => {
+      const width = Math.min(max, Math.max(min, startWidth + (ev.clientX - startX) / zoom))
+      size = width >= max - 0.5 ? null : Math.round((width / room) * 100)
+      showSize({ ...attrs(), size })
+      tag.textContent = percentText(Math.round(((size === null ? max : width) / room) * 100))
+    }
+    move(e)
+    const end = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('lostpointercapture', end)
+      box.classList.remove('resizing')
+      if (size !== (attrs().size ?? null)) save(size)
+      else showSize(attrs())
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('lostpointercapture', end)
+  })
+}
+
+// The room the note gives a picture (box: its .note-image), in the page's pixels: where it sits
+// (the note, a section…) less its padding. Its size is a share of this.
+function imageRoom(box: HTMLElement) {
+  const parent = box.parentElement
+  if (!parent) return 0
+  const style = getComputedStyle(parent)
+  return parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+}
+
 // "Size ›" in a note picture's menu (pos: the picture in the note, box: its .note-image): a share
 // of the note width. Sizes that would be past the picture's real size show the same as Full
 // width, so they're grayed. Grayed in a note that can't be edited.
 export function imageSizeItem(editor: Editor, pos: number, box: HTMLElement): MenuItem {
   const node = editor.state.doc.nodeAt(pos)
   const width: number | null = node?.attrs.width ?? null
-  // The room the note gives it: where it sits (the note, a section…) less its padding
-  const parent = box.parentElement
-  const style = parent && getComputedStyle(parent)
-  const room = parent && style ? parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) : 0
+  const room = imageRoom(box)
   const set = (size: number | null) => {
     const now = editor.state.doc.nodeAt(pos)
     if (now?.type.name !== 'image') return // the note changed meanwhile (e.g. sync)
