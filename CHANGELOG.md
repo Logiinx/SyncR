@@ -4,6 +4,12 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Changed:** a copied video goes first in the queue, not last: Ctrl+Alt+Shift+V or Ctrl+V
+
+**App**
+- **Small fixes:** tabs flashing blue when tapped on the phone
+
 ## [2.1.0] - 2026-12-06
 
 **App**

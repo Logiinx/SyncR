@@ -7,11 +7,11 @@ import { addOrFindVideo, markOpened, setWatched } from './video'
 import { addPlaylist } from './videoPlaylists'
 import { loadPlayerSettings, playVideo, type PlayableVideo } from './videoPlayer'
 import { resumePosition, savePosition } from './videoPositions'
-import { addToQueue, inQueue } from './videoQueue'
+import { inQueue, queueFirst } from './videoQueue'
 import { isPcApp } from './platform'
 
 // A link pasted in the Video tab (Ctrl+V) or copied before the global shortcut: a video goes in
-// To watch and joins the end of the Queue (or plays at once: Video settings → Player), a playlist
+// To watch and goes first in the Queue (or plays at once: Video settings → Player), a playlist
 // is added, a channel opens Add a follow filled in.
 
 // What happened, for the Video tab to show it
@@ -67,7 +67,7 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
     // Copied again: wanted again, so back to To watch (the Queue never shows watched ones)
     if (already === 'watched') await setWatched(video.id, false)
     keepLinkTime(video, start)
-    addToQueue(video.id)
+    queueFirst(video.id)
     return { kind: 'queued', video: { ...video, watched: false }, playlistId, channel, already: wasQueued }
   } catch (e) {
     // i18n-ok: the Worker's answer, not shown

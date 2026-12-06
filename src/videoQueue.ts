@@ -4,8 +4,8 @@ import { startedIds } from './videoPositions'
 
 // The Queue (Video tab, this PC only, like the spots reached): the videos to go on with, in the
 // user's own order. A video started joins it on its own, at the top (auto); one added by hand goes
-// at the bottom. One opened by hand goes back to the top once started. It leaves once watched
-// (video.ts) or removed by hand.
+// at the bottom, a copied one at the top. One opened by hand goes back to the top once started.
+// It leaves once watched (video.ts) or removed by hand.
 export interface QueueEntry {
   id: string
   auto?: boolean // joined by being started, not added by hand
@@ -52,6 +52,12 @@ function move(id: string, at: (rest: QueueEntry[]) => number, fresh: QueueEntry)
 
 export function addToQueue(id: string) {
   if (!has(id)) save([...queue, { id }])
+}
+
+// A copied video (the global shortcut, Ctrl+V in the Video tab): goes first, also when it was
+// queued already (user, 2026-12-06: the one just sent is the one wanted next)
+export function queueFirst(id: string) {
+  if (queue[0]?.id !== id) move(id, () => 0, { id })
 }
 
 export function leaveQueue(ids: string[]) {
