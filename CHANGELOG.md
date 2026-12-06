@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-06
+
 **App**
 - **Better:** clearer setting names and ⓘ explanations everywhere in Settings
 - **Changed:** Settings → Look is now Appearance, and Window is now App
