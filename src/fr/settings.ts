@@ -5,11 +5,10 @@ export const settings = {
   'System language': 'Langue du système',
   'Text size': 'Taille du texte',
   'Smart typography': 'Typographie intelligente',
-  'Dates in the note list': 'Dates dans la liste des notes',
+  'Show dates in the note list': 'Afficher les dates dans la liste des notes',
   'Link cards': 'Cartes de lien',
-  'About link cards': 'À propos des cartes de lien',
-  'A website link whose text is its address shows as a card with its title, description and picture. A click opens it; put the cursor on it to edit the address. Links with their own text stay as they are.':
-    'Un lien vers un site dont le texte est son adresse s’affiche comme une carte avec son titre, sa description et son image. Un clic l’ouvre ; placez le curseur dessus pour modifier l’adresse. Les liens avec leur propre texte restent tels quels.',
+  'Shows a web address as a card with the page’s title, description and picture. Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.':
+    'Affiche une adresse web sous forme de carte avec le titre, la description et l’image de la page. Cliquez dessus pour ouvrir la page ; placez le curseur dedans pour modifier l’adresse. Les liens avec leur propre texte restent simples.',
   Off: 'Désactivé',
   On: 'Activé',
   'One line': 'Une ligne',
@@ -18,30 +17,29 @@ export const settings = {
   Small: 'Petite',
   Medium: 'Moyenne',
   Large: 'Grande',
-  'Hover card': 'Carte au survol',
-  'About hover cards': 'À propos des cartes au survol',
-  'Shown while the mouse is on a link card, and on links with their own text.':
-    'Affichée tant que la souris est sur une carte de lien, et sur les liens avec leur propre texte.',
-  'Card order': 'Ordre des cartes',
-  'About card order': 'À propos de l’ordre des cartes',
-  'Post first: a post shows its text and picture before who wrote it, and other links show their picture instead of the site’s icon.': 'Publication d’abord : une publication montre son texte et son image avant son auteur, et les autres liens montrent leur image au lieu de l’icône du site.',
-  'Author first': 'Auteur d’abord',
-  'Post first': 'Publication d’abord',
-  'Link groups': 'Groupes de liens',
-  'About link groups': 'À propos des groupes de liens',
-  '2 or more lines in a row holding only a link card: as a list, side by side (grid), as small chips, or folded into one line.':
-    'Au moins 2 lignes d’affilée ne contenant qu’une carte de lien : en liste, côte à côte (grille), en petites pastilles ou repliées sur une ligne.',
+  'Card on hover': 'Carte au survol',
+  'A bigger card while you point at a link card, or at a link with its own text.':
+    'Une carte plus grande quand vous pointez une carte de lien, ou un lien avec son propre texte.',
+  'Cards start with': 'Les cartes commencent par',
+  'For posts (X, Reddit, Bluesky…): who wrote it, or the post’s text and picture. With The post, other links also show the page’s picture instead of the site’s icon.':
+    'Pour les publications (X, Reddit, Bluesky…) : leur auteur, ou leur texte et leur image. Avec La publication, les autres liens montrent aussi l’image de la page au lieu de l’icône du site.',
+  'The author': 'L’auteur',
+  'The post': 'La publication',
+  'Link cards in a row': 'Cartes de lien à la suite',
+  'When 2 or more lines in a row each hold only a link card, show them as a list, side by side, as small chips, or folded into one line.':
+    'Quand au moins 2 lignes d’affilée ne contiennent chacune qu’une carte de lien, les afficher en liste, côte à côte, en petites pastilles ou repliées sur une ligne.',
   List: 'Liste',
   Grid: 'Grille',
+  'Side by side': 'Côte à côte',
   Chips: 'Pastilles',
   Folded: 'Repliés',
-  'Cards for': 'Cartes pour',
-  'These sites': 'Ces sites',
+  'Make cards for': 'Créer des cartes pour',
+  'Only the sites below': 'Seulement les sites ci-dessous',
   'All links': 'Tous les liens',
   Sites: 'Sites',
-  'About sites': 'À propos des sites',
-  'Links to these sites (and their subdomains) get a card. Separate them with commas.':
-    'Les liens vers ces sites (et leurs sous-domaines) ont une carte. Séparez-les par des virgules.',
+  'Sites with cards': 'Sites avec cartes',
+  'Separate them with commas. A site’s subdomains count too (x.com covers m.x.com).':
+    'Séparez-les par des virgules. Les sous-domaines d’un site comptent aussi (x.com couvre m.x.com).',
   'Color rules': 'Règles de couleur',
   'None yet': 'Aucune',
   '{n} on|one': '{n} active',
@@ -50,28 +48,27 @@ export const settings = {
 
   Alerts: 'Alertes',
   'Reminder sound': 'Son des rappels',
-  'All-day events': 'Journée entière',
-  'About all-day alerts': 'À propos des alertes sur la journée',
-  "Google doesn't share its default alert for all-day events with apps. SyncR uses this one for all-day events that have no alert it can see.":
-    'Google ne communique pas aux applications son alerte par défaut pour les événements sur la journée. SyncR utilise celle-ci pour les événements sur la journée sans alerte visible.',
+  'Alert for all-day events': 'Alerte des journées entières',
+  'Used for all-day events that have no alert of their own. Google doesn’t tell apps the default you set there, so set it here too.':
+    'Utilisée pour les événements sur la journée sans alerte propre. Google ne communique pas aux applications l’alerte par défaut que vous y avez choisie : choisissez-la ici aussi.',
   'No alert': 'Aucune alerte',
   'On the day': 'Jour même',
   'Day before': 'La veille',
   '{n} days before': '{n} jours avant',
   '{day} at {time}': '{day} à {time}',
   'Email sound': 'Son des e-mails',
-  'Email pop-ups fade': 'Fondu des e-mails',
-  'About fading': 'À propos du fondu',
-  'A faded email stays unread, as missed (Mail tab).': 'Un e-mail estompé reste non lu, compté comme manqué (onglet Mail).',
+  'Fade email pop-ups': 'Estomper les pop-ups d’e-mails',
+  'An email that fades away stays unread, and shows as missed in the Mail tab.':
+    'Un e-mail estompé reste non lu, et compte comme manqué dans l’onglet Mail.',
   'Drag an email right': 'Glisser un e-mail à droite',
   'Drag an email left': 'Glisser un e-mail à gauche',
-  'About dragging emails': 'À propos du glissement des e-mails',
-  'In the Mail tab and on email pop-ups: press an email and drag it sideways, then let go once its action shows in color.':
-    'Dans l’onglet Mail et sur les pop-ups d’e-mails : appuyez sur un e-mail et faites-le glisser sur le côté, puis lâchez-le quand son action s’affiche en couleur.',
-  'Read / unread': 'Lu / non lu',
+  'Works in the Mail tab and on email pop-ups: press an email, drag it sideways, and let go when the action lights up.':
+    'Dans l’onglet Mail et sur les pop-ups d’e-mails : appuyez sur un e-mail, faites-le glisser sur le côté, et lâchez-le quand l’action s’allume.',
+  'Mark read / unread': 'Marquer lu / non lu',
   Nothing: 'Rien',
+  'Do nothing': 'Ne rien faire',
   Never: 'Jamais',
-  'after {time}': 'après {time}',
+  'After {time}': 'Après {time}',
   Emails: 'E-mails',
   Chime: 'Carillon',
   Soft: 'Doux',
@@ -86,7 +83,7 @@ export const settings = {
   Play: 'Écouter',
   'Main screen': 'Écran principal',
   'Screen {n}': 'Écran {n}',
-  "The chosen screen isn't plugged in: main screen meanwhile": 'L’écran choisi n’est pas branché : écran principal en attendant',
+  'The chosen screen isn’t connected: using the main screen for now': 'L’écran choisi n’est pas branché : écran principal en attendant',
   'Top left': 'En haut à gauche',
   'Top right': 'En haut à droite',
   'Bottom left': 'En bas à gauche',
@@ -95,13 +92,13 @@ export const settings = {
   'Bottom middle': 'En bas au milieu',
   'Middle left': 'Au milieu à gauche',
   'Middle right': 'Au milieu à droite',
-  Place: 'Emplacement',
-  'About the pop-up place': 'À propos de l’emplacement du pop-up',
-  'Click a spot on any screen, or Move by hand… to drag it anywhere. {mail} is where the other pop-ups are: click it to show the phone’s notifications with them, or drag it to another corner to move them.':
-    'Cliquez un emplacement sur n’importe quel écran, ou Déplacer à la main… pour le glisser où vous voulez. {mail} est l’emplacement des autres pop-ups : cliquez-le pour afficher les notifications du téléphone avec eux, ou glissez-le vers un autre coin pour les déplacer.',
-  'Click a corner of any screen, or drag {mail} there.': 'Cliquez un coin de n’importe quel écran, ou glissez-y {mail}.',
+  Position: 'Position',
+  'Click a spot on any screen, or use Move by hand… to place it freely. {mail} marks the other pop-ups: click it to show the phone’s notifications with them, or drag it to move them all.':
+    'Cliquez un emplacement sur n’importe quel écran, ou utilisez Déplacer à la main… pour le placer librement. {mail} marque les autres pop-ups : cliquez-le pour afficher les notifications du téléphone avec eux, ou glissez-le pour les déplacer tous.',
+  'Click a corner of any screen to show the pop-ups there, or drag {mail} to it.':
+    'Cliquez un coin de n’importe quel écran pour y afficher les pop-ups, ou glissez-y {mail}.',
   'With the other pop-ups (drag it to move them)': 'Avec les autres pop-ups (glissez-le pour les déplacer)',
-  'The pop-ups: drag to a corner of any screen': 'Les pop-ups : glissez vers un coin de n’importe quel écran',
+  'Pop-ups: drag to a corner of any screen': 'Pop-ups : glissez vers un coin de n’importe quel écran',
   'The phone’s pop-up (Settings → Phone)': 'Le pop-up du téléphone (Paramètres → Téléphone)',
   'Move by hand…': 'Déplacer à la main…',
   'Where you moved it': 'Là où vous l’avez déplacé',
@@ -166,54 +163,49 @@ export const settings = {
   'None yet. Add one from an email: "Always for …"': 'Aucun pour l’instant. Ajoutez-en un depuis un e-mail : « Toujours pour … »',
 
   Links: 'Liens',
-  Look: 'Apparence',
   'Look|widget layout': 'Disposition',
   Appearance: 'Apparence',
   Window: 'Fenêtre',
+  App: 'Application',
   'Settings sections': 'Sections des paramètres',
   'Search settings': 'Rechercher un paramètre',
   'No settings match': 'Aucun paramètre trouvé',
-  'App scaling': 'Échelle',
-  'About the background': 'À propos du fond',
-  'For OLED screens: their pixels are off where it’s black. Black keeps menus and windows a touch lighter, All black makes them black too.':
-    'Pour les écrans OLED : leurs pixels sont éteints là où c’est noir. Noir garde les menus et fenêtres un peu plus clairs, Tout noir les met en noir aussi.',
+  'App size': 'Taille de l’application',
+  'Black: a black page, menus and windows a touch lighter. OLED: everything pure black, so an OLED screen’s pixels stay off.':
+    'Noir : une page noire, les menus et fenêtres un peu plus clairs. OLED : tout en noir pur, pour que les pixels d’un écran OLED restent éteints.',
   'Dark gray': 'Gris foncé',
   Black: 'Noir',
-  'All black': 'Tout noir',
+  OLED: 'OLED',
   Animations: 'Animations',
-  'Sync sign': 'Signe de synchro',
-  'About the sync sign': 'À propos du signe de synchronisation',
-  'Shows after a sync that sent or received changes, and when you click the sync button.':
-    'S’affiche après une synchronisation qui a envoyé ou reçu des changements, et quand vous cliquez sur le bouton de synchronisation.',
-  'Under the tabs': 'Sous les onglets',
-  'Glowing edge': 'Bord lumineux',
+  'Sync visual indicator': 'Indicateur visuel de synchro',
+  'A short flash after a sync that sent or got changes, and when you click the sync button.':
+    'Un bref éclat après une synchronisation qui a envoyé ou reçu des changements, et quand vous cliquez sur le bouton de synchronisation.',
+  'Line under the tabs': 'Ligne sous les onglets',
+  'Glowing window edge': 'Bord de fenêtre lumineux',
   'Colored icons': 'Icônes en couleur',
   'Icon colors': 'Couleurs des icônes',
   White: 'Blanc',
-  'hides SyncR in the tray': 'masque SyncR dans la zone de notification',
-  'About the tray': 'À propos de la zone de notification',
-  'Keeps reminders working. Quit is in the tray menu.': 'Les rappels continuent de fonctionner. « Quitter » est dans le menu de l’icône.',
+  'Close to the tray': 'Fermer dans la zone de notification',
+  'The ✕ button hides SyncR in the tray instead of quitting, so reminders keep working. To quit: right-click the tray icon → Quit SyncR.':
+    'Le bouton ✕ masque SyncR dans la zone de notification au lieu de le quitter, pour que les rappels continuent. Pour quitter : clic droit sur l’icône → Quitter SyncR.',
   'Start with Windows': 'Démarrer avec Windows',
-  'About starting with Windows': 'À propos du démarrage avec Windows',
-  'When you sign in to Windows.': 'Quand vous ouvrez votre session Windows.',
+  'SyncR opens when you sign in to Windows.': 'SyncR s’ouvre quand vous ouvrez votre session Windows.',
   'Start hidden in the tray': 'Démarrer masqué dans la zone de notification',
-  'About starting hidden': 'À propos du démarrage masqué',
-  'When started with Windows. Otherwise the window shows.': 'Lors d’un démarrage avec Windows. Sinon, la fenêtre s’affiche.',
-  'Look for updates': 'Vérifier les mises à jour',
-  'About looking for updates': 'À propos de la vérification des mises à jour',
-  'Always when SyncR starts. To look now: the button next to Settings, at the bottom of the sidebar.': 'Toujours au démarrage de SyncR. Pour rechercher maintenant : le bouton à côté de Paramètres, en bas de la barre latérale.',
-  'Instant updates are on: a new version shows within seconds, so this check runs at most every 6 hours, as a safety net.':
-    'Les mises à jour instantanées sont activées : une nouvelle version s’affiche en quelques secondes, donc cette vérification n’a lieu qu’au plus toutes les 6 heures, par sécurité.',
+  'When SyncR starts with Windows, it stays in the tray instead of opening its window.':
+    'Quand SyncR démarre avec Windows, il reste dans la zone de notification au lieu d’ouvrir sa fenêtre.',
+  'How often SyncR checks while it runs; it always checks when it starts. To check now, click the button next to Settings, at the bottom of the sidebar.':
+    'À quelle fréquence SyncR vérifie pendant qu’il tourne ; il vérifie toujours au démarrage. Pour vérifier maintenant, cliquez le bouton à côté de Paramètres, en bas de la barre latérale.',
+  'Instant updates are on: new versions show within seconds, so this check runs every 6 hours at most, as a backup.':
+    'Les mises à jour instantanées sont activées : les nouvelles versions s’affichent en quelques secondes, donc cette vérification n’a lieu que toutes les 6 heures au plus, en secours.',
   'Every minute': 'Toutes les minutes',
   'Every 15 minutes': 'Toutes les 15 min',
   'Every hour': 'Toutes les heures',
   'Every 6 hours': 'Toutes les 6 heures',
-  'Only at start-up': 'Au démarrage',
-  'PIN lock': 'Verrouillage PIN',
-  'About the PIN lock': 'À propos du verrouillage par code PIN',
-  'Needs sync set up.': 'La synchronisation doit être configurée.',
-  'Asks for a PIN when SyncR starts. Notes, sign-ins and the sync key stay locked until then.':
-    'Demande un code PIN au démarrage de SyncR. Les notes, les connexions et la clé de synchronisation restent verrouillées jusque-là.',
+  'Only when SyncR starts': 'Seulement au démarrage de SyncR',
+  'Lock with a PIN': 'Verrouiller par code PIN',
+  'Set up sync first.': 'Configurez d’abord la synchronisation.',
+  'Asks for a PIN when SyncR starts; until you type it, your notes, sign-ins and sync key stay locked.':
+    'Demande un code PIN au démarrage de SyncR ; tant que vous ne l’avez pas tapé, vos notes, vos connexions et votre clé de synchronisation restent verrouillées.',
   'Change PIN…': 'Changer le PIN…',
   'by Logiinx': 'par Logiinx',
   synced: 'synchro',
@@ -222,15 +214,13 @@ export const settings = {
   Connections: 'Connexions',
   'Mouse battery': 'Batterie de la souris',
   'Mouse battery|sidebar': 'Batterie souris',
-  'About the mouse battery': 'À propos de la batterie de la souris',
   'Shows the battery of a Teevolution Terra Pro mouse (8K receiver) in the taskbar, next to the clock.':
     'Affiche la batterie d’une souris Teevolution Terra Pro (récepteur 8K) dans la barre des tâches, près de l’horloge.',
   'The battery only shows while SyncR runs': 'La batterie ne s’affiche que pendant que SyncR tourne',
-  '{close} quits SyncR, and the battery goes with it. To keep it, turn on “{close} hides SyncR in the tray” in Window.':
-    '{close} quitte SyncR, et la batterie disparaît avec. Pour la garder, activez « {close} masque SyncR dans la zone de notification » dans Fenêtre.',
+  'Closing SyncR with {close} quits it, and the battery goes too. To keep it, turn on “Close to the tray” in Settings → App.':
+    'Fermer SyncR avec {close} le quitte, et la batterie disparaît aussi. Pour la garder, activez « Fermer dans la zone de notification » dans Paramètres → Application.',
   'Teevolution Terra Pro': 'Teevolution Terra Pro',
   Spotify: 'Spotify',
-  'About the Spotify module': 'À propos du module Spotify',
   'Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. Read from Windows, so no Spotify sign-in.':
     'Affiche le morceau que joue l’application Spotify, dans la barre des tâches ou dans un petit widget sur votre bureau. Lu depuis Windows, donc sans connexion à Spotify.',
   'Show as': 'Affichage',
@@ -267,8 +257,8 @@ export const settings = {
   'Paused · {artist}': 'En pause · {artist}',
   'Volume {percent}%': 'Volume {percent} %',
   'The song only shows while SyncR runs': 'Le morceau ne s’affiche que pendant que SyncR tourne',
-  '{close} quits SyncR, and the song goes with it. To keep it, turn on “{close} hides SyncR in the tray” in Window.':
-    '{close} quitte SyncR, et le morceau disparaît avec. Pour le garder, activez « {close} masque SyncR dans la zone de notification » dans Fenêtre.',
+  'Closing SyncR with {close} quits it, and the song goes too. To keep it, turn on “Close to the tray” in Settings → App.':
+    'Fermer SyncR avec {close} le quitte, et le morceau disparaît aussi. Pour le garder, activez « Fermer dans la zone de notification » dans Paramètres → Application.',
   Battery: 'Batterie',
   'About the battery check': 'À propos de la lecture de la batterie',
   'Asked every minute, through the mouse’s 8K receiver, and shown in the taskbar left of the icons next to the clock. While the mouse sleeps, the last answer stays.':
@@ -287,15 +277,11 @@ export const settings = {
   'Mouse battery low: {percent}': 'Batterie de la souris faible : {percent}',
   // Modules: Hardware (HardwareSettings.tsx, hardware.ts)
   Hardware: 'Matériel',
-  'About the hardware module': 'À propos du module Matériel',
   'Hardware widget': 'Widget Matériel',
-  'About the Mail module': 'À propos du module Mail',
   'Your Gmail inboxes in a Mail tab, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.':
     'Vos boîtes Gmail dans un onglet Mail, et les nouveaux e-mails dans les pop-ups. Désactivé : l’onglet se ferme et aucun e-mail n’est vérifié. Cet appareil uniquement.',
-  'About the Video module': 'À propos du module Vidéo',
   'Your YouTube and Twitch follows in a Video tab, with new videos in the pop-up and video links played in SyncR’s player. Off: the tab closes, links open in your browser and nothing is checked. This device only.':
     'Vos chaînes YouTube et Twitch suivies dans un onglet Vidéo, avec les nouvelles vidéos dans les pop-ups et les liens de vidéos lus dans le lecteur de SyncR. Désactivé : l’onglet se ferme, les liens s’ouvrent dans votre navigateur et rien n’est vérifié. Cet appareil uniquement.',
-  'About the Games module': 'À propos du module Jeux',
   'Your game lists in a Games tab, with release days, prices and Steam playtimes kept up to date. Off: the tab closes and nothing is checked. This device only.':
     'Vos listes de jeux dans un onglet Jeux, avec les dates de sortie, les prix et le temps de jeu Steam tenus à jour. Désactivé : l’onglet se ferme et rien n’est vérifié. Cet appareil uniquement.',
   'Shows your CPU and GPU temperatures, loads, power, clocks, fan and memory in a small widget on your desktop.':
@@ -480,4 +466,10 @@ export const settings = {
   'Set it': 'Régler',
   'Battery is optimized: Android may cut the link while SyncR is closed.': 'Batterie optimisée : Android peut couper le lien quand SyncR est fermé.',
   'Set to Unrestricted': 'Passer en Sans restriction',
+  'Turns what you type into proper signs: "quotes" into “quotes”, -- into —, -> into →, ... into …':
+    'Transforme ce que vous tapez en vrais signes : les guillemets droits en guillemets typographiques, -- en —, -> en →, ... en …',
+  'Words you choose, like “Fire”, get a color by themselves in every note.':
+    'Les mots que vous choisissez, comme « Feu », prennent d’eux-mêmes une couleur dans toutes les notes.',
+  'Gives the icons of Games, Reminders, Mail, Video and the phone their own color, picked below.':
+    'Donne leur propre couleur, choisie ci-dessous, aux icônes de Jeux, Rappels, Mail, Vidéo et du téléphone.',
 }

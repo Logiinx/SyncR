@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, Monitor as MonitorIcon, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video, X } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, Monitor as MonitorIcon, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -312,17 +312,25 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onChange={(e) => update({ fontSize: Number(e.target.value) })}
         />
       </SettingRow>
-      <SettingRow label={t('Smart typography')} value="“ ” — → … ½ ©">
+      <SettingRow
+        label={t('Smart typography')}
+        value="“ ” — → … ½ ©"
+        about={t('Turns what you type into proper signs: "quotes" into “quotes”, -- into —, -> into →, ... into …')}
+      >
         <input
           type="checkbox"
           checked={editing.smartTypography}
           onChange={(e) => updateEditing({ smartTypography: e.target.checked })}
         />
       </SettingRow>
-      <SettingRow label={t('Dates in the note list')}>
+      <SettingRow label={t('Show dates in the note list')}>
         <input type="checkbox" checked={appearance.showDates} onChange={(e) => update({ showDates: e.target.checked })} />
       </SettingRow>
-      <SettingRow label={<>{t('Color rules')} <Synced /></>}>
+      <SettingRow
+        label={t('Color rules')}
+        synced
+        about={t('Words you choose, like “Fire”, get a color by themselves in every note.')}
+      >
         {/* The count is in the button: beside the name, the French doesn't fit on one line */}
         <button className="setting-button" onClick={() => setShowRules(true)}>
           {rulesSummary && `${rulesSummary} · `}{t('Edit…')}
@@ -333,14 +341,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const linksCard = (
     <>
       <SettingRow
-        label={
-          <>
-            {t('Link cards')}
-            <InfoTip label={t('About link cards')}>
-              {t('A website link whose text is its address shows as a card with its title, description and picture. A click opens it; put the cursor on it to edit the address. Links with their own text stay as they are.')}
-            </InfoTip>
-          </>
-        }
+        label={t('Link cards')}
+        about={t('Shows a web address as a card with the page’s title, description and picture. Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.')}
       >
         <select value={links.style} onChange={(e) => updateLinks({ style: e.target.value as CardStyle })}>
           {(Object.keys(CARD_STYLES) as CardStyle[]).map((id) => (
@@ -351,14 +353,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         </select>
       </SettingRow>
       <SettingRow
-        label={
-          <>
-            {t('Card order')}
-            <InfoTip label={t('About card order')}>
-              {t('Post first: a post shows its text and picture before who wrote it, and other links show their picture instead of the site’s icon.')}
-            </InfoTip>
-          </>
-        }
+        label={t('Cards start with')}
+        about={t('For posts (X, Reddit, Bluesky…): who wrote it, or the post’s text and picture. With The post, other links also show the page’s picture instead of the site’s icon.')}
       >
         <select
           value={links.order}
@@ -375,12 +371,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       {/* Only where there's a mouse (a phone can't hover) */}
       {matchMedia('(hover: hover)').matches && (
         <SettingRow
-          label={
-            <>
-              {t('Hover card')}
-              <InfoTip label={t('About hover cards')}>{t('Shown while the mouse is on a link card, and on links with their own text.')}</InfoTip>
-            </>
-          }
+          label={t('Card on hover')}
+          about={t('A bigger card while you point at a link card, or at a link with its own text.')}
         >
           <select value={links.hover} onChange={(e) => updateLinks({ hover: e.target.value as HoverSize })}>
             {(Object.keys(HOVER_SIZES) as HoverSize[]).map((id) => (
@@ -392,14 +384,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         </SettingRow>
       )}
       <SettingRow
-        label={
-          <>
-            {t('Link groups')}
-            <InfoTip label={t('About link groups')}>
-              {t('2 or more lines in a row holding only a link card: as a list, side by side (grid), as small chips, or folded into one line.')}
-            </InfoTip>
-          </>
-        }
+        label={t('Link cards in a row')}
+        about={t('When 2 or more lines in a row each hold only a link card, show them as a list, side by side, as small chips, or folded into one line.')}
       >
         <select
           value={links.groups}
@@ -413,30 +399,21 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           ))}
         </select>
       </SettingRow>
-      <SettingRow
-        label={
-          <>
-            {t('Cards for')} <Synced />
-          </>
-        }
-      >
+      <SettingRow label={t('Make cards for')} synced>
         <select
           value={links.allSites ? 'all' : 'sites'}
           disabled={links.style === 'off' && links.hover === 'off'}
           onChange={(e) => updateLinks({ allSites: e.target.value === 'all' })}
         >
-          <option value="sites">{t('These sites')}</option>
+          <option value="sites">{t('Only the sites below')}</option>
           <option value="all">{t('All links')}</option>
         </select>
       </SettingRow>
       <SettingRow
         className="settings-row-sites"
-        label={
-          <>
-            {t('Sites')} <Synced />
-            <InfoTip label={t('About sites')}>{t('Links to these sites (and their subdomains) get a card. Separate them with commas.')}</InfoTip>
-          </>
-        }
+        label={t('Sites with cards')}
+        synced
+        about={t('Separate them with commas. A site’s subdomains count too (x.com covers m.x.com).')}
       >
         <SitesInput
           sites={links.sites}
@@ -460,14 +437,9 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         <SoundChoice value={background.reminderSoundId} onChange={(id) => updateBackground({ reminderSoundId: id })} />
       </SettingRow>
       <SettingRow
-        label={
-          <>
-            {t('All-day events')} <Synced />
-            <InfoTip label={t('About all-day alerts')}>
-              {t("Google doesn't share its default alert for all-day events with apps. SyncR uses this one for all-day events that have no alert it can see.")}
-            </InfoTip>
-          </>
-        }
+        label={t('Alert for all-day events')}
+        synced
+        about={t('Used for all-day events that have no alert of their own. Google doesn’t tell apps the default you set there, so set it here too.')}
       >
         {allDayAlert !== undefined && (
           <select
@@ -489,30 +461,20 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
             <SoundChoice value={background.emailSoundId} onChange={(id) => updateBackground({ emailSoundId: id })} />
           </SettingRow>
           <SettingRow
-            label={
-              <>
-                {t('Email pop-ups fade')}
-                <InfoTip label={t('About fading')}>{t('A faded email stays unread, as missed (Mail tab).')}</InfoTip>
-              </>
-            }
+            label={t('Fade email pop-ups')}
+            about={t('An email that fades away stays unread, and shows as missed in the Mail tab.')}
           >
             <select value={background.emailFade} onChange={(e) => updateBackground({ emailFade: Number(e.target.value) })}>
               {FADE_CHOICES.map(({ seconds, name }) => (
                 <option key={seconds} value={seconds}>
-                  {seconds ? t('after {time}', { time: name }) : t('Never')}
+                  {seconds ? t('After {time}', { time: name }) : t('Never')}
                 </option>
               ))}
             </select>
           </SettingRow>
           <SettingRow
-            label={
-              <>
-                {t('Drag an email right')}
-                <InfoTip label={t('About dragging emails')}>
-                  {t('In the Mail tab and on email pop-ups: press an email and drag it sideways, then let go once its action shows in color.')}
-                </InfoTip>
-              </>
-            }
+            label={t('Drag an email right')}
+            about={t('Works in the Mail tab and on email pop-ups: press an email, drag it sideways, and let go when the action lights up.')}
           >
             <MailDragChoice value={background.emailDragRight} onChange={(emailDragRight) => updateBackground({ emailDragRight })} />
           </SettingRow>
@@ -559,7 +521,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
   const lookCard = (
     <>
-      <SettingRow label={<>{t('Language')} <Synced /></>}>
+      <SettingRow label={t('Language')} synced>
         {languageChoice !== undefined && (
           <select value={languageChoice} onChange={(e) => saveLanguageChoice(validChoice(e.target.value))}>
             <option value="device">{t('System language')}</option>
@@ -569,14 +531,14 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           </select>
         )}
       </SettingRow>
-      <SettingRow label={t('App scaling')} value={percentText(scale)}>
+      <SettingRow label={t('App size')} value={percentText(scale)}>
         <RulerSlider
           min={SCALE_MIN}
           max={SCALE_MAX}
           step={5}
           mark={DEFAULTS.scale}
           value={scale}
-          aria-label={t('App scaling')}
+          aria-label={t('App size')}
           onChange={(e) => setScale(Number(e.target.value))}
           onPointerUp={applyScale}
           onKeyUp={applyScale}
@@ -584,19 +546,13 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         />
       </SettingRow>
       <SettingRow
-        label={
-          <>
-            {t('Background')}
-            <InfoTip label={t('About the background')}>
-              {t('For OLED screens: their pixels are off where it’s black. Black keeps menus and windows a touch lighter, All black makes them black too.')}
-            </InfoTip>
-          </>
-        }
+        label={t('Background')}
+        about={t('Black: a black page, menus and windows a touch lighter. OLED: everything pure black, so an OLED screen’s pixels stay off.')}
       >
         <select value={appearance.background} onChange={(e) => update({ background: e.target.value as AppBackground })}>
           <option value="gray">{t('Dark gray')}</option>
           <option value="black">{t('Black')}</option>
-          <option value="all-black">{t('All black')}</option>
+          <option value="all-black">{t('OLED')}</option>
         </select>
       </SettingRow>
       <SettingRow label={t('Animations')}>
@@ -604,14 +560,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </SettingRow>
       {/* A short sign that a sync worked (syncSign.ts); nothing without animations */}
       <SettingRow
-        label={
-          <>
-            {t('Sync sign')}
-            <InfoTip label={t('About the sync sign')}>
-              {t('Shows after a sync that sent or received changes, and when you click the sync button.')}
-            </InfoTip>
-          </>
-        }
+        label={t('Sync visual indicator')}
+        about={t('A short flash after a sync that sent or got changes, and when you click the sync button.')}
       >
         <span className="sync-sign-controls">
           <button
@@ -629,14 +579,18 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
             onChange={(e) => update({ syncSign: e.target.value as SyncSign })}
           >
             <option value="off">{t('Off')}</option>
-            <option value="sweep">{t('Under the tabs')}</option>
-            <option value="edge">{t('Glowing edge')}</option>
+            <option value="sweep">{t('Line under the tabs')}</option>
+            <option value="edge">{t('Glowing window edge')}</option>
           </select>
         </span>
       </SettingRow>
       {tabColors && (
         <>
-          <SettingRow label={<>{t('Colored icons')} <Synced /></>}>
+          <SettingRow
+            label={t('Colored icons')}
+            synced
+            about={t('Gives the icons of Games, Reminders, Mail, Video and the phone their own color, picked below.')}
+          >
             <input type="checkbox" checked={tabColors.on} onChange={(e) => saveTabColors({ on: e.target.checked })} />
           </SettingRow>
           <SettingRow label={t('Icon colors')}>
@@ -677,7 +631,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           x={syncColorMenu.x}
           y={syncColorMenu.y}
           onClose={() => setSyncColorMenu(null)}
-          header={{ title: t('Sync sign') }}
+          header={{ title: t('Sync visual indicator') }}
           items={colorMenuItems(appearance.syncSignColor, (color) => color && update({ syncSignColor: color }), false)}
         />
       )}
@@ -697,12 +651,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const windowCard = isPcApp() && (
     <>
       <SettingRow
-        label={
-          <>
-            <X size={13} aria-label={t('Close')} /> {t('hides SyncR in the tray')}
-            <InfoTip label={t('About the tray')}>{t('Keeps reminders working. Quit is in the tray menu.')}</InfoTip>
-          </>
-        }
+        label={t('Close to the tray')}
+        about={t('The ✕ button hides SyncR in the tray instead of quitting, so reminders keep working. To quit: right-click the tray icon → Quit SyncR.')}
       >
         <input
           type="checkbox"
@@ -710,14 +660,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onChange={(e) => updateBackground({ closeToTray: e.target.checked })}
         />
       </SettingRow>
-      <SettingRow
-        label={
-          <>
-            {t('Start with Windows')}
-            <InfoTip label={t('About starting with Windows')}>{t('When you sign in to Windows.')}</InfoTip>
-          </>
-        }
-      >
+      <SettingRow label={t('Start with Windows')} about={t('SyncR opens when you sign in to Windows.')}>
         <input
           type="checkbox"
           checked={autostart ?? false}
@@ -726,12 +669,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         />
       </SettingRow>
       <SettingRow
-        label={
-          <>
-            {t('Start hidden in the tray')}
-            <InfoTip label={t('About starting hidden')}>{t('When started with Windows. Otherwise the window shows.')}</InfoTip>
-          </>
-        }
+        label={t('Start hidden in the tray')}
+        about={t('When SyncR starts with Windows, it stays in the tray instead of opening its window.')}
       >
         <input
           type="checkbox"
@@ -741,14 +680,12 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         />
       </SettingRow>
       <SettingRow
-        label={
+        label={t('Check for updates')}
+        about={
           <>
-            {t('Look for updates')}
-            <InfoTip label={t('About looking for updates')}>
-              {t('Always when SyncR starts. To look now: the button next to Settings, at the bottom of the sidebar.')}
-              {/* instant (useInstantStatus above) re-renders this when the signals start or stop */}
-              {instant.ok && signalsWork() && ` ${t('Instant updates are on: a new version shows within seconds, so this check runs at most every 6 hours, as a safety net.')}`}
-            </InfoTip>
+            {t('How often SyncR checks while it runs; it always checks when it starts. To check now, click the button next to Settings, at the bottom of the sidebar.')}
+            {/* instant (useInstantStatus above) re-renders this when the signals start or stop */}
+            {instant.ok && signalsWork() && ` ${t('Instant updates are on: new versions show within seconds, so this check runs every 6 hours at most, as a backup.')}`}
           </>
         }
       >
@@ -761,13 +698,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         </select>
       </SettingRow>
       <SettingRow
-        label={
+        label={t('Lock with a PIN')}
+        about={
           <>
-            {t('PIN lock')}
-            <InfoTip label={t('About the PIN lock')}>
-              {!pinOn && syncReady === false && `${t('Needs sync set up.')} `}
-              {t('Asks for a PIN when SyncR starts. Notes, sign-ins and the sync key stay locked until then.')}
-            </InfoTip>
+            {!pinOn && syncReady === false && `${t('Set up sync first.')} `}
+            {t('Asks for a PIN when SyncR starts; until you type it, your notes, sign-ins and sync key stay locked.')}
           </>
         }
       >
@@ -792,8 +727,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'notes', icon: NotebookPen, name: t('Notes'), content: notesCard },
     { id: 'links', icon: Link, name: t('Links'), content: linksCard },
     { id: 'alerts', icon: Bell, name: t('Alerts'), content: alertsCard },
-    { id: 'look', icon: Palette, name: t('Look'), content: lookCard },
-    { id: 'window', icon: AppWindow, name: t('Window'), content: windowCard },
+    { id: 'look', icon: Palette, name: t('Appearance'), content: lookCard },
+    { id: 'window', icon: AppWindow, name: t('App'), content: windowCard },
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
@@ -881,7 +816,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
 }
 
-// An icon's color list (Settings → Look → Icon colors), without Default; the phone's starts with
+// An icon's color list (Settings → Appearance → Icon colors), without Default; the phone's starts with
 // White, its default (not a note color: only here)
 function tabColorItems(kind: ColorIcon, current: string, pick: (color: string) => void): MenuItem[] {
   const colors = colorMenuItems(current, (color) => color && pick(color), false)
@@ -1081,10 +1016,10 @@ function CalendarRow() {
 // unread when it's read already
 function MailDragChoice({ value, onChange }: { value: MailDrag; onChange: (value: MailDrag) => void }) {
   const names: Record<MailDrag, string> = {
-    read: t('Read / unread'),
+    read: t('Mark read / unread'),
     archive: t('Archive'),
     trash: t('Delete'),
-    none: t('Nothing'),
+    none: t('Do nothing'),
   }
   return (
     <select value={value} onChange={(e) => onChange(e.target.value as MailDrag)}>
@@ -1103,7 +1038,7 @@ const updateChoices = () => [
   { minutes: 15, name: t('Every 15 minutes') },
   { minutes: 60, name: t('Every hour') },
   { minutes: 360, name: t('Every 6 hours') },
-  { minutes: 0, name: t('Only at start-up') },
+  { minutes: 0, name: t('Only when SyncR starts') },
 ]
 
 // Email pop-ups fade by themselves after… (0: they stay until closed)

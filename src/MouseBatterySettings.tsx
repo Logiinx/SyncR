@@ -31,7 +31,6 @@ export default function MouseBatterySection() {
     <>
       <ModuleSwitch
         name={t('Mouse battery')}
-        aboutLabel={t('About the mouse battery')}
         about={t('Shows the battery of a Teevolution Terra Pro mouse (8K receiver) in the taskbar, next to the clock.')}
         on={settings.on}
         onChange={toggle}
@@ -86,7 +85,7 @@ export default function MouseBatterySection() {
         <Dialog
           request={{
             title: t('The battery only shows while SyncR runs'),
-            message: withIcon(t('{close} quits SyncR, and the battery goes with it. To keep it, turn on “{close} hides SyncR in the tray” in Window.'), 'close', <X size={13} aria-label={t('Close')} />),
+            message: withIcon(t('Closing SyncR with {close} quits it, and the battery goes too. To keep it, turn on “Close to the tray” in Settings → App.'), 'close', <X size={13} aria-label={t('Close')} />),
             confirmLabel: 'OK',
             noCancel: true,
             onConfirm: () => {},

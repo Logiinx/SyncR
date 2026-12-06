@@ -4,11 +4,14 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Better:** clearer setting names and ⓘ explanations everywhere in Settings
+- **Changed:** Settings → Look is now Appearance, and Window is now App
+- **Changed:** the All black background is now called OLED
+- **Small fixes:** tabs flashing blue when tapped on the phone
+
 **Video** (PC only)
 - **Changed:** a copied video goes first in the queue, not last: Ctrl+Alt+Shift+V or Ctrl+V
-
-**App**
-- **Small fixes:** tabs flashing blue when tapped on the phone
 
 ## [2.1.0] - 2026-12-06
 

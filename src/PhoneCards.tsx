@@ -350,7 +350,7 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
 export const phoneFadeKey = (key: string) => `phone:${key}` // i18n-ok
 
 // In the PC pop-up, its own box below SyncR's (mockup popup-shared-look B2), or the phone's own
-// window: a "📱 N phone notifications" line (the phone's color, Settings → Look) above them, its
+// window: a "📱 N phone notifications" line (the phone's color, Settings → Appearance) above them, its
 // "Close all" from 2, like the emails' head. ✕ and Close all only close cards here (still on the
 // phone and in the 📱 list); dragging one aside dismisses it on the phone too (user, 2026-12-05).
 // A click on a chat's card or row closes it here too and opens the chat in SyncR (mockup

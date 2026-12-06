@@ -5,7 +5,7 @@ import { changed, db } from './db'
 import type { SpecialTab } from './tabIcons'
 
 // The Games, Reminders, Mail and Video icons' colors, and the phone's (the 📱 button, the phone
-// pop-up's icon), in Settings → Look: synced, so every device shows the same. Off (the default):
+// pop-up's icon), in Settings → Appearance: synced, so every device shows the same. Off (the default):
 // the icons take the grey of the text next to them. The phone alone can be white (its default).
 const SETTING = 'tabcolors' // lower case: Dropbox lists file names in lower case
 

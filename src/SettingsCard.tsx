@@ -10,12 +10,14 @@ export function Synced() {
   return <span className="tag-dim">{t('synced')}</span>
 }
 
-// One setting: its name (and a dim detail) on the left, its control on the right. `about`: a
-// longer explanation, in an ⓘ after the name (never a hover-only title). `status`: a button's connection state, a line under the name.
-export function SettingRow({ label, value, about, className, status, children }: {
+// One setting: its name (and a dim detail) on the left, its control on the right. `synced`: the
+// "synced" tag after the name. `about`: a longer explanation, in an ⓘ after the name (never a
+// hover-only title), labelled "About “name”". `status`: a button's connection state, a line under the name.
+export function SettingRow({ label, synced, value, about, className, status, children }: {
   label: React.ReactNode
+  synced?: boolean
   value?: string
-  about?: string
+  about?: React.ReactNode
   className?: string
   status?: { ok: boolean; text: string; busy?: boolean } | null
   children: React.ReactNode
@@ -24,13 +26,19 @@ export function SettingRow({ label, value, about, className, status, children }:
     <div className={`settings-row${className ? ` ${className}` : ''}`} onClick={flipFromRow}>
       <span className="settings-row-label">
         {label}
-        {about && <InfoTip label={typeof label === 'string' ? t('About “{name}”', { name: label }) : t('About this setting')}>{about}</InfoTip>}
+        {synced && <> <Synced /></>}
+        {about && <InfoTip label={aboutLabel(label)}>{about}</InfoTip>}
         {value && <span className="setting-value"> {value}</span>}
         {status?.text && <RowStatus {...status} under="name" />}
       </span>
       <span className="settings-row-control">{children}</span>
     </div>
   )
+}
+
+// An ⓘ's label (screen readers): "About “Text size”", the same for every setting and heading
+export function aboutLabel(name: React.ReactNode) {
+  return typeof name === 'string' ? t('About “{name}”', { name }) : t('About this setting')
 }
 
 // A row with one switch: a click anywhere on it flips the switch (user, 2026-11-23). Not on the
@@ -50,23 +58,14 @@ function flipFromRow(event: React.MouseEvent<HTMLDivElement>) {
 // A module's on/off switch, the first row of its section (Mail, Video, Games, Hardware). What
 // follows it sits in a `settings-part` fieldset, grayed while off. Search shows it with any of the
 // module's results (SettingsSearch.tsx).
-export function ModuleSwitch({ name, about, aboutLabel, on, onChange }: {
+export function ModuleSwitch({ name, about, on, onChange }: {
   name: string
   about: string
-  aboutLabel: string
   on: boolean
   onChange: (on: boolean) => void
 }) {
   return (
-    <SettingRow
-      className="module-switch"
-      label={
-        <>
-          {name}
-          <InfoTip label={aboutLabel}>{about}</InfoTip>
-        </>
-      }
-    >
+    <SettingRow className="module-switch" label={name} about={about}>
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
     </SettingRow>
   )

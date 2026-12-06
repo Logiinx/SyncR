@@ -19,7 +19,6 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
     <>
       <ModuleSwitch
         name={t('Games')}
-        aboutLabel={t('About the Games module')}
         about={t('Your game lists in a Games tab, with release days, prices and Steam playtimes kept up to date. Off: the tab closes and nothing is checked. This device only.')}
         on={on}
         onChange={(next) => setModuleOn('games', next)}

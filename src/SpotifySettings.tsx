@@ -39,7 +39,6 @@ export default function SpotifySection() {
     <>
       <ModuleSwitch
         name={t('Spotify')}
-        aboutLabel={t('About the Spotify module')}
         about={t('Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. Read from Windows, so no Spotify sign-in.')}
         on={settings.on}
         onChange={toggle}
@@ -122,7 +121,7 @@ export default function SpotifySection() {
         <Dialog
           request={{
             title: t('The song only shows while SyncR runs'),
-            message: withIcon(t('{close} quits SyncR, and the song goes with it. To keep it, turn on “{close} hides SyncR in the tray” in Window.'), 'close', <X size={13} aria-label={t('Close')} />),
+            message: withIcon(t('Closing SyncR with {close} quits it, and the song goes too. To keep it, turn on “Close to the tray” in Settings → App.'), 'close', <X size={13} aria-label={t('Close')} />),
             confirmLabel: 'OK',
             noCancel: true,
             onConfirm: () => {},

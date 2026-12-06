@@ -26,7 +26,7 @@ function WindowControls() {
     refresh()
     const stopResize = win.onResized(refresh)
     // Every way of closing (✕, Alt+F4, taskbar):
-    // - "✕ hides SyncR in the tray" on: hide instead; SyncR keeps running (sync, reminders).
+    // - "Close to the tray" on: hide instead; SyncR keeps running (sync, reminders).
     //   Quit is in the tray icon's menu.
     // - otherwise: last sync first (max 5 s). Tauri keeps the window open until this
     //   finishes, then closes it, and the app ends (lib.rs).

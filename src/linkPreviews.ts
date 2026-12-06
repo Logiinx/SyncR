@@ -52,10 +52,10 @@ export const HOVER_SIZES = { off: textKey('Off'), small: textKey('Small'), large
 export type HoverSize = keyof typeof HOVER_SIZES
 // 2+ lines in a row holding only a link card: as today (list), side by side, as chips, or folded
 // What a card puts first: who wrote it (the old look) or the post itself, its text and picture
-export const CARD_ORDERS = { author: textKey('Author first'), post: textKey('Post first') }
+export const CARD_ORDERS = { author: textKey('The author'), post: textKey('The post') }
 export type CardOrder = keyof typeof CARD_ORDERS
 
-export const GROUP_STYLES = { list: textKey('List'), grid: textKey('Grid'), chips: textKey('Chips'), folded: textKey('Folded') }
+export const GROUP_STYLES = { list: textKey('List'), grid: textKey('Side by side'), chips: textKey('Chips'), folded: textKey('Folded') }
 export type GroupStyle = keyof typeof GROUP_STYLES
 
 export interface LinkPreviewSettings {
@@ -92,11 +92,11 @@ export function saveLinkPreviewSettings(change: Partial<LinkPreviewSettings>) {
 }
 
 // ---------- Synced part: which links get a card ----------
-// The sites, "Cards for" and the "Show as plain link" choices follow you (Settings' "synced" tag);
+// The sites, "Make cards for" and the "Show as plain link" choices follow you (Settings' "synced" tag);
 // the looks stay per device (a phone and a PC differ). localStorage above keeps a copy of all of
 // it, so cards show at once on start-up; the database's row (synced like other settings) wins.
 // Before this was synced, each device had its own list: the first time a device sees the other
-// one's, it joins both (nothing lost; "Cards for": the PC's), then the newest change wins.
+// one's, it joins both (nothing lost; "Make cards for": the PC's), then the newest change wins.
 const SYNCED_SETTING = 'linkcards' // lower case: Dropbox lists file names in lower case
 const SYNCED_FIELDS = ['sites', 'allSites', 'plain'] as const
 type SyncedSites = Pick<LinkPreviewSettings, (typeof SYNCED_FIELDS)[number]> & { device?: string }
@@ -314,7 +314,7 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 
 const count = compactNumber
 
-// "Post first" (setting): a tweet's text leads and its writer follows, dim. Only tweets with text.
+// "Cards start with: The post" (setting): a tweet's text leads and its writer follows, dim. Only tweets with text.
 const postFirst = () => loadLinkPreviewSettings().order === 'post'
 const textFirst = (preview: LinkPreview) => postFirst() && preview.kind === 'tweet' && !!preview.description
 // "Name @handle"
@@ -378,10 +378,10 @@ function counted(icon: SvgIconName, n: number, one: TextKey, other: TextKey) {
 }
 
 // A small icon's pictures: GitHub: the repo owner's picture, like style C; else the site's icon.
-// Post first: the other way round (the page's or post's picture; GitHub's only one is its owner).
+// The post first: the other way round (the page's or post's picture; GitHub's only one is its owner).
 const iconSources = (preview: LinkPreview) =>
   (preview.kind === 'github') !== postFirst() ? [preview.image, preview.icon] : [preview.icon, preview.image]
-// Style C's picture: the page's or post's, else the icon. Post first: GitHub's icon, not its owner.
+// Style C's picture: the page's or post's, else the icon. The post first: GitHub's icon, not its owner.
 const pictureSources = (preview: LinkPreview) =>
   preview.kind === 'github' && postFirst() ? [preview.icon, preview.image] : [preview.image, preview.icon]
 
@@ -429,7 +429,7 @@ function largeCard(href: string, preview: LinkPreview) {
   const root = element('span', 'link-card link-card-large')
   const head = element('span', 'link-card-site')
   head.append(picture('link-card-icon', [preview.icon]), element('span', 'link-card-site-name', site))
-  // Post first: the text (3 lines) in place of the title, the writer leading the extras
+  // The post first: the text (3 lines) in place of the title, the writer leading the extras
   const first = textFirst(preview)
   root.append(head)
   if (!first) root.append(element('span', 'link-card-title', title))

@@ -88,7 +88,6 @@ export default function HardwareSection() {
     <>
       <ModuleSwitch
         name={t('Hardware widget')}
-        aboutLabel={t('About the hardware module')}
         about={t('Shows your CPU and GPU temperatures, loads, power, clocks, fan and memory in a small widget on your desktop.')}
         on={settings.on}
         onChange={toggleHardware}

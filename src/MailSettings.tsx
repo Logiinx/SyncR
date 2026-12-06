@@ -21,7 +21,6 @@ export default function MailSection() {
     <>
       <ModuleSwitch
         name={t('Mail')}
-        aboutLabel={t('About the Mail module')}
         about={t('Your Gmail inboxes in a Mail tab, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.')}
         on={on}
         onChange={(next) => {

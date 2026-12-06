@@ -3,7 +3,7 @@ import { availableMonitors, primaryMonitor, type Monitor } from '@tauri-apps/api
 import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import { SpecialIcon } from './tabIcons'
-import { SettingRow } from './SettingsCard'
+import { SettingRow, aboutLabel } from './SettingsCard'
 import { t, textKey, type TextKey } from './i18n'
 import { currentZoom } from './appearance'
 import {
@@ -79,12 +79,8 @@ export function PopupPlace({ background, onChange }: { background: Background; o
   return (
     <SettingRow
       className="settings-row-tall settings-row-picture"
-      label={
-        <>
-          {t('Place')}
-          <InfoTip label={t('About the pop-up place')}>{withIcon(t('Click a corner of any screen, or drag {mail} there.'), 'mail', <SpecialIcon kind="mail" size={13} />)}</InfoTip>
-        </>
-      }
+      label={t('Position')}
+      about={withIcon(t('Click a corner of any screen to show the pop-ups there, or drag {mail} to it.'), 'mail', <SpecialIcon kind="mail" size={13} />)}
     >
       <ScreensPicture background={background} phone={paired ? 'shown' : 'none'} onChange={onChange} />
     </SettingRow>
@@ -99,9 +95,9 @@ export function PhonePopupPlace({ background, onChange }: { background: Backgrou
       className="settings-row-tall settings-row-picture"
       label={
         <>
-          {t('Place')}
-          <InfoTip label={t('About the pop-up place')}>
-            {withIcon(t('Click a spot on any screen, or Move by hand… to drag it anywhere. {mail} is where the other pop-ups are: click it to show the phone’s notifications with them, or drag it to another corner to move them.'), 'mail', <SpecialIcon kind="mail" size={13} />)}
+          {t('Position')}
+          <InfoTip label={aboutLabel(t('Position'))}>
+            {withIcon(t('Click a spot on any screen, or use Move by hand… to place it freely. {mail} marks the other pop-ups: click it to show the phone’s notifications with them, or drag it to move them all.'), 'mail', <SpecialIcon kind="mail" size={13} />)}
           </InfoTip>
           <button type="button" className="setting-button screen-move" disabled={moving} onClick={() => setPhoneMoving(true)}>
             {t('Move by hand…')}
@@ -165,7 +161,7 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
   const withOthers = background.phonePopupPlace === 'with-others'
   const byHand = background.phonePopupPlace === 'by-hand'
   const phoneAt = phone === 'none' ? null : withOthers ? mail : { ...shownOn('phone'), spot: background.phonePopupPlace as PopupSpot }
-  const unpluggedTip = t("The chosen screen isn't plugged in: main screen meanwhile")
+  const unpluggedTip = t('The chosen screen isn’t connected: using the main screen for now')
 
   // A screen saved as a choice: the main screen is saved as none (it may change)
   const choiceOf = (screen: Drawn) =>
@@ -270,7 +266,7 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
                 const style = { left: `${x}%`, top: `${y}%` }
                 const classes = `screen-spot${isPhone ? ' chosen' : ''}${drag?.target === dropKey ? ' target' : ''}`
                 if (isMail) {
-                  const label = phone === 'picked' ? t('With the other pop-ups (drag it to move them)') : t('The pop-ups: drag to a corner of any screen')
+                  const label = phone === 'picked' ? t('With the other pop-ups (drag it to move them)') : t('Pop-ups: drag to a corner of any screen')
                   return (
                     <button
                       key={id}
