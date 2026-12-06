@@ -12,7 +12,7 @@ import {
   type Note,
 } from './db'
 import { decrypt, encrypt, getKey } from './crypto'
-import { clockTime, shortDate } from './dates'
+import { clockTime, yearDate } from './dates'
 import { deviceName } from './device'
 import { syncHistory } from './historySync'
 import { blobFromBytes } from './sealing'
@@ -352,7 +352,7 @@ async function runSync(): Promise<SyncResult> {
   async function saveConflictCopy(note: Note, device: string): Promise<'new' | 'existing' | null> {
     const id = conflictCopyId(note)
     if (remoteNotes.has(id) || remoteDeleted.has(id)) return null
-    const when = `${shortDate(note.updatedAt)}, ${clockTime(note.updatedAt)}`
+    const when = `${yearDate(note.updatedAt)}, ${clockTime(note.updatedAt)}`
     const added = await db.transaction('rw', db.notes, db.deletions, async () => {
       if (await db.deletions.get(id)) return null
       if (await db.notes.get(id)) return false

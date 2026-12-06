@@ -11131,6 +11131,12 @@ button.history-row.selected {
   color: color-mix(in srgb, var(--text) 75%, var(--bg));
 }
 
+/* A video's date in full text color, the rest of its line dim: older and newer videos told apart
+   at a glance (user, 2026-12-06, mockup E). Folder rows and channel cards keep theirs dim */
+.video-meta > .video-date {
+  color: var(--text);
+}
+
 /* On the date line, in a narrow list the dim texts give way first, cut with "…"; the tag keeps its size */
 .video-meta > .video-extra {
   flex: 0 1000 auto;

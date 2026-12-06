@@ -11,6 +11,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** bandes Spotify et batterie petites, moyennes ou grandes : Paramètres (PC uniquement)
 - **Amélioré :** bandes Spotify et batterie de la souris plus grandes dans la barre des tâches (PC uniquement)
 - **Amélioré :** les cartes de messages du téléphone montrent les derniers messages en bulles, les vôtres à droite (PC uniquement)
+- **Amélioré :** dates plus courtes : l’année n’apparaît que si ce n’est pas l’année en cours
 - **Changé :** ✕ et Tout fermer dans le pop-up du téléphone laissent la notification sur le téléphone (PC uniquement)
 - **Corrigé :** l'info-bulle de la bande Spotify qui cachait un nom en train de défiler (PC uniquement)
 
@@ -24,6 +25,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** bouton EN DIRECT pour revenir au direct sur YouTube et Twitch
 - **Nouveau :** le même moment d’une VOD Twitch vu par un autre streamer : menu ⋯
 - **Nouveau :** jusqu’à 5 emplacements enregistrés pour la fenêtre vidéo : menu ⋯, ou Ctrl+1…5
+- **Amélioré :** dates des vidéos plus claires, pour repérer d’un coup d’œil les plus récentes
 - **Corrigé :** le menu ⋯ de la fenêtre vidéo qui n’était pas noir avec le fond Tout noir
 - **Petites corrections :** barre du lecteur coupée dans les petites fenêtres
 

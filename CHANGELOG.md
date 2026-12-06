@@ -11,6 +11,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Small, Medium or Large Spotify and battery strips: Settings (PC only)
 - **Better:** bigger Spotify and mouse battery strips in the taskbar (PC only)
 - **Better:** phone message cards show the last messages as bubbles, yours on the right (PC only)
+- **Better:** shorter dates: the year only shows when it isn't this year
 - **Changed:** ✕ and Close all in the phone pop-up keep the notification on the phone (PC only)
 - **Fixed:** Spotify strip's tooltip covering a sliding song name (PC only)
 
@@ -24,6 +25,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** LIVE button to go back to live in YouTube and Twitch streams
 - **New:** a Twitch VOD's same moment from another streamer's view: ⋯ menu
 - **New:** up to 5 saved places for the video window: ⋯ menu, or Ctrl+1…5
+- **Better:** brighter video dates, to spot newer and older videos at a glance
 - **Fixed:** video window's ⋯ menu not black with the All black background
 - **Small fixes:** player's bar cut in small windows
 

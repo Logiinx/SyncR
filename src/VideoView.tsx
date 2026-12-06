@@ -335,7 +335,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
             <span className="video-channel" title={tooltips ? from ?? video.channel : undefined}>{from ?? video.channel}</span>
           </span>
           <span className="video-meta">
-            <span>{videoDay(video)}</span>
+            <span className="video-date">{videoDay(video)}</span>
             {video.gone && <span className="video-extra">{t('No longer available')}</span>}
             {showLastWatched && <span className="video-extra">{lastWatchedText(video.watchedAt!)}</span>}
             {deletion && <span className="video-extra">{deletion}</span>}

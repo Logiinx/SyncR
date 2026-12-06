@@ -6,8 +6,15 @@ function dayText(time: number, month: 'short' | 'long', weekday?: 'long') {
   return currentLanguage() === 'fr' ? text.replace(/(^|\s)1 /, '$11er ') : text
 }
 
-// The app's day format, "21 Oct 2026", used wherever a plain date shows (notes, sync, games).
-export const shortDate = (time: number) => dayText(time, 'short')
+// The app's day format, used wherever a plain date shows (notes, sync, games): "21 Oct", with its
+// year only when it isn't this year ("3 Sep 2025", "12 Mar 2027"; user, 2026-12-06)
+export function shortDate(time: number) {
+  return new Date(time).getFullYear() === new Date().getFullYear() ? dayMonth(time) : yearDate(time)
+}
+
+// "21 Oct 2026", always with its year: text that's kept (a conflict copy's title), both ends of
+// a stretch across two years
+export const yearDate = (time: number) => dayText(time, 'short')
 
 // "17 Dec": a day near enough that its year goes without saying (the next Steam sale)
 export function dayMonth(time: number) {
@@ -15,12 +22,13 @@ export function dayMonth(time: number) {
   return currentLanguage() === 'fr' ? text.replace(/(^|\s)1 /, '$11er ') : text
 }
 
-// "5–18 Nov 2026", "28 Oct – 4 Nov 2026", "19 Dec 2025 – 2 Jan 2026" (what both share said once),
-// one day alone: a stretch of the price chart. (Both languages put the day first.)
+// "5–18 Nov 2026", "28 Oct – 4 Nov 2026", "19 Dec 2025 – 2 Jan 2026" (what both share said once;
+// the year only when it isn't this year, like shortDate), one day alone: a stretch of the price
+// chart. (Both languages put the day first.)
 export function dayRange(start: number, end: number) {
   if (shortDate(start) === shortDate(end)) return shortDate(end)
   const [from, to] = [new Date(start), new Date(end)]
-  if (from.getFullYear() !== to.getFullYear()) return `${shortDate(start)} – ${shortDate(end)}`
+  if (from.getFullYear() !== to.getFullYear()) return `${yearDate(start)} – ${yearDate(end)}`
   if (from.getMonth() !== to.getMonth()) return `${dayMonth(start)} – ${shortDate(end)}`
   return `${from.getDate() === 1 && currentLanguage() === 'fr' ? '1er' : from.getDate()}–${shortDate(end)}` // i18n-ok (French's "1er", like dayText)
 }
