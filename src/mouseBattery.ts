@@ -126,13 +126,13 @@ export function useLowAlert() {
   return alert
 }
 
-// "Teevolution Terra Pro / 93 %, charging / Last answer: 14:32", one per line (Windows' tooltip)
+// "Teevolution Terra Pro / 93 %, charging / Last reading: 14:32", one per line (Windows' tooltip)
 export function tipText({ last, answering }: MouseBatteryStatus) {
   const lines = [t('Teevolution Terra Pro')]
   if (last) {
     const percent = last.percent
     lines.push(last.charging && answering ? t('{percent}%, charging', { percent }) : percentText(percent))
-    lines.push(t('Last answer: {time}', { time: clockTime(last.at) }))
+    lines.push(t('Last reading: {time}', { time: clockTime(last.at) }))
   } else lines.push(t('No answer yet'))
   if (last && !answering) lines.push(t('Asleep or out of reach'))
   return lines.join('\n')

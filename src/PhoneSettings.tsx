@@ -6,7 +6,7 @@ import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import Spinner from './Spinner'
 import Window from './Window'
-import { SettingRow } from './SettingsCard'
+import { SettingRow, aboutLabel } from './SettingsCard'
 import { decimal, plural, t } from './i18n'
 import { clockTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
@@ -70,7 +70,7 @@ export function PhoneSection({ background, onBackground }: {
       if (Date.now() < shown.until) return
       void invoke('phone_pair_cancel')
       setShown(null)
-      setError(t('The code ran out. Click Pair… for a new code.'))
+      setError(t('The code expired. Click Pair… for a new one.'))
     }, 1000)
     return () => clearInterval(timer)
   }, [shown])
@@ -82,7 +82,7 @@ export function PhoneSection({ background, onBackground }: {
       setNow(Date.now())
       setShown({ code: code.code, until: Date.now() + code.seconds * 1000, renewed: false })
     } catch (e) {
-      setError(e === 'port' ? t('Another SyncR on this PC is using the link. Close it, then try again.') : String(e))
+      setError(e === 'port' ? t('Another SyncR on this PC is using the connection. Close it, then try again.') : String(e))
     }
   }
 
@@ -101,7 +101,7 @@ export function PhoneSection({ background, onBackground }: {
             <span className="pair-code-hint wrong">{t('Wrong code 3 times: here’s a new one')}</span>
           ) : (
             <span className="pair-code-hint">
-              {t('Waiting for the phone… · valid {time}', { time: minutes(shown.until - now) })}
+              {t('Waiting for the phone… · code valid {time}', { time: minutes(shown.until - now) })}
             </span>
           )}
         </div>
@@ -118,7 +118,7 @@ export function PhoneSection({ background, onBackground }: {
       <LinkRows
         pairing={pairing}
         name={t('Phone')}
-        about={<InfoTip label={t('About the phone link')}>{t('Links this PC with SyncR on your Android phone, on the home Wi-Fi only.')}</InfoTip>}
+        about={<InfoTip label={aboutLabel(t('Phone'))}>{t('Connects this PC to SyncR on your Android phone, when both are on the same Wi-Fi.')}</InfoTip>}
         onPair={() => void pair()}
       />
       {error && <p className="dialog-error settings-error">{error}</p>}
@@ -144,7 +144,7 @@ export function PcSection({ onPair }: { onPair: () => void }) {
       <LinkRows
         pairing={pairing}
         name={t('PC')}
-        about={<InfoTip label={t('About the PC link')}>{t('Links this phone with SyncR on your PC, on the home Wi-Fi only.')}</InfoTip>}
+        about={<InfoTip label={aboutLabel(t('PC'))}>{t('Connects this phone to SyncR on your PC, when both are on the same Wi-Fi.')}</InfoTip>}
         onPair={onPair}
       />
       {pairing && <PcNoticeRows />}
@@ -185,7 +185,7 @@ function PcNoticeRows() {
     <>
       <SettingRow
         label={t('Notifications on the PC')}
-        status={state.access ? { ok: true, text: t('On · apps picked on the PC') } : { ok: false, text: t('Needs notification access') }}
+        status={state.access ? { ok: true, text: t('On · pick the apps on the PC') } : { ok: false, text: t('Needs notification access') }}
       >
         <button className="setting-button" onClick={() => open('access')}>
           {state.access ? t('Turn off') : t('Turn on')}
@@ -205,7 +205,7 @@ function PcNoticeRows() {
             </button>
           </li>
           <li>
-            {t('Battery → Unrestricted, so the link holds with SyncR closed.')}{' '}
+            {t('Set Battery to Unrestricted, so the connection stays while SyncR is closed.')}{' '}
             {!state.battery && (
               <button className="text-link" onClick={() => open('battery')}>
                 {t('Set it')}
@@ -216,7 +216,7 @@ function PcNoticeRows() {
       )}
       {state.access && !state.battery && (
         <p className="pc-notice-warn">
-          {t('Battery is optimized: Android may cut the link while SyncR is closed.')}{' '}
+          {t('Battery is optimized: Android may cut the connection while SyncR is closed.')}{' '}
           <button className="text-link" onClick={() => open('battery')}>
             {t('Set to Unrestricted')}
           </button>
@@ -247,7 +247,7 @@ export function notConnected(link: LinkState) {
 type Pinged = { kind: 'busy' } | { kind: 'answered'; ms: number } | { kind: 'failed'; text: string }
 
 // The same rows on both sides: the other device (its name and status) with Pair… or Forget, then
-// once paired "Try the link" with Ping (grayed while not connected; the other side gets a notice)
+// once paired "Test the connection" with Ping (grayed while not connected; the other side gets a notice)
 function LinkRows({ pairing, name, about, onPair }: {
   pairing: Pairing | null
   name: string
@@ -306,8 +306,8 @@ function LinkRows({ pairing, name, about, onPair }: {
         <SettingRow
           label={
             <>
-              {t('Try the link')}
-              <InfoTip label={t('About Ping')}>
+              {t('Test the connection')}
+              <InfoTip label={aboutLabel(t('Test the connection'))}>
                 {t('Sends a ping to {name}, which shows a short notice. Here you see how fast it answered.', { name: pairing.name })}
               </InfoTip>
             </>

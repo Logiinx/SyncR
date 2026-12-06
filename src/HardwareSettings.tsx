@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import InfoTip from './InfoTip'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { ModuleSwitch, SettingRow, aboutLabel } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
   BACKGROUNDS,
@@ -98,9 +98,9 @@ export default function HardwareSection() {
         <SettingRow
           label={
             <>
-              {t('Update every')}
-              <InfoTip label={t('About the readings')}>
-                {t('Only the readings ticked below are read, except while Settings shows them: then they all are.')}
+              {t('Refresh every')}
+              <InfoTip label={aboutLabel(t('Refresh every'))}>
+                {t('Only the ticked readings are measured. While this page is open, all of them are, so you can see them.')}
               </InfoTip>
             </>
           }
@@ -117,7 +117,7 @@ export default function HardwareSection() {
           label={
             <>
               {t('Peaks')}
-              <InfoTip label={t('About peaks')}>{peaksAbout()}</InfoTip>
+              <InfoTip label={aboutLabel(t('Peaks'))}>{peaksAbout()}</InfoTip>
             </>
           }
         >
@@ -133,7 +133,7 @@ export default function HardwareSection() {
           label={
             <>
               {t('Hide during full screen')}
-              <InfoTip label={t('About hiding during full screen')}>{fullScreenAbout()}</InfoTip>
+              <InfoTip label={aboutLabel(t('Hide during full screen'))}>{fullScreenAbout()}</InfoTip>
             </>
           }
         >
@@ -146,7 +146,7 @@ export default function HardwareSection() {
           label={
             <>
               {t('Click-through')}
-              <InfoTip label={t('About click-through')}>{clickThroughAbout()}</InfoTip>
+              <InfoTip label={aboutLabel(t('Click-through'))}>{clickThroughAbout()}</InfoTip>
             </>
           }
         >
@@ -165,7 +165,7 @@ export default function HardwareSection() {
             <option value="f">{t('Fahrenheit (°F)')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Look|widget layout')}>
+        <SettingRow label={t('Layout')}>
           <select value={settings.look} onChange={(e) => saveHardware({ look: e.target.value as HardwareSettingsType['look'] })}>
             {LOOKS.map(([look, label]) => (
               <option key={look} value={look}>{label()}</option>
@@ -186,7 +186,7 @@ export default function HardwareSection() {
             ))}
           </select>
         </SettingRow>
-        <SettingRow label={t('Background')}>
+        <SettingRow label={t('Opacity')}>
           <select value={settings.background} onChange={(e) => saveHardware({ background: Number(e.target.value) })}>
             {BACKGROUNDS.map((background) => (
               <option key={background} value={background}>{percentText(background)}</option>
@@ -204,9 +204,9 @@ export default function HardwareSection() {
         <SettingRow
           label={
             <>
-              {t('Show hot colors')}
-              <InfoTip label={t('About hot colors')}>
-                {t('A temperature turns orange from its first limit and red from its second. Its color goes away once it’s {n} under that limit, so it doesn’t blink.', {
+              {t('Color hot temperatures')}
+              <InfoTip label={aboutLabel(t('Color hot temperatures'))}>
+                {t('A temperature turns orange at its first limit and red at its second. It only goes back once it’s {n} below, so it doesn’t flicker.', {
                   n: settings.fahrenheit ? t('{n} °F', { n: decimal((HOT_MARGIN * 9) / 5, 0) }) : t('{n} °C', { n: decimal(HOT_MARGIN, 0) }),
                 })}
               </InfoTip>
@@ -228,7 +228,7 @@ export default function HardwareSection() {
             label={
               <>
                 {t('Admin helper')}
-                <InfoTip label={t('About the admin helper')}>
+                <InfoTip label={aboutLabel(t('Admin helper'))}>
                   {helperAbout()}
                 </InfoTip>
               </>
@@ -329,7 +329,7 @@ function LimitField(props: { saved: string; className: string; label: string; un
 }
 
 const helperAbout = () =>
-  t('The CPU temperature and power need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and only reads them when SyncR asks. Turning the module off leaves it resting.')
+  t('Reading the CPU temperature and power needs admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and reads them only when SyncR asks. With the module off, it stays idle.')
 
 // The button the CPU temperature needs, if any
 function helperButton(state: HelperState | null) {

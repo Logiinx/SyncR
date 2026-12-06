@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import Dialog from './Dialog'
 import InfoTip from './InfoTip'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { ModuleSwitch, SettingRow, aboutLabel } from './SettingsCard'
 import { clockTime } from './dates'
 import { loadBackground } from './desktop'
 import { STRIP_SIZES, type StripSize } from './hardware'
@@ -40,8 +40,8 @@ export default function MouseBatterySection() {
           label={
             <>
               {t('Battery')}
-              <InfoTip label={t('About the battery check')}>
-                {t('Asked every minute, through the mouse’s 8K receiver, and shown in the taskbar left of the icons next to the clock. While the mouse sleeps, the last answer stays.')}
+              <InfoTip label={aboutLabel(t('Battery'))}>
+                {t('Checked every minute through the 8K receiver, and shown in the taskbar, left of the icons by the clock. While the mouse sleeps, the last level stays.')}
               </InfoTip>
             </>
           }
@@ -49,7 +49,7 @@ export default function MouseBatterySection() {
           <span className={`settings-status${status?.answering ? ' ok' : ''}`}>{settings.on ? battery : '—'}</span>
         </SettingRow>
         {last && settings.on && (
-          <SettingRow label={t('Last answer')}>
+          <SettingRow label={t('Last reading')}>
             <span className="settings-status">
               {status?.answering ? clockTime(last.at) : t('{time}, asleep or out of reach', { time: clockTime(last.at) })}
             </span>
@@ -59,7 +59,7 @@ export default function MouseBatterySection() {
           label={
             <>
               {t('Low battery')}
-              <InfoTip label={t('About low battery')}>{t('At or below this level, the number turns red and the pop-up warns you once, until the mouse charges above it again.')}</InfoTip>
+              <InfoTip label={aboutLabel(t('Low battery'))}>{t('At or below this level, the number turns red and the pop-up warns you once. It warns again only after the mouse has charged above it.')}</InfoTip>
             </>
           }
         >

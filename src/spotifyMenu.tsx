@@ -7,7 +7,7 @@ import { BACKGROUNDS, SHOW_AS, type SpotifyMenuChoice, type SpotifySettings, THE
 import type { MenuProps } from './widgetMenu'
 
 // The Spotify strip's and widget's right-click menu, in the widgets' menu page (widgetMenu.tsx).
-// The strip's: Show as, Float during full screen and Spotify settings…; also on the widget while it
+// The strip's: Show as, Use the other screen in full screen and Spotify settings…; also on the widget while it
 // floats for the strip (Rust tells "spotify-widget", the settings say "strip"). The widget's adds its own options in titled groups
 // (Window, Appearance: .claude/mockups/spotify-menu.html, B), with the Hardware widget's words and
 // order where they match. Each change goes to the main window, which saves it
@@ -38,7 +38,7 @@ export default function SpotifyMenu({ x, y, send, onClose, widget, monitors }: M
   }
   const spotifySettings: MenuItem = { label: t('Spotify settings…'), icon: Settings, divider: true, onClick: () => void send('settings') }
   const float: MenuItem = {
-    label: t('Float during full screen'),
+    label: t('Use the other screen in full screen'),
     icon: PictureInPicture2,
     divider: true,
     disabled: monitors < 2,

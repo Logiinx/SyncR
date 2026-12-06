@@ -55,10 +55,10 @@ export default function HardwareMenu({ x, y, send, onClose }: MenuProps<MenuChoi
     },
     { label: t('What to show'), icon: ListChecks, divider: true, section: t('Readings'), submenu: { title: t('What to show'), items: shown } },
     {
-      label: t('Update every'),
+      label: t('Refresh every'),
       icon: Timer,
       submenu: {
-        title: t('Update every'),
+        title: t('Refresh every'),
         items: SPEEDS.map((ms) => ({
           label: t('{n} s', { n: decimal(ms / 1000, ms < 1000 ? 1 : 0) }),
           checked: settings.everyMs === ms,
@@ -80,12 +80,12 @@ export default function HardwareMenu({ x, y, send, onClose }: MenuProps<MenuChoi
     { label: t('Hot colors'), icon: Flame, checked: settings.hot, onClick: () => change({ hot: !settings.hot }) },
     { label: t('Reset peaks'), icon: RotateCcw, hint: peaksAbout(), onClick: () => void send('choice', { resetPeaks: true }) },
     {
-      label: t('Look|widget layout'),
+      label: t('Layout'),
       icon: LayoutList,
       divider: true,
       section: t('Appearance'),
       submenu: {
-        title: t('Look|widget layout'),
+        title: t('Layout'),
         items: LOOKS.map(([look, label]) => ({
           label: label(),
           checked: settings.look === look,
@@ -121,10 +121,10 @@ export default function HardwareMenu({ x, y, send, onClose }: MenuProps<MenuChoi
       },
     },
     {
-      label: t('Background'),
+      label: t('Opacity'),
       icon: Blend,
       submenu: {
-        title: t('Background'),
+        title: t('Opacity'),
         items: BACKGROUNDS.map((background) => ({
           label: percentText(background),
           checked: settings.background === background,

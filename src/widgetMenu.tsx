@@ -23,7 +23,7 @@ interface OpenAt {
   y: number
   w: number
   h: number
-  monitors: number // how many monitors (the Spotify strip's "Float during full screen" needs two)
+  monitors: number // how many monitors (the Spotify strip's "Use the other screen in full screen" needs two)
 }
 declare global {
   interface Window {

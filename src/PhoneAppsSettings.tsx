@@ -3,14 +3,14 @@ import { Search, Smartphone, X } from 'lucide-react'
 import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import PopupBell from './PopupBell'
-import { SettingRow } from './SettingsCard'
+import { SettingRow, aboutLabel } from './SettingsCard'
 import { plural, t } from './i18n'
 import { firstLetter, lineTime } from './MailCards'
 import { useLink } from './phoneLink'
 import { appSent, askPhoneApps, savePhoneAppPicks, usePhoneAppPicks, usePhoneNotices, type PhoneAppPicks } from './phoneNotices'
 
 // Settings → Phone → Notifications (PC, once paired; mockup phone-notifications.html 3C): on or
-// off, "Only those ticked" / "All but those ticked", then the phone's apps with a
+// off, "Only the ticked apps" / "All except the ticked", then the phone's apps with a
 // checkbox each and a pop-up bell on the ones sent. The list is asked from the phone when this
 // shows (and again when the link comes back); while not connected, only the ticked apps show
 // (remembered with their name and icon).
@@ -93,8 +93,8 @@ export function PhoneAppsSettings() {
         label={
           <>
             {t('Phone notifications')}
-            <InfoTip label={t('About phone notifications')}>
-              {withIcon(t('Shows the phone’s notifications on this PC: in the {phone} list of the title bar and, for apps with the bell, in the pop-up. Only the apps chosen below leave the phone. It needs notification access on the phone: SyncR → Settings → PC.'), 'phone', <Smartphone size={13} className="icon-phone" />)}
+            <InfoTip label={aboutLabel(t('Phone notifications'))}>
+              {withIcon(t('Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent. First turn on notification access on the phone: SyncR → Settings → PC.'), 'phone', <Smartphone size={13} className="icon-phone" />)}
             </InfoTip>
           </>
         }
@@ -103,10 +103,10 @@ export function PhoneAppsSettings() {
         <input type="checkbox" checked={picks.on} onChange={(e) => change({ on: e.target.checked })} />
       </SettingRow>
       <fieldset className="settings-part" disabled={!picks.on}>
-        <SettingRow label={t('Which apps')}>
+        <SettingRow label={t('Send')}>
           <select value={picks.except ? 'except' : 'only'} onChange={(e) => change({ except: e.target.value === 'except' })}>
-            <option value="only">{t('Only those ticked')}</option>
-            <option value="except">{t('All but those ticked')}</option>
+            <option value="only">{t('Only the ticked apps')}</option>
+            <option value="except">{t('All except the ticked')}</option>
           </select>
         </SettingRow>
         <div className="phone-apps">

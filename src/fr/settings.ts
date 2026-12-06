@@ -162,7 +162,7 @@ export const settings = {
   'None yet. To add one, click “Always for …” in an email.': 'Aucun pour l’instant. Pour en ajouter un, cliquez sur « Toujours pour … » dans un e-mail.',
 
   Links: 'Liens',
-  'Look|widget layout': 'Disposition',
+  Layout: 'Disposition',
   Appearance: 'Apparence',
   Window: 'Fenêtre',
   App: 'Application',
@@ -220,37 +220,36 @@ export const settings = {
     'Fermer SyncR avec {close} le quitte, et la batterie disparaît aussi. Pour la garder, activez « Fermer dans la zone de notification » dans Paramètres → Application.',
   'Teevolution Terra Pro': 'Teevolution Terra Pro',
   Spotify: 'Spotify',
-  'Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. Read from Windows, so no Spotify sign-in.':
-    'Affiche le morceau que joue l’application Spotify, dans la barre des tâches ou dans un petit widget sur votre bureau. Lu depuis Windows, donc sans connexion à Spotify.',
+  'Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. SyncR reads it from Windows, so no Spotify sign-in is needed.':
+    'Affiche le morceau que joue l’application Spotify, dans la barre des tâches ou dans un petit widget sur votre bureau. SyncR le lit depuis Windows : aucune connexion à Spotify n’est nécessaire.',
   'Show as': 'Affichage',
   'Taskbar strip': 'Barre des tâches',
   'Strip size': 'Taille de la barre',
-  'The taskbar strip’s cover and text. The floating widget has its own size, in its right-click menu.': 'La pochette et le texte de la barre des tâches. Le widget flottant a sa propre taille, dans son menu du clic droit.',
+  'Size of the taskbar strip. The floating widget’s size is in its right-click menu.': 'Taille de l’affichage dans la barre des tâches. Celle du widget flottant se règle dans son menu du clic droit.',
   'Floating widget': 'Widget flottant',
-  'Buttons on hover': 'Boutons au survol',
-  'Strip grows': 'La barre s’élargit',
-  'Room kept': 'Place gardée',
-  'Previous and next. Strip grows: it widens to the left when the mouse comes over it. Room kept: their room is always there, so nothing moves (the widget always does this). None: only play/pause on the cover.':
-    'Précédent et suivant. La barre s’élargit : elle s’agrandit vers la gauche quand la souris passe dessus. Place gardée : leur place est toujours là, rien ne bouge (toujours ainsi pour le widget). Aucun : seulement lecture/pause sur la pochette.',
+  'Previous and next buttons': 'Boutons précédent et suivant',
+  'Strip widens': 'S’élargit',
+  'Space kept': 'Place gardée',
+  'Strip widens: it grows to the left when you point at it. Space kept: their space is always there, so nothing moves (the widget always works this way). None: only play/pause, on the cover.':
+    'S’élargit : la barre grandit vers la gauche quand vous la survolez. Place gardée : leur place est toujours là, rien ne bouge (le widget fait toujours ainsi). Aucun : seulement lecture/pause, sur la pochette.',
   'Colors from the cover': 'Couleurs de la pochette',
   'Hide during full screen': 'Masquer en plein écran',
   'Fade when paused': 'Estomper en pause',
-  'Float during full screen': 'Flotter en plein écran',
+  'Use the other screen in full screen': 'Utiliser l’autre écran en plein écran',
   'Needs 2 screens': 'Demande 2 écrans',
-  'While a game or a video fills the main screen, the taskbar hides, and the strip with it: the widget shows on another screen until it ends.':
-    'Quand un jeu ou une vidéo est en plein écran sur l’écran principal, la barre des tâches se cache, et la barre Spotify avec elle : le widget s’affiche sur un autre écran jusqu’à la fin.',
-  'The floating widget fades after 2 minutes paused, and comes back when the mouse is over it or the music plays.':
-    'Le widget flottant s’estompe après 2 minutes en pause, et revient quand la souris passe dessus ou que la musique reprend.',
-  'About hiding during full screen': 'À propos du masquage en plein écran',
+  'When a game or video fills the main screen, the taskbar hides, and the strip with it. The song then shows as a widget on your other screen until it ends.':
+    'Quand un jeu ou une vidéo remplit l’écran principal, la barre des tâches se cache, et la barre Spotify avec elle. Le morceau s’affiche alors en widget sur votre autre écran jusqu’à la fin.',
+  'After 2 minutes paused, the floating widget fades. It comes back when you point at it or the music plays.':
+    'Après 2 minutes en pause, le widget flottant s’estompe. Il revient quand vous le survolez ou que la musique reprend.',
   'About “{name}”': 'À propos de « {name} »',
   'About this setting': 'À propos de ce réglage',
   'Only when it’s always on top': 'Seulement s’il est toujours au premier plan',
-  'The widget steps aside while a game or a video fills its screen. Only when it’s always on top.': 'Le widget s’efface quand un jeu ou une vidéo est en plein écran sur le même écran. Seulement s’il est toujours au premier plan.',
-  'The floating widget’s box. Black is pure black: an OLED screen’s pixels are off there.': 'Le fond du widget flottant. Noir est un noir pur : les pixels d’un écran OLED y sont éteints.',
-  "The floating widget takes a dark tint of the album cover's main color.": 'Le widget flottant prend une teinte sombre de la couleur principale de la pochette.',
+  'Hides the widget while a game or video fills its screen. Only works with Always on top.': 'Masque le widget quand un jeu ou une vidéo remplit son écran. Fonctionne seulement avec Toujours au premier plan.',
+  'The floating widget’s background. Black is pure black, which turns OLED pixels off.': 'Le fond du widget flottant. Noir est un noir pur, qui éteint les pixels OLED.',
+  'The floating widget’s background takes a dark shade of the album cover’s main color.': 'Le fond du widget flottant prend une nuance sombre de la couleur principale de la pochette.',
   'Scroll long names': 'Faire défiler les noms longs',
-  'A name too long for its room slides to show all of it: once when the song changes, then while the mouse is over it.':
-    'Un nom trop long pour sa place défile pour se montrer en entier : une fois au changement de morceau, puis tant que la souris est dessus.',
+  'Names too long to fit slide to show the rest: once when the song changes, then while you point at them.':
+    'Les noms trop longs défilent pour montrer la suite : une fois au changement de morceau, puis tant que vous les survolez.',
   'Now playing': 'En cours de lecture',
   'Nothing playing in Spotify': 'Rien en lecture dans Spotify',
   'Paused · {artist}': 'En pause · {artist}',
@@ -259,20 +258,18 @@ export const settings = {
   'Closing SyncR with {close} quits it, and the song goes too. To keep it, turn on “Close to the tray” in Settings → App.':
     'Fermer SyncR avec {close} le quitte, et le morceau disparaît aussi. Pour le garder, activez « Fermer dans la zone de notification » dans Paramètres → Application.',
   Battery: 'Batterie',
-  'About the battery check': 'À propos de la lecture de la batterie',
-  'Asked every minute, through the mouse’s 8K receiver, and shown in the taskbar left of the icons next to the clock. While the mouse sleeps, the last answer stays.':
-    'Demandée chaque minute, par le récepteur 8K de la souris, et affichée dans la barre des tâches à gauche des icônes près de l’horloge. Pendant que la souris dort, la dernière réponse reste.',
+  'Checked every minute through the 8K receiver, and shown in the taskbar, left of the icons by the clock. While the mouse sleeps, the last level stays.':
+    'Relevée chaque minute par le récepteur 8K, et affichée dans la barre des tâches, à gauche des icônes près de l’horloge. Pendant que la souris dort, le dernier niveau reste affiché.',
   'No answer yet': 'Pas encore de réponse',
   '{percent}%': '{percent} %',
   '{percent}%, charging': '{percent} %, en charge',
-  'Last answer': 'Dernière réponse',
-  'Last answer: {time}': 'Dernière réponse : {time}',
+  'Last reading': 'Dernière mesure',
+  'Last reading: {time}': 'Dernière mesure : {time}',
   'Asleep or out of reach': 'En veille ou hors de portée',
   '{time}, asleep or out of reach': '{time}, en veille ou hors de portée',
   'Low battery': 'Batterie faible',
-  'About low battery': 'À propos de la batterie faible',
-  'At or below this level, the number turns red and the pop-up warns you once, until the mouse charges above it again.':
-    'À ce niveau ou en dessous, le nombre passe en rouge et un pop-up vous prévient une fois, jusqu’à ce que la souris recharge au-dessus.',
+  'At or below this level, the number turns red and the pop-up warns you once. It warns again only after the mouse has charged above it.':
+    'À ce niveau ou en dessous, le nombre passe en rouge et le pop-up vous prévient une fois. Il ne prévient à nouveau qu’après une recharge au-dessus de ce niveau.',
   'Mouse battery low: {percent}': 'Batterie de la souris faible : {percent}',
   // Modules: Hardware (HardwareSettings.tsx, hardware.ts)
   Hardware: 'Matériel',
@@ -286,10 +283,9 @@ export const settings = {
   'Shows your CPU and GPU temperatures, loads, power, clocks, fan and memory in a small widget on your desktop.':
     'Affiche les températures, charges, consommations et fréquences du processeur et de la carte graphique, le ventilateur et la mémoire dans un petit widget sur votre bureau.',
   Readings: 'Mesures',
-  'Update every': 'Mise à jour toutes les',
-  'About the readings': 'À propos des mesures',
-  'Only the readings ticked below are read, except while Settings shows them: then they all are.':
-    'Seules les mesures cochées ci-dessous sont lues, sauf quand les Paramètres les affichent : elles le sont alors toutes.',
+  'Refresh every': 'Actualiser toutes les',
+  'Only the ticked readings are measured. While this page is open, all of them are, so you can see them.':
+    'Seules les mesures cochées sont relevées. Tant que cette page est ouverte, elles le sont toutes, pour que vous puissiez les voir.',
   '{n} s': '{n} s',
   'Show in the widget': 'Afficher dans le widget',
   CPU: 'Processeur',
@@ -304,12 +300,11 @@ export const settings = {
   Power: 'Consommation',
   '{n} W': '{n} W',
   Peaks: 'Pics',
-  'About peaks': 'À propos des pics',
   'Reset peaks': 'Remettre les pics à zéro',
   Reset: 'Remettre à zéro',
   'max {value}': 'max {value}',
-  'Next to each temperature and power: the highest since SyncR started, for the readings shown in the widget.':
-    'À côté de chaque température et consommation : la plus haute depuis le démarrage de SyncR, pour les mesures affichées dans le widget.',
+  'Shows the highest temperature and power since SyncR started, next to each one shown in the widget.':
+    'Affiche la température et la consommation les plus hautes depuis le démarrage de SyncR, à côté de chacune affichée dans le widget.',
   Fan: 'Ventilateur',
   Memory: 'Mémoire',
   'RAM used': 'RAM utilisée',
@@ -319,17 +314,15 @@ export const settings = {
   Widget: 'Widget',
   'Lock position and size': 'Verrouiller la position et la taille',
   'Click-through': 'Clics au travers',
-  'About click-through': 'À propos des clics au travers',
   'All clicks': 'Tous les clics',
   'Left clicks only': 'Clics gauches seuls',
-  'Clicks go to what’s under the widget. Hold Ctrl over it to click it: move it, open its menu. “Left clicks only”: a right-click still opens its menu.':
-    'Les clics vont à ce qui est sous le widget. Maintenez Ctrl dessus pour le cliquer : le déplacer, ouvrir son menu. « Clics gauches seuls » : un clic droit ouvre toujours son menu.',
+  'Clicks pass through the widget to what’s under it. Hold Ctrl to use the widget itself (move it, open its menu). With Left clicks only, a right-click still opens its menu.':
+    'Les clics traversent le widget jusqu’à ce qui est dessous. Maintenez Ctrl pour utiliser le widget lui-même (le déplacer, ouvrir son menu). Avec Clics gauches seuls, un clic droit ouvre toujours son menu.',
   'Temperatures in': 'Températures en',
   'Hot colors': 'Couleurs d’alerte',
-  'Show hot colors': 'Afficher les couleurs d’alerte',
-  'About hot colors': 'À propos des couleurs d’alerte',
-  'A temperature turns orange from its first limit and red from its second. Its color goes away once it’s {n} under that limit, so it doesn’t blink.':
-    'Une température passe en orange à partir de sa première limite et en rouge à partir de la seconde. Sa couleur s’en va une fois {n} sous cette limite, pour ne pas clignoter.',
+  'Color hot temperatures': 'Colorer les températures élevées',
+  'A temperature turns orange at its first limit and red at its second. It only goes back once it’s {n} below, so it doesn’t flicker.':
+    'Une température passe en orange à sa première limite et en rouge à la seconde. Elle ne revient qu’une fois {n} en dessous, pour ne pas clignoter.',
   'GPU memory': 'Mémoire graphique',
   'Orange from': 'Orange à partir de',
   'Red from': 'Rouge à partir de',
@@ -347,13 +340,13 @@ export const settings = {
   'SyncR blue': 'Bleu SyncR',
   Frame: 'Cadre',
   Background: 'Fond',
+  Opacity: 'Opacité',
   Size: 'Taille',
   '{percent} · {rpm} RPM': '{percent} · {rpm} tr/min',
   '{used} / {total} GB': '{used} / {total} Go',
   'Admin helper': 'Assistant administrateur',
-  'About the admin helper': 'À propos de l’assistant administrateur',
-  'The CPU temperature and power need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and only reads them when SyncR asks. Turning the module off leaves it resting.':
-    'La température et la consommation du processeur demandent des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne les lit que quand SyncR les demande. Désactiver le module le laisse au repos.',
+  'Reading the CPU temperature and power needs admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and reads them only when SyncR asks. With the module off, it stays idle.':
+    'Lire la température et la consommation du processeur demande des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne les lit que quand SyncR le demande. Module désactivé, il reste inactif.',
   'Set up': 'Installer',
   Start: 'Démarrer',
   Update: 'Mettre à jour',
@@ -388,22 +381,20 @@ export const settings = {
   'Open Google Messages': 'Ouvrir Google Messages',
   // Phone and PC (PhoneSettings.tsx)
   PC: 'PC',
-  'About the phone link': 'À propos du lien avec le téléphone',
-  'Links this PC with SyncR on your Android phone, on the home Wi-Fi only.': 'Relie ce PC à SyncR sur votre téléphone Android, uniquement sur le Wi-Fi de la maison.',
-  'About the PC link': 'À propos du lien avec le PC',
-  'Links this phone with SyncR on your PC, on the home Wi-Fi only.': 'Relie ce téléphone à SyncR sur votre PC, uniquement sur le Wi-Fi de la maison.',
+  'Connects this PC to SyncR on your Android phone, when both are on the same Wi-Fi.': 'Connecte ce PC à SyncR sur votre téléphone Android, quand les deux sont sur le même Wi-Fi.',
+  'Connects this phone to SyncR on your PC, when both are on the same Wi-Fi.': 'Connecte ce téléphone à SyncR sur votre PC, quand les deux sont sur le même Wi-Fi.',
   'Not paired': 'Non associé',
   'Pair…': 'Associer…',
   Forget: 'Oublier',
   'On the phone: SyncR → Settings → PC → Pair…, then type:': 'Sur le téléphone : SyncR → Paramètres → PC → Associer…, puis tapez :',
-  'Waiting for the phone… · valid {time}': 'En attente du téléphone… · valable {time}',
+  'Waiting for the phone… · code valid {time}': 'En attente du téléphone… · code valable {time}',
   'Wrong code 3 times: here’s a new one': 'Code erroné 3 fois : en voici un nouveau',
   'Your firewall may ask once: allow SyncR': 'Votre pare-feu peut demander : autorisez SyncR',
   'Wrong code too many times. Click Pair… for a new code.': 'Code erroné trop de fois. Cliquez sur Associer… pour un nouveau code.',
   'Wrong code too many times. On the PC: Settings → Phone → Pair… for a new code.':
     'Code erroné trop de fois. Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
-  'The code ran out. Click Pair… for a new code.': 'Le code a expiré. Cliquez sur Associer… pour un nouveau code.',
-  'Another SyncR on this PC is using the link. Close it, then try again.': 'Un autre SyncR sur ce PC utilise le lien. Fermez-le, puis réessayez.',
+  'The code expired. Click Pair… for a new one.': 'Le code a expiré. Cliquez sur Associer… pour en avoir un nouveau.',
+  'Another SyncR on this PC is using the connection. Close it, then try again.': 'Un autre SyncR sur ce PC utilise la connexion. Fermez-le, puis réessayez.',
   'Pair with {name}': 'Associer à {name}',
   'Pair with a PC': 'Associer à un PC',
   'Asking Android for “Nearby devices”…': 'Demande d’« Appareils à proximité » à Android…',
@@ -423,8 +414,7 @@ export const settings = {
   'Not paired · forgotten on {name}': 'Non associé · oublié sur {name}',
   'Not connected · last seen {time}': 'Non connecté · vu à {time}',
   'Not connected · last seen {date}': 'Non connecté · vu le {date}',
-  'Try the link': 'Tester le lien',
-  'About Ping': 'À propos du ping',
+  'Test the connection': 'Tester la connexion',
   'Sends a ping to {name}, which shows a short notice. Here you see how fast it answered.':
     'Envoie un ping à {name}, qui affiche un court message. Ici, vous voyez en combien de temps il a répondu.',
   'Pinging…': 'Ping en cours…',
@@ -433,14 +423,12 @@ export const settings = {
   'Ping from {name}': 'Ping de {name}',
   // Settings → Phone → Notifications (PhoneAppsSettings.tsx)
   'Notifications': 'Notifications',
-  'About phone notifications': 'À propos des notifications du téléphone',
-  'Shows the phone’s notifications on this PC: in the {phone} list of the title bar and, for apps with the bell, in the pop-up. Only the apps chosen below leave the phone. It needs notification access on the phone: SyncR → Settings → PC.':
-    'Affiche les notifications du téléphone sur ce PC : dans la liste {phone} de la barre de titre et, pour les applis avec la cloche, dans la pop-up. Seules les applis choisies ci-dessous quittent le téléphone. Il faut l’accès aux notifications sur le téléphone : SyncR → Paramètres → PC.',
+  'Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent. First turn on notification access on the phone: SyncR → Settings → PC.':
+    'Affiche les notifications de votre téléphone sur ce PC, dans la liste {phone} de la barre de titre, et dans la pop-up pour les applis avec la cloche. Seules les applis choisies ci-dessous sont envoyées. Activez d’abord l’accès aux notifications sur le téléphone : SyncR → Paramètres → PC.',
   'Notification access is on': 'Accès aux notifications activé',
   'Notification access is off on the phone': 'Accès aux notifications coupé sur le téléphone',
-  'Which apps': 'Quelles applis',
-  'Only those ticked': 'Cochées seulement',
-  'All but those ticked': 'Toutes sauf cochées',
+  'Only the ticked apps': 'Les applis cochées',
+  'All except the ticked': 'Toutes sauf cochées',
   'Ticked apps are sent': 'Les applis cochées sont envoyées',
   'Ticked apps aren’t sent': 'Les applis cochées ne sont pas envoyées',
   '{n} of {total}': '{n} sur {total}',
@@ -455,15 +443,15 @@ export const settings = {
   'Phone not connected: only the ticked apps show.': 'Téléphone non connecté : seules les applis cochées s’affichent.',
   // Settings → PC on the phone: its notifications on the PC (PhoneSettings.tsx)
   'Notifications on the PC': 'Notifications sur le PC',
-  'On · apps picked on the PC': 'Activées · applis choisies sur le PC',
+  'On · pick the apps on the PC': 'Activées · choisissez les applis sur le PC',
   'Needs notification access': 'Requiert l’accès aux notifications',
   'Tap Turn on, then the switch next to SyncR.': 'Touchez Activer, puis l’interrupteur à côté de SyncR.',
   'If it’s grayed (“Restricted setting”): in App info, {menu} → Allow restricted settings, then step 1 again.':
     'S’il est grisé (« Paramètre restreint ») : dans Infos sur l’appli, {menu} → Autoriser les paramètres restreints, puis refaites l’étape 1.',
   'Open App info': 'Ouvrir Infos sur l’appli',
-  'Battery → Unrestricted, so the link holds with SyncR closed.': 'Batterie → Sans restriction, pour que le lien tienne SyncR fermé.',
+  'Set Battery to Unrestricted, so the connection stays while SyncR is closed.': 'Passez la batterie en Sans restriction, pour que la connexion reste quand SyncR est fermé.',
   'Set it': 'Régler',
-  'Battery is optimized: Android may cut the link while SyncR is closed.': 'Batterie optimisée : Android peut couper le lien quand SyncR est fermé.',
+  'Battery is optimized: Android may cut the connection while SyncR is closed.': 'Batterie optimisée : Android peut couper la connexion quand SyncR est fermé.',
   'Set to Unrestricted': 'Passer en Sans restriction',
   'Turns what you type into proper signs: "quotes" into “quotes”, -- into —, -> into →, ... into …':
     'Transforme ce que vous tapez en vrais signes : les guillemets droits en guillemets typographiques, -- en —, -> en →, ... en …',
