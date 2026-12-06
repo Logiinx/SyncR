@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-06
+
 **Application**
 - **Amélioré :** fenêtre Paramètres plus haute, sa liste de sections ne défile plus
 
