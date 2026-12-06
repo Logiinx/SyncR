@@ -5674,14 +5674,16 @@ button {
 }
 
 /* Settings (SettingsDialog.tsx): the title row, then a sidebar of sections and the one shown on
-   its right. One fixed size, so switching sections never moves the window; a long section
-   scrolls on its own. Each setting a row: name, then its control, a thin line between rows. As
-   wide as the sidebar + the names' column + one control (no empty space on the right). */
+   its right. One size for every section, so switching never moves the window: at least 600px,
+   taller when the sidebar needs it (it never scrolls unless the screen is too short); a long
+   section scrolls on its own. Each setting a row: name, then its control, a thin line between
+   rows. As wide as the sidebar + the names' column + one control (no empty space on the right). */
 .dialog.sidebar-settings {
   width: min(778px, 100%); /* 190 + 20 + 350 + 16 + 170 + 20 + 10 (scrollbar) + 2 (borders) */
   display: flex;
   flex-direction: column;
-  height: min(600px, 100%);
+  min-height: min(600px, 100%);
+  max-height: 100%;
   padding: 0;
   overflow: hidden;
 }
@@ -5768,6 +5770,7 @@ button {
 
 .settings-page {
   position: relative; /* the taskbar battery scrolls to the mouse battery (offsetTop) */
+  contain: size; /* its length never makes the window taller: only the sidebar does */
   padding: 8px 20px 16px;
   overflow-y: auto;
   scrollbar-gutter: stable; /* short and long sections line up the same */

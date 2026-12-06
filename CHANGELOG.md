@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Better:** Settings window taller, so its list of sections never scrolls
+
 ## [2.1.1] - 2026-12-06
 
 **App**
