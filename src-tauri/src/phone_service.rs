@@ -45,8 +45,15 @@ pub async fn link_ping(links: State<'_, Links>) -> Result<u64, String> {
 /// Forget: tells the other side if connected (it forgets too), ends the connection. The page
 /// removes its own pairing.
 #[tauri::command]
-pub fn link_forget(links: State<'_, Links>) -> bool {
-  links.forget()
+pub async fn link_forget(links: State<'_, Links>) -> Result<bool, String> {
+  let links = links.inner().clone();
+  off_main(move || links.forget()).await
+}
+
+// Commands that can wait (a send to the other side, the port's threads ending, a phone
+// mid-handshake) run here: a plain command runs on the main thread and every window would freeze
+pub(crate) async fn off_main<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+  tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())
 }
 
 #[cfg(desktop)]
@@ -207,16 +214,17 @@ pub mod pc {
     }
   }
 
-  // Closes the port when nothing needs it any more (no code shown, not paired). Waits for both
-  // threads, so a new start right after can open the port again.
+  // Closes the port when nothing needs it any more (no code shown, not paired). Waits for the
+  // threads while holding `running`: a start meanwhile waits too, then opens the port again.
   fn stop_if_idle(link: &PhoneLink) {
+    let mut open = link.running.lock().unwrap();
     {
       let shared = link.shared.lock().unwrap();
       if shared.pairing.is_some() || shared.key.is_some() {
         return;
       }
     }
-    let Some(running) = link.running.lock().unwrap().take() else { return };
+    let Some(running) = open.take() else { return };
     running.stop.store(true, Ordering::Relaxed);
     drop(running.knock);
     // The connection thread waits for the next connection: one from here wakes it
@@ -299,29 +307,39 @@ pub mod pc {
 
   /// Pair…: a new code (and a new key for the phone), the port open. Error "port": another app
   /// holds it.
+  // The commands that open or close the port run off the main thread (off_main): closing waits
+  // for the port's threads (up to a phone's handshake), opening waits for a close in progress.
   #[tauri::command]
-  pub fn phone_pair_start(app: AppHandle, link: State<'_, PhoneLink>) -> Result<Code, String> {
-    let pairing = Pairing::new()?;
-    let shown = pairing.shown();
-    link.shared.lock().unwrap().pairing = Some(pairing);
-    if let Err(error) = start(&app, &link) {
-      link.shared.lock().unwrap().pairing = None;
-      return Err(error);
-    }
-    Ok(shown)
+  pub async fn phone_pair_start(app: AppHandle) -> Result<Code, String> {
+    off_main(move || {
+      let link = app.state::<PhoneLink>();
+      let pairing = Pairing::new()?;
+      let shown = pairing.shown();
+      link.shared.lock().unwrap().pairing = Some(pairing);
+      if let Err(error) = start(&app, &link) {
+        link.shared.lock().unwrap().pairing = None;
+        return Err(error);
+      }
+      Ok(shown)
+    })
+    .await?
   }
 
   /// Cancel, the code ran out, or Settings closed: no more code; the port closes if not paired
   #[tauri::command]
-  pub fn phone_pair_cancel(link: State<'_, PhoneLink>) {
-    link.shared.lock().unwrap().pairing = None;
-    stop_if_idle(&link);
+  pub async fn phone_pair_cancel(app: AppHandle) -> Result<(), String> {
+    off_main(move || {
+      let link = app.state::<PhoneLink>();
+      link.shared.lock().unwrap().pairing = None;
+      stop_if_idle(&link);
+    })
+    .await
   }
 
   /// The pairing key kept by the page (at start, after the PIN lock), or none (Forget): the port
   /// opens or closes. `phone`: the phone's last address, knocked at.
   #[tauri::command]
-  pub fn phone_link_key(app: AppHandle, link: State<'_, PhoneLink>, key: Option<String>, phone: Option<String>) -> Result<(), String> {
+  pub async fn phone_link_key(app: AppHandle, key: Option<String>, phone: Option<String>) -> Result<(), String> {
     let key = match key {
       Some(key) => {
         let bytes = STANDARD.decode(key).map_err(|e| e.to_string())?;
@@ -329,25 +347,29 @@ pub mod pc {
       }
       None => None,
     };
-    {
-      let mut shared = link.shared.lock().unwrap();
-      shared.key = key;
-      shared.phone = phone.and_then(|phone| phone.parse().ok());
-    }
-    match key {
-      Some(_) => {
-        // Already open (a code was shown): the knocks start over
-        if let Some(running) = link.running.lock().unwrap().as_ref() {
-          let _ = running.knock.send(());
+    off_main(move || {
+      let link = app.state::<PhoneLink>();
+      {
+        let mut shared = link.shared.lock().unwrap();
+        shared.key = key;
+        shared.phone = phone.and_then(|phone| phone.parse().ok());
+      }
+      match key {
+        Some(_) => {
+          // Already open (a code was shown): the knocks start over
+          if let Some(running) = link.running.lock().unwrap().as_ref() {
+            let _ = running.knock.send(());
+          }
+          start(&app, &link)
         }
-        start(&app, &link)
+        None => {
+          app.state::<Links>().end(&tell(&app));
+          stop_if_idle(&link);
+          Ok(())
+        }
       }
-      None => {
-        app.state::<Links>().end(&tell(&app));
-        stop_if_idle(&link);
-        Ok(())
-      }
-    }
+    })
+    .await?
   }
 }
 

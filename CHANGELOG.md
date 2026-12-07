@@ -12,6 +12,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** phone forgetting its PC pairing when the PC answered slowly
 - **Fixed:** phone cards and chats vanishing when a new message came in (PC only)
 - **Fixed:** SyncR jumping in front of other apps while a chat was open (PC only)
+- **Fixed:** SyncR freezing a moment when a pairing code closed or on Forget (PC only)
 
 ## [2.1.2] - 2026-12-06
 
