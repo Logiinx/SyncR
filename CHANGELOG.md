@@ -11,6 +11,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** pop-up position in Settings names each monitor, e.g. AOC Q27G3XMN (PC only)
 - **Fixed:** phone forgetting its PC pairing when the PC answered slowly
 - **Fixed:** phone cards and chats vanishing when a new message came in (PC only)
+- **Fixed:** SyncR jumping in front of other apps while a chat was open (PC only)
 
 ## [2.1.2] - 2026-12-06
 

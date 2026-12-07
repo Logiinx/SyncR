@@ -143,12 +143,26 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
+  // Opened by a click (Reply, a chat): the window takes the keyboard. Usable again later with no
+  // click (link back, a new message): only the field, and only if the window already has the
+  // keyboard and no other text field has it, or SyncR would jump in front of the app in use.
+  const opened = useRef(false)
   useEffect(() => {
+    const onOpen = !opened.current
+    opened.current = true
     if (disabled) return
-    void getCurrentWindow()
-      .setFocus()
-      .catch(() => {})
-      .finally(() => field.current?.focus())
+    if (onOpen) {
+      void getCurrentWindow()
+        .setFocus()
+        .catch(() => {})
+        .finally(() => field.current?.focus())
+      return
+    }
+    const active = document.activeElement as HTMLElement | null
+    const typing =
+      active !== field.current &&
+      (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || !!active?.isContentEditable)
+    if (document.hasFocus() && !typing) field.current?.focus()
   }, [disabled])
   const busy = useRef(false) // at once, so Enter pressed twice sends only once
   const send = async () => {

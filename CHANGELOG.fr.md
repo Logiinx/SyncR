@@ -11,6 +11,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** position des pop-ups dans Paramètres : nom de chaque écran (PC uniquement)
 - **Corrigé :** téléphone qui oubliait l’appairage quand le PC répondait lentement
 - **Corrigé :** cartes et discussions du téléphone qui disparaissaient à l’arrivée d’un message (PC uniquement)
+- **Corrigé :** SyncR qui passait devant les autres applis avec une discussion ouverte (PC uniquement)
 
 ## [2.1.2] - 2026-12-06
 
