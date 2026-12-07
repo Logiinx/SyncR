@@ -9,6 +9,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** click the mouse battery in the taskbar: time left, graph, past charges (PC only)
 - **New:** right-click the mouse battery in the taskbar to open its settings (PC only)
 - **Better:** pop-up position in Settings names each monitor, e.g. AOC Q27G3XMN (PC only)
+- **Fixed:** phone forgetting its PC pairing when the PC answered slowly
 - **Fixed:** phone cards and chats vanishing when a new message came in (PC only)
 
 ## [2.1.2] - 2026-12-06

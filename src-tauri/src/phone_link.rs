@@ -200,17 +200,21 @@ fn open(address: SocketAddr, mode: u8) -> io::Result<TcpStream> {
 
 /// The phone's side: connects to the PC at `address` and proves both have `key`. Error kind
 /// `PermissionDenied`: the PC answered but refused the key (it forgot this phone, or paired
-/// another); any other: the PC couldn't be reached.
+/// another); any other: the PC couldn't be reached (or was too slow: never a refusal, since two
+/// refusals make the phone forget the pairing).
 pub fn connect(address: SocketAddr, key: &Key) -> io::Result<(Sender, Receiver)> {
   let mut stream = open(address, LINK)?;
-  let refused = |_| io::Error::new(io::ErrorKind::PermissionDenied, "link: key refused");
   let mut handshake = builder(key, PROLOGUE)?.build_initiator().map_err(noise_error)?;
   let mut buffer = [0u8; 256];
   let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
   write_frame(&mut stream, &buffer[..length])?;
-  // The PC drops a connection with another key without a word
-  let answer = read_frame(&mut stream).map_err(refused)?;
-  handshake.read_message(&answer, &mut buffer).map_err(noise_error).map_err(refused)?;
+  // The PC closes a connection with another key without a word: a clean close is a refusal.
+  // A timeout, a reset or a garbled answer isn't (a suspended or busy PC, bad Wi-Fi, another program).
+  let answer = read_frame(&mut stream).map_err(|error| match error.kind() {
+    io::ErrorKind::UnexpectedEof => io::Error::new(io::ErrorKind::PermissionDenied, "link: key refused"),
+    _ => error,
+  })?;
+  handshake.read_message(&answer, &mut buffer).map_err(noise_error)?;
   let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
   halves(stream, noise)
 }
@@ -562,6 +566,28 @@ mod tests {
     let phone = connect(address, &[8; 32]);
     assert!(handle.join().unwrap().is_err());
     assert_eq!(phone.err().unwrap().kind(), io::ErrorKind::PermissionDenied);
+  }
+
+  // A PC that takes the connection but doesn't answer in time (suspended, busy with another
+  // connection), or answers garbage (another program): unreachable, never refused
+  #[test]
+  fn silent_or_garbled_pc_is_not_a_refusal() {
+    for answer in [None, Some(&b"\x00\x20not a noise answer at all, sorry"[..])] {
+      let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+      let address = listener.local_addr().unwrap();
+      let handle = thread::spawn(move || {
+        let mut stream = listener.accept().unwrap().0;
+        assert_eq!(read_mode(&mut stream).unwrap(), LINK);
+        read_frame(&mut stream).unwrap();
+        if let Some(answer) = answer {
+          stream.write_all(answer).unwrap();
+        }
+        thread::sleep(HANDSHAKE_TIME + Duration::from_secs(1));
+      });
+      let error = connect(address, &KEY).err().unwrap();
+      assert_ne!(error.kind(), io::ErrorKind::PermissionDenied, "{answer:?}: {error}");
+      handle.join().unwrap();
+    }
   }
 
   #[test]

@@ -9,6 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** clic sur la batterie de la souris : autonomie, graphique, charges (PC uniquement)
 - **Nouveau :** clic droit sur la batterie de la souris pour ouvrir ses réglages (PC uniquement)
 - **Amélioré :** position des pop-ups dans Paramètres : nom de chaque écran (PC uniquement)
+- **Corrigé :** téléphone qui oubliait l’appairage quand le PC répondait lentement
 - **Corrigé :** cartes et discussions du téléphone qui disparaissaient à l’arrivée d’un message (PC uniquement)
 
 ## [2.1.2] - 2026-12-06
