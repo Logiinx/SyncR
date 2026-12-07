@@ -36,6 +36,13 @@ const manifest = 'src-tauri/gen/android/app/src/main/AndroidManifest.xml'
 const manifestBefore = readFileSync(manifest, 'utf8')
 writeFileSync(manifest, manifestBefore.replace(/android:scheme="syncr(-dev)?"/, `android:scheme="${scheme}"`))
 
-const result = spawnSync('npx', ['tauri', 'android', ...args], { stdio: 'inherit', env, shell: true })
+// Ctrl+C stops the build too: Node then waits for it to end instead of quitting at once, so the
+// release link is still put back below
+process.on('SIGINT', () => {})
+// Node runs the tauri command's own file, without a shell: a shell would split the --config path
+// in two when the project's folder has a space in its name
+const tauri = resolve('node_modules/@tauri-apps/cli/tauri.js')
+const result = spawnSync(process.execPath, [tauri, 'android', ...args], { stdio: 'inherit', env })
 if (testBuild) writeFileSync(manifest, manifestBefore.replace(/android:scheme="syncr(-dev)?"/, 'android:scheme="syncr"'))
+if (result.error) console.error(result.error.message)
 process.exit(result.status ?? 1)
