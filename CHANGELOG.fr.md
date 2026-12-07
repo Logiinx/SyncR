@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** clic sur la batterie de la souris : autonomie, graphique, charges (PC uniquement)
+
 ## [2.1.2] - 2026-12-06
 
 **Application**

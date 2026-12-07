@@ -7,8 +7,10 @@ vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) =>
 
 import {
   addReading,
+  chargingSince,
   correctedPercent,
   daysLeft,
+  drainedFast,
   drainRate,
   jump,
   lastCharged,
@@ -127,5 +129,25 @@ describe('numbers shown', () => {
     h = feed(h, [...cycle(4 * DAY, 95, 83), ...cycle(6 * DAY, 95, 83)]) // 12, 12: last 3 = 14, 12, 12
     expect(correctedPercent(h, 80)).toBe(Math.round(80 - 38 / 3))
     expect(correctedPercent(h, 5)).toBe(0)
+  })
+})
+
+describe('pop-up details', () => {
+  test('charging since: the first reading of the current charge', () => {
+    const h = feed(empty(), [[0, 50, true], [HOUR, 60], [2 * HOUR, 59], [3 * HOUR, 70, true], [4 * HOUR, 80, true]])
+    expect(chargingSince(h)).toBe(3 * HOUR)
+    expect(chargingSince(feed(h, [[5 * HOUR, 70]]))).toBeNull()
+    expect(chargingSince(empty())).toBeNull()
+  })
+
+  test('drained fast: 1.5 × the middle of 3 known others', () => {
+    // Each cycle: unplugged, settled an hour later, then `drop` points over a day
+    const cycle = (at: number, drop: number): [number, number, boolean?][] => [
+      [at, 100, true], [at + MIN, 90], [at + 61 * MIN, 90], [at + DAY + 61 * MIN, 90 - drop],
+    ]
+    const h = feed(empty(), [...cycle(0, 6), ...cycle(2 * DAY, 7), ...cycle(4 * DAY, 6), ...cycle(6 * DAY, 11), [8 * DAY, 100, true]])
+    const fast = h.cycles.map((c) => drainedFast(c, h.cycles))
+    expect(fast).toEqual([false, false, false, true]) // 11 > 1.5 × 6
+    expect(drainedFast(h.cycles[3], h.cycles.slice(1))).toBe(false) // only 2 others known
   })
 })

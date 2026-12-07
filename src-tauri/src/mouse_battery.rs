@@ -129,7 +129,7 @@ pub fn mouse_battery_config(app: AppHandle, config: Config) {
     return;
   }
   let (sender, receiver) = mpsc::channel();
-  strip::start(app.clone());
+  strip::start();
   std::thread::spawn(move || run(app, receiver));
   *worker = Some(sender);
 }

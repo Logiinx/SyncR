@@ -41,6 +41,9 @@ function subscribe(listener: () => void) {
   }
 }
 
+// The low level as saved now: the pop-up's page may have waited a while, the setting changed meanwhile
+export const savedLow = () => ({ ...DEFAULTS, ...read<Partial<MouseBatterySettings>>(KEY, {}) }).low
+
 export function useMouseBattery() {
   return useSyncExternalStore(subscribe, () => current)
 }
@@ -140,7 +143,7 @@ export function tipText({ last, answering }: MouseBatteryStatus) {
   return lines.join('\n')
 }
 
-// A click on the taskbar strip (strip.rs): App opens Settings on the Mouse battery window
+// The pop-up's ⚙ (widget_menu.rs, "settings"): App opens Settings on the Mouse battery window
 export function listenMouseBatteryOpen(open: () => void) {
   if (!isPcApp()) return () => {}
   const stop = listen('mouse-battery-open', open)

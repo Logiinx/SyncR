@@ -3,7 +3,8 @@
 // the clock's font and a blue bolt on the mouse while charging; half strength and a "Zz" (the
 // taskbar's white or black) when the last check got no answer.
 // Hover: a soft highlight like the taskbar's own icons and a tooltip (its words come from the
-// page). A click opens the Mouse battery window in SyncR.
+// page). A click opens its pop-up just above it (widget_menu.rs, made ready while the mouse is
+// over it, so it shows at once).
 // Its own thread: once inside the taskbar it shares Windows' input with it, so it must never wait
 // on anything slow (the receiver is asked by the check thread). Placed again every second: the
 // notification area changes width when icons come and go, and an Explorer restart takes the strip
@@ -13,11 +14,11 @@
 use super::gdi::Canvas;
 use super::{check_now, config, lock, shown, theme, tip, wide};
 use crate::taskbar::{self, register, rounded_box, scaled, Spot, Tooltip};
+use crate::widget_menu::{self, Owner};
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{DT_LEFT, FW_NORMAL, FW_SEMIBOLD};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -52,15 +53,13 @@ pub const SMALL: Size = Size { icon: 16, text: 12 };
 pub const MEDIUM: Size = Size { icon: 17, text: 13 };
 pub const LARGE: Size = Size { icon: 19, text: 14 };
 
-// The running strip thread's hidden window (0: none), the number of the latest start or stop (an
-// older thread that comes up late closes itself), and the app (clicks)
+// The running strip thread's hidden window (0: none), and the number of the latest start or stop
+// (an older thread that comes up late closes itself)
 static CONTROLLER: Mutex<isize> = Mutex::new(0);
 static STARTS: AtomicU64 = AtomicU64::new(0);
-static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 
 // The module turned on
-pub fn start(app: AppHandle) {
-  *lock(&APP) = Some(app);
+pub fn start() {
   let start = STARTS.fetch_add(1, Ordering::SeqCst) + 1;
   std::thread::spawn(move || run(start));
 }
@@ -181,6 +180,10 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       0
     }
     WM_TIMER | WM_REFRESH => {
+      if message == WM_TIMER && wparam == PLACE_TIMER {
+        let strip = LOCAL.with(|local| local.try_borrow().map(|local| local.strip).unwrap_or(null_mut()));
+        widget_menu::away(Owner::MouseBattery, strip);
+      }
       place();
       0
     }
@@ -223,15 +226,12 @@ unsafe extern "system" fn strip_proc(window: HWND, message: u32, wparam: WPARAM,
     // A click never takes the focus from the app in front
     WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
     WM_LBUTTONUP => {
-      if let Some(app) = lock(&APP).clone() {
-        let _ = app.emit("mouse-battery-open", ());
-        let handle = app.clone();
-        let _ = app.run_on_main_thread(move || crate::show_main(&handle));
-      }
+      widget_menu::open_popup(Owner::MouseBattery, window);
       0
     }
-    // The mouse came over it: highlight, and hear when it leaves
+    // The mouse came over it: highlight, hear when it leaves, and its pop-up gets ready
     WM_MOUSEMOVE => {
+      widget_menu::prepare(Owner::MouseBattery, window);
       if !HOVER.get() {
         HOVER.set(true);
         let mut track = TRACKMOUSEEVENT {
@@ -271,6 +271,7 @@ fn hide(local: &mut Local) {
   local.drawn = None;
   HOVER.set(false);
   taskbar::set_battery_left(None);
+  widget_menu::away(Owner::MouseBattery, null_mut()); // a waiting pop-up goes with it
 }
 
 // false: it couldn't be drawn or put in the taskbar

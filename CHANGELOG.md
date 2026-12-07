@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **New:** click the mouse battery in the taskbar: time left, graph, past charges (PC only)
+
 ## [2.1.2] - 2026-12-06
 
 **App**

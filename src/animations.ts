@@ -46,6 +46,8 @@ export function useSlideIn() {
 
 // A menu folds up from the bottom (its shadow, up to 24px around, stays visible)
 const FOLD = [{ clipPath: 'inset(-24px)' }, { clipPath: 'inset(0 -24px 100% -24px)' }]
+// The mouse battery pop-up, above the taskbar: folds down into it
+const FOLD_DOWN = [{ clipPath: 'inset(-24px)' }, { clipPath: 'inset(100% -24px 0 -24px)' }]
 
 // A closing animation (big things by default)
 export function play(el: Element | null, keyframes: Keyframe[], duration = TIMING.closeBig) {
@@ -435,6 +437,7 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
   // the text colors. The slash menu and the note picker: COPY_EXITS.
   ['.menu-backdrop', (el) => [play(el.firstElementChild, FOLD, TIMING.closeSmall)]],
   ['.color-popover', (el) => [play(el, FOLD, TIMING.closeSmall)]],
+  ['.battery-popup-backdrop', (el) => [play(el.firstElementChild, FOLD_DOWN, TIMING.closeSmall)]],
   // Side panels (index.css): the Board glides out to the right, the sidebar to the left. PC: it
   // keeps its room meanwhile, the page takes it back at the end. Phone: over the page, the shade
   // fades.

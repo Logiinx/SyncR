@@ -144,3 +144,26 @@ export function lastCharged(history: History): number | null {
 function average(numbers: number[]): number | null {
   return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null
 }
+
+// While charging: when this charge began (its first charging reading; null when not charging)
+export function chargingSince(history: History): number | null {
+  const readings = history.readings
+  if (!readings[readings.length - 1]?.charging) return null
+  let index = readings.length - 1
+  while (index > 0 && readings[index - 1].charging) index--
+  return readings[index].at
+}
+
+// A cycle that drained much faster than usual (1.5 × the middle value of the others, from 3 known
+// others on), shown in orange in the pop-up's Charges
+export function drainedFast(cycle: Cycle, cycles: Cycle[]): boolean {
+  const own = perDay(cycle)
+  const others = cycles
+    .filter((c) => c !== cycle)
+    .map(perDay)
+    .filter((n): n is number => n != null)
+    .sort((a, b) => a - b)
+  if (own == null || others.length < 3) return false
+  const middle = others.length % 2 ? others[(others.length - 1) / 2] : (others[others.length / 2 - 1] + others[others.length / 2]) / 2
+  return own > middle * 1.5
+}

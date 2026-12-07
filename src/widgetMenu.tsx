@@ -7,6 +7,7 @@ import { applyAppearance, loadAppearance } from './appearance'
 import { useLanguage } from './i18n'
 import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
+import MouseBatteryPopup from './MouseBatteryPopup'
 import { isPcApp } from './platform'
 
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify
@@ -15,10 +16,13 @@ import { isPcApp } from './platform'
 // at once; it's removed when the menu closes, or a few seconds after the mouse leaves without a
 // right-click. The app's own menu (ContextMenu), so it looks and behaves the same. Whose menu it
 // is comes with each right-click: one window serves them all.
+// The mouse battery strip's left click shows its pop-up here too (MouseBatteryPopup), above the strip.
 
 // Whose menu, where to open: the mouse, and the window's size, in screen pixels
 interface OpenAt {
-  for: 'hardware' | 'spotify-strip' | 'spotify-widget'
+  for: 'hardware' | 'spotify-strip' | 'spotify-widget' | 'mouse-battery'
+  popup?: boolean // the mouse battery's pop-up, not a menu
+  anchor?: { left: number; top: number; right: number; bottom: number } | null // the pop-up's owner, screen pixels
   x: number
   y: number
   w: number
@@ -107,6 +111,14 @@ function WidgetMenu() {
 
   if (!at || !ready || closing) return null
   const props = { x: at.x / devicePixelRatio, y: at.y / devicePixelRatio, send, onClose: () => setClosing(true) }
+  if (at.for === 'mouse-battery') {
+    if (!at.popup) return null // its right-click menu: next step
+    const settings = () => {
+      void send('settings')
+      setClosing(true)
+    }
+    return <MouseBatteryPopup anchor={at.anchor ?? null} x={props.x} y={props.y} onSettings={settings} onClose={props.onClose} />
+  }
   return at.for === 'hardware' ? <HardwareMenu {...props} /> : <SpotifyMenu {...props} widget={at.for === 'spotify-widget'} monitors={at.monitors ?? 1} />
 }
 

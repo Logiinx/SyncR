@@ -1,5 +1,5 @@
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify strip
-// and the Spotify widget): a page of its own (widget-menu.html) in a see-through window over (all but one
+// and the Spotify widget), and the mouse battery strip's pop-up: a page of its own (widget-menu.html) in a see-through window over (all but one
 // column of) the monitor, so the menu and its side lists can open anywhere on it, and a click elsewhere
 // lands on it and closes the menu, like the app's own menus. Making that window and loading its
 // page takes ~0.1 s (measured), which showed as a pause before the menu, so it's made hidden as
@@ -27,6 +27,7 @@ pub enum Owner {
   Hardware,
   SpotifyStrip,
   SpotifyWidget,
+  MouseBattery,
 }
 
 impl Owner {
@@ -36,6 +37,7 @@ impl Owner {
       Owner::Hardware => "hardware",
       Owner::SpotifyStrip => "spotify-strip",
       Owner::SpotifyWidget => "spotify-widget",
+      Owner::MouseBattery => "mouse-battery",
     }
   }
   // For the main window: "<module>-menu" (a choice) and "<module>-open" (its settings…)
@@ -43,6 +45,7 @@ impl Owner {
     match self {
       Owner::Hardware => "hardware",
       Owner::SpotifyStrip | Owner::SpotifyWidget => "spotify",
+      Owner::MouseBattery => "mouse-battery",
     }
   }
 }
@@ -60,7 +63,7 @@ struct MenuState {
   owner: Owner,           // the last one the mouse was over, or the one it's open for
   window: isize,          // that one's window (screen pixels: the mouse over it keeps a waiting menu)
   area: RECT,             // the monitor it covers (screen pixels)
-  open_at: Option<POINT>, // right-clicked while it was being made: opened there once its page is in
+  open_at: Option<(POINT, bool)>, // clicked while it was being made: opened there once its page is in (true: the pop-up)
   away: u32,              // seconds the mouse has been off the owner while it waits
   making: u32,            // seconds it has been loading
   made: u64,              // which menu (each one made gets the next number): a late one knows it's not wanted
@@ -135,6 +138,17 @@ pub fn prepare(owner: Owner, window: HWND) {
 // Right-click on an owner: its menu where the mouse is. Waiting: shown now; still being made:
 // once its page is in; not made (a right-click without a move over it first): made now.
 pub fn open(owner: Owner, window: HWND) {
+  open_as(owner, window, false);
+}
+
+// Left click on the mouse battery strip: its pop-up just above it, in the same window as the menus
+// (ready as soon as the mouse is over the strip; a click anywhere else, the strip too, lands on
+// the window and closes it)
+pub fn open_popup(owner: Owner, window: HWND) {
+  open_as(owner, window, true);
+}
+
+fn open_as(owner: Owner, window: HWND, popup: bool) {
   let Some((mouse, area)) = mouse_monitor() else { return };
   let made_for = {
     let mut state = lock(&STATE);
@@ -145,7 +159,7 @@ pub fn open(owner: Owner, window: HWND) {
     state.window = window as isize;
     match state.stage {
       Stage::Making => {
-        state.open_at = Some(mouse);
+        state.open_at = Some((mouse, popup));
         return;
       }
       Stage::Waiting => {
@@ -156,12 +170,12 @@ pub fn open(owner: Owner, window: HWND) {
     }
   };
   match made_for {
-    Some(made_for) => show(owner, mouse, area, made_for),
-    None => make(area, Some(mouse)),
+    Some(made_for) => show(owner, mouse, area, made_for, popup),
+    None => make(area, Some((mouse, popup))),
   }
 }
 
-fn make(area: RECT, open_at: Option<POINT>) {
+fn make(area: RECT, open_at: Option<(POINT, bool)>) {
   let Some(app) = lock(&APP).clone() else { return };
   let made = {
     let mut state = lock(&STATE);
@@ -258,8 +272,9 @@ fn place(menu: &tauri::WebviewWindow, area: RECT) {
 
 // Tells its page whose menu it is, where the mouse is and the window's size in screen pixels
 // (moved first if the right-click is on another monitor than the one it was made for); the page
-// draws the menu once the window has that size, then asks to be shown (widget_menu "ready")
-fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT) {
+// draws the menu once the window has that size, then asks to be shown (widget_menu "ready").
+// The pop-up also gets its owner's place (screen pixels, from the window's corner): it opens above it.
+fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT, popup: bool) {
   let Some(app) = lock(&APP).clone() else { return };
   std::thread::spawn(move || {
     let Some(menu) = app.get_webview_window(MENU) else { return };
@@ -269,7 +284,20 @@ fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT) {
       place(&menu, area);
     }
     let area = covered(area);
+    let mut owner_rect = NO_AREA;
+    let owner_window = lock(&STATE).window as HWND;
+    // The owner's window may be gone meanwhile: then no place, and the page uses the mouse
+    let anchor = (popup && !owner_window.is_null() && unsafe { GetWindowRect(owner_window, &mut owner_rect) } != 0).then(|| {
+      serde_json::json!({
+        "left": owner_rect.left - area.left,
+        "top": owner_rect.top - area.top,
+        "right": owner_rect.right - area.left,
+        "bottom": owner_rect.bottom - area.top,
+      })
+    });
     let at = serde_json::json!({
+      "popup": popup,
+      "anchor": anchor,
       "for": owner.page(),
       "x": mouse.x - area.left,
       "y": mouse.y - area.top,
@@ -350,12 +378,12 @@ pub fn widget_menu(app: AppHandle, action: String, choice: Option<serde_json::Va
         return;
       }
       match state.open_at.take() {
-        Some(mouse) => {
+        Some((mouse, popup)) => {
           state.stage = Stage::Open;
           let made_for = state.area;
           drop(state);
           let area = mouse_monitor().map(|(_, area)| area).unwrap_or(made_for);
-          show(owner, mouse, area, made_for);
+          show(owner, mouse, area, made_for, popup);
         }
         // Its owner went meanwhile (module off, nothing to show): not needed
         None if unsafe { IsWindowVisible(state.window as HWND) } == 0 => {
