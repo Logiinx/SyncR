@@ -116,9 +116,11 @@ function setConnected(connected: boolean) {
   if (connected) seenTimer = window.setInterval(seen, 60_000)
 }
 
+// The page's copy changes first: a "phone-address" arriving while the disk write runs then adds
+// to the new pairing, not the old one (whose write would land last and bring the old key back)
 export async function savePairing(pairing: Pairing) {
-  await store(pairing)
   changed(pairing)
+  await store(pairing)
   setLink({ forgottenBy: null })
 }
 

@@ -9,7 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** clic sur la batterie de la souris : autonomie, graphique, charges (PC uniquement)
 - **Nouveau :** clic droit sur la batterie de la souris pour ouvrir ses réglages (PC uniquement)
 - **Amélioré :** position des pop-ups dans Paramètres : nom de chaque écran (PC uniquement)
-- **Corrigé :** téléphone qui oubliait l’appairage quand le PC répondait lentement
+- **Corrigé :** téléphone qui oubliait l’appairage : PC lent, ou redémarrage après un nouvel appairage
 - **Corrigé :** cartes et discussions du téléphone qui disparaissaient à l’arrivée d’un message (PC uniquement)
 - **Corrigé :** SyncR qui passait devant les autres applis avec une discussion ouverte (PC uniquement)
 - **Corrigé :** SyncR figé un instant à la fin d’un code d’association ou sur Oublier (PC uniquement)
