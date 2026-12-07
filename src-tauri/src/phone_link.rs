@@ -122,7 +122,17 @@ pub fn find_pcs(to: SocketAddr, wait: Duration) -> io::Result<Vec<(SocketAddr, S
     let until = next_call.min(start + wait);
     let left = until.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
     socket.set_read_timeout(Some(left))?;
-    let Ok((length, from)) = socket.recv_from(&mut buffer) else { continue };
+    let (length, from) = match socket.recv_from(&mut buffer) {
+      Ok(got) => got,
+      Err(error) => {
+        // A timeout has waited already; another error comes back at once, so pause a moment
+        // instead of spinning until `wait` is up.
+        if !matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) {
+          std::thread::sleep(left.min(Duration::from_millis(50)));
+        }
+        continue;
+      }
+    };
     let Some(name) = buffer[..length].strip_prefix(ANSWER) else { continue };
     let Ok(name) = std::str::from_utf8(name) else { continue };
     if !found.iter().any(|(address, _)| *address == from) {
