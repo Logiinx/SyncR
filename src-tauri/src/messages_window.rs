@@ -29,6 +29,17 @@ fn open_in_browser(app: &tauri::AppHandle, url: &tauri::Url) {
   }
 }
 
+// A CSS color as written in index.css: "#rrggbb" or the short "#rgb" (the black themes' "#000")
+fn rgb(color: &str) -> Option<(u8, u8, u8)> {
+  let hex = color.trim().strip_prefix('#')?;
+  let digit = |i: usize, width: usize| u8::from_str_radix(hex.get(i * width..(i + 1) * width)?, 16).ok();
+  match hex.len() {
+    6 => Some((digit(0, 2)?, digit(1, 2)?, digit(2, 2)?)),
+    3 => Some((digit(0, 1)? * 17, digit(1, 1)? * 17, digit(2, 1)? * 17)),
+    _ => None,
+  }
+}
+
 // The bar on top, Google's page under it. bar_height: in the app's scale (CSS pixels).
 fn place_pages(window: &tauri::Window, bar_height: f64) {
   use tauri::{PhysicalPosition, PhysicalSize, Rect};
@@ -53,7 +64,7 @@ fn place_pages(window: &tauri::Window, bar_height: f64) {
 }
 
 // bar: what the bar shows, already encoded for an address (plain: true). bg: the bar's color until
-// it's drawn, as "#rrggbb". zoom: the app's scale (Settings → App scaling), Google's page follows it.
+// it's drawn, as "#rrggbb" or "#rgb". zoom: the app's scale (Settings → App scaling), Google's page follows it.
 // Already open: brought to the front.
 #[tauri::command]
 pub async fn open_messages_window(app: tauri::AppHandle, bar: String, bar_height: f64, bg: String, zoom: f64) -> Result<(), String> {
@@ -68,8 +79,8 @@ pub async fn open_messages_window(app: tauri::AppHandle, bar: String, bar_height
     return window.set_focus().map_err(|e| e.to_string());
   }
   let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("google-messages");
-  let color = u32::from_str_radix(bg.trim_start_matches('#'), 16).unwrap_or(0x161616);
-  let color = Color((color >> 16) as u8, (color >> 8) as u8, color as u8, 255);
+  let (r, g, b) = rgb(&bg).unwrap_or((0x16, 0x16, 0x16));
+  let color = Color(r, g, b, 255);
   // With its border for now, removed below before its size is set
   let window = WindowBuilder::new(&app, MESSAGES_WINDOW)
     .title("Google Messages")
@@ -181,4 +192,20 @@ pub fn messages_bar(webview: tauri::Webview, action: String) -> Result<(), Strin
     let _ = site.set_focus();
   }
   result.map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::rgb;
+
+  #[test]
+  fn reads_long_and_short_colors() {
+    assert_eq!(rgb("#161616"), Some((0x16, 0x16, 0x16)));
+    assert_eq!(rgb(" #1E2a3b "), Some((0x1e, 0x2a, 0x3b)));
+    assert_eq!(rgb("#000"), Some((0, 0, 0)));
+    assert_eq!(rgb("#f80"), Some((0xff, 0x88, 0x00)));
+    for wrong in ["", "#", "161616", "#12345", "#12345g", "#ééé", "rgb(0, 0, 0)"] {
+      assert_eq!(rgb(wrong), None, "{wrong}");
+    }
+  }
 }
