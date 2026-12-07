@@ -145,8 +145,9 @@ impl Links {
     session.send(message).is_ok()
   }
 
-  /// A new connection: replaces the one before (ended without a "lost" for it), tells
-  /// `Connected`, then `Lost` or `Forgotten` when it ends by itself
+  /// A new connection: replaces the one before (ended without a "lost" for it, nor the
+  /// listener's `ended`: the other side answers through the newer one, so what waits for an
+  /// answer keeps waiting), tells `Connected`, then `Lost` or `Forgotten` when it ends by itself
   pub fn start(&self, side: Side, sender: Sender, mut receiver: Receiver, tell: Tell) -> io::Result<()> {
     receiver.set_timeout(Some(LOST))?;
     let id = self.0.next.fetch_add(1, Ordering::Relaxed);

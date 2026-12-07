@@ -997,6 +997,7 @@ mod tests {
     pressed: Arc<Mutex<Vec<(String, u32, Option<String>)>>>,
     more_apps: Arc<Mutex<usize>>, // apps after Bank and Chat (long names)
     slow: Arc<Mutex<Duration>>,   // how long the app list takes
+    slow_press: Arc<Mutex<Duration>>,
   }
 
   impl Android for FakeAndroid {
@@ -1016,6 +1017,7 @@ mod tests {
       true
     }
     fn act(&self, key: &str, index: u32, text: Option<&str>) -> bool {
+      std::thread::sleep(*self.slow_press.lock().unwrap());
       self.pressed.lock().unwrap().push((key.into(), index, text.map(String::from)));
       key != "refused"
     }
@@ -1591,5 +1593,23 @@ mod tests {
     assert_eq!(popped(&pair), vec!["a"]);
     assert!(!pair.pc.act("a", 2, None));
     assert!(pair.android.pressed.lock().unwrap().is_empty());
+  }
+
+  #[test]
+  fn a_press_answered_over_the_next_connection() {
+    // The phone answers through whichever connection is current: a press still waiting when a
+    // newer connection replaces the old one keeps waiting, its answer may come that way
+    let pair = pair(|phone| phone.posted(&with_buttons("a")));
+    changed(&pair);
+    *pair.android.slow_press.lock().unwrap() = Duration::from_millis(500);
+    let pc = pair.pc.clone();
+    let press = std::thread::spawn(move || pc.act("a", 2, None));
+    std::thread::sleep(Duration::from_millis(200)); // the phone is pressing
+    // The PC takes the new connection before it heard the old one end (Wi-Fi dropped)
+    let ((pc_out, pc_in), (phone_out, phone_in)) = halves();
+    pair.pc_links.start(Side::Pc, pc_out, pc_in, Arc::new(|_| {})).unwrap();
+    pair.phone_links.start(Side::Phone, phone_out, phone_in, Arc::new(|_| {})).unwrap();
+    assert!(press.join().unwrap());
+    assert_eq!(pair.android.pressed.lock().unwrap().len(), 1);
   }
 }
