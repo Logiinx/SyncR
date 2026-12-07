@@ -31,7 +31,7 @@ import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './Vid
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
 import { isPcApp } from './platform'
 import { closePhonePopped, dismissPhoneNotices, usePhonePopped, type PhonePopped } from './phoneNotices'
-import { phoneFadeKey, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
+import { phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's low warning,
@@ -184,17 +184,17 @@ function ReminderPopup() {
   // The same list until the cards change (a new one each time would restart the fade timers)
   const videoKeys = videos.map(({ alert }) => videoFadeKey(alert.id)).join(' ')
   const queuedKey = queued && queuedFadeKey(queued.at)
-  const phoneKeys = phone.notices.map((notice) => phoneFadeKey(notice.key)).join('\n') // a key may hold spaces
+  const phoneList = phoneFadeList(phone.notices)
   const [replying, setReplying] = useState<Set<string>>(new Set()) // phone cards being answered: they don't fade
   const fadeCards = useMemo(
     () => [
       ...(battery ? [{ key: LOW_ALERT_ID }] : []),
       ...mails,
       ...(videoKeys ? videoKeys.split(' ').map((key) => ({ key })) : []),
-      ...(phoneKeys ? phoneKeys.split('\n').map((key) => ({ key, opened: replying.has(key) })) : []),
+      ...phoneFadeCards(phoneList, replying),
       ...(queuedKey ? [{ key: queuedKey, fadeAfter: QUEUED_FADE_SECONDS }] : []),
     ],
-    [battery, mails, videoKeys, phoneKeys, replying, queuedKey],
+    [battery, mails, videoKeys, phoneList, replying, queuedKey],
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
@@ -321,12 +321,9 @@ export function PhonePopup() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [moving])
-  const phoneKeys = phone.notices.map((notice) => phoneFadeKey(notice.key)).join('\n') // a key may hold spaces
+  const phoneList = phoneFadeList(phone.notices)
   const [replying, setReplying] = useState<Set<string>>(new Set())
-  const fadeCards = useMemo(
-    () => (phoneKeys ? phoneKeys.split('\n').map((key) => ({ key, opened: replying.has(key) })) : []),
-    [phoneKeys, replying],
-  )
+  const fadeCards = useMemo(() => phoneFadeCards(phoneList, replying), [phoneList, replying])
   const { fading } = useFade(fadeCards, moving)
   return (
     <div ref={listRef} className={`reminder-popup${moving ? ' moving' : ''}`} role="alert">
@@ -370,10 +367,12 @@ function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery:
 // seconds (fadeAfter), whatever the setting.
 const FADE_OUT_MS = 400 // the fade itself (index.css, .reminder-alert.fading)
 
-function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number }[], reading: boolean) {
+// `version`: a card updated in place (a phone chat's new message) counts as new again.
+function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number; version?: number }[], reading: boolean) {
   const [hovered, setHovered] = useState(false)
   const [fading, setFading] = useState<Set<string>>(new Set())
-  const since = useRef(new Map<string, number>()) // when each card appeared (or the pause ended)
+  // When each card appeared (or was updated, or the pause ended)
+  const since = useRef(new Map<string, { at: number; version?: number }>())
 
   useEffect(() => {
     const root = document.documentElement
@@ -391,12 +390,17 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number }[],
   useEffect(() => {
     const seconds = loadBackground().emailFade
     const now = Date.now()
-    for (const key of since.current.keys()) {
-      if (!mails.some((mail) => mail.key === key)) since.current.delete(key) // gone
+    const restarted = new Set<string>() // gone or updated
+    for (const [key, seen] of since.current) {
+      const card = mails.find((mail) => mail.key === key)
+      if (card && card.version === seen.version) continue
+      since.current.delete(key)
+      restarted.add(key)
     }
-    // Gone cards aren't fading any more: one coming back (a phone chat's new message) shows again
+    // Gone or updated cards aren't fading any more: one coming back or updated (a phone chat's
+    // new message) shows again
     setFading((keys) => {
-      const kept = new Set([...keys].filter((key) => mails.some((mail) => mail.key === key)))
+      const kept = new Set([...keys].filter((key) => !restarted.has(key) && mails.some((mail) => mail.key === key)))
       return kept.size === keys.size ? keys : kept
     })
     if (paused) {
@@ -409,8 +413,8 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number }[],
     for (const mail of mails.filter((m) => !m.opened)) {
       const wait = mail.fadeAfter ?? seconds
       if (!wait) continue
-      if (!since.current.has(mail.key)) since.current.set(mail.key, now)
-      const left = since.current.get(mail.key)! + wait * 1000 - now
+      if (!since.current.has(mail.key)) since.current.set(mail.key, { at: now, version: mail.version })
+      const left = since.current.get(mail.key)!.at + wait * 1000 - now
       timers.push(setTimeout(() => {
         setFading((keys) => new Set(keys).add(mail.key))
         const out = loadAppearance().animations ? FADE_OUT_MS : 0

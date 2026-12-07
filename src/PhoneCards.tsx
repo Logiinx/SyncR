@@ -363,6 +363,15 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
 // A card's key among the pop-up's fading cards (ReminderPopup.tsx)
 export const phoneFadeKey = (key: string) => `phone:${key}` // i18n-ok
 
+// The phone's cards for the pop-up's fade, as one text that stays the same until they change (a
+// new list each time would restart the fade timers). `version` = when the phone last posted it:
+// an updated card (a chat's new message) starts its delay again.
+export const phoneFadeList = (notices: PhoneNotice[]) =>
+  JSON.stringify(notices.map((notice) => [phoneFadeKey(notice.key), notice.posted]))
+
+export const phoneFadeCards = (list: string, replying: Set<string>) =>
+  (JSON.parse(list) as [string, number][]).map(([key, version]) => ({ key, version, opened: replying.has(key) }))
+
 // In the PC pop-up, its own box below SyncR's (mockup popup-shared-look B2), or the phone's own
 // window: a "📱 N phone notifications" line (the phone's color, Settings → Appearance) above them, its
 // "Close all" from 2, like the emails' head. ✕ and Close all only close cards here (still on the
