@@ -16,6 +16,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** PC showing a pairing as done when the phone never got it
 - **Fixed:** pop-up phone card fading right after a new message came in (PC only)
 
+**Notes**
+- **Fixed:** picture menu resizing or deleting another picture after a sync
+
 ## [2.1.2] - 2026-12-06
 
 **App**

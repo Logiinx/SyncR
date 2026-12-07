@@ -21,7 +21,7 @@ import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
 import { useFoldAnimation, useListItem } from './animations'
 import { currentZoom } from './appearance'
 import { linkMenu } from './linkPreviews'
-import { Image, imageMenuItems } from './image'
+import { Image, imageAt, imageMenuItems, imageSpot, type ImageSpot } from './image'
 import { syncSoon } from './autoSync'
 
 const SAVE_DELAY_MS = 500
@@ -76,7 +76,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
     y: number
     editing?: boolean
     link?: ReturnType<typeof linkMenu>
-    image?: { src: string; pos: number } // right-clicked on a picture: its address ('' while it downloads), its place
+    image?: { src: string; spot: ImageSpot } // right-clicked on a picture: its address ('' while it downloads), which one
   } | null>(null)
   const [editing, setEditing] = useState(autoFocus)
   const [editingTitle, setEditingTitle] = useState(false)
@@ -183,11 +183,11 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
   // Delete image (the picture's menu): saved at once, so the Board can offer Undo and Ctrl+Z.
   // The picture was all the card had: the whole card goes instead, picture included, so Undo
   // brings both back (no blank card left behind).
-  function deleteImage(pos: number) {
+  function deleteImage(spot: ImageSpot) {
     if (!editor) return
-    const node = editor.state.doc.nodeAt(pos)
-    if (node?.type.name !== 'image') return // the card changed meanwhile (e.g. sync)
-    const tr = editor.state.tr.delete(pos, pos + node.nodeSize)
+    const node = imageAt(editor, spot)
+    if (!node) return // the card changed meanwhile (e.g. sync)
+    const tr = editor.state.tr.delete(spot.pos, spot.pos + node.nodeSize)
     if (isEmptyCard({ ...card, content: tr.doc.toJSON() })) return onDelete()
     const before = { content: editor.getJSON(), text: editor.getText({ blockSeparator: '\n' }) }
     editor.view.dispatch(tr)
@@ -294,7 +294,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
         const link = editor ? linkMenu(editor, event.target as HTMLElement, editing) : null
         const picture = editor && (event.target as HTMLElement).closest('.note-image')
         const image = picture
-          ? { src: picture.querySelector('img')?.getAttribute('src') ?? '', pos: editor.view.posAtDOM(picture, 0) }
+          ? { src: picture.querySelector('img')?.getAttribute('src') ?? '', spot: imageSpot(editor, picture) }
           : undefined
         setMenu({ x: event.clientX, y: event.clientY, editing, link, image })
       }}
@@ -368,7 +368,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
           items={menu.image ? [
             // On a picture: only the picture's items, so "Delete" can't be mistaken for the card's
             ...imageMenuItems(menu.image.src),
-            { label: t('Delete image'), icon: Trash2, danger: true, onClick: () => deleteImage(menu.image!.pos) },
+            { label: t('Delete image'), icon: Trash2, danger: true, onClick: () => deleteImage(menu.image!.spot) },
           ] : [
             ...(menu.link?.items ?? []),
             // Edit: phone only (on the PC a double-click edits; a double tap is unreliable)

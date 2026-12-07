@@ -16,6 +16,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** PC qui affichait l’appairage réussi alors que le téléphone ne l’avait pas reçu
 - **Corrigé :** carte du téléphone dans la pop-up qui s’effaçait juste après un nouveau message (PC uniquement)
 
+**Notes**
+- **Corrigé :** menu d’une image qui redimensionnait ou supprimait une autre image après une synchro
+
 ## [2.1.2] - 2026-12-06
 
 **Application**

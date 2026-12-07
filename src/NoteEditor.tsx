@@ -16,7 +16,7 @@ import { ownSaves } from './ownSaves'
 import { endSession } from './noteHistory'
 import Toolbar from './Toolbar'
 import ContextMenu from './ContextMenu'
-import { Image, imageMenuItems, imageSizeItem } from './image'
+import { Image, imageAt, imageMenuItems, imageSizeItem, imageSpot, type ImageSpot } from './image'
 import { OpenLinksOnClick } from './links'
 import { LinkPreviews, linkMenu } from './linkPreviews'
 import { tableExtensions } from './tables'
@@ -124,7 +124,7 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     saving.current = saveNoteContent(note.id, content, editor.getText({ blockSeparator: '\n' }))
     return saving.current
   }
-  const [imageMenu, setImageMenu] = useState<{ pos: number; src: string; box: HTMLElement; x: number; y: number } | null>(null)
+  const [imageMenu, setImageMenu] = useState<{ spot: ImageSpot; src: string; box: HTMLElement; x: number; y: number } | null>(null)
   const [tableMenu, setTableMenu] = useState<{ x: number; y: number } | null>(null)
   const [cardMenu, setCardMenu] = useState<(NonNullable<ReturnType<typeof linkMenu>> & { x: number; y: number }) | null>(null)
 
@@ -231,13 +231,13 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     if (!box) return
     e.preventDefault()
     const src = box.querySelector('img')?.getAttribute('src') ?? ''
-    setImageMenu({ pos: editor.view.posAtDOM(box, 0), src, box, x: e.clientX, y: e.clientY })
+    setImageMenu({ spot: imageSpot(editor, box), src, box, x: e.clientX, y: e.clientY })
   }
 
-  function deleteImage(pos: number) {
-    const node = editor.state.doc.nodeAt(pos)
-    if (node?.type.name !== 'image') return // the note changed meanwhile (e.g. sync)
-    editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run()
+  function deleteImage(spot: ImageSpot) {
+    const node = imageAt(editor, spot)
+    if (!node) return // the note changed meanwhile (e.g. sync)
+    editor.chain().focus().deleteRange({ from: spot.pos, to: spot.pos + node.nodeSize }).run()
   }
 
   return (
@@ -255,8 +255,8 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
           onClose={() => setImageMenu(null)}
           items={[
             ...imageMenuItems(imageMenu.src),
-            imageSizeItem(editor, imageMenu.pos, imageMenu.box),
-            { label: t('Delete image'), icon: Trash2, danger: true, onClick: () => deleteImage(imageMenu.pos) },
+            imageSizeItem(editor, imageMenu.spot, imageMenu.box),
+            { label: t('Delete image'), icon: Trash2, danger: true, onClick: () => deleteImage(imageMenu.spot) },
           ]}
         />
       )}

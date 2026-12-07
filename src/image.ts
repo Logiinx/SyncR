@@ -277,17 +277,31 @@ function imageRoom(box: HTMLElement) {
   return parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
 }
 
-// "Size ›" in a note picture's menu (pos: the picture in the note, box: its .note-image): a share
+// A right-clicked picture (box: its .note-image): its place in the note and which picture it is
+export type ImageSpot = { pos: number; id: string | null }
+export function imageSpot(editor: Editor, box: Element): ImageSpot {
+  const pos = editor.view.posAtDOM(box, 0)
+  return { pos, id: editor.state.doc.nodeAt(pos)?.attrs.id ?? null }
+}
+
+// The picture a menu was opened on, if it's still at its place. A sync meanwhile can move the
+// note's content and put another picture (or none) there: its menu must not act on that one.
+export function imageAt(editor: Editor, { pos, id }: ImageSpot) {
+  const node = editor.state.doc.nodeAt(pos)
+  return node?.type.name === 'image' && node.attrs.id === id ? node : null
+}
+
+// "Size ›" in a note picture's menu (spot: the picture, box: its .note-image): a share
 // of the note width. Sizes that would be past the picture's real size show the same as Full
 // width, so they're grayed. Grayed in a note that can't be edited.
-export function imageSizeItem(editor: Editor, pos: number, box: HTMLElement): MenuItem {
-  const node = editor.state.doc.nodeAt(pos)
+export function imageSizeItem(editor: Editor, spot: ImageSpot, box: HTMLElement): MenuItem {
+  const node = imageAt(editor, spot)
   const width: number | null = node?.attrs.width ?? null
   const room = imageRoom(box)
   const set = (size: number | null) => {
-    const now = editor.state.doc.nodeAt(pos)
-    if (now?.type.name !== 'image') return // the note changed meanwhile (e.g. sync)
-    editor.chain().focus().command(({ tr }) => !!tr.setNodeMarkup(pos, undefined, { ...now.attrs, size })).run()
+    const now = imageAt(editor, spot)
+    if (!now) return // the note changed meanwhile (e.g. sync)
+    editor.chain().focus().command(({ tr }) => !!tr.setNodeMarkup(spot.pos, undefined, { ...now.attrs, size })).run()
   }
   const choice = (label: string, size: number | null): MenuItem => {
     const tooBig = size !== null && !!width && room > 0 && (room * size) / 100 >= width
@@ -302,7 +316,7 @@ export function imageSizeItem(editor: Editor, pos: number, box: HTMLElement): Me
   return {
     label: t('Size'),
     icon: Scaling,
-    disabled: node?.type.name !== 'image' || !editor.isEditable,
+    disabled: !node || !editor.isEditable,
     submenu: {
       title: t('Size'),
       items: [
