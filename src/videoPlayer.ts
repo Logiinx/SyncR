@@ -667,6 +667,7 @@ function tellMenuPov(video: PlayableVideo, change: { problem?: string; reset?: b
 // A POV playing (user, 2026-12-05): the video it was looked up from, to go back to (the first one,
 // even after a 3rd POV), with its list. povStart: when the POV started (ms), for the same moment.
 // It leaves no traces: not in To watch or the Queue, never Watched by itself, no part after it.
+// Its position is still kept (user, 2026-12-05), like any video's.
 let povFrom: { video: PlayableVideo; start: number; playlist: string | null; upNext: UpNext[]; byHand: boolean } | null = null
 let povStart = 0
 
