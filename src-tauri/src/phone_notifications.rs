@@ -298,13 +298,26 @@ pub struct PhoneSide {
   state: Mutex<OnPhone>,
   links: Links,
   android: Box<dyn Android>,
+  lists: mpsc::Sender<()>, // asks the app list's thread for a list
 }
 
 #[cfg(any(target_os = "android", test))]
 impl PhoneSide {
   /// Made once per process, listening on the link
   pub fn start(links: Links, android: impl Android + 'static) -> Arc<PhoneSide> {
-    let side = Arc::new(PhoneSide { state: Mutex::default(), links: links.clone(), android: Box::new(android) });
+    let (lists, asked) = mpsc::channel();
+    let side = Arc::new(PhoneSide { state: Mutex::default(), links: links.clone(), android: Box::new(android), lists });
+    // The app list is made on its own thread: drawing every icon (the first time) can take
+    // seconds, and the link's thread must keep answering the PC's checks meanwhile. Asked again
+    // while one is made: one more list answers them all (two lists' pieces never mix).
+    let side_ref = Arc::downgrade(&side);
+    std::thread::spawn(move || {
+      while asked.recv().is_ok() {
+        while asked.try_recv().is_ok() {}
+        let Some(side) = side_ref.upgrade() else { return };
+        side.app_list();
+      }
+    });
     links.listen(side.clone());
     side
   }
@@ -453,7 +466,9 @@ impl Listener for PhoneSide {
           self.android.dismiss(&keys);
         }
       }
-      APPS => self.app_list(),
+      APPS => {
+        let _ = self.lists.send(());
+      }
       ACT => {
         if let Some(act) = read::<Act>(rest) {
           self.act(act);
@@ -981,6 +996,7 @@ mod tests {
     dismissed: Arc<Mutex<Vec<String>>>,
     pressed: Arc<Mutex<Vec<(String, u32, Option<String>)>>>,
     more_apps: Arc<Mutex<usize>>, // apps after Bank and Chat (long names)
+    slow: Arc<Mutex<Duration>>,   // how long the app list takes
   }
 
   impl Android for FakeAndroid {
@@ -988,6 +1004,7 @@ mod tests {
       self.dismissed.lock().unwrap().extend(keys.iter().cloned());
     }
     fn apps(&self) -> Vec<App> {
+      std::thread::sleep(*self.slow.lock().unwrap());
       let app = |app: &str, name: &str| App { app: app.into(), name: name.into(), icon: Some(format!("{name}-icon")) };
       let mut apps = vec![app("bank.app", "Bank"), app("chat.app", "Chat")];
       for count in 0..*self.more_apps.lock().unwrap() {
@@ -1318,6 +1335,20 @@ mod tests {
     assert!(pair.pc.ask_apps());
     let again = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
     assert_eq!(rows(&again), expected);
+  }
+
+  #[test]
+  fn a_slow_app_list_keeps_the_link_answering() {
+    // The icons take longer to draw than the PC waits for any word (LOST): the phone still
+    // answers meanwhile, and the list comes after
+    let pair = pair(|_| {});
+    *pair.android.slow.lock().unwrap() = Duration::from_millis(1500);
+    assert!(pair.pc.ask_apps());
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(pair.pc_links.ping().is_ok_and(|time| time < 300));
+    let list = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
+    assert_eq!(list.apps.len(), 2);
+    assert!(pair.pc_links.connected());
   }
 
   #[test]
