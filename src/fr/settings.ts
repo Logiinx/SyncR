@@ -231,8 +231,14 @@ export const settings = {
   Darkness: 'Obscurité',
   'At 100%, pure black. Lower, you can still make out what’s under it.': 'À 100 %, noir complet. Plus bas, on devine encore ce qu’il cache.',
   'Click through': 'Clics à travers',
-  'Clicks go through the black to the windows under it, so you can use that screen without turning the black off. Best with a lower darkness, to see what you click. The pointer then stays visible.':
-    'Les clics traversent le noir jusqu’aux fenêtres en dessous : vous pouvez utiliser cet écran sans retirer le noir. Mieux avec une obscurité plus faible, pour voir où vous cliquez. Le pointeur reste alors visible.',
+  'Clicks go through the black to the windows under it, so you can use that screen without turning the black off. While the mouse moves over the black, it gets lighter, to see what you click. The pointer then stays visible.':
+    'Les clics traversent le noir jusqu’aux fenêtres en dessous : vous pouvez utiliser cet écran sans retirer le noir. Quand la souris bouge sur le noir, il s’éclaircit, pour voir où vous cliquez. Le pointeur reste alors visible.',
+  'Darkness while the mouse moves': 'Obscurité quand la souris bouge',
+  'Back to dark after': 'Retour au noir après',
+  Instant: 'Immédiat',
+  'How long the mouse stays still before the black gets dark again.': 'Combien de temps la souris reste immobile avant que le noir redevienne sombre.',
+  'With click-through: while the mouse moves over the black, it gets this light, then dark again a moment after the mouse stops. Never darker than the darkness above.':
+    'Avec les clics à travers : quand la souris bouge sur le noir, il s’éclaircit jusqu’ici, puis redevient sombre peu après l’arrêt de la souris. Jamais plus sombre que l’obscurité au-dessus.',
   Spotify: 'Spotify',
   'Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. SyncR reads it from Windows, so no Spotify sign-in is needed.':
     'Affiche le morceau que joue l’application Spotify, dans la barre des tâches ou dans un petit widget sur votre bureau. SyncR le lit depuis Windows : aucune connexion à Spotify n’est nécessaire.',

@@ -1,6 +1,17 @@
 import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
-import { percentText, t } from './i18n'
-import { DARKNESS_MAX, DARKNESS_MIN, SHORTCUT, saveBlackScreen, useBlackScreen } from './blackScreen'
+import { decimal, percentText, t } from './i18n'
+import {
+  DARKEN_AFTER_DEFAULT,
+  DARKEN_AFTER_MAX,
+  DARKEN_AFTER_MIN,
+  DARKNESS_MAX,
+  DARKNESS_MIN,
+  MOVING_DARKNESS_MIN,
+  MOVING_DEFAULT,
+  SHORTCUT,
+  saveBlackScreen,
+  useBlackScreen,
+} from './blackScreen'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle } from './ScreensDrawing'
 
 // Settings → Black screen (PC): on or off, the screens to cover (clicked on the picture of the
@@ -71,10 +82,42 @@ export default function BlackScreenSection() {
         </SettingRow>
         <SettingRow
           label={t('Click through')}
-          about={t('Clicks go through the black to the windows under it, so you can use that screen without turning the black off. Best with a lower darkness, to see what you click. The pointer then stays visible.')}
+          about={t('Clicks go through the black to the windows under it, so you can use that screen without turning the black off. While the mouse moves over the black, it gets lighter, to see what you click. The pointer then stays visible.')}
         >
           <input type="checkbox" checked={settings.clickThrough} onChange={(e) => saveBlackScreen({ clickThrough: e.target.checked })} />
         </SettingRow>
+        <fieldset className="settings-part" disabled={!settings.clickThrough}>
+          <SettingRow
+            label={t('Darkness while the mouse moves')}
+            value={percentText(Math.min(settings.movingDarkness, settings.darkness))}
+            about={t('With click-through: while the mouse moves over the black, it gets this light, then dark again a moment after the mouse stops. Never darker than the darkness above.')}
+          >
+            <RulerSlider
+              min={MOVING_DARKNESS_MIN}
+              max={DARKNESS_MAX}
+              step={10}
+              mark={MOVING_DEFAULT}
+              value={settings.movingDarkness}
+              aria-label={t('Darkness while the mouse moves')}
+              onChange={(e) => saveBlackScreen({ movingDarkness: Number(e.target.value) })}
+            />
+          </SettingRow>
+          <SettingRow
+            label={t('Back to dark after')}
+            value={settings.darkenAfter === 0 ? t('Instant') : t('{n} s', { n: decimal(settings.darkenAfter / 1000, settings.darkenAfter % 1000 ? 1 : 0) })}
+            about={t('How long the mouse stays still before the black gets dark again.')}
+          >
+            <RulerSlider
+              min={DARKEN_AFTER_MIN}
+              max={DARKEN_AFTER_MAX}
+              step={500}
+              mark={DARKEN_AFTER_DEFAULT}
+              value={settings.darkenAfter}
+              aria-label={t('Back to dark after')}
+              onChange={(e) => saveBlackScreen({ darkenAfter: Number(e.target.value) })}
+            />
+          </SettingRow>
+        </fieldset>
       </fieldset>
     </>
   )

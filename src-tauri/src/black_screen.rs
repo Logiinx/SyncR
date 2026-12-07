@@ -5,7 +5,9 @@
 // every switch to another window, so over the taskbar too), aren't in alt-tab or the taskbar and
 // never take the focus (a game full screen on the other screen keeps it). Darkness: the windows'
 // see-through level. Click-through: the clicks go to the windows under them, which also means
-// they never hear the mouse, so the pointer can't hide then.
+// they never hear the mouse, so the pointer can't hide then. Instead, the mouse's place is checked
+// a few times a second: while it moves over the black, the black lightens to the darkness "while
+// the mouse moves", and darkens again after a moment without moving (no fade with Animations off).
 // The pointer hides after a moment without moving over the black, like in the video player.
 // SyncR's own pop-ups (reminders and mail, phone notifications) stay above the black: raised again
 // right after it each time.
@@ -19,6 +21,7 @@ use std::sync::{Mutex, MutexGuard};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, GetStockObject, BLACK_BRUSH, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
@@ -35,6 +38,12 @@ const WM_REFRESH: u32 = WM_APP + 1; // new settings
 const SHORTCUT: i32 = 1;
 const POINTER_TIMER: usize = 1;
 const POINTER_HIDES_AFTER: u32 = 1500; // ms, the video player's (controls.js, QUIET_AFTER)
+const MOUSE_TIMER: usize = 2; // click-through: where the mouse is
+const MOUSE_EVERY: u32 = 40; // ms
+const FADE_TIMER: usize = 3;
+const FADE_STEP: u32 = 15; // ms
+const LIGHTEN_TIME: u64 = 200; // ms, from one darkness to the other
+const DARKEN_TIME: u64 = 400;
 const CONTROLLER_CLASS: &str = "SyncRBlackScreenControl";
 const BLACK_CLASS: &str = "SyncRBlackScreen";
 // The pop-up windows that show above the black (popupWindow.ts, POPUP_LABEL and PHONE_POPUP_LABEL)
@@ -48,6 +57,9 @@ pub struct Config {
   screens: Vec<String>, // the monitors' device paths (screens.rs)
   darkness: u32,        // percent: 100 = pure black
   click_through: bool,
+  moving_darkness: u32, // percent, with click-through while the mouse moves over the black
+  darken_after: u32,    // ms without moving before it's dark again
+  animations: bool,     // Settings → Animations: off, the darkness switches at once
 }
 
 // Shared with the page's calls: the settings, the thread's hidden window (0: none yet), and the
@@ -103,10 +115,26 @@ struct Local {
   controller: HWND,
   blacks: Vec<(HWND, RECT)>, // empty: the black is off
   hook: HWINEVENTHOOK,       // hears the switches to another window while the black is on
+  lit: bool,                 // click-through: lightened, the mouse moves over the black
+  last_move: u64,            // when it last moved over the black (ms since Windows started)
+  alpha: u8,                 // the black's see-through level now
+  fade: Option<Fade>,
+}
+
+#[derive(Clone, Copy)]
+struct Fade {
+  from: u8,
+  to: u8,
+  start: u64,
+  length: u64,
 }
 
 thread_local! {
-  static LOCAL: RefCell<Local> = const { RefCell::new(Local { controller: null_mut(), blacks: Vec::new(), hook: null_mut() }) };
+  static LOCAL: RefCell<Local> = const {
+    RefCell::new(Local { controller: null_mut(), blacks: Vec::new(), hook: null_mut(), lit: false, last_move: 0, alpha: 255, fade: None })
+  };
+  // Click-through: where the mouse was at the last check
+  static MOUSE_POINT: Cell<(i32, i32)> = const { Cell::new((i32::MIN, i32::MIN)) };
   // Apart from LOCAL: Windows asks for the pointer while LOCAL may be busy (windows being made)
   static POINTER_HIDDEN: Cell<bool> = const { Cell::new(false) };
   static LAST_POINT: Cell<(i32, i32)> = const { Cell::new((i32::MIN, i32::MIN)) };
@@ -171,6 +199,14 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       if pointer_on_black() {
         unsafe { SetCursor(null_mut()) };
       }
+      0
+    }
+    WM_TIMER if wparam == MOUSE_TIMER => {
+      check_mouse();
+      0
+    }
+    WM_TIMER if wparam == FADE_TIMER => {
+      fade_step();
       0
     }
     WM_CLOSE => {
@@ -238,11 +274,20 @@ fn is_on() -> bool {
 fn show() {
   let Some(config) = config() else { return };
   let places = halves(&config.screens);
-  let alpha = (config.darkness.clamp(0, 100) * 255 / 100) as u8;
+  let (dark, moving) = alphas(&config);
   let style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | if config.click_through { WS_EX_TRANSPARENT } else { 0 };
   let same = LOCAL.with_borrow(|local| local.blacks.len() == places.len() && local.blacks.iter().zip(&places).all(|((_, a), b)| same_rect(a, b)));
   if same {
+    // New settings: a fade stops where it would end
+    let lit = config.click_through && LOCAL.with_borrow(|local| local.lit);
+    let alpha = if lit { moving } else { dark };
+    LOCAL.with_borrow_mut(|local| {
+      local.lit = lit;
+      local.alpha = alpha;
+      local.fade = None;
+    });
     LOCAL.with_borrow(|local| {
+      unsafe { KillTimer(local.controller, FADE_TIMER) };
       for (black, _) in &local.blacks {
         unsafe {
           SetWindowLongPtrW(*black, GWL_EXSTYLE, style as isize);
@@ -252,6 +297,7 @@ fn show() {
       }
     });
     raise_popups();
+    watch_mouse(config.click_through);
     return;
   }
   hide();
@@ -282,7 +328,7 @@ fn show() {
       continue;
     }
     unsafe {
-      SetLayeredWindowAttributes(black, 0, alpha, LWA_ALPHA);
+      SetLayeredWindowAttributes(black, 0, dark, LWA_ALPHA);
       ShowWindow(black, SW_SHOWNOACTIVATE);
     }
     blacks.push((black, place));
@@ -294,8 +340,10 @@ fn show() {
   LOCAL.with_borrow_mut(|local| {
     local.blacks = blacks;
     local.hook = hook;
+    local.alpha = dark;
   });
   raise_popups();
+  watch_mouse(config.click_through);
   LAST_POINT.set((i32::MIN, i32::MIN));
   wake_pointer();
 }
@@ -307,11 +355,110 @@ fn hide() {
       UnhookWinEvent(hook);
     }
     KillTimer(controller, POINTER_TIMER);
+    KillTimer(controller, MOUSE_TIMER);
+    KillTimer(controller, FADE_TIMER);
     for (black, _) in blacks {
       DestroyWindow(black);
     }
   }
   POINTER_HIDDEN.set(false);
+  LOCAL.with_borrow_mut(|local| {
+    local.lit = false;
+    local.fade = None;
+  });
+}
+
+// The see-through levels: normal, and while the mouse moves (never darker than normal)
+fn alphas(config: &Config) -> (u8, u8) {
+  let alpha = |percent: u32| (percent.min(100) * 255 / 100) as u8;
+  let dark = alpha(config.darkness);
+  (dark, alpha(config.moving_darkness).min(dark))
+}
+
+// Click-through: checks where the mouse is a few times a second, or stops. Starts from where it is
+// now, so a pointer resting on the black when it comes doesn't lighten it.
+fn watch_mouse(on: bool) {
+  let controller = LOCAL.with_borrow(|local| local.controller);
+  if !on {
+    unsafe { KillTimer(controller, MOUSE_TIMER) };
+    return;
+  }
+  let mut point = POINT { x: 0, y: 0 };
+  if unsafe { GetCursorPos(&mut point) } != 0 {
+    MOUSE_POINT.set((point.x, point.y));
+  }
+  unsafe { SetTimer(controller, MOUSE_TIMER, MOUSE_EVERY, None) };
+}
+
+// Moved over the black: lightens. Still (or elsewhere) for a moment: darkens again.
+fn check_mouse() {
+  let Some(config) = config() else { return };
+  let mut point = POINT { x: 0, y: 0 };
+  if unsafe { GetCursorPos(&mut point) } == 0 {
+    return;
+  }
+  let now = unsafe { GetTickCount64() };
+  let moved = MOUSE_POINT.replace((point.x, point.y)) != (point.x, point.y);
+  let (over, lit, last_move) = LOCAL.with_borrow(|local| {
+    let inside = |r: &RECT| point.x >= r.left && point.x < r.right && point.y >= r.top && point.y < r.bottom;
+    (local.blacks.iter().any(|(_, place)| inside(place)), local.lit, local.last_move)
+  });
+  if moved && over {
+    LOCAL.with_borrow_mut(|local| local.last_move = now);
+    if !lit {
+      light(true, &config, now);
+    }
+  } else if lit && now.saturating_sub(last_move) >= u64::from(config.darken_after.min(60_000)) {
+    light(false, &config, now);
+  }
+}
+
+// Fades to lightened or back to normal; a fade halfway turns back from where it is
+fn light(lit: bool, config: &Config, now: u64) {
+  let (dark, moving) = alphas(config);
+  let to = if lit { moving } else { dark };
+  let (controller, from) = LOCAL.with_borrow_mut(|local| {
+    local.lit = lit;
+    local.fade = None;
+    (local.controller, local.alpha)
+  });
+  unsafe { KillTimer(controller, FADE_TIMER) };
+  if !config.animations || from == to {
+    set_alpha(to);
+    return;
+  }
+  let full = if lit { LIGHTEN_TIME } else { DARKEN_TIME };
+  let length = full * u64::from(from.abs_diff(to)) / u64::from(dark.abs_diff(moving).max(1));
+  LOCAL.with_borrow_mut(|local| local.fade = Some(Fade { from, to, start: now, length }));
+  unsafe { SetTimer(controller, FADE_TIMER, FADE_STEP, None) };
+}
+
+fn fade_step() {
+  let (controller, fade) = LOCAL.with_borrow(|local| (local.controller, local.fade));
+  let Some(fade) = fade else {
+    unsafe { KillTimer(controller, FADE_TIMER) };
+    return;
+  };
+  let gone = unsafe { GetTickCount64() }.saturating_sub(fade.start);
+  if gone >= fade.length {
+    LOCAL.with_borrow_mut(|local| local.fade = None);
+    unsafe { KillTimer(controller, FADE_TIMER) };
+    set_alpha(fade.to);
+    return;
+  }
+  let (from, to) = (i64::from(fade.from), i64::from(fade.to));
+  set_alpha((from + (to - from) * gone as i64 / fade.length as i64) as u8);
+}
+
+// No borrow held while Windows works: it may call black_proc, which reads LOCAL
+fn set_alpha(alpha: u8) {
+  let blacks: Vec<HWND> = LOCAL.with_borrow_mut(|local| {
+    local.alpha = alpha;
+    local.blacks.iter().map(|(black, _)| *black).collect()
+  });
+  for black in blacks {
+    unsafe { SetLayeredWindowAttributes(black, 0, alpha, LWA_ALPHA) };
+  }
 }
 
 // Another window came to the front (the taskbar too): the black goes back on top
