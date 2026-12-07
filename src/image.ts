@@ -341,13 +341,26 @@ async function imageBlob(src: string): Promise<Blob> {
   }
 }
 
+// The file name at the end of a web address ("my%20cat.png" → "my cat.png"). A stray % that
+// isn't a real code ("50%off.png") can't be decoded: the name is then kept as written.
+function fileNameOf(src: string) {
+  if (!/^https?:/.test(src)) return ''
+  let name = ''
+  try {
+    name = new URL(src).pathname.split('/').pop() ?? ''
+    return decodeURIComponent(name)
+  } catch {
+    return name
+  }
+}
+
 // "Save as" window for an image (the one mail attachments use), named after its address when it
 // has one, else "image.png" (.jpg…)
 async function saveImage(src: string) {
   try {
     const blob = await imageBlob(src)
     const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg').replace(/\+.*/, '') || 'png' // i18n-ok
-    const named = /^https?:/.test(src) ? decodeURIComponent(new URL(src).pathname.split('/').pop() ?? '') : ''
+    const named = fileNameOf(src)
     const name = /\.\w{2,4}$/.test(named) ? named : `image.${ext}` // i18n-ok
     const data = toBase64(new Uint8Array(await blob.arrayBuffer())).replace(/\+/g, '-').replace(/\//g, '_')
     await invoke('save_attachment', { name, data })

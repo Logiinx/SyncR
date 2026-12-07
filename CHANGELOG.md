@@ -19,6 +19,9 @@ All notable changes to SyncR. Newest version first.
 **Notes**
 - **Fixed:** picture menu resizing or deleting another picture after a sync
 
+**Mail** (PC only)
+- **Small fixes:** Save image… failing on some pictures
+
 ## [2.1.2] - 2026-12-06
 
 **App**
