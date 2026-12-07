@@ -15,7 +15,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** SyncR freezing a moment when a pairing code closed or on Forget (PC only)
 - **Fixed:** PC showing a pairing as done when the phone never got it
 - **Fixed:** pop-up phone card fading right after a new message came in (PC only)
-- **Small fixes:** phone's app list not loading with very many apps, phone briefly not connected
+- **Small fixes:** phone's app list with many apps, link dropping briefly, unsaved pairing
 
 **Notes**
 - **Fixed:** picture menu resizing or deleting another picture after a sync

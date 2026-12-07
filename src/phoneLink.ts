@@ -117,11 +117,19 @@ function setConnected(connected: boolean) {
 }
 
 // The page's copy changes first: a "phone-address" arriving while the disk write runs then adds
-// to the new pairing, not the old one (whose write would land last and bring the old key back)
+// to the new pairing, not the old one (whose write would land last and bring the old key back).
+// False if it didn't get to the disk: on the PC the link still works until SyncR closes; on the
+// phone the keeper didn't take it, so the page goes back to the pairing before.
 export async function savePairing(pairing: Pairing) {
+  const before = current
   changed(pairing)
-  await store(pairing)
+  const saved = await store(pairing)
+  if (!saved && isAndroidApp()) {
+    if (current === pairing) changed(before)
+    return false
+  }
   setLink({ forgottenBy: null })
+  return saved
 }
 
 // Forget (Settings): the other side is told if connected and forgets too; then the pairing goes,
@@ -166,7 +174,11 @@ export async function startPhoneLink() {
   void invoke<boolean>('link_connected').then((connected) => connected && setConnected(true))
   if (isPcApp()) {
     await startPhoneNotices() // the apps it may send, before the link starts
-    void listen<{ key: string; name: string }>('phone-paired', ({ payload }) => void savePairing({ key: payload.key, name: payload.name }))
+    void listen<{ key: string; name: string }>('phone-paired', async ({ payload }) => {
+      if (await savePairing({ key: payload.key, name: payload.name })) return
+      const message = t("Paired for now, but Windows couldn't store the pairing: pair the phone again after the next start.")
+      window.dispatchEvent(new CustomEvent('sync-notice', { detail: message })) // SyncButton
+    })
     // The phone connected from a new address: kept, so the PC can knock there after a restart
     await listen<string>('phone-address', ({ payload }) => {
       if (current && current.address !== payload) void savePairing({ ...current, address: payload })

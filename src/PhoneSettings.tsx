@@ -399,8 +399,12 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
     try {
       const paired = await invoke<{ key: string; name: string }>('pc_pair', { address: pc.address, code: digits })
       // Saved even if the window closed meanwhile: the PC has paired already
-      await savePairing({ key: paired.key, name: paired.name, address: pc.address })
-      if (open.current) onClose()
+      const saved = await savePairing({ key: paired.key, name: paired.name, address: pc.address })
+      if (!open.current) return
+      if (saved) return onClose()
+      setBusy(false)
+      setCode('')
+      setError(t("Android couldn't store the pairing. On the PC: Settings → Phone → Pair… for a new code."))
     } catch (e) {
       if (!open.current) return
       setBusy(false)

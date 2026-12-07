@@ -480,6 +480,10 @@ export const settings = {
   'Answered in {ms} ms': 'Réponse en {ms} ms',
   'No answer': 'Pas de réponse',
   'Ping from {name}': 'Ping de {name}',
+  "Paired for now, but Windows couldn't store the pairing: pair the phone again after the next start.":
+    'Associé pour l’instant, mais Windows n’a pas pu enregistrer l’association : associez à nouveau le téléphone après le prochain démarrage.',
+  "Android couldn't store the pairing. On the PC: Settings → Phone → Pair… for a new code.":
+    'Android n’a pas pu enregistrer l’association. Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
   // Settings → Phone → Notifications (PhoneAppsSettings.tsx)
   'Notifications': 'Notifications',
   'Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent. First turn on notification access on the phone: SyncR → Settings → PC.':
