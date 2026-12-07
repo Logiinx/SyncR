@@ -483,7 +483,8 @@ export function startClosingAnimations() {
         node.querySelectorAll(SECTION_CONTENT).forEach((el) => born.set(el, performance.now()))
       }
       for (const node of record.removedNodes) {
-        if (!(node instanceof HTMLElement) || node.classList.contains('closing')) continue
+        // Still in the page: it was only moved (a list that reorders), not removed
+        if (!(node instanceof HTMLElement) || node.isConnected || node.classList.contains('closing')) continue
         const exit = EXITS.find(([selector]) => node.matches(selector))
         const parent = record.target
         if (!exit || !parent.isConnected) continue
