@@ -96,12 +96,15 @@ export async function mayInstall(open = false): Promise<boolean> {
   return answer.allowed
 }
 
-// The download runs in Android (UpdaterPlugin.kt): its progress is read 4 times a second
+// The download runs in Android (UpdaterPlugin.kt): its progress is read 4 times a second (a
+// failed read is skipped: the bar waits for the next one; the download itself says if it failed)
 async function installApk(url: string, onProgress: (done: number | null) => void) {
   let finished = false
-  const timer = window.setInterval(async () => {
-    const { received, total } = await invoke<{ received: number; total: number }>('update_progress')
-    if (!finished) onProgress(total ? Math.min(0.99, received / total) : null)
+  const timer = window.setInterval(() => {
+    invoke<{ received: number; total: number }>('update_progress').then(
+      ({ received, total }) => !finished && onProgress(total ? Math.min(0.99, received / total) : null),
+      () => {},
+    )
   }, 250)
   try {
     await invoke('install_update', { url })
