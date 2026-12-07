@@ -481,6 +481,19 @@ mod tests {
     Pc { address, links, tries }
   }
 
+  impl Pc {
+    // Its link once up: the phone says Connected when its half is done, the PC starts its own a
+    // moment later
+    fn up(&self) -> &Links {
+      let started = Instant::now();
+      while !self.links.connected() {
+        assert!(started.elapsed() < Duration::from_secs(5), "the PC's link never started");
+        thread::sleep(Duration::from_millis(10));
+      }
+      &self.links
+    }
+  }
+
   // A PC that takes the key, then says nothing: the phone's link goes quiet. Its address and
   // how many connections came.
   fn silent_pc() -> (SocketAddr, Arc<AtomicUsize>) {
@@ -528,7 +541,7 @@ mod tests {
     keeper.want(By::Page, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
     let lost = Instant::now();
-    pc.links.end(&(Arc::new(|_| {}) as Tell));
+    pc.up().end(&(Arc::new(|_| {}) as Tell));
     assert_eq!(next(&told), Told::Event(Event::Lost));
     assert_eq!(next(&told), Told::Event(Event::Connected));
     assert!(lost.elapsed() >= RETRY);
@@ -581,7 +594,7 @@ mod tests {
     let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
     keeper.want(By::Page, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
-    assert!(pc.links.forget());
+    assert!(pc.up().forget());
     assert_eq!(next(&told), Told::Saved(None));
     assert_eq!(next(&told), Told::Event(Event::Forgotten));
     quiet(&told, RETRY * 2);
@@ -628,7 +641,7 @@ mod tests {
     keeper.want(By::Reader, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
     let lost = Instant::now();
-    pc.links.end(&(Arc::new(|_| {}) as Tell));
+    pc.up().end(&(Arc::new(|_| {}) as Tell));
     assert_eq!(next(&told), Told::Event(Event::Lost));
     assert_eq!(next(&told), Told::Event(Event::Connected));
     assert!(lost.elapsed() >= BACKGROUND_RETRY);
@@ -641,7 +654,7 @@ mod tests {
     keeper.want(By::Reader, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
     thread::sleep(NUDGE_GAP);
-    pc.links.end(&(Arc::new(|_| {}) as Tell));
+    pc.up().end(&(Arc::new(|_| {}) as Tell));
     assert_eq!(next(&told), Told::Event(Event::Lost));
     let lost = Instant::now();
     keeper.nudge();
@@ -681,7 +694,7 @@ mod tests {
     keeper.want(By::Reader, true);
     assert_eq!(next(&told), Told::Event(Event::Connected));
     let lost = Instant::now();
-    pc.links.end(&(Arc::new(|_| {}) as Tell));
+    pc.up().end(&(Arc::new(|_| {}) as Tell));
     assert_eq!(next(&told), Told::Event(Event::Lost));
     keeper.nudge(); // the last try just started: not again yet, the usual pace
     assert_eq!(next(&told), Told::Event(Event::Connected));
