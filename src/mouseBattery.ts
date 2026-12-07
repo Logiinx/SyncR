@@ -6,6 +6,7 @@ import { percentText, subscribe as onLanguageChange, t } from './i18n'
 import { clockTime } from './dates'
 import { isPcApp } from './platform'
 import type { StripSize } from './hardware'
+import { recordStatus } from './mouseBatteryHistory'
 
 // Mouse battery module (PC, Settings → Hardware): its settings, kept on this device, never synced.
 // The checks and the taskbar strip are in Rust (mouse_battery.rs, strip.rs): this sends them the
@@ -63,6 +64,7 @@ export function startMouseBattery() {
   void listen<MouseBatteryStatus>('mouse-battery', (event) => {
     latest = event.payload
     sendTip()
+    recordStatus(event.payload)
     checkLow(event.payload)
   })
   onLanguageChange(sendTip)
