@@ -5,6 +5,8 @@ use tauri::Manager;
 #[cfg(windows)]
 mod screens;
 #[cfg(windows)]
+mod black_screen;
+#[cfg(windows)]
 mod hardware;
 #[cfg(windows)]
 mod link_shortcut;
@@ -611,6 +613,7 @@ pub fn run() {
       muted_sound::delete_muted_sound,
       link_shortcut::start_link_shortcut,
       screens::screen_names,
+      black_screen::black_screen_config,
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,
       mouse_battery::mouse_battery_tip,

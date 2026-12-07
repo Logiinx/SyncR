@@ -14,9 +14,9 @@ use windows_sys::Win32::Devices::Display::{
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreenName {
-  device: String, // Windows' name for it ("\\.\DISPLAY2"), the same as Tauri's monitor name; can change
-  path: String,   // the monitor's device path: stays the same
-  name: String,   // what the monitor calls itself; empty if it doesn't say
+  pub device: String, // Windows' name for it ("\\.\DISPLAY2"), the same as Tauri's monitor name; can change
+  pub path: String, // the monitor's device path: stays the same
+  name: String, // what the monitor calls itself; empty if it doesn't say
 }
 
 #[tauri::command]

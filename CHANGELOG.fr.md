@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** Écran noir : Ctrl+Alt+Shift+B couvre vos autres écrans de noir (PC uniquement)
 - **Nouveau :** clic sur la batterie de la souris : autonomie, graphique, charges (PC uniquement)
 - **Nouveau :** clic droit sur la batterie de la souris pour ouvrir ses réglages (PC uniquement)
 - **Amélioré :** position des pop-ups dans Paramètres : nom de chaque écran (PC uniquement)

@@ -43,6 +43,7 @@
     "allow-set-tray-texts",
     "allow-show-tray",
     "allow-screen-names",
+    "allow-black-screen-config",
     "allow-mouse-battery-config",
     "allow-mouse-battery-status",
     "allow-mouse-battery-tip",

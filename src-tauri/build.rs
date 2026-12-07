@@ -47,6 +47,7 @@ fn main() {
     "delete_muted_sound",
     "start_link_shortcut",
     "screen_names",
+    "black_screen_config",
     "mouse_battery_config",
     "mouse_battery_status",
     "mouse_battery_tip",

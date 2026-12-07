@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { read, write } from './localState'
+import { isPcApp } from './platform'
 
 // Black screen module (PC, Settings → Black screen): covers the screens picked here with black,
 // turned on and off by Ctrl+Alt+Shift+B anywhere in Windows. Kept on this device, never synced
@@ -26,6 +28,7 @@ export function saveBlackScreen(change: Partial<BlackScreenSettings>) {
   current = { ...current, ...change }
   write(KEY, current)
   listeners.forEach((listener) => listener())
+  send()
 }
 
 function subscribe(listener: () => void) {
@@ -37,4 +40,16 @@ function subscribe(listener: () => void) {
 
 export function useBlackScreen() {
   return useSyncExternalStore(subscribe, () => current)
+}
+
+// Rust gets the settings at start and on every change: it holds the shortcut only while it's on
+function send() {
+  if (!isPcApp()) return
+  const { on, screens, darkness, clickThrough } = current
+  invoke('black_screen_config', { config: { on, screens, darkness, clickThrough } }).catch(console.error)
+}
+
+// Main window only (main.tsx), once at start
+export function startBlackScreen() {
+  if (current.on) send()
 }
