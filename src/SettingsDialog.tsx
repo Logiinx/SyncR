@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, Monitor as MonitorIcon, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
-import { aboutLabel, RowStatus, SettingRow, Synced } from './SettingsCard'
+import { aboutLabel, RowStatus, RulerSlider, SettingRow, Synced } from './SettingsCard'
 import { SettingsResults, SettingsSearchBox } from './SettingsSearch'
 import InfoTip from './InfoTip'
 import ColorRulesDialog from './ColorRulesDialog'
@@ -38,9 +38,11 @@ import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
 import SpotifySection from './SpotifySettings'
 import MouseBatterySection from './MouseBatterySettings'
+import BlackScreenSection from './BlackScreenSettings'
 import MailSection from './MailSettings'
 import { useModuleOn } from './modules'
 import { useMouseBattery } from './mouseBattery'
+import { useBlackScreen } from './blackScreen'
 import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
 import type { SettingsStart } from './openSettings'
@@ -215,6 +217,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   // Color rules open in their own window (more room); back here when it closes
   const [showRules, setShowRules] = useState(false)
   const mouseBattery = useMouseBattery()
+  const blackScreen = useBlackScreen()
   const hardware = useHardware()
   const spotify = useSpotify()
   const [rulesSummary, setRulesSummary] = useState('')
@@ -735,6 +738,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection />, module: true, off: !hardware.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: Music, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
+    { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
     { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} />, connection: true },
@@ -1080,32 +1084,6 @@ function SitesInput({ sites, disabled, onChange }: { sites: string[]; disabled: 
         e.currentTarget.blur()
       }}
     />
-  )
-}
-
-// A slider with a ruler under it: one tick per value you can pick, a longer one at the
-// default value. The handle is a vertical bar.
-type RulerSliderProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & {
-  min: number
-  max: number
-  step: number
-  value: number
-  mark: number
-}
-
-function RulerSlider({ min, max, step, value, mark, ...input }: RulerSliderProps) {
-  const ticks: number[] = []
-  for (let v = min; v <= max; v += step) ticks.push(v)
-  const fill = `${((value - min) / (max - min)) * 100}%`
-  return (
-    <div className="ruler" style={{ '--fill': fill } as React.CSSProperties}>
-      <input type="range" min={min} max={max} step={step} value={value} {...input} />
-      <div className="ruler-ticks" aria-hidden="true">
-        {ticks.map((v) => (
-          <span key={v} className={v === mark ? 'major' : undefined} />
-        ))}
-      </div>
-    </div>
   )
 }
 

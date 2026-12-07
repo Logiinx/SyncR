@@ -3,6 +3,8 @@ use tauri::Manager;
 // The PC parts (tray, widgets, Video, Mail files, Windows encryption): Windows only, not in the
 // Android app
 #[cfg(windows)]
+mod screens;
+#[cfg(windows)]
 mod hardware;
 #[cfg(windows)]
 mod link_shortcut;
@@ -608,6 +610,7 @@ pub fn run() {
       muted_sound::muted_sound_space,
       muted_sound::delete_muted_sound,
       link_shortcut::start_link_shortcut,
+      screens::screen_names,
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,
       mouse_battery::mouse_battery_tip,

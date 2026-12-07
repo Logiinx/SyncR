@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **New:** click the mouse battery in the taskbar: time left, graph, past charges (PC only)
 - **New:** right-click the mouse battery in the taskbar to open its settings (PC only)
+- **Better:** pop-up position in Settings names each monitor, e.g. AOC Q27G3XMN (PC only)
 
 ## [2.1.2] - 2026-12-06
 

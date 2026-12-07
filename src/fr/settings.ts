@@ -219,6 +219,20 @@ export const settings = {
   'Closing SyncR with {close} quits it, and the battery goes too. To keep it, turn on “Close to the tray” in Settings → App.':
     'Fermer SyncR avec {close} le quitte, et la batterie disparaît aussi. Pour la garder, activez « Fermer dans la zone de notification » dans Paramètres → Application.',
   'Teevolution Terra Pro': 'Teevolution Terra Pro',
+  // Black screen (BlackScreenSettings.tsx, blackScreen.ts)
+  'Black screen': 'Écran noir',
+  'Covers the screens you pick with black, so a video or game full screen on another one has no light around it. The screens stay on, so your windows keep their place.':
+    'Couvre de noir les écrans choisis, pour qu’une vidéo ou un jeu en plein écran sur un autre n’ait aucune lumière autour. Les écrans restent allumés : vos fenêtres gardent leur place.',
+  Shortcut: 'Raccourci',
+  'Turns the black on or off from anywhere in Windows, even while a video or game is full screen. Works while SyncR runs.':
+    'Met ou retire le noir depuis n’importe où dans Windows, même pendant une vidéo ou un jeu en plein écran. Fonctionne tant que SyncR tourne.',
+  'Screens to cover': 'Écrans à couvrir',
+  'Click a screen to cover it with black, click it again to leave it as it is.': 'Cliquez sur un écran pour le couvrir de noir, à nouveau pour le laisser tel quel.',
+  Darkness: 'Obscurité',
+  'At 100%, pure black. Lower, you can still make out what’s under it.': 'À 100 %, noir complet. Plus bas, on devine encore ce qu’il cache.',
+  'Click through': 'Clics à travers',
+  'Clicks go through the black to the windows under it, so you can use that screen without turning the black off. Best with a lower darkness, to see what you click. The pointer then stays visible.':
+    'Les clics traversent le noir jusqu’aux fenêtres en dessous : vous pouvez utiliser cet écran sans retirer le noir. Mieux avec une obscurité plus faible, pour voir où vous cliquez. Le pointeur reste alors visible.',
   Spotify: 'Spotify',
   'Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. SyncR reads it from Windows, so no Spotify sign-in is needed.':
     'Affiche le morceau que joue l’application Spotify, dans la barre des tâches ou dans un petit widget sur votre bureau. SyncR le lit depuis Windows : aucune connexion à Spotify n’est nécessaire.',

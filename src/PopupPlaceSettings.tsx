@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { availableMonitors, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
 import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import { SpecialIcon } from './tabIcons'
 import { SettingRow, aboutLabel } from './SettingsCard'
 import { t, textKey, type TextKey } from './i18n'
 import { currentZoom } from './appearance'
+import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, type Drawn } from './ScreensDrawing'
 import {
   findScreen,
   loadBackground,
@@ -46,31 +46,16 @@ const SPOTS: { id: PopupSpot; name: TextKey; x: number; y: number }[] = [
 const CORNERS: PopupSpot[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
 const isCorner = (spot: PopupSpot): spot is PopupCorner => CORNERS.includes(spot)
 
-// The picture's largest size, and the gap between two screens (px)
-const MAX_WIDTH = 300
-const MAX_HEIGHT = 150
-const GAP = 3
-
 // The screens, read from Windows when Settings opens; the chosen ones' names and spots brought up
 // to date then (desktop.ts)
 function useScreens(onChange: Change) {
-  const [monitors, setMonitors] = useState<Monitor[]>([])
-  const [main, setMain] = useState<Monitor | null>(null)
-  useEffect(() => {
-    Promise.all([availableMonitors(), primaryMonitor()])
-      .then(([monitors, main]) => {
-        setMonitors(monitors)
-        setMain(main)
-        const change = {
-          ...screenChange(monitors, main, loadBackground(), 'popup'),
-          ...screenChange(monitors, main, loadBackground(), 'phone'),
-        }
-        if (Object.keys(change).length) onChange(change)
-      })
-      .catch((error) => console.error(error))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when Settings opens
-  }, [])
-  return { monitors, main }
+  return useMonitors((monitors, main) => {
+    const change = {
+      ...screenChange(monitors, main, loadBackground(), 'popup'),
+      ...screenChange(monitors, main, loadBackground(), 'phone'),
+    }
+    if (Object.keys(change).length) onChange(change)
+  })
 }
 
 // Settings → Alerts → Pop-up
@@ -110,41 +95,14 @@ export function PhonePopupPlace({ background, onChange }: { background: Backgrou
   )
 }
 
-// A screen as drawn: key = its Windows name ('' for a stand-in when Windows lists none), its place
-// and size as parts of the picture, the work area's height as a part of the screen.
-type Drawn = { key: string; monitor: Monitor | null; name: string; left: number; top: number; width: number; height: number; work: number }
-
-function layout(monitors: Monitor[], main: Monitor | null): { screens: Drawn[]; ratio: number } {
-  if (!monitors.length) {
-    return { screens: [{ key: '', monitor: null, name: t('Main screen'), left: 0, top: 0, width: 1, height: 1, work: 0.95 }], ratio: 16 / 9 }
-  }
-  const left = Math.min(...monitors.map((m) => m.position.x))
-  const top = Math.min(...monitors.map((m) => m.position.y))
-  const width = Math.max(...monitors.map((m) => m.position.x + m.size.width)) - left
-  const height = Math.max(...monitors.map((m) => m.position.y + m.size.height)) - top
-  // Named like Windows' own order: the main screen, then the others from left to right
-  const others = monitors.filter((m) => m.name !== main?.name).sort((a, b) => a.position.x - b.position.x)
-  const screens = monitors.map((m) => ({
-    key: m.name ?? '',
-    monitor: m,
-    name: m.name === main?.name ? t('Main screen') : t('Screen {n}', { n: others.indexOf(m) + 2 }),
-    left: (m.position.x - left) / width,
-    top: (m.position.y - top) / height,
-    width: m.size.width / width,
-    height: m.size.height / height,
-    work: m.workArea.size.height / m.size.height,
-  }))
-  return { screens, ratio: width / height }
-}
-
 const percent = (part: number) => `${part * 100}%`
 
 // All the screens drawn small, both pop-ups on them. phone: 'picked' = Settings → Phone (a click
 // places the phone's pop-up), 'shown' = Settings → Alerts once paired (a click moves ✉), 'none' =
 // no phone paired. ✉ can be dragged to a corner of any screen in both.
 function ScreensPicture({ background, phone, onChange }: { background: Background; phone: 'picked' | 'shown' | 'none'; onChange: Change }) {
-  const { monitors, main } = useScreens(onChange)
-  const { screens, ratio } = layout(monitors, main)
+  const { monitors, main, names } = useScreens(onChange)
+  const { screens, ratio } = layout(monitors, main, names)
   const [drag, setDrag] = useState<{ x: number; y: number; target: string | null } | null>(null)
   const dragFrom = useRef<{ x: number; y: number; id: number } | null>(null)
   const dragged = useRef(false)
@@ -239,25 +197,13 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
     <div
       ref={pictureRef}
       className={`screens-picture${drag ? ' dragging' : ''}`}
-      // The gap around each screen sticks out by GAP, so the screens' outer edges line up with the names
-      style={{ aspectRatio: `${ratio}`, width: `calc(min(100%, ${MAX_WIDTH}px, ${MAX_HEIGHT * ratio}px) + ${2 * GAP}px)`, margin: -GAP }}
+      style={pictureStyle(ratio)}
     >
       {screens.map((screen, index) => {
-        const size = screen.monitor && `${screen.monitor.size.width} × ${screen.monitor.size.height}`
         return (
-          <div
-            key={screen.key}
-            className="screen-picture"
-            title={size ? `${screen.name} (${size})` : undefined}
-            style={{
-              left: `calc(${percent(screen.left)} + ${GAP}px)`,
-              top: `calc(${percent(screen.top)} + ${GAP}px)`,
-              width: `calc(${percent(screen.width)} - ${2 * GAP}px)`,
-              height: `calc(${percent(screen.height)} - ${2 * GAP}px)`,
-            }}
-          >
+          <div key={screen.key} className="screen-picture" title={screenTitle(screen)} style={screenStyle(screen)}>
             <div className="screen-picture-work" style={{ height: percent(screen.work) }}>
-              <span className="screen-picture-name">{screen.name}</span>
+              <ScreenNames screen={screen} />
               {SPOTS.map(({ id, name, x, y }) => {
                 const isMail = screen.key === mail.key && id === mail.spot
                 const isPhone = !!phoneAt && !byHand && screen.key === phoneAt.key && id === phoneAt.spot

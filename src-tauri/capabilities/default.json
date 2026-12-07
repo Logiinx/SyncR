@@ -42,6 +42,7 @@
     "allow-phone-mail-accounts",
     "allow-set-tray-texts",
     "allow-show-tray",
+    "allow-screen-names",
     "allow-mouse-battery-config",
     "allow-mouse-battery-status",
     "allow-mouse-battery-tip",

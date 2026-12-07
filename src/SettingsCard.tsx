@@ -94,3 +94,29 @@ export function RowStatus({ ok, text, busy, under = 'field' }: {
     </Tag>
   )
 }
+
+// A slider with a ruler under it: one tick per value you can pick, a longer one at the
+// default value. The handle is a vertical bar.
+type RulerSliderProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  min: number
+  max: number
+  step: number
+  value: number
+  mark: number
+}
+
+export function RulerSlider({ min, max, step, value, mark, ...input }: RulerSliderProps) {
+  const ticks: number[] = []
+  for (let v = min; v <= max; v += step) ticks.push(v)
+  const fill = `${((value - min) / (max - min)) * 100}%`
+  return (
+    <div className="ruler" style={{ '--fill': fill } as React.CSSProperties}>
+      <input type="range" min={min} max={max} step={step} value={value} {...input} />
+      <div className="ruler-ticks" aria-hidden="true">
+        {ticks.map((v) => (
+          <span key={v} className={v === mark ? 'major' : undefined} />
+        ))}
+      </div>
+    </div>
+  )
+}

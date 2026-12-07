@@ -6627,8 +6627,9 @@ button {
   color: var(--text);
 }
 
-/* Settings → Alerts / Phone → Pop-up: all the screens drawn small as Windows arranges them (their
-   own shapes, the taskbar at the bottom), the spots to click on each (PopupPlaceSettings.tsx) */
+/* Settings → Alerts / Phone → Pop-up and Black screen: all the screens drawn small as Windows
+   arranges them (their own shapes, the taskbar at the bottom), the spots to click on each
+   (ScreensDrawing.tsx, PopupPlaceSettings.tsx, BlackScreenSettings.tsx) */
 .settings-page .settings-row-tall {
   padding-block: 10px;
 }
@@ -6648,20 +6649,51 @@ button {
 
 .screen-picture-work {
   position: relative;
+  display: block;
   border-bottom: 1px solid var(--border);
 }
 
-/* The screen's name, dim in its middle */
+/* The screen's name, dim in its middle, the monitor's own under it */
 .screen-picture-name {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
+  align-content: center;
   overflow: hidden;
   color: var(--text-faint);
   font-size: 10px;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.screen-picture-model {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 9px;
+  text-overflow: ellipsis;
+}
+
+/* Black screen: the whole screen is the button; black with the chosen blue frame when covered */
+.screen-pick {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.screen-pick:hover:not(:disabled) {
+  border-color: var(--text-dim);
+}
+
+.screen-pick.covered {
+  border-color: var(--link);
+  background: #000; /* the real thing: pure black, darker than the app's --bg */
+}
+
+.screen-pick:disabled {
+  cursor: default;
 }
 
 .screen-spot {
