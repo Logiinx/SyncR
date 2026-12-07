@@ -232,7 +232,8 @@ export function watchPhoneMail(emails: () => string[], check: () => void) {
 // At start, on the PC, before the link starts (phoneLink.ts): the picks go to Rust first, so the
 // phone gets them at the first connection
 export async function startPhoneNotices() {
-  picks = readPicks()
+  picks = readPicks() // read again: a read before the unlock may have cached none
+  for (const listener of pickListeners) listener()
   await sendPicks(picks)
   await listen('phone-notices', () => void refresh())
   await listen<PhoneAppList>('phone-apps', ({ payload }) => set({ appList: payload }))
