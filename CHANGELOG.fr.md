@@ -13,6 +13,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** cartes et discussions du téléphone qui disparaissaient à l’arrivée d’un message (PC uniquement)
 - **Corrigé :** SyncR qui passait devant les autres applis avec une discussion ouverte (PC uniquement)
 - **Corrigé :** SyncR figé un instant à la fin d’un code d’association ou sur Oublier (PC uniquement)
+- **Corrigé :** PC qui affichait l’appairage réussi alors que le téléphone ne l’avait pas reçu
 
 ## [2.1.2] - 2026-12-06
 

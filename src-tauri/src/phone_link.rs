@@ -40,6 +40,8 @@ const PHONE_SIDE: &[u8] = b"SyncR phone";
 const PC_SIDE: &[u8] = b"SyncR PC";
 const NOT_PAIRING: &[u8] = b"not pairing";
 const WRONG: &[u8] = b"wrong "; // + one byte: tries left with this code (0: the PC made a new one; STOPPED)
+// The phone's last word at pairing: it has the key (the PC keeps it only then, or at its first link)
+const GOT_IT: &[u8] = b"got it";
 /// Tries left = this: too many wrong codes, the PC stopped pairing
 pub const STOPPED: u8 = u8::MAX;
 // A device that connects and then says nothing (or too slowly) is dropped after this
@@ -228,17 +230,24 @@ pub fn read_mode(stream: &mut TcpStream) -> io::Result<u8> {
   Ok(mode[0])
 }
 
-/// The PC's side of a `LINK` connection: checks that the phone has `key`. Fails (and the
-/// connection should be dropped) for anything else: another key, another program, silence.
-pub fn accept(mut stream: TcpStream, key: &Key) -> io::Result<(Sender, Receiver)> {
-  let mut handshake = builder(key, PROLOGUE)?.build_responder().map_err(noise_error)?;
+/// The PC's side of a `LINK` connection: checks that the phone has one of `keys` and gives which.
+/// Fails (and the connection should be dropped) for anything else: another key, another
+/// program, silence.
+pub fn accept(mut stream: TcpStream, keys: &[Key]) -> io::Result<(Key, Sender, Receiver)> {
   let call = read_frame(&mut stream)?;
   let mut buffer = [0u8; 256];
-  handshake.read_message(&call, &mut buffer).map_err(noise_error)?;
-  let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
-  write_frame(&mut stream, &buffer[..length])?;
-  let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
-  halves(stream, noise)
+  for key in keys {
+    let mut handshake = builder(key, PROLOGUE)?.build_responder().map_err(noise_error)?;
+    if handshake.read_message(&call, &mut buffer).is_err() {
+      continue;
+    }
+    let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
+    write_frame(&mut stream, &buffer[..length])?;
+    let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
+    let (sender, receiver) = halves(stream, noise)?;
+    return Ok((*key, sender, receiver));
+  }
+  Err(bad("link: key refused"))
 }
 
 // --- Pairing ---------------------------------------------------------------------------------
@@ -307,6 +316,14 @@ pub fn new_key() -> io::Result<Key> {
 /// The phone's side: pairs with the PC at `address` using the `code` shown on it, sending the
 /// phone's `name`
 pub fn pair(address: SocketAddr, code: &str, name: &str) -> Result<Paired, PairError> {
+  let (paired, mut sender) = take_key(address, code, name)?;
+  sender.send(GOT_IT)?;
+  sender.close();
+  Ok(paired)
+}
+
+// Pairing up to the key: what an older phone did (it closed without a "got it")
+fn take_key(address: SocketAddr, code: &str, name: &str) -> Result<(Paired, Sender), PairError> {
   // Port closed: the PC stopped showing its code (Cancel, ran out) or SyncR closed there
   let mut stream = open(address, PAIR).map_err(|error| match error.kind() {
     io::ErrorKind::ConnectionRefused => PairError::NotPairing,
@@ -333,25 +350,25 @@ pub fn pair(address: SocketAddr, code: &str, name: &str) -> Result<Paired, PairE
   receiver.stream.set_read_timeout(Some(HANDSHAKE_TIME))?;
   sender.send(short_name(name).as_bytes())?;
   let reply = receiver.receive()?;
-  sender.close();
   if reply.len() < 32 {
     return Err(PairError::Failed("pairing: short answer".to_string()));
   }
   let (key, name) = reply.split_at(32);
-  Ok(Paired { key: key.try_into().expect("32 bytes"), name: text(name)? })
+  Ok((Paired { key: key.try_into().expect("32 bytes"), name: text(name)? }, sender))
 }
 
 /// The PC's side of a `PAIR` connection. `code`: the one shown, or None when not pairing (the
 /// phone is told so). `wrong` is called when the phone's code was wrong and returns the tries
 /// left, which the phone is told. Success hands `key` and the PC's `name` to the phone and gives
-/// the phone's name.
+/// the phone's name, and whether the phone said it got them (if not, the answer may have been
+/// lost, or the phone has an older app: it may have the key all the same).
 pub fn pair_accept(
   stream: &mut TcpStream,
   code: Option<&str>,
   key: &Key,
   name: &str,
   wrong: impl FnOnce() -> u8,
-) -> Result<String, PairError> {
+) -> Result<(String, bool), PairError> {
   let theirs = read_frame_from(stream, 0)?;
   let Some(code) = code else {
     write_frame(stream, NOT_PAIRING)?;
@@ -381,7 +398,8 @@ pub fn pair_accept(
   let mut reply = key.to_vec();
   reply.extend_from_slice(short_name(name).as_bytes());
   sender.send(&reply)?;
-  Ok(phone)
+  let got_it = receiver.receive().is_ok_and(|answer| answer == GOT_IT);
+  Ok((phone, got_it))
 }
 
 // Two halves, so one thread can wait for messages while another sends. Each keeps its own
@@ -458,14 +476,15 @@ mod tests {
     let handle = thread::spawn(move || {
       let mut stream = listener.accept()?.0;
       assert_eq!(read_mode(&mut stream)?, LINK);
-      accept(stream, &key)
+      accept(stream, &[key]).map(|(_, sender, receiver)| (sender, receiver))
     });
     (address, handle)
   }
 
-  // A PC showing `code` (or none): handles one pairing, gives the phone's name or the error and
-  // how many times its `wrong` was called
-  fn pairing_pc(code: Option<&'static str>) -> (SocketAddr, thread::JoinHandle<(Result<String, PairError>, u8)>) {
+  // A PC showing `code` (or none): handles one pairing, gives the phone's name and "got it" or
+  // the error, and how many times its `wrong` was called
+  type PairResult = (Result<(String, bool), PairError>, u8);
+  fn pairing_pc(code: Option<&'static str>) -> (SocketAddr, thread::JoinHandle<PairResult>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let handle = thread::spawn(move || {
@@ -486,7 +505,17 @@ mod tests {
     let (address, handle) = pairing_pc(Some("042917"));
     let paired = pair(address, "042917", "Galaxy Z Fold7").unwrap();
     assert_eq!(paired, Paired { key: KEY, name: "DESKTOP-1".to_string() });
-    assert_eq!(handle.join().unwrap(), (Ok("Galaxy Z Fold7".to_string()), 0));
+    assert_eq!(handle.join().unwrap(), (Ok(("Galaxy Z Fold7".to_string(), true)), 0));
+  }
+
+  #[test]
+  fn a_phone_that_doesnt_say_got_it_is_told_apart() {
+    // An older phone (or its answer lost): the PC knows the key went out, not that it arrived
+    let (address, handle) = pairing_pc(Some("042917"));
+    let (paired, sender) = take_key(address, "042917", "Old phone").unwrap();
+    sender.close();
+    assert_eq!(paired.key, KEY);
+    assert_eq!(handle.join().unwrap(), (Ok(("Old phone".to_string(), false)), 0));
   }
 
   #[test]
@@ -566,6 +595,22 @@ mod tests {
     let phone = connect(address, &[8; 32]);
     assert!(handle.join().unwrap().is_err());
     assert_eq!(phone.err().unwrap().kind(), io::ErrorKind::PermissionDenied);
+  }
+
+  #[test]
+  fn the_pc_tells_which_key_the_phone_has() {
+    // Paired with one phone, a new pairing's key handed out: either may link
+    for key in [KEY, [9; 32]] {
+      let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+      let address = listener.local_addr().unwrap();
+      let handle = thread::spawn(move || {
+        let mut stream = listener.accept().unwrap().0;
+        assert_eq!(read_mode(&mut stream).unwrap(), LINK);
+        accept(stream, &[KEY, [9; 32]]).map(|(key, _, _)| key)
+      });
+      let _phone = connect(address, &key).unwrap();
+      assert_eq!(handle.join().unwrap().unwrap(), key);
+    }
   }
 
   // A PC that takes the connection but doesn't answer in time (suspended, busy with another

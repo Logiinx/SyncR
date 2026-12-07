@@ -473,7 +473,7 @@ mod tests {
         if read_mode(&mut stream).ok() != Some(LINK) {
           continue;
         }
-        if let Ok((sender, receiver)) = accept(stream, &key) {
+        if let Ok((_, sender, receiver)) = accept(stream, &[key]) {
           pc_links.start(Side::Pc, sender, receiver, Arc::new(|_| {})).unwrap();
         }
       }
@@ -494,7 +494,7 @@ mod tests {
         let Ok(mut stream) = stream else { continue };
         counted.fetch_add(1, Ordering::SeqCst);
         if read_mode(&mut stream).ok() == Some(LINK) {
-          held.extend(accept(stream, &KEY).ok());
+          held.extend(accept(stream, &[KEY]).ok());
         }
       }
     });

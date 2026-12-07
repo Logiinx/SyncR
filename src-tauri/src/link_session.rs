@@ -325,7 +325,8 @@ pub(crate) mod tests {
     let pc = thread::spawn(move || {
       let mut stream = listener.accept().unwrap().0;
       assert_eq!(read_mode(&mut stream).unwrap(), LINK);
-      accept(stream, &KEY).unwrap()
+      let (_, sender, receiver) = accept(stream, &[KEY]).unwrap();
+      (sender, receiver)
     });
     let phone = connect(address, &KEY).unwrap();
     (pc.join().unwrap(), phone)

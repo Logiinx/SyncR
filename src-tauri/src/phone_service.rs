@@ -81,6 +81,8 @@ pub mod pc {
     left: u8,
     codes: u8,
     until: Instant,
+    // The phone that took the key without saying "got it": kept at its first link with the key
+    handed: Option<String>,
   }
 
   #[derive(Default)]
@@ -121,7 +123,7 @@ pub mod pc {
     fn new() -> Result<Pairing, String> {
       let code = phone_link::new_code().map_err(|e| e.to_string())?;
       let key = phone_link::new_key().map_err(|e| e.to_string())?;
-      Ok(Pairing { code, key, left: TRIES, codes: 1, until: Instant::now() + CODE_TIME })
+      Ok(Pairing { code, key, left: TRIES, codes: 1, until: Instant::now() + CODE_TIME, handed: None })
     }
 
     fn shown(&self) -> Code {
@@ -236,12 +238,28 @@ pub mod pc {
 
   // The paired phone connecting: checked with the key (anything else is dropped), then the link
   // runs on its own (link_session.rs), replacing an older connection. A new address is told to
-  // the page ("phone-address"), which keeps it for the knocks after a restart.
+  // the page ("phone-address"), which keeps it for the knocks after a restart. A phone that took
+  // a pairing's key without saying "got it" may connect with that key: proof it has it, so
+  // the pairing ends there.
   fn connected(app: &AppHandle, shared: &Arc<Mutex<Shared>>, stream: TcpStream) {
-    let Some(key) = shared.lock().unwrap().key else { return };
+    let (paired, handed) = {
+      let shared = shared.lock().unwrap();
+      let handed = shared.pairing.as_ref().and_then(|pairing| Some((pairing.key, pairing.handed.clone()?)));
+      (shared.key, handed)
+    };
+    let keys: Vec<Key> = paired.into_iter().chain(handed.as_ref().map(|(key, _)| *key)).collect();
+    if keys.is_empty() {
+      return;
+    }
     let from = stream.peer_addr().ok().map(|address| address.ip());
-    match phone_link::accept(stream, &key) {
-      Ok((sender, receiver)) => {
+    match phone_link::accept(stream, &keys) {
+      Ok((key, sender, receiver)) => {
+        if let Some((handed_key, phone)) = handed
+          && key == handed_key
+          && !keep(app, shared, key, phone)
+        {
+          return; // cancelled meanwhile
+        }
         if let Err(error) = app.state::<Links>().start(Side::Pc, sender, receiver, tell(app)) {
           return log::info!("phone link failed: {error}");
         }
@@ -289,20 +307,35 @@ pub mod pc {
       }
       0
     });
-    let phone = match result {
-      Ok(phone) => phone,
+    let (phone, got_it) = match result {
+      Ok(handed) => handed,
       Err(PairError::Failed(error)) => return log::info!("pairing failed: {error}"),
       Err(_) => return,
     };
-    // Cancelled meanwhile (or another code): the phone's key isn't kept
-    let mut shared = shared.lock().unwrap();
-    if shared.pairing.as_ref().is_some_and(|pairing| pairing.key == key) {
-      shared.pairing = None;
-      shared.key = Some(key);
-      shared.phone = None; // the new phone's comes with its first connection
-      app.state::<Links>().end(&tell(app)); // the phone paired before
-      let _ = app.emit_to("main", "phone-paired", Paired { key: STANDARD.encode(key), name: phone });
+    if got_it {
+      keep(app, shared, key, phone);
+      return;
     }
+    // Its "got it" lost (or an older app): the code stays, the phone's first link ends the pairing
+    log::info!("pairing: no \"got it\" from the phone");
+    if let Some(pairing) = shared.lock().unwrap().pairing.as_mut().filter(|pairing| pairing.key == key) {
+      pairing.handed = Some(phone);
+    }
+  }
+
+  // The phone has the pairing's key: kept, replacing the phone paired before. False: cancelled
+  // meanwhile (or a new Pair…), the phone's key isn't kept.
+  fn keep(app: &AppHandle, shared: &Mutex<Shared>, key: Key, phone: String) -> bool {
+    let mut shared = shared.lock().unwrap();
+    if !shared.pairing.as_ref().is_some_and(|pairing| pairing.key == key) {
+      return false;
+    }
+    shared.pairing = None;
+    shared.key = Some(key);
+    shared.phone = None; // the new phone's comes with its first connection
+    app.state::<Links>().end(&tell(app)); // the phone paired before
+    let _ = app.emit_to("main", "phone-paired", Paired { key: STANDARD.encode(key), name: phone });
+    true
   }
 
   /// Pair…: a new code (and a new key for the phone), the port open. Error "port": another app
