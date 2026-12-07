@@ -7,8 +7,8 @@
 // Messages (first byte, then JSON or text), next to the link's own (link_session.rs: A a P p F,
 // never reuse those: the link would take them as its own):
 // PC → phone: FILTER, DISMISS, APPS, ACT · phone → PC: START, POSTED…, DONE (a full list), POSTED,
-// REMOVED, APP (an app's name and icon, before its first notification or the app list), APP_LIST,
-// ACTED.
+// REMOVED, APP (an app's name and icon, before its first notification or the app list), APP_ROWS…
+// (a long app list's first rows), APP_LIST, ACTED.
 
 use crate::link_session::{Links, Listener};
 use serde::{Deserialize, Serialize};
@@ -27,7 +27,8 @@ const POSTED: u8 = b'n'; // JSON Notice: new or updated
 const DONE: u8 = b'D'; // the full list ended
 const REMOVED: u8 = b'x'; // the key, as text
 const APP: u8 = b'i'; // JSON App
-const APP_LIST: u8 = b'l'; // JSON AppList (the icons came before, as APP)
+const APP_ROWS: u8 = b'r'; // JSON [AppRow]: the list's first rows, when they don't all fit in one message
+const APP_LIST: u8 = b'l'; // JSON AppList: its (last) rows (the icons came before, as APP)
 const ACT: u8 = b'B'; // JSON Act: press one of a notification's buttons (Reply: with the text)
 const ACTED: u8 = b'b'; // JSON Acted: pressed or not
 
@@ -64,6 +65,10 @@ const MAX_MESSAGE: usize = 1000; // one chat message
 /// a notice at its largest (picture, title, lines…, ~52 KB) it still fits in a frame.
 #[cfg(any(target_os = "android", test))]
 const MAX_CHAT: usize = 10 * 1024;
+/// The app list's rows in one message (JSON bytes); more go in the next message (a phone with
+/// hundreds of apps). The rest of the message (`access`…) fits in what's left.
+#[cfg(any(target_os = "android", test))]
+const ROWS_ROOM: usize = crate::phone_link::MAX_MESSAGE - 1024;
 
 /// Which apps are sent, set on the PC: only `apps`, or all except `apps`
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -379,13 +384,14 @@ impl PhoneSide {
     self.links.send(&[DONE]);
   }
 
-  // The app list: each icon the PC doesn't have yet first (one message each), then the rows
+  // The app list: each icon the PC doesn't have yet first (one message each), then the rows, in
+  // pieces that each fit in a message (APP_ROWS…, the last in APP_LIST)
   fn app_list(&self) {
     let found = self.android.apps();
     let access = self.android.access();
     let mut state = self.state.lock().unwrap();
     let now = now_ms();
-    let mut rows = vec![];
+    let (mut rows, mut size) = (vec![], 0);
     for app in found {
       let app = App { name: cut(&app.name, MAX_TITLE), icon: small(app.icon), ..app };
       let app = state.apps.entry(app.app.clone()).or_insert(app).clone();
@@ -393,7 +399,17 @@ impl PhoneSide {
         state.sent_apps.insert(app.app.clone());
       }
       let last = state.last.get(&app.app).map(|time| (now - time).max(0) as u64);
-      rows.push(AppRow { app: app.app, name: app.name, last, icon: None });
+      let row = AppRow { app: app.app, name: app.name, last, icon: None };
+      let row_size = serde_json::to_vec(&row).map_or(usize::MAX, |bytes| bytes.len()) + 1; // + its comma
+      if row_size > ROWS_ROOM {
+        continue; // could never be sent (a huge package name)
+      }
+      if size + row_size > ROWS_ROOM {
+        self.links.send(&message(APP_ROWS, &std::mem::take(&mut rows)));
+        size = 0;
+      }
+      size += row_size;
+      rows.push(row);
     }
     self.links.send(&message(APP_LIST, &AppList { access, apps: rows }));
   }
@@ -477,6 +493,7 @@ struct OnPc {
   list: BTreeMap<String, Notice>,
   incoming: Option<BTreeMap<String, Notice>>, // a full list being received
   apps: HashMap<String, App>,
+  app_rows: Vec<AppRow>, // the app list's first rows, until its last part (APP_LIST)
   seen: HashMap<String, i64>, // key → its `posted`: popped up (or skipped) already
   // The PC pop-up's cards: copies, kept while the link is down (user, 2026-12-04) until closed
   // there or, once linked again, gone from the phone
@@ -756,7 +773,11 @@ impl PcSide {
 
 impl Listener for PcSide {
   fn connected(&self) {
-    let filter = self.state.lock().unwrap().filter.clone();
+    let filter = {
+      let mut state = self.state.lock().unwrap();
+      state.app_rows.clear(); // a list cut short by the connection before
+      state.filter.clone()
+    };
     self.links.send(&message(FILTER, &filter));
   }
 
@@ -825,8 +846,16 @@ impl Listener for PcSide {
           state.apps.insert(app.app.clone(), app);
           vec![]
         }
+        APP_ROWS => {
+          let Some(rows) = read::<Vec<AppRow>>(rest) else { return };
+          state.app_rows.extend(rows);
+          vec![]
+        }
         APP_LIST => {
           let Some(mut list) = read::<AppList>(rest) else { return };
+          let mut rows = std::mem::take(&mut state.app_rows);
+          rows.append(&mut list.apps);
+          list.apps = rows;
           for row in &mut list.apps {
             row.icon = state.apps.get(&row.app).and_then(|app| app.icon.clone());
           }
@@ -951,6 +980,7 @@ mod tests {
   struct FakeAndroid {
     dismissed: Arc<Mutex<Vec<String>>>,
     pressed: Arc<Mutex<Vec<(String, u32, Option<String>)>>>,
+    more_apps: Arc<Mutex<usize>>, // apps after Bank and Chat (long names)
   }
 
   impl Android for FakeAndroid {
@@ -959,7 +989,11 @@ mod tests {
     }
     fn apps(&self) -> Vec<App> {
       let app = |app: &str, name: &str| App { app: app.into(), name: name.into(), icon: Some(format!("{name}-icon")) };
-      vec![app("bank.app", "Bank"), app("chat.app", "Chat")]
+      let mut apps = vec![app("bank.app", "Bank"), app("chat.app", "Chat")];
+      for count in 0..*self.more_apps.lock().unwrap() {
+        apps.push(app(&format!("app{count:04}.example"), &format!("App {count:04} {}", "é".repeat(190))));
+      }
+      apps
     }
     fn access(&self) -> bool {
       true
@@ -1264,6 +1298,26 @@ mod tests {
     assert!(pair.pc.ask_apps());
     let again = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
     assert_eq!(again.apps[0].icon.as_deref(), Some("Bank-icon"));
+  }
+
+  #[test]
+  fn a_long_app_list_comes_in_pieces() {
+    // 1000 apps with long names: ~400 KB of rows, far over one message
+    let pair = pair(|_| {});
+    *pair.android.more_apps.lock().unwrap() = 1000;
+    let expected: Vec<String> = pair.android.apps().into_iter().map(|app| app.app).collect();
+    let rows = |list: &AppList| list.apps.iter().map(|row| row.app.clone()).collect::<Vec<_>>();
+    assert!(pair.pc.ask_apps());
+    let list = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
+    // All there, in the phone's order, each with its name and icon
+    assert_eq!(rows(&list), expected);
+    let last = &list.apps[1001];
+    assert!(last.name.starts_with("App 0999 é") && last.name.chars().count() == 199);
+    assert_eq!(last.icon.as_deref(), Some(format!("{}-icon", last.name).as_str()));
+    // Asked again: the same list, no rows left over from the first one
+    assert!(pair.pc.ask_apps());
+    let again = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
+    assert_eq!(rows(&again), expected);
   }
 
   #[test]
