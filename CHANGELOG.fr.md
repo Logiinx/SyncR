@@ -19,6 +19,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Notes**
 - **Corrigé :** menu d’une image qui redimensionnait ou supprimait une autre image après une synchro
+- **Petites corrections :** Copier l’image et Enregistrer l’image… sur une image manquante
 
 **Mail** (PC uniquement)
 - **Petites corrections :** Enregistrer l’image… qui échouait sur certaines images, onglet Mail actualisé trop souvent

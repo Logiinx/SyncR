@@ -330,10 +330,15 @@ export function imageSizeItem(editor: Editor, spot: ImageSpot, box: HTMLElement)
 }
 
 // An image's file, as the page would get it. Most web pictures (in emails) refuse to be read by
-// the page: the PC app downloads those itself (lib.rs, download_image).
+// the page: the PC app downloads those itself (lib.rs, download_image). Like there, an error
+// page (404…) or something that isn't a picture is refused, not saved as the image.
 async function imageBlob(src: string): Promise<Blob> {
   try {
-    return await (await fetch(src)).blob()
+    const response = await fetch(src)
+    if (!response.ok) throw new Error(`Image not found (${response.status})`) // i18n-ok: only logged
+    const blob = await response.blob()
+    if (blob.type && !blob.type.startsWith('image/')) throw new Error(`Not a picture (${blob.type})`) // i18n-ok: only logged
+    return blob
   } catch (error) {
     if (!isPcApp() || !/^https?:/i.test(src)) throw error
     const picture = await invoke<{ type: string; data: string }>('download_image', { url: src })

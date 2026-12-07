@@ -19,6 +19,7 @@ All notable changes to SyncR. Newest version first.
 
 **Notes**
 - **Fixed:** picture menu resizing or deleting another picture after a sync
+- **Small fixes:** Copy image and Save image… on a missing picture
 
 **Mail** (PC only)
 - **Small fixes:** Save image… failing on some pictures, Mail tab refreshing too often
