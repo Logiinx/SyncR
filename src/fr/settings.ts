@@ -369,6 +369,7 @@ export const settings = {
   'What to show': 'Mesures affichées',
   'Hardware settings…': 'Paramètres Matériel…',
   'Spotify settings…': 'Paramètres Spotify…',
+  'Mouse battery settings…': 'Paramètres Batterie souris…',
   'Hide widget': 'Masquer le widget',
   Rows: 'Lignes',
   'Rows with bars': 'Lignes avec barres',

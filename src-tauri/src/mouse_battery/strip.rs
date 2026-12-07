@@ -3,7 +3,7 @@
 // the clock's font and a blue bolt on the mouse while charging; half strength and a "Zz" (the
 // taskbar's white or black) when the last check got no answer.
 // Hover: a soft highlight like the taskbar's own icons and a tooltip (its words come from the
-// page). A click opens its pop-up just above it (widget_menu.rs, made ready while the mouse is
+// page). A click opens its pop-up just above it, a right-click its menu (widget_menu.rs, made ready while the mouse is
 // over it, so it shows at once).
 // Its own thread: once inside the taskbar it shares Windows' input with it, so it must never wait
 // on anything slow (the receiver is asked by the check thread). Placed again every second: the
@@ -26,8 +26,8 @@ use windows_sys::Win32::UI::Controls::{InitCommonControlsEx, ICC_WIN95_CLASSES, 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, KillTimer, PostMessageW, PostQuitMessage, SetTimer,
-  TranslateMessage, MA_NOACTIVATE, MSG, PBT_APMRESUMEAUTOMATIC, WM_APP, WM_CLOSE, WM_DESTROY, WM_DEVICECHANGE, WM_LBUTTONUP,
-  WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
+  TranslateMessage, MA_NOACTIVATE, MSG, PBT_APMRESUMEAUTOMATIC, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_DEVICECHANGE,
+  WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_POWERBROADCAST, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const WM_REFRESH: u32 = WM_APP + 1;
@@ -229,6 +229,12 @@ unsafe extern "system" fn strip_proc(window: HWND, message: u32, wparam: WPARAM,
       widget_menu::open_popup(Owner::MouseBattery, window);
       0
     }
+    // Right-click: its small menu (Mouse battery settings…), in the same window
+    WM_RBUTTONUP => {
+      widget_menu::open(Owner::MouseBattery, window);
+      0
+    }
+    WM_RBUTTONDOWN | WM_CONTEXTMENU => 0,
     // The mouse came over it: highlight, hear when it leaves, and its pop-up gets ready
     WM_MOUSEMOVE => {
       widget_menu::prepare(Owner::MouseBattery, window);

@@ -1,10 +1,12 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
+import { Settings } from 'lucide-react'
 import './index.css'
 import { animationsOn, startClosingAnimations, TIMING } from './animations'
 import { applyAppearance, loadAppearance } from './appearance'
-import { useLanguage } from './i18n'
+import ContextMenu, { type MenuItem } from './ContextMenu'
+import { t, useLanguage } from './i18n'
 import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
 import MouseBatteryPopup from './MouseBatteryPopup'
@@ -17,6 +19,7 @@ import { isPcApp } from './platform'
 // right-click. The app's own menu (ContextMenu), so it looks and behaves the same. Whose menu it
 // is comes with each right-click: one window serves them all.
 // The mouse battery strip's left click shows its pop-up here too (MouseBatteryPopup), above the strip.
+// Its right-click shows a one-item menu (its settings…).
 
 // Whose menu, where to open: the mouse, and the window's size, in screen pixels
 interface OpenAt {
@@ -112,7 +115,10 @@ function WidgetMenu() {
   if (!at || !ready || closing) return null
   const props = { x: at.x / devicePixelRatio, y: at.y / devicePixelRatio, send, onClose: () => setClosing(true) }
   if (at.for === 'mouse-battery') {
-    if (!at.popup) return null // its right-click menu: next step
+    if (!at.popup) {
+      const items: MenuItem[] = [{ label: t('Mouse battery settings…'), icon: Settings, onClick: () => void send('settings') }]
+      return <ContextMenu x={props.x} y={props.y} items={items} onClose={props.onClose} />
+    }
     const settings = () => {
       void send('settings')
       setClosing(true)
