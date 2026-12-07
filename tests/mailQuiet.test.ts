@@ -128,6 +128,21 @@ describe('a change without new mail yet', () => {
     expect(historyOf('loud@x')).toBe('2')
   })
 
+  test('the Mail tab reloads when the hold starts and when it ends, not at each re-check', async () => {
+    const dispatch = vi.spyOn(window, 'dispatchEvent')
+    const reloads = () => dispatch.mock.calls.filter(([event]) => event.type === 'mailbox-change').length
+    env.accounts = [{ email: 'loud@x', enabled: true }]
+    env.store.set('syncr.gmail.history', { 'loud@x': '1' })
+    await mail.checkMail()
+    expect(reloads()).toBe(1)
+    await vi.advanceTimersByTimeAsync(15_000) // both re-checks: the same change, still held
+    expect(reloads()).toBe(1)
+    await vi.advanceTimersByTimeAsync(15_000)
+    await mail.checkMail() // the minute check ends the hold
+    expect(reloads()).toBe(2)
+    dispatch.mockRestore()
+  })
+
   test('the very first check of an account holds nothing', async () => {
     env.store.delete('syncr.gmail.seen')
     env.accounts = [{ email: 'loud@x', enabled: true }]

@@ -201,7 +201,10 @@ export async function checkMail() {
           history[email] = historyId
           continue
         }
-        anyChange = true
+        // Held: the same change seen again; the Mail tab reloaded for it already, and does once
+        // more when the hold ends (or the new mail shows up)
+        const held = holding.has(email)
+        if (!held) anyChange = true
         const startedAt = Date.now()
         const list = await gmailApi(email, `messages?q=${encodeURIComponent(QUERY)}&maxResults=50`)
         const unread: { id: string; threadId: string }[] = list?.messages ?? []
@@ -219,11 +222,12 @@ export async function checkMail() {
         missed = missed.filter((key) => !key.startsWith(`mail:${email}:`) || unreadIds.has(key.split(':')[2]))
         seen[email] = [...new Set([...unreadIds, ...(known ?? [])])].slice(0, MAX_SEEN)
         if (known && fresh.length === 0 && Date.now() - (holding.get(email) ?? Date.now()) < HOLD_MS) {
-          if (!holding.has(email)) {
+          if (!held) {
             holding.set(email, Date.now())
             recheck = true
           }
         } else {
+          anyChange = true
           holding.delete(email)
           history[email] = historyId
         }
