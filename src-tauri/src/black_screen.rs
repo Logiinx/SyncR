@@ -7,6 +7,8 @@
 // see-through level. Click-through: the clicks go to the windows under them, which also means
 // they never hear the mouse, so the pointer can't hide then.
 // The pointer hides after a moment without moving over the black, like in the video player.
+// SyncR's own pop-ups (reminders and mail, phone notifications) stay above the black: raised again
+// right after it each time.
 // Its own thread, with a hidden window that gets the shortcut: it runs only while the module is on,
 // so the shortcut takes its keys from other apps only then.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -35,6 +37,8 @@ const POINTER_TIMER: usize = 1;
 const POINTER_HIDES_AFTER: u32 = 1500; // ms, the video player's (controls.js, QUIET_AFTER)
 const CONTROLLER_CLASS: &str = "SyncRBlackScreenControl";
 const BLACK_CLASS: &str = "SyncRBlackScreen";
+// The pop-up windows that show above the black (popupWindow.ts, POPUP_LABEL and PHONE_POPUP_LABEL)
+const POPUPS: [&str; 2] = ["reminder-popup", "phone-popup"];
 
 // The settings from the page (blackScreen.ts)
 #[derive(serde::Deserialize, Clone, PartialEq)]
@@ -55,13 +59,16 @@ struct Shared {
 }
 
 static SHARED: Mutex<Shared> = Mutex::new(Shared { config: None, controller: 0, starts: 0 });
+// To find the pop-up windows
+static APP: Mutex<Option<tauri::AppHandle>> = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
   mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[tauri::command]
-pub fn black_screen_config(config: Config) {
+pub fn black_screen_config(app: tauri::AppHandle, config: Config) {
+  *lock(&APP) = Some(app);
   let mut shared = lock(&SHARED);
   let was_on = shared.config.as_ref().is_some_and(|c| c.on);
   if !config.on {
@@ -244,6 +251,7 @@ fn show() {
         }
       }
     });
+    raise_popups();
     return;
   }
   hide();
@@ -287,6 +295,7 @@ fn show() {
     local.blacks = blacks;
     local.hook = hook;
   });
+  raise_popups();
   LAST_POINT.set((i32::MIN, i32::MIN));
   wake_pointer();
 }
@@ -312,6 +321,20 @@ unsafe extern "system" fn window_switched(_: HWINEVENTHOOK, _: u32, _: HWND, _: 
       unsafe { SetWindowPos(*black, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER) };
     }
   });
+  raise_popups();
+}
+
+// SyncR's pop-ups that are open go above the black, without taking the focus. A pop-up opened
+// while the black is on is above it already (a new window always on top comes on top).
+fn raise_popups() {
+  use tauri::Manager;
+  let Some(app) = lock(&APP).clone() else { return };
+  for label in POPUPS {
+    let Some(popup) = app.get_webview_window(label) else { continue };
+    if let Ok(hwnd) = popup.hwnd() {
+      unsafe { SetWindowPos(hwnd.0 as HWND, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER) };
+    }
+  }
 }
 
 // The two halves of each picked screen that's plugged in, in screen pixels
