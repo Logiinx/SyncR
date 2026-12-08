@@ -61,6 +61,12 @@ const section = localSwitch('syncr.video.rewatchSection')
 export const setRewatchSection = section.set
 export const useRewatchSection = section.use
 
+// Where the Queue shows in To watch and Rewatch (user, 2026-12-08): a small list on the right that
+// stays in view (the default), or in the list (the column's first line in To watch)
+const queueInList = localSwitch('syncr.video.queueInList')
+export const setQueueInList = queueInList.set
+export const useQueueInList = queueInList.use
+
 // The Music button's name next to its icon (off: the icon alone, its name on hover)
 const musicName = localSwitch('syncr.video.musicName', true)
 export const setMusicName = musicName.set

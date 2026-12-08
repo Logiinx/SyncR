@@ -10,7 +10,7 @@ import InfoTip from './InfoTip'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { t } from './i18n'
 import { loadAppearance } from './appearance'
-import { setAutoRewatch, setBigPictures, setMusicName, setRewatchSection, useAutoRewatch, useBigPictures, useMusicName, useRewatchSection } from './videoFolders'
+import { setAutoRewatch, setBigPictures, setMusicName, setQueueInList, setRewatchSection, useAutoRewatch, useBigPictures, useMusicName, useQueueInList, useRewatchSection } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
 import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSize } from './videoAlerts'
@@ -46,6 +46,7 @@ export default function VideoSection() {
   // The app's black background makes the player black too (playerBlack): the switch shows it, grayed
   const appBlack = loadAppearance().background !== 'gray' // i18n-ok
   const rewatchSection = useRewatchSection()
+  const queueInList = useQueueInList()
   const musicName = useMusicName()
   const bigPictures = useBigPictures()
   const deArrow = useDeArrow()
@@ -119,6 +120,12 @@ export default function VideoSection() {
       />
       <fieldset className="settings-part" disabled={!on}>
         <h4 className="settings-card-sub">{t('List')}</h4>
+        <SettingRow label={t('Queue')} about={t('On the right, it stays in view beside the list. In a narrow window, it goes in the list.')}>
+          <select value={queueInList ? 'list' : 'right'} onChange={(e) => setQueueInList(e.target.value === 'list')}>
+            <option value="right">{t('On the right')}</option>
+            <option value="list">{t('In the list')}</option>
+          </select>
+        </SettingRow>
         <SettingRow label={t('Show Rewatch inside To watch')} about={t('Rewatch becomes a section at the bottom of To watch, instead of its own button between To watch and Watched.')}>
           <input type="checkbox" checked={rewatchSection} onChange={(e) => setRewatchSection(e.target.checked)} />
         </SettingRow>

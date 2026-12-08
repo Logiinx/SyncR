@@ -96,7 +96,7 @@ export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: 
   })
 }
 
-// Side by side (VideoView's useSplitWidth): the Queue is a list of its own on the left, pinned, with
+// The Queue on the right (VideoView's queueRight): a list of its own beside the list, pinned, with
 // its own scrollbar
 const QUEUE_COLUMN = 'video-queue-column'
 
@@ -110,7 +110,7 @@ function edgeScroll(box: HTMLElement, pointerY: number, top = box.getBoundingCli
 // Press and drag a Queue row up or down to change its place, among its own group's rows
 // (data-queue-group): the ones it passes slide one place to make room, like the Board's cards.
 // With the mouse under the Queue's last row it leaves the Queue: dimmed, the others close up.
-// Side by side, the Queue's own column scrolls, and the mouse over the right column also takes it out.
+// On the right, the Queue's own column scrolls, and the mouse out of it sideways also takes it out.
 // Out over a folder row it can go to (as dragVideo's), it goes into that folder too (user, 2026-11-30);
 // back loose in Added by you, it shows first there (addedFirst).
 export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { open, episode }: {
@@ -141,7 +141,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   let over: HTMLElement | null = null // the folder row it would go into
   let openTimer = 0
   const accepts = folderRowFor(video, episode)
-  // Side by side, the folders are in the right column
+  // The Queue on the right: the folders are in the list beside it
   const folderList = split ? page.querySelector<HTMLElement>(`.video-list:not(.${QUEUE_COLUMN})`) : list
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
 
@@ -168,7 +168,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     const at = listPoint(row, pointerX, pointerY)
     row.style.transform = `translate(${dx}px, ${dy}px)`
     const last = rows[rows.length - 1]
-    out = at.y > last.offsetTop + last.offsetHeight || (split && pointerX > list!.getBoundingClientRect().right)
+    const { left: listLeft, right: listRight } = list!.getBoundingClientRect()
+    out = at.y > last.offsetTop + last.offsetHeight || (split && (pointerX < listLeft || pointerX > listRight))
     row.classList.toggle('leaving', out)
     // The row under the mouse, measured at the list's middle (the lifted row lets the mouse through)
     const box = out && folderList?.getBoundingClientRect()
@@ -272,13 +273,14 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   // No row it can go to on screen (or one channel chosen), and not for the Queue: nowhere to go
   if (!list || !page || (!queue && ![...list.querySelectorAll<HTMLElement>('[data-drop-channel]')].some(accepts))) return
 
-  // Side by side, from the right column: the Queue is the list on the left, its gap opens there,
-  // and the row follows the mouse sideways to reach it
+  // The Queue on the right (its own list, never a grid): its gap opens there, and the row follows the
+  // mouse sideways to reach it
   const queueList = queue ? page.querySelector<HTMLElement>(`.${QUEUE_COLUMN}`) : null
   const across = !!queueList && queueList !== list
   const gapList: HTMLElement = (across && queueList) || list
   const lists = across ? [list, gapList] : [list]
   const grid = isGrid(list)
+  const gapGrid = isGrid(gapList)
   const startX = event.clientX
   const startY = event.clientY
   const grab = startY - row.getBoundingClientRect().top
@@ -308,27 +310,29 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     if (head.classList.contains('folded') || !last) return across || (at >= head.offsetTop && at < head.offsetTop + head.offsetHeight) ? { head } : null
     if (!across && (at < head.offsetTop || at > last.offsetTop + last.offsetHeight + head.offsetHeight / 2)) return null
     // Grid: before the tile it's over, in reading order
-    const place = grid ? tileBefore(rows, point) : rows.findIndex((el) => at < el.offsetTop + el.offsetHeight / 2)
+    const place = gapGrid ? tileBefore(rows, point) : rows.findIndex((el) => at < el.offsetTop + el.offsetHeight / 2)
     return { rows, place: place === -1 ? rows.length : place }
   }
 
   // The gap: the rows from there move down by its height, down to its own place when it leaves it
   // (they close up behind it), all of them when it stays (a copy joins the Queue). Across, the
   // Queue's rows from there all move down, and when it leaves its place, the rows under it in the
-  // right column close up.
+  // list close up (not tiles: they would have to change lines, so its place stays empty).
   function openGap(next: QueueSpot | null) {
     const items = [...gapList.children] as HTMLElement[]
     const at = !next || 'head' in next ? -1 : next.place < next.rows.length ? items.indexOf(next.rows[next.place]) : items.indexOf(next.rows[next.rows.length - 1]) + 1
     if (at === gapAt) return
     gapAt = at
     const own = items.indexOf(row) // -1: across
-    if (grid) return gridGap(items, next && 'rows' in next ? next : null)
+    if (gapGrid) return gridGap(items, next && 'rows' in next ? next : null)
+    // Across: as tall as the Queue's rows, smaller than the list's
+    const size = (across && gapList.querySelector<HTMLElement>('[data-queue-group]')?.offsetHeight) || row.offsetHeight
     items.forEach((el, k) => {
       if (el === row) return
       const by = at >= 0 && k >= at && (!queue!.leaves || own < 0 || k < own)
-      el.style.transform = by ? `translateY(${row.offsetHeight}px)` : ''
+      el.style.transform = by ? `translateY(${size}px)` : ''
     })
-    if (!across || !queue!.leaves) return
+    if (!across || !queue!.leaves || grid) return
     const mine = [...list!.children] as HTMLElement[]
     const from = mine.indexOf(row)
     mine.forEach((el, k) => k > from && (el.style.transform = at >= 0 ? `translateY(${-row.offsetHeight}px)` : ''))
@@ -368,7 +372,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const onStrip = !!strip && pointerY < strip.getBoundingClientRect().bottom
     // Across: over the Queue's column once past the middle of the gap between the columns; it
     // scrolls that column instead of the page
-    const overQueue = across && !onStrip && pointerX < (queueList!.getBoundingClientRect().right + list!.getBoundingClientRect().left) / 2
+    const overQueue = across && !onStrip && pointerX > (list!.getBoundingClientRect().right + queueList!.getBoundingClientRect().left) / 2
     if (overQueue) edgeScroll(queueList!, pointerY)
     else if (!onStrip) edgeScroll(page!, pointerY, strip ? strip.getBoundingClientRect().bottom : undefined)
     row.style.transform = ''

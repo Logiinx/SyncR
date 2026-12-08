@@ -16,7 +16,7 @@ const pagePx = (screen: number) => screen / currentZoom()
 const KEY = 'syncr.video.scroll'
 const SAVE_AFTER = 300 // ms after the last scroll
 
-// Not the pinned Queue's (side by side): it doesn't move with the page
+// Not the pinned Queue's (on the right): it doesn't move with the page
 const rowsIn = (page: HTMLElement) => page.querySelectorAll<HTMLElement>('.video-list:not(.video-queue-column) [data-item]')
 
 function spotOf(page: HTMLElement): Spot {

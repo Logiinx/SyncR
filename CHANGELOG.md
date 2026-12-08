@@ -34,6 +34,7 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Changed:** To watch: every channel in a column on the left, click one to jump there
+- **Changed:** the Queue stays in view on the right (Video settings → Queue)
 - **Changed:** By channel is in Music only now: To watch is always by channel
 - **Small fixes:** Other POV… stuck, place menu and name box, bar cut by chapter names
 

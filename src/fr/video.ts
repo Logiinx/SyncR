@@ -76,6 +76,12 @@ export const video = {
   'Only in To watch and Rewatch': 'Seulement dans À regarder et À revoir',
   Playlist: 'Playlist',
   'Show Rewatch inside To watch': 'Afficher À revoir dans À regarder',
+  'On the right, it stays in view beside the list. In a narrow window, it goes in the list.':
+    'À droite, elle reste visible à côté de la liste. Dans une fenêtre étroite, elle va dans la liste.',
+  'On the right': 'À droite',
+  'In the list': 'Dans la liste',
+  'Videos to go on with, beside the list': 'Vidéos à continuer, à côté de la liste',
+  'Drag a video here to queue it': 'Glissez une vidéo ici pour l’ajouter à la file',
   'Move finished playlists to Rewatch': 'Déplacer les playlists terminées vers À revoir',
   'Colored sections': 'Sections en couleur',
   'Queue, From your follows, Added by you and Rewatch each get their own color. Off: all gray.':

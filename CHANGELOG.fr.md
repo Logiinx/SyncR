@@ -34,6 +34,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Changé :** À regarder : chaque chaîne dans une colonne à gauche, un clic pour y aller
+- **Changé :** la file d’attente reste visible à droite (Paramètres vidéo → File d’attente)
 - **Changé :** Par chaîne seulement dans Musique : À regarder est toujours par chaîne
 - **Petites corrections :** Autre POV… bloqué, menu et nom d’un emplacement, barre coupée par les chapitres
 

@@ -10874,24 +10874,96 @@ button.history-row.selected {
   list-style: none;
 }
 
-/* List view, wide window (VideoView's useSplitWidth): the Queue on the left, the rest on the right,
-   two equal halves (user, 2026-11-25, mockup C). The Queue stays in view under the pinned bar
-   (12 px from the page's top, 16 px above the list) and scrolls on its own when taller than the
-   page; 24 px free under it, like the page's end. */
+/* The Queue on the right (VideoView's queueRight, user 2026-12-08, mockup video-column-variants.html
+   "Chosen"): the list, then the Queue as a small list. It stays in view under the pinned bar, like
+   To watch's column of names, and scrolls on its own when taller than the page; 24 px free under
+   it, like the page's end. */
 .video-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 28px;
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 27%, 290px);
+  gap: 0 18px;
   align-items: start;
 }
 
+.video-main {
+  min-width: 0;
+}
+
 .video-queue-column {
-  --queue-top: calc(12px + var(--video-bar-height, 33px) + 16px);
+  --queue-top: calc(24px + var(--video-bar-height, 33px));
   position: sticky;
   top: var(--queue-top);
   --queue-room: calc(var(--video-page-height, 100vh) - var(--queue-top) - 24px);
   max-height: var(--queue-room);
   overflow-y: auto;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+/* Its header stays at the top while its videos scroll; blue once a video dragged over it would join */
+.video-queue-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--video-queue) 50%, transparent);
+  background: var(--bg);
+}
+
+.video-queue-head.drop-into {
+  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
+}
+
+.video-queue-head .video-title {
+  font-size: 1.07em;
+}
+
+/* Smaller rows than the list's */
+.video-queue-column .video-thumb {
+  width: 84px;
+}
+
+.video-queue-column .video-row-open {
+  gap: 10px;
+  padding: 6px 4px;
+}
+
+.video-queue-column .video-row .video-title {
+  font-size: 0.92em;
+}
+
+.video-queue-column .video-row .video-meta {
+  font-size: 0.8em;
+}
+
+/* Its ✓ floats over the row's right side on hover instead of taking room from the title */
+.video-queue-column .video-row {
+  position: relative;
+}
+
+.video-queue-column .video-row:not(.video-group) > .video-row-action {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  background: color-mix(in srgb, var(--text) 4%, var(--bg));
+}
+
+.video-queue-column .video-row:not(.video-group) > .video-row-action:hover {
+  background: color-mix(in srgb, var(--text) 12%, var(--bg));
+}
+
+.video-queue-drop {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  text-align: center;
 }
 
 /* To watch with All follows (user, 2026-12-08, mockup video-column-variants.html "Chosen"): a
@@ -10903,6 +10975,11 @@ button.history-row.selected {
   grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr);
   gap: 0 18px;
   align-items: start;
+}
+
+/* The Queue on the right too (.video-queue-column) */
+.video-toc.with-queue {
+  grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr) clamp(200px, 27%, 290px);
 }
 
 /* The column scrolls on its own when taller than the page; 24 px free under it, like the page's end */

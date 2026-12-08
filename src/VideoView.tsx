@@ -18,7 +18,7 @@ import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, follow
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, createFolder, deleteFolder, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useMusicName, useRewatchSection } from './videoFolders'
+import { ADDED, builtIn, createFolder, deleteFolder, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useMusicName, useQueueInList, useRewatchSection } from './videoFolders'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
@@ -388,12 +388,14 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   )
 }
 
-// List view, wide window: the Queue on the left, pinned, the rest on the right, once two columns of
-// ~540 px fit (user, 2026-11-25). Also gives CSS the bar's and the page's heights for the pinned
-// column. Measured before the list loads, so its scroll is put back in the right layout.
-const SPLIT_WIDTH = 2 * 540 + 28 // 28 = the gap between the columns
-function useSplitWidth(pageRef: RefObject<HTMLElement | null>, columnRef: RefObject<HTMLDivElement | null>) {
-  const [wide, setWide] = useState(false)
+// The Queue on the right (user, 2026-12-08) once the list keeps ~420 px beside it: how many columns
+// fit, 2 (the list and the Queue) or 3 (To watch's column of names too); fewer, the Queue goes in
+// the list. Also gives CSS the bar's and the page's heights for the pinned columns. Measured before
+// the list loads, so its scroll is put back in the right layout.
+const TWO_COLUMNS = 660
+const THREE_COLUMNS = 860
+function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObject<HTMLDivElement | null>) {
+  const [room, setRoom] = useState(1)
   useLayoutEffect(() => {
     const page = pageRef.current
     const column = columnRef.current
@@ -401,7 +403,8 @@ function useSplitWidth(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
     const bar = column.querySelector<HTMLElement>('.video-toolbar')
     const fit = () => {
       const style = getComputedStyle(column)
-      setWide(column.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) >= SPLIT_WIDTH)
+      const width = column.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      setRoom(width >= THREE_COLUMNS ? 3 : width >= TWO_COLUMNS ? 2 : 1)
       column.style.setProperty('--video-bar-height', `${bar?.offsetHeight ?? 0}px`)
       column.style.setProperty('--video-page-height', `${page.clientHeight}px`)
     }
@@ -412,7 +415,7 @@ function useSplitWidth(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
     if (bar) watch.observe(bar)
     return () => watch.disconnect()
   }, [pageRef, columnRef])
-  return wide
+  return room
 }
 
 // To watch's column layout: one part of the list, its line in the column and its rows (its
@@ -479,7 +482,7 @@ function VideoView() {
   const pageRef = useRef<HTMLElement>(null)
   usePage(pageRef)
   const columnRef = useRef<HTMLDivElement>(null)
-  const wide = useSplitWidth(pageRef, columnRef)
+  const room = useColumnRoom(pageRef, columnRef)
   const feed = useVideoFeed()
   const newIds = useNewVideos(feed)
   const { checking, errors } = useChecking()
@@ -564,16 +567,20 @@ function VideoView() {
   useListScroll(pageRef, list, !!feed, shownChannel)
   // Rewatch's videos are only in its folders (videosIn)
   const videos = (list === 'towatch' ? feed?.toWatch : list === 'watched' ? feed?.watched : list === 'music' ? feed?.music : [])?.filter((video) => shownChannel === 'all' || video.followId === shownChannel)
-  const listRef = useRef<HTMLElement>(null) // the list, or both columns side by side
+  const listRef = useRef<HTMLElement>(null) // the list, or all its columns (the Queue on the right, To watch's names)
   // One channel chosen: there's nothing to group. Watched is one plain list, watched last on top.
   const grouping = grouped && shownChannel === 'all' && list === 'music'
   const toc = list === 'towatch' && shownChannel === 'all' // the column layout (tocParts)
+  // The Queue as a small list on the right, in view while the list scrolls (user, 2026-12-08), unless
+  // set to show in the list (Settings → Video) or the window is too narrow for it
+  const queueInList = useQueueInList()
+  const queueRight = showQueue && !queueInList && (list === 'towatch' || list === 'rewatch') && room >= (toc ? 3 : 2)
   // The list loading counts as a change all at once too: its rows don't grow in when the tab opens
   // (which also put the remembered scroll back to the top, the page being short meanwhile)
   // A drop into or out of the Queue too: its rows are already in place (videoDrag.ts)
   const queueDrops = useQueueDrops()
   const videoLifted = useVideoLifted()
-  useListItems(listRef, `${list} ${shownChannel} ${grouping} ${!!feed} ${queueDrops} ${layout} ${wide} ${query}`) // a search shows its rows at once
+  useListItems(listRef, `${list} ${shownChannel} ${grouping} ${!!feed} ${queueDrops} ${layout} ${queueRight} ${query}`) // a search shows its rows at once
   const tagNew = (video: FeedVideo) => (newIds.has(video.id) || isRecent(video)) && !video.opened && !video.gone && !video.watched
   const toggleGroup = (id: string) => (searching ? foldForSearch(id) : setOpenGroups((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id])))
   const anyVideos = !!feed?.toWatch.length || !!feed?.watched.length
@@ -1101,6 +1108,23 @@ function VideoView() {
       />
     ))
   }
+  // On the right (queueRight, mockup video-column-variants.html "Chosen"): its header, its videos as
+  // small rows, and where to drop more. Never folds. Its own scrolling list (videoDrag.ts QUEUE_COLUMN).
+  function queueColumn() {
+    return (
+      <ul className="video-list video-queue-column">
+        <li className="video-queue-head" data-queue-head="">
+          <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
+          <span className="video-text">
+            <span className="video-title">{t('Queue')}</span>
+            <span className="video-meta">{plural(queuedShown.length, '{n} video', '{n} videos')}</span>
+          </span>
+        </li>
+        {queueInside()}
+        {!searching && <li className="video-queue-drop">{t('Drag a video here to queue it')}</li>}
+      </ul>
+    )
+  }
   // As a section: what's in Rewatch, folded at the bottom of To watch; empty: dimmed (user,
   // 2026-11-28). As a list: what's in it, like an open folder's.
   const rewatch = folders.find((folder) => folder.id === REWATCH)
@@ -1138,7 +1162,7 @@ function VideoView() {
     icon: ListStart,
     checked: showQueue,
     disabled: !inList,
-    hint: inList ? t('Videos to go on with, at the top of the list') : t('Only in To watch and Rewatch'),
+    hint: !inList ? t('Only in To watch and Rewatch') : queueRight ? t('Videos to go on with, beside the list') : t('Videos to go on with, at the top of the list'),
     onClick: () => setShowQueue(!showQueue),
   })
   const queueRewatchItem: MenuItem = {
@@ -1206,7 +1230,7 @@ function VideoView() {
     const parts: TocPart[] = []
     const add = (part: Omit<TocPart, 'rows'>, rows: ReactNode[]) => rows.length > 0 && parts.push({ ...part, rows })
     const fresh = (some: FeedVideo[]) => some.some(tagNew)
-    if (showQueue && (!searching || queuedShown.length)) {
+    if (showQueue && !queueRight && (!searching || queuedShown.length)) {
       const icon = <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
       add({ key: 'queue', label: t('Queue'), icon, group: 'queue', count: queuedShown.length, fresh: false }, [
         <FoldRow key="queue" id="queue" heading="queue" icon={icon} title={t('Queue')} count={queuedShown.length} newCount={0} open queueHead />,
@@ -1316,9 +1340,10 @@ function VideoView() {
   const rewatchCounted = list === 'rewatch' && rewatch
     ? [...allIn(rewatch).filter((video) => found(video)), ...foundLists(allPlaylistsIn(rewatch)).flatMap(({ videos: episodes }) => episodes)]
     : []
-  // Rewatch as a section doesn't count: To watch can say it's empty above it (searching, it does)
+  // Rewatch as a section doesn't count: To watch can say it's empty above it (searching, it does).
+  // Nor does the Queue on the right: the message shows beside it.
   const tocList = tocParts()
-  const nothingShown = !queuedShown.length && !(searching && rewatchRows.length) && (toc
+  const nothingShown = (queueRight || !queuedShown.length) && !(searching && rewatchRows.length) && (toc
     ? !tocList.some((part) => part.key !== 'queue' && (part.key !== REWATCH || searching))
     : list === 'towatch'
     ? !followRows.length && addedEmpty && !ownRows.length
@@ -1326,7 +1351,7 @@ function VideoView() {
   const partFold = { open: partOpen, toggle: () => setPartFolded(!partFolded) }
   // Nothing at all: only the message, and Rewatch as a section when it has something
   const rewatchShown = !nothingShown || (rewatch && (allIn(rewatch).length || allPlaylistsIn(rewatch).length || foldersIn(REWATCH).length)) ? rewatchRows : []
-  const queuePart = nothingShown || toc ? [] : queueRows()
+  const queuePart = nothingShown || toc || queueRight ? [] : queueRows()
   // The column layout, nothing at all: only the message, and Rewatch when it has something
   const tocShown = nothingShown ? tocList.filter((part) => part.key === REWATCH) : tocList
   const tocKeys = tocShown.map((part) => part.key).join(' ')
@@ -1354,11 +1379,7 @@ function VideoView() {
   const restRows = ordered
     ? shownOrder.filter((key) => key !== 'queue').flatMap((key) => parts.get(key)!)
     : list === 'music' ? musicList : watchedList
-  // Side by side (useSplitWidth): only in list view with something in the Queue, and in To watch
-  // and Rewatch only with the Queue first (user, 2026-11-28); else one list, the Queue in its place
-  // (queueAt)
-  const queueFirst = !ordered || shownOrder[0] === 'queue'
-  const split = wide && layout === 'list' && queuedShown.length > 0 && queueFirst && !toc
+  // In the list, the Queue in its place in the order dragged (queueAt)
   const queueIndex = shownOrder.indexOf('queue')
   const queueAt = queueIndex > 0 ? shownOrder.slice(0, queueIndex).flatMap((key) => parts.get(key)!).length : 0
   const restPart = restRows
@@ -1411,6 +1432,23 @@ function VideoView() {
     : list === 'music'
       ? t('No new songs. New videos of music channels show here.')
       : !follows?.length && !anyVideos ? t('No follows yet') : list === 'towatch' ? t('Nothing to watch') : t('No watched videos yet')
+
+  // Nothing to show: placeholder rows while the first check runs, else why it's empty
+  const emptyNote = !feed || !nothingShown ? null : checking && list === 'towatch' && follows?.length ? (
+    <ul className={listClass}>
+      {[0, 1, 2].map((row) => (
+        <li key={row} className="video-row">
+          <span className="video-thumb skeleton" />
+          <span className="video-text">
+            <span className="skeleton" style={{ width: '70%' }} />
+            <span className="skeleton" style={{ width: '35%', height: '0.75em' }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="games-empty">{empty}</p>
+  )
 
   return (
     <main className="page games-page" ref={pageRef}>
@@ -1515,25 +1553,12 @@ function VideoView() {
         {errors.map((error) => (
           <p key={error} className="games-empty error">{error}</p>
         ))}
-        {feed && nothingShown && checking && list === 'towatch' && follows?.length ? (
-          <ul className={listClass}>
-            {[0, 1, 2].map((row) => (
-              <li key={row} className="video-row">
-                <span className="video-thumb skeleton" />
-                <span className="video-text">
-                  <span className="skeleton" style={{ width: '70%' }} />
-                  <span className="skeleton" style={{ width: '35%', height: '0.75em' }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          feed && nothingShown && <p className="games-empty">{empty}</p>
-        )}
-        {/* Switching grid / list: it fades in, like Games' (a new list, so nothing else animates) */}
+        {!queueRight && emptyNote}
+        {/* Switching grid / list: it fades in, like Games' (a new list, so nothing else animates). The
+            Queue on the right: the message about the list beside it, in the list's place. */}
         {toc ? (
-          tocShown.length > 0 && (
-            <div key={`toc ${layout}`} className="video-toc games-tab-in">
+          (tocShown.length > 0 || queueRight) && (
+            <div key={`toc ${layout}`} className={`video-toc${queueRight ? ' with-queue' : ''} games-tab-in`} ref={listRef as RefObject<HTMLDivElement>}>
               <nav className="video-toc-side">
                 {tocShown.map((part, index) => (
                   <Fragment key={part.key}>
@@ -1555,13 +1580,20 @@ function VideoView() {
                   </Fragment>
                 ))}
               </nav>
-              <ul className={listClass} ref={listRef as RefObject<HTMLUListElement>}>{tocShown.flatMap((part) => part.rows)}</ul>
+              <div className="video-main">
+                {queueRight && emptyNote}
+                <ul className={listClass}>{tocShown.flatMap((part) => part.rows)}</ul>
+              </div>
+              {queueRight && queueColumn()}
             </div>
           )
-        ) : split ? (
-          <div key="split" className="video-split games-tab-in" ref={listRef as RefObject<HTMLDivElement>}>
-            <ul className={`${listClass} video-queue-column`}>{queuePart}</ul>
-            <ul className={listClass}>{restPart}</ul>
+        ) : queueRight ? (
+          <div key={`split ${layout}`} className="video-split games-tab-in" ref={listRef as RefObject<HTMLDivElement>}>
+            <div className="video-main">
+              {emptyNote}
+              <ul className={listClass}>{restPart}</ul>
+            </div>
+            {queueColumn()}
           </div>
         ) : (
           <ul key={layout} className={`${listClass} games-tab-in`} ref={listRef as RefObject<HTMLUListElement>}>{[...restPart.slice(0, queueAt), ...queuePart, ...restPart.slice(queueAt)]}</ul>
