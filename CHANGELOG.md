@@ -16,7 +16,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** PC showing a pairing as done when the phone never got it
 - **Fixed:** pop-up phone card fading right after a new message came in (PC only)
 - **Fixed:** pop-ups going back to their old corner after dragging ✉ there (PC only)
-- **Small fixes:** phone's app list with many apps, link dropping briefly, unsaved pairing
+- **Small fixes:** long app lists, link drops, unsaved pairing, wrong taskbar menu
 
 **Notes**
 - **Fixed:** picture menu resizing or deleting another picture after a sync

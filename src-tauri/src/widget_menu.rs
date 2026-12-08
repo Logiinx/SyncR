@@ -121,7 +121,10 @@ fn mouse_monitor() -> Option<(POINT, RECT)> {
 pub fn prepare(owner: Owner, window: HWND) {
   let making = {
     let mut state = lock(&STATE);
-    if state.stage != Stage::Open {
+    // Open, or clicked while being made (open_at): it stays the clicked one's, even if the mouse
+    // reaches another owner before the page is in
+    let promised = state.stage == Stage::Making && state.open_at.is_some();
+    if state.stage != Stage::Open && !promised {
       state.owner = owner;
       state.window = window as isize;
     }
