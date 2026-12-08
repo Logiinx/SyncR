@@ -33,6 +33,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** Enregistrer l’image… qui échouait sur certaines images, onglet Mail actualisé trop souvent
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** glisser une vidéo sur un dossier, sa chaîne ou la file d’attente dans la colonne
 - **Changé :** À regarder : chaque chaîne dans une colonne à gauche, un clic pour y aller
 - **Changé :** la file d’attente reste visible à droite (Paramètres vidéo → File d’attente)
 - **Changé :** Par chaîne seulement dans Musique : À regarder est toujours par chaîne

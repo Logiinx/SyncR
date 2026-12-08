@@ -82,8 +82,10 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
 
 // The folder rows a video can be dropped on: your own folders, and this video's channel with its
 // sub-folders (not Added by you's header: it only takes folders and playlists). A playlist's video: none.
+// The column's Single videos line (data-drop-except): not a video whose channel has its own line.
 const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) =>
-  !episode && el.dataset.dropFolder !== ADDED && (!el.dataset.dropChannel || el.dataset.dropChannel === channelKey(video))
+  !episode && el.dataset.dropFolder !== ADDED && (!el.dataset.dropChannel || el.dataset.dropChannel === channelKey(video)) &&
+  !el.dataset.dropExcept?.split('|').includes(channelKey(video))
 
 // A playlist's row: only into your own folders. Out of one is by right-click (the main list isn't a
 // drop place, like for videos without By channel).
@@ -144,6 +146,9 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   // The Queue on the right: the folders are in the list beside it
   const folderList = split ? page.querySelector<HTMLElement>(`.video-list:not(.${QUEUE_COLUMN})`) : list
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
+  // To watch's column of names: over it, it leaves the Queue, into the line's folder (as dragToFolder)
+  const side = page.querySelector<HTMLElement>('.video-toc .video-toc-side')
+  const lineTakes = (el: HTMLElement) => el.dataset.dropChannel !== undefined && accepts(el) && folderOf(el) !== video.folderId
 
   // As dragToFolder's: lit when it would change the video's folder, a folded one opens after a while
   function setOver(el: HTMLElement | null) {
@@ -164,17 +169,27 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     row.style.transform = ''
     const { top, left } = row.getBoundingClientRect()
     const dy = (pointerY - grab - top) / currentZoom()
-    const dx = grid ? (pointerX - grabX - left) / currentZoom() : 0
+    const dx = grid || side ? (pointerX - grabX - left) / currentZoom() : 0
     const at = listPoint(row, pointerX, pointerY)
     row.style.transform = `translate(${dx}px, ${dy}px)`
     const last = rows[rows.length - 1]
     const { left: listLeft, right: listRight } = list!.getBoundingClientRect()
-    out = at.y > last.offsetTop + last.offsetHeight || (split && (pointerX < listLeft || pointerX > listRight))
+    // Over the column: past the middle of the gap between it and the list. Only a line that takes it
+    // takes it out of the Queue; elsewhere on the column nothing happens.
+    const sideBox = side?.getBoundingClientRect()
+    const overSide = !!sideBox && pointerX < (sideBox.right + (folderList ?? list!).getBoundingClientRect().left) / 2
+    const line = overSide ? document.elementFromPoint(sideBox.left + sideBox.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line') : null
+    const sideTarget = line && lineTakes(line) ? line : null
+    out = overSide ? !!sideTarget : at.y > last.offsetTop + last.offsetHeight || (split && (pointerX < listLeft || pointerX > listRight))
     row.classList.toggle('leaving', out)
-    // The row under the mouse, measured at the list's middle (the lifted row lets the mouse through)
-    const box = out && folderList?.getBoundingClientRect()
-    const under = box ? document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('[data-drop-channel]') : null
-    setOver(under && accepts(under) ? under : null)
+    for (const el of side?.querySelectorAll<HTMLElement>('.video-toc-line') ?? []) el.classList.toggle('no-drop', !lineTakes(el))
+    if (overSide) setOver(sideTarget)
+    else {
+      // The row under the mouse, measured at the list's middle (the lifted row lets the mouse through)
+      const box = out && folderList?.getBoundingClientRect()
+      const under = box ? document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('[data-drop-channel]') : null
+      setOver(under && accepts(under) ? under : null)
+    }
     if (grid) place = tileBefore(others, at)
     else {
       // Its leading edge passing another row's middle swaps them
@@ -198,6 +213,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     started = true
     row.classList.add('lifted')
     list!.classList.add('dragging', 'reordering')
+    side?.classList.add('dragging')
     tick()
   }
   const onKey = (e: KeyboardEvent) => e.key === 'Escape' && end()
@@ -219,6 +235,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     setOver(null)
     row.classList.remove('lifted', 'leaving')
     list!.classList.remove('dragging')
+    side?.classList.remove('dragging')
+    for (const line of side?.querySelectorAll('.video-toc-line') ?? []) line.classList.remove('no-drop')
     const id = (el: HTMLElement | undefined) => el?.dataset.queueId ?? null
     if (e?.type === 'pointerup' && (out || place !== index)) {
       // Drawn in the new order at once, then the transforms go without sliding (already in place)
@@ -270,8 +288,16 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   const row = event.currentTarget
   const list = row.closest<HTMLElement>('.video-list')
   const page = row.closest<HTMLElement>('.page')
+  const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
+  const changesPlace = (el: HTMLElement) => el.dataset.queueHead !== undefined || folderOf(el) !== from
+  // To watch's column of names (VideoView's tocParts): its lines are places to drop too. A line
+  // takes it when it changes its place (the Queue's: when it can join the Queue); lines without a
+  // drop (other channels, playlists): never.
+  const side = list?.closest('.video-toc')?.querySelector<HTMLElement>('.video-toc-side') ?? null
+  const sideLines = side ? [...side.querySelectorAll<HTMLElement>('.video-toc-line')] : []
+  const lineTakes = (el: HTMLElement) => el.dataset.queueHead !== undefined ? !!queue : el.dataset.dropChannel !== undefined && accepts(el) && changesPlace(el)
   // No row it can go to on screen (or one channel chosen), and not for the Queue: nowhere to go
-  if (!list || !page || (!queue && ![...list.querySelectorAll<HTMLElement>('[data-drop-channel]')].some(accepts))) return
+  if (!list || !page || (!queue && ![...list.querySelectorAll<HTMLElement>('[data-drop-channel]')].some(accepts) && !sideLines.some(lineTakes))) return
 
   // The Queue on the right (its own list, never a grid): its gap opens there, and the row follows the
   // mouse sideways to reach it
@@ -293,9 +319,6 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   let over: HTMLElement | null = null
   let spot: QueueSpot | null = null
   let gapAt = -1 // the list's row the gap opens before (-1: none)
-
-  const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
-  const changesPlace = (el: HTMLElement) => el.dataset.queueHead !== undefined || folderOf(el) !== from
 
   // Where it would go in the Queue (its row data-queue-head, its videos data-queue-group), measured
   // in the list's own pixels: the Queue's row itself when folded, else before the video
@@ -373,17 +396,31 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     // Across: over the Queue's column once past the middle of the gap between the columns; it
     // scrolls that column instead of the page
     const overQueue = across && !onStrip && pointerX > (list!.getBoundingClientRect().right + queueList!.getBoundingClientRect().left) / 2
+    // Over the column of names: once past the middle of the gap between it and the list; it
+    // scrolls that column instead of the page
+    const overSide = !!side && !onStrip && pointerX < (side.getBoundingClientRect().right + list!.getBoundingClientRect().left) / 2
     if (overQueue) edgeScroll(queueList!, pointerY)
+    else if (overSide) edgeScroll(side, pointerY)
     else if (!onStrip) edgeScroll(page!, pointerY, strip ? strip.getBoundingClientRect().bottom : undefined)
     row.style.transform = ''
     const { top, left } = row.getBoundingClientRect()
     const at = listPoint(row, pointerX, pointerY)
-    const dx = grid || across ? (pointerX - grabX - left) / currentZoom() : 0
+    const dx = grid || across || side ? (pointerX - grabX - left) / currentZoom() : 0
     row.style.transform = `translate(${dx}px, ${(pointerY - grab - top) / currentZoom()}px)`
-    spot = onStrip ? { head: strip } : across && !overQueue ? null : queueSpot(at)
-    openGap(spot)
-    if (spot) setOver('head' in spot ? spot.head : null)
-    else {
+    // The lines that can't take it fade (again each time: the lit line's classes get rewritten)
+    for (const line of side?.querySelectorAll<HTMLElement>('.video-toc-line') ?? []) line.classList.toggle('no-drop', !lineTakes(line))
+    if (overSide) {
+      const box = side.getBoundingClientRect()
+      const line = document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line')
+      const takes = !!line && lineTakes(line)
+      spot = takes && line.dataset.queueHead !== undefined ? { head: line } : null
+      openGap(null)
+      setOver(takes ? line : null)
+    } else if ((spot = onStrip ? { head: strip } : across && !overQueue ? null : queueSpot(at))) {
+      openGap(spot)
+      setOver('head' in spot ? spot.head : null)
+    } else {
+      openGap(null)
       const { left, width } = list!.getBoundingClientRect()
       const under = document.elementFromPoint(left + width / 2, pointerY)?.closest<HTMLElement>('[data-drop-channel]')
       setOver(under && accepts(under) ? under : null)
@@ -398,6 +435,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     started = true
     row.classList.add('lifted')
     for (const el of lists) el.classList.add('dragging', 'reordering')
+    side?.classList.add('dragging')
     // The bar's strip shows at once, to be measured
     if (queue) flushSync(() => changed({ lifted: true }))
     tick()
@@ -422,6 +460,8 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     setOver(null)
     row.classList.remove('lifted')
     for (const el of lists) el.classList.remove('dragging')
+    side?.classList.remove('dragging')
+    for (const line of side?.querySelectorAll('.video-toc-line') ?? []) line.classList.remove('no-drop')
     row.style.transform = ''
     if (into) {
       // Drawn in the Queue at once, then the gap goes without sliding (already in place)

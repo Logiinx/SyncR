@@ -427,6 +427,9 @@ interface TocPart {
   group: 'queue' | 'later' | 'own' | 'rewatch'
   count: number
   fresh: boolean // a blue dot: new videos in it
+  // A video dragged onto its line (videoDrag.ts): the folder it goes into (none: out of its folder),
+  // only from this channel, not from these (Single videos: the channels with a line of their own)
+  drop?: { folder?: string; channel?: string; except?: string[] }
   rows: ReactNode[]
 }
 
@@ -1250,19 +1253,19 @@ function VideoView() {
       }
       shownChannels.add(key)
       const matches = group.filter((video) => found(video))
-      add({ key: followId, label: name, icon: <ChannelPicture src={channelIcon} />, group: 'later', count: matches.length, fresh: fresh(matches) }, channelRows(followId, key, { name, icon: channelIcon, platform }, group, subs, true, followId))
+      add({ key: followId, label: name, icon: <ChannelPicture src={channelIcon} />, group: 'later', count: matches.length, fresh: fresh(matches), drop: { channel: key } }, channelRows(followId, key, { name, icon: channelIcon, platform }, group, subs, true, followId))
     }
     // Followed channels with sub-folders, and no videos to watch right now
     for (const follow of follows ?? []) {
       const key = channelKey(follow)
       const subs = channelFolders(key)
       if (!subs.length || shownChannels.has(key)) continue
-      add({ key: follow.id, label: follow.name, icon: <ChannelPicture src={follow.icon} />, group: 'later', count: 0, fresh: false }, channelRows(follow.id, key, follow, [], subs, true, follow.id))
+      add({ key: follow.id, label: follow.name, icon: <ChannelPicture src={follow.icon} />, group: 'later', count: 0, fresh: false, drop: { channel: key } }, channelRows(follow.id, key, follow, [], subs, true, follow.id))
     }
     const singlesFound = singles.filter((video) => found(video))
     if (singlesFound.length) {
       const icon = <span className="video-toc-icon"><User size={18} /></span>
-      add({ key: 'singles', label: t('Single videos'), icon, group: 'later', count: singlesFound.length, fresh: fresh(singlesFound) }, [
+      add({ key: 'singles', label: t('Single videos'), icon, group: 'later', count: singlesFound.length, fresh: fresh(singlesFound), drop: { except: [...shownChannels, ...(follows ?? []).map(channelKey)] } }, [
         <FoldRow key="singles" id="singles" heading="singles" icon={icon} title={t('Single videos')} count={singlesFound.length} newCount={singlesFound.filter(tagNew).length} open />,
         ...singlesFound.map((video) => videoRow(video, singles)),
       ])
@@ -1274,7 +1277,7 @@ function VideoView() {
       const entry = ownLists.find(({ playlist }) => playlist.id === key)
       if (folder) {
         const inside = [...allIn(folder), ...allPlaylistsIn(folder).flatMap(({ videos: episodes }) => episodes)].filter((video) => found(video))
-        add({ key, label: folder.name, icon: <span className="video-toc-icon"><Folder size={18} /></span>, group: 'own', count: inside.length, fresh: fresh(inside) }, folderRows(folder, 0, undefined, false, key))
+        add({ key, label: folder.name, icon: <span className="video-toc-icon"><Folder size={18} /></span>, group: 'own', count: inside.length, fresh: fresh(inside), drop: { folder: folder.id } }, folderRows(folder, 0, undefined, false, key))
       } else if (entry) {
         const shown = entry.videos.filter((video) => found(video, entry.playlist))
         add({ key, label: entry.playlist.name, icon: <span className="video-toc-icon"><ListVideo size={18} /></span>, group: 'own', count: shown.length, fresh: fresh(shown) }, playlistRows(entry, 0, false, key))
@@ -1282,7 +1285,7 @@ function VideoView() {
     }
     if (asSection && rewatch && (allIn(rewatch).length || allPlaylistsIn(rewatch).length || foldersIn(REWATCH).length)) {
       const inside = [...allIn(rewatch), ...allPlaylistsIn(rewatch).flatMap(({ videos: episodes }) => episodes)].filter((video) => found(video))
-      add({ key: REWATCH, label: t('Rewatch'), icon: <span className="video-toc-icon video-toc-rewatch"><Repeat size={18} /></span>, group: 'rewatch', count: inside.length, fresh: false }, folderRows(rewatch, 0, undefined, false, REWATCH))
+      add({ key: REWATCH, label: t('Rewatch'), icon: <span className="video-toc-icon video-toc-rewatch"><Repeat size={18} /></span>, group: 'rewatch', count: inside.length, fresh: false, drop: { folder: REWATCH } }, folderRows(rewatch, 0, undefined, false, REWATCH))
     }
     return parts
   }
@@ -1569,7 +1572,15 @@ function VideoView() {
                           : part.group === 'own' ? t('Folders and playlists') : ''}
                       </div>
                     )}
-                    <button className={`video-toc-line${tocLit === part.key ? ' lit' : ''}`} data-key={part.key} onClick={() => tocJump(part.key)}>
+                    <button
+                      className={`video-toc-line${tocLit === part.key ? ' lit' : ''}`}
+                      data-key={part.key}
+                      data-drop-folder={part.drop ? part.drop.folder ?? '' : undefined}
+                      data-drop-channel={part.drop ? part.drop.channel ?? '' : undefined}
+                      data-drop-except={part.drop?.except?.join('|')}
+                      data-queue-head={part.key === 'queue' ? '' : undefined}
+                      onClick={() => tocJump(part.key)}
+                    >
                       {part.icon}
                       <span className="video-toc-name">{part.label}</span>
                       <span className="video-toc-count">

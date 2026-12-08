@@ -11028,6 +11028,39 @@ button.history-row.selected {
   box-shadow: inset 3px 0 var(--text-blue);
 }
 
+/* A video dragged (videoDrag.ts): the lines that can't take it fade, by their colors (text stays
+   sharp), the one under the mouse turns blue like the list's rows. Over the lifted row, which slides
+   under it (like the bar's Queue strip), so the lines stay in sight. */
+.video-toc-side.dragging {
+  z-index: 3;
+  background: var(--bg);
+  cursor: grabbing;
+}
+
+.video-toc-side.dragging .video-toc-line {
+  cursor: inherit;
+}
+
+.video-toc-side.dragging .video-toc-line:hover {
+  background: none;
+}
+
+.video-toc-line.no-drop,
+.video-toc-line.no-drop .video-toc-count,
+.video-toc-line.no-drop .video-toc-icon {
+  color: var(--text-faint);
+}
+
+.video-toc-line.no-drop img,
+.video-toc-line.no-drop .video-toc-dot {
+  filter: brightness(0.4);
+}
+
+.video-toc-line.drop-into,
+.video-toc-side.dragging .video-toc-line.drop-into:hover {
+  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
+}
+
 .video-toc-line .video-follow-icon {
   width: 24px;
   height: 24px;
