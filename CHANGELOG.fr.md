@@ -25,6 +25,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Board**
 - **Changé :** Ctrl+Z ne ramène les cartes supprimées qu’après un clic sur le Board (PC uniquement)
 
+**Rappels**
+- **Corrigé :** Enregistrer grisé sur une série répétée plus de 999 fois
+- **Petites corrections :** message pour un nombre de fois incorrect
+
 **Mail** (PC uniquement)
 - **Petites corrections :** Enregistrer l’image… qui échouait sur certaines images, onglet Mail actualisé trop souvent
 

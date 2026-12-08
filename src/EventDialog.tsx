@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { t, textKey, type TextKey } from './i18n'
+import { decimal, t, textKey, type TextKey } from './i18n'
 import type { CalendarEvent } from './db'
 import Window from './Window'
 import {
@@ -106,6 +106,8 @@ function EventDialog(props: {
   const [endKind, setEndKind] = useState<RepeatEnd['kind']>('never')
   const [lastDay, setLastDay] = useState('')
   const [times, setTimes] = useState('10')
+  // At most 999 times, or more when the series loaded from Google already repeats more
+  const [maxTimes, setMaxTimes] = useState(999)
   const [description, setDescription] = useState(event?.description ?? '')
   const [showNotes, setShowNotes] = useState(!!event?.description)
   const [saving, setSaving] = useState(false)
@@ -132,9 +134,10 @@ function EventDialog(props: {
     ? { kind: 'never' }
     : endKind === 'until'
       ? (lastDay ? { kind: 'until', day: lastDay } : null)
-      : (Number.isInteger(count) && count >= 1 && count <= 999 ? { kind: 'count', count } : null)
+      : (Number.isInteger(count) && count >= 1 && count <= maxTimes ? { kind: 'count', count } : null)
   // A new event can't end before it starts. A series may: its first date is earlier than this one.
   const endsTooSoon = !event && end?.kind === 'until' && !Number.isNaN(start) && end.day < toDayValue(start)
+  const badTimes = showEnd && endKind === 'count' && end === null
   const canSave = title.trim() !== '' && !Number.isNaN(start) && !saving && !loadingSeries && end !== null && !endsTooSoon
 
   function toggleSeries(on: boolean) {
@@ -146,7 +149,10 @@ function EventDialog(props: {
         setRepeat(rule)
         setEndKind(ruleEnd.kind)
         if (ruleEnd.kind === 'until') setLastDay(ruleEnd.day)
-        if (ruleEnd.kind === 'count') setTimes(String(ruleEnd.count))
+        if (ruleEnd.kind === 'count') {
+          setTimes(String(ruleEnd.count))
+          setMaxTimes(Math.max(999, ruleEnd.count))
+        }
       })
       .catch((e) => {
         setError(e instanceof Error ? e.message : String(e))
@@ -250,7 +256,7 @@ function EventDialog(props: {
           ) : endKind === 'count' ? (
             <label>
               <span>{t('Number of times')}</span>
-              <input type="number" min={1} max={999} value={times} onChange={(e) => setTimes(e.target.value)} />
+              <input type="number" min={1} max={maxTimes} value={times} onChange={(e) => setTimes(e.target.value)} />
             </label>
           ) : (
             <span className="event-option-gap" />
@@ -258,6 +264,7 @@ function EventDialog(props: {
         </div>
       )}
       {endsTooSoon && <p className="dialog-error">{t('The last date is before the start.')}</p>}
+      {badTimes && <p className="dialog-error">{t('Number of times: a whole number from 1 to {max}.', { max: decimal(maxTimes, 0) })}</p>}
       {event?.seriesId && (
         <label className="dialog-check">
           <input type="checkbox" checked={wholeSeries} onChange={(e) => toggleSeries(e.target.checked)} />

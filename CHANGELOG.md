@@ -25,6 +25,10 @@ All notable changes to SyncR. Newest version first.
 **Board**
 - **Changed:** Ctrl+Z brings back deleted cards only after a click on the Board (PC only)
 
+**Reminders**
+- **Fixed:** Save staying gray on a series repeating more than 999 times
+- **Small fixes:** message for a wrong number of times
+
 **Mail** (PC only)
 - **Small fixes:** Save image… failing on some pictures, Mail tab refreshing too often
 

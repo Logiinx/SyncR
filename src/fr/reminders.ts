@@ -50,6 +50,7 @@ export const reminders = {
   'Last date': 'Dernière date',
   'Number of times': 'Nombre de fois',
   'The last date is before the start.': 'La dernière date est avant le début.',
+  'Number of times: a whole number from 1 to {max}.': 'Nombre de fois : un nombre entier de 1 à {max}.',
   '+ Add notes': '+ Ajouter des notes',
   Save: 'Enregistrer',
   Add: 'Ajouter',
