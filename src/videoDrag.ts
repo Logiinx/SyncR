@@ -83,8 +83,9 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
 // The folder rows a video can be dropped on: your own folders, and this video's channel with its
 // sub-folders. A playlist's video: none.
 // The column's Single videos line (data-drop-except): not a video whose channel has its own line.
+// A song (Music) only out of its folder: your folders don't take it (Music's own are in its menu).
 const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) =>
-  !episode && (!el.dataset.dropChannel || el.dataset.dropChannel === channelKey(video)) &&
+  !episode && (!video.music || !el.dataset.dropFolder) && (!el.dataset.dropChannel || el.dataset.dropChannel === channelKey(video)) &&
   !el.dataset.dropExcept?.split('|').includes(channelKey(video))
 
 // A playlist's row: only into your own folders. Out of one is by right-click (the main list isn't a

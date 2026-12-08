@@ -11085,6 +11085,12 @@ button.history-row.selected {
   height: 24px;
 }
 
+/* No picture yet: a dark circle, like the icons' (.video-toc-icon) */
+.video-toc-line span.video-follow-icon,
+.video-filter-head span.video-follow-icon {
+  background: var(--bg-raised);
+}
+
 .video-toc-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -11104,6 +11110,113 @@ button.history-row.selected {
   height: 7px;
   border-radius: 50%;
   background: var(--text-blue);
+}
+
+/* A count after a label's name (Channels 12) */
+.video-toc-label-count {
+  margin-left: 6px;
+  letter-spacing: normal;
+}
+
+/* Folders inside: a small arrow after the count shows or hides them (turned when hidden) */
+.video-toc-caret {
+  display: inline-flex;
+  margin: -4px -4px -4px 0;
+  padding: 4px;
+  border-radius: 4px;
+  color: var(--text-dim);
+}
+
+.video-toc-caret:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.video-toc-caret.closed svg {
+  transform: rotate(-90deg);
+}
+
+/* + New folder: dim until hovered */
+.video-toc-line.video-toc-add {
+  color: var(--text-dim);
+}
+
+.video-toc-line.video-toc-add:hover {
+  color: var(--text);
+}
+
+/* The channel search: a small box like Games' search */
+.video-toc-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+
+.video-toc-find:focus-within {
+  border-color: var(--accent);
+}
+
+.video-toc-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9em;
+}
+
+.video-toc-none {
+  margin: 4px 8px;
+  color: var(--text-dim);
+  font-size: 0.9em;
+}
+
+/* A channel picked in the column: its name above the list, with the way back to All */
+.video-filter-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 4px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.video-filter-head .video-follow-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.video-filter-name {
+  overflow: hidden;
+  font-size: 1.07em;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-filter-back {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 0.9em;
+}
+
+.video-filter-back:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 /* Icons without a picture: a dark circle, like the mockup's (the Queue in blue, Rewatch in green) */
@@ -11130,6 +11243,10 @@ button.history-row.selected {
 
 .video-toc-rewatch {
   color: var(--video-rewatch);
+}
+
+.video-toc-sort {
+  color: var(--text-blue);
 }
 
 /* A heading: pinned while its videos scroll (each later one covers the one before), never folds.
@@ -11781,6 +11898,14 @@ button.history-row.selected {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+
+/* A new video: a blue dot after its date, like the column's (.video-toc-dot) */
+.video-meta > .video-new-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-blue);
 }
 
 .video-new {

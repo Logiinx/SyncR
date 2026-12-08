@@ -651,6 +651,7 @@ export interface FeedVideo extends VideoRow {
   music: boolean // of a follow marked as music: in the Music list only
   originalTitle?: string // YouTube's title, when DeArrow's better one is shown (videoTitles.ts)
   added?: boolean // added by its link (its own section in To watch), even of a followed channel
+  addedAt: number // when it came into the list: added by its link, else when it came out (To watch's months)
 }
 
 // Older marks don't have watchedAt: their last change was the tick
@@ -815,7 +816,7 @@ export function useVideoFeed() {
     const episodes = playlistRows.flatMap((playlist) => listOf.get(playlist.id) ?? [])
     // A video in a playlist shows there, not also in the main list
     const inPlaylist = new Set(episodes.map((video) => video.id))
-    const listed: (Omit<FeedVideo, 'opened' | 'watched' | 'folderId' | 'music'> & { sortAt: number })[] = [
+    const listed: (Omit<FeedVideo, 'opened' | 'watched' | 'folderId' | 'music' | 'addedAt'> & { sortAt: number })[] = [
       ...rows.flatMap((video) => {
         const follow = followOf.get(channelKey(video))
         if (!follow || addedIds.has(video.id) || !videoKept(follow, video)) return []
@@ -842,7 +843,7 @@ export function useVideoFeed() {
         // A music video only in Music's folders, any other never there (the follow changed since)
         const music = !!followOf.get(channelKey(video))?.music
         const folderId = place && folderIds.has(place) && musicIds.has(place) === music ? place : null
-        return mark?.cleared || inPlaylist.has(video.id) ? [] : [{ ...video, music, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId }]
+        return mark?.cleared || inPlaylist.has(video.id) ? [] : [{ ...video, addedAt: video.sortAt, music, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId }]
       })
       .sort((a, b) => b.sortAt - a.sortAt || a.id.localeCompare(b.id))
     // Music: new songs, until ticked (which clears them); never in the other lists. They count.
@@ -880,7 +881,7 @@ export function useVideoFeed() {
         playlist,
         videos: playOrder(listOf.get(playlist.id) ?? [], playlist).map(({ later: _later, ...video }): FeedVideo => {
           const mark = markOf.get(videoMarkId(video.id))
-          return { ...withBetterTitle(video, better), gone: false, followId: playlist.id, channelIcon: null, music: false, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId: null }
+          return { ...withBetterTitle(video, better), addedAt: video.published, gone: false, followId: playlist.id, channelIcon: null, music: false, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId: null }
         }),
       })),
       newToWatchIds,
