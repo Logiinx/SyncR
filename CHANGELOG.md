@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-08
+
 **App**
 - **New:** Black screen: Ctrl+Alt+Shift+B blacks out your other screens (PC only)
 - **New:** click the mouse battery in the taskbar: time left, graph, past charges (PC only)
@@ -18,6 +20,15 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** pop-ups going back to their old corner after dragging ✉ there (PC only)
 - **Small fixes:** long app lists, link drops, unsaved pairing, taskbar menu, Spotify fade-out
 
+**Video** (PC only)
+- **New:** drag a video onto a folder, its channel or the Queue in the left column
+- **New:** drag folders and playlists in the left column to change their order
+- **Changed:** To watch: every channel in a column on the left, click one to jump there
+- **Changed:** the Queue stays in view on the right (Video settings → Queue)
+- **Changed:** By channel is in Music only now: To watch is always by channel
+- **Removed:** From your follows and Added by you sections, and their colors
+- **Small fixes:** Other POV… stuck, place menu and name box, bar cut by chapter names
+
 **Notes**
 - **Fixed:** picture menu resizing or deleting another picture after a sync
 - **Small fixes:** Copy image and Save image… on a missing picture
@@ -31,15 +42,6 @@ All notable changes to SyncR. Newest version first.
 
 **Mail** (PC only)
 - **Small fixes:** Save image… failing on some pictures, Mail tab refreshing too often
-
-**Video** (PC only)
-- **New:** drag a video onto a folder, its channel or the Queue in the left column
-- **New:** drag folders and playlists in the left column to change their order
-- **Changed:** To watch: every channel in a column on the left, click one to jump there
-- **Changed:** the Queue stays in view on the right (Video settings → Queue)
-- **Changed:** By channel is in Music only now: To watch is always by channel
-- **Removed:** From your follows and Added by you sections, and their colors
-- **Small fixes:** Other POV… stuck, place menu and name box, bar cut by chapter names
 
 ## [2.1.2] - 2026-12-06
 

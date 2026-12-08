@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-08
+
 **Application**
 - **Nouveau :** Écran noir : Ctrl+Alt+Shift+B couvre vos autres écrans de noir (PC uniquement)
 - **Nouveau :** clic sur la batterie de la souris : autonomie, graphique, charges (PC uniquement)
@@ -18,6 +20,15 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** pop-ups qui revenaient à leur ancien coin après avoir glissé ✉ (PC uniquement)
 - **Petites corrections :** longues listes d’applis, liaison coupée, appairage non enregistré, mauvais menu, fondu Spotify
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** glisser une vidéo sur un dossier, sa chaîne ou la file d’attente dans la colonne
+- **Nouveau :** glisser dossiers et playlists dans la colonne pour changer leur ordre
+- **Changé :** À regarder : chaque chaîne dans une colonne à gauche, un clic pour y aller
+- **Changé :** la file d’attente reste visible à droite (Paramètres vidéo → File d’attente)
+- **Changé :** Par chaîne seulement dans Musique : À regarder est toujours par chaîne
+- **Supprimé :** sections De vos chaînes suivies et Ajoutées par vous, et leurs couleurs
+- **Petites corrections :** Autre POV… bloqué, menu et nom d’un emplacement, barre coupée par les chapitres
+
 **Notes**
 - **Corrigé :** menu d’une image qui redimensionnait ou supprimait une autre image après une synchro
 - **Petites corrections :** Copier l’image et Enregistrer l’image… sur une image manquante
@@ -31,15 +42,6 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Mail** (PC uniquement)
 - **Petites corrections :** Enregistrer l’image… qui échouait sur certaines images, onglet Mail actualisé trop souvent
-
-**Vidéo** (PC uniquement)
-- **Nouveau :** glisser une vidéo sur un dossier, sa chaîne ou la file d’attente dans la colonne
-- **Nouveau :** glisser dossiers et playlists dans la colonne pour changer leur ordre
-- **Changé :** À regarder : chaque chaîne dans une colonne à gauche, un clic pour y aller
-- **Changé :** la file d’attente reste visible à droite (Paramètres vidéo → File d’attente)
-- **Changé :** Par chaîne seulement dans Musique : À regarder est toujours par chaîne
-- **Supprimé :** sections De vos chaînes suivies et Ajoutées par vous, et leurs couleurs
-- **Petites corrections :** Autre POV… bloqué, menu et nom d’un emplacement, barre coupée par les chapitres
 
 ## [2.1.2] - 2026-12-06
 
