@@ -33,6 +33,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** Enregistrer l’image… qui échouait sur certaines images, onglet Mail actualisé trop souvent
 
 **Vidéo** (PC uniquement)
+- **Changé :** À regarder : chaque chaîne dans une colonne à gauche, un clic pour y aller
+- **Changé :** Par chaîne seulement dans Musique : À regarder est toujours par chaîne
 - **Petites corrections :** Autre POV… bloqué, menu et nom d’un emplacement, barre coupée par les chapitres
 
 ## [2.1.2] - 2026-12-06

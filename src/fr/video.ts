@@ -517,4 +517,8 @@ export const video = {
   'Could not look it up: {error}': 'Recherche impossible : {error}',
   'Back to {name}': 'Retour à {name}',
   'Same moment: {time}': 'Même moment : {time}',
+  'Single videos': 'Vidéos seules',
+  'Later · {n}': 'Plus tard · {n}',
+  'Folders and playlists': 'Dossiers et playlists',
+  'Only in Music': 'Seulement dans Musique',
 }

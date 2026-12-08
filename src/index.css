@@ -10894,6 +10894,140 @@ button.history-row.selected {
   overflow-y: auto;
 }
 
+/* To watch with All follows (user, 2026-12-08, mockup video-column-variants.html "Chosen"): a
+   column of names on the left, the list on the right under headings that stay pinned while their
+   videos scroll. Both pin right under the bar's background (12 px above the bar, 12 px under it). */
+.video-toc {
+  --toc-top: calc(24px + var(--video-bar-height, 33px));
+  display: grid;
+  grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr);
+  gap: 0 18px;
+  align-items: start;
+}
+
+/* The column scrolls on its own when taller than the page; 24 px free under it, like the page's end */
+.video-toc-side {
+  position: sticky;
+  top: var(--toc-top);
+  max-height: calc(var(--video-page-height, 100vh) - var(--toc-top) - 24px);
+  overflow-y: auto;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.video-toc-label {
+  min-height: 4px;
+  margin: 16px 8px 4px;
+  color: var(--text-dim);
+  font-size: 0.82em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The Queue switched off: the first label starts at the top, like the list's first heading */
+.video-toc-label:first-child {
+  margin-top: 4px;
+}
+
+.video-toc-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.video-toc-line:hover {
+  background: var(--hover);
+}
+
+/* Where the list is: its line lit, a blue mark on its left */
+.video-toc-line.lit {
+  background: var(--bg-raised);
+  box-shadow: inset 3px 0 var(--text-blue);
+}
+
+.video-toc-line .video-follow-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.video-toc-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.video-toc-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 0.9em;
+}
+
+.video-toc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-blue);
+}
+
+/* Icons without a picture: a dark circle, like the mockup's (the Queue in blue, Rewatch in green) */
+.video-toc-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-raised);
+  color: var(--text-dim);
+}
+
+.video-toc-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.video-toc-queue {
+  color: var(--video-queue);
+}
+
+.video-toc-rewatch {
+  color: var(--video-rewatch);
+}
+
+/* A heading: pinned while its videos scroll (each later one covers the one before), never folds.
+   Its own background, a stronger line under it, room above it. */
+.video-row.video-toc-head {
+  position: sticky;
+  top: var(--toc-top);
+  z-index: 1;
+  scroll-margin-top: var(--toc-top);
+  margin-top: 18px;
+  border-bottom-color: var(--border-strong);
+  background: var(--bg);
+}
+
+.video-list > .video-toc-head:first-child {
+  margin-top: 0;
+}
+
+/* Not clickable: no tint under the mouse */
+.video-row.video-toc-head > .video-row-open:hover {
+  background: none;
+}
+
+.video-toc-head .video-title {
+  font-size: 1.07em;
+}
+
 /* While dragging (videoDrag.ts), as tall as it can be: a row dragged under its last one, or the gap
    a new video opens, isn't cut off by its scrolling box */
 .video-queue-column.dragging {

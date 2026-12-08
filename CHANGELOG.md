@@ -33,6 +33,8 @@ All notable changes to SyncR. Newest version first.
 - **Small fixes:** Save image… failing on some pictures, Mail tab refreshing too often
 
 **Video** (PC only)
+- **Changed:** To watch: every channel in a column on the left, click one to jump there
+- **Changed:** By channel is in Music only now: To watch is always by channel
 - **Small fixes:** Other POV… stuck, place menu and name box, bar cut by chapter names
 
 ## [2.1.2] - 2026-12-06
