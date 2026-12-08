@@ -11439,13 +11439,11 @@ button.history-row.selected {
   opacity: 0.4;
 }
 
-/* A section's header (Queue, From your follows, Rewatch; user's pick 4, 2026-11-25): a colored bar
+/* A section's header (Queue, Rewatch; user's pick 4, 2026-11-25): a colored bar
    on the left, a soft tint fading out, its icon in color without a circle, a bigger title. Their
    colors: Settings → Video (videoSections.ts sets these, the defaults until it has) */
 :root {
   --video-queue: var(--text-blue);
-  --video-follows: var(--text-purple);
-  --video-added: var(--text-orange);
   --video-rewatch: var(--text-green);
 }
 

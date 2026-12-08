@@ -752,8 +752,8 @@ export async function addOrFindVideo(link: string, add = true) {
   return { followId, channel: channelName, video: { ...playable, watched: false }, already: null }
 }
 
-// A video added by its link, dragged out of the Queue back to Added by you's loose videos: it shows
-// first there, as if added now (user, 2026-11-30), or it could land far down, out of sight
+// A video added by its link, dragged out of the Queue back loose: it shows first among them, as if
+// added now (user, 2026-11-30), or it could land far down, out of sight
 export async function addedFirst(videoId: string) {
   const id = videoMarkId(videoId)
   if (!(await db.addedVideos.get(id))) return

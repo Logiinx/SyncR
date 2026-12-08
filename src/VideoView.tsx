@@ -1,5 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, Folder, FolderInput, FolderOutput, FolderPlus, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListPlus, ListTree, ListVideo, ListX, Link as LinkIcon, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, User, UserPlus, Users, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, Folder, FolderInput, FolderOutput, FolderPlus, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListPlus, ListTree, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, User, UserPlus, Users, X } from 'lucide-react'
 import { animationsOn, useListItems, usePage } from './animations'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { FillSwitch } from './tabLines'
@@ -67,7 +67,7 @@ function orderButtonTitle(playlist: VideoPlaylist) {
 type ListLayout = 'list' | 'grid'
 const depthStyle = (depth: number) => (depth ? { marginLeft: depth * 24 } : undefined)
 
-// Sections (Queue, From your follows, Rewatch; user 2026-11-25): a header with a colored mark, and
+// Sections (Queue, Rewatch; user 2026-11-25): a header with a colored mark, and
 // what's inside indented with a thin line on the left. Rows learn their section from here, so the
 // list stays one flat list (dragging moves its children). Their colors: videoSections.ts
 const InSection = createContext<string | null>(null)
@@ -533,8 +533,7 @@ function VideoView() {
   const [showQueue, setShowQueue] = useLocalState('syncr.video.showQueue', true)
   const [queueRewatch, setQueueRewatch] = useLocalState('syncr.video.queueRewatch', true)
   const [queueFolded, setQueueFolded] = useLocalState('syncr.video.queueFolded', false)
-  const [partFolded, setPartFolded] = useLocalState('syncr.video.partFolded', false) // From your follows, or Rewatch's list
-  const [addedFolded, setAddedFolded] = useLocalState('syncr.video.addedFolded', false) // Added by you
+  const [partFolded, setPartFolded] = useLocalState('syncr.video.partFolded', false) // Rewatch's list
   // The search row (null: closed; 🔍 or Ctrl+F opens it). While searching, every group with a match
   // shows open; a click folds one for this search only (searchFolded), what's remembered stays.
   const [search, setSearch] = useState<string | null>(null)
@@ -552,7 +551,6 @@ function VideoView() {
   const isOpen = (id: string) => (searching ? !foldedNow(id) : openGroups.includes(id))
   const queueOpen = searching ? !foldedNow('queue') : !queueFolded
   const partOpen = searching ? !foldedNow('part') : !partFolded
-  const addedOpen = searching ? !foldedNow('added') : !addedFolded
 
   const queue = useQueue()
   const follows = feed?.follows
@@ -595,13 +593,12 @@ function VideoView() {
     const box = button.getBoundingClientRect()
     setBarMenu({ kind, x: box.right, y: box.bottom + 4 })
   }
-  // Shows where it went: To watch, all follows, its group open (a video: Added by you too)
-  const openRow = (id: string) => (id === 'queue' ? setQueueFolded(false) : id === ADDED ? setAddedFolded(false) : setOpenGroups((now) => (now.includes(id) ? now : [...now, id])))
+  // Shows where it went: To watch, all follows, its group open
+  const openRow = (id: string) => (id === 'queue' ? setQueueFolded(false) : setOpenGroups((now) => (now.includes(id) ? now : [...now, id])))
   function showAdded(id: string) {
     setList('towatch')
     setChannel('all')
     openRow(id)
-    if (!feed?.playlists.some(({ playlist }) => playlist.id === id)) setAddedFolded(false)
   }
   // A link pasted with Ctrl+V anywhere in the tab but a text field or a window, or copied before
   // the shortcut (videoPaste.ts): its line under the bar, then what to show once it's read
@@ -673,7 +670,7 @@ function VideoView() {
   }, [anyPicked])
   const allFolders = feed?.folders ?? []
   const folders = shownChannel === 'all' && list !== 'watched' ? allFolders : []
-  // Rewatch is at the bottom, not among the folders by name; Music is a list of its own; Added by you a section
+  // Rewatch is at the bottom, not among the folders by name; Music is a list of its own; Added by you's show with your others
   const foldersIn = (parentId: string | null) => folders.filter((folder) => folder.parentId === parentId && !folder.channel && !builtIn(folder.id))
   const rewatchIds = inRewatch(allFolders)
   // Rewatch's videos (feed.rewatch) only show in To watch with all follows, like folders
@@ -718,7 +715,7 @@ function VideoView() {
   const videoRow = (video: FeedVideo, siblings: FeedVideo[], depth = 0) => (
     <VideoRow key={video.id} video={video} isNew={tagNew(video)} depth={depth} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} onMenu={(x, y) => setMoving({ video, x, y })} onOpenRow={openRow} />
   )
-  const folderName = (folder: VideoFolder) => (folder.id === REWATCH ? t('Rewatch') : folder.id === ADDED ? t('Added by you') : folder.name)
+  const folderName = (folder: VideoFolder) => (folder.id === REWATCH ? t('Rewatch') : folder.name)
   // The rows of the videos the search keeps; ⏭ still goes on through all of them
   const foundRows = (all: FeedVideo[], depth: number) => all.filter((video) => found(video)).map((video) => videoRow(video, all, depth))
   // The search: a video shows when its title (DeArrow's or YouTube's) or channel matches, or the name
@@ -751,7 +748,7 @@ function VideoView() {
     const top = topFolder(allFolders.find((other) => other.id === video.folderId))
     return !!top && !top.channel
   }
-  // Your own folders by name (those in Added by you too), then Rewatch with its own
+  // Your own folders by name (those in the old Added by you too), then Rewatch with its own
   const ownFolderChoices = () => folderChoices([
     ...allFolders.filter((folder) => (!folder.parentId || folder.parentId === ADDED) && !folder.channel && !builtIn(folder.id)),
     ...allFolders.filter((folder) => folder.id === REWATCH),
@@ -769,7 +766,8 @@ function VideoView() {
         onClick: () => void changePlaylist(playlist.id, { folderId: folder.id }),
       })),
       { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: null, playlistId: playlist.id }) },
-      ...(placeOf(playlist) ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void changePlaylist(playlist.id, { folderId: null }) }] : []),
+      // One kept in the old Added by you shows as in no folder
+      ...(placeOf(playlist) && placeOf(playlist) !== ADDED ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void changePlaylist(playlist.id, { folderId: null }) }] : []),
     ]
   }
 
@@ -826,9 +824,9 @@ function VideoView() {
     return follows?.find((follow) => channelKey(follow) === only)?.icon ?? all.find((video) => video.channelIcon)?.channelIcon ?? null
   }
 
-  // section: Rewatch as a section of To watch (its header, what's inside not one level deeper).
-  // heading: a pinned heading of To watch's column layout instead (always open, its key in the column).
-  function folderRows(folder: VideoFolder, depth: number, section?: string, top = false, heading?: string): ReactNode[] {
+  // top: dragged among the Rewatch list's parts. heading: a pinned heading of To watch's column
+  // layout (always open, its key in the column).
+  function folderRows(folder: VideoFolder, depth: number, top = false, heading?: string): ReactNode[] {
     const inside = allIn(folder).filter((video) => found(video))
     const lists = foundLists(allPlaylistsIn(folder))
     // Searching: only a folder with a match, or whose name matches
@@ -838,9 +836,7 @@ function VideoView() {
     const countText = lists.length
       ? [inside.length ? plural(inside.length, '{n} video', '{n} videos') : '', plural(lists.length, '{n} playlist', '{n} playlists')].filter(Boolean).join(' · ')
       : undefined
-    // Rewatch as a section with nothing in it: still shown, folded and dimmed
-    const empty = !!section && !inside.length && !lists.length && !foldersIn(folder.id).length
-    const open = heading ? true : isOpen(folder.id) && !empty
+    const open = heading ? true : isOpen(folder.id)
     return [
       <FoldRow
         key={folder.id}
@@ -852,8 +848,6 @@ function VideoView() {
               <ChannelPicture src={picture} />
               <span className="video-folder-badge"><Folder size={10} /></span>
             </span>
-          ) : section ? (
-            <span className="video-section-icon"><Repeat size={20} /></span>
           ) : (
             <span className="video-follow-icon video-folder-icon">{folder.id === REWATCH ? <Repeat size={15} /> : <Folder size={15} />}</span>
           )
@@ -867,13 +861,11 @@ function VideoView() {
         depth={depth}
         onToggle={() => toggleGroup(folder.id)}
         onMenu={(x, y) => setFolderMenu({ folder, x, y })}
-        {...(top ? topDrag(folder.id, builtIn(folder.id) ? undefined : { from: folder.parentId, move: (parentId) => moveFolder(folder.id, parentId), folder: true }) : {})}
+        {...(top ? topDrag(folder.id) : {})}
         card={{ videos: [...inside, ...lists.flatMap(({ videos: episodes }) => episodes)], playlists: lists.length }}
-        section={section}
-        empty={empty}
         heading={heading}
       />,
-      ...(section ? [<Section key={`${folder.id}-in`} color={section}>{open && contents(depth)}</Section>] : heading ? contents(depth) : open ? contents(depth + 1) : []),
+      ...(heading ? contents(depth) : open ? contents(depth + 1) : []),
     ]
     function contents(level: number) {
       return [
@@ -1018,51 +1010,26 @@ function VideoView() {
   // ⏭ from a Queue row goes on in the order shown once it plays: opened, it goes first (the others
   // after it as they are), except music, which keeps its place (videoPlayer.ts)
   const queueAfter = (video: FeedVideo) => (video.music ? queued.slice(queued.findIndex((entry) => entry.video === video) + 1) : queued.filter((entry) => entry.video !== video))
-  // To watch's top level in the order dragged (user, 2026-11-28; videoSections.ts): the sections,
-  // your playlists and folders in none. By default as listed here.
-  const topOrder = inOrder(savedOrder, list === 'towatch'
-    ? ['queue', 'follows', 'added', ...playlistsIn(null).map(({ playlist }) => playlist.id), ...foldersIn(null).map((folder) => folder.id), REWATCH] // i18n-ok
-    : [])
-  // The Rewatch list's (step 3, user: Rewatch stays one block): the Queue and Rewatch, then inside
-  // Rewatch its folders and playlists (its loose videos stay at its bottom). One saved order for both.
+  // The Rewatch list's order (step 3, user: Rewatch stays one block): the Queue and Rewatch, then
+  // inside Rewatch its folders and playlists (its loose videos stay at its bottom). One saved order
+  // for both (videoSections.ts).
   const rewatchTop = inOrder(savedRewatchOrder, list === 'rewatch' ? ['queue', 'rewatch'] : []) // i18n-ok
   const rewatchInner = inOrder(savedRewatchOrder, list === 'rewatch'
     ? [...foldersIn(REWATCH).map((folder) => folder.id), ...playlistsIn(REWATCH).map(({ playlist }) => playlist.id)]
     : [])
-  // Inside To watch's Added by you (user, 2026-11-30): its folders, then its playlists, in the order
-  // dragged (one saved order with the top level), above its loose videos
-  const addedInner = inOrder(savedOrder, list === 'towatch'
-    ? [...foldersIn(ADDED).map((folder) => folder.id), ...playlistsIn(ADDED).map(({ playlist }) => playlist.id)]
-    : [])
-  // Pressed and dragged to another place there (videoDrag.ts). item: a folder or playlist, which
-  // can also go into a folder dropped onto (a playlist: any of yours; a folder: only Added by you,
-  // where it then comes first) and in To watch in or out of Added by you, by where it lands.
-  function topDrag(key: string, item?: { from: string | null; move: (folderId: string | null) => Promise<void>; folder?: boolean }) {
-    const onPointerDown = (order: string[], options: Parameters<typeof dragTop>[3]) => (e: React.PointerEvent<HTMLElement>) => dragTop(e, key, order, options)
-    if (list === 'towatch') {
-      const order = [...topOrder, ...addedInner]
-      const topGroup = addedInner.includes(key) ? ADDED : undefined
-      const into = item && {
-        from: item.from,
-        only: item.folder ? ADDED : undefined,
-        move: async (folderId: string) => {
-          if (folderId === ADDED) await saveSectionOrder('towatch', [key, ...order.filter((other) => other !== key)])
-          await item.move(folderId)
-        },
-        open: openRow,
-      }
-      const other = item && { group: topGroup ? undefined : ADDED, move: () => item.move(topGroup ? null : ADDED) }
-      return { top: key, topGroup, onPointerDown: onPointerDown(order, { save: (next) => saveSectionOrder('towatch', next), group: topGroup, into, other }) }
-    }
+  // Pressed and dragged to another place there (videoDrag.ts). item: a playlist, which can also go
+  // into a folder dropped onto.
+  function topDrag(key: string, item?: { from: string | null; move: (folderId: string) => Promise<void> }) {
     if (list !== 'rewatch') return {}
     const topGroup = rewatchInner.includes(key) ? 'rewatch' : undefined // i18n-ok
-    const into = item && !item.folder ? { from: item.from, move: item.move, open: openRow } : undefined
-    return { top: key, topGroup, onPointerDown: onPointerDown([...rewatchTop, ...rewatchInner], { save: (next) => saveSectionOrder('rewatch', next), group: topGroup, into }) }
+    const into = item && { from: item.from, move: item.move, open: openRow }
+    const save = (next: string[]) => saveSectionOrder('rewatch', next)
+    return { top: key, topGroup, onPointerDown: (e: React.PointerEvent<HTMLElement>) => dragTop(e, key, [...rewatchTop, ...rewatchInner], { save, group: topGroup, into }) }
   }
-  // A section's header, then what's in it when it's open (user, 2026-11-18; each its own, 2026-11-28).
-  // Empty: still shown, folded and dimmed, somewhere to drop (the Queue's header takes videos);
-  // searching: only with a match. counted: the videos its header counts. inside: only called when
-  // open, so folded rows can't be picked.
+  // A section's header, then what's in it when it's open (user, 2026-11-18; each its own, 2026-11-28):
+  // the Queue in the list, Rewatch in its own list. Empty: still shown, folded and dimmed, somewhere
+  // to drop (the Queue's header takes videos); searching: only with a match. counted: the videos its
+  // header counts. inside: only called when open, so folded rows can't be picked.
   function sectionRows(id: string, name: SectionName, icon: ReactNode, title: string, empty: boolean, inside: () => ReactNode[], counted: FeedVideo[], fold: { open: boolean; toggle: () => void }): ReactNode[] {
     if (searching && empty) return []
     const color = sectionColor(name)
@@ -1078,8 +1045,6 @@ function VideoView() {
         open={open}
         onToggle={() => (searching ? foldForSearch(id) : fold.toggle())}
         queueHead={id === 'queue'}
-        // Added by you takes folders and playlists, not videos (videoDrag.ts)
-        drop={name === 'added' ? { folder: ADDED, open: ADDED } : undefined}
         {...topDrag(name)}
         section={color}
         empty={empty}
@@ -1130,18 +1095,14 @@ function VideoView() {
       </ul>
     )
   }
-  // As a section: what's in Rewatch, folded at the bottom of To watch; empty: dimmed (user,
-  // 2026-11-28). As a list: what's in it, like an open folder's.
+  // As a list: what's in Rewatch, like an open folder's (as a section: in To watch's column, tocParts)
   const rewatch = folders.find((folder) => folder.id === REWATCH)
-  const rewatchRows = asSection && list === 'towatch' && !toc && rewatch
-    ? folderRows(rewatch, 0, sectionColor('rewatch'), true) // its videos only when open (none: searching found nothing in it)
-    : []
   const rewatchList = list === 'rewatch' && rewatch
     ? [
         ...rewatchInner.flatMap((key) => {
           const folder = foldersIn(REWATCH).find(({ id }) => id === key)
           const entry = playlistsIn(REWATCH).find(({ playlist }) => playlist.id === key)
-          return folder ? folderRows(folder, 0, undefined, true) : entry ? playlistRows(entry, 0, true) : []
+          return folder ? folderRows(folder, 0, true) : entry ? playlistRows(entry, 0, true) : []
         }),
         ...foundRows(videosIn(REWATCH).reverse(), 0),
       ]
@@ -1227,7 +1188,7 @@ function VideoView() {
   // To watch with All follows (user, 2026-12-08, mockup video-column-variants.html "Chosen"): a
   // column of names on the left, everything in one list under pinned headings on the right: the
   // Queue, each channel (from 2 videos; a followed one or one with sub-folders from 1), Single
-  // videos, your folders and playlists (those in Added by you too, in the order dragged before),
+  // videos, your folders and playlists (those kept in the old Added by you too, in the order dragged),
   // then Rewatch when it's a section. Channels by their newest video, inside oldest on top.
   // Searching: only the parts with a match.
   function tocParts(): TocPart[] {
@@ -1275,13 +1236,7 @@ function VideoView() {
     const ownFolders = [...foldersIn(null), ...foldersIn(ADDED)]
     const ownLists = [...playlistsIn(null), ...playlistsIn(ADDED)]
     const ownOrder = inOrder(savedOrder, [...ownFolders.map((folder) => folder.id), ...ownLists.map(({ playlist }) => playlist.id)])
-    // Saved where the first of them was in the whole order (else before Rewatch, else at the end)
-    const saveOwn = (next: string[]) => {
-      const rest = savedOrder.filter((other) => !next.includes(other))
-      const first = savedOrder.findIndex((other) => next.includes(other))
-      rest.splice(first >= 0 ? first : rest.includes(REWATCH) ? rest.indexOf(REWATCH) : rest.length, 0, ...next)
-      return saveSectionOrder('towatch', rest)
-    }
+    const saveOwn = (next: string[]) => saveSectionOrder('towatch', next)
     for (const key of ownOrder) {
       const folder = ownFolders.find(({ id }) => id === key)
       const entry = ownLists.find(({ playlist }) => playlist.id === key)
@@ -1289,7 +1244,7 @@ function VideoView() {
       const reorder = (e: React.PointerEvent<HTMLElement>) => dragTocLine(e, key, ownOrder, { save: saveOwn, into })
       if (folder) {
         const inside = [...allIn(folder), ...allPlaylistsIn(folder).flatMap(({ videos: episodes }) => episodes)].filter((video) => found(video))
-        add({ key, label: folder.name, icon: <span className="video-toc-icon"><Folder size={18} /></span>, group: 'own', count: inside.length, fresh: fresh(inside), drop: { folder: folder.id }, reorder }, folderRows(folder, 0, undefined, false, key))
+        add({ key, label: folder.name, icon: <span className="video-toc-icon"><Folder size={18} /></span>, group: 'own', count: inside.length, fresh: fresh(inside), drop: { folder: folder.id }, reorder }, folderRows(folder, 0, false, key))
       } else if (entry) {
         const shown = entry.videos.filter((video) => found(video, entry.playlist))
         add({ key, label: entry.playlist.name, icon: <span className="video-toc-icon"><ListVideo size={18} /></span>, group: 'own', count: shown.length, fresh: fresh(shown), reorder }, playlistRows(entry, 0, false, key))
@@ -1297,107 +1252,44 @@ function VideoView() {
     }
     if (asSection && rewatch && (allIn(rewatch).length || allPlaylistsIn(rewatch).length || foldersIn(REWATCH).length)) {
       const inside = [...allIn(rewatch), ...allPlaylistsIn(rewatch).flatMap(({ videos: episodes }) => episodes)].filter((video) => found(video))
-      add({ key: REWATCH, label: t('Rewatch'), icon: <span className="video-toc-icon video-toc-rewatch"><Repeat size={18} /></span>, group: 'rewatch', count: inside.length, fresh: false, drop: { folder: REWATCH } }, folderRows(rewatch, 0, undefined, false, REWATCH))
+      add({ key: REWATCH, label: t('Rewatch'), icon: <span className="video-toc-icon video-toc-rewatch"><Repeat size={18} /></span>, group: 'rewatch', count: inside.length, fresh: false, drop: { folder: REWATCH } }, folderRows(rewatch, 0, false, REWATCH))
     }
     return parts
   }
   const musicList = list === 'music' ? [...foldersIn(MUSIC).flatMap((folder) => folderRows(folder, 0)), ...videoRows(mainVideos)] : []
   const watchedList = list === 'watched' ? videoRows(mainVideos) : []
-  // To watch's sections (user, 2026-11-28): From your follows, Added by you (videos added by their
-  // link, not in a folder: in one, a channel's too, they stay there; it can hold your folders and
-  // playlists too, user 2026-11-30), then your other folders and the playlists in none, between the
-  // sections, then Rewatch as a section (not inside the others, user 2026-11-25)
-  const addedLoose = (video: FeedVideo) => !!video.added && !video.folderId
-  const followVideos = list === 'towatch' ? mainVideos.filter((video) => !addedLoose(video)) : []
-  const followRows = list === 'towatch' && !toc ? [
-    ...videoRows(followVideos),
-    // Followed channels with sub-folders, and no videos to watch right now
-    ...(grouping ? follows ?? [] : []).flatMap((follow) => {
-      const key = channelKey(follow)
-      const subs = channelFolders(key)
-      if (!subs.length || followVideos.some((video) => channelKey(video) === key)) return []
-      return channelRows(follow.id, key, follow, [], subs)
-    }),
-  ] : []
-  const addedVideos = list === 'towatch' ? mainVideos.filter((video) => addedLoose(video) && !inQueueOnly.has(video.id)) : []
-  const addedFound = addedVideos.filter((video) => found(video))
-  // Its folders and playlists (searching: those with a match, as folderRows and playlistRows show
-  // them). Built only when open, so folded rows can't be picked.
-  const added = folders.find((folder) => folder.id === ADDED)
-  const addedFolderOf = (key: string) => foldersIn(ADDED).find((folder) => folder.id === key)
-  const addedListOf = (key: string) => playlistsIn(ADDED).find(({ playlist }) => playlist.id === key)
-  const addedInnerShown = addedInner.filter((key) => {
-    if (!searching || folderHit(ADDED)) return true
-    const folder = addedFolderOf(key)
-    const entry = addedListOf(key)
-    return folder ? allIn(folder).some((video) => found(video)) || foundLists(allPlaylistsIn(folder)).length > 0 || folderHit(folder.id) : !!entry && foundLists([entry]).length > 0
-  })
-  const addedRows = () => [
-    ...addedInnerShown.flatMap((key) => {
-      const folder = addedFolderOf(key)
-      const entry = addedListOf(key)
-      return folder ? folderRows(folder, 0, undefined, true) : entry ? playlistRows(entry, 0, true) : []
-    }),
-    ...addedFound.map((video) => videoRow(video, addedVideos)),
-  ]
-  // Its header counts all its videos, those in its folders and playlists too (user, 2026-11-30)
-  const addedCounted = added
-    ? [...addedFound, ...allIn(added).filter((video) => found(video)), ...foundLists(allPlaylistsIn(added)).flatMap(({ videos: episodes }) => episodes)]
-    : addedFound
-  const addedEmpty = !addedFound.length && !addedInnerShown.length
-  const ownParts: [string, ReactNode[]][] = list === 'towatch' && !toc ? [
-    ...playlistsIn(null).map((entry): [string, ReactNode[]] => [entry.playlist.id, playlistRows(entry, 0, true)]),
-    ...foldersIn(null).map((folder): [string, ReactNode[]] => [folder.id, folderRows(folder, 0, undefined, true)]),
-  ] : []
-  const ownRows = ownParts.flatMap(([, rows]) => rows)
-  // The videos counted on a header: those not only in the Queue (searching: the matches); Rewatch's all
-  const followsCounted = followVideos.filter((video) => !inQueueOnly.has(video.id) && found(video))
+  // To watch with one follow picked (step 3c, user 2026-12-08): its videos in one plain list
+  const plainList = list === 'towatch' && !toc ? videoRows(mainVideos) : []
+  // The videos counted on Rewatch's header: all of them (searching: the matches)
   const rewatchCounted = list === 'rewatch' && rewatch
     ? [...allIn(rewatch).filter((video) => found(video)), ...foundLists(allPlaylistsIn(rewatch)).flatMap(({ videos: episodes }) => episodes)]
     : []
   // Rewatch as a section doesn't count: To watch can say it's empty above it (searching, it does).
   // Nor does the Queue on the right: the message shows beside it.
   const tocList = tocParts()
-  const nothingShown = (queueRight || !queuedShown.length) && !(searching && rewatchRows.length) && (toc
+  const nothingShown = (queueRight || !queuedShown.length) && (toc
     ? !tocList.some((part) => part.key !== 'queue' && (part.key !== REWATCH || searching))
-    : list === 'towatch'
-    ? !followRows.length && addedEmpty && !ownRows.length
-    : !(list === 'rewatch' ? rewatchList : list === 'music' ? musicList : watchedList).length)
+    : !(list === 'rewatch' ? rewatchList : list === 'music' ? musicList : list === 'towatch' ? plainList : watchedList).length)
   const partFold = { open: partOpen, toggle: () => setPartFolded(!partFolded) }
-  // Nothing at all: only the message, and Rewatch as a section when it has something
-  const rewatchShown = !nothingShown || (rewatch && (allIn(rewatch).length || allPlaylistsIn(rewatch).length || foldersIn(REWATCH).length)) ? rewatchRows : []
   const queuePart = nothingShown || toc || queueRight ? [] : queueRows()
   // The column layout, nothing at all: only the message, and Rewatch when it has something
   const tocShown = nothingShown ? tocList.filter((part) => part.key === REWATCH) : tocList
   const tocKeys = tocShown.map((part) => part.key).join(' ')
   const [tocLit, tocJump] = useTocSpy(pageRef, listRef, tocKeys)
-  // To watch: its parts in the order dragged (topOrder), those with rows; the Rewatch list: the
-  // Queue and Rewatch (rewatchTop)
+  // The Rewatch list: the Queue and Rewatch in the order dragged (rewatchTop), those with rows
   const parts = new Map<string, ReactNode[]>(list === 'rewatch'
     ? [
         ['queue', queuePart],
         ['rewatch', sectionRows('part', 'rewatch', <Repeat size={20} />, t('Rewatch'), !rewatchList.length, () => rewatchList, rewatchCounted, partFold)],
       ]
-    : list === 'towatch' && !toc
-    ? [
-        ['queue', queuePart],
-        ...(nothingShown ? [] : [
-          ['follows', sectionRows('part', 'follows', <Users size={20} />, t('From your follows'), !followRows.length, () => followRows, followsCounted, partFold)],
-          ['added', sectionRows('added', 'added', <LinkIcon size={20} />, t('Added by you'), addedEmpty, addedRows, addedCounted, { open: addedOpen, toggle: () => setAddedFolded(!addedFolded) })],
-          ...ownParts,
-        ] as [string, ReactNode[]][]),
-        [REWATCH, rewatchShown],
-      ]
     : [])
-  const ordered = list === 'towatch' || list === 'rewatch'
-  const shownOrder = (list === 'rewatch' ? rewatchTop : topOrder).filter((key) => parts.get(key)?.length)
-  const restRows = ordered
+  const shownOrder = rewatchTop.filter((key) => parts.get(key)?.length)
+  const restPart = list === 'rewatch'
     ? shownOrder.filter((key) => key !== 'queue').flatMap((key) => parts.get(key)!)
-    : list === 'music' ? musicList : watchedList
-  // In the list, the Queue in its place in the order dragged (queueAt)
+    : list === 'music' ? musicList : list === 'towatch' ? plainList : watchedList
+  // In the list, the Queue in its place in the order dragged (queueAt; To watch: on top)
   const queueIndex = shownOrder.indexOf('queue')
   const queueAt = queueIndex > 0 ? shownOrder.slice(0, queueIndex).flatMap((key) => parts.get(key)!).length : 0
-  const restPart = restRows
   // The picked videos still shown, each once (in the Queue and below: once), in the order shown
   const picked = [...new Map([...pickRows].filter(([key]) => picks.has(key)).map(([, row]) => [row.video.id, row])).values()]
   const pickedVideos = picked.map(({ video }) => video)
@@ -1787,7 +1679,7 @@ function VideoView() {
                   startOverItem(folderStartOver(folderMenu.folder)),
                 ]
               : [
-                  // Moving first. Only a folder at the top (or in Added by you) or right in Rewatch: a sub-folder stays with its parent
+                  // Moving first. Only a folder at the top (or in the old Added by you) or right in Rewatch: a sub-folder stays with its parent
                   ...((!folderMenu.folder.parentId || folderMenu.folder.parentId === ADDED) && !folderMenu.folder.channel
                     ? [{ label: t('Move to Rewatch'), icon: Repeat, onClick: () => void moveFolder(folderMenu.folder.id, REWATCH) }]
                     : folderMenu.folder.parentId === REWATCH

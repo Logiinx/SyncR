@@ -38,6 +38,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** To watch: every channel in a column on the left, click one to jump there
 - **Changed:** the Queue stays in view on the right (Video settings → Queue)
 - **Changed:** By channel is in Music only now: To watch is always by channel
+- **Removed:** From your follows and Added by you sections, and their colors
 - **Small fixes:** Other POV… stuck, place menu and name box, bar cut by chapter names
 
 ## [2.1.2] - 2026-12-06

@@ -4,13 +4,14 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { COLORS } from './cardColors'
 import { changed, db } from './db'
 
-// The Video tab's sections (Queue, From your follows, Rewatch; Settings → Video, user 2026-11-25;
-// Added by you, user 2026-11-28): each one's color from the note palette, synced. Colors off: the
+// The Video tab's sections (Queue and Rewatch, Settings → Video, user 2026-11-25; From your follows
+// and Added by you went with To watch's column, 2026-12-08): each one's color from the note palette,
+// synced (an old saved color for those two is ignored). Colors off: the
 // same header (bar, tint, icon) in neutral gray. line: the thin line beside what's in a section in
 // its color (faded), else gray.
 const SETTING = 'videosections' // lower case: Dropbox lists file names in lower case
 
-export type SectionName = 'queue' | 'follows' | 'added' | 'rewatch'
+export type SectionName = 'queue' | 'rewatch'
 
 export interface SectionColors {
   on: boolean
@@ -21,7 +22,7 @@ export interface SectionColors {
 const DEFAULTS: SectionColors = {
   on: true,
   line: true,
-  colors: { queue: 'blue', follows: 'purple', added: 'orange', rewatch: 'green' },
+  colors: { queue: 'blue', rewatch: 'green' },
 }
 
 // What was saved, with the defaults for anything missing or unknown (an older or newer version)
@@ -66,8 +67,9 @@ export function followSectionColors() {
   liveQuery(() => db.settings.get(SETTING)).subscribe((row) => apply(valid(row?.value)))
 }
 
-// To watch's order (user, 2026-11-28): its sections, your folders and playlists at the top, by their
-// ids, as dragged (videoDrag.ts). The Rewatch list's (step 3): the Queue and the Rewatch block, then
+// To watch's order (user, 2026-11-28; since 2026-12-08 only your folders and playlists, the column's
+// own lines, older keys skipped), by their ids, as dragged (videoDrag.ts). The Rewatch list's: the
+// Queue and the Rewatch block, then
 // Rewatch's folders and playlists inside it (their ids never clash). Each synced like the colors. A
 // new folder or playlist (not in it yet) goes just above Rewatch (inside the block: at its end);
 // what's gone is skipped. Kept here too, so a drop shows at once.
@@ -86,8 +88,7 @@ export const useSectionOrder = (name: OrderName) => useSyncExternalStore((listen
   return () => orderListeners.delete(listener)
 }, () => orders[name])
 
-// present: what there is now, in the default order (To watch: Queue, From your follows, Added by
-// you, your playlists and folders, Rewatch)
+// present: what there is now, in the default order
 export function inOrder(saved: string[], present: string[]) {
   const kept = saved.filter((key) => present.includes(key))
   const fresh = present.filter((key) => !kept.includes(key))

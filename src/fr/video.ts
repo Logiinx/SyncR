@@ -54,7 +54,6 @@ export const video = {
   'Rewatch shows everything in it': 'À revoir montre tout ce qu’il contient',
   'Only in Rewatch': 'Seulement dans À revoir',
   Queue: 'File d’attente',
-  'From your follows': 'De vos chaînes suivies',
   'Videos to go on with, at the top of the list': 'Vidéos à continuer, en haut de la liste',
   'Rewatch items in the queue': 'Éléments d’À revoir dans la file',
   'Rewatch’s videos in To watch’s queue too': 'Les vidéos d’À revoir aussi dans la file d’À regarder',
@@ -84,9 +83,8 @@ export const video = {
   'Drag a video here to queue it': 'Glissez une vidéo ici pour l’ajouter à la file',
   'Move finished playlists to Rewatch': 'Déplacer les playlists terminées vers À revoir',
   'Colored sections': 'Sections en couleur',
-  'Queue, From your follows, Added by you and Rewatch each get their own color. Off: all gray.':
-    'File d’attente, De vos chaînes suivies, Ajoutées par vous et À revoir ont chacune leur couleur. Désactivé : tout en gris.',
-  'Added by you': 'Ajoutées par vous',
+  'The Queue and Rewatch each get their own color. Off: all gray.':
+    'La file d’attente et À revoir ont chacune leur couleur. Désactivé : tout en gris.',
   'Section colors': 'Couleurs des sections',
   'Colored section lines': 'Lignes des sections en couleur',
   'The thin line beside a section’s videos takes its color. Off: gray.': 'La fine ligne à côté des vidéos d’une section prend sa couleur. Désactivé : grise.',

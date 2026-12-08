@@ -30,9 +30,10 @@ export const rewatchFolder = (): VideoFolder => ({ id: REWATCH, name: '', parent
 export const MUSIC = 'music' // i18n-ok
 export const musicFolder = (): VideoFolder => ({ id: MUSIC, name: '', parentId: null, channel: null, deleted: false, updatedAt: 0 })
 
-// Added by you: To watch's section for videos added by their link, which can also hold your folders
-// and playlists (user, 2026-11-30). Never saved either; what's in it has this id as its parent or
-// folder (an older app version hides such a folder, its videos then show loose).
+// Added by you: was To watch's section for videos added by their link, which could also hold your
+// folders and playlists (user, 2026-11-30; the section went 2026-12-08, what's in it shows with your
+// other folders and playlists, so no data changed). Never saved either; what's in it has this id as
+// its parent or folder (an older app version hides such a folder, its videos then show loose).
 export const ADDED = 'added' // i18n-ok
 export const addedFolder = (): VideoFolder => ({ id: ADDED, name: '', parentId: null, channel: null, deleted: false, updatedAt: 0 })
 export const builtIn = (id: string) => id === REWATCH || id === MUSIC || id === ADDED
@@ -100,7 +101,7 @@ export async function shownFolderIds() {
 }
 export const withBuiltIn = (folders: VideoFolder[]) => [rewatchFolder(), musicFolder(), addedFolder(), ...folders]
 
-// Your own folder in or out of Rewatch or Added by you (null = the top)
+// Your own folder in or out of Rewatch (null = the top)
 export async function moveFolder(id: string, parentId: string | null) {
   await db.videoFolders.update(id, { parentId, updatedAt: Date.now() })
   changed()
