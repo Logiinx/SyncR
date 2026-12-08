@@ -10,7 +10,7 @@ import InfoTip from './InfoTip'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { t } from './i18n'
 import { loadAppearance } from './appearance'
-import { setAutoRewatch, setBigPictures, setMusicName, setQueueInList, setRewatchSection, useAutoRewatch, useBigPictures, useMusicName, useQueueInList, useRewatchSection } from './videoFolders'
+import { type QueuePlace, setAutoRewatch, setBigPictures, setColumnRight, setMusicName, setQueuePlace, setRewatchSection, useAutoRewatch, useBigPictures, useColumnRight, useMusicName, useQueuePlace, useRewatchSection } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
 import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSize } from './videoAlerts'
@@ -46,7 +46,8 @@ export default function VideoSection() {
   // The app's black background makes the player black too (playerBlack): the switch shows it, grayed
   const appBlack = loadAppearance().background !== 'gray' // i18n-ok
   const rewatchSection = useRewatchSection()
-  const queueInList = useQueueInList()
+  const columnRight = useColumnRight()
+  const queuePlace = useQueuePlace()
   const musicName = useMusicName()
   const bigPictures = useBigPictures()
   const deArrow = useDeArrow()
@@ -120,10 +121,17 @@ export default function VideoSection() {
       />
       <fieldset className="settings-part" disabled={!on}>
         <h4 className="settings-card-sub">{t('List')}</h4>
-        <SettingRow label={t('Queue')} about={t('On the right, it stays in view beside the list. In a narrow window, it goes in the list.')}>
-          <select value={queueInList ? 'list' : 'right'} onChange={(e) => setQueueInList(e.target.value === 'list')}>
+        <SettingRow label={t('Column')} about={t('To watch’s column: your folders, months and channels. It stays at the window’s edge.')}>
+          <select value={columnRight ? 'right' : 'left'} onChange={(e) => setColumnRight(e.target.value === 'right')}>
+            <option value="left">{t('On the left')}</option>
             <option value="right">{t('On the right')}</option>
-            <option value="list">{t('In the list')}</option>
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Queue')} about={t('On a side, it stays in view next to the list. On top, it stays above the list while it scrolls; a narrow window puts it there too.')}>
+          <select value={queuePlace} onChange={(e) => setQueuePlace(e.target.value as QueuePlace)}>
+            <option value="right">{t('On the right')}</option>
+            <option value="left">{t('On the left')}</option>
+            <option value="top">{t('On top of the list')}</option>
           </select>
         </SettingRow>
         <SettingRow label={t('Show Rewatch inside To watch')} about={t('Rewatch becomes a section at the bottom of To watch, instead of its own button between To watch and Watched.')}>

@@ -10977,9 +10977,39 @@ button.history-row.selected {
   align-items: start;
 }
 
-/* The Queue on the right too (.video-queue-column) */
+/* The Queue on a side too (.video-queue-column), next to the list; the column stays at the window's
+   edge (Settings → Video, user 2026-12-08). The parts are in the page in this order. */
 .video-toc.with-queue {
   grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr) clamp(200px, 27%, 290px);
+}
+
+.video-toc.with-queue.queue-left {
+  grid-template-columns: clamp(150px, 22%, 230px) clamp(200px, 27%, 290px) minmax(0, 1fr);
+}
+
+.video-toc.column-right {
+  grid-template-columns: minmax(0, 1fr) clamp(150px, 22%, 230px);
+}
+
+.video-toc.with-queue.column-right {
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 27%, 290px) clamp(150px, 22%, 230px);
+}
+
+.video-toc.with-queue.queue-left.column-right {
+  grid-template-columns: clamp(200px, 27%, 290px) minmax(0, 1fr) clamp(150px, 22%, 230px);
+}
+
+/* Their line on the list's side */
+.video-toc.column-right .video-toc-side {
+  padding: 0 0 0 10px;
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+
+.video-toc.queue-left .video-queue-column {
+  padding: 0 12px 0 0;
+  border-left: none;
+  border-right: 1px solid var(--border);
 }
 
 /* The column scrolls on its own when taller than the page; 24 px free under it, like the page's end */

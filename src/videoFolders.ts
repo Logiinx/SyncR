@@ -38,13 +38,17 @@ export const ADDED = 'added' // i18n-ok
 export const addedFolder = (): VideoFolder => ({ id: ADDED, name: '', parentId: null, channel: null, deleted: false, updatedAt: 0 })
 export const builtIn = (id: string) => id === REWATCH || id === MUSIC || id === ADDED
 
-// An on/off setting of this PC (Settings → Video) that the Video tab follows live
+// A setting of this PC (Settings → Video) that the Video tab follows live
 export function localSwitch(key: string, start = false) {
+  return localSetting(key, start)
+}
+
+function localSetting<T>(key: string, start: T) {
   let on = read(key, start)
   const listeners = new Set<() => void>()
   return {
     get: () => on,
-    set(value: boolean) {
+    set(value: T) {
       on = value
       write(key, value)
       for (const listener of listeners) listener()
@@ -62,11 +66,19 @@ const section = localSwitch('syncr.video.rewatchSection')
 export const setRewatchSection = section.set
 export const useRewatchSection = section.use
 
-// Where the Queue shows in To watch and Rewatch (user, 2026-12-08): a small list on the right that
-// stays in view (the default), or in the list (the column's first line in To watch)
-const queueInList = localSwitch('syncr.video.queueInList')
-export const setQueueInList = queueInList.set
-export const useQueueInList = queueInList.use
+// Where To watch's column of names shows (user, 2026-12-08): on the left (the default) or the right,
+// at the window's edge
+const columnRight = localSwitch('syncr.video.columnRight')
+export const setColumnRight = columnRight.set
+export const useColumnRight = columnRight.use
+
+// Where the Queue shows in To watch (user, 2026-12-08): a small list on the right (the default) or the
+// left, next to the list and in view while it scrolls, or fixed on top of the list (also in a window
+// too narrow for a column). Was an on/off "In the list", which the top replaces.
+export type QueuePlace = 'right' | 'left' | 'top' // i18n-ok
+const queuePlace = localSetting<QueuePlace>('syncr.video.queuePlace', read('syncr.video.queueInList', false) ? 'top' : 'right')
+export const setQueuePlace = queuePlace.set
+export const useQueuePlace = queuePlace.use
 
 // The Music button's name next to its icon (off: the icon alone, its name on hover)
 const musicName = localSwitch('syncr.video.musicName', true)

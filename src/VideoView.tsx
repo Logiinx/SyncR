@@ -18,7 +18,7 @@ import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, follow
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragTocLine, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, createFolder, deleteFolder, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useQueueInList } from './videoFolders'
+import { ADDED, builtIn, createFolder, deleteFolder, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useColumnRight, useQueuePlace } from './videoFolders'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
@@ -569,16 +569,19 @@ function VideoView() {
   // One channel chosen: there's nothing to group. Watched is one plain list, watched last on top.
   const grouping = grouped && shownChannel === 'all' && list === 'music'
   const toc = list === 'towatch' // the column layout (columnLines, filteredRows)
-  // The Queue as a small list on the right, in view while the list scrolls (user, 2026-12-08), unless
-  // set to show in the list (Settings → Video) or the window is too narrow for it
-  const queueInList = useQueueInList()
-  const queueRight = showQueue && !queueInList && (list === 'towatch' || list === 'rewatch') && room >= (toc ? 3 : 2)
+  // The Queue as a small list on a side, in view while the list scrolls (user, 2026-12-08), unless
+  // set to show on top (Settings → Video) or the window is too narrow for it. queueRight: on a side,
+  // queueLeft: that side is the left. The column of names: at the window's edge, left or right.
+  const queuePlace = useQueuePlace()
+  const columnRight = useColumnRight()
+  const queueRight = showQueue && queuePlace !== 'top' && (list === 'towatch' || list === 'rewatch') && room >= (toc ? 3 : 2)
+  const queueLeft = queueRight && toc && queuePlace === 'left'
   // The list loading counts as a change all at once too: its rows don't grow in when the tab opens
   // (which also put the remembered scroll back to the top, the page being short meanwhile)
   // A drop into or out of the Queue too: its rows are already in place (videoDrag.ts)
   const queueDrops = useQueueDrops()
   const videoLifted = useVideoLifted()
-  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${grouping} ${!!feed} ${queueDrops} ${layout} ${queueRight} ${query}`) // a search shows its rows at once
+  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${grouping} ${!!feed} ${queueDrops} ${layout} ${queueRight} ${queueLeft} ${columnRight} ${query}`) // a search shows its rows at once
   const tagNew = (video: FeedVideo) => (newIds.has(video.id) || isRecent(video)) && !video.opened && !video.gone && !video.watched
   const toggleGroup = (id: string) => (searching ? foldForSearch(id) : setOpenGroups((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id])))
   const anyVideos = !!feed?.toWatch.length || !!feed?.watched.length
@@ -1602,15 +1605,23 @@ function VideoView() {
         {/* Switching grid / list: it fades in, like Games' (a new list, so nothing else animates). The
             Queue on the right: the message about the list beside it, in the list's place. */}
         {toc ? (
-          <div key={`toc ${layout}`} className={`video-toc${queueRight ? ' with-queue' : ''} games-tab-in`} ref={listRef as RefObject<HTMLDivElement>}>
-            <nav className="video-toc-side">{columnLines()}</nav>
+          // The column at the window's edge, the Queue next to the list (mockup video-topics-8.html):
+          // in the page's order, left to right
+          <div
+            key={`toc ${layout}`}
+            className={`video-toc${queueRight ? ' with-queue' : ''}${queueLeft ? ' queue-left' : ''}${columnRight ? ' column-right' : ''} games-tab-in`}
+            ref={listRef as RefObject<HTMLDivElement>}
+          >
+            {!columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
+            {queueLeft && queueColumn()}
             <div className="video-main">
               {filterHead()}
               {/* One list, so a video dragged from it can be dropped on the Queue's heading */}
               {queueTop.length + tocRows.length > 0 && <ul className={listClass}>{[...queueTop, ...tocRows]}</ul>}
               {emptyNote}
             </div>
-            {queueRight && queueColumn()}
+            {queueRight && !queueLeft && queueColumn()}
+            {columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
           </div>
         ) : queueRight ? (
           <div key={`split ${layout}`} className="video-split games-tab-in" ref={listRef as RefObject<HTMLDivElement>}>

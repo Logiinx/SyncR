@@ -75,10 +75,14 @@ export const video = {
   'Only in To watch and Rewatch': 'Seulement dans À regarder et À revoir',
   Playlist: 'Playlist',
   'Show Rewatch inside To watch': 'Afficher À revoir dans À regarder',
-  'On the right, it stays in view beside the list. In a narrow window, it goes in the list.':
-    'À droite, elle reste visible à côté de la liste. Dans une fenêtre étroite, elle va dans la liste.',
+  Column: 'Colonne',
+  'To watch’s column: your folders, months and channels. It stays at the window’s edge.':
+    'La colonne d’À regarder : vos dossiers, les mois et les chaînes. Elle reste au bord de la fenêtre.',
+  'On a side, it stays in view next to the list. On top, it stays above the list while it scrolls; a narrow window puts it there too.':
+    'Sur un côté, elle reste visible à côté de la liste. En haut, elle reste au-dessus de la liste quand celle-ci défile ; une fenêtre étroite la met aussi là.',
   'On the right': 'À droite',
-  'In the list': 'Dans la liste',
+  'On the left': 'À gauche',
+  'On top of the list': 'En haut de la liste',
   'Videos to go on with, beside the list': 'Vidéos à continuer, à côté de la liste',
   'Drag a video here to queue it': 'Glissez une vidéo ici pour l’ajouter à la file',
   'Move finished playlists to Rewatch': 'Déplacer les playlists terminées vers À revoir',

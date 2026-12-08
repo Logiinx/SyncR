@@ -15,6 +15,22 @@ const SCROLL_STEP = 8 // px per frame
 // move by places in reading order (left to right, then down), from line to line when needed.
 const isGrid = (list: HTMLElement) => list.classList.contains('grid')
 
+// Which of the columns side by side (the column of names, the list, the Queue: on either side, in
+// any order, Settings → Video) the mouse is over sideways: the one it's in, or the nearer one when
+// it's in a gap (past the gap's middle). Missing ones are skipped.
+type Part = 'side' | 'list' | 'queue'
+function partAt(x: number, parts: [Part, HTMLElement | null | undefined][]): Part | null {
+  let best: Part | null = null
+  let bestGap = Infinity
+  for (const [part, el] of parts) {
+    if (!el) continue
+    const { left, right } = el.getBoundingClientRect()
+    const gap = x < left ? left - x : x > right ? x - right : 0
+    if (gap < bestGap) [best, bestGap] = [part, gap]
+  }
+  return best
+}
+
 // The mouse in the list's own pixels (offsetLeft / offsetTop: no scroll, no transforms), from the
 // lifted row measured without its transform; the mouse is in the screen's (zoom)
 function listPoint(row: HTMLElement, x: number, y: number) {
@@ -178,8 +194,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     // Over the column: past the middle of the gap between it and the list. Only a line that takes it
     // takes it out of the Queue; elsewhere on the column nothing happens.
     const sideBox = side?.getBoundingClientRect()
-    const overSide = !!sideBox && pointerX < (sideBox.right + (folderList ?? list!).getBoundingClientRect().left) / 2
-    const line = overSide ? document.elementFromPoint(sideBox.left + sideBox.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line') : null
+    const overSide = !!sideBox && partAt(pointerX, [['side', side], ['list', folderList ?? list], ['queue', split ? list : null]]) === 'side'
+    const line = sideBox && overSide ? document.elementFromPoint(sideBox.left + sideBox.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line') : null
     const sideTarget = line && lineTakes(line) ? line : null
     out = overSide ? !!sideTarget : at.y > last.offsetTop + last.offsetHeight || (split && (pointerX < listLeft || pointerX > listRight))
     row.classList.toggle('leaving', out)
@@ -394,12 +410,11 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     // scrolls up just under it instead
     const strip = queue ? page!.querySelector<HTMLElement>('.video-queue-strip') : null
     const onStrip = !!strip && pointerY < strip.getBoundingClientRect().bottom
-    // Across: over the Queue's column once past the middle of the gap between the columns; it
-    // scrolls that column instead of the page
-    const overQueue = across && !onStrip && pointerX > (list!.getBoundingClientRect().right + queueList!.getBoundingClientRect().left) / 2
-    // Over the column of names: once past the middle of the gap between it and the list; it
-    // scrolls that column instead of the page
-    const overSide = !!side && !onStrip && pointerX < (side.getBoundingClientRect().right + list!.getBoundingClientRect().left) / 2
+    // Across: over the Queue's column, or over the column of names, once past the middle of the gap
+    // next to it (partAt); it scrolls that column instead of the page
+    const part = onStrip ? null : partAt(pointerX, [['side', side], ['list', list], ['queue', across ? queueList : null]])
+    const overQueue = across && part === 'queue'
+    const overSide = !!side && part === 'side'
     if (overQueue) edgeScroll(queueList!, pointerY)
     else if (overSide) edgeScroll(side, pointerY)
     else if (!onStrip) edgeScroll(page!, pointerY, strip ? strip.getBoundingClientRect().bottom : undefined)
