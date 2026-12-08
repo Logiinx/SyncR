@@ -106,6 +106,10 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
   const [drag, setDrag] = useState<{ x: number; y: number; target: string | null } | null>(null)
   const dragFrom = useRef<{ x: number; y: number; id: number } | null>(null)
   const dragged = useRef(false)
+  // The click that ends a drag isn't one. After a drop the picture redraws at once and the button
+  // under the mouse may now be a plain spot, so it's ignored for the whole picture, until the
+  // release's click has passed.
+  const justDropped = useRef(false)
   const pictureRef = useRef<HTMLDivElement>(null)
 
   // Where a choice shows now: its screen, or the main one when it's unplugged (unplugged: true)
@@ -179,7 +183,12 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
     onPointerUp(event: React.PointerEvent<HTMLElement>) {
       const from = dragFrom.current
       dragFrom.current = null
-      if (!from || from.id !== event.pointerId || !dragged.current) return
+      if (!dragged.current) return
+      // Also after Esc ended the drag early (from = null)
+      dragged.current = false
+      justDropped.current = true
+      setTimeout(() => (justDropped.current = false))
+      if (!from || from.id !== event.pointerId) return
       const key = target(event.clientX, event.clientY)
       setDrag(null)
       if (!key) return
@@ -188,6 +197,7 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
     },
     onPointerCancel() {
       dragFrom.current = null
+      dragged.current = false
       setDrag(null)
     },
   }
@@ -198,6 +208,11 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
       ref={pictureRef}
       className={`screens-picture${drag ? ' dragging' : ''}`}
       style={pictureStyle(ratio)}
+      onClickCapture={(event) => {
+        if (!justDropped.current) return
+        justDropped.current = false
+        event.stopPropagation()
+      }}
     >
       {screens.map((screen, index) => {
         return (
@@ -222,11 +237,7 @@ function ScreensPicture({ background, phone, onChange }: { background: Backgroun
                       title={mail.unplugged ? `${label}\n${unpluggedTip}` : label}
                       aria-label={label}
                       aria-pressed={phone === 'picked' ? isPhone : undefined}
-                      onClick={() => {
-                        // The click that ends a drag isn't one
-                        if (dragged.current) return void (dragged.current = false)
-                        if (phone === 'picked') placePhone(screen, id)
-                      }}
+                      onClick={() => phone === 'picked' && placePhone(screen, id)}
                       {...mailEvents}
                     >
                       <SpecialIcon kind="mail" size={10} />
