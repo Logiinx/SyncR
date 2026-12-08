@@ -193,7 +193,7 @@ function playerControls(env, media) {
   let fitted = ''
   function fitBarIfChanged() {
     const bar = $('bar')
-    const key = [$('bottom').clientWidth, $('time-now').textContent.length, $('settings-text').textContent, $('chat-button').className, ...[...bar.children].map((part) => (part.hidden ? 0 : 1))].join('|')
+    const key = [$('bottom').clientWidth, $('time-now').textContent.length, $('time-beside').textContent.length, $('settings-text').textContent, $('chat-button').className, ...[...bar.children].map((part) => (part.hidden ? 0 : 1))].join('|')
     if (key === fitted) return
     fitted = key
     fitBar()
