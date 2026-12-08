@@ -862,7 +862,7 @@ function startWatching(video: PlayableVideo, playlistId: string | null, after: U
   currentWay = rememberedWay(video)
   newWayShown()
   stopWatching()
-  tellMenuPov(video)
+  tellMenuPov(video, { reset: true }) // a look-up still running was for the video before: its answer is dropped
 }
 
 // Also when it's ticked in the list while the window is open

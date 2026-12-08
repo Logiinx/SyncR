@@ -24,6 +24,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Mail** (PC uniquement)
 - **Petites corrections :** Enregistrer l’image… qui échouait sur certaines images, onglet Mail actualisé trop souvent
 
+**Vidéo** (PC uniquement)
+- **Petites corrections :** Autre POV… bloqué sur « Recherche… » après l’ouverture d’une autre vidéo
+
 ## [2.1.2] - 2026-12-06
 
 **Application**
