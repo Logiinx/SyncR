@@ -153,8 +153,8 @@ static FLOATING: Mutex<Option<isize>> = Mutex::new(None);
 // drawn already)
 fn check_floating() {
   let place = lock(&CONFIG).as_ref().filter(|config| config.show_as == "strip" && config.float_full_screen).map(|config| config.place);
-  let song = lock(&SONG).is_some();
-  let monitor = place.filter(|_| song).and_then(crate::widget_place::float_monitor).map(|monitor| monitor as isize);
+  // Kept while Spotify is closed too: the floating widget fades out like the widget does (song_gone)
+  let monitor = place.and_then(crate::widget_place::float_monitor).map(|monitor| monitor as isize);
   let changed = std::mem::replace(&mut *lock(&FLOATING), monitor) != monitor;
   if changed {
     strip::refresh();
