@@ -798,6 +798,7 @@ function playerControls(env, media) {
   let noise = 0
   let noiseNode = null
   let noiseFailed = false
+  let noiseFailedShown = false // the menu redrawn once to say so (not on every click after)
   const NOISE_FROM = hooks.noiseFrom || 'https://syncr-video.localhost'
   function loadNoise() {
     noiseNode ??= (async () => {
@@ -839,7 +840,11 @@ function playerControls(env, media) {
     if (!sound) return
     if (noise && !noiseFailed) await loadNoise()
     const through = !!(noise && !noiseFailed && sound.noise) // asked again: it may have changed while loading
-    if (noise && noiseFailed) drawSettings() // its lines say so once the page has refused it
+    // Its lines say so once the page has refused it (drawn as such from then on)
+    if (noise && noiseFailed && !noiseFailedShown) {
+      noiseFailedShown = true
+      drawSettings()
+    }
     setNoiseMix()
     if (sound.through === through) return
     sound.through = through
