@@ -17,7 +17,7 @@ import Spinner from './Spinner'
 import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
-import { dragInQueue, dragPlaylist, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
+import { dragInQueue, dragPlaylist, dragTocLine, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, createFolder, deleteFolder, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useMusicName, useQueueInList, useRewatchSection } from './videoFolders'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
@@ -430,6 +430,8 @@ interface TocPart {
   // A video dragged onto its line (videoDrag.ts): the folder it goes into (none: out of its folder),
   // only from this channel, not from these (Single videos: the channels with a line of their own)
   drop?: { folder?: string; channel?: string; except?: string[] }
+  // A folder or playlist: its line dragged to another place among them (videoDrag.ts dragTocLine)
+  reorder?: (event: React.PointerEvent<HTMLElement>) => void
   rows: ReactNode[]
 }
 
@@ -1272,15 +1274,25 @@ function VideoView() {
     }
     const ownFolders = [...foldersIn(null), ...foldersIn(ADDED)]
     const ownLists = [...playlistsIn(null), ...playlistsIn(ADDED)]
-    for (const key of inOrder(savedOrder, [...ownFolders.map((folder) => folder.id), ...ownLists.map(({ playlist }) => playlist.id)])) {
+    const ownOrder = inOrder(savedOrder, [...ownFolders.map((folder) => folder.id), ...ownLists.map(({ playlist }) => playlist.id)])
+    // Saved where the first of them was in the whole order (else before Rewatch, else at the end)
+    const saveOwn = (next: string[]) => {
+      const rest = savedOrder.filter((other) => !next.includes(other))
+      const first = savedOrder.findIndex((other) => next.includes(other))
+      rest.splice(first >= 0 ? first : rest.includes(REWATCH) ? rest.indexOf(REWATCH) : rest.length, 0, ...next)
+      return saveSectionOrder('towatch', rest)
+    }
+    for (const key of ownOrder) {
       const folder = ownFolders.find(({ id }) => id === key)
       const entry = ownLists.find(({ playlist }) => playlist.id === key)
+      const into = entry && ((folderId: string) => changePlaylist(key, { folderId }))
+      const reorder = (e: React.PointerEvent<HTMLElement>) => dragTocLine(e, key, ownOrder, { save: saveOwn, into })
       if (folder) {
         const inside = [...allIn(folder), ...allPlaylistsIn(folder).flatMap(({ videos: episodes }) => episodes)].filter((video) => found(video))
-        add({ key, label: folder.name, icon: <span className="video-toc-icon"><Folder size={18} /></span>, group: 'own', count: inside.length, fresh: fresh(inside), drop: { folder: folder.id } }, folderRows(folder, 0, undefined, false, key))
+        add({ key, label: folder.name, icon: <span className="video-toc-icon"><Folder size={18} /></span>, group: 'own', count: inside.length, fresh: fresh(inside), drop: { folder: folder.id }, reorder }, folderRows(folder, 0, undefined, false, key))
       } else if (entry) {
         const shown = entry.videos.filter((video) => found(video, entry.playlist))
-        add({ key, label: entry.playlist.name, icon: <span className="video-toc-icon"><ListVideo size={18} /></span>, group: 'own', count: shown.length, fresh: fresh(shown) }, playlistRows(entry, 0, false, key))
+        add({ key, label: entry.playlist.name, icon: <span className="video-toc-icon"><ListVideo size={18} /></span>, group: 'own', count: shown.length, fresh: fresh(shown), reorder }, playlistRows(entry, 0, false, key))
       }
     }
     if (asSection && rewatch && (allIn(rewatch).length || allPlaylistsIn(rewatch).length || foldersIn(REWATCH).length)) {
@@ -1579,6 +1591,8 @@ function VideoView() {
                       data-drop-channel={part.drop ? part.drop.channel ?? '' : undefined}
                       data-drop-except={part.drop?.except?.join('|')}
                       data-queue-head={part.key === 'queue' ? '' : undefined}
+                      data-reorder={part.reorder ? '' : undefined}
+                      onPointerDown={part.reorder}
                       onClick={() => tocJump(part.key)}
                     >
                       {part.icon}

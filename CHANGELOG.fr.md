@@ -34,6 +34,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** glisser une vidéo sur un dossier, sa chaîne ou la file d’attente dans la colonne
+- **Nouveau :** glisser dossiers et playlists dans la colonne pour changer leur ordre
 - **Changé :** À regarder : chaque chaîne dans une colonne à gauche, un clic pour y aller
 - **Changé :** la file d’attente reste visible à droite (Paramètres vidéo → File d’attente)
 - **Changé :** Par chaîne seulement dans Musique : À regarder est toujours par chaîne

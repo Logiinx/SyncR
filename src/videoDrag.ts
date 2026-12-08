@@ -705,3 +705,145 @@ export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, orde
   window.addEventListener('keydown', onKey)
   window.addEventListener('dragstart', noNativeDrag, true)
 }
+
+// To watch's column of names (VideoView's tocParts, step 3b, user 2026-12-08): a folder or playlist
+// line (data-reorder) pressed and dragged up or down among the others. It stays faint where it was,
+// a copy follows the mouse, a blue line shows where it lands; the other lines fade. into: a playlist
+// also goes into a folder whose line it's dropped on (the line's middle half; Rewatch's too).
+// order: the lines' keys in their order (with those a search hides), saved with this one moved.
+export function dragTocLine(event: ReactPointerEvent<HTMLElement>, key: string, order: string[], { save, into }: {
+  save: (next: string[]) => Promise<void>
+  into?: (folderId: string) => Promise<void>
+}) {
+  if (event.button !== 0 || event.pointerType !== 'mouse') return
+  const line = event.currentTarget
+  const side = line.closest<HTMLElement>('.video-toc-side')
+  if (!side) return
+  const lines = [...side.querySelectorAll<HTMLElement>('.video-toc-line[data-reorder]')]
+  const own = lines.indexOf(line)
+  const startY = event.clientY
+  let pointerY = startY
+  let started = false
+  let frame = 0
+  let over: HTMLElement | null = null
+  let place: number | null = null // the line it goes before (lines.length: after the last); none: nowhere new
+  let copy: HTMLElement | null = null
+  let mark: HTMLElement | null = null
+
+  const takes = (el: HTMLElement) => !!into && el !== line && el.dataset.dropChannel === '' && !!el.dataset.dropFolder
+  const fades = (el: HTMLElement) => el !== line && el.dataset.reorder === undefined && !takes(el)
+
+  // A playlist over a folder's line: into it, on its middle half (above or below: a place beside it)
+  function folderUnder() {
+    const box = side!.getBoundingClientRect()
+    const el = document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line')
+    if (!el || !takes(el)) return null
+    const { top, height } = el.getBoundingClientRect()
+    return pointerY > top + height / 4 && pointerY < top + (height * 3) / 4 ? el : null
+  }
+
+  // The places between the lines and after the last, the nearest to the mouse (screen pixels)
+  function nearestPlace() {
+    const spots = lines.map((el, i) => {
+      const top = el.getBoundingClientRect().top
+      return { at: i, y: i ? (lines[i - 1].getBoundingClientRect().bottom + top) / 2 : top - currentZoom() }
+    })
+    spots.push({ at: lines.length, y: lines[lines.length - 1].getBoundingClientRect().bottom + currentZoom() })
+    return spots.reduce((best, s) => (Math.abs(s.y - pointerY) < Math.abs(best.y - pointerY) ? s : best))
+  }
+
+  function setOver(el: HTMLElement | null) {
+    if (el !== over) over?.classList.remove('drop-into')
+    over = el
+    over?.classList.add('drop-into')
+  }
+
+  function tick() {
+    if (!line.isConnected) return end()
+    edgeScroll(side!, pointerY)
+    const zoom = currentZoom()
+    copy!.style.transform = `translate(0, ${(pointerY - startY) / zoom}px)`
+    const folder = folderUnder()
+    setOver(folder)
+    // The copy would sit on the folder's line: hidden meanwhile, so its blue shows
+    copy!.classList.toggle('into', !!folder)
+    const spot = folder ? null : nearestPlace()
+    // Its own place (just before or after itself) changes nothing: no line
+    place = spot && spot.at !== own && spot.at !== own + 1 ? spot.at : null
+    mark!.hidden = place === null
+    if (spot && place !== null) {
+      const { left, width } = line.getBoundingClientRect()
+      mark!.style.left = `${left / zoom + 4}px`
+      mark!.style.width = `${width / zoom - 8}px`
+      mark!.style.top = `${spot.y / zoom - 1}px`
+    }
+    frame = requestAnimationFrame(tick)
+  }
+
+  // The copy fixed, so it stays under the mouse as the column scrolls
+  function lift() {
+    const zoom = currentZoom()
+    const box = line.getBoundingClientRect()
+    copy = line.cloneNode(true) as HTMLElement
+    copy.classList.remove('lit', 'drop-into')
+    copy.classList.add('video-toc-copy')
+    Object.assign(copy.style, { left: `${box.left / zoom}px`, top: `${box.top / zoom}px`, width: `${box.width / zoom}px` })
+    mark = document.createElement('div')
+    mark.className = 'video-drop-line'
+    mark.hidden = true
+    // In the page, like dragTop's (the column's fading in could leave it a transform)
+    ;(side!.closest('.page') ?? document.body).append(copy, mark)
+    line.classList.add('ghost')
+    side!.classList.add('dragging')
+    for (const el of side!.querySelectorAll<HTMLElement>('.video-toc-line')) el.classList.toggle('no-drop', fades(el))
+  }
+
+  const move = (e: PointerEvent) => {
+    pointerY = e.clientY
+    if (started || Math.abs(e.clientY - startY) < 4) return
+    started = true
+    lift()
+    tick()
+  }
+  const onKey = (e: KeyboardEvent) => e.key === 'Escape' && end()
+
+  function end(e?: Event) {
+    cancelAnimationFrame(frame)
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', end)
+    window.removeEventListener('pointercancel', end)
+    window.removeEventListener('keydown', onKey)
+    if (!started) return
+    // The click that ends a drag mustn't also jump to it
+    const swallow = (c: Event) => c.stopPropagation()
+    window.addEventListener('click', swallow, { capture: true, once: true })
+    window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+    const dropped = e?.type === 'pointerup'
+    const target = dropped ? over : null
+    setOver(null)
+    copy?.remove()
+    mark?.remove()
+    line.classList.remove('ghost')
+    side!.classList.remove('dragging')
+    for (const el of side!.querySelectorAll('.video-toc-line')) el.classList.remove('no-drop')
+    if (target) void into!(target.dataset.dropFolder!)
+    else if (dropped && place !== null) {
+      // In the whole order: before the line it lands before, or just after the last one
+      const before = lines[place]?.dataset.key
+      const after = lines[place - 1]?.dataset.key
+      const next = order.filter((k) => k !== key)
+      const at = before !== undefined ? next.indexOf(before) : next.indexOf(after!) + 1
+      next.splice(at < 0 ? next.length : at, 0, key)
+      // Drawn in the new order at once; the list skips its animations (moved, not added)
+      flushSync(() => {
+        void save(next)
+        changed({ dropped: true })
+      })
+    }
+  }
+
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', end)
+  window.addEventListener('pointercancel', end)
+  window.addEventListener('keydown', onKey)
+}

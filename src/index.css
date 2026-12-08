@@ -11047,13 +11047,32 @@ button.history-row.selected {
 
 .video-toc-line.no-drop,
 .video-toc-line.no-drop .video-toc-count,
-.video-toc-line.no-drop .video-toc-icon {
+.video-toc-line.no-drop .video-toc-icon,
+.video-toc-line.ghost,
+.video-toc-line.ghost .video-toc-count,
+.video-toc-line.ghost .video-toc-icon {
   color: var(--text-faint);
 }
 
 .video-toc-line.no-drop img,
-.video-toc-line.no-drop .video-toc-dot {
+.video-toc-line.no-drop .video-toc-dot,
+.video-toc-line.ghost .video-toc-dot {
   filter: brightness(0.4);
+}
+
+/* A folder or playlist line dragged to another place (videoDrag.ts dragTocLine): a copy follows the
+   mouse, the line stays faint where it was, a blue line (.video-drop-line) shows where it lands */
+.video-toc-line.video-toc-copy {
+  position: fixed;
+  z-index: 20;
+  background: var(--bg-raised);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+
+/* Over a folder's line it goes into: hidden, so that line's blue and name show */
+.video-toc-line.video-toc-copy.into {
+  visibility: hidden;
 }
 
 .video-toc-line.drop-into,
