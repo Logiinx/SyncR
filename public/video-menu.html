@@ -306,8 +306,9 @@
     event.preventDefault()
     contextSlot = slot
     context.hidden = false
-    context.style.left = event.clientX + 'px'
-    context.style.top = event.clientY + 'px'
+    // The mouse is in screen pixels, the page is zoomed (the app's scale): back to page pixels
+    context.style.left = event.clientX / zoom + 'px'
+    context.style.top = event.clientY / zoom + 'px'
     sendSize()
   }
   // Whether it was open

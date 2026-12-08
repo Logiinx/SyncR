@@ -29,7 +29,7 @@ All notable changes to SyncR. Newest version first.
 - **Small fixes:** Save image… failing on some pictures, Mail tab refreshing too often
 
 **Video** (PC only)
-- **Small fixes:** Other POV… stuck on “Looking…” after opening another video
+- **Small fixes:** Other POV… stuck on “Looking…”, a window place’s right-click menu
 
 ## [2.1.2] - 2026-12-06
 
