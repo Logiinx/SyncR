@@ -55,6 +55,7 @@ function Board({ onClose }: Props) {
   // What's directly on the Board: cards not in a group, and the groups
   const cards = rows?.filter((row) => !inGroup(row)).sort(byPart)
   const listRef = useRef<HTMLDivElement>(null)
+  const boardRef = useRef<HTMLElement>(null)
   useList(listRef) // cards added later grow in (animations.ts)
   // After dropping a card: puts the cards back in place once the new order is on screen
   const settle = useRef<(() => void) | null>(null)
@@ -126,7 +127,7 @@ function Board({ onClose }: Props) {
     return true
   }
 
-  // Ctrl+Z (when not typing in a text): brings back the last thing deleted on the Board, even
+  // Ctrl+Z (when not typing in a text, the last click on the Board): brings back the last thing deleted on the Board, even
   // once the Undo message is gone: the picture deleted last (this session), or the newest
   // deleted card or group (a group with its cards), whichever came last. Each press goes one
   // further back (deleted cards are kept 90 days, db.ts). Empty cards removed on their own don't
@@ -145,16 +146,28 @@ function Board({ onClose }: Props) {
     setUndo({ label: batch.some((card) => card.group) ? t('Group restored') : t('Card restored') })
   }
 
+  // Only once the last click was on the Board (user, 2026-12-08): after a click elsewhere in the
+  // window (a note, the Games list…), Ctrl+Z is meant for that and mustn't bring a card back.
+  // Its menus are inside it, so a click in one counts as on the Board.
   useEffect(() => {
+    let lastClickHere = false
+    const onPress = (e: PointerEvent) => {
+      lastClickHere = e.target instanceof Node && !!boardRef.current?.contains(e.target)
+    }
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || e.defaultPrevented) return // i18n-ok
+      if (!lastClickHere) return
       const target = e.target instanceof HTMLElement ? e.target : null
       if (target && (target.isContentEditable || target.closest('input, textarea, select'))) return // the text's own undo
       e.preventDefault()
       void undoLast()
     }
+    window.addEventListener('pointerdown', onPress, true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('keydown', onKey)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -475,7 +488,7 @@ function Board({ onClose }: Props) {
   return (
     <>
       <div className={'backdrop' + slideIn} onClick={onClose} />
-      <aside className={'board' + slideIn} style={{ '--board-width': `${width}px` } as React.CSSProperties}>
+      <aside ref={boardRef} className={'board' + slideIn} style={{ '--board-width': `${width}px` } as React.CSSProperties}>
         <div
           className="board-resize"
           onPointerDown={startResize}
