@@ -29,7 +29,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** Enregistrer l’image… qui échouait sur certaines images, onglet Mail actualisé trop souvent
 
 **Vidéo** (PC uniquement)
-- **Petites corrections :** Autre POV… bloqué, menu clic droit d’un emplacement, barre coupée par les chapitres
+- **Petites corrections :** Autre POV… bloqué, menu et nom d’un emplacement, barre coupée par les chapitres
 
 ## [2.1.2] - 2026-12-06
 

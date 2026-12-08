@@ -465,12 +465,18 @@
   sendSize()
 
   // Clicking anywhere else, or another window: closes
-  // A name being typed for another POV is dropped: the menu opens again on the plain row
+  // A name being typed (another POV, a place) is dropped and a right-click menu closed: the menu
+  // opens again on the plain rows
   addEventListener('blur', () => {
     send('close')
     if (povTyping) {
       stopPov()
       drawPov()
+    }
+    closeContext()
+    if (editing !== null) {
+      editing = null
+      drawPlaces()
     }
   })
   addEventListener('keydown', (event) => {

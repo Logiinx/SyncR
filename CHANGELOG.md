@@ -29,7 +29,7 @@ All notable changes to SyncR. Newest version first.
 - **Small fixes:** Save image… failing on some pictures, Mail tab refreshing too often
 
 **Video** (PC only)
-- **Small fixes:** Other POV… stuck, place right-click menu, bar cut by chapter names
+- **Small fixes:** Other POV… stuck, place menu and name box, bar cut by chapter names
 
 ## [2.1.2] - 2026-12-06
 
