@@ -11,8 +11,9 @@
 // Right-click: the shared menu (widget_menu.rs).
 // Progress line (.claude/mockups/spotify-progress.html, look S2): under the text, 2 px above the
 // hover highlight's bottom, 2 px (3 px on hover). The mouse on it or below it, to the screen's edge
-// (Spotify taking jumps): a knob where the song is, the line bright, a faint part up to the mouse,
-// and "1:24 / 5:13" in the artist's place; press and drag there to jump (the song jumps when let go).
+// (Spotify taking jumps): a knob where the song is, the line bright, ⏯ on the cover and
+// "1:24 / 5:13" in the artist's place. A click there plays or pauses like the text; only a drag
+// along it jumps (the song jumps when let go).
 // Wheel: Spotify's volume (the reading thread changes it), shown in the artist's place until
 // 1.5 s after the last notch; the strip never gets narrower meanwhile.
 // A line too long for its room scrolls (scroll.rs): drawn whole, slid left, cut to the text's room
@@ -42,7 +43,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::{InitCommonControlsEx, ICC_WIN95_CLASSES, INITCOMMONCONTROLSEX, WM_MOUSELEAVE};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer, PostMessageW,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics, KillTimer, PostMessageW, SM_CXDRAG,
   PostQuitMessage, SetTimer, TranslateMessage, MA_NOACTIVATE, MSG, WM_APP, WM_CAPTURECHANGED, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONDOWN, WM_LBUTTONUP,
   WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
 };
@@ -172,9 +173,10 @@ impl Layout {
   }
 }
 
-// The cover and the text both play/pause: either one under the mouse shows ⏯ on the cover
+// The cover, the text and a click on the progress line play/pause: the mouse on one shows ⏯ on the
+// cover (not while dragging on the line)
 fn toggles(part: Option<Part>) -> bool {
-  matches!(part, Some(Part::Cover | Part::Text))
+  matches!(part, Some(Part::Cover | Part::Text)) || (part == Some(Part::Line) && SEEKING.get().is_none())
 }
 
 // What's drawn: redrawn only when one of these changes
@@ -275,6 +277,7 @@ thread_local! {
   };
   static PRESSED: Cell<Option<Part>> = const { Cell::new(None) };
   static SEEKING: Cell<Option<f64>> = const { Cell::new(None) }; // dragging on the line: where it would land (seconds)
+  static LINE_PRESS: Cell<Option<i32>> = const { Cell::new(None) }; // pressed on the line, not dragged yet: where (x)
   // The volume shows in the artist's place; the part of a notch turned so far (fine-turning mice)
   static VOLUME_SHOWN: Cell<bool> = const { Cell::new(false) };
   static WHEEL_REST: Cell<i32> = const { Cell::new(0) };
@@ -371,6 +374,14 @@ fn line_seconds(x: i32, length: f64) -> f64 {
   ((x - layout.text_left) as f64 / room as f64).clamp(0.0, 1.0) * length
 }
 
+// Start jumping: the song follows the mouse until it's let go
+fn start_seeking(window: HWND, x: i32) {
+  if let Some(timeline) = timeline() {
+    SEEKING.set(Some(line_seconds(x, timeline.length())));
+    unsafe { SetCapture(window) };
+  }
+}
+
 unsafe extern "system" fn strip_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
   match message {
     // A click never takes the focus from the app in front
@@ -388,9 +399,16 @@ unsafe extern "system" fn strip_proc(window: HWND, message: u32, wparam: WPARAM,
         unsafe { TrackMouseEvent(&mut track) };
       }
       widget_menu::prepare(Owner::SpotifyStrip, window);
+      let x = mouse_at(lparam).0;
       if SEEKING.get().is_some() {
         if let Some(timeline) = timeline() {
-          SEEKING.set(Some(line_seconds(mouse_at(lparam).0, timeline.length())));
+          SEEKING.set(Some(line_seconds(x, timeline.length())));
+        }
+      } else if let Some(pressed_x) = LINE_PRESS.get() {
+        // Pressed on the line, then dragged along it: a jump
+        if (x - pressed_x).abs() >= unsafe { GetSystemMetrics(SM_CXDRAG) } {
+          LINE_PRESS.set(None);
+          start_seeking(window, x);
         }
       }
       refresh();
@@ -399,18 +417,17 @@ unsafe extern "system" fn strip_proc(window: HWND, message: u32, wparam: WPARAM,
     WM_MOUSELEAVE => {
       HOVER.set(false);
       PRESSED.set(None);
+      LINE_PRESS.set(None);
       refresh();
       0
     }
-    // A click counts when it's let go over the part it was pressed on. On the progress line: a jump.
+    // A click counts when it's let go over the part it was pressed on. On the progress line it plays
+    // or pauses like the text (a quick click near the bottom never jumps by mistake); only a drag
+    // along it jumps.
     WM_LBUTTONDOWN => {
       let part = part_from(lparam);
       if part == Some(Part::Line) {
-        if let Some(timeline) = timeline() {
-          SEEKING.set(Some(line_seconds(mouse_at(lparam).0, timeline.length())));
-          unsafe { SetCapture(window) };
-          refresh();
-        }
+        LINE_PRESS.set(Some(mouse_at(lparam).0));
         return 0;
       }
       PRESSED.set(part);
@@ -420,6 +437,13 @@ unsafe extern "system" fn strip_proc(window: HWND, message: u32, wparam: WPARAM,
       if let Some(at) = SEEKING.take() {
         unsafe { ReleaseCapture() };
         seek(at);
+        return 0;
+      }
+      if LINE_PRESS.take().is_some() {
+        if matches!(part_from(lparam), Some(Part::Line | Part::Text)) {
+          ask(Ask::Toggle);
+        }
+        refresh();
         return 0;
       }
       let pressed = PRESSED.take();
@@ -516,6 +540,7 @@ fn hide(local: &mut Local) {
   HOVER.set(false);
   PRESSED.set(None);
   SEEKING.set(None);
+  LINE_PRESS.set(None);
   VOLUME_SHOWN.set(false);
   WHEEL_REST.set(0);
   LAYOUT.set(Layout { line_top: i32::MAX, ..Layout::default() });
@@ -532,6 +557,7 @@ fn leave(local: &mut Local) {
     HOVER.set(false);
     PRESSED.set(None);
     SEEKING.set(None);
+    LINE_PRESS.set(None);
     unsafe {
       if GetCapture() == local.strip {
         ReleaseCapture();
@@ -624,10 +650,10 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   let room = layout.text_right - layout.text_left;
   let bar = timeline.map(|timeline| {
     let at = seeking.unwrap_or_else(|| timeline.now());
-    let ghost = mouse.filter(|_| part == Some(Part::Line) && seeking.is_none());
+    // No faint part up to the mouse: a click there doesn't jump
     Bar {
       played: (at / timeline.length() * room as f64).round() as i32,
-      ghost: ghost.map(|(mouse_x, _)| (mouse_x - x - layout.text_left).clamp(0, room)),
+      ghost: None,
       thick: hover || seeking.is_some(),
       knob: part == Some(Part::Line) || seeking.is_some(),
     }

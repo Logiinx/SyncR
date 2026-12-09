@@ -22,6 +22,9 @@ All notable changes to SyncR. Newest version first.
 - **Removed:** By channel in Music, and the Colored section lines setting
 - **Small fixes:** page shift on the first scroll, Queue times on two lines
 
+**App**
+- **Changed:** Spotify strip: a click on the progress line plays or pauses, drag to jump (PC only)
+
 **Games**
 - **Fixed:** gray hours and achievements boxes in a game with the OLED background
 

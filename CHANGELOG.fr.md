@@ -22,6 +22,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Supprimé :** Par chaîne dans Musique, et le réglage Lignes des sections en couleur
 - **Petites corrections :** page qui bougeait au premier défilement, temps de la file sur deux lignes
 
+**Application**
+- **Changé :** bande Spotify : un clic sur la ligne de progression lit ou met en pause, glissez pour avancer (PC uniquement)
+
 **Jeux**
 - **Corrigé :** cases grises des heures et succès d’un jeu avec le fond OLED
 
