@@ -4,6 +4,11 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Better:** mouse battery pop-up: true percent from the first minute of charging (PC only)
+- **Fixed:** mouse battery time left too high right after unplugging (PC only)
+- **Fixed:** mouse battery jump wrong when the PC slept after unplugging (PC only)
+
 ## [2.3.5] - 2026-12-09
 
 **Video** (PC only)

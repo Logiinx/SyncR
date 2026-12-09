@@ -9,7 +9,7 @@ import { FillSwitch } from './tabLines'
 import { savedLow, type MouseBatteryStatus } from './mouseBattery'
 import {
   chargingSince,
-  correctedPercent,
+  correctedNow,
   daysLeft,
   drainedFast,
   drainRate,
@@ -104,9 +104,9 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   const last = status?.last ?? (saved ? { percent: saved.percent, charging: saved.charging, millivolts: saved.mv, at: saved.at } : null)
   const asleep = status ? !status.answering && !!last : false
   const charging = !!last?.charging && !asleep
-  const corrected = charging && last ? correctedPercent(history, last.percent) : null
+  const corrected = last ? correctedNow(history, { percent: last.percent, charging }) : null
   const shown = corrected ?? last?.percent ?? 0
-  const isLow = !!last && !charging && last.percent <= low
+  const isLow = !!last && !charging && shown <= low
   const days = charging ? null : daysLeft(history)
   const rate = charging ? null : drainRate(history)
   const since = charging ? chargingSince(history) : null
@@ -121,6 +121,9 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   } else if (days != null && rate != null) {
     lines.push({ text: `${timeLeftText(days)} · ${t('{percent} a day', { percent: rateText(rate) })}` })
   } else if (!asleep) lines.push({ text: t('Time left: known after a few hours of use'), dim: true })
+  // The hour after unplugging: still sliding down from the charger's push
+  if (last && !charging && corrected != null)
+    lines.push({ text: t('Reads about {percent} high until it settles', { percent: percentText(last.percent - corrected) }), dim: true })
   if (last && !charging && charged) lines.push({ text: t('Last charged {when}', { when: lowerFirst(ageText(charged) ?? '') }), dim: true })
   if (last) lines.push({ text: t('Last reading {time} · {volts} V', { time: readingTime(last.at), volts: decimal(last.millivolts / 1000, 2) }), dim: true })
 
@@ -292,7 +295,7 @@ function Charges({ history }: { history: History }) {
                 <td>{dayMonth(cycle.unplugged)}</td>
                 <td>{cycle.done ? length : t('{length} (now)', { length })}</td>
                 <td className={drainedFast(cycle, cycles) ? 'fast' : undefined}>{rate == null ? '—' : rateText(rate)}</td>
-                <td>{!cycle.settled ? '—' : fall > 0 ? `−${percentText(fall)}` : fall < 0 ? `+${percentText(-fall)}` : percentText(0)}</td>
+                <td>{fall == null ? '—' : fall > 0 ? `−${percentText(fall)}` : fall < 0 ? `+${percentText(-fall)}` : percentText(0)}</td>
               </tr>
             )
           })}

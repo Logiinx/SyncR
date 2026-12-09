@@ -22,6 +22,7 @@ export interface Cycle {
   start: number // where the drain counts from: an hour after unplugging, while that reading isn't there the first one
   startPercent: number
   settled: boolean // start is the reading an hour after unplugging
+  late?: boolean // that reading came over 3 h after unplugging (PC off, mouse asleep): jump unknown
   end: number // its latest reading (ms)
   endPercent: number
   done: boolean // plugged in again
@@ -87,15 +88,20 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
   const next = { ...open, end: reading.at, endPercent: reading.percent }
   const since = reading.at - open.unplugged
   if (!open.settled && since >= HOUR) {
-    next.settled = true
-    // An hour later (up to 3 h: past that, the mouse slept and it would count drain as jump)
-    if (since <= 3 * HOUR) Object.assign(next, { start: reading.at, startPercent: reading.percent })
+    // An hour later, the drain counts from here. Past 3 h, the mouse slept or the PC was off: the
+    // jump would include that drain, so it stays unknown.
+    Object.assign(next, { settled: true, start: reading.at, startPercent: reading.percent })
+    if (since > 3 * HOUR) next.late = true
   }
   return [...cycles.slice(0, -1), next]
 }
 
-// How much higher the percent read on the charger than after unplugging (positive: it read high)
-export const jump = (cycle: Cycle) => cycle.lastCharging - cycle.startPercent
+// How much higher the percent read on the charger than after unplugging (positive: it read high).
+// null: not settled yet, or unknown (late; before v2.3.6 a late one kept the unplug reading as start).
+export function jump(cycle: Cycle): number | null {
+  if (!cycle.settled || cycle.late || cycle.start === cycle.unplugged) return null
+  return cycle.lastCharging - cycle.startPercent
+}
 
 // Percent per day lost over a cycle (null: too short to say: under 6 h or under 2 points)
 export function perDay(cycle: Cycle): number | null {
@@ -121,19 +127,131 @@ export function drainRate(history: History): number | null {
   )
 }
 
-// Days left at the current drain (null: not known yet, or charging)
+// Days left at the current drain (null: not known yet, or charging). In the hour after unplugging,
+// from the corrected percent (the reading is still sliding down).
 export function daysLeft(history: History): number | null {
   const last = history.readings[history.readings.length - 1]
   const rate = drainRate(history)
   if (!last || !rate) return null
-  return last.percent / rate
+  return (correctedNow(history, last) ?? last.percent) / rate
 }
 
-// While charging: the reading minus the average jump of the last 3 unplugs (null: fewer than 2 known)
-export function correctedPercent(history: History, reading: number): number | null {
-  const jumps = history.cycles.filter((c) => c.settled).map(jump).slice(-3)
-  if (jumps.length < 2) return null
-  return Math.max(0, Math.round(reading - (average(jumps) ?? 0)))
+// The jump expected at the next unplug: the last 3 known averaged (null: fewer than 2 known)
+function expectedJump(history: History): number | null {
+  const jumps = history.cycles.map(jump).filter((n): n is number => n != null).slice(-3)
+  return jumps.length < 2 ? null : average(jumps)
+}
+
+// The charges in the readings: [first, last] index of each run of charging readings
+function charges(readings: Reading[]): [number, number][] {
+  const list: [number, number][] = []
+  readings.forEach((reading, index) => {
+    if (!reading.charging) return
+    const open = list[list.length - 1]
+    if (open && open[1] === index - 1) open[1] = index
+    else list.push([index, index])
+  })
+  return list
+}
+
+// How much the reading rose when this charge began (the reading before it, up to 3 h older; null:
+// none, or it fell)
+function plugJump(readings: Reading[], first: number): number | null {
+  const before = readings[first - 1]
+  if (!before || before.charging || readings[first].at - before.at > 3 * HOUR) return null
+  const rise = readings[first].percent - before.percent
+  return rise >= 0 ? rise : null
+}
+
+// How high a charging reading reads: this charge's plug-in jump at the start, sliding to the
+// unplug jump as it nears 100 (the charger pushes less near full); either alone when the other isn't known
+function chargeOffset(plug: number | null, unplug: number | null, first: number, percent: number): number | null {
+  if (plug == null || unplug == null) return plug ?? unplug
+  const progress = first >= 100 ? 1 : Math.min(1, Math.max(0, (percent - first) / (100 - first)))
+  return plug + (unplug - plug) * progress
+}
+
+// The jump a cycle had (or is expected to have, while it settles), with the charge before it
+function cycleJump(cycle: Cycle, expected: number | null, plug: number | null) {
+  return jump(cycle) ?? expected ?? plug
+}
+
+// The latest reading corrected for the charger (null: no correction, show it as read): while
+// charging, minus the charger's push; in the hour after unplugging, no higher than the
+// percent the jump will leave
+export function correctedNow(history: History, reading: Pick<Reading, 'percent' | 'charging'>): number | null {
+  const readings = history.readings
+  const expected = expectedJump(history)
+  const all = charges(readings)
+  const lastCharge = all[all.length - 1]
+  const plug = lastCharge ? plugJump(readings, lastCharge[0]) : null
+  if (reading.charging) {
+    // This charge is the last run of readings when it's still going (else the reading is newer)
+    const own = lastCharge && lastCharge[1] === readings.length - 1 ? lastCharge : null
+    const offset = chargeOffset(own ? plug : null, expected, own ? readings[own[0]].percent : reading.percent, reading.percent)
+    return offset == null ? null : Math.max(0, Math.round(reading.percent - offset))
+  }
+  const open = history.cycles[history.cycles.length - 1]
+  if (!open || open.done || open.settled) return null
+  const offset = cycleJump(open, expected, plug)
+  if (offset == null) return null
+  const cap = Math.max(0, Math.round(open.lastCharging - offset))
+  return reading.percent > cap ? cap : null
+}
+
+// The readings as the graph draws them: charging ones minus the charger's push, the ones in the
+// hour after unplugging no higher than where the jump left the percent
+export function shownReadings(history: History): Reading[] {
+  const readings = history.readings
+  const expected = expectedJump(history)
+  const shown = readings.map((r) => ({ ...r }))
+  const cycleAt = new Map(history.cycles.map((c) => [c.unplugged, c]))
+  const plugBefore = new Map<number, number | null>() // cycle's unplug time → its charge's plug-in jump
+  for (const [first, last] of charges(readings)) {
+    const plug = plugJump(readings, first)
+    const after = readings[last + 1]
+    const cycle = after && cycleAt.get(after.at)
+    if (after) plugBefore.set(after.at, plug)
+    const unplug = cycle ? (jump(cycle) ?? expected) : expected
+    for (let i = first; i <= last; i++) {
+      const offset = chargeOffset(plug, unplug, readings[first].percent, readings[i].percent)
+      if (offset != null) shown[i].percent = Math.max(0, readings[i].percent - offset)
+    }
+  }
+  for (const cycle of history.cycles) {
+    if (!readings.length || cycle.end < readings[0].at) continue // older than the readings kept
+    const offset = cycleJump(cycle, expected, plugBefore.get(cycle.unplugged) ?? null)
+    if (offset == null) continue
+    const cap = Math.max(0, cycle.lastCharging - offset)
+    shown.forEach((r) => {
+      if (r.at >= cycle.unplugged && (!cycle.settled || r.at < cycle.start)) r.percent = Math.min(r.percent, cap)
+    })
+  }
+  return shown
+}
+
+// While charging: when it should be full (ms; 0: probably full now; null: no past charge to tell).
+// From the last 3 charges that got full (the number stopped rising for 20 min, or reached 100):
+// their top number and how fast they rose to it.
+export function fullAt(history: History, reading: Pick<Reading, 'percent' | 'at'>): number | null {
+  const readings = history.readings
+  const done = charges(readings)
+    .filter(([, last]) => last < readings.length - 1) // unplugged since
+    .map(([first, last]) => {
+      const run = readings.slice(first, last + 1)
+      if (run.some((r, i) => i > 0 && r.at - run[i - 1].at > 30 * 60 * 1000)) return null // PC off meanwhile
+      const top = Math.max(...run.map((r) => r.percent))
+      const reached = run.find((r) => r.percent === top)!
+      const rise = top - run[0].percent
+      if (rise < 10 || (top < 100 && run[run.length - 1].at - reached.at < 20 * 60 * 1000)) return null
+      return { top, speed: rise / (reached.at - run[0].at) }
+    })
+    .filter((c): c is { top: number; speed: number } => c != null)
+    .slice(-3)
+  if (!done.length) return null
+  const top = average(done.map((c) => c.top))!
+  const speed = average(done.map((c) => c.speed))!
+  return reading.percent >= top ? 0 : reading.at + (top - reading.percent) / speed
 }
 
 // When the mouse was last unplugged (null: not seen yet)

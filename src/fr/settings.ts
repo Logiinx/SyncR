@@ -297,6 +297,7 @@ export const settings = {
   '(reads {percent})': '(indique {percent})',
   'Charging since {time}': 'En charge depuis {time}',
   'Reads about {percent} high while plugged in': 'Indique environ {percent} de trop sur le chargeur',
+  'Reads about {percent} high until it settles': 'Indique environ {percent} de trop le temps de se stabiliser',
   '{percent} a day': '{percent} par jour',
   'About {n} day left': 'Environ {n} jour restant',
   'About {n} days left': 'Environ {n} jours restants',

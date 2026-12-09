@@ -8,13 +8,15 @@ vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) =>
 import {
   addReading,
   chargingSince,
-  correctedPercent,
+  correctedNow,
   daysLeft,
   drainedFast,
   drainRate,
+  fullAt,
   jump,
   lastCharged,
   perDay,
+  shownReadings,
   type History,
 } from '../src/mouseBatteryHistory'
 
@@ -74,11 +76,16 @@ describe('cycles', () => {
     expect(perDay(cycle)).toBeCloseTo(6)
   })
 
-  test('mouse asleep past 3 hours after unplugging: the first reading is the start', () => {
+  test('mouse asleep past 3 hours after unplugging: drain starts there, jump unknown', () => {
     const h = feed(empty(), [[0, 95, true], [MIN, 88], [5 * HOUR, 80]])
     expect(h.cycles[0].settled).toBe(true)
-    expect(h.cycles[0].startPercent).toBe(88)
-    expect(jump(h.cycles[0])).toBe(7)
+    expect(h.cycles[0].startPercent).toBe(80)
+    expect(jump(h.cycles[0])).toBeNull()
+  })
+
+  test('a late cycle saved before the fix (start left at the unplug) has no jump', () => {
+    const h = feed(empty(), [[0, 95, true], [MIN, 88]])
+    expect(jump({ ...h.cycles[0], settled: true })).toBeNull()
   })
 
   test('plugging in ends the cycle, unplugging starts the next', () => {
@@ -123,12 +130,12 @@ describe('numbers shown', () => {
       [at, high, true], [at + MIN, low + 2], [at + 61 * MIN, low], [at + DAY, low - 5],
     ]
     let h = feed(empty(), cycle(0, 95, 85)) // jump 10
-    expect(correctedPercent(h, 80)).toBeNull()
+    expect(correctedNow(h, { percent: 80, charging: true })).toBeNull()
     h = feed(h, cycle(2 * DAY, 95, 81)) // 14
-    expect(correctedPercent(h, 80)).toBe(68)
+    expect(correctedNow(h, { percent: 80, charging: true })).toBe(68)
     h = feed(h, [...cycle(4 * DAY, 95, 83), ...cycle(6 * DAY, 95, 83)]) // 12, 12: last 3 = 14, 12, 12
-    expect(correctedPercent(h, 80)).toBe(Math.round(80 - 38 / 3))
-    expect(correctedPercent(h, 5)).toBe(0)
+    expect(correctedNow(h, { percent: 80, charging: true })).toBe(Math.round(80 - 38 / 3))
+    expect(correctedNow(h, { percent: 5, charging: true })).toBe(0)
   })
 })
 
@@ -149,5 +156,64 @@ describe('pop-up details', () => {
     const fast = h.cycles.map((c) => drainedFast(c, h.cycles))
     expect(fast).toEqual([false, false, false, true]) // 11 > 1.5 × 6
     expect(drainedFast(h.cycles[3], h.cycles.slice(1))).toBe(false) // only 2 others known
+  })
+})
+
+describe('the charger reading high', () => {
+  // A cycle whose jump is 10: 95 on the charger, 85 an hour after unplugging
+  const known = (at: number): [number, number, boolean?][] => [[at, 95, true], [at + MIN, 87], [at + 61 * MIN, 85], [at + DAY, 30]]
+
+  test('plug-in jump: corrected from the first minute, even with no unplug known', () => {
+    let h = feed(empty(), [[0, 40], [MIN, 53, true]])
+    expect(correctedNow(h, { percent: 53, charging: true })).toBe(40)
+    h = feed(h, [[2 * HOUR, 80, true]])
+    expect(correctedNow(h, { percent: 80, charging: true })).toBe(67)
+  })
+
+  test('slides from the plug-in jump to the unplug jump as it nears 100', () => {
+    let h = feed(empty(), [...known(0), ...known(2 * DAY), [3 * DAY + MIN, 45, true]]) // plug-in jump 15
+    expect(correctedNow(h, { percent: 45, charging: true })).toBe(30)
+    h = feed(h, [[3 * DAY + HOUR, 100, true]])
+    expect(correctedNow(h, { percent: 100, charging: true })).toBe(90)
+  })
+
+  test('the hour after unplugging: no higher than the expected jump leaves it', () => {
+    const h = feed(empty(), [...known(0), ...known(2 * DAY), [4 * DAY, 95, true], [4 * DAY + MIN, 92]])
+    expect(correctedNow(h, { percent: 92, charging: false })).toBe(85)
+    expect(correctedNow(h, { percent: 80, charging: false })).toBeNull()
+    expect(daysLeft(h)).toBeCloseTo(85 / drainRate(h)!)
+    // Settled: the reading again
+    expect(correctedNow(feed(h, [[4 * DAY + 61 * MIN, 86]]), { percent: 86, charging: false })).toBeNull()
+  })
+
+  test('the graph: charging readings and the slide after unplugging corrected', () => {
+    const h = feed(empty(), [[0, 40], [MIN, 53, true], [HOUR, 95, true], [HOUR + MIN, 90], [2 * HOUR + MIN, 84]])
+    const shown = shownReadings(h).map((r) => r.percent)
+    expect(shown[0]).toBe(40)
+    expect(shown[1]).toBe(40) // 53 minus its plug-in jump
+    expect(shown[2]).toBeCloseTo(95 - (13 - 2 * (42 / 47)), 5) // near 100: nearer the unplug jump (11)
+    expect(shown.slice(3)).toEqual([84, 84])
+    expect(h.readings.map((r) => r.percent)).toEqual([40, 53, 95, 90, 84]) // untouched
+  })
+})
+
+describe('full around', () => {
+  // Charging from 40, 10 points every 10 minutes up to top, from at
+  const ramp = (at: number, top: number): [number, number, boolean][] =>
+    Array.from({ length: (top - 40) / 10 + 1 }, (_, i) => [at + i * 10 * MIN, 40 + i * 10, true])
+
+  test('from the speed of past charges that got full', () => {
+    const h = feed(empty(), [[0, 30], ...ramp(MIN, 100), [2 * HOUR, 90], [DAY, 30], [DAY + MIN, 40, true]])
+    expect(fullAt(h, { percent: 40, at: DAY + MIN })).toBe(DAY + MIN + HOUR)
+    expect(fullAt(h, { percent: 100, at: DAY + 2 * HOUR })).toBe(0)
+  })
+
+  test('a charge unplugged while still rising, or with the PC off, does not count', () => {
+    const rising = feed(empty(), [[0, 30], ...ramp(MIN, 90), [MIN + 55 * MIN, 85]])
+    expect(fullAt(rising, { percent: 40, at: DAY })).toBeNull()
+    const off = feed(empty(), [[0, 30], [MIN, 40, true], [3 * HOUR, 100, true], [4 * HOUR, 90]])
+    expect(fullAt(off, { percent: 40, at: DAY })).toBeNull()
+    const plateau = feed(empty(), [[0, 30], ...ramp(MIN, 90), [MIN + 60 * MIN, 90, true], [MIN + 70 * MIN, 90, true], [MIN + 80 * MIN, 85]])
+    expect(fullAt(plateau, { percent: 40, at: DAY })).not.toBeNull()
   })
 })
