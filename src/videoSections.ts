@@ -6,22 +6,19 @@ import { changed, db } from './db'
 
 // The Video tab's sections (Queue and Rewatch, Settings → Video, user 2026-11-25; From your follows
 // and Added by you went with To watch's column, 2026-12-08): each one's color from the note palette,
-// synced (an old saved color for those two is ignored). Colors off: the
-// same header (bar, tint, icon) in neutral gray. line: the thin line beside what's in a section in
-// its color (faded), else gray.
+// synced (an old saved color for those two is ignored). Colors off: their icons in neutral gray.
+// (The thin line beside a section's videos, with its on/off, went with the old lists, 2026-12-09.)
 const SETTING = 'videosections' // lower case: Dropbox lists file names in lower case
 
 export type SectionName = 'queue' | 'rewatch'
 
 export interface SectionColors {
   on: boolean
-  line: boolean
   colors: Record<SectionName, string> // a palette id (cardColors.ts): 'blue', …
 }
 
 const DEFAULTS: SectionColors = {
   on: true,
-  line: true,
   colors: { queue: 'blue', rewatch: 'green' },
 }
 
@@ -33,7 +30,7 @@ function valid(value: unknown): SectionColors {
     const color = saved.colors?.[name]
     if (COLORS.some(({ id }) => id === color)) colors[name] = color as string
   }
-  return { on: saved.on !== false, line: saved.line !== false, colors }
+  return { on: saved.on !== false, colors }
 }
 
 const load = async () => valid((await db.settings.get(SETTING))?.value)
@@ -43,15 +40,12 @@ export const useSectionColors = () => useLiveQuery(load, [])
 // A section's color for its rows' CSS (--video-<name>, set below; the defaults are in index.css)
 export const sectionColor = (name: SectionName) => `var(--video-${name})` // i18n-ok
 
-// Sets --video-<name> and the line's --video-section-line (none: in the section's color; set: the
-// same faded mix in gray, as --border barely shows on the background)
-function apply({ on, line, colors }: SectionColors) {
+// Sets --video-<name>
+function apply({ on, colors }: SectionColors) {
   const root = document.documentElement
   for (const [name, color] of Object.entries(colors)) {
     root.style.setProperty(`--video-${name}`, on ? `var(--text-${color})` : 'var(--text-dim)')
   }
-  if (on && line) root.style.removeProperty('--video-section-line')
-  else root.style.setProperty('--video-section-line', 'color-mix(in srgb, var(--text-dim) 40%, transparent)') // i18n-ok
 }
 
 export async function saveSectionColors(change: Partial<SectionColors>) {
@@ -69,10 +63,8 @@ export function followSectionColors() {
 
 // To watch's order (user, 2026-11-28; since 2026-12-08 only your folders and playlists, the column's
 // own lines, older keys skipped; since 2026-12-09 the folders inside folders too), by their ids, as
-// dragged (videoDrag.ts). The Rewatch list's: the
-// Queue and the Rewatch block, then
-// Rewatch's folders and playlists inside it (their ids never clash). Each synced like the colors. A
-// new folder or playlist (not in it yet) goes just above Rewatch (inside the block: at its end);
+// dragged (videoDrag.ts). Rewatch's: its folders' (the old Rewatch list's Queue and Rewatch keys are
+// skipped). Each synced like the colors. A new folder or playlist (not in it yet) goes at the end;
 // what's gone is skipped. Kept here too, so a drop shows at once.
 const ORDERS = { towatch: 'videoorder', rewatch: 'videorewatchorder' } as const // lower case, see SETTING
 export type OrderName = keyof typeof ORDERS
@@ -92,9 +84,7 @@ export const useSectionOrder = (name: OrderName) => useSyncExternalStore((listen
 // present: what there is now, in the default order
 export function inOrder(saved: string[], present: string[]) {
   const kept = saved.filter((key) => present.includes(key))
-  const fresh = present.filter((key) => !kept.includes(key))
-  const rewatch = kept.indexOf('rewatch') // i18n-ok
-  return rewatch < 0 ? [...kept, ...fresh] : [...kept.slice(0, rewatch), ...fresh, ...kept.slice(rewatch)]
+  return [...kept, ...present.filter((key) => !kept.includes(key))]
 }
 
 // One level of folders put in a new order (ids: all of that level's, as dropped), within the whole

@@ -11048,21 +11048,14 @@ button.history-row.selected {
   list-style: none;
 }
 
-/* The Queue on the right (VideoView's queueRight, user 2026-12-08, mockup video-column-variants.html
-   "Chosen"): the list, then the Queue as a small list. It stays in view under the pinned bar, like
-   To watch's column of names, and scrolls on its own when taller than the page; 24 px free under
-   it, like the page's end. */
-.video-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(200px, 27%, 290px);
-  gap: 0 18px;
-  align-items: start;
-}
-
 .video-main {
   min-width: 0;
 }
 
+/* The Queue on a side (VideoView's queueRight, user 2026-12-08, mockup video-column-variants.html
+   "Chosen"): a small list beside the list. It stays in view under the pinned bar, like To watch's
+   column of names, and scrolls on its own when taller than the page; 24 px free under it, like the
+   page's end. */
 .video-queue-column {
   --queue-top: calc(24px + var(--video-bar-height, 33px));
   position: sticky;
@@ -11577,17 +11570,6 @@ button.history-row.selected {
   background: color-mix(in srgb, var(--text) 4%, var(--bg));
 }
 
-/* A folder, playlist or channel's videos folded into one row (the toggle "By channel") */
-.video-group-chevron {
-  flex-shrink: 0;
-  color: var(--text-dim);
-  transition: transform 0.15s var(--ease-open);
-}
-
-.video-group.folded .video-group-chevron {
-  transform: rotate(-90deg);
-}
-
 /* A video dragged onto a folder (videoDrag.ts): same as the Board's cards and groups */
 .video-list.dragging {
   cursor: grabbing;
@@ -11625,9 +11607,7 @@ button.history-row.selected {
   opacity: 0.45;
 }
 
-/* To watch's sections, folders and playlists dragged to another place (videoDrag.ts dragTop, mockup
-   video-section-order.html): a copy of its header follows the mouse, its whole part stays faint
-   where it was, a blue line shows where it lands */
+/* A dragged row's copy that follows the mouse over everything (videoDrag.ts liftCopy) */
 .video-top-copy {
   position: fixed;
   z-index: 20;
@@ -11654,19 +11634,6 @@ button.history-row.selected {
 
 .video-row.lifted.copied {
   visibility: hidden;
-}
-
-.video-row.ghost {
-  opacity: 0.35;
-}
-
-.video-drop-line {
-  position: fixed;
-  z-index: 20;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--text-blue);
-  pointer-events: none;
 }
 
 .video-row.drop-into,
@@ -11843,80 +11810,11 @@ button.history-row.selected {
   opacity: 0.4;
 }
 
-/* A section's header (Queue, Rewatch; user's pick 4, 2026-11-25): a colored bar
-   on the left, a soft tint fading out, its icon in color without a circle, a bigger title. Their
-   colors: Settings → Video (videoSections.ts sets these, the defaults until it has) */
+/* The Queue's and Rewatch's colors (their icons in the column, the Queue's box): Settings → Video
+   (videoSections.ts sets these, the defaults until it has) */
 :root {
   --video-queue: var(--text-blue);
   --video-rewatch: var(--text-green);
-}
-
-.video-row.video-section {
-  margin: 16px 0 4px;
-  border-bottom: none;
-  border-left: 3px solid var(--section);
-  border-radius: 2px 6px 6px 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--section) 12%, var(--bg)), var(--bg) 70%);
-}
-
-.video-list > .video-section:first-child {
-  margin-top: 0;
-}
-
-.video-section > .video-row-open {
-  padding: 8px 10px 8px 9px; /* 12 px on the left, minus the bar */
-}
-
-/* Its tint shows through under the mouse */
-.video-section > .video-row-open:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-}
-
-.video-section-icon {
-  display: flex;
-  flex-shrink: 0;
-  color: var(--section);
-}
-
-.video-section .video-title {
-  font-size: 1.13em;
-}
-
-/* An empty section stays, folded and dimmed (user, 2026-11-28): somewhere to drop. Dimmed by its
-   colors (FoldRow mixes its color with the background), not opacity: text stays sharp */
-.video-section.empty .video-title {
-  color: var(--text-dim);
-}
-
-/* What's inside a section: indented, with a thin line on the left in its color (faded; or gray, in
-   Settings). Drawn by each row, as the list is flat; it covers the row's bottom line so it runs on
-   unbroken */
-.video-row.in-section {
-  position: relative;
-  margin-left: calc(var(--depth, 0) * 24px + 32px);
-}
-
-.video-row.in-section::before {
-  position: absolute;
-  top: 0;
-  bottom: -1px;
-  left: calc(var(--depth, 0) * -24px - 14px);
-  width: 2px;
-  background: var(--video-section-line, color-mix(in srgb, var(--section) 40%, transparent)); /* set: gray */
-  content: '';
-}
-
-.video-row.in-section.lifted::before {
-  display: none;
-}
-
-/* Grid: tiles can't move right one by one, so sections show by their header only */
-.video-list.grid > .video-row.in-section {
-  margin-left: calc(var(--depth, 0) * 24px);
-}
-
-.video-list.grid > .video-row.in-section::before {
-  display: none;
 }
 
 .video-thumb {

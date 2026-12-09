@@ -763,18 +763,6 @@ export async function addedFirst(videoId: string) {
   changed()
 }
 
-// Each channel's videos together, the channel with the newest video first. The list comes newest
-// first, and so do the videos inside each group.
-export function byChannel(videos: FeedVideo[]) {
-  const groups = new Map<string, FeedVideo[]>()
-  for (const video of videos) {
-    const group = groups.get(video.followId)
-    if (group) group.push(video)
-    else groups.set(video.followId, [video])
-  }
-  return [...groups.values()]
-}
-
 // What the Video tab shows, newest first. undefined while loading.
 export function useVideoFeed() {
   const deArrow = useDeArrow()

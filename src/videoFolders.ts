@@ -151,12 +151,6 @@ function localSetting<T>(key: string, start: T) {
   }
 }
 
-// Where Rewatch shows: its own list in the To watch | Rewatch | Watched switch (the default), or a
-// section at the bottom of To watch
-const section = localSwitch('syncr.video.rewatchSection')
-export const setRewatchSection = section.set
-export const useRewatchSection = section.use
-
 // Where To watch's column of names shows (user, 2026-12-08): on the left (the default) or the right,
 // at the window's edge
 const columnRight = localSwitch('syncr.video.columnRight')
@@ -170,11 +164,6 @@ export type QueuePlace = 'right' | 'left' | 'top' // i18n-ok
 const queuePlace = localSetting<QueuePlace>('syncr.video.queuePlace', read('syncr.video.queueInList', false) ? 'top' : 'right')
 export const setQueuePlace = queuePlace.set
 export const useQueuePlace = queuePlace.use
-
-// The Music button's name next to its icon (off: the icon alone, its name on hover)
-const musicName = localSwitch('syncr.video.musicName', true)
-export const setMusicName = musicName.set
-export const useMusicName = musicName.use
 
 // A folder button on a video while the mouse is over it, opening Move to folder (user, 2026-12-08;
 // on by default). Off: right-click only.

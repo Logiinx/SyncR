@@ -10,7 +10,7 @@ import InfoTip from './InfoTip'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { t } from './i18n'
 import { loadAppearance } from './appearance'
-import { type QueuePlace, setAutoRewatch, setBigPictures, setColumnRight, setFolderButton, setMusicName, setQueuePlace, setRewatchSection, useAutoRewatch, useBigPictures, useColumnRight, useFolderButton, useMusicName, useQueuePlace, useRewatchSection } from './videoFolders'
+import { type QueuePlace, setAutoRewatch, setBigPictures, setColumnRight, setFolderButton, setQueuePlace, useAutoRewatch, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
 import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSize } from './videoAlerts'
@@ -45,10 +45,8 @@ export default function VideoSection() {
   const [player, setPlayer] = useState(loadPlayerSettings)
   // The app's black background makes the player black too (playerBlack): the switch shows it, grayed
   const appBlack = loadAppearance().background !== 'gray' // i18n-ok
-  const rewatchSection = useRewatchSection()
   const columnRight = useColumnRight()
   const queuePlace = useQueuePlace()
-  const musicName = useMusicName()
   const bigPictures = useBigPictures()
   const folderButton = useFolderButton()
   const deArrow = useDeArrow()
@@ -135,9 +133,6 @@ export default function VideoSection() {
             <option value="top">{t('On top of the list')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Show Rewatch inside To watch')} about={t('Rewatch becomes a section at the bottom of To watch, instead of its own button between To watch and Watched.')}>
-          <input type="checkbox" checked={rewatchSection} onChange={(e) => setRewatchSection(e.target.checked)} />
-        </SettingRow>
         <SettingRow
           label={t('Move finished playlists to Rewatch')}
           about={t('A playlist that no longer checks for new videos once a day moves to Rewatch, unless it’s in one of your folders. Turning this off leaves them where they are.')}
@@ -149,9 +144,6 @@ export default function VideoSection() {
         </SettingRow>
         <SettingRow label={t('Bigger thumbnails')} about={t('Easier to see, but fewer videos fit on the screen.')}>
           <input type="checkbox" checked={bigPictures} onChange={(e) => setBigPictures(e.target.checked)} />
-        </SettingRow>
-        <SettingRow label={t('Show the Music button’s name')} about={t('Off: only the music note shows, with its name when you point at it.')}>
-          <input type="checkbox" checked={musicName} onChange={(e) => setMusicName(e.target.checked)} />
         </SettingRow>
         <SettingRow
           label={t('Clearer YouTube titles (DeArrow)')}
@@ -180,9 +172,6 @@ export default function VideoSection() {
                   </button>
                 ))}
               </span>
-            </SettingRow>
-            <SettingRow label={t('Colored section lines')} about={t('The thin line beside a section’s videos takes its color. Off: gray.')}>
-              <input type="checkbox" checked={sections.line} disabled={!sections.on} onChange={(e) => void saveSectionColors({ line: e.target.checked })} />
             </SettingRow>
           </>
         )}
