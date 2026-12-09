@@ -11275,7 +11275,7 @@ button.history-row.selected {
   top: var(--toc-top);
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
   gap: 4px 8px;
   max-height: none;
   padding: 0 0 8px;
@@ -11313,15 +11313,19 @@ button.history-row.selected {
   border-bottom: none;
 }
 
-/* Its cards (user, 2026-12-09, mockup video-queue-top-cards.html B): the text in 3 lines as tall as
-   the picture (112 px), centered beside it. The channel and the date share a line, the channel cut
-   with "…" first. */
-.video-queue-top > .video-row > .video-row-open {
+/* Its cards (user, 2026-12-09, mockup video-queue-top-cards.html B, then D): at least 360 px, the
+   picture 40 % of the card like the side Queue's (112 to 224 px), the text in 3 lines centered beside
+   it. The channel and the date share a line, the channel cut with "…" first. */
+.video-queue-top > .video-row {
+  container-type: inline-size;
+}
+
+.video-queue-top > .video-row:not(.video-group) > .video-row-open {
   align-items: center;
 }
 
 .video-queue-top .video-thumb {
-  width: 112px;
+  width: clamp(112px, 40cqw, 224px);
 }
 
 .video-queue-top > .video-row .video-text {

@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** images plus grandes dans la file d’attente en haut, selon la largeur de la fenêtre
+
 ## [2.3.3] - 2026-12-09
 
 **Application**
