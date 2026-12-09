@@ -347,8 +347,11 @@ export interface AddedVideo extends Omit<VideoRow, 'id' | 'fresh'> {
 export interface VideoFolder {
   id: string
   name: string
+  emoji?: string // shown before its name; missing on folders from before (shown as 📁)
   parentId: string | null // the folder it's in; null = at the top
-  channel: string | null // at the top of this channel ("<platform> <its id>"); null = your own
+  // At the top of this channel ("<platform> <its id>"); null = your own. Only on folders from before
+  // folders were your own: convertChannelFolders (videoFolders.ts) makes them your own.
+  channel: string | null
   deleted: boolean
   updatedAt: number
   syncedRev?: string // Dropbox revision last synced

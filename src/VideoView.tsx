@@ -18,7 +18,7 @@ import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, follow
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragTocLine, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, createFolder, deleteFolder, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useColumnRight, useQueuePlace } from './videoFolders'
+import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, folderEmoji, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useColumnRight, useQueuePlace } from './videoFolders'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
@@ -522,6 +522,8 @@ function VideoView() {
   const columnRef = useRef<HTMLDivElement>(null)
   const room = useColumnRoom(pageRef, columnRef)
   const feed = useVideoFeed()
+  // Old channel sub-folders become your own, once (videoFolders.ts)
+  useEffect(() => void convertChannelFolders(), [])
   const newIds = useNewVideos(feed)
   const { checking, errors } = useChecking()
   // The list and follow last shown, on this PC (user, 2026-11-16): the tab reopens on them
@@ -1351,7 +1353,7 @@ function VideoView() {
       </button>
     )
   }
-  const folderIconBox = <span className="video-toc-icon"><Folder size={18} /></span>
+  const folderIconBox = (folder: VideoFolder) => <span className="video-toc-icon video-toc-emoji">{folderEmoji(folder)}</span>
   // A folder's line, then those inside it when shown (one step right per level)
   function folderLines(folder: VideoFolder, depth: number, channel?: string): ReactNode[] {
     const inside = allFolders.filter((other) => other.parentId === folder.id)
@@ -1359,7 +1361,7 @@ function VideoView() {
     const toggle = () => setClosedFolders(open ? [...closedFolders, folder.id] : closedFolders.filter((id) => id !== folder.id))
     const reorder = depth === 0 && !channel ? (e: React.PointerEvent<HTMLElement>) => dragTocLine(e, folder.id, topOrder, { save: (next) => saveSectionOrder('towatch', next) }) : undefined
     return [
-      columnLine(`f:${folder.id}`, folderIconBox, folder.name, filterVideos(`f:${folder.id}`), {
+      columnLine(`f:${folder.id}`, folderIconBox(folder), folder.name, filterVideos(`f:${folder.id}`), {
         depth,
         drop: { folder: folder.id, channel },
         reorder,
@@ -1448,7 +1450,7 @@ function VideoView() {
     const shown = filterVideos(filter)
     const places = [...new Set(shown.map((video) => video.folderId).filter((id) => id && id !== ADDED))]
     const place = places.length === 1 ? folderOf(places[0]) : undefined
-    const where = place ? t('in {folder}', { folder: folderName(place) }) : places.length > 1 ? plural(places.length, 'in {n} folder', 'in {n} folders') : ''
+    const where = place ? t('in {folder}', { folder: place.id === REWATCH ? folderName(place) : `${folderEmoji(place)} ${place.name}` }) : places.length > 1 ? plural(places.length, 'in {n} folder', 'in {n} folders') : ''
     return (
       <div className="video-filter-head">
         <ChannelPicture src={icon} />

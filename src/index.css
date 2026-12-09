@@ -11318,6 +11318,15 @@ button.history-row.selected {
   height: 15px;
 }
 
+/* A folder's emoji in the circle (mockup 9: 14px in 24px). The interface font lifts emoji ~1 px
+   (made for text lines): 2 px of padding at the top moves it back 1 px, to the middle (measured) */
+.video-toc-emoji {
+  box-sizing: border-box;
+  padding-top: 2px;
+  font-size: 14px;
+  line-height: 1;
+}
+
 .video-toc-queue {
   color: var(--video-queue);
 }

@@ -6,9 +6,48 @@ import { read, write } from './localState'
 // channel: at the top of that channel (channelKey) instead of among your own
 export async function createFolder(name: string, parentId: string | null, channel: string | null = null) {
   const id = crypto.randomUUID()
-  await db.videoFolders.put({ id, name, parentId, channel, deleted: false, updatedAt: Date.now() })
+  await db.videoFolders.put({ id, name, emoji: FOLDER_EMOJI, parentId, channel, deleted: false, updatedAt: Date.now() })
   changed()
   return id
+}
+
+// A folder's emoji: new ones start with 📁, as old ones without any show (user, 2026-12-09)
+export const FOLDER_EMOJI = '📁'
+export const CHANNEL_EMOJI = '📺'
+export const folderEmoji = (folder: VideoFolder) => folder.emoji || FOLDER_EMOJI
+
+// Folders inside a channel (from before folders were your own) become your own (user, 2026-12-09):
+// those at the channel's top go into a new folder named after it (📺), so they stay grouped and
+// nothing is lost; their sub-folders follow. The new folder's id comes from the channel, so two
+// devices doing it make the same one. Deleted ones are left alone. The rows to save (none: done).
+export function convertedChannelFolders(folders: VideoFolder[], nameOf: (key: string) => string, now = Date.now()): VideoFolder[] {
+  const old = folders.filter((folder) => folder.channel && !folder.deleted)
+  const parents = new Map<string, VideoFolder>()
+  for (const folder of old) {
+    const key = folder.channel!
+    if (folder.parentId || parents.has(key)) continue
+    const id = `channel-${alertMarkId(key)}` // i18n-ok
+    parents.set(key, { id, name: nameOf(key), emoji: CHANNEL_EMOJI, parentId: null, channel: null, deleted: false, updatedAt: now })
+  }
+  const moved = old.map((folder) => ({ ...folder, parentId: folder.parentId ?? parents.get(folder.channel!)!.id, channel: null, updatedAt: now }))
+  return [...parents.values(), ...moved]
+}
+
+// Run when the Video tab opens. A channel's name: its follow's (even an old one), else one of its
+// videos'; its id if none is known. (Same key as channelKey in video.ts, which imports this file.)
+export async function convertChannelFolders() {
+  const folders = await db.videoFolders.toArray()
+  if (!folders.some((folder) => folder.channel && !folder.deleted)) return
+  const [follows, added, lists] = await Promise.all([db.videoFollows.toArray(), db.addedVideos.toArray(), db.playlistVideos.toArray()])
+  const key = (of: { platform: string; channelId: string }) => `${of.platform} ${of.channelId}` // i18n-ok
+  const names = new Map<string, string>()
+  for (const video of [...lists.flatMap((list) => list.videos), ...added]) if (video.channel) names.set(key(video), video.channel)
+  // Live follows last, so their name wins
+  for (const follow of [...follows].sort((a, b) => Number(b.deleted) - Number(a.deleted))) names.set(key(follow), follow.name)
+  const rows = convertedChannelFolders(folders, (channel) => names.get(channel) ?? channel.split(' ').slice(1).join(' '))
+  if (!rows.length) return
+  await db.videoFolders.bulkPut(rows)
+  changed()
 }
 
 // null = back to the main list
