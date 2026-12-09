@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-09
+
 **Vidéo** (PC uniquement)
 - **Corrigé :** les playlists sont de nouveau dans leurs dossiers, dans la colonne et la liste
 
