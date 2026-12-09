@@ -22,6 +22,7 @@ export type PastedLink =
   | { kind: 'channel'; link: string }
 
 const SITE = /(^|\.)(youtube\.com|youtu\.be|twitch\.tv)$/i
+export const onVideoSite = (url: URL) => SITE.test(url.hostname)
 
 // The address in a pasted text, or null when it isn't one (then a paste does nothing). Without
 // http(s):// only YouTube and Twitch addresses count, so a word with a dot isn't taken for one.

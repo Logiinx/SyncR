@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **Fixed:** a video added again to To sort no longer lands in its old folder
 - **Fixed:** Cancel in Add videos stops before the links not read yet
+- **Fixed:** pasting a text with other sites’ links no longer opens Add videos
 
 ## [2.3.1] - 2026-12-09
 

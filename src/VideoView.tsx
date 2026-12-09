@@ -29,7 +29,7 @@ import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, useSectionOrder, withLevelOrder } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
-import { linkIn, linksIn, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
+import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
 import { changePlaylist, playlistAddress, removePlaylist } from './videoPlaylists'
 import { resumePosition, useResumePosition } from './videoPositions'
 import { addToQueue, leaveQueue, useQueue } from './videoQueue'
@@ -671,8 +671,8 @@ function VideoView() {
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.dialog')) return
       const text = event.clipboardData?.getData('text/plain') ?? ''
-      // Several links: Add videos, filled in
-      if (linksIn(text).length > 1) {
+      // Several YouTube or Twitch links: Add videos, filled in (other links alone: a text, left alone)
+      if (linksIn(text).filter(onVideoSite).length > 1) {
         event.preventDefault()
         setAddingVideos({ text })
         return
