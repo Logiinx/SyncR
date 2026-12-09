@@ -1265,7 +1265,7 @@ function VideoView() {
     reorder?: (e: React.PointerEvent<HTMLElement>) => void
     nest?: string // a folder dragged onto it goes inside this one (videoDrag.ts dragFolder)
     onMenu?: (x: number, y: number) => void
-    caret?: { open: boolean; toggle: () => void } // folders inside: shown or not
+    caret?: { open: boolean; toggle: () => void } // folders and playlists inside: shown or not
     count?: number
   } = {}) {
     return (
@@ -1292,7 +1292,7 @@ function VideoView() {
             <span
               className={`video-toc-caret${more.caret.open ? '' : ' closed'}`}
               role="button"
-              title={more.caret.open ? t('Hide the folders inside') : t('Show the folders inside')}
+              title={more.caret.open ? t('Hide what’s inside') : t('Show what’s inside')}
               onClick={(e) => {
                 e.stopPropagation()
                 more.caret!.toggle()

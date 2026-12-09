@@ -8,6 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** une vidéo ajoutée de nouveau à À trier ne revient plus dans son ancien dossier
 - **Corrigé :** Annuler dans Ajouter des vidéos s’arrête avant les liens pas encore lus
 - **Corrigé :** coller un texte avec des liens d’autres sites n’ouvre plus Ajouter des vidéos
+- **Petites corrections :** bulle de la flèche pour les playlists d’un dossier
 
 ## [2.3.1] - 2026-12-09
 
