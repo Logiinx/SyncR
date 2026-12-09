@@ -8,7 +8,7 @@ import type { VideoFolder } from '../src/db'
 vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
 
-const { convertedChannelFolders, CHANNEL_EMOJI, liveFolders } = await import('../src/videoFolders')
+const { convertedChannelFolders, CHANNEL_ICON, liveFolders } = await import('../src/videoFolders')
 
 const folder = (id: string, more: Partial<VideoFolder> = {}): VideoFolder => ({ id, name: id, parentId: null, channel: null, deleted: false, updatedAt: 1, ...more })
 const names: Record<string, string> = { 'youtube UCabc': 'Lo-fi Lab', 'twitch 42': 'Streamer' }
@@ -33,7 +33,7 @@ const before = [
 describe('convertedChannelFolders', () => {
   test('one 📺 folder per channel, its folders inside, sub-folders kept, deleted ones left alone', () => {
     const after = saved(before, convertedChannelFolders(before, nameOf, 5))
-    const parents = after.filter((one) => one.emoji === CHANNEL_EMOJI)
+    const parents = after.filter((one) => one.icon === CHANNEL_ICON)
     expect(parents.map((one) => one.name).sort()).toEqual(['Lo-fi Lab', 'Streamer'])
     const lofi = parents.find((one) => one.name === 'Lo-fi Lab')!
     const byId = new Map(after.map((one) => [one.id, one]))
@@ -56,8 +56,8 @@ describe('convertedChannelFolders', () => {
   })
 
   test('two devices make the same 📺 folder', () => {
-    const a = convertedChannelFolders(before, nameOf).filter((one) => one.emoji === CHANNEL_EMOJI).map((one) => one.id)
-    const b = convertedChannelFolders([...before].reverse(), nameOf).filter((one) => one.emoji === CHANNEL_EMOJI).map((one) => one.id)
+    const a = convertedChannelFolders(before, nameOf).filter((one) => one.icon === CHANNEL_ICON).map((one) => one.id)
+    const b = convertedChannelFolders([...before].reverse(), nameOf).filter((one) => one.icon === CHANNEL_ICON).map((one) => one.id)
     expect(a.sort()).toEqual(b.sort())
   })
 

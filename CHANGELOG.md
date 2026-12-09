@@ -7,7 +7,7 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **New:** folder suggestions: a To sort video shows the folder it fits (✦)
 - **New:** Enter on a To sort video puts it in its suggested folder
-- **New:** folder window: emoji, your words, what it has learned for suggestions
+- **New:** folder window: icon and color, your words, what it has learned
 - **New:** folders inside folders, up to 3 levels (right-click → New folder inside)
 - **New:** Add videos takes many links at once and puts them in a folder
 - **New:** Ctrl+V with several links in the Video tab opens Add videos
@@ -17,7 +17,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** the Video tab fills the window when the Board is hidden
 - **Changed:** To watch's column: All, To sort, your folders, months, channels
 - **Changed:** To watch is one list by month added, filtered by the column
-- **Changed:** a channel's folders are now yours, in a 📺 folder with its name
+- **Changed:** a channel's folders are now yours, in a folder with its name
 - **Changed:** Rewatch and Music are lines in the column, with their folders
 - **Removed:** By channel in Music, and the Colored section lines setting
 - **Small fixes:** page shift on the first scroll, Queue times on two lines

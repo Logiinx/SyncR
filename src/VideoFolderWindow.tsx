@@ -8,15 +8,9 @@ import type { FolderLearning } from './videoFolders'
 import { channelNameOf, learnedWith, type Teacher, wordShownOf } from './videoSuggest'
 import Window from './Window'
 import { withIcon } from './richText'
-
-// The emojis a folder can have: a small grid (user, 2026-12-09), 8 per line
-const EMOJIS = [
-  '📁', '📺', '📦', '⭐', '❤️', '🔥', '🎮', '🎬',
-  '🎵', '🥁', '🎧', '🎸', '📚', '🎓', '🔬', '🧠',
-  '🏛️', '💻', '🛠️', '🪵', '🪑', '🍳', '🌲', '🥾',
-  '🏕️', '✈️', '🌍', '🚗', '🚲', '⚽', '🏋️', '🧘',
-  '🎨', '📷', '😂', '🐾', '🌱', '🏠', '💰', '🚀',
-] // i18n-ok
+import { COLORS } from './cardColors'
+import { FOLDER_ICONS, FolderIcon, folderCircleStyle, GRAY } from './folderIcons'
+import type { FolderLook } from './videoFolders'
 
 // What a folder may be suggested from (videoSuggest.ts). folder: the one edited (none: a new one,
 // which has learned nothing yet). Left out for folders in Rewatch or Music: never suggested.
@@ -26,22 +20,25 @@ export interface FolderSuggestions {
   teachers: Teacher[]
 }
 
-// A Video folder's window: + New folder, New folder inside and Edit…: name, emoji and what it uses
+// A Video folder's window: + New folder, New folder inside and Edit…: name, look (icon, color, tinted
+// circle: folderIcons.tsx) and what it uses
 // for suggestions. A form, so Cancel and no ✕ (like every window that asks); nothing saved before
 // Create or Save. Taller than the app's window: it scrolls inside (every .dialog does).
-export default function VideoFolderWindow({ title, confirmLabel, name: startName, emoji: startEmoji, suggestions, onSave, onClose }: {
+export default function VideoFolderWindow({ title, confirmLabel, name: startName, look: startLook, suggestions, onSave, onClose }: {
   title: string
   confirmLabel: string
   name: string
-  emoji: string
+  look: { icon: string; color?: string; tinted?: boolean }
   suggestions?: FolderSuggestions
-  onSave: (name: string, emoji: string, learning: FolderLearning) => void
+  onSave: (name: string, look: FolderLook, learning: FolderLearning) => void
   onClose: () => void
 }) {
   const fieldId = useId()
   const folder = suggestions?.folder
   const [name, setName] = useState(startName)
-  const [emoji, setEmoji] = useState(startEmoji)
+  const [icon, setIcon] = useState(startLook.icon)
+  const [color, setColor] = useState(startLook.color ?? GRAY)
+  const [tinted, setTinted] = useState(!!startLook.tinted)
   const [suggests, setSuggests] = useState(folder?.suggests !== false)
   const [words, setWords] = useState(folder?.words?.join(', ') ?? '')
   const [ignoredChannels, setIgnoredChannels] = useState(folder?.ignoredChannels ?? [])
@@ -49,8 +46,6 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
   const [frozen, setFrozen] = useState(folder?.frozen)
   const nameRef = useRef<HTMLInputElement>(null)
   useEffect(() => nameRef.current?.select(), [])
-  // One saved before this grid (or on another device) keeps its place at the start
-  const emojis = EMOJIS.includes(startEmoji) ? EMOJIS : [startEmoji, ...EMOJIS]
 
   // Its clues as they'd be with this window's changes
   const edited = folder && { ...folder, suggests, frozen }
@@ -74,7 +69,8 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
           frozen,
         }
       : {}
-    onSave(name.trim(), emoji, learning)
+    // Gray and not tinted aren't written (as on new folders)
+    onSave(name.trim(), { icon, color: color === GRAY ? undefined : color, tinted: tinted || undefined }, learning)
     onClose()
   }
 
@@ -91,27 +87,54 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
       <label className="video-field">
         {t('Name')}
         <span className="video-folder-name">
-          <span className="video-folder-picked" aria-hidden>{emoji}</span>
+          {/* As the column will show it */}
+          <span className="video-folder-picked" style={folderCircleStyle(color, tinted)} aria-hidden>
+            <FolderIcon icon={icon} size={18} />
+          </span>
           <input ref={nameRef} value={name} placeholder={t('Folder name')} onChange={(e) => setName(e.target.value)} />
         </span>
       </label>
       <div className="video-field">
-        {t('Emoji')}
-        <div className="video-emoji-grid" role="radiogroup" aria-label={t('Emoji')}>
-          {emojis.map((one) => (
+        {t('Color')}
+        <div className="video-icon-grid" role="radiogroup" aria-label={t('Color')}>
+          {COLORS.map(({ id, name: colorName }) => (
             <button
-              key={one}
+              key={id}
               type="button"
               role="radio"
-              aria-checked={one === emoji}
-              className={one === emoji ? 'selected' : undefined}
-              onClick={() => setEmoji(one)}
+              title={t(colorName)}
+              aria-label={t(colorName)}
+              aria-checked={id === color}
+              className={id === color ? 'selected' : undefined}
+              onClick={() => setColor(id)}
             >
-              {one}
+              <span className="video-folder-color" style={{ background: id === GRAY ? 'var(--text-dim)' : `var(--text-${id})` }} />
             </button>
           ))}
         </div>
       </div>
+      <div className="video-field">
+        {t('Icon')}
+        <div className="video-icon-grid" role="radiogroup" aria-label={t('Icon')}>
+          {FOLDER_ICONS.map(([one]) => (
+            <button
+              key={one}
+              type="button"
+              role="radio"
+              aria-checked={one === icon}
+              className={one === icon ? 'selected' : undefined}
+              onClick={() => setIcon(one)}
+            >
+              <FolderIcon icon={one} color={color} size={18} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="dialog-check">
+        <input type="checkbox" checked={tinted} onChange={(e) => setTinted(e.target.checked)} />
+        {t('Tinted circle')}
+        <InfoTip label={t('About the tinted circle')}>{t('Fills the circle behind its icon in the column with a soft shade of its color.')}</InfoTip>
+      </label>
       {suggestions && (
         <>
           <label className="dialog-check">

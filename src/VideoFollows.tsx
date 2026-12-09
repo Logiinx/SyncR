@@ -318,8 +318,8 @@ function followSummary(follow: VideoFollow) {
 
 // The channels you follow: change or remove them
 // One or many videos by their links, put in To sort or a folder (DECISIONS.md "To watch, folders and
-// suggestions", step 6). places: where they can go ('' = To sort), each label with its emoji and
-// indent. Some added: onAdded with what was skipped, and it closes. None: it stays open, saying why.
+// suggestions", step 6). places: where they can go ('' = To sort), each label (its name: a list
+// can't show icons) and indent. Some added: onAdded with what was skipped, and it closes. None: it stays open, saying why.
 export type AddPlace = { id: string; label: string; depth: number }
 export type AddedVideos = { added: { followId: string; videoId: string }[]; skipped: SkippedLink[] }
 export function AddVideosDialog({ places, start, text, onAdded, onClose }: {

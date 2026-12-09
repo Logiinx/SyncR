@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { useBack } from './backStack'
@@ -7,7 +7,7 @@ import { MENU_EDGE, placeMenu } from './menuPlace'
 export interface MenuItem {
   label: string
   icon?: LucideIcon // before the label
-  emoji?: string // before the label instead of an icon (a video folder's), in the icon's place
+  iconNode?: ReactNode // an icon of its own before the label (a video folder's: FolderIcon), 15 px
   indent?: number // steps to the right (a folder inside another: one per level)
   danger?: boolean // red; put it last: it always gets the line above it
   divider?: boolean // a thin line above it (starts a new group of actions)
@@ -126,7 +126,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
           onClick={() => choose(item)}
         >
           {item.icon && <item.icon size={15} className="menu-icon" />}
-          {item.emoji && <span className="menu-icon menu-emoji">{item.emoji}</span>}
+          {item.iconNode && <span className="menu-icon menu-own-icon">{item.iconNode}</span>}
           {item.swatch && <span className="menu-swatch" style={{ background: item.swatch }} />}
           {item.label}
           {item.detail && <span className="menu-detail">{item.detail}</span>}

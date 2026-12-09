@@ -3,19 +3,19 @@ import { alertMarkId, changed, db, type VideoClue, type VideoFolder, type VideoP
 import { read, write } from './localState'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
-export async function createFolder(name: string, parentId: string | null, emoji = FOLDER_EMOJI, learning: FolderLearning = {}) {
+export async function createFolder(name: string, parentId: string | null, look: FolderLook = {}, learning: FolderLearning = {}) {
   const id = crypto.randomUUID()
   // What's left empty isn't written (update() removes it, put() would keep it as a blank)
-  const set = Object.fromEntries(Object.entries(learning).filter(([, value]) => value !== undefined))
-  await db.videoFolders.put({ id, name, emoji, parentId, channel: null, ...set, deleted: false, updatedAt: Date.now() })
+  const set = Object.fromEntries(Object.entries({ ...look, ...learning }).filter(([, value]) => value !== undefined))
+  await db.videoFolders.put({ id, name, parentId, channel: null, ...set, deleted: false, updatedAt: Date.now() })
   changed()
   return id
 }
 
-// A folder's emoji: new ones start with 📁, as old ones without any show (user, 2026-12-09)
-export const FOLDER_EMOJI = '📁'
-export const CHANNEL_EMOJI = '📺'
-export const folderEmoji = (folder: VideoFolder) => folder.emoji || FOLDER_EMOJI
+// A folder's look (folderIcons.tsx): its icon, color and tinted circle. Missing: the folder icon, grey,
+// plain (new ones start so, user 2026-12-09)
+export type FolderLook = Partial<Pick<VideoFolder, 'icon' | 'color' | 'tinted'>>
+export const CHANNEL_ICON = 'tv' // i18n-ok
 
 // Folders inside a channel (from before folders were your own) become your own (user, 2026-12-09):
 // those at the channel's top go into a new folder named after it (📺), so they stay grouped and
@@ -28,7 +28,7 @@ export function convertedChannelFolders(folders: VideoFolder[], nameOf: (key: st
     const key = folder.channel!
     if (folder.parentId || parents.has(key)) continue
     const id = `channel-${alertMarkId(key)}` // i18n-ok
-    parents.set(key, { id, name: nameOf(key), emoji: CHANNEL_EMOJI, parentId: null, channel: null, deleted: false, updatedAt: now })
+    parents.set(key, { id, name: nameOf(key), icon: CHANNEL_ICON, parentId: null, channel: null, deleted: false, updatedAt: now })
   }
   const moved = old.map((folder) => ({ ...folder, parentId: folder.parentId ?? parents.get(folder.channel!)!.id, channel: null, updatedAt: now }))
   return [...parents.values(), ...moved]
@@ -230,8 +230,9 @@ export function suggestionFolders(all: VideoFolder[]) {
 export type FolderLearning = Partial<Pick<VideoFolder, 'suggests' | 'words' | 'ignoredChannels' | 'ignoredWords' | 'frozen'>>
 
 // The folder's Edit window
-export async function editFolder(id: string, name: string, emoji: string, learning: FolderLearning = {}) {
-  await db.videoFolders.update(id, { name, emoji, ...learning, updatedAt: Date.now() })
+// undefined removes (Dexie): grey, not tinted, and the old emoji once it has an icon
+export async function editFolder(id: string, name: string, look: FolderLook, learning: FolderLearning = {}) {
+  await db.videoFolders.update(id, { name, icon: look.icon, color: look.color, tinted: look.tinted, emoji: undefined, ...learning, updatedAt: Date.now() })
   changed()
 }
 

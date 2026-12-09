@@ -347,7 +347,10 @@ export interface AddedVideo extends Omit<VideoRow, 'id' | 'fresh'> {
 export interface VideoFolder {
   id: string
   name: string
-  emoji?: string // shown before its name; missing on folders from before (shown as 📁)
+  emoji?: string // from before icons: an old folder shows its emoji's icon (folderIcons.tsx)
+  icon?: string // its icon's name (folderIcons.tsx); missing: its old emoji's, else the folder
+  color?: string // one of FOLDER_COLORS; missing = grey
+  tinted?: boolean // its circle in the column tinted with its color
   parentId: string | null // the folder it's in; null = at the top
   // At the top of this channel ("<platform> <its id>"); null = your own. Only on folders from before
   // folders were your own: convertChannelFolders (videoFolders.ts) makes them your own.

@@ -20,7 +20,9 @@ import { channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecen
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragFolder, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
+import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
+import { FOLDER_ICON, FolderIcon, folderCircleStyle, folderIconName } from './folderIcons'
+import { withIcon } from './richText'
 import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
@@ -191,9 +193,10 @@ function ListCard({ title, icon, shows, videos, playlists = 0, thumbnail }: List
 type RowPick = { on: boolean; many: boolean; click: (e: React.MouseEvent, key: string) => void; drop: () => void }
 const rowKey = (videoId: string, playlistId?: string, queued?: string) => `${queued ? 'queued ' : ''}${playlistId ? `${playlistId} ${videoId}` : videoId}` // i18n-ok
 
-// A row's folder button (shown on hover): the folder's emoji and name, if it says one; open = its list is showing
+// A row's folder button (shown on hover): the folder's icon and name, if it says one; open = its list is showing
 interface FolderButton {
   name?: string
+  icon?: ReactNode
   open: boolean
   onOpen: (box: DOMRect) => void
 }
@@ -288,6 +291,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
           onClick={(e) => folderButton.onOpen(e.currentTarget.getBoundingClientRect())}
         >
           <FolderInput size={16} />
+          {folderButton.name && folderButton.icon}
           {folderButton.name && <span className="video-row-folder-name">{folderButton.name}</span>}
         </button>
       )}
@@ -738,14 +742,16 @@ function VideoView() {
     const shown = folder && filter !== `f:${folder.id}` && !(folder.id === REWATCH && filter === 'rewatch')
     return {
       name: shown ? placeLabel(folder) : undefined,
+      icon: shown && !builtIn(folder.id) ? folderIcon(folder, 'video-row-folder-icon') : undefined,
       open: folderPick?.video.id === video.id,
       onOpen: (box) => setFolderPick({ video, x: box.right, y: box.bottom + 4 }),
     }
   }
   const folderName = (folder: VideoFolder) => (folder.id === REWATCH ? t('Rewatch') : folder.name)
-  // A folder as menus and windows name it: its emoji and name (Rewatch and Music: their name)
-  const placeLabel = (folder: VideoFolder | undefined) =>
-    !folder ? '' : folder.id === MUSIC ? t('Music') : builtIn(folder.id) ? folderName(folder) : `${folderEmoji(folder)} ${folder.name}`
+  // A folder as menus, messages and windows name it (Rewatch and Music: their name). Its icon, where
+  // one can show, comes apart: folderIcon
+  const placeLabel = (folder: VideoFolder | undefined) => (!folder ? '' : folder.id === MUSIC ? t('Music') : folderName(folder))
+  const folderIcon = (folder: VideoFolder, className?: string) => <FolderIcon icon={folderIconName(folder)} color={folder.color} className={className} />
   // The search: a video shows when its title (DeArrow's or YouTube's) or channel matches, or the name
   // of its playlist or of a folder it's in (a name that matches shows all of it)
   const nameHit = (name: string) => searchMatches(query, [name])
@@ -766,9 +772,9 @@ function VideoView() {
       return [{ folder, depth }, ...folderChoices(inColumnOrder(folder.id, inside), depth + 1)]
     })
   }
-  // A folder's line in a Move to folder list: its emoji (Rewatch: its icon), its name
+  // A folder's line in a Move to folder list: its icon (Rewatch: its own), its name
   const folderLine = ({ folder, depth }: FolderChoice): MenuItem =>
-    folder.id === REWATCH ? { label: folderName(folder), icon: Repeat, indent: depth } : { label: folder.name, emoji: folderEmoji(folder), indent: depth }
+    folder.id === REWATCH ? { label: folderName(folder), icon: Repeat, indent: depth } : { label: folder.name, iconNode: folderIcon(folder), indent: depth }
   // Your own folders in the column's order (those in the old Added by you too), then Rewatch with its own
   function ownFolderChoices() {
     const tops = allFolders.filter((folder) => (!folder.parentId || folder.parentId === ADDED) && !builtIn(folder.id))
@@ -849,7 +855,7 @@ function VideoView() {
     const folder = suggestion && folderOf(suggestion.folderId)
     if (!suggestion || !folder) return []
     const reason = reasonOf(suggestion)
-    return [{ label: folder.name, icon: WandSparkles, emoji: folderEmoji(folder), detail: reason, hint: t('Suggested: {reason}. Enter on the video does the same.', { reason }), onClick: () => void fileSuggested([video]) }]
+    return [{ label: folder.name, icon: WandSparkles, iconNode: folderIcon(folder), detail: reason, hint: t('Suggested: {reason}. Enter on the video does the same.', { reason }), onClick: () => void fileSuggested([video]) }]
   }
   // Each video into its suggested folder (Enter, the ✦ line), with Undo. Those without one stay.
   async function fileSuggested(videos: FeedVideo[]) {
@@ -1206,7 +1212,7 @@ function VideoView() {
       </button>
     )
   }
-  const folderIconBox = (folder: VideoFolder) => <span className="video-toc-icon video-toc-emoji">{folderEmoji(folder)}</span>
+  const folderIconBox = (folder: VideoFolder) => <span className="video-toc-icon" style={folderCircleStyle(folder.color, folder.tinted)}><FolderIcon icon={folderIconName(folder)} /></span>
   // How many levels a folder takes with those inside it (shown or not)
   const folderHeight = (folder: VideoFolder): number =>
     1 + Math.max(0, ...allFolders.filter((other) => other.parentId === folder.id).map(folderHeight))
@@ -1357,12 +1363,14 @@ function VideoView() {
     const shown = filterVideos(filter)
     const places = [...new Set(shown.map((video) => video.folderId).filter((id) => id && id !== ADDED))]
     const place = places.length === 1 ? folderOf(places[0]) : undefined
-    const where = place ? t('in {folder}', { folder: placeLabel(place) }) : places.length > 1 ? plural(places.length, 'in {n} folder', 'in {n} folders') : ''
+    // Its folder with its icon (Rewatch: its name only)
+    const where = !place ? (places.length > 1 ? plural(places.length, 'in {n} folder', 'in {n} folders') : '')
+      : withIcon(t('in {folder}'), 'folder', <>{!builtIn(place.id) && folderIcon(place, 'video-filter-folder-icon')}{placeLabel(place)}</>)
     return (
       <div className="video-filter-head">
         <ChannelPicture src={icon} />
         <span className="video-filter-name">{name}</span>
-        <span className="video-meta">{[plural(shown.length, '{n} video', '{n} videos'), where].filter(Boolean).join(' · ')}</span>
+        <span className="video-meta">{plural(shown.length, '{n} video', '{n} videos')}{where && <> · {where}</>}</span>
         <button className="video-filter-back" onClick={() => setFilter('all')}>
           <X size={14} /> {t('All videos')}
         </button>
@@ -1824,13 +1832,13 @@ function VideoView() {
           title={'folder' in naming ? t('Edit folder') : naming.sub && naming.parentId ? t('New folder in {name}', { name: placeLabel(folderOf(naming.parentId)) }) : t('New folder')}
           confirmLabel={'folder' in naming ? t('Save') : t('Create')}
           name={'folder' in naming ? naming.folder.name : ''}
-          emoji={'folder' in naming ? folderEmoji(naming.folder) : FOLDER_EMOJI}
+          look={'folder' in naming ? { ...naming.folder, icon: folderIconName(naming.folder) } : { icon: FOLDER_ICON }}
           suggestions={folderSuggestions()}
-          onSave={(name, emoji, learning) => {
-            if ('folder' in naming) void editFolder(naming.folder.id, name, emoji, learning)
+          onSave={(name, look, learning) => {
+            if ('folder' in naming) void editFolder(naming.folder.id, name, look, learning)
             else {
               const { parentId, videos, playlistId } = naming
-              void createFolder(name, parentId, emoji, learning).then((id) => {
+              void createFolder(name, parentId, look, learning).then((id) => {
                 if (videos) for (const video of videos) void moveToFolder(video, id)
                 else if (playlistId) void changePlaylist(playlistId, { folderId: id })
               })

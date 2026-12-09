@@ -4831,13 +4831,11 @@ button {
   color: var(--text-dim);
 }
 
-/* A video folder's emoji in the icon's place: same width, so names line up with icon lines */
-.menu-emoji {
+/* An icon of its own in the icon's place (a video folder's, in its color): same width, so names
+   line up with icon lines */
+.menu-own-icon {
+  display: inline-flex;
   width: 15px;
-  font-size: 13px;
-  line-height: 1;
-  text-align: center;
-  color: var(--text);
 }
 
 .context-menu .danger .menu-icon {
@@ -10704,8 +10702,8 @@ button.history-row.selected {
   gap: 6px;
 }
 
-/* A folder's window (VideoFolderWindow.tsx): the picked emoji before the name, then the grid of
-   emojis (8 per line), the picked one framed like the color swatches */
+/* A folder's window (VideoFolderWindow.tsx): its circle as the column will show it before the name,
+   then its color and its icon (8 per line), the picked ones framed like the color swatches */
 .video-folder-name {
   display: flex;
   align-items: center;
@@ -10716,41 +10714,53 @@ button.history-row.selected {
 .video-folder-name input {
   flex: 1;
   min-width: 0;
-  margin: 0; /* the row keeps the space under it, so the emoji stays level with the box */
+  margin: 0; /* the row keeps the space under it, so the circle stays level with the box */
 }
 
 .video-folder-picked {
+  display: inline-flex;
   flex: none;
-  width: 24px;
-  color: var(--text);
-  font-size: 20px;
-  line-height: 1;
-  text-align: center;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--folder-tint, var(--bg)); /* untinted: darker than the window, so it shows */
+  color: var(--folder-color, var(--text-dim));
 }
 
-.video-emoji-grid {
+.video-folder-color {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.video-icon-grid {
   display: grid;
   grid-template-columns: repeat(8, 34px);
   gap: 2px;
   margin-bottom: 16px;
 }
 
-.video-emoji-grid button {
+.video-icon-grid button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 34px;
   height: 34px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 5px;
   background: none;
-  font-size: 18px;
-  line-height: 1;
+  color: var(--text-dim);
 }
 
-.video-emoji-grid button:hover {
+.video-icon-grid button:hover {
   background: var(--border);
 }
 
-.video-emoji-grid button.selected {
+.video-icon-grid button.selected {
   border-color: var(--text-dim);
   background: var(--hover);
 }
@@ -11346,6 +11356,10 @@ button.history-row.selected {
   color: var(--text-faint);
 }
 
+.video-toc-line.no-drop .video-toc-icon {
+  background: var(--bg-raised); /* a folder's tint goes too */
+}
+
 .video-toc-line.no-drop img,
 .video-toc-line.no-drop .video-toc-dot {
   filter: brightness(0.4);
@@ -11524,22 +11538,13 @@ button.history-row.selected {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--bg-raised);
-  color: var(--text-dim);
+  background: var(--folder-tint, var(--bg-raised)); /* a folder's: its color, tinted or not (folderIcons.tsx) */
+  color: var(--folder-color, var(--text-dim));
 }
 
 .video-toc-icon svg {
   width: 15px;
   height: 15px;
-}
-
-/* A folder's emoji in the circle (mockup 9: 14px in 24px). The interface font lifts emoji ~1 px
-   (made for text lines): 2 px of padding at the top moves it back 1 px, to the middle (measured) */
-.video-toc-emoji {
-  box-sizing: border-box;
-  padding-top: 2px;
-  font-size: 14px;
-  line-height: 1;
 }
 
 .video-toc-queue {
@@ -12224,8 +12229,27 @@ button.history-row.selected {
   text-overflow: ellipsis;
 }
 
-.video-list.grid .video-row-folder-name {
+/* Its folder's icon before its name, in its color */
+.video-row-folder-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.video-list.grid .video-row-folder-name,
+.video-list.grid .video-row-folder-icon {
   display: none;
+}
+
+/* A channel picked: "in <icon> Trips" above the list */
+.video-filter-folder-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+}
+
+.inline-icon .video-filter-folder-icon {
+  vertical-align: -3px; /* level with the text (-2px, inline icons' usual, left it 1.4 px high: measured) */
 }
 
 .video-row.gone .video-title {
