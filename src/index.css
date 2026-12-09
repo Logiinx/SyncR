@@ -10738,6 +10738,28 @@ button.history-row.selected {
   flex-direction: column;
 }
 
+/* A folder's window (VideoFolderWindow.tsx), what it has learned: the same tags, each with its
+   count dim after the name (✕ ignores it); ignored ones dim, ↺ uses them again */
+.video-learned-title {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.video-learned .video-field {
+  margin-bottom: 12px;
+}
+
+.video-game > .video-clue-count {
+  flex-shrink: 0;
+  margin-left: 6px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+
+.video-game.ignored > span {
+  color: var(--text-dim);
+}
+
 /* In the window's flow, not over it: a window cuts off what passes its edge */
 .video-game-list {
   margin-top: 4px;

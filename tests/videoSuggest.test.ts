@@ -10,7 +10,7 @@ import type { VideoClue, VideoFolder } from '../src/db'
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, textKey: (text: string) => text }))
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
 
-const { allStems, learn, scores, stem, suggestFolder, teachersOf, titleWords } = await import('../src/videoSuggest')
+const { allStems, channelNameOf, learn, learnedWith, scores, stem, suggestFolder, teachersOf, titleWords, wordShownOf } = await import('../src/videoSuggest')
 const { suggestionFolders } = await import('../src/videoFolders')
 
 const folder = (id: string, more: Partial<VideoFolder> = {}): VideoFolder => ({ id, name: id, parentId: null, channel: null, deleted: false, updatedAt: 1, ...more })
@@ -158,6 +158,28 @@ describe('clues', () => {
   test('only places in a folder with a clue teach', () => {
     const place = (folderId: string | null, clue?: VideoClue | null) => ({ id: 'p', folderId, clue, updatedAt: 1 })
     expect(teachersOf([place('a', clue('X', 'T')), place(null, clue('X', 'T')), place('a', null), place('a')])).toHaveLength(1)
+  })
+})
+
+describe('the Edit window', () => {
+  test('a holding folder turned back on shows what it would learn, before Save', () => {
+    expect(learnedWith(FOLDERS, SORTED, folder('old', { suggests: false }))).toEqual({ channels: [], words: [] })
+    // On, it pulls Cook With Sam's videos away from Food: 4 of 6 is mostly in it
+    const withOld = learnedWith(FOLDERS, SORTED, folder('old'))
+    expect(withOld.channels.map((channel) => channel.name)).toEqual(['Cook With Sam'])
+  })
+
+  test('Keep what it has learned turned off: the live clues again, not the kept ones', () => {
+    const kept = { channels: [{ key: 'youtube Nobody', name: 'Nobody', count: 9 }], words: [] }
+    expect(learnedWith(FOLDERS, SORTED, folder('games', { frozen: kept }))).toEqual(kept)
+    expect(learnedWith(FOLDERS, SORTED, folder('games')).channels.map((channel) => channel.name)).toEqual(['Speedrun Archive'])
+  })
+
+  test('ignored clues keep a readable name, even once no video teaches them', () => {
+    expect(channelNameOf(SORTED, 'youtube Wild Trails')).toBe('Wild Trails')
+    expect(channelNameOf(SORTED, 'youtube Gone')).toBe('youtube Gone')
+    expect(wordShownOf(SORTED, stem('hotline'))).toBe('hotline')
+    expect(wordShownOf(SORTED, 'zzz')).toBe('zzz')
   })
 })
 

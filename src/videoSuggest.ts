@@ -124,6 +124,23 @@ export const teachersOf = (places: VideoPlace[]): Teacher[] => places.flatMap((p
 // What a folder has learned (shown in its Edit window, and what "Keep what it has learned" freezes)
 export const learnedBy = (model: SuggestModel, folderId: string): LearnedClues => model.learned.get(folderId) ?? { channels: [], words: [] }
 
+// The Edit window: what the folder has learned with the window's changes, not saved yet (Suggest
+// turned on again, Keep what it has learned turned off: its live clues show at once)
+export function learnedWith(folders: VideoFolder[], teachers: Teacher[], edited: VideoFolder) {
+  return learnedBy(learn(folders.map((folder) => (folder.id === edited.id ? edited : folder)), teachers), edited.id)
+}
+
+// The names of ignored clues (only their keys and stems are saved): from any video that taught
+// them, else the key itself (no video teaches it any more)
+export const channelNameOf = (teachers: Teacher[], key: string) => teachers.find((teacher) => teacher.clue.channel === key)?.clue.channelName ?? key
+export function wordShownOf(teachers: Teacher[], base: string) {
+  for (const teacher of teachers) {
+    const shown = videoWords(teacher.clue).get(base)
+    if (shown) return shown
+  }
+  return base
+}
+
 // ---------- Suggesting ----------
 
 // Points (mockup 9): a learned channel 5, +1 per other video of it there (7 at most); each of your

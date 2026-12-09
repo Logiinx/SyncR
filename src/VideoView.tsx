@@ -19,7 +19,7 @@ import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from '
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragFolder, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
-import VideoFolderWindow from './VideoFolderWindow'
+import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, withLevelOrder, type SectionName } from './videoSections'
@@ -933,6 +933,15 @@ function VideoView() {
   // Only for a video in To sort (no folder, or the old Added by you), never a song or a playlist's
   const inToSort = (video: FeedVideo) => list !== 'watched' && !video.music && (!video.folderId || video.folderId === ADDED)
   const suggestionOf = (video: FeedVideo) => (feed && inToSort(video) ? suggestFolder(feed.suggest, clueOf(video)) : null)
+  // The folder window's suggestion part: for folders that may be suggested (not in Rewatch or
+  // Music), a new one too when it goes at the top or inside one of them
+  const folderSuggestions = (): FolderSuggestions | undefined => {
+    if (!feed || !naming) return undefined
+    const { suggestFolders: folders, teachers } = feed
+    const may = (id: string | null) => id === null || folders.some((folder) => folder.id === id)
+    if ('folder' in naming) return may(naming.folder.id) ? { folder: naming.folder, folders, teachers } : undefined
+    return !naming.channel && may(naming.parentId) ? { folders, teachers } : undefined
+  }
   // Why, short: "in Outdoors · same channel + “hike”, “island”"
   function reasonOf(suggestion: Suggestion) {
     const parent = folderOf(folderOf(suggestion.folderId)?.parentId ?? null)
@@ -2175,11 +2184,12 @@ function VideoView() {
           confirmLabel={'folder' in naming ? t('Save') : t('Create')}
           name={'folder' in naming ? naming.folder.name : ''}
           emoji={'folder' in naming ? folderEmoji(naming.folder) : FOLDER_EMOJI}
-          onSave={(name, emoji) => {
-            if ('folder' in naming) void editFolder(naming.folder.id, name, emoji)
+          suggestions={folderSuggestions()}
+          onSave={(name, emoji, learning) => {
+            if ('folder' in naming) void editFolder(naming.folder.id, name, emoji, learning)
             else {
               const { parentId, channel: inChannel, videos, playlistId } = naming
-              void createFolder(name, parentId, inChannel, emoji).then((id) => {
+              void createFolder(name, parentId, inChannel, emoji, learning).then((id) => {
                 if (videos) for (const video of videos) void moveToFolder(video, id)
                 else if (playlistId) void changePlaylist(playlistId, { folderId: id })
               })

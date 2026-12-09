@@ -4,9 +4,11 @@ import { read, write } from './localState'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
 // channel: at the top of that channel (channelKey) instead of among your own
-export async function createFolder(name: string, parentId: string | null, channel: string | null = null, emoji = FOLDER_EMOJI) {
+export async function createFolder(name: string, parentId: string | null, channel: string | null = null, emoji = FOLDER_EMOJI, learning: FolderLearning = {}) {
   const id = crypto.randomUUID()
-  await db.videoFolders.put({ id, name, emoji, parentId, channel, deleted: false, updatedAt: Date.now() })
+  // What's left empty isn't written (update() removes it, put() would keep it as a blank)
+  const set = Object.fromEntries(Object.entries(learning).filter(([, value]) => value !== undefined))
+  await db.videoFolders.put({ id, name, emoji, parentId, channel, ...set, deleted: false, updatedAt: Date.now() })
   changed()
   return id
 }
@@ -235,9 +237,13 @@ export function suggestionFolders(all: VideoFolder[]) {
   return folders.filter((folder) => !builtIn(folder.id) && !away.has(folder.id))
 }
 
+// What a folder's Edit window sets for suggestions (videoSuggest.ts). undefined removes it (Dexie):
+// Keep what it has learned turned off, or nothing left in a list.
+export type FolderLearning = Partial<Pick<VideoFolder, 'suggests' | 'words' | 'ignoredChannels' | 'ignoredWords' | 'frozen'>>
+
 // The folder's Edit window
-export async function editFolder(id: string, name: string, emoji: string) {
-  await db.videoFolders.update(id, { name, emoji, updatedAt: Date.now() })
+export async function editFolder(id: string, name: string, emoji: string, learning: FolderLearning = {}) {
+  await db.videoFolders.update(id, { name, emoji, ...learning, updatedAt: Date.now() })
   changed()
 }
 

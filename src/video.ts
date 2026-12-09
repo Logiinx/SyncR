@@ -866,6 +866,8 @@ export function useVideoFeed() {
     const unopened = (list: FeedVideo[]) => list.filter((video) => !video.opened && !video.gone && !addedIds.has(video.id)).map((video) => video.id)
     const newToWatchIds = [...unopened(toWatch), ...newInPlaylists]
     const newMusicIds = unopened(music)
+    const suggestFolders = suggestionFolders(allFolders)
+    const teachers = teachersOf(places)
     return {
       follows,
       folders,
@@ -888,7 +890,10 @@ export function useVideoFeed() {
       newToWatchIds,
       newMusicIds,
       // What each folder has learned, for the suggestions in To sort (videoSuggest.ts)
-      suggest: learn(suggestionFolders(allFolders), teachersOf(places)),
+      suggest: learn(suggestFolders, teachers),
+      // What it learns from, for a folder's Edit window (its learning, live as you change it)
+      suggestFolders,
+      teachers,
     }
   }, [deArrow])
   // DeArrow's titles: what's left to watch first, Watched last. Each answer saved redraws the list,
