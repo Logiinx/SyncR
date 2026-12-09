@@ -5,6 +5,9 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** mouse battery graph: point at it for the time, percent and voltage (PC only)
+- **New:** mouse battery pop-up: “Full around 15:30” while charging (PC only)
+- **Better:** mouse battery graph shows the true level while charging (PC only)
 - **Better:** mouse battery pop-up: true percent from the first minute of charging (PC only)
 - **Fixed:** mouse battery time left too high right after unplugging (PC only)
 - **Fixed:** mouse battery jump wrong when the PC slept after unplugging (PC only)

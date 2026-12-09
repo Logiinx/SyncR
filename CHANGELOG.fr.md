@@ -5,6 +5,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** graphique batterie souris : survol = heure, pourcentage et tension (PC uniquement)
+- **Nouveau :** fenêtre batterie souris : « Pleine vers 15:30 » pendant la charge (PC uniquement)
+- **Amélioré :** graphique batterie souris : vrai niveau pendant la charge (PC uniquement)
 - **Amélioré :** fenêtre batterie souris : vrai pourcentage dès la 1re minute de charge (PC uniquement)
 - **Corrigé :** batterie souris : autonomie trop haute juste après débranchement (PC uniquement)
 - **Corrigé :** batterie souris : saut faux si le PC dormait après débranchement (PC uniquement)

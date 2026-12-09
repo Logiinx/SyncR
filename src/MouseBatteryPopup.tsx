@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Mouse, Settings, Zap } from 'lucide-react'
 import { decimal, percentText, plural, t } from './i18n'
-import { ageText, clockTime, dayMonth, dayTime } from './dates'
+import { ageText, clockTime, dayMonth, dayTime, nearDay } from './dates'
 import { read, write } from './localState'
 import { placeMenu } from './menuPlace'
 import { FillSwitch } from './tabLines'
@@ -13,11 +13,13 @@ import {
   daysLeft,
   drainedFast,
   drainRate,
+  fullAt,
   HISTORY_KEY,
   jump,
   lastCharged,
   loadHistory,
   perDay,
+  shownReadings,
   type History,
   type Reading,
 } from './mouseBatteryHistory'
@@ -111,11 +113,14 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   const rate = charging ? null : drainRate(history)
   const since = charging ? chargingSince(history) : null
   const charged = lastCharged(history)
+  const full = charging && last ? fullAt(history, last) : null
+  const shownHistory = useMemo(() => shownReadings(history), [history])
 
   const lines: { text: string; dim?: boolean }[] = []
   if (!last) lines.push({ text: t('No answer yet'), dim: true })
   else if (charging) {
     if (since) lines.push({ text: t('Charging since {time}', { time: clockTime(since) }) })
+    if (full != null) lines.push({ text: full > Date.now() ? t('Full around {time}', { time: clockTime(full) }) : t('Probably full') })
     if (corrected != null && last.percent > corrected)
       lines.push({ text: t('Reads about {percent} high while plugged in', { percent: percentText(last.percent - corrected) }), dim: true })
   } else if (days != null && rate != null) {
@@ -182,7 +187,7 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
         {view === 'charges' ? (
           <Charges history={history} />
         ) : (
-          <Graph history={history} span={view === 'week' ? 7 * DAY : DAY} guess={guess} />
+          <Graph readings={history.readings} shown={shownHistory} span={view === 'week' ? 7 * DAY : DAY} guess={guess} />
         )}
       </div>
     </div>
@@ -206,14 +211,19 @@ const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.s
 
 // The percent over time: a line (broken where there's no reading), the charging times shaded,
 // a dot on the latest reading. guess (24 h only): days left, drawn dashed on the right half, from
-// now down to empty (its own time scale, written under it).
-function Graph({ history, span, guess }: { history: History; span: number; guess: number | null }) {
+// now down to empty (its own time scale, written under it). The line is corrected for the charger
+// (shown, same order as readings); the mouse over it shows that reading's time, percent and voltage
+// in place of the line under it.
+function Graph({ readings: all, shown, span, guess }: { readings: Reading[]; shown: Reading[]; span: number; guess: number | null }) {
+  const [hover, setHover] = useState<number | null>(null) // index in readings below
   const now = Date.now()
   const left = guess != null ? W / 2 : W // where "now" is
   const from = now - span
   const xOf = (at: number) => ((at - from) / span) * left
   const yOf = (percent: number) => PAD + ((100 - Math.max(0, Math.min(100, percent))) / 100) * (H - 2 * PAD)
-  const readings = history.readings.filter((r) => r.at >= from - BREAK)
+  const first = all.findIndex((r) => r.at >= from - BREAK)
+  const readings = first < 0 ? [] : shown.slice(first)
+  const raw = first < 0 ? [] : all.slice(first)
 
   // Unbroken stretches of the line, and the charging times
   const stretches: Reading[][] = []
@@ -233,9 +243,22 @@ function Graph({ history, span, guess }: { history: History; span: number; guess
   const points = (list: Reading[]) => list.map((r) => `${xOf(Math.max(r.at, from)).toFixed(1)},${yOf(r.percent).toFixed(1)}`).join(' ')
   const last = readings[readings.length - 1]
 
+  // The reading nearest the mouse (none on the guess, or past a gap in the line)
+  function onMove(e: React.MouseEvent<SVGSVGElement>) {
+    const box = e.currentTarget.getBoundingClientRect()
+    const x = ((e.clientX - box.left) / box.width) * W
+    let best: number | null = null
+    readings.forEach((r, index) => {
+      if (r.at < from) return
+      if (best == null || Math.abs(xOf(r.at) - x) < Math.abs(xOf(readings[best].at) - x)) best = index
+    })
+    setHover(best != null && x <= left + 4 && Math.abs(xOf(readings[best].at) - x) <= 12 ? best : null)
+  }
+  const pointed = hover != null ? readings[hover] : null
+
   return (
     <>
-      <svg className="battery-popup-graph" width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+      <svg className="battery-popup-graph" width={W} height={H} viewBox={`0 0 ${W} ${H}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         {[0, 50, 100].map((percent) => (
           <line key={percent} x1={0} x2={W} y1={yOf(percent)} y2={yOf(percent)} className="grid" />
         ))}
@@ -250,14 +273,36 @@ function Graph({ history, span, guess }: { history: History; span: number; guess
           </>
         )}
         {last && <circle className="dot" cx={xOf(last.at)} cy={yOf(last.percent)} r={3} />}
+        {pointed && (
+          <>
+            <line className="hover" x1={xOf(pointed.at)} x2={xOf(pointed.at)} y1={PAD} y2={H - PAD} />
+            <circle className="dot" cx={xOf(pointed.at)} cy={yOf(pointed.percent)} r={3} />
+          </>
+        )}
       </svg>
       <div className="battery-popup-foot">
-        <span>{span > DAY ? t('7 days ago') : t('24 h ago')}</span>
-        <span>{t('Now')}</span>
-        {guess != null && <span>{guessText(guess)}</span>}
+        {pointed && hover != null ? (
+          <span className="battery-popup-hover">{hoverText(pointed, raw[hover])}</span>
+        ) : (
+          <>
+            <span>{span > DAY ? t('7 days ago') : t('24 h ago')}</span>
+            <span>{t('Now')}</span>
+            {guess != null && <span>{guessText(guess)}</span>}
+          </>
+        )}
       </div>
     </>
   )
+}
+
+// Under the graph, for the reading under the mouse: "yesterday, 14:32 · ~40% (reads 53%) · 3.80 V"
+function hoverText(shown: Reading, raw: Reading) {
+  const day = new Date(shown.at).toDateString() === new Date().toDateString() ? '' : `${lowerFirst(nearDay(shown.at) ?? dayMonth(shown.at))}, `
+  const percent = Math.round(shown.percent)
+  const value = percent === raw.percent ? percentText(percent) : `~${percentText(percent)} ${t('(reads {percent})', { percent: percentText(raw.percent) })}`
+  const parts = [day + clockTime(shown.at), value]
+  if (raw.mv > 0) parts.push(`${decimal(raw.mv / 1000, 2)} V`)
+  return parts.join(' · ')
 }
 
 // Under the guess's right end: "~9 days", under a day "~14 h"

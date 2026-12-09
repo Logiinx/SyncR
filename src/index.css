@@ -5084,6 +5084,10 @@ button {
   fill: var(--text-blue);
 }
 
+.battery-popup-graph .hover {
+  stroke: var(--text-dim);
+}
+
 .battery-popup-foot {
   display: grid;
   grid-template-columns: 1fr auto 1fr; /* with a guess, "Now" sits under the middle line */
@@ -5099,6 +5103,14 @@ button {
 
 .battery-popup-foot > :nth-child(3) {
   text-align: right;
+}
+
+/* The reading under the mouse, in place of the three labels */
+.battery-popup-foot > .battery-popup-hover {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--text);
+  white-space: nowrap;
 }
 
 .battery-popup-charges {
