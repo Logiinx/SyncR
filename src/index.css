@@ -12093,14 +12093,6 @@ button.history-row.selected {
   background: var(--text-blue);
 }
 
-.video-new {
-  padding: 0 5px;
-  border: 1px solid color-mix(in srgb, var(--text-green) 45%, var(--bg));
-  border-radius: 4px;
-  color: var(--text-green);
-  font-size: 0.9em;
-}
-
 /* A Twitch stream still live: a solid red badge on the picture's top left, like the sites' own
    (the time has the bottom right), with a dot that fades slowly (fade only, no scale) */
 .video-live {
