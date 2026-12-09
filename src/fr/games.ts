@@ -150,13 +150,11 @@ export const games = {
   'On Playing cards, instead of “42 h played · 52 h”.': 'Sur les cartes En cours, au lieu de « 42 h de jeu · 52 h ».',
   'Which time shows on tiles, list rows and Playing cards. A game’s window always shows all three.':
     'La durée affichée sur les vignettes, les lignes de liste et les cartes En cours. La fenêtre d’un jeu montre toujours les trois.',
-  'Add its link': 'Ajouter son lien',
   'Not found on HowLongToBeat': 'Introuvable sur HowLongToBeat',
   'No HowLongToBeat page yet': 'Pas encore de page HowLongToBeat',
   'No times yet on HowLongToBeat': 'Pas encore de durées sur HowLongToBeat',
   'HowLongToBeat page…': 'Page HowLongToBeat…',
   'Open on HowLongToBeat': 'Ouvrir sur HowLongToBeat',
-  'Use another HowLongToBeat page': 'Utiliser une autre page HowLongToBeat',
   'HowLongToBeat page': 'Page HowLongToBeat',
   'Paste the link of this game’s page on HowLongToBeat.': 'Collez le lien de la page de ce jeu sur HowLongToBeat.',
   'That isn’t a link to a game on HowLongToBeat. Paste the link of this game’s page.': 'Ce n’est pas un lien vers un jeu sur HowLongToBeat. Collez le lien de la page de ce jeu.',
