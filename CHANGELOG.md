@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** a video added again to To sort no longer lands in its old folder
+
 ## [2.3.1] - 2026-12-09
 
 **Video** (PC only)

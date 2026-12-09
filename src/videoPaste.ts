@@ -94,7 +94,14 @@ export async function addVideos(links: URL[], folderId: string | null, progress:
       // Like one added alone: started partway, so it joins the Queue
       keepLinkTime(video, linkTime(url))
       if (linkTime(url) > 0 && resumePosition(video.id)) queueStarted(video.id)
-      if (folderId && !video.music) await db.videoPlaces.put({ id: alertMarkId(video.id), folderId, clue: null, updatedAt: Date.now() })
+      if (!video.music) {
+        // Seen before, it may still have a place (clearing a video keeps it): where it was put now,
+        // To sort too, not its old folder
+        const id = alertMarkId(video.id)
+        const old = await db.videoPlaces.get(id)
+        if (folderId) await db.videoPlaces.put({ ...old, id, folderId, clue: null, updatedAt: Date.now() })
+        else if (old?.folderId) await db.videoPlaces.put({ ...old, folderId: null, updatedAt: Date.now() })
+      }
       added.unshift({ followId, videoId: video.id })
     } catch (e) {
       const problem = SKIP_REASONS[(e as { code?: string }).code ?? '']
