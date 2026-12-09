@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-09
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** dossiers suggérés : une vidéo À trier montre le dossier qui lui va (✦)
 - **Nouveau :** Entrée sur une vidéo À trier la met dans son dossier suggéré

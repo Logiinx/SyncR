@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-09
+
 **Video** (PC only)
 - **New:** folder suggestions: a To sort video shows the folder it fits (✦)
 - **New:** Enter on a To sort video puts it in its suggested folder
