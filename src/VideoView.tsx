@@ -1075,9 +1075,8 @@ function VideoView() {
   // small rows. Never folds. Its own scrolling list (videoDrag.ts QUEUE_COLUMN). Its dashed "drag a
   // video here" box at the bottom went (user, 2026-12-09: space for nothing).
   // On top (onTop, mockup video-topics-8.html): pinned above the list, its videos as small cards side
-  // by side (useQueueTopFit), where to drop more said in its header.
+  // by side (useQueueTopFit). Its "Drag a video here" hint in the header went (user, 2026-12-09).
   function queueColumn(onTop = false) {
-    const hint = onTop && !searching && t('Drag a video here to queue it')
     return (
       <ul ref={onTop ? queueTopRef : undefined} className={`video-list video-queue-column${onTop ? ' video-queue-top' : ''}`}>
         <li className="video-queue-head" data-queue-head="">
@@ -1086,7 +1085,6 @@ function VideoView() {
             <span className="video-title">{t('Queue')}</span>
             <span className="video-meta">{plural(queuedShown.length, '{n} video', '{n} videos')}</span>
           </span>
-          {hint && <span className="video-queue-hint">{hint}</span>}
         </li>
         {queueInside()}
       </ul>

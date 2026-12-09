@@ -84,7 +84,6 @@ export const video = {
   'On the left': 'À gauche',
   'On top of the list': 'En haut de la liste',
   'Videos to go on with, beside the list': 'Vidéos à continuer, à côté de la liste',
-  'Drag a video here to queue it': 'Glissez une vidéo ici pour l’ajouter à la file',
   'Move finished playlists to Rewatch': 'Déplacer les playlists terminées vers À revoir',
   'Colored sections': 'Sections en couleur',
   'The Queue and Rewatch each get their own color. Off: all gray.':

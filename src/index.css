@@ -11284,7 +11284,7 @@ button.history-row.selected {
   background: var(--bg);
 }
 
-/* Its header on one line: Queue, its count, where to drop more at the right */
+/* Its header on one line: Queue, its count */
 .video-queue-top > .video-queue-head {
   grid-column: 1 / -1;
   padding: 2px 4px 6px;
@@ -11296,16 +11296,6 @@ button.history-row.selected {
   flex-direction: row;
   align-items: center;
   gap: 8px;
-}
-
-.video-queue-hint {
-  min-width: 0;
-  margin-left: auto;
-  overflow: hidden;
-  color: var(--text-dim);
-  font-size: 0.85em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .video-queue-top > .video-row {
@@ -11328,10 +11318,10 @@ button.history-row.selected {
   width: clamp(112px, 40cqw, 224px);
 }
 
+/* The title takes the text's whole width (not just the channel and date's line under it) */
 .video-queue-top > .video-row .video-text {
   display: grid;
-  grid-template-columns: minmax(0, auto) max-content;
-  justify-content: start;
+  grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr);
   gap: 4px 6px;
 }
 

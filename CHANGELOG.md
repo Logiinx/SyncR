@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Small fixes:** Queue on top: titles use the whole card, no drag hint
+
 ## [2.3.4] - 2026-12-09
 
 **Video** (PC only)
