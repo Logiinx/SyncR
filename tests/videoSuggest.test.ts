@@ -1,0 +1,215 @@
+import 'fake-indexeddb/auto' // an in-memory database in place of the browser's (first, before Dexie loads)
+import { describe, expect, test, vi } from 'vitest'
+import fc from 'fast-check'
+import type { VideoClue, VideoFolder } from '../src/db'
+
+// Folder suggestions in the Video tab (videoSuggest.ts, step 4 of "To watch, folders and
+// suggestions"): word forms, what a folder learns, and when a folder is suggested. The cases are
+// mockup 9's (.claude/mockups/video-topics-8.html).
+
+vi.mock('../src/i18n', () => ({ t: (text: string) => text, textKey: (text: string) => text }))
+vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
+
+const { allStems, learn, scores, stem, suggestFolder, teachersOf, titleWords } = await import('../src/videoSuggest')
+const { suggestionFolders } = await import('../src/videoFolders')
+
+const folder = (id: string, more: Partial<VideoFolder> = {}): VideoFolder => ({ id, name: id, parentId: null, channel: null, deleted: false, updatedAt: 1, ...more })
+const clue = (channelName: string, title: string, betterTitle?: string): VideoClue => ({ channel: `youtube ${channelName}`, channelName, title, ...(betterTitle ? { betterTitle } : {}) })
+const sorted = (folderId: string, channelName: string, title: string) => ({ folderId, clue: clue(channelName, title) })
+const video = (channelName: string, title: string, betterTitle?: string) => ({ channel: `youtube ${channelName}`, title, betterTitle })
+
+// Mockup 9's folders and the videos sorted into them
+const FOLDERS = [
+  folder('food'), folder('learning'), folder('history', { parentId: 'learning' }), folder('tech'), folder('games'),
+  folder('outdoors'), folder('hiking', { parentId: 'outdoors', words: ['hike'] }), folder('hotline'),
+  folder('old', { suggests: false }),
+]
+const SORTED = [
+  sorted('food', 'Cook With Sam', 'Pasta from scratch, 3 ways'), sorted('food', 'Cook With Sam', 'The 10-minute ramen'), sorted('food', 'Coffee Lab', 'The perfect pour-over, tested'),
+  sorted('learning', 'Pocket Physics', 'Why ice is slippery (it is weird)'), sorted('learning', 'Space Desk', 'Watching a rocket land, explained'),
+  sorted('history', 'History Bites', 'The bridge that sank twice'), sorted('history', 'History Bites', 'A day in Roman London'),
+  sorted('tech', 'Desk Setup', 'A cable-free desk in one weekend'), sorted('tech', 'Quiet Machines', 'The silent mechanical keyboard'),
+  sorted('games', 'Speedrun Archive', 'The 4-minute run'), sorted('games', 'Speedrun Archive', 'Every glitch in one route'),
+  sorted('outdoors', 'Garden Hour', 'Growing tomatoes on a balcony'),
+  sorted('hiking', 'Wild Trails', 'Hiking the longest ridge in Europe'), sorted('hiking', 'Wild Trails', 'Three passes in one day'),
+  sorted('hotline', 'Late Line Radio', 'Hotline call #12: the lost cat'), sorted('hotline', 'Late Line Radio', 'Hotline call #13: wrong number'), sorted('hotline', 'Call-in Classics', 'Best hotline calls of 2025'),
+  // A catch-all: teaches nothing, even with many videos of a channel that's elsewhere too
+  ...['Breakfast tacos', 'Lunch box', 'Dinner party', 'Snack time'].map((title) => sorted('old', 'Cook With Sam', title)),
+]
+const suggested = (title: string, channelName = 'Someone New', folders = FOLDERS, teachers = SORTED) => suggestFolder(learn(folders, teachers), video(channelName, title))?.folderId ?? null
+
+describe('word forms', () => {
+  test('forms of one word share a base', () => {
+    const same = [['hike', 'hikes', 'hiked', 'hiking'], ['string', 'strings'], ['speed', 'speeds'], ['run', 'runs', 'running'], ['fall', 'falls', 'falling'], ['class', 'classes'], ['jeu', 'jeux'], ['game', 'games', 'gaming'], ['hotline', 'hotlines'], ['cuisine', 'cuisines']]
+    for (const forms of same) expect(new Set(forms.map(stem)).size, forms.join(' ')).toBe(1)
+  })
+
+  test('short words stay whole', () => {
+    for (const word of ['bus', 'red', 'bed', 'king', 'thing', 'box', 'ai']) expect(stem(stem(word)).length).toBeGreaterThanOrEqual(Math.min(word.length, 3))
+  })
+
+  test('titles: accents, capitals, small words and numbers alone left out', () => {
+    expect([...titleWords('Randonnée dans les Alpes : 3 jours, 2025').keys()]).toEqual([stem('randonnee'), stem('alpes')])
+    expect([...titleWords('How I built a PS5 cooler, the best way').keys()]).toEqual([stem('built'), 'ps5', stem('cooler')])
+    expect(titleWords('Vidéo officielle').get('video')).toBeUndefined()
+  })
+
+  test('your words: nothing left out', () => {
+    expect(allStems('AI')).toEqual(['ai'])
+    expect(allStems('Lo-fi')).toEqual(['lo', 'fi'])
+  })
+})
+
+describe('mockup 9', () => {
+  test('your word, any form: Hiking the Scottish islands goes to Hiking (inside Outdoors)', () => {
+    expect(suggested('Hiking the Scottish islands', 'Hill Walks')).toBe('hiking')
+  })
+
+  test('same channel: a new Cook With Sam video goes to Food, though more of them are in a holding folder', () => {
+    const best = suggestFolder(learn(FOLDERS, SORTED), video('Cook With Sam', 'Weeknight curry in 20 minutes'))
+    expect(best?.folderId).toBe('food')
+    expect(best?.sameChannel).toBe(true)
+    expect(best?.points).toBe(6) // 5, +1 for its second video there
+  })
+
+  test('learned words: a hotline call from a new channel goes to Hotline', () => {
+    const best = suggestFolder(learn(FOLDERS, SORTED), video('Phone Tales', 'Hotline call #15: the night shift'))
+    expect(best?.folderId).toBe('hotline')
+    expect(best?.learnedWords).toEqual(['hotline', 'call'])
+  })
+
+  test('nothing clear: no suggestion', () => {
+    expect(suggested('Why bridges fall down', 'Bridge Lab')).toBeNull()
+    expect(suggested('10 hours of rain on a tent', 'Rain Room')).toBeNull()
+  })
+
+  test('a holding folder is never suggested and learns nothing', () => {
+    const model = learn(FOLDERS, SORTED)
+    expect(model.folders.map((one) => one.id)).not.toContain('old')
+    expect(suggested('Breakfast tacos, again')).toBeNull()
+  })
+
+  test('the inner folder wins when it fits about as well', () => {
+    expect(suggested('The lost city under the lake', 'History Bites')).toBe('history')
+    // Both fit: the parent by a word, its sub-folder by the channel
+    const folders = [folder('outdoors', { words: ['trail'] }), folder('hiking', { parentId: 'outdoors' })]
+    expect(suggested('Trail running at dawn', 'Wild Trails', folders, [sorted('hiking', 'Wild Trails', 'Three passes in one day')])).toBe('hiking')
+  })
+
+  test('freeze: Games keeps Speedrun Archive after its videos moved to Tech, and Tech does not learn it', () => {
+    const before = learn(FOLDERS, SORTED)
+    const games = { ...FOLDERS.find((one) => one.id === 'games')!, frozen: before.learned.get('games') }
+    const folders = FOLDERS.map((one) => (one.id === 'games' ? games : one))
+    const moved = SORTED.map((teacher) => (teacher.clue.channelName === 'Speedrun Archive' ? { ...teacher, folderId: 'tech' } : teacher))
+    expect(suggested('The 100% route, start to end', 'Speedrun Archive', folders, moved)).toBe('games')
+    expect(learn(folders, moved).learned.get('tech')!.channels.map((one) => one.name)).not.toContain('Speedrun Archive')
+    // Not frozen: it follows the videos
+    expect(suggested('The 100% route, start to end', 'Speedrun Archive', FOLDERS, moved)).toBe('tech')
+  })
+})
+
+describe('clues', () => {
+  test('a channel split between two folders teaches neither', () => {
+    const teachers = [sorted('a', 'Mixed', 'Alpha'), sorted('a', 'Mixed', 'Beta'), sorted('b', 'Mixed', 'Gamma'), sorted('b', 'Mixed', 'Delta')]
+    expect(suggested('Epsilon', 'Mixed', [folder('a'), folder('b')], teachers)).toBeNull()
+  })
+
+  test('a word in one title only is not learned', () => {
+    const model = learn([folder('a')], [sorted('a', 'X', 'Volcano trip'), sorted('a', 'Y', 'Beach day')])
+    expect(model.learned.get('a')!.words).toEqual([])
+  })
+
+  test('✕ ignores a learned channel or word', () => {
+    const teachers = [sorted('a', 'Late Line Radio', 'Hotline call one'), sorted('a', 'Late Line Radio', 'Hotline call two')]
+    const plain = suggestFolder(learn([folder('a')], teachers), video('Late Line Radio', 'Hotline call three'))
+    expect(plain?.points).toBe(6 + 2 + 2)
+    const ignored = folder('a', { ignoredChannels: ['youtube Late Line Radio'], ignoredWords: [stem('hotline')] })
+    // Only call is left: 2 points, not enough
+    const [left] = scores(learn([ignored], teachers), video('Late Line Radio', 'Hotline call three'))
+    expect(left).toMatchObject({ points: 2, sameChannel: false, learnedWords: ['call'] })
+    expect(suggestFolder(learn([ignored], teachers), video('Late Line Radio', 'Hotline call three'))).toBeNull()
+  })
+
+  test('your word counts once, not again as a learned word', () => {
+    const teachers = [sorted('a', 'X', 'Hike one'), sorted('a', 'Y', 'Hike two')]
+    const best = suggestFolder(learn([folder('a', { words: ['hiking'] })], teachers), video('Z', 'A long hike'))
+    expect(best).toMatchObject({ points: 4, yourWords: ['hiking'], learnedWords: [] })
+  })
+
+  test('a phrase you typed needs all its words', () => {
+    const folders = [folder('music', { words: ['lo-fi'] })]
+    expect(suggested('3 hours of Lo-Fi beats', 'X', folders, [])).toBe('music')
+    expect(suggested('Fi and friends', 'X', folders, [])).toBeNull()
+    expect(suggested('AI news this week', 'X', [folder('ai', { words: ['AI'] })], [])).toBe('ai')
+  })
+
+  test("DeArrow's title counts too, on both sides", () => {
+    const teachers = [{ folderId: 'a', clue: clue('X', 'You won’t believe this', 'Volcano eruption filmed up close') }, sorted('a', 'Y', 'Another volcano')]
+    const model = learn([folder('a')], teachers)
+    expect(model.learned.get('a')!.words.map((word) => word.stem)).toContain(stem('volcano'))
+    expect(scores(model, video('Z', 'SHOCKING footage', 'A volcano from the air'))[0]).toMatchObject({ points: 2, learnedWords: ['volcano'] })
+  })
+
+  test('a tie: no suggestion', () => {
+    const folders = [folder('a', { words: ['cat'] }), folder('b', { words: ['dog'] })]
+    expect(suggested('Cat meets dog', 'X', folders, [])).toBeNull()
+  })
+
+  test('only places in a folder with a clue teach', () => {
+    const place = (folderId: string | null, clue?: VideoClue | null) => ({ id: 'p', folderId, clue, updatedAt: 1 })
+    expect(teachersOf([place('a', clue('X', 'T')), place(null, clue('X', 'T')), place('a', null), place('a')])).toHaveLength(1)
+  })
+})
+
+describe('which folders take part', () => {
+  test("your own folders only: not Rewatch's, Music's or deleted ones", () => {
+    const all = [
+      folder('mine'), folder('inside', { parentId: 'mine' }), folder('gone', { deleted: true }), folder('under gone', { parentId: 'gone' }),
+      folder('rewatch one', { parentId: 'rewatch' }), folder('deeper', { parentId: 'rewatch one' }), folder('songs', { parentId: 'music' }),
+      folder('was added', { parentId: 'added' }),
+    ]
+    expect(suggestionFolders(all).map((one) => one.id).sort()).toEqual(['inside', 'mine', 'was added'])
+  })
+})
+
+describe('any folders and videos', () => {
+  const names = ['Alpha', 'Beta', 'Gamma', 'Delta']
+  const words = ['hike', 'cook', 'rocket', 'hotline', 'chess', 'the', 'pasta', 'camp']
+  const title = fc.array(fc.constantFrom(...words), { minLength: 1, maxLength: 4 }).map((list) => list.join(' '))
+  const folders = fc.array(
+    fc.record({ holding: fc.boolean(), parent: fc.nat(5), words: fc.array(fc.constantFrom(...words), { maxLength: 2 }) }),
+    { minLength: 1, maxLength: 6 },
+  ).map((list) => list.map((one, i) => folder(`f${i}`, { suggests: !one.holding, words: one.words, parentId: one.parent < i ? `f${one.parent}` : null })))
+
+  test('a suggestion is a folder that may be suggested, clearly ahead of the others it competes with', () => {
+    fc.assert(
+      fc.property(folders, fc.array(fc.record({ at: fc.nat(5), ch: fc.constantFrom(...names), title }), { maxLength: 15 }), fc.constantFrom(...names), title, (list, raw, ch, newTitle) => {
+        const teachers = raw.filter((one) => one.at < list.length).map((one) => sorted(`f${one.at}`, one.ch, one.title))
+        const model = learn(list, teachers)
+        const best = suggestFolder(model, video(ch, newTitle))
+        if (!best) return
+        const its = list.find((one) => one.id === best.folderId)!
+        expect(its.suggests).not.toBe(false)
+        expect(best.points).toBeGreaterThanOrEqual(3)
+        // Ahead of every folder that isn't one of its parents by 2 or more
+        const parents = new Set<string>()
+        for (let at = its.parentId; at; at = list.find((one) => one.id === at)?.parentId ?? null) parents.add(at)
+        for (const other of scores(model, video(ch, newTitle))) {
+          if (other.folderId !== best.folderId && !parents.has(other.folderId)) expect(best.points - other.points).toBeGreaterThanOrEqual(2)
+        }
+      }),
+    )
+  })
+
+  test('folders in a loop (two devices nesting each other) never hang it', () => {
+    const loop = [folder('a', { parentId: 'b', words: ['cat'] }), folder('b', { parentId: 'a', words: ['dog'] })]
+    expect(suggested('cat', 'X', loop, [])).toBe('a')
+  })
+
+  test('nothing sorted and no words: never a suggestion', () => {
+    fc.assert(fc.property(folders, title, (list, newTitle) => {
+      const bare = list.map((one) => ({ ...one, words: [] }))
+      expect(suggestFolder(learn(bare, []), video('Alpha', newTitle))).toBeNull()
+    }))
+  })
+})

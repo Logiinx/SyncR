@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { alertMarkId, changed, db, type VideoFolder } from './db'
+import { alertMarkId, changed, db, type VideoClue, type VideoFolder } from './db'
 import { read, write } from './localState'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
@@ -50,12 +50,47 @@ export async function convertChannelFolders() {
   changed()
 }
 
-// null = back to the main list
-export async function moveToFolder(videoId: string, folderId: string | null) {
-  const id = alertMarkId(videoId)
+// A video as the list shows it (FeedVideo in video.ts): title is DeArrow's when originalTitle is set
+interface ShownVideo {
+  id: string
+  platform: string
+  channelId: string
+  channel: string
+  title: string
+  originalTitle?: string
+}
+
+// What a video teaches the folder it's sorted into (videoSuggest.ts)
+export function clueOf(video: ShownVideo): VideoClue {
+  const clue: VideoClue = { channel: `${video.platform} ${video.channelId}`, channelName: video.channel, title: video.originalTitle ?? video.title } // i18n-ok
+  if (video.originalTitle) clue.betterTitle = video.title
+  return clue
+}
+
+// Moved by hand (menu, folder button, drag, the picked videos' bar): it teaches its new folder.
+// null = back to the main list (its clue stays, but teaches nothing there).
+export async function moveToFolder(video: ShownVideo, folderId: string | null) {
+  const id = alertMarkId(video.id)
   const place = await db.videoPlaces.get(id)
-  await db.videoPlaces.put({ ...place, id, folderId, updatedAt: Date.now() })
+  await db.videoPlaces.put({ ...place, id, folderId, clue: clueOf(video), updatedAt: Date.now() })
   changed()
+}
+
+// Videos sorted before suggestions teach too (user, 2026-12-09): their clue is filled from what this
+// device knows of them. Run when the Video tab's list is loaded; those it doesn't know wait for later.
+// Not a change worth syncing on its own: updatedAt stays, so it isn't sent and another device's
+// move still wins (that device fills its own).
+export async function fillOldClues(videos: ShownVideo[]) {
+  const byId = new Map(videos.map((video) => [alertMarkId(video.id), video]))
+  // In one go, so a move made meanwhile isn't overwritten
+  await db.transaction('rw', db.videoPlaces, async () => {
+    const places = await db.videoPlaces.filter((place) => !!place.folderId && place.clue === undefined).toArray()
+    const filled = places.flatMap((place) => {
+      const video = byId.get(place.id)
+      return video ? [{ ...place, clue: clueOf(video) }] : []
+    })
+    if (filled.length) await db.videoPlaces.bulkPut(filled)
+  })
 }
 
 // Rewatch: a built-in folder, its own list or a section at the bottom of To watch, for what you
@@ -176,6 +211,14 @@ export function inRewatch(folders: VideoFolder[], root = REWATCH) {
   return ids
 }
 export const inMusic = (folders: VideoFolder[]) => inRewatch(folders, MUSIC)
+
+// The folders suggestions use (videoSuggest.ts): your own that show, not Rewatch's or Music's
+// (user, 2026-12-09: those hold what's watched and songs)
+export function suggestionFolders(all: VideoFolder[]) {
+  const folders = liveFolders(withBuiltIn(all))
+  const away = new Set([...inRewatch(folders), ...inMusic(folders)])
+  return folders.filter((folder) => !builtIn(folder.id) && !away.has(folder.id))
+}
 
 // The folder's Edit window
 export async function editFolder(id: string, name: string, emoji: string) {

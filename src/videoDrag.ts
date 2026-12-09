@@ -93,7 +93,7 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
   dragToFolder(event, {
     from: video.folderId,
     accepts: folderRowFor(video, episode),
-    move: (folderId) => moveToFolder(video.id, folderId),
+    move: (folderId) => moveToFolder(video, folderId),
     open,
     queue: toQueue && { id: video.id, leaves: toQueue.leaves },
   })
@@ -311,7 +311,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
       })
       if (out) {
         const folderId = target ? folderOf(target) : video.folderId
-        if (folderId !== video.folderId) void moveToFolder(video.id, folderId)
+        if (folderId !== video.folderId) void moveToFolder(video, folderId)
         if (!folderId && video.added) void addedFirst(video.id)
       }
       list!.classList.add('settling')

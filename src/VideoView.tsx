@@ -18,7 +18,7 @@ import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, follow
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragFolder, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, editFolder, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
+import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import VideoFolderWindow from './VideoFolderWindow'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, withLevelOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
@@ -543,6 +543,13 @@ function VideoView() {
   const feed = useVideoFeed()
   // Old channel sub-folders become your own, once (videoFolders.ts)
   useEffect(() => void convertChannelFolders(), [])
+  // Videos sorted before suggestions teach too: their clue filled once the list is loaded
+  const cluesFilled = useRef(false)
+  useEffect(() => {
+    if (!feed || cluesFilled.current) return
+    cluesFilled.current = true
+    void fillOldClues([...feed.toWatch, ...feed.rewatch, ...feed.music, ...feed.watched])
+  }, [feed])
   const newIds = useNewVideos(feed)
   const { checking, errors } = useChecking()
   // The list and follow last shown, on this PC (user, 2026-11-16): the tab reopens on them
@@ -569,7 +576,7 @@ function VideoView() {
   const [removingPlaylist, setRemovingPlaylist] = useState<VideoPlaylist | null>(null)
   // A new folder (with where it goes, the row to open to show it, the video to move into it), or a
   // folder to rename
-  const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; channel?: string; openId?: string; videoIds?: string[]; playlistId?: string } | { folder: VideoFolder } | null>(null)
+  const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; channel?: string; openId?: string; videos?: FeedVideo[]; playlistId?: string } | { folder: VideoFolder } | null>(null)
   const [barMenu, setBarMenu] = useState<{ kind: 'add' | 'more'; x: number; y: number } | null>(null)
   const [channelMenu, setChannelMenu] = useState<{ key: string; openId: string; x: number; y: number; follow?: VideoFollow; folders?: boolean } | null>(null)
   // A video's right-click menu (a playlist's video: only the Queue's item, it can't be moved)
@@ -874,7 +881,7 @@ function VideoView() {
       section: index === 0 ? section : undefined,
       checked: moved.every((other) => other.folderId === choice.folder.id),
       onClick: () => {
-        for (const other of moved) void moveToFolder(other.id, choice.folder.id)
+        for (const other of moved) void moveToFolder(other, choice.folder.id)
         onDone?.()
       },
     }))
@@ -887,15 +894,15 @@ function VideoView() {
   function moveToItems(video: FeedVideo): MenuItem[] {
     return [
       ...videoFolderItems([video]),
-      { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: video.music ? MUSIC : null, videoIds: [video.id] }) },
+      { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: video.music ? MUSIC : null, videos: [video] }) },
       ...(grouping && !video.music
         ? [{
             label: t('New folder in {name}…', { name: video.channel }),
             icon: FolderPlus,
-            onClick: () => setNaming({ parentId: null, channel: channelKey(video), openId: video.followId, videoIds: [video.id] }),
+            onClick: () => setNaming({ parentId: null, channel: channelKey(video), openId: video.followId, videos: [video] }),
           }]
         : []),
-      ...(video.folderId ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void moveToFolder(video.id, null) }] : []),
+      ...(video.folderId ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void moveToFolder(video, null) }] : []),
     ]
   }
   const allIn = (folder: VideoFolder): FeedVideo[] => [...videosIn(folder.id), ...foldersIn(folder.id).flatMap(allIn)]
@@ -2052,12 +2059,12 @@ function VideoView() {
               icon: FolderPlus,
               divider: true,
               onClick: () => {
-                setNaming({ parentId: pickedVideos[0].music ? MUSIC : null, videoIds: pickedIds(pickedVideos) })
+                setNaming({ parentId: pickedVideos[0].music ? MUSIC : null, videos: pickedVideos })
                 dropPicks()
               },
             },
             ...(pickedVideos.some((video) => video.folderId)
-              ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: pickAction(() => pickedVideos.filter((video) => video.folderId).forEach((video) => void moveToFolder(video.id, null))) }]
+              ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: pickAction(() => pickedVideos.filter((video) => video.folderId).forEach((video) => void moveToFolder(video, null))) }]
               : []),
           ]}
         />
@@ -2072,9 +2079,9 @@ function VideoView() {
           onSave={(name, emoji) => {
             if ('folder' in naming) void editFolder(naming.folder.id, name, emoji)
             else {
-              const { parentId, channel: inChannel, videoIds, playlistId } = naming
+              const { parentId, channel: inChannel, videos, playlistId } = naming
               void createFolder(name, parentId, inChannel, emoji).then((id) => {
-                if (videoIds) for (const videoId of videoIds) void moveToFolder(videoId, id)
+                if (videos) for (const video of videos) void moveToFolder(video, id)
                 else if (playlistId) void changePlaylist(playlistId, { folderId: id })
               })
               // Unfolded to show it, in the list and in the column

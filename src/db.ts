@@ -352,10 +352,31 @@ export interface VideoFolder {
   // At the top of this channel ("<platform> <its id>"); null = your own. Only on folders from before
   // folders were your own: convertChannelFolders (videoFolders.ts) makes them your own.
   channel: string | null
+  // Suggestions (videoSuggest.ts), set in its Edit window. All missing on folders from before.
+  suggests?: boolean // false: a holding folder, never suggested and learns nothing
+  words?: string[] // your words: a title with one of them points here
+  ignoredChannels?: string[] // learned channels you ✕'d (channel keys)
+  ignoredWords?: string[] // learned words you ✕'d (word stems, see videoSuggest.ts)
+  frozen?: LearnedClues // "Keep what it has learned": its clues from then on, its own
   deleted: boolean
   updatedAt: number
   syncedRev?: string // Dropbox revision last synced
   syncedUpdatedAt?: number
+}
+
+// What a folder has learned from the videos sorted into it (videoSuggest.ts)
+export interface LearnedClues {
+  channels: { key: string; name: string; count: number }[] // count: its videos there
+  words: { stem: string; shown: string; count: number }[] // shown: a form seen in a title
+}
+
+// What a video sorted by hand teaches its folder: kept with its place, so it still teaches once
+// watched, cleared or gone from the site (videoSuggest.ts)
+export interface VideoClue {
+  channel: string // channelKey (video.ts)
+  channelName: string
+  title: string // the site's
+  betterTitle?: string // DeArrow's, when there was one
 }
 
 // A YouTube playlist in the Video tab (video.ts). A removed one stays as a row with deleted = true,
@@ -414,6 +435,9 @@ export interface VideoTitle {
 export interface VideoPlace {
   id: string // videoMarkId(the video's id): also its file name in Dropbox
   folderId: string | null // null, or a folder that's been deleted: the main list
+  // Moved by hand: teaches its folder. null: added straight into it, teaches nothing. Missing: from
+  // before suggestions, filled once the Video tab knows the video (fillOldClues, videoFolders.ts).
+  clue?: VideoClue | null
   updatedAt: number
   syncedRev?: string // Dropbox revision last synced
   syncedUpdatedAt?: number
