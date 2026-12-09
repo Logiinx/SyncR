@@ -422,20 +422,37 @@ function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
 
 // The Queue on top (Settings → Video, mockup video-topics-8.html): always open, its videos on as many
 // lines as needed up to the lines that hold ~10 at this width (12 with 3 per line), then it scrolls
-// (user, 2026-12-08). Measured where the first line that doesn't fit starts. Its height goes to CSS
-// (--queue-top-height), so the list's headings pin under it.
+// (user, 2026-12-08), and no taller than about a third of the page (user, 2026-12-09: short windows),
+// always whole lines, at least one. Measured where the first line that doesn't fit starts. Its
+// height goes to CSS (--queue-top-height), so the list's headings pin under it.
 const QUEUE_TOP_MAX = 10
 function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: string) {
   useLayoutEffect(() => {
     const box = boxRef.current
     const main = box?.parentElement
-    if (!box || !main) return
+    const page = box?.closest<HTMLElement>('.page')
+    if (!box || !main || !page) return
     const fit = () => {
       const style = getComputedStyle(box)
       const columns = style.gridTemplateColumns.split(' ').length
       const tiles = box.querySelectorAll<HTMLElement>('[data-queue-group]')
-      const firstCut = tiles[Math.ceil(QUEUE_TOP_MAX / columns) * columns]
-      const cut = firstCut ? firstCut.offsetTop - parseFloat(style.paddingTop) - (parseFloat(style.rowGap) || 0) : 0
+      const cutAt = (tile: HTMLElement) => tile.offsetTop - parseFloat(style.paddingTop) - (parseFloat(style.rowGap) || 0)
+      // Where each line after the first starts, up to the one past ~10 videos (0 = no limit)
+      const lines = Math.ceil(QUEUE_TOP_MAX / columns)
+      const third = page.clientHeight / 3
+      let cut = 0
+      for (let line = 1; line <= lines; line++) {
+        const next = tiles[line * columns]
+        if (!next) {
+          // All of them fit in these lines: the whole box, unless it's taller than a third
+          const end = Math.max(...[...tiles].map((tile) => tile.offsetTop + tile.offsetHeight)) - parseFloat(style.paddingTop)
+          if (line === 1 || end <= third) cut = 0
+          break
+        }
+        const at = cutAt(next)
+        if (line > 1 && at > third) break
+        cut = at
+      }
       box.style.maxHeight = cut ? `${cut}px` : ''
       main.style.setProperty('--queue-top-height', `${box.offsetHeight}px`)
     }
@@ -443,6 +460,7 @@ function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: strin
     const watch = new ResizeObserver(fit)
     watch.observe(box)
     watch.observe(main)
+    watch.observe(page)
     return () => {
       watch.disconnect()
       main.style.removeProperty('--queue-top-height')
