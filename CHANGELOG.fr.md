@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Corrigé :** une vidéo ajoutée de nouveau à À trier ne revient plus dans son ancien dossier
+- **Corrigé :** Annuler dans Ajouter des vidéos s’arrête avant les liens pas encore lus
 
 ## [2.3.1] - 2026-12-09
 

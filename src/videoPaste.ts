@@ -68,12 +68,14 @@ const SKIP_REASONS: Record<string, () => string> = {
   'video-upcoming': () => t('not started yet'),
   'video-not-found': () => t('not found (private or deleted?)'),
 }
-export async function addVideos(links: URL[], folderId: string | null, progress: (done: number) => void) {
+// stopped: true once its window is closed (Cancel), then no more links are read
+export async function addVideos(links: URL[], folderId: string | null, progress: (done: number) => void, stopped = () => false) {
   const added: { followId: string; videoId: string }[] = []
   const skipped: SkippedLink[] = []
   const short = (url: URL) => url.href.replace(/^https?:\/\/(www\.)?/i, '')
   let done = 0
   for (const url of [...links].reverse()) {
+    if (stopped()) break
     progress(done++)
     const skip = (reason: string) => skipped.unshift({ link: short(url), reason })
     if (!SITE.test(url.hostname)) {

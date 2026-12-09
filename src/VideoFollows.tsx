@@ -335,12 +335,23 @@ export function AddVideosDialog({ places, start, text, onAdded, onClose }: {
   const [skipped, setSkipped] = useState<SkippedLink[]>([])
   const fieldId = useId()
   const found = linksIn(links)
+  // Closed (Cancel) while adding: it stops after the link being read
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => void (closed.current = true)
+  }, [])
 
   async function save(event: FormEvent) {
     event.preventDefault()
     if (done !== null || !found.length) return
     setSkipped([])
-    const result = await addVideos(found, place || null, setDone)
+    const result = await addVideos(found, place || null, setDone, () => closed.current)
+    if (closed.current) {
+      // Those added before it stopped stay: the tab still says so
+      if (result.added.length) onAdded(result, place || null)
+      return
+    }
     setDone(null)
     if (result.added.length) {
       onAdded(result, place || null)
