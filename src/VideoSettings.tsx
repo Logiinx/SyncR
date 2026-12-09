@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { ListStart, Puzzle, Repeat, RefreshCw, Settings, Trash2 } from 'lucide-react'
+import { Ellipsis, ListStart, Puzzle, Repeat, RefreshCw, Settings, Trash2 } from 'lucide-react'
 import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'
 import { colorMenuItems } from './cardColors'
 import { aboutLabel, ModuleSwitch, SettingRow } from './SettingsCard'
 import { setModuleOn, useModuleOn } from './modules'
 import InfoTip from './InfoTip'
+import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { t } from './i18n'
 import { loadAppearance } from './appearance'
@@ -198,7 +199,7 @@ export default function VideoSection() {
             <option value="play">{t('Plays right away')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Black player')} about={appBlack ? t('Always on with a black background (Appearance → Background).') : t('Makes the player’s bar, its ⋯ menu and its error screen pure black, which turns OLED pixels off. Applies from the next video you open.')}>
+        <SettingRow label={t('Black player')} about={appBlack ? t('Always on with a black background (Appearance → Background).') : withIcon(t('Makes the player’s bar, its {more} menu and its error screen pure black, which turns OLED pixels off. Applies from the next video you open.'), 'more', <Ellipsis size={13} aria-label={t('More')} />)}>
           <input type="checkbox" checked={player.black || appBlack} disabled={appBlack} onChange={(e) => updatePlayer({ black: e.target.checked })} />
         </SettingRow>
         <SettingRow label={t('Dim the bar when the mouse is away')} about={t('The bar fades dark 3 seconds after the mouse leaves the window or stops over the video. This protects OLED screens, which wear where something stays lit. Applies from the next video you open.')}>

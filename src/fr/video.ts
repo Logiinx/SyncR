@@ -376,8 +376,8 @@ export const video = {
   'Plays right away': 'Se lit tout de suite',
   'Black player': 'Lecteur noir',
   'Always on with a black background (Appearance → Background).': 'Toujours activé avec un fond noir (Apparence → Fond).',
-  'Makes the player’s bar, its ⋯ menu and its error screen pure black, which turns OLED pixels off. Applies from the next video you open.':
-    'Rend la barre du lecteur, son menu ⋯ et son écran d’erreur noir pur, ce qui éteint les pixels OLED. S’applique à partir de la prochaine vidéo ouverte.',
+  'Makes the player’s bar, its {more} menu and its error screen pure black, which turns OLED pixels off. Applies from the next video you open.':
+    'Rend la barre du lecteur, son menu {more} et son écran d’erreur noir pur, ce qui éteint les pixels OLED. S’applique à partir de la prochaine vidéo ouverte.',
   'Dim the bar when the mouse is away': 'Assombrir la barre quand la souris est ailleurs',
   'The bar fades dark 3 seconds after the mouse leaves the window or stops over the video. This protects OLED screens, which wear where something stays lit. Applies from the next video you open.':
     'La barre s’assombrit 3 secondes après que la souris quitte la fenêtre ou s’arrête sur la vidéo. Cela protège les écrans OLED, qui s’usent là où quelque chose reste allumé. S’applique à partir de la prochaine vidéo ouverte.',
@@ -551,8 +551,8 @@ export const video = {
   'Learned from {n} videos you sorted here': 'Appris de {n} vidéos rangées ici',
   'Keep what it has learned': 'Garder ce qu’il a appris',
   'About keeping what it has learned': 'À propos de garder ce qu’il a appris',
-  'On: sorting and watching no longer change the clues below, and other folders don’t learn them. Your words and ✕ still work.':
-    'Activé : ranger et regarder ne changent plus les indices ci-dessous, et les autres dossiers ne les apprennent pas. Vos mots et ✕ marchent toujours.',
+  'On: sorting and watching no longer change the clues below, and other folders don’t learn them. Your words and {ignore} still work.':
+    'Activé : ranger et regarder ne changent plus les indices ci-dessous, et les autres dossiers ne les apprennent pas. Vos mots et {ignore} marchent toujours.',
   'Words in titles': 'Mots des titres',
   'None yet: a word needs 2 titles or more here': 'Aucun pour l’instant : un mot doit être dans 2 titres ou plus ici',
   Ignored: 'Ignorés',

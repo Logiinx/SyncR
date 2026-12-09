@@ -7,6 +7,7 @@ import { wordList } from './video'
 import type { FolderLearning } from './videoFolders'
 import { channelNameOf, learnedWith, type Teacher, wordShownOf } from './videoSuggest'
 import Window from './Window'
+import { withIcon } from './richText'
 
 // The emojis a folder can have: a small grid (user, 2026-12-09), 8 per line
 const EMOJIS = [
@@ -139,7 +140,7 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
                 <input type="checkbox" checked={!!frozen} disabled={!frozen && nothingLearned} onChange={(e) => setFrozen(e.target.checked ? live(false) : undefined)} />
                 {t('Keep what it has learned')}
                 <InfoTip label={t('About keeping what it has learned')}>
-                  {t('On: sorting and watching no longer change the clues below, and other folders don’t learn them. Your words and ✕ still work.')}
+                  {withIcon(t('On: sorting and watching no longer change the clues below, and other folders don’t learn them. Your words and {ignore} still work.'), 'ignore', <X size={13} aria-label={t('Ignore it')} />)}
                 </InfoTip>
               </label>
               <ClueTags
