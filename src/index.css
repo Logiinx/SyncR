@@ -11096,7 +11096,7 @@ button.history-row.selected {
   align-items: center;
   gap: 10px;
   padding: 6px 8px 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--video-queue) 50%, transparent);
+  border-bottom: 1px solid var(--border-strong); /* the list's headings' line, at the same height */
   background: var(--bg);
 }
 
@@ -11862,7 +11862,7 @@ button.history-row.selected {
   opacity: 0.4;
 }
 
-/* The Queue's and Rewatch's colors (their icons in the column, the Queue's box): Settings → Video
+/* The Queue's and Rewatch's colors (their icons in the column): Settings → Video
    (videoSections.ts sets these, the defaults until it has) */
 :root {
   --video-queue: var(--text-blue);
