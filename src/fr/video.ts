@@ -542,7 +542,7 @@ export const video = {
   'Suggest videos for this folder': 'Suggérer des vidéos pour ce dossier',
   'About suggesting videos for this folder': 'À propos de la suggestion de vidéos pour ce dossier',
   'It learns from the videos you sort into it, also once watched, and is suggested for videos in To sort. Off: a holding folder, never suggested, learning nothing.':
-    'Il apprend des vidéos que vous y rangez, même une fois vues, et il est suggéré pour les vidéos de À trier. Désactivé : un dossier de stockage, jamais suggéré, qui n’apprend rien.',
+    'Il apprend des vidéos que vous y rangez, même une fois vues, et il est suggéré pour les vidéos d’À trier. Désactivé : un dossier de stockage, jamais suggéré, qui n’apprend rien.',
   'Your words': 'Vos mots',
   'A title with one of these words points here. Separate them with commas. Their other forms count too: hike also finds hiking.':
     'Un titre avec l’un de ces mots mène ici. Séparez-les par des virgules. Leurs autres formes comptent aussi : randonnée trouve aussi randonnées.',
