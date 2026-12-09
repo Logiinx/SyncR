@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.3.4] - 2026-12-09
+
 **Video** (PC only)
 - **Better:** bigger pictures in the Queue on top, growing with the window
 
