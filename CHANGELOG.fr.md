@@ -22,6 +22,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Supprimé :** Par chaîne dans Musique, et le réglage Lignes des sections en couleur
 - **Petites corrections :** page qui bougeait au premier défilement, temps de la file sur deux lignes
 
+**Jeux**
+- **Corrigé :** cases grises des heures et succès d’un jeu avec le fond OLED
+
 ## [2.2.0] - 2026-12-08
 
 **Application**

@@ -9050,8 +9050,7 @@ img[data-fade] {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg-raised);
-  color: var(--text-dim);
+  color: var(--text-dim); /* no fill: only the border shows, like the Playing cards (All black too) */
 }
 
 .gd-stat strong {

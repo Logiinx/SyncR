@@ -22,6 +22,9 @@ All notable changes to SyncR. Newest version first.
 - **Removed:** By channel in Music, and the Colored section lines setting
 - **Small fixes:** page shift on the first scroll, Queue times on two lines
 
+**Games**
+- **Fixed:** gray hours and achievements boxes in a game with the OLED background
+
 ## [2.2.0] - 2026-12-08
 
 **App**
