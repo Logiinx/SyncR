@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-10
+
 **App**
 - **New:** keyboard language badge: FR or EN shows a moment on each switch (PC only)
 - **New:** mouse battery graph: point at it for the time, percent and voltage (PC only)

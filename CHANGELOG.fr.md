@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-10
+
 **Application**
 - **Nouveau :** badge de langue du clavier : FR ou EN un instant à chaque changement (PC uniquement)
 - **Nouveau :** graphique batterie souris : survol = heure, pourcentage et tension (PC uniquement)
