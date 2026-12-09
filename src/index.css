@@ -11978,6 +11978,19 @@ button.history-row.selected {
   font-variant-numeric: tabular-nums; /* "36:15 / 1:00:00" on hover: digits keep their width */
 }
 
+/* A playlist's picture in a folder's list: two narrower edges above it, like a stack (a shadow is
+   drawn outside the picture's clipping). Its corners stay as they are. */
+.video-thumb.video-thumb-stack {
+  margin-top: 6px;
+  box-shadow: 0 -11px 0 -8px var(--text-faint), 0 -22px 0 -16px var(--border-strong);
+}
+
+.video-playlist-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .video-text {
   display: flex;
   flex: 1;

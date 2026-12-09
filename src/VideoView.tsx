@@ -178,6 +178,63 @@ function ListCard({ title, icon, shows, videos, playlists = 0, thumbnail }: List
   )
 }
 
+// A playlist in a picked folder's list (user, 2026-12-09): a row in the list, a tile in the grid,
+// like a video's; a stacked picture with its number of videos. A click shows it (its column line).
+function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
+  playlist: VideoPlaylist
+  episodes: FeedVideo[]
+  inRewatch: boolean
+  isNew: boolean
+  onOpen: () => void
+  onMenu: (x: number, y: number) => void
+}) {
+  const rowRef = useRef<HTMLLIElement>(null)
+  const hover = useHoverTip(CARD_DELAY)
+  const shows = useCardPieces()
+  const withCard = LIST_PIECES.some(shows)
+  const lastAt = inRewatch ? Math.max(0, ...episodes.map((video) => video.watchedAt ?? 0)) : 0
+  const thumbnail = episodes[0]?.thumbnail
+  return (
+    <li
+      ref={rowRef}
+      className="video-row video-playlist-row"
+      data-item={`playlist ${playlist.id}`} // i18n-ok
+      onContextMenu={(e) => {
+        e.preventDefault()
+        onMenu(e.clientX, e.clientY)
+      }}
+    >
+      <button className="video-row-open" onClick={onOpen} {...(withCard && hover.props)}>
+        <span className="video-thumb video-thumb-stack">
+          {thumbnail && <img src={thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />}
+          <span className="video-duration video-playlist-count">
+            <ListVideo size={12} />
+            {decimal(episodes.length, 0)}
+          </span>
+        </span>
+        <span className="video-text">
+          <span className="video-title" title={withCard && shows('listPicture') ? undefined : playlist.name}>{playlist.name}</span>
+          <span className="video-meta video-by">
+            <VideoLogo platform="youtube" />
+            <span className="video-channel">{t('{watched} of {total} watched', { watched: episodes.filter((video) => video.watched).length, total: episodes.length })}</span>
+          </span>
+          {(lastAt > 0 || isNew) && (
+            <span className="video-meta">
+              {lastAt > 0 && <span className="video-extra">{lastWatchedText(lastAt)}</span>}
+              {isNew && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
+            </span>
+          )}
+        </span>
+      </button>
+      {withCard && hover.open && (
+        <TipBox at={rowRef} className="video-card">
+          <ListCard title={playlist.name} icon={<ListVideo size={18} />} shows={shows} videos={episodes} thumbnail={thumbnail} />
+        </TipBox>
+      )}
+    </li>
+  )
+}
+
 // One video: a click opens it in the player window and marks it as opened; it stays in To watch
 // until it's ticked. A video that's gone can't be opened, only removed from the list. In a playlist
 // (playlistId): the next one follows at its end and it can't be moved to a folder. In a playlist or
@@ -899,6 +956,12 @@ function VideoView() {
   const placeOf = (playlist: VideoPlaylist) => folders.find((other) => other.id === playlist.folderId)?.id ?? null
   const playlistsIn = (folderId: string | null) => playlists.filter(({ playlist }) => placeOf(playlist) === folderId)
   const allPlaylistsIn = (folder: VideoFolder): typeof playlists => [...playlistsIn(folder.id), ...foldersIn(folder.id).flatMap(allPlaylistsIn)]
+  // Those in this folder or one inside it (Rewatch's too), as its videos (filterVideos)
+  const playlistsInside = (ancestor: string) => playlists.filter(({ playlist }) => isInside(placeOf(playlist), ancestor))
+  const playlistInRewatch = (playlist: VideoPlaylist) => !!playlist.folderId && rewatchIds.has(playlist.folderId)
+  // A playlist's videos its column line counts: those left to watch; in Rewatch all, like Rewatch's own
+  const playlistCounted = ({ playlist, videos: episodes }: (typeof playlists)[number]) =>
+    playlistInRewatch(playlist) ? episodes : episodes.filter((video) => !video.watched)
   // The playlist picked in the column: its heading, then its videos in the chosen order (its watched
   // videos stay in it). Dragged by its heading into your own folders.
   function playlistRows({ playlist, videos: episodes }: (typeof playlists)[number]): ReactNode[] {
@@ -1146,8 +1209,38 @@ function VideoView() {
   const playlistShown = filter.startsWith('p:') ? feed?.playlists.find(({ playlist }) => playlist.id === filter.slice(2)) : undefined
   const months = toc && !playlistShown ? byMonth(filterVideos(filter).filter((video) => found(video))) : []
   const monthOrder = months.flatMap((month) => month.videos) // ⏭ goes on through the months
+  // A picked folder's (or Rewatch's) playlists, after its videos (user, 2026-12-09). Searching: those
+  // whose name or a video matches.
+  const folderPicked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : null
+  const pickedPlaylists = folderPicked
+    ? playlistsInside(folderPicked).filter(({ playlist, videos: episodes }) => !searching || nameHit(playlist.name) || episodes.some((video) => found(video, playlist)))
+    : []
   function filteredRows(): ReactNode[] {
     if (playlistShown) return playlistRows(playlistShown)
+    return [...monthRows(), ...(pickedPlaylists.length ? [
+      <HeadingRow
+        key="playlists"
+        id="playlists"
+        heading="playlists"
+        icon={<span className="video-toc-icon"><ListVideo size={18} /></span>}
+        title={t('Playlists')}
+        count={pickedPlaylists.length}
+        countText={plural(pickedPlaylists.length, '{n} playlist', '{n} playlists')}
+      />,
+      ...pickedPlaylists.map(({ playlist, videos: episodes }) => (
+        <PlaylistRow
+          key={`playlist ${playlist.id}`}
+          playlist={playlist}
+          episodes={episodes}
+          inRewatch={playlistInRewatch(playlist)}
+          isNew={!playlistInRewatch(playlist) && episodes.some((video) => !video.watched && tagNew(video))}
+          onOpen={() => setFilter(`p:${playlist.id}`)}
+          onMenu={(x, y) => setPlaylistMenu({ playlist, x, y })}
+        />
+      )),
+    ] : [])]
+  }
+  function monthRows(): ReactNode[] {
     return months.flatMap((month) => [
       <HeadingRow
         key={`month ${month.key}`}
@@ -1237,6 +1330,7 @@ function VideoView() {
   // own that's dragged as one (videoDrag.ts dragFolder). data-parent: its level ('': the top).
   function folderLines(folder: VideoFolder, depth: number): ReactNode[] {
     const inside = inColumnOrder(folder.id, allFolders.filter((other) => other.parentId === folder.id))
+    const insidePlaylists = playlistsIn(folder.id)
     const open = !closedFolders.includes(folder.id)
     const toggle = () => setClosedFolders(open ? [...closedFolders, folder.id] : closedFolders.filter((id) => id !== folder.id))
     // Music's folders stay as they are (only songs go there)
@@ -1249,7 +1343,8 @@ function VideoView() {
           nest: (target) => nestInto(folder, target),
         })
       : undefined
-    const videos = filterVideos(`f:${folder.id}`)
+    // Its videos and those of the playlists in it, as their lines count them (user, 2026-12-09)
+    const videos = [...filterVideos(`f:${folder.id}`), ...playlistsInside(folder.id).flatMap(playlistCounted)]
     const ofRewatch = rewatchIds.has(folder.id)
     const level = folder.parentId && folder.parentId !== ADDED ? folder.parentId : ''
     return [
@@ -1263,26 +1358,36 @@ function VideoView() {
           reorder,
           nest: ofMusic ? undefined : folder.id,
           onMenu: (x, y) => setFolderMenu({ folder, x, y }),
-          caret: inside.length ? { open, toggle } : undefined,
+          caret: inside.length || insidePlaylists.length ? { open, toggle } : undefined,
         })}
         {open && inside.flatMap((sub) => folderLines(sub, depth + 1))}
+        {open && insidePlaylists.map((entry) => playlistLine(entry, depth + 1))}
       </div>,
     ]
   }
+  // A playlist's line: under its folder (user, 2026-12-09), else in the Playlists part
+  const playlistLine = (entry: (typeof playlists)[number], depth = 0) =>
+    columnLine(`p:${entry.playlist.id}`, <span className="video-toc-icon"><ListVideo size={18} /></span>, entry.playlist.name, playlistInRewatch(entry.playlist) ? [] : playlistCounted(entry), {
+      count: playlistCounted(entry).length,
+      depth,
+      onMenu: (x, y) => setPlaylistMenu({ playlist: entry.playlist, x, y }),
+    })
   // Rewatch's and Music's folders: under their line, shown or hidden by its arrow (user, 2026-12-09).
   // Rewatch's in the order dragged in its old list or here.
   const rewatch = folders.find((folder) => folder.id === REWATCH)
   const music = allFolders.find((folder) => folder.id === MUSIC)
   const builtInFolders = (id: string) => inColumnOrder(id, allFolders.filter((folder) => folder.parentId === id))
   function builtInCaret(id: string) {
-    if (!builtInFolders(id).length) return undefined
+    if (!builtInFolders(id).length && !playlistsIn(id).length) return undefined
     const open = !closedFolders.includes(id)
     return { open, toggle: () => setClosedFolders(open ? [...closedFolders, id] : closedFolders.filter((one) => one !== id)) }
   }
   const builtInLines = (id: string, line: ReactNode) => [
     line,
-    ...(closedFolders.includes(id) ? [] : builtInFolders(id).flatMap((folder) => folderLines(folder, 1))),
+    ...(closedFolders.includes(id) ? [] : [...builtInFolders(id).flatMap((folder) => folderLines(folder, 1)), ...playlistsIn(id).map((entry) => playlistLine(entry, 1))]),
   ]
+  // The playlists in no folder of yours (those in the old Added by you too)
+  const loosePlaylists = playlists.filter(({ playlist }) => !placeOf(playlist) || placeOf(playlist) === ADDED)
   function columnLines(): ReactNode[] {
     const label = (text: ReactNode, key: string) => <div key={`label ${key}`} className="video-toc-label">{text}</div>
     const find = channelFind.trim()
@@ -1291,7 +1396,7 @@ function VideoView() {
       columnLine('all', <span className="video-toc-icon"><Layers size={18} /></span>, t('All|videos'), towatchBase),
       columnLine('sort', <span className="video-toc-icon video-toc-sort"><Inbox size={18} /></span>, t('To sort'), filterVideos('sort'), { drop: '' }),
       ...builtInLines(REWATCH, columnLine('rewatch', <span className="video-toc-icon video-toc-rewatch"><Repeat size={18} /></span>, t('Rewatch'), [], {
-        count: feed?.rewatch.length ?? 0,
+        count: (feed?.rewatch.length ?? 0) + playlistsInside(REWATCH).flatMap(playlistCounted).length,
         drop: REWATCH,
         nest: REWATCH,
         onMenu: (x, y) => rewatch && setFolderMenu({ folder: rewatch, x, y }),
@@ -1312,15 +1417,7 @@ function VideoView() {
         <span className="video-toc-icon"><FolderPlus size={18} /></span>
         <span className="video-toc-name">{t('New folder')}</span>
       </button>,
-      ...(feed?.playlists.length
-        ? [
-            label(t('Playlists'), 'playlists'),
-            ...feed.playlists.map(({ playlist, videos: episodes }) =>
-              columnLine(`p:${playlist.id}`, <span className="video-toc-icon"><ListVideo size={18} /></span>, playlist.name, episodes.filter((video) => !video.watched), {
-                onMenu: (x, y) => setPlaylistMenu({ playlist, x, y }),
-              })),
-          ]
-        : []),
+      ...(loosePlaylists.length ? [label(t('Playlists'), 'playlists'), ...loosePlaylists.map((entry) => playlistLine(entry))] : []),
       // Where each month starts in the list: a click scrolls there
       ...(months.length
         ? [

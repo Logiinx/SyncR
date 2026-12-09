@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** playlists show inside their folders again, in the column and the list
+
 ## [2.3.0] - 2026-12-09
 
 **Video** (PC only)
