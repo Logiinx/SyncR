@@ -11129,7 +11129,7 @@ button.history-row.selected {
 /* Smaller rows than the list's. Pictures of 100 px at least: the longest time on hover
    ("47:59:50 / 47:59:50", 8.3 × its text size wide) still fits on one line at 10 px (user,
    2026-12-09: it wrapped on 84 px). On a side, the pictures grow with the Queue's width (40 %), up to
-   the list's Bigger thumbnails (224 px): never bigger than the list's own. */
+   224 px (the size of the list's old Bigger thumbnails setting, removed 2026-12-09). */
 .video-queue-column .video-thumb {
   width: 100px;
   container-type: inline-size;
@@ -11878,21 +11878,12 @@ button.history-row.selected {
   background: var(--bg-raised);
 }
 
-/* Video settings → List → Bigger thumbnails */
-.video-list.big-pictures .video-thumb {
-  width: min(224px, 40%);
-}
-
 /* Grid (the bar's switch, user, 2026-11-19): videos as tiles, as many per line as fit; folder,
    playlist, channel and Queue rows stay full rows. Tiles aren't indented (only their headers). */
 .video-list.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(192px, 100%), 1fr)); /* tiny window: one, as wide as it */
   column-gap: 8px;
-}
-
-.video-list.grid.big-pictures {
-  grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr));
 }
 
 .video-list.grid > .video-group {

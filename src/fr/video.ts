@@ -17,14 +17,12 @@ export const video = {
   'Playlist videos stay in their playlist.': 'Les vidéos de playlist restent dans leur playlist.',
   'Move to folder': 'Déplacer vers un dossier',
   Music: 'Musique',
-  'Bigger thumbnails': 'Miniatures plus grandes',
   'Folder button on hover': 'Bouton dossier au survol',
   'A button on the video under the mouse, to move it to a folder. Off: right-click the video instead.':
     'Un bouton sur la vidéo sous la souris, pour la déplacer dans un dossier. Désactivé : clic droit sur la vidéo.',
   'Clearer YouTube titles (DeArrow)': 'Titres YouTube plus clairs (DeArrow)',
   'Less clickbait titles, picked by DeArrow’s users. The hover card still shows YouTube’s own title under it.':
     'Des titres moins racoleurs, choisis par les utilisateurs de DeArrow. La carte au survol montre toujours le titre de YouTube en dessous.',
-  'Easier to see, but fewer videos fit on the screen.': 'Plus faciles à voir, mais moins de vidéos tiennent à l’écran.',
   'Music channel': 'Chaîne musicale',
   'New videos in the pop-up: on': 'Nouvelles vidéos en pop-up : activé',
   'New videos in the pop-up: off': 'Nouvelles vidéos en pop-up : désactivé',

@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Supprimé :** réglage Miniatures plus grandes (Paramètres vidéo → Liste)
+
 ## [2.3.2] - 2026-12-09
 
 **Vidéo** (PC uniquement)

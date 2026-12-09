@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Removed:** Bigger thumbnails setting (Video settings → List)
+
 ## [2.3.2] - 2026-12-09
 
 **Video** (PC only)

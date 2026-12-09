@@ -11,7 +11,7 @@ import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { t } from './i18n'
 import { loadAppearance } from './appearance'
-import { type QueuePlace, setAutoRewatch, setBigPictures, setColumnRight, setFolderButton, setQueuePlace, useAutoRewatch, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
+import { type QueuePlace, setAutoRewatch, setColumnRight, setFolderButton, setQueuePlace, useAutoRewatch, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
 import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSize } from './videoAlerts'
@@ -48,7 +48,6 @@ export default function VideoSection() {
   const appBlack = loadAppearance().background !== 'gray' // i18n-ok
   const columnRight = useColumnRight()
   const queuePlace = useQueuePlace()
-  const bigPictures = useBigPictures()
   const folderButton = useFolderButton()
   const deArrow = useDeArrow()
   const autoRewatch = useAutoRewatch()
@@ -142,9 +141,6 @@ export default function VideoSection() {
         </SettingRow>
         <SettingRow label={t('Folder button on hover')} about={t('A button on the video under the mouse, to move it to a folder. Off: right-click the video instead.')}>
           <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
-        </SettingRow>
-        <SettingRow label={t('Bigger thumbnails')} about={t('Easier to see, but fewer videos fit on the screen.')}>
-          <input type="checkbox" checked={bigPictures} onChange={(e) => setBigPictures(e.target.checked)} />
         </SettingRow>
         <SettingRow
           label={t('Clearer YouTube titles (DeArrow)')}
