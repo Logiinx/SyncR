@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import { animationsOn, useListItems, usePage } from './animations'
 import { exactHeight } from './appearance'
+import { useQueueWidth } from './videoQueueWidth'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { FillSwitch } from './tabLines'
 import { CountBadge } from './CountBadge'
@@ -553,6 +554,7 @@ function VideoView() {
   const columnRight = useColumnRight()
   const queueRight = showQueue && queuePlace !== 'top' && toc && room >= 3
   const queueLeft = queueRight && toc && queuePlace === 'left'
+  const queueWidth = useQueueWidth(queueRight ? (queueLeft ? 'left' : 'right') : null) // dragged on its line
   // The list loading counts as a change all at once too: its rows don't grow in when the tab opens
   // (which also put the remembered scroll back to the top, the page being short meanwhile)
   // A drop into or out of the Queue too: its rows are already in place (videoDrag.ts)
@@ -660,8 +662,9 @@ function VideoView() {
       setPicks(new Set())
     }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.context-menu, .dialog') && drop()
-    // Pressed and let go on empty space: a press on a row let go elsewhere (trying to drag) keeps them
-    const outside = (e: Event) => !(e.target as Element).closest('[data-pick], .video-pick-bar')
+    // Pressed and let go on empty space: a press on a row let go elsewhere (trying to drag) keeps them,
+    // so does dragging the Queue's line (videoQueueWidth.ts marks it while the mouse is on it)
+    const outside = (e: Event) => !(e.target as Element).closest('[data-pick], .video-pick-bar, .video-toc.queue-edge')
     let pressedOutside = false
     const onDown = (e: PointerEvent) => (pressedOutside = outside(e))
     const onClick = (e: MouseEvent) => pressedOutside && outside(e) && drop()
@@ -1565,6 +1568,7 @@ function VideoView() {
             key={`toc ${layout}`}
             className={`video-toc${queueRight ? ' with-queue' : ''}${queueLeft ? ' queue-left' : ''}${queueTop ? ' queue-top' : ''}${columnRight ? ' column-right' : ''} games-tab-in`}
             ref={listRef as RefObject<HTMLDivElement>}
+            {...queueWidth}
           >
             {!columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
             {queueLeft && queueBox}

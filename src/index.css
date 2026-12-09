@@ -8381,6 +8381,12 @@ h3.games-group-title {
   max-width: 1200px;
 }
 
+/* The Video tab fills the window, Board hidden or not (user, 2026-12-09, mockup
+   video-space-queue.html A2): the 1200 px cap left ~150 px empty on each side */
+.games.wide.video-column {
+  max-width: none;
+}
+
 .calendar-month {
   margin-bottom: 16px;
 }
@@ -11092,9 +11098,42 @@ button.history-row.selected {
   font-size: 1.07em;
 }
 
-/* Smaller rows than the list's */
+/* Its line while the mouse can drag it (videoQueueWidth.ts): lit like the Board's edge */
+.video-toc.queue-edge {
+  cursor: ew-resize;
+}
+
+.video-toc.queue-edge > .video-queue-column {
+  border-color: var(--accent);
+  box-shadow: -3px 0 0 var(--accent);
+}
+
+.video-toc.queue-edge.queue-left > .video-queue-column {
+  box-shadow: 3px 0 0 var(--accent);
+}
+
+/* Smaller rows than the list's. Pictures of 100 px at least: the longest time on hover
+   ("47:59:50 / 47:59:50", 8.3 × its text size wide) still fits on one line at 10 px (user,
+   2026-12-09: it wrapped on 84 px). On a side, the pictures grow with the Queue's width (40 %), up to
+   the list's Bigger thumbnails (224 px): never bigger than the list's own. */
 .video-queue-column .video-thumb {
-  width: 84px;
+  width: 100px;
+  container-type: inline-size;
+}
+
+.video-queue-column:not(.video-queue-top) {
+  container-type: inline-size;
+}
+
+.video-queue-column:not(.video-queue-top) .video-thumb {
+  width: clamp(100px, 40cqw, 224px);
+}
+
+/* Its times: smaller only when the picture is too narrow for the longest one at 12 px (under 116 px):
+   the picture's width less the badge's padding and margin (16 px), shared by its 8.4 × size */
+.video-queue-column .video-duration {
+  font-size: min(0.75em, calc((100cqw - 16px) / 8.4));
+  white-space: nowrap;
 }
 
 .video-queue-column .video-row-open {
@@ -11148,13 +11187,18 @@ button.history-row.selected {
 }
 
 /* The Queue on a side too (.video-queue-column), next to the list; the column stays at the window's
-   edge (Settings → Video, user 2026-12-08). The parts are in the page in this order. */
+   edge (Settings → Video, user 2026-12-08). The parts are in the page in this order.
+   Its width: dragged on its line (videoQueueWidth.ts, --queue-width), else about a quarter of the page up
+   to 340 px (mockup video-space-queue.html B2). Never under 230 px (its pictures keep 100 px), and the
+   list keeps 420 px next to the column of names (230 px at most) and the gaps: the same numbers as
+   videoQueueWidth.ts, so a smaller window shrinks a dragged Queue too. */
 .video-toc.with-queue {
-  grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr) clamp(200px, 27%, 290px);
+  --queue-col: clamp(230px, var(--queue-width, min(27%, 340px)), max(230px, 100% - 686px));
+  grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr) var(--queue-col);
 }
 
 .video-toc.with-queue.queue-left {
-  grid-template-columns: clamp(150px, 22%, 230px) clamp(200px, 27%, 290px) minmax(0, 1fr);
+  grid-template-columns: clamp(150px, 22%, 230px) var(--queue-col) minmax(0, 1fr);
 }
 
 .video-toc.column-right {
@@ -11162,11 +11206,11 @@ button.history-row.selected {
 }
 
 .video-toc.with-queue.column-right {
-  grid-template-columns: minmax(0, 1fr) clamp(200px, 27%, 290px) clamp(150px, 22%, 230px);
+  grid-template-columns: minmax(0, 1fr) var(--queue-col) clamp(150px, 22%, 230px);
 }
 
 .video-toc.with-queue.queue-left.column-right {
-  grid-template-columns: clamp(200px, 27%, 290px) minmax(0, 1fr) clamp(150px, 22%, 230px);
+  grid-template-columns: var(--queue-col) minmax(0, 1fr) clamp(150px, 22%, 230px);
 }
 
 /* Their line on the list's side */

@@ -13,12 +13,14 @@ All notable changes to SyncR. Newest version first.
 - **New:** Ctrl+V with several links in the Video tab opens Add videos
 - **New:** folder button on the video under the mouse (Video settings → List)
 - **New:** column and Queue on either side, or the Queue on top of the list
+- **New:** drag the Queue's edge to widen it, its pictures grow with it
+- **Better:** the Video tab fills the window when the Board is hidden
 - **Changed:** To watch's column: All, To sort, your folders, months, channels
 - **Changed:** To watch is one list by month added, filtered by the column
 - **Changed:** a channel's folders are now yours, in a 📺 folder with its name
 - **Changed:** Rewatch and Music are lines in the column, with their folders
 - **Removed:** By channel in Music, and the Colored section lines setting
-- **Small fixes:** page shifting a little on the first scroll
+- **Small fixes:** page shift on the first scroll, Queue times on two lines
 
 ## [2.2.0] - 2026-12-08
 
