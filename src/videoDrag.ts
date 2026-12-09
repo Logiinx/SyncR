@@ -93,7 +93,7 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
   dragToFolder(event, {
     from: video.folderId,
     accepts: folderRowFor(video, episode),
-    move: (folderId) => moveToFolder(video, folderId),
+    move: (folderId) => moveToFolder(video, folderId).then(() => {}),
     open,
     queue: toQueue && { id: video.id, leaves: toQueue.leaves },
   })

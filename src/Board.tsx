@@ -16,6 +16,7 @@ import {
 } from './db'
 import type { JSONContent } from '@tiptap/react'
 import Card from './Card'
+import UndoMessage, { UNDO_MS } from './UndoMessage'
 import CardGroup from './CardGroup'
 import GameCard from './GameCard'
 import GameDialog from './GameDialog'
@@ -32,7 +33,6 @@ import { svgIcon } from './svgIcons'
 
 const MIN_WIDTH = 200
 const MAX_WIDTH = 600
-const UNDO_MS = 5000
 const HOLD_MS = 300 // touch screens: hold a card this long before it moves (a swipe scrolls)
 const GAP = 6 // px between cards (.board-cards gap)
 
@@ -527,12 +527,7 @@ function Board({ onClose }: Props) {
               )
             })}
         </div>
-        {undo && (
-          <div className="board-undo">
-            {undo.label}
-            {undo.restore && <button onClick={undoDelete}>{t('Undo')}</button>}
-          </div>
-        )}
+        {undo && <UndoMessage className="board-undo" label={undo.label} onUndo={undo.restore && undoDelete} />}
         {/* Phone only (CSS): the header "+" is hard to reach with the thumb */}
         <button className="board-add-row" onClick={() => addCard()}>
           <Plus size={16} />

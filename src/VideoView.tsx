@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, Folder, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, Folder, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import { animationsOn, useListItems, usePage } from './animations'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { FillSwitch } from './tabLines'
@@ -18,8 +18,10 @@ import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, follow
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragFolder, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
+import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import VideoFolderWindow from './VideoFolderWindow'
+import { suggestFolder, type Suggestion } from './videoSuggest'
+import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, withLevelOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
@@ -588,6 +590,13 @@ function VideoView() {
   const [picks, setPicks] = useState<ReadonlySet<string>>(() => new Set())
   const pickStart = useRef<string | null>(null)
   const [pickFolders, setPickFolders] = useState<{ x: number; y: number } | null>(null)
+  // The message at the bottom for a few seconds (videos filed by Enter), with Undo
+  const [undo, setUndo] = useState<{ label: string; restore?: () => void } | null>(null)
+  useEffect(() => {
+    if (!undo) return
+    const timer = window.setTimeout(() => setUndo(null), UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [undo])
   const [deleting, setDeleting] = useState<VideoFolder | null>(null)
   // Picked videos to delete, once the bar's bin is clicked (asks first: gone on every device)
   const [deletingPicks, setDeletingPicks] = useState<{ videos: FeedVideo[]; skipped: boolean } | null>(null)
@@ -712,6 +721,18 @@ function VideoView() {
       e.preventDefault()
       setSearch((now) => now ?? '')
       searchRef.current?.select() // a new row gets the cursor by itself (autoFocus)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  // Enter on a video in To sort (enterAction, set below with the list), unless typing or a window or
+  // menu is open
+  const enterAction = useRef<() => boolean>(() => false)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.querySelector('.dialog, .context-menu')) return
+      if ((e.target as Element).closest?.('input, textarea, select, [contenteditable="true"]')) return
+      if (enterAction.current()) e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -892,8 +913,11 @@ function VideoView() {
   }
   // One video's Move to folder list: in its right-click menu and under its folder button
   function moveToItems(video: FeedVideo): MenuItem[] {
+    const suggested = suggestedItem(video)
+    const folders = videoFolderItems([video])
     return [
-      ...videoFolderItems([video]),
+      ...suggested,
+      ...folders.map((item, index) => (index === 0 && suggested.length ? { ...item, divider: true } : item)),
       { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: video.music ? MUSIC : null, videos: [video] }) },
       ...(grouping && !video.music
         ? [{
@@ -904,6 +928,60 @@ function VideoView() {
         : []),
       ...(video.folderId ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void moveToFolder(video, null) }] : []),
     ]
+  }
+  // ---------- Suggestions (videoSuggest.ts) ----------
+  // Only for a video in To sort (no folder, or the old Added by you), never a song or a playlist's
+  const inToSort = (video: FeedVideo) => list !== 'watched' && !video.music && (!video.folderId || video.folderId === ADDED)
+  const suggestionOf = (video: FeedVideo) => (feed && inToSort(video) ? suggestFolder(feed.suggest, clueOf(video)) : null)
+  // Why, short: "in Outdoors · same channel + “hike”, “island”"
+  function reasonOf(suggestion: Suggestion) {
+    const parent = folderOf(folderOf(suggestion.folderId)?.parentId ?? null)
+    const quoted = (words: string[]) => words.map((word) => t('“{word}”', { word })).join(', ')
+    const why = [suggestion.sameChannel ? t('same channel') : '', quoted(suggestion.yourWords), quoted(suggestion.learnedWords)].filter(Boolean).join(' + ')
+    return [parent ? t('in {name}', { name: parent.name }) : '', why].filter(Boolean).join(' · ')
+  }
+  // The ✦ line, first in a video's menu and its folder lists: the suggested folder and why
+  function suggestedItem(video: FeedVideo): MenuItem[] {
+    const suggestion = suggestionOf(video)
+    const folder = suggestion && folderOf(suggestion.folderId)
+    if (!suggestion || !folder) return []
+    const reason = reasonOf(suggestion)
+    return [{ label: folder.name, icon: WandSparkles, emoji: folderEmoji(folder), detail: reason, hint: t('Suggested: {reason}. Enter on the video does the same.', { reason }), onClick: () => void fileSuggested([video]) }]
+  }
+  // Each video into its suggested folder (Enter, the ✦ line), with Undo. Those without one stay.
+  async function fileSuggested(videos: FeedVideo[]) {
+    const moves = videos.flatMap((video) => {
+      const suggestion = suggestionOf(video)
+      return suggestion ? [{ video, folderId: suggestion.folderId }] : []
+    })
+    if (!moves.length) {
+      setUndo({ label: videos.length > 1 ? t('No suggestion for these: right-click to pick a folder') : t('No suggestion for this one: right-click to pick a folder') })
+      return
+    }
+    const before = await Promise.all(moves.map(async ({ video, folderId }) => ({ videoId: video.id, place: await moveToFolder(video, folderId) })))
+    const folder = folderOf(moves[0].folderId)
+    setUndo({
+      label: moves.length === 1 && folder ? t('Moved to {name}', { name: `${folderEmoji(folder)} ${folder.name}` }) : plural(moves.length, '{n} video moved', '{n} videos moved'),
+      restore: () => {
+        setUndo(null)
+        void putPlacesBack(before)
+      },
+    })
+  }
+  // The picked videos' folder list: the ✦ line sends each to its own suggestion (only when some have one)
+  function pickedSuggestedItem(): MenuItem[] {
+    const some = pickedVideos.filter((video) => suggestionOf(video)).length
+    if (!some) return []
+    return [{
+      label: t('Each to its suggested folder'),
+      icon: WandSparkles,
+      detail: some < pickedVideos.length ? plural(some, '{n} has one', '{n} have one') : undefined,
+      hint: t('Enter does the same'),
+      onClick: () => {
+        void fileSuggested(pickedVideos)
+        dropPicks()
+      },
+    }]
   }
   const allIn = (folder: VideoFolder): FeedVideo[] => [...videosIn(folder.id), ...foldersIn(folder.id).flatMap(allIn)]
   // Playlists, each at the top or in one of your own folders (one deleted or a channel's: the top).
@@ -1634,10 +1712,29 @@ function VideoView() {
   // In the list, the Queue in its place in the order dragged (queueAt; To watch: on top)
   const queueIndex = shownOrder.indexOf('queue')
   const queueAt = queueIndex > 0 ? shownOrder.slice(0, queueIndex).flatMap((key) => parts.get(key)!).length : 0
+  // The Queue's own box (top or side), made before the picked list below: its rows register their
+  // picks (pickOf) as they're made, so a video picked there counts too
+  const queueBox = queueTop ? queueColumn(true) : queueRight ? queueColumn() : null
   // The picked videos still shown, each once (in the Queue and below: once), in the order shown
   const picked = [...new Map([...pickRows].filter(([key]) => picks.has(key)).map(([, row]) => [row.video.id, row])).values()]
   const pickedVideos = picked.map(({ video }) => video)
   const pickedIds = (some: FeedVideo[]) => some.map((video) => video.id)
+  // Enter: the picked videos in To sort, else the one under the mouse, into their suggested folders.
+  // True when it did something (the key then does nothing else, e.g. press a focused button).
+  enterAction.current = () => {
+    const sortable = pickedVideos.filter(inToSort)
+    if (sortable.length) {
+      void fileSuggested(sortable)
+      dropPicks()
+      return true
+    }
+    if (pickedVideos.length) return false
+    const row = pageRef.current?.querySelector<HTMLElement>('[data-pick]:hover')
+    const hovered = row && pickRows.get(row.dataset.pick!)
+    if (!hovered || hovered.episode || !inToSort(hovered.video)) return false
+    void fileSuggested([hovered.video])
+    return true
+  }
   const queuedIds = new Set(queue.map((entry) => entry.id))
   const pickedToQueue = pickedVideos.filter((video) => !queuedIds.has(video.id) && !video.watched)
   const pickedInQueue = pickedVideos.filter((video) => queuedIds.has(video.id))
@@ -1810,14 +1907,14 @@ function VideoView() {
             ref={listRef as RefObject<HTMLDivElement>}
           >
             {!columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
-            {queueLeft && queueColumn()}
+            {queueLeft && queueBox}
             <div className="video-main">
-              {queueTop && queueColumn(true)}
+              {queueTop && queueBox}
               {filterHead()}
               {tocRows.length > 0 && <ul className={listClass}>{tocRows}</ul>}
               {emptyNote}
             </div>
-            {queueRight && !queueLeft && queueColumn()}
+            {queueRight && !queueLeft && queueBox}
             {columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
           </div>
         ) : queueRight ? (
@@ -1826,7 +1923,7 @@ function VideoView() {
               {emptyNote}
               <ul className={listClass}>{restPart}</ul>
             </div>
-            {queueColumn()}
+            {queueBox}
           </div>
         ) : (
           <ul key={layout} className={`${listClass} games-tab-in`} ref={listRef as RefObject<HTMLUListElement>}>{[...restPart.slice(0, queueAt), ...queuePart, ...restPart.slice(queueAt)]}</ul>
@@ -2028,7 +2125,8 @@ function VideoView() {
           // Queue, the move to a folder as a side list (like a playlist's and the Board's), then
           // "Open in …" just above the red one, like every menu
           items={moving.episode ? [queueVideoItem(moving.video), ...openVideoItem(moving.video)] : [
-            queueVideoItem(moving.video),
+            ...suggestedItem(moving.video),
+            { ...queueVideoItem(moving.video), divider: true },
             {
               label: t('Move to folder'),
               icon: FolderInput,
@@ -2053,7 +2151,8 @@ function VideoView() {
           onClose={() => setPickFolders(null)}
           header={{ title: plural(picked.length, '{n} video', '{n} videos') }}
           items={[
-            ...videoFolderItems(pickedVideos, dropPicks),
+            ...pickedSuggestedItem(),
+            ...videoFolderItems(pickedVideos, dropPicks).map((item, index) => (index === 0 && pickedVideos.some(suggestionOf) ? { ...item, divider: true } : item)),
             {
               label: t('New folder…'),
               icon: FolderPlus,
@@ -2155,6 +2254,11 @@ function VideoView() {
           }}
           onClose={() => setClearingAll(false)}
         />
+      )}
+      {undo && (
+        <div className="video-undo-spot">
+          <UndoMessage className="video-undo" label={undo.label} onUndo={undo.restore} />
+        </div>
       )}
     </main>
   )

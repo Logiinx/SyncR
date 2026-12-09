@@ -2107,13 +2107,12 @@ button {
   transition: none;
 }
 
-/* "Card deleted · Undo" at the bottom of the Board, for a few seconds */
-.board-undo {
+/* "Card deleted · Undo" for a few seconds (UndoMessage.tsx): at the bottom of the Board, over the Video tab's list */
+.undo-message {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 12px 12px;
   padding: 6px 6px 6px 12px;
   border-radius: 8px;
   background: var(--bg-overlay);
@@ -2123,19 +2122,45 @@ button {
 }
 
 /* "Card restored" (Ctrl+Z, Board.tsx): no Undo button, same height as with it */
-.board-undo:not(:has(button)) {
+.undo-message:not(:has(button)) {
   padding-block: 10px;
 }
 
-.board-undo button {
+.undo-message button {
   padding: 4px 10px;
   border-radius: 6px;
   color: var(--link);
   font-weight: 600;
 }
 
-.board-undo button:hover {
+.undo-message button:hover {
   background: var(--hover);
+}
+
+.board-undo {
+  margin: 0 12px 12px;
+}
+
+/* Video tab: floats at the bottom middle of the page, over the videos. Its spot, the page's last
+   line, is held at the window's bottom edge (top 100% = the scrolled box's height: a short list
+   too); centered by margins, not moved by half its width (text stays sharp). */
+.video-undo-spot {
+  position: sticky;
+  top: 100%;
+  bottom: 0;
+  z-index: 30;
+  height: 0;
+}
+
+.video-undo {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  width: fit-content;
+  min-width: 260px;
+  margin-inline: auto;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
 }
 
 /* Narrow screens (phone): the sidebar slides over the note instead of pushing it */
@@ -4848,6 +4873,16 @@ button {
 .menu-check {
   margin-left: auto;
   color: var(--text-dim);
+}
+
+/* Short dim text after a label (a suggested folder's reason), cut with … */
+.menu-detail {
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 0.9em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .context-menu-divider {

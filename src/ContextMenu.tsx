@@ -16,6 +16,7 @@ export interface MenuItem {
   checked?: boolean // a ✓ after the label (the current choice)
   disabled?: boolean // grayed, can't be pressed
   hint?: string // tooltip
+  detail?: string // short dim text after the label, cut with … when long (the whole of it: put it in hint)
   keepFocus?: boolean // pressing it leaves the cursor where it is (e.g. in the text being edited)
   stayOpen?: boolean // pressing it leaves the menu open (ticks often changed several in a row)
   onPreview?: (on: boolean) => void // the mouse came onto it (true) or left it (false): shows what it would do
@@ -128,6 +129,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
           {item.emoji && <span className="menu-icon menu-emoji">{item.emoji}</span>}
           {item.swatch && <span className="menu-swatch" style={{ background: item.swatch }} />}
           {item.label}
+          {item.detail && <span className="menu-detail">{item.detail}</span>}
           {item.checked && <Check size={14} className="menu-check" />}
           {item.submenu && <ChevronRight size={14} className="menu-check" />}
         </button>

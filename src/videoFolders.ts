@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { alertMarkId, changed, db, type VideoClue, type VideoFolder } from './db'
+import { alertMarkId, changed, db, type VideoClue, type VideoFolder, type VideoPlace } from './db'
 import { read, write } from './localState'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
@@ -68,11 +68,26 @@ export function clueOf(video: ShownVideo): VideoClue {
 }
 
 // Moved by hand (menu, folder button, drag, the picked videos' bar): it teaches its new folder.
-// null = back to the main list (its clue stays, but teaches nothing there).
+// null = back to the main list (its clue stays, but teaches nothing there). Gives the place it had
+// (Undo: putPlacesBack).
 export async function moveToFolder(video: ShownVideo, folderId: string | null) {
   const id = alertMarkId(video.id)
   const place = await db.videoPlaces.get(id)
   await db.videoPlaces.put({ ...place, id, folderId, clue: clueOf(video), updatedAt: Date.now() })
+  changed()
+  return place
+}
+
+// Undo of moves: each video back in its folder, with the clue it had (what it taught goes too).
+// A change like any move (synced), on top of what's saved now (its Dropbox revision stays).
+export async function putPlacesBack(before: { videoId: string; place: VideoPlace | undefined }[]) {
+  await db.transaction('rw', db.videoPlaces, async () => {
+    for (const { videoId, place } of before) {
+      const id = alertMarkId(videoId)
+      const now = await db.videoPlaces.get(id)
+      await db.videoPlaces.put({ ...now, id, folderId: place?.folderId ?? null, clue: place?.clue, updatedAt: Date.now() })
+    }
+  })
   changed()
 }
 

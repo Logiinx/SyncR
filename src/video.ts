@@ -5,7 +5,8 @@ import { alertMarkId, changed, db, type AddedVideo, type VideoFollow, type Video
 import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
-import { inMusic, inRewatch, liveFolders, withBuiltIn } from './videoFolders'
+import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from './videoFolders'
+import { learn, teachersOf } from './videoSuggest'
 import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './videoPlaylists'
 import { forgetPositions, resumePosition, savePosition } from './videoPositions'
 import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
@@ -886,6 +887,8 @@ export function useVideoFeed() {
       })),
       newToWatchIds,
       newMusicIds,
+      // What each folder has learned, for the suggestions in To sort (videoSuggest.ts)
+      suggest: learn(suggestionFolders(allFolders), teachersOf(places)),
     }
   }, [deArrow])
   // DeArrow's titles: what's left to watch first, Watched last. Each answer saved redraws the list,
