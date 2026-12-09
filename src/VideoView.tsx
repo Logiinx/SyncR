@@ -17,10 +17,10 @@ import Spinner from './Spinner'
 import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
-import { dragInQueue, dragPlaylist, dragTocLine, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
+import { dragInQueue, dragPlaylist, dragFolder, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, editFolder, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import VideoFolderWindow from './VideoFolderWindow'
-import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, type SectionName } from './videoSections'
+import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, withLevelOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
 import { linkIn, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste } from './videoPaste'
@@ -742,6 +742,9 @@ function VideoView() {
   const folders = shownChannel === 'all' && list !== 'watched' ? allFolders : []
   // Rewatch is at the bottom, not among the folders by name; Music is a list of its own; Added by you's show with your others
   const foldersIn = (parentId: string | null) => folders.filter((folder) => folder.parentId === parentId && !folder.channel && !builtIn(folder.id))
+  // Folders inside one, in the column's order (dragged there, user 2026-12-09): Rewatch's in its old list's
+  const inColumnOrder = (parentId: string, inside: VideoFolder[]) =>
+    inOrder(parentId === REWATCH ? savedRewatchOrder : savedOrder, inside.map((folder) => folder.id)).flatMap((id) => inside.filter((folder) => folder.id === id))
   const rewatchIds = inRewatch(allFolders)
   // Rewatch's videos (feed.rewatch) only show in To watch with all follows, like folders
   const videosIn = (folderId: string) => (rewatchIds.has(folderId) ? feed?.rewatch ?? [] : videos ?? []).filter((video) => video.folderId === folderId)
@@ -812,13 +815,12 @@ function VideoView() {
   const found = (video: FeedVideo, playlist?: VideoPlaylist) =>
     !searching || searchMatches(query, [video.title, video.originalTitle, video.channel]) || (playlist ? nameHit(playlist.name) || folderHit(placeOf(playlist)) : folderHit(video.folderId))
   // Every folder to choose from, each under its parent and one step right per level, in the
-  // column's order (Rewatch's in its old list's)
+  // column's order
   type FolderChoice = { folder: VideoFolder; depth: number }
   function folderChoices(level: VideoFolder[], depth = 0): FolderChoice[] {
     return level.flatMap((folder) => {
       const inside = allFolders.filter((other) => other.parentId === folder.id)
-      const ordered = folder.id === REWATCH ? inOrder(savedRewatchOrder, inside.map((other) => other.id)).flatMap((id) => inside.filter((other) => other.id === id)) : inside
-      return [{ folder, depth }, ...folderChoices(ordered, depth + 1)]
+      return [{ folder, depth }, ...folderChoices(inColumnOrder(folder.id, inside), depth + 1)]
     })
   }
   // A folder's line in a Move to folder list: its emoji (Rewatch: its icon), its name
@@ -970,7 +972,7 @@ function VideoView() {
     ]
     function contents(level: number) {
       return [
-        ...foldersIn(folder.id).flatMap((sub) => folderRows(sub, level)),
+        ...inColumnOrder(folder.id, foldersIn(folder.id)).flatMap((sub) => folderRows(sub, level)),
         ...playlistsIn(folder.id).flatMap((entry) => playlistRows(entry, level)),
         ...foundRows(videosIn(folder.id).reverse(), level),
       ]
@@ -1384,6 +1386,7 @@ function VideoView() {
     depth?: number
     drop?: { folder: string; channel?: string } // a video dragged onto it goes there ('': out of its folder)
     reorder?: (e: React.PointerEvent<HTMLElement>) => void
+    nest?: string // a folder dragged onto it goes inside this one (videoDrag.ts dragFolder)
     onMenu?: (x: number, y: number) => void
     caret?: { open: boolean; toggle: () => void } // folders inside: shown or not
     count?: number
@@ -1396,7 +1399,7 @@ function VideoView() {
         data-key={key}
         data-drop-folder={more.drop?.folder}
         data-drop-channel={more.drop ? more.drop.channel ?? '' : undefined}
-        data-reorder={more.reorder ? '' : undefined}
+        data-nest={more.nest}
         onPointerDown={more.reorder}
         onClick={() => setFilter(key)}
         onContextMenu={more.onMenu && ((e) => {
@@ -1427,36 +1430,67 @@ function VideoView() {
     )
   }
   const folderIconBox = (folder: VideoFolder) => <span className="video-toc-icon video-toc-emoji">{folderEmoji(folder)}</span>
-  // A folder's line, then those inside it when shown (one step right per level)
+  // How many levels a folder takes with those inside it (shown or not)
+  const folderHeight = (folder: VideoFolder): number =>
+    1 + Math.max(0, ...allFolders.filter((other) => other.parentId === folder.id).map(folderHeight))
+  // A folder dragged onto another's line (step 3d, user 2026-12-09): not into itself or one inside
+  // it, nor where it already is, nor Music's; 3 levels at most with what's inside it (else it's
+  // just reordered). Rewatch's line takes it too.
+  function canNestInto(folder: VideoFolder, target: string) {
+    if (target === folder.parentId || isInside(target, folder.id) || isInside(target, MUSIC)) return false
+    return (target === REWATCH ? 0 : folderLevel(allFolders, target)) + folderHeight(folder) <= MAX_LEVELS
+  }
+  // Last inside its new folder (that level saved whole: those never dragged have no place yet),
+  // which opens to show it
+  function nestInto(folder: VideoFolder, target: string) {
+    const name = target === REWATCH ? 'rewatch' : 'towatch' // i18n-ok
+    const inside = inColumnOrder(target, allFolders.filter((other) => other.parentId === target && other.id !== folder.id && !other.channel))
+    const saved = (name === 'rewatch' ? savedRewatchOrder : savedOrder).filter((id) => id !== folder.id)
+    void saveSectionOrder(name, withLevelOrder(saved, [...inside.map((other) => other.id), folder.id]))
+    setClosedFolders(closedFolders.filter((id) => id !== target))
+    void moveFolder(folder.id, target)
+  }
+  // A folder's line, then those inside it when shown (one step right per level), in a block of their
+  // own that's dragged as one (videoDrag.ts dragFolder). data-parent: its level ('': the top).
   function folderLines(folder: VideoFolder, depth: number, channel?: string): ReactNode[] {
-    const inside = allFolders.filter((other) => other.parentId === folder.id)
+    const inside = inColumnOrder(folder.id, allFolders.filter((other) => other.parentId === folder.id))
     const open = !closedFolders.includes(folder.id)
     const toggle = () => setClosedFolders(open ? [...closedFolders, folder.id] : closedFolders.filter((id) => id !== folder.id))
-    const reorder = depth === 0 && !channel ? (e: React.PointerEvent<HTMLElement>) => dragTocLine(e, folder.id, topOrder, { save: (next) => saveSectionOrder('towatch', next) }) : undefined
+    const ofMusic = isInside(folder.id, MUSIC)
+    // Music's folders stay as they are (only songs go there); a channel's old ones until converted
+    const moves = !channel && !ofMusic
+    const orderName = folder.parentId === REWATCH ? 'rewatch' : 'towatch' // i18n-ok
+    const reorder = moves
+      ? (e: React.PointerEvent<HTMLElement>) => dragFolder(e, {
+          reorder: (ids) => void saveSectionOrder(orderName, withLevelOrder(orderName === 'rewatch' ? savedRewatchOrder : savedOrder, ids)),
+          canNest: (target) => canNestInto(folder, target),
+          nest: (target) => nestInto(folder, target),
+        })
+      : undefined
     const videos = filterVideos(`f:${folder.id}`)
     const ofRewatch = rewatchIds.has(folder.id)
+    const level = channel && depth === 1 ? `cf:${channel}` : folder.parentId && folder.parentId !== ADDED ? folder.parentId : ''
     return [
-      // In Rewatch: no blue dot, like Rewatch's line (its videos never count). In Music: no drops,
-      // as songs only move by their menu and other videos can't go there.
-      columnLine(`f:${folder.id}`, folderIconBox(folder), folder.name, ofRewatch ? [] : videos, {
-        count: videos.length,
-        depth,
-        drop: isInside(folder.id, MUSIC) ? undefined : { folder: folder.id, channel },
-        reorder,
-        onMenu: (x, y) => setFolderMenu({ folder, x, y }),
-        caret: inside.length ? { open, toggle } : undefined,
-      }),
-      ...(open ? inside.flatMap((sub) => folderLines(sub, depth + 1, channel)) : []),
+      <div key={`block ${folder.id}`} className="video-toc-block" data-block={folder.id} data-parent={level}>
+        {/* In Rewatch: no blue dot, like Rewatch's line (its videos never count). In Music: no drops,
+            as songs only move by their menu and other videos can't go there. */}
+        {columnLine(`f:${folder.id}`, folderIconBox(folder), folder.name, ofRewatch ? [] : videos, {
+          count: videos.length,
+          depth,
+          drop: ofMusic ? undefined : { folder: folder.id, channel },
+          reorder,
+          nest: moves ? folder.id : undefined,
+          onMenu: (x, y) => setFolderMenu({ folder, x, y }),
+          caret: inside.length ? { open, toggle } : undefined,
+        })}
+        {open && inside.flatMap((sub) => folderLines(sub, depth + 1, channel))}
+      </div>,
     ]
   }
   // Rewatch's and Music's folders: under their line, shown or hidden by its arrow (user, 2026-12-09).
-  // Rewatch's in the order dragged in its old list.
+  // Rewatch's in the order dragged in its old list or here.
   const music = allFolders.find((folder) => folder.id === MUSIC)
-  function builtInFolders(id: string) {
-    const inside = allFolders.filter((folder) => folder.parentId === id && !folder.channel)
-    const order = id === REWATCH ? inOrder(savedRewatchOrder, inside.map((folder) => folder.id)) : inside.map((folder) => folder.id)
-    return order.flatMap((one) => inside.filter((folder) => folder.id === one))
-  }
+  const builtInFolders = (id: string) => inColumnOrder(id, allFolders.filter((folder) => folder.parentId === id && !folder.channel))
   function builtInCaret(id: string) {
     if (!builtInFolders(id).length) return undefined
     const open = !closedFolders.includes(id)
@@ -1476,6 +1510,7 @@ function VideoView() {
       ...builtInLines(REWATCH, columnLine('rewatch', <span className="video-toc-icon video-toc-rewatch"><Repeat size={18} /></span>, t('Rewatch'), [], {
         count: feed?.rewatch.length ?? 0,
         drop: { folder: REWATCH },
+        nest: REWATCH,
         onMenu: (x, y) => rewatch && setFolderMenu({ folder: rewatch, x, y }),
         caret: builtInCaret(REWATCH),
       })),

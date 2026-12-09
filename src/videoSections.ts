@@ -68,7 +68,8 @@ export function followSectionColors() {
 }
 
 // To watch's order (user, 2026-11-28; since 2026-12-08 only your folders and playlists, the column's
-// own lines, older keys skipped), by their ids, as dragged (videoDrag.ts). The Rewatch list's: the
+// own lines, older keys skipped; since 2026-12-09 the folders inside folders too), by their ids, as
+// dragged (videoDrag.ts). The Rewatch list's: the
 // Queue and the Rewatch block, then
 // Rewatch's folders and playlists inside it (their ids never clash). Each synced like the colors. A
 // new folder or playlist (not in it yet) goes just above Rewatch (inside the block: at its end);
@@ -94,6 +95,18 @@ export function inOrder(saved: string[], present: string[]) {
   const fresh = present.filter((key) => !kept.includes(key))
   const rewatch = kept.indexOf('rewatch') // i18n-ok
   return rewatch < 0 ? [...kept, ...fresh] : [...kept.slice(0, rewatch), ...fresh, ...kept.slice(rewatch)]
+}
+
+// One level of folders put in a new order (ids: all of that level's, as dropped), within the whole
+// saved order (since 2026-12-09 also the folders inside folders, each level ordered by it): each
+// takes a place one of them had, those not saved yet go just after the last. Other levels' keys,
+// and the playlists among Rewatch's, stay where they are.
+export function withLevelOrder(saved: string[], ids: string[]) {
+  const slots = saved.flatMap((key, i) => (ids.includes(key) ? [i] : []))
+  const next = [...saved]
+  slots.forEach((slot, k) => (next[slot] = ids[k]))
+  next.splice(slots.length ? slots[slots.length - 1] + 1 : next.length, 0, ...ids.slice(slots.length))
+  return next
 }
 
 export async function saveSectionOrder(name: OrderName, next: string[]) {

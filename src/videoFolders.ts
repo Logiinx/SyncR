@@ -196,7 +196,7 @@ export function folderLevel(folders: VideoFolder[], id: string) {
 export async function deleteFolder(id: string) {
   const folders = await db.videoFolders.toArray()
   const gone = new Set([id])
-  // Parents can only be chosen when a folder is made, so there are no loops
+  // A set, so even folders in a loop (see liveFolders) end
   for (let more = true; more; ) {
     more = false
     for (const folder of folders) {
@@ -211,8 +211,20 @@ export async function deleteFolder(id: string) {
 }
 
 // The folders that show, by name. One whose parent was deleted (a sub-folder made on another device
-// at the same time) doesn't: it would be out of reach, with its videos in it.
-export function liveFolders(folders: VideoFolder[]) {
+// at the same time) doesn't: it would be out of reach, with its videos in it. Folders in a loop (two
+// devices each dragging one into the other at the same time) show at the top, so nothing walking up
+// the parents goes round forever.
+export function liveFolders(all: VideoFolder[]) {
+  const parents = new Map(all.map((folder) => [folder.id, folder.parentId]))
+  const inLoop = (folder: VideoFolder) => {
+    let at = folder.parentId
+    for (let steps = 0; at && steps < all.length; steps++) {
+      if (at === folder.id) return true
+      at = parents.get(at) ?? null
+    }
+    return false
+  }
+  const folders = all.map((folder) => (inLoop(folder) ? { ...folder, parentId: null } : folder))
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
   const alive = (folder: VideoFolder): boolean => {
     if (folder.deleted) return false

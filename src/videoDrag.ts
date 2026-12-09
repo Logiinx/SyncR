@@ -758,96 +758,89 @@ export function dragTop(event: ReactPointerEvent<HTMLElement>, key: string, orde
   window.addEventListener('dragstart', noNativeDrag, true)
 }
 
-// To watch's column of names (VideoView's tocParts, step 3b, user 2026-12-08): a folder or playlist
-// line (data-reorder) pressed and dragged up or down among the others. It stays faint where it was,
-// a copy follows the mouse, a blue line shows where it lands; the other lines fade. into: a playlist
-// also goes into a folder whose line it's dropped on (the line's middle half; Rewatch's too).
-// order: the lines' keys in their order (with those a search hides), saved with this one moved.
-export function dragTocLine(event: ReactPointerEvent<HTMLElement>, key: string, order: string[], { save, into }: {
-  save: (next: string[]) => Promise<void>
-  into?: (folderId: string) => Promise<void>
+// To watch's column of names (VideoView's columnLines, step 3d, user 2026-12-09, mockup 9): a folder
+// pressed and dragged, like the Board's cards. Its block (its line and the folders shown inside it,
+// .video-toc-block) lifts and follows the mouse; the folders of its level (same data-parent) it
+// passes slide one place towards where it came from. It never leaves its level that way (up a level:
+// right-click Move out). The mouse on the middle half of another folder's line (data-nest, one
+// canNest takes): into it, that line blue, the block shown just under it one step right, the others
+// back in place. Places are measured once, from the block's own top (in CSS pixels: no zoom), so
+// they stay right while the column scrolls. Esc puts it back.
+export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, canNest, nest }: {
+  reorder: (ids: string[]) => void // the level's folders, in their new order
+  canNest: (id: string) => boolean
+  nest: (id: string) => void
 }) {
   if (event.button !== 0 || event.pointerType !== 'mouse') return
   const line = event.currentTarget
+  const block = line.parentElement
   const side = line.closest<HTMLElement>('.video-toc-side')
-  if (!side) return
-  const lines = [...side.querySelectorAll<HTMLElement>('.video-toc-line[data-reorder]')]
-  const own = lines.indexOf(line)
+  if (!block?.classList.contains('video-toc-block') || !side) return
+  const level = [...side.querySelectorAll<HTMLElement>('.video-toc-block')].filter((el) => el.dataset.parent === block.dataset.parent)
+  const others = level.filter((el) => el !== block)
+  const index = level.indexOf(block)
   const startY = event.clientY
   let pointerY = startY
   let started = false
   let frame = 0
-  let over: HTMLElement | null = null
-  let place: number | null = null // the line it goes before (lines.length: after the last); none: nowhere new
-  let copy: HTMLElement | null = null
-  let mark: HTMLElement | null = null
+  let shownY = 0 // the block's transform, up or down
+  let grab = 0 // the mouse under the block's top
+  let height = 0 // the block's
+  let place = index // where it goes among the others
+  let into: HTMLElement | null = null
+  let targets: HTMLElement[] = []
+  type Box = { top: number; height: number }
+  let otherBoxes: Box[] = []
+  let targetBoxes: Box[] = []
+  let highest = 0 // where its level starts and ends
+  let lowest = 0
 
-  const takes = (el: HTMLElement) => !!into && el !== line && el.dataset.dropChannel === '' && !!el.dataset.dropFolder
-  const fades = (el: HTMLElement) => el !== line && el.dataset.reorder === undefined && !takes(el)
-
-  // A playlist over a folder's line: into it, on its middle half (above or below: a place beside it)
-  function folderUnder() {
-    const box = side!.getBoundingClientRect()
-    const el = document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line')
-    if (!el || !takes(el)) return null
-    const { top, height } = el.getBoundingClientRect()
-    return pointerY > top + height / 4 && pointerY < top + (height * 3) / 4 ? el : null
-  }
-
-  // The places between the lines and after the last, the nearest to the mouse (screen pixels)
-  function nearestPlace() {
-    const spots = lines.map((el, i) => {
-      const top = el.getBoundingClientRect().top
-      return { at: i, y: i ? (lines[i - 1].getBoundingClientRect().bottom + top) / 2 : top - currentZoom() }
-    })
-    spots.push({ at: lines.length, y: lines[lines.length - 1].getBoundingClientRect().bottom + currentZoom() })
-    return spots.reduce((best, s) => (Math.abs(s.y - pointerY) < Math.abs(best.y - pointerY) ? s : best))
-  }
-
-  function setOver(el: HTMLElement | null) {
-    if (el !== over) over?.classList.remove('drop-into')
-    over = el
-    over?.classList.add('drop-into')
-  }
+  // The mouse under the block's top where it was (not where it's shown)
+  const mouseAt = () => (pointerY - block!.getBoundingClientRect().top) / currentZoom() + shownY
 
   function tick() {
-    if (!line.isConnected) return end()
+    if (!block!.isConnected) return end()
     edgeScroll(side!, pointerY)
-    const zoom = currentZoom()
-    copy!.style.transform = `translate(0, ${(pointerY - startY) / zoom}px)`
-    const folder = folderUnder()
-    setOver(folder)
-    // The copy would sit on the folder's line: hidden meanwhile, so its blue shows
-    copy!.classList.toggle('into', !!folder)
-    const spot = folder ? null : nearestPlace()
-    // Its own place (just before or after itself) changes nothing: no line
-    place = spot && spot.at !== own && spot.at !== own + 1 ? spot.at : null
-    mark!.hidden = place === null
-    if (spot && place !== null) {
-      const { left, width } = line.getBoundingClientRect()
-      mark!.style.left = `${left / zoom + 4}px`
-      mark!.style.width = `${width / zoom - 8}px`
-      mark!.style.top = `${spot.y / zoom - 1}px`
+    const y = mouseAt()
+    const at = targetBoxes.findIndex((box) => y > box.top + box.height / 4 && y < box.top + (box.height * 3) / 4)
+    into = at < 0 ? null : targets[at]
+    for (const el of targets) el.classList.toggle('drop-into', el === into)
+    if (into) {
+      place = index
+      for (const el of others) el.style.transform = ''
+      shownY = targetBoxes[at].top + targetBoxes[at].height
+      block!.style.transform = `translate(14px, ${shownY}px)`
+    } else {
+      // Kept among its level's folders
+      shownY = Math.max(highest, Math.min(lowest - height, y - grab))
+      block!.style.transform = `translateY(${shownY}px)`
+      // Its leading edge (top going up, bottom going down) passing another's middle swaps them
+      const edge = shownY + (shownY > 0 ? height : 0)
+      place = otherBoxes.findIndex((box) => edge < box.top + box.height / 2)
+      if (place < 0) place = others.length
+      others.forEach((el, k) => (el.style.transform = k >= place && k < index ? `translateY(${height}px)` : k < place && k >= index ? `translateY(${-height}px)` : ''))
     }
     frame = requestAnimationFrame(tick)
   }
 
-  // The copy fixed, so it stays under the mouse as the column scrolls
   function lift() {
     const zoom = currentZoom()
-    const box = line.getBoundingClientRect()
-    copy = line.cloneNode(true) as HTMLElement
-    copy.classList.remove('lit', 'drop-into')
-    copy.classList.add('video-toc-copy')
-    Object.assign(copy.style, { left: `${box.left / zoom}px`, top: `${box.top / zoom}px`, width: `${box.width / zoom}px` })
-    mark = document.createElement('div')
-    mark.className = 'video-drop-line'
-    mark.hidden = true
-    // In the page, like dragTop's (the column's fading in could leave it a transform)
-    ;(side!.closest('.page') ?? document.body).append(copy, mark)
-    line.classList.add('ghost')
+    const top = block!.getBoundingClientRect().top
+    const boxOf = (el: HTMLElement): Box => {
+      const box = el.getBoundingClientRect()
+      return { top: (box.top - top) / zoom, height: box.height / zoom }
+    }
+    grab = (startY - top) / zoom // where it was pressed
+    height = boxOf(block!).height
+    otherBoxes = others.map(boxOf)
+    const first = boxOf(level[0])
+    const last = boxOf(level[level.length - 1])
+    highest = first.top
+    lowest = last.top + last.height
+    targets = [...side!.querySelectorAll<HTMLElement>('.video-toc-line[data-nest]')].filter((el) => !block!.contains(el) && canNest(el.dataset.nest!))
+    targetBoxes = targets.map(boxOf)
     side!.classList.add('dragging')
-    for (const el of side!.querySelectorAll<HTMLElement>('.video-toc-line')) el.classList.toggle('no-drop', fades(el))
+    block!.classList.add('lifted')
   }
 
   const move = (e: PointerEvent) => {
@@ -866,29 +859,30 @@ export function dragTocLine(event: ReactPointerEvent<HTMLElement>, key: string, 
     window.removeEventListener('pointercancel', end)
     window.removeEventListener('keydown', onKey)
     if (!started) return
-    // The click that ends a drag mustn't also jump to it
+    // The click that ends a drag mustn't also pick the folder
     const swallow = (c: Event) => c.stopPropagation()
     window.addEventListener('click', swallow, { capture: true, once: true })
     window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
     const dropped = e?.type === 'pointerup'
-    const target = dropped ? over : null
-    setOver(null)
-    copy?.remove()
-    mark?.remove()
-    line.classList.remove('ghost')
+    for (const el of targets) el.classList.remove('drop-into')
+    // Without the slide: everything shows in its new place at once, nothing slides back
     side!.classList.remove('dragging')
-    for (const el of side!.querySelectorAll('.video-toc-line')) el.classList.remove('no-drop')
-    if (target) void into!(target.dataset.dropFolder!)
-    else if (dropped && place !== null) {
-      // In the whole order: before the line it lands before, or just after the last one
-      const before = lines[place]?.dataset.key
-      const after = lines[place - 1]?.dataset.key
-      const next = order.filter((k) => k !== key)
-      const at = before !== undefined ? next.indexOf(before) : next.indexOf(after!) + 1
-      next.splice(at < 0 ? next.length : at, 0, key)
+    block!.classList.remove('lifted')
+    for (const el of others) el.style.transform = ''
+    if (dropped && into) {
+      // It stays shown under that folder until the column is drawn with it inside (a new line)
+      const keep = block!
+      nest(into.dataset.nest!)
+      window.setTimeout(() => (keep.style.transform = ''), 1000)
+      return
+    }
+    block!.style.transform = ''
+    if (dropped && place !== index) {
+      const ids = others.map((el) => el.dataset.block!)
+      ids.splice(place, 0, block!.dataset.block!)
       // Drawn in the new order at once; the list skips its animations (moved, not added)
       flushSync(() => {
-        void save(next)
+        reorder(ids)
         changed({ dropped: true })
       })
     }
