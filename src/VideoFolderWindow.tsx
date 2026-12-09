@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { RotateCcw, X } from 'lucide-react'
 import type { LearnedClues, VideoFolder } from './db'
-import { plural, t } from './i18n'
+import { decimal, plural, t } from './i18n'
 import InfoTip from './InfoTip'
 import { wordList } from './video'
 import type { FolderLearning } from './videoFolders'
@@ -220,7 +220,7 @@ function ClueTags({ label, empty, clues, onIgnore }: {
           {clues.map((clue) => (
             <span key={clue.key} className="video-game" title={plural(clue.count, '{name}: in {n} video here', '{name}: in {n} videos here', { name: clue.name })}>
               <span>{clue.name}</span>
-              <span className="video-clue-count">{clue.count}</span>
+              <span className="video-clue-count">{decimal(clue.count, 0)}</span>
               <button type="button" aria-label={t('Ignore {name}', { name: clue.name })} title={t('Ignore it')} onClick={() => onIgnore(clue.key)}>
                 <X size={12} />
               </button>
