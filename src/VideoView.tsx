@@ -473,7 +473,7 @@ function VideoView() {
   // suggestions"): the bar only has To watch and Watched
   const pickedList: List = storedList === 'watched' ? 'watched' : 'towatch'
   // What To watch's column picked: all, sort (no folder), rewatch, music, f:<folder>, c:<channel>,
-  // cf:<channel> (that channel's old sub-folders), p:<playlist>. One that's gone: All.
+  // p:<playlist>. One that's gone: All.
   const [storedFilter, setFilter] = useLocalState('syncr.video.filter', 'all')
   const [closedFolders, setClosedFolders] = useLocalState<string[]>('syncr.video.closedFolders', []) // sub-folders hidden in the column
   const [channelFind, setChannelFind] = useState('') // the column's channel search
@@ -490,9 +490,9 @@ function VideoView() {
   const [removingPlaylist, setRemovingPlaylist] = useState<VideoPlaylist | null>(null)
   // A new folder (with where it goes, the row to open to show it, the video to move into it), or a
   // folder to rename
-  const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; channel?: string; videos?: FeedVideo[]; playlistId?: string } | { folder: VideoFolder } | null>(null)
+  const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; videos?: FeedVideo[]; playlistId?: string } | { folder: VideoFolder } | null>(null)
   const [barMenu, setBarMenu] = useState<{ kind: 'add' | 'more'; x: number; y: number } | null>(null)
-  const [channelMenu, setChannelMenu] = useState<{ key: string; x: number; y: number; follow?: VideoFollow; folders?: boolean } | null>(null)
+  const [channelMenu, setChannelMenu] = useState<{ key: string; x: number; y: number; follow?: VideoFollow } | null>(null)
   // A video's right-click menu (a playlist's video: only the Queue's item, it can't be moved)
   const [moving, setMoving] = useState<{ video: FeedVideo; x: number; y: number; episode?: boolean } | null>(null)
   const [folderMenu, setFolderMenu] = useState<{ folder: VideoFolder; x: number; y: number } | null>(null)
@@ -676,10 +676,12 @@ function VideoView() {
       page?.removeEventListener('click', onClick)
     }
   }, [anyPicked])
-  const allFolders = feed?.folders ?? []
+  // A channel's old folders (from before folders were your own) stay hidden until
+  // convertChannelFolders makes them your own, just after the tab opens
+  const allFolders = (feed?.folders ?? []).filter((folder) => !folder.channel)
   const folders = shownChannel === 'all' && list !== 'watched' ? allFolders : []
   // Rewatch is at the bottom, not among the folders by name; Music is a list of its own; Added by you's show with your others
-  const foldersIn = (parentId: string | null) => folders.filter((folder) => folder.parentId === parentId && !folder.channel && !builtIn(folder.id))
+  const foldersIn = (parentId: string | null) => folders.filter((folder) => folder.parentId === parentId && !builtIn(folder.id))
   // Folders inside one, in the column's order (dragged there, user 2026-12-09): Rewatch's in its old list's
   const inColumnOrder = (parentId: string, inside: VideoFolder[]) =>
     inOrder(parentId === REWATCH ? savedRewatchOrder : savedOrder, inside.map((folder) => folder.id)).flatMap((id) => inside.filter((folder) => folder.id === id))
@@ -762,17 +764,9 @@ function VideoView() {
   // A folder's line in a Move to folder list: its emoji (Rewatch: its icon), its name
   const folderLine = ({ folder, depth }: FolderChoice): MenuItem =>
     folder.id === REWATCH ? { label: folderName(folder), icon: Repeat, indent: depth } : { label: folder.name, emoji: folderEmoji(folder), indent: depth }
-  // The folder at the top of this one: its channel says whose it is (none: your own)
-  function topFolder(folder: VideoFolder | undefined) {
-    while (folder?.parentId) {
-      const { parentId } = folder
-      folder = allFolders.find((other) => other.id === parentId)
-    }
-    return folder
-  }
   // Your own folders in the column's order (those in the old Added by you too), then Rewatch with its own
   function ownFolderChoices() {
-    const tops = allFolders.filter((folder) => (!folder.parentId || folder.parentId === ADDED) && !folder.channel && !builtIn(folder.id))
+    const tops = allFolders.filter((folder) => (!folder.parentId || folder.parentId === ADDED) && !builtIn(folder.id))
     return folderChoices([
       ...inOrder(savedOrder, tops.map((folder) => folder.id)).flatMap((id) => tops.filter((folder) => folder.id === id)),
       ...allFolders.filter((folder) => folder.id === REWATCH),
@@ -785,7 +779,7 @@ function VideoView() {
     const picked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : ''
     return addPlaces().some((place) => place.id === picked) ? picked : ''
   }
-  // A playlist's Move to folder list: your own folders only (a playlist isn't a channel's)
+  // A playlist's Move to folder list: your own folders (not Music's)
   function playlistFolderItems(playlist: VideoPlaylist): MenuItem[] {
     return [
       ...ownFolderChoices().map((choice): MenuItem => ({
@@ -799,28 +793,19 @@ function VideoView() {
     ]
   }
 
-  // One video's folders (its menu), or the picked ones' (the bar: their channel's only when they
-  // all share it). All music or none (pickedFolders).
+  // One video's folders (its menu), or the picked ones' (the bar). All music or none (pickedFolders).
   function videoFolderItems(moved: FeedVideo[], onDone?: () => void): MenuItem[] {
     const [video] = moved
     // A music video: Music's folders only
-    const own = video.music ? folderChoices(allFolders.filter((folder) => folder.parentId === MUSIC)) : ownFolderChoices()
-    const oneChannel = moved.every((other) => channelKey(other) === channelKey(video))
-    // A channel's old sub-folders (until they become your own when the tab opens): under its name
-    const theirs = video.music || !oneChannel ? [] : allFolders.filter((folder) => !folder.parentId && folder.channel === channelKey(video))
-    const items = (choices: FolderChoice[], section?: string) => choices.map((choice, index): MenuItem => ({
+    const choices = video.music ? folderChoices(allFolders.filter((folder) => folder.parentId === MUSIC)) : ownFolderChoices()
+    return choices.map((choice): MenuItem => ({
       ...folderLine(choice),
-      section: index === 0 ? section : undefined,
       checked: moved.every((other) => other.folderId === choice.folder.id),
       onClick: () => {
         for (const other of moved) void moveToFolder(other, choice.folder.id)
         onDone?.()
       },
     }))
-    return [
-      ...items(own, own.length > 0 && theirs.length > 0 ? t('Your folders') : undefined),
-      ...items(folderChoices(theirs), video.channel),
-    ]
   }
   // One video's Move to folder list: in its right-click menu and under its folder button
   function moveToItems(video: FeedVideo): MenuItem[] {
@@ -844,7 +829,7 @@ function VideoView() {
     const { suggestFolders: folders, teachers } = feed
     const may = (id: string | null) => id === null || folders.some((folder) => folder.id === id)
     if ('folder' in naming) return may(naming.folder.id) ? { folder: naming.folder, folders, teachers } : undefined
-    return !naming.channel && may(naming.parentId) ? { folders, teachers } : undefined
+    return may(naming.parentId) ? { folders, teachers } : undefined
   }
   // Why, short: "in Outdoors · same channel + “hike”, “island”"
   function reasonOf(suggestion: Suggestion) {
@@ -897,13 +882,10 @@ function VideoView() {
     }]
   }
   const allIn = (folder: VideoFolder): FeedVideo[] => [...videosIn(folder.id), ...foldersIn(folder.id).flatMap(allIn)]
-  // Playlists, each at the top or in one of your own folders (one deleted or a channel's: the top).
+  // Playlists, each at the top or in one of your own folders (one deleted: the top).
   // Only in To watch: it's your own list, not a channel's.
   const playlists = toc ? feed?.playlists ?? [] : []
-  const placeOf = (playlist: VideoPlaylist) => {
-    const folder = folders.find((other) => other.id === playlist.folderId)
-    return folder && !topFolder(folder)?.channel ? folder.id : null
-  }
+  const placeOf = (playlist: VideoPlaylist) => folders.find((other) => other.id === playlist.folderId)?.id ?? null
   const playlistsIn = (folderId: string | null) => playlists.filter(({ playlist }) => placeOf(playlist) === folderId)
   const allPlaylistsIn = (folder: VideoFolder): typeof playlists => [...playlistsIn(folder.id), ...foldersIn(folder.id).flatMap(allPlaylistsIn)]
   // The playlist picked in the column: its heading, then its videos in the chosen order (its watched
@@ -1130,21 +1112,12 @@ function VideoView() {
     }
     void moveFolder(folder.id, to)
   }
-  // The channels with sub-folders (from before folders were your own): under a line with the
-  // channel's name, until they become your own folders (step 3)
-  const channelTops = [...new Set(allFolders.filter((folder) => !folder.parentId && folder.channel).map((folder) => folder.channel!))]
-  const channelOf = (key: string) => {
-    const follow = follows?.find((one) => channelKey(one) === key)
-    const video = [...towatchBase, ...songs].find((one) => channelKey(one) === key)
-    return { name: follow?.name ?? video?.channel ?? key, icon: follow?.icon ?? video?.channelIcon ?? null }
-  }
   // The channels of what's to watch, the latest added first (user, 2026-12-08)
   const channelList = [...new Map([...towatchBase, ...songs].sort((a, b) => b.addedAt - a.addedAt).map((video) => [channelKey(video), video])).values()]
   const columnFolderIds = new Set(allFolders.filter((folder) => !builtIn(folder.id)).map((folder) => folder.id))
   const filterOk = (key: string) =>
     key === 'all' || key === 'sort' || key === 'rewatch' || (key === 'music' && anyMusic) ||
     (key.startsWith('f:') && columnFolderIds.has(key.slice(2))) ||
-    (key.startsWith('cf:') && channelTops.includes(key.slice(3))) ||
     (key.startsWith('c:') && channelList.some((video) => channelKey(video) === key.slice(2))) ||
     (key.startsWith('p:') && !!feed?.playlists.some(({ playlist }) => playlist.id === key.slice(2)))
   // Before the list loads, keep what was picked (it isn't known yet whether it's still there)
@@ -1160,7 +1133,6 @@ function VideoView() {
       const from = isInside(id, REWATCH) ? feed?.rewatch ?? [] : isInside(id, MUSIC) ? songs : towatchBase
       return from.filter((video) => !!video.folderId && isInside(video.folderId, id))
     }
-    if (key.startsWith('cf:')) return towatchBase.filter((video) => !!video.folderId && topFolder(folderOf(video.folderId))?.channel === key.slice(3))
     if (key.startsWith('c:')) return [...towatchBase, ...songs].filter((video) => channelKey(video) === key.slice(2))
     return towatchBase
   }
@@ -1190,7 +1162,7 @@ function VideoView() {
   // One line of the column: a click shows what it holds
   function columnLine(key: string, icon: ReactNode, label: string, videos: FeedVideo[], more: {
     depth?: number
-    drop?: { folder: string; channel?: string } // a video dragged onto it goes there ('': out of its folder)
+    drop?: string // a video dragged onto it goes into this folder ('': out of its folder)
     reorder?: (e: React.PointerEvent<HTMLElement>) => void
     nest?: string // a folder dragged onto it goes inside this one (videoDrag.ts dragFolder)
     onMenu?: (x: number, y: number) => void
@@ -1203,8 +1175,7 @@ function VideoView() {
         className={`video-toc-line${filter === key ? ' lit' : ''}`}
         style={more.depth ? { paddingLeft: 8 + more.depth * 14 } : undefined}
         data-key={key}
-        data-drop-folder={more.drop?.folder}
-        data-drop-channel={more.drop ? more.drop.channel ?? '' : undefined}
+        data-drop-folder={more.drop}
         data-nest={more.nest}
         onPointerDown={more.reorder}
         onClick={() => setFilter(key)}
@@ -1250,7 +1221,7 @@ function VideoView() {
   // which opens to show it
   function nestInto(folder: VideoFolder, target: string) {
     const name = target === REWATCH ? 'rewatch' : 'towatch' // i18n-ok
-    const inside = inColumnOrder(target, allFolders.filter((other) => other.parentId === target && other.id !== folder.id && !other.channel))
+    const inside = inColumnOrder(target, allFolders.filter((other) => other.parentId === target && other.id !== folder.id))
     const saved = (name === 'rewatch' ? savedRewatchOrder : savedOrder).filter((id) => id !== folder.id)
     void saveSectionOrder(name, withLevelOrder(saved, [...inside.map((other) => other.id), folder.id]))
     setClosedFolders(closedFolders.filter((id) => id !== target))
@@ -1258,15 +1229,14 @@ function VideoView() {
   }
   // A folder's line, then those inside it when shown (one step right per level), in a block of their
   // own that's dragged as one (videoDrag.ts dragFolder). data-parent: its level ('': the top).
-  function folderLines(folder: VideoFolder, depth: number, channel?: string): ReactNode[] {
+  function folderLines(folder: VideoFolder, depth: number): ReactNode[] {
     const inside = inColumnOrder(folder.id, allFolders.filter((other) => other.parentId === folder.id))
     const open = !closedFolders.includes(folder.id)
     const toggle = () => setClosedFolders(open ? [...closedFolders, folder.id] : closedFolders.filter((id) => id !== folder.id))
+    // Music's folders stay as they are (only songs go there)
     const ofMusic = isInside(folder.id, MUSIC)
-    // Music's folders stay as they are (only songs go there); a channel's old ones until converted
-    const moves = !channel && !ofMusic
     const orderName = folder.parentId === REWATCH ? 'rewatch' : 'towatch' // i18n-ok
-    const reorder = moves
+    const reorder = !ofMusic
       ? (e: React.PointerEvent<HTMLElement>) => dragFolder(e, {
           reorder: (ids) => void saveSectionOrder(orderName, withLevelOrder(orderName === 'rewatch' ? savedRewatchOrder : savedOrder, ids)),
           canNest: (target) => canNestInto(folder, target),
@@ -1275,7 +1245,7 @@ function VideoView() {
       : undefined
     const videos = filterVideos(`f:${folder.id}`)
     const ofRewatch = rewatchIds.has(folder.id)
-    const level = channel && depth === 1 ? `cf:${channel}` : folder.parentId && folder.parentId !== ADDED ? folder.parentId : ''
+    const level = folder.parentId && folder.parentId !== ADDED ? folder.parentId : ''
     return [
       <div key={`block ${folder.id}`} className="video-toc-block" data-block={folder.id} data-parent={level}>
         {/* In Rewatch: no blue dot, like Rewatch's line (its videos never count). In Music: no drops,
@@ -1283,13 +1253,13 @@ function VideoView() {
         {columnLine(`f:${folder.id}`, folderIconBox(folder), folder.name, ofRewatch ? [] : videos, {
           count: videos.length,
           depth,
-          drop: ofMusic ? undefined : { folder: folder.id, channel },
+          drop: ofMusic ? undefined : folder.id,
           reorder,
-          nest: moves ? folder.id : undefined,
+          nest: ofMusic ? undefined : folder.id,
           onMenu: (x, y) => setFolderMenu({ folder, x, y }),
           caret: inside.length ? { open, toggle } : undefined,
         })}
-        {open && inside.flatMap((sub) => folderLines(sub, depth + 1, channel))}
+        {open && inside.flatMap((sub) => folderLines(sub, depth + 1))}
       </div>,
     ]
   }
@@ -1297,7 +1267,7 @@ function VideoView() {
   // Rewatch's in the order dragged in its old list or here.
   const rewatch = folders.find((folder) => folder.id === REWATCH)
   const music = allFolders.find((folder) => folder.id === MUSIC)
-  const builtInFolders = (id: string) => inColumnOrder(id, allFolders.filter((folder) => folder.parentId === id && !folder.channel))
+  const builtInFolders = (id: string) => inColumnOrder(id, allFolders.filter((folder) => folder.parentId === id))
   function builtInCaret(id: string) {
     if (!builtInFolders(id).length) return undefined
     const open = !closedFolders.includes(id)
@@ -1313,10 +1283,10 @@ function VideoView() {
     const channelsShown = channelList.filter((video) => !find || searchMatches(find, [video.channel]) || filter === `c:${channelKey(video)}`)
     return [
       columnLine('all', <span className="video-toc-icon"><Layers size={18} /></span>, t('All|videos'), towatchBase),
-      columnLine('sort', <span className="video-toc-icon video-toc-sort"><Inbox size={18} /></span>, t('To sort'), filterVideos('sort'), { drop: { folder: '' } }),
+      columnLine('sort', <span className="video-toc-icon video-toc-sort"><Inbox size={18} /></span>, t('To sort'), filterVideos('sort'), { drop: '' }),
       ...builtInLines(REWATCH, columnLine('rewatch', <span className="video-toc-icon video-toc-rewatch"><Repeat size={18} /></span>, t('Rewatch'), [], {
         count: feed?.rewatch.length ?? 0,
-        drop: { folder: REWATCH },
+        drop: REWATCH,
         nest: REWATCH,
         onMenu: (x, y) => rewatch && setFolderMenu({ folder: rewatch, x, y }),
         caret: builtInCaret(REWATCH),
@@ -1331,18 +1301,6 @@ function VideoView() {
       ...topOrder.flatMap((id) => {
         const folder = topFolders.find((one) => one.id === id)
         return folder ? folderLines(folder, 0) : []
-      }),
-      ...channelTops.flatMap((key) => {
-        const { name, icon } = channelOf(key)
-        const open = !closedFolders.includes(`cf:${key}`)
-        const toggle = () => setClosedFolders(open ? [...closedFolders, `cf:${key}`] : closedFolders.filter((id) => id !== `cf:${key}`))
-        return [
-          columnLine(`cf:${key}`, <ChannelPicture src={icon} />, name, filterVideos(`cf:${key}`), {
-            onMenu: (x, y) => void followOf(key).then((follow) => setChannelMenu({ key, x, y, follow, folders: true })),
-            caret: { open, toggle },
-          }),
-          ...(open ? allFolders.filter((folder) => !folder.parentId && folder.channel === key).flatMap((folder) => folderLines(folder, 1, key)) : []),
-        ]
       }),
       <button key="new folder" className="video-toc-line video-toc-add" onClick={() => setNaming({ parentId: null })}>
         <span className="video-toc-icon"><FolderPlus size={18} /></span>
@@ -1384,6 +1342,12 @@ function VideoView() {
           })
         : [<p key="no channel" className="video-toc-none">{t('No channel')}</p>]),
     ]
+  }
+  // A channel's name and picture: its follow's, else one of its videos'
+  const channelOf = (key: string) => {
+    const follow = follows?.find((one) => channelKey(one) === key)
+    const video = [...towatchBase, ...songs].find((one) => channelKey(one) === key)
+    return { name: follow?.name ?? video?.channel ?? key, icon: follow?.icon ?? video?.channelIcon ?? null }
   }
   // A channel picked: its name above the list, with the way back to All
   function filterHead() {
@@ -1786,9 +1750,7 @@ function VideoView() {
                     ? []
                     : folderMenu.folder.parentId && folderMenu.folder.parentId !== ADDED
                     ? [{ label: t('Move out of {name}', { name: placeLabel(folderOf(folderMenu.folder.parentId)) }), icon: FolderOutput, divider: true, onClick: () => moveOut(folderMenu.folder) }]
-                    : !folderMenu.folder.channel
-                      ? [{ label: t('Move to Rewatch'), icon: Repeat, divider: true, onClick: () => void moveFolder(folderMenu.folder.id, REWATCH) }]
-                      : []),
+                    : [{ label: t('Move to Rewatch'), icon: Repeat, divider: true, onClick: () => void moveFolder(folderMenu.folder.id, REWATCH) }]),
                   ...(rewatchIds.has(folderMenu.folder.id) ? [startOverItem(folderStartOver(folderMenu.folder))] : []),
                   { label: t('Delete'), icon: Trash2, danger: true, onClick: () => setDeleting(folderMenu.folder) },
                 ]
@@ -1800,11 +1762,7 @@ function VideoView() {
           x={channelMenu.x}
           y={channelMenu.y}
           onClose={() => setChannelMenu(null)}
-          items={[
-            // Only on a channel's old sub-folders' line: no new channel folders (they become your own, step 3)
-            ...(channelMenu.folders ? [{ label: t('New sub-folder'), icon: FolderPlus, onClick: () => setNaming({ parentId: null, sub: true, channel: channelMenu.key }) }] : []),
-            ...startSkipItems(channelMenu.follow).map((item, index) => (index === 0 && !channelMenu.folders ? { ...item, divider: false } : item)),
-          ]}
+          items={startSkipItems(channelMenu.follow).map((item, index) => (index === 0 ? { ...item, divider: false } : item))}
         />
       )}
       {moving && (
@@ -1870,8 +1828,8 @@ function VideoView() {
           onSave={(name, emoji, learning) => {
             if ('folder' in naming) void editFolder(naming.folder.id, name, emoji, learning)
             else {
-              const { parentId, channel: inChannel, videos, playlistId } = naming
-              void createFolder(name, parentId, inChannel, emoji, learning).then((id) => {
+              const { parentId, videos, playlistId } = naming
+              void createFolder(name, parentId, emoji, learning).then((id) => {
                 if (videos) for (const video of videos) void moveToFolder(video, id)
                 else if (playlistId) void changePlaylist(playlistId, { folderId: id })
               })

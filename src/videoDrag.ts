@@ -2,7 +2,7 @@ import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 're
 import { flushSync } from 'react-dom'
 import { animationsOn, play, TIMING } from './animations'
 import { currentZoom } from './appearance'
-import { addedFirst, channelKey, type FeedVideo } from './video'
+import { addedFirst, type FeedVideo } from './video'
 import { moveToFolder } from './videoFolders'
 import { changePlaylist } from './videoPlaylists'
 import { leaveQueue, placeInQueue } from './videoQueue'
@@ -80,7 +80,7 @@ function subscribe(listener: () => void) {
 export const useVideoLifted = () => useSyncExternalStore(subscribe, () => lifted)
 export const useQueueDrops = () => useSyncExternalStore(subscribe, () => drops)
 
-// Press and drag a video row onto a folder (lines with data-drop-channel: VideoView's columnLine),
+// Press and drag a video row onto a folder (lines with data-drop-folder: VideoView's columnLine),
 // or onto To sort to take it out of its folder. toQueue: it can also go
 // into the Queue (one the Queue would show, not in it yet); leaves: it then leaves its place (a
 // loose To watch video). A playlist's video (episode) only goes into the Queue.
@@ -99,13 +99,13 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
 // The folder lines a video can be dropped on: your own folders and To sort. A playlist's video: none.
 // A song (Music) only out of its folder: your folders don't take it (Music's own are in its menu).
 const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) =>
-  !episode && (!video.music || !el.dataset.dropFolder) && (!el.dataset.dropChannel || el.dataset.dropChannel === channelKey(video))
+  !episode && (!video.music || !el.dataset.dropFolder)
 
 // A playlist's heading: only into your own folders. Out of one is by right-click.
 export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: string, from: string | null) {
   dragToFolder(event, {
     from,
-    accepts: (el) => el.dataset.dropChannel === '' && !!el.dataset.dropFolder,
+    accepts: (el) => !!el.dataset.dropFolder,
     move: (folderId) => changePlaylist(playlistId, { folderId }),
   })
 }
@@ -178,7 +178,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
   // To watch's column of names: over it, it leaves the Queue, into the line's folder (as dragToFolder)
   const side = page.querySelector<HTMLElement>('.video-toc .video-toc-side')
-  const lineTakes = (el: HTMLElement) => el.dataset.dropChannel !== undefined && accepts(el) && folderOf(el) !== video.folderId
+  const lineTakes = (el: HTMLElement) => el.dataset.dropFolder !== undefined && accepts(el) && folderOf(el) !== video.folderId
 
   // As dragToFolder's: lit when it would change the video's folder
   function setOver(el: HTMLElement | null) {
@@ -220,7 +220,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     else {
       // The row under the mouse, measured at the list's middle (the lifted row lets the mouse through)
       const box = out && folderList?.getBoundingClientRect()
-      const under = box ? document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('[data-drop-channel]') : null
+      const under = box ? document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('[data-drop-folder]') : null
       setOver(under && accepts(under) ? under : null)
     }
     if (grid) place = tileBefore(others, at)
@@ -344,9 +344,9 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   // drop (other channels, playlists): never.
   const side = list?.closest('.video-toc')?.querySelector<HTMLElement>('.video-toc-side') ?? null
   const sideLines = side ? [...side.querySelectorAll<HTMLElement>('.video-toc-line')] : []
-  const lineTakes = (el: HTMLElement) => el.dataset.queueHead !== undefined ? !!queue : el.dataset.dropChannel !== undefined && accepts(el) && changesPlace(el)
+  const lineTakes = (el: HTMLElement) => el.dataset.queueHead !== undefined ? !!queue : el.dataset.dropFolder !== undefined && accepts(el) && changesPlace(el)
   // No row it can go to on screen (or one channel chosen), and not for the Queue: nowhere to go
-  if (!list || !page || (!queue && ![...list.querySelectorAll<HTMLElement>('[data-drop-channel]')].some(accepts) && !sideLines.some(lineTakes))) return
+  if (!list || !page || (!queue && ![...list.querySelectorAll<HTMLElement>('[data-drop-folder]')].some(accepts) && !sideLines.some(lineTakes))) return
 
   // The Queue on the right (its own list, never a grid): its gap opens there, and the row follows the
   // mouse sideways to reach it
@@ -472,7 +472,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     } else {
       openGap(null)
       const { left, width } = list!.getBoundingClientRect()
-      const under = document.elementFromPoint(left + width / 2, pointerY)?.closest<HTMLElement>('[data-drop-channel]')
+      const under = document.elementFromPoint(left + width / 2, pointerY)?.closest<HTMLElement>('[data-drop-folder]')
       setOver(under && accepts(under) ? under : null)
     }
     frame = requestAnimationFrame(tick)

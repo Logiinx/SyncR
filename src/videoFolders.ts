@@ -3,12 +3,11 @@ import { alertMarkId, changed, db, type VideoClue, type VideoFolder, type VideoP
 import { read, write } from './localState'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
-// channel: at the top of that channel (channelKey) instead of among your own
-export async function createFolder(name: string, parentId: string | null, channel: string | null = null, emoji = FOLDER_EMOJI, learning: FolderLearning = {}) {
+export async function createFolder(name: string, parentId: string | null, emoji = FOLDER_EMOJI, learning: FolderLearning = {}) {
   const id = crypto.randomUUID()
   // What's left empty isn't written (update() removes it, put() would keep it as a blank)
   const set = Object.fromEntries(Object.entries(learning).filter(([, value]) => value !== undefined))
-  await db.videoFolders.put({ id, name, emoji, parentId, channel, ...set, deleted: false, updatedAt: Date.now() })
+  await db.videoFolders.put({ id, name, emoji, parentId, channel: null, ...set, deleted: false, updatedAt: Date.now() })
   changed()
   return id
 }
