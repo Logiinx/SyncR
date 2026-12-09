@@ -8,9 +8,9 @@ import { read, useLocalState, write } from './localState'
 import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from './videoFolders'
 import { learn, teachersOf } from './videoSuggest'
 import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './videoPlaylists'
-import { forgetPositions, resumePosition, savePosition } from './videoPositions'
+import { forgetPositions } from './videoPositions'
 import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
-import { joinedAlone, leaveQueue, queueStarted, replaceInQueue, useQueue } from './videoQueue'
+import { joinedAlone, leaveQueue, replaceInQueue, useQueue } from './videoQueue'
 import { addTwitchGames } from './videoTwitch'
 import { saveMutedAhead } from './mutedSound'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
@@ -761,19 +761,6 @@ export async function addedFirst(videoId: string) {
   if (!(await db.addedVideos.get(id))) return
   await db.addedVideos.update(id, { updatedAt: Date.now() })
   changed()
-}
-
-// The Add a video window: refuses what's there already. Gives back the followId it's listed under.
-// start: seconds from the link's time (?t=), kept as where it continues, as if watched up to there.
-export async function addVideo(link: string, start = 0) {
-  const { followId, video, already } = await addOrFindVideo(link)
-  if (already === 'playlist') throw new Error(t('This video is already in a playlist'))
-  if (already) throw new Error(already === 'watched' ? t('This video is already in Watched') : t('This video is already in To watch'))
-  if (start > 0 && start < video.duration) {
-    savePosition(video.id, { t: Math.floor(start), length: video.duration })
-    if (resumePosition(video.id)) queueStarted(video.id)
-  }
-  return followId
 }
 
 // Each channel's videos together, the channel with the newest video first. The list comes newest

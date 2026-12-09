@@ -2137,6 +2137,27 @@ button {
   background: var(--hover);
 }
 
+/* Its ✕ (one that stays until closed): dim, like a window's */
+.undo-message .undo-message-close {
+  display: flex;
+  padding: 4px;
+  color: var(--text-dim);
+}
+
+.undo-message .undo-message-close:hover {
+  color: var(--text);
+}
+
+/* With more under its line (Add videos' skipped links): that part on a line of its own */
+.undo-message-long {
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+}
+
+.undo-message-long > :last-child {
+  flex-basis: 100%;
+}
+
 .board-undo {
   margin: 0 12px 12px;
 }
@@ -10633,6 +10654,42 @@ button.history-row.selected {
 
 .video-field select {
   margin-bottom: 16px;
+}
+
+.video-field textarea {
+  color: var(--text);
+  font-size: calc(1em / 0.85);
+}
+
+/* The links Add videos skipped (its window, the message at the bottom): the link cut with "…",
+   then why in grey; scrolls when long */
+.video-skipped {
+  max-height: 160px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.video-skipped li {
+  display: flex;
+  gap: 10px;
+  line-height: 20px;
+}
+
+.video-skipped-link {
+  min-width: 0;
+  max-width: 320px;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-skipped-reason {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-dim);
 }
 
 .video-field-name {

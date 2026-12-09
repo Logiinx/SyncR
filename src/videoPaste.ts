@@ -1,13 +1,13 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { alertMarkId, db } from './db'
+import { alertMarkId, changed, db } from './db'
 import { t } from './i18n'
 import { saveQueuedNote } from './queuedNote'
 import { addOrFindVideo, markOpened, setWatched } from './video'
 import { addPlaylist } from './videoPlaylists'
 import { loadPlayerSettings, playVideo, type PlayableVideo } from './videoPlayer'
 import { resumePosition, savePosition } from './videoPositions'
-import { inQueue, queueFirst } from './videoQueue'
+import { inQueue, queueFirst, queueStarted } from './videoQueue'
 import { isPcApp } from './platform'
 
 // A link pasted in the Video tab (Ctrl+V) or copied before the global shortcut: a video goes in
@@ -37,12 +37,73 @@ export function linkIn(text: string) {
   }
 }
 
+// Every address in a pasted text (Add videos, a paste of several links): one per line, or with
+// spaces, commas, other words around them. Same rule as linkIn for each; the same one twice counts once.
+export function linksIn(text: string) {
+  const found = new Map<string, URL>()
+  for (const word of text.split(/[\s,;<>"'()[\]]+/)) {
+    const url = linkIn(word.replace(/[.!?:]+$/, ''))
+    if (url && !found.has(url.href)) found.set(url.href, url)
+  }
+  return [...found.values()]
+}
+
 // Seconds from a link's time: t=90, t=90s, t=1m30s, t=1h2m3s (YouTube and Twitch), YouTube's
 // start=90 and #t=90. 0 when there's none.
 export function linkTime(url: URL) {
   const raw = url.searchParams.get('t') ?? url.searchParams.get('start') ?? new URLSearchParams(url.hash.slice(1)).get('t') ?? ''
   const parts = raw.trim().toLowerCase().match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/)
   return parts ? Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0) : 0
+}
+
+// The Add videos window: every link, put in folderId (null: To sort; DECISIONS.md "To watch, folders
+// and suggestions", step 6). Added straight into a folder, a video teaches it nothing (clue null).
+// A song stays in Music, whatever was picked. Skipped ones say why, short. One at a time, the last
+// link first, so the list (newest added first) shows them in the order pasted.
+export type SkippedLink = { link: string; reason: string }
+const SKIP_REASONS: Record<string, () => string> = {
+  'not-a-video': () => t('not a video'),
+  'channel-link': () => t('a channel: use Add a follow'),
+  'video-live': () => t('still live'),
+  'video-upcoming': () => t('not started yet'),
+  'video-not-found': () => t('not found (private or deleted?)'),
+}
+export async function addVideos(links: URL[], folderId: string | null, progress: (done: number) => void) {
+  const added: { followId: string; videoId: string }[] = []
+  const skipped: SkippedLink[] = []
+  const short = (url: URL) => url.href.replace(/^https?:\/\/(www\.)?/i, '')
+  let done = 0
+  for (const url of [...links].reverse()) {
+    progress(done++)
+    const skip = (reason: string) => skipped.unshift({ link: short(url), reason })
+    if (!SITE.test(url.hostname)) {
+      skip(t('only YouTube and Twitch'))
+      continue
+    }
+    if (url.searchParams.get('list') && url.pathname.replace(/\/+$/, '') === '/playlist') {
+      skip(t('a playlist: use Add a playlist'))
+      continue
+    }
+    try {
+      const { followId, video, already } = await addOrFindVideo(url.href)
+      if (already) {
+        const twice = already === 'towatch' && added.some((one) => one.videoId === video.id)
+        skip(twice ? t('twice in the list') : already === 'playlist' ? t('already in a playlist') : already === 'watched' ? t('already in Watched') : t('already in To watch'))
+        continue
+      }
+      // Like one added alone: started partway, so it joins the Queue
+      keepLinkTime(video, linkTime(url))
+      if (linkTime(url) > 0 && resumePosition(video.id)) queueStarted(video.id)
+      if (folderId && !video.music) await db.videoPlaces.put({ id: alertMarkId(video.id), folderId, clue: null, updatedAt: Date.now() })
+      added.unshift({ followId, videoId: video.id })
+    } catch (e) {
+      const problem = SKIP_REASONS[(e as { code?: string }).code ?? '']
+      skip(problem ? problem() : e instanceof Error ? e.message : String(e))
+    }
+  }
+  progress(done)
+  changed()
+  return { added, skipped }
 }
 
 // Throws what to tell the user if it can't

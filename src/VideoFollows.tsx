@@ -9,9 +9,9 @@ import SubmitButton from './SubmitButton'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import Window from './Window'
 import { type VideoFollow } from './db'
-import { t } from './i18n'
-import { addFollow, addVideo, findChannel, looksLikeYouTube, minuteCount, removeFollow, sameGame, setFollowNotify, tidyChannelLink, updateFollow, useFollows, wordList, type PastChoice } from './video'
-import { linkIn, linkTime } from './videoPaste'
+import { plural, t } from './i18n'
+import { addFollow, findChannel, looksLikeYouTube, minuteCount, removeFollow, sameGame, setFollowNotify, tidyChannelLink, updateFollow, useFollows, wordList, type PastChoice } from './video'
+import { addVideos, linksIn, type SkippedLink } from './videoPaste'
 import { addPlaylist } from './videoPlaylists'
 import { channelGames, searchTwitchGames } from './videoTwitch'
 
@@ -317,40 +317,88 @@ function followSummary(follow: VideoFollow) {
 }
 
 // The channels you follow: change or remove them
-// One video by its link. onAdded gets the followId it's listed under.
-export function AddVideoDialog({ onAdded, onClose }: { onAdded: (followId: string) => void; onClose: () => void }) {
-  const [link, setLink] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+// One or many videos by their links, put in To sort or a folder (DECISIONS.md "To watch, folders and
+// suggestions", step 6). places: where they can go ('' = To sort), each label with its emoji and
+// indent. Some added: onAdded with what was skipped, and it closes. None: it stays open, saying why.
+export type AddPlace = { id: string; label: string; depth: number }
+export type AddedVideos = { added: { followId: string; videoId: string }[]; skipped: SkippedLink[] }
+export function AddVideosDialog({ places, start, text, onAdded, onClose }: {
+  places: AddPlace[]
+  start: string
+  text?: string // links pasted in the tab (Ctrl+V with several)
+  onAdded: (result: AddedVideos, folderId: string | null) => void
+  onClose: () => void
+}) {
+  const [links, setLinks] = useState(text ?? '')
+  const [place, setPlace] = useState(start)
+  const [done, setDone] = useState<number | null>(null) // while adding: how many are done
+  const [skipped, setSkipped] = useState<SkippedLink[]>([])
+  const fieldId = useId()
+  const found = linksIn(links)
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (busy || !link.trim()) return
-    setBusy(true)
-    setError('')
-    try {
-      const url = linkIn(link)
-      onAdded(await addVideo(link, url ? linkTime(url) : 0))
+    if (done !== null || !found.length) return
+    setSkipped([])
+    const result = await addVideos(found, place || null, setDone)
+    setDone(null)
+    if (result.added.length) {
+      onAdded(result, place || null)
       onClose()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-      setBusy(false)
-    }
+    } else setSkipped(result.skipped)
   }
 
   return (
-    <Window className="dialog video-follow-dialog" label={t('Add a video')} onClose={onClose} onSubmit={save}>
-      <h2>{t('Add a video')}</h2>
+    <Window className="dialog video-follow-dialog" label={t('Add videos')} onClose={onClose} onSubmit={save}>
+      <h2>{t('Add videos')}</h2>
       <label className="video-field">
-        {t('Video link')}
-        <input autoFocus value={link} placeholder={t('Paste a YouTube or Twitch video’s link')} onChange={(e) => setLink(e.target.value)} />
+        {t('Links')}
+        <textarea autoFocus rows={5} value={links} placeholder={t('Paste one or more YouTube or Twitch video links')} onChange={(e) => setLinks(e.target.value)} />
       </label>
-      {error && <p className="dialog-error">{error}</p>}
+      <label className="video-field" htmlFor={`${fieldId}-place`}>
+        <span className="video-field-name">
+          {t('Put them in')}
+          <InfoTip label={t('Put them in')}>
+            {t('Videos added straight into a folder don’t teach its suggestions: only moving them there yourself does.')}
+          </InfoTip>
+        </span>
+        <select id={`${fieldId}-place`} value={place} onChange={(e) => setPlace(e.target.value)}>
+          <option value="">{t('To sort')}</option>
+          {places.map((one) => (
+            <option key={one.id} value={one.id}>{'   '.repeat(one.depth) + one.label}</option>
+          ))}
+        </select>
+      </label>
+      {skipped.length > 0 && (
+        <div className="dialog-error">
+          {plural(skipped.length, 'Nothing added, {n} link skipped:', 'Nothing added, {n} links skipped:')}
+          <SkippedList skipped={skipped} />
+        </div>
+      )}
       <div className="dialog-buttons">
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
-        <SubmitButton busy={busy} disabled={!link.trim()} label={t('Add')} />
+        <SubmitButton
+          busy={done !== null}
+          busyLabel={found.length > 1 ? t('Adding {n} of {total}…', { n: Math.min((done ?? 0) + 1, found.length), total: found.length }) : t('Adding…')}
+          disabled={!found.length}
+          label={found.length > 1 ? plural(found.length, 'Add {n} video', 'Add {n} videos') : t('Add')}
+        />
       </div>
     </Window>
+  )
+}
+
+// The links Add videos skipped, each with why: in its window, and in the message once some were added
+export function SkippedList({ skipped }: { skipped: SkippedLink[] }) {
+  return (
+    <ul className="video-skipped">
+      {skipped.map((one, index) => (
+        <li key={index}>
+          <span className="video-skipped-link" title={one.link}>{one.link}</span>
+          <span className="video-skipped-reason">{one.reason}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

@@ -15,7 +15,7 @@ import { TipBox, useHoverTip } from './InfoTip'
 import { LIST_PIECES, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
 import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
-import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
+import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragFolder, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
@@ -25,7 +25,7 @@ import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, withLevelOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
-import { linkIn, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste } from './videoPaste'
+import { linkIn, linksIn, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
 import { changePlaylist, playlistAddress, removePlaylist } from './videoPlaylists'
 import { resumePosition, useResumePosition } from './videoPositions'
 import { addToQueue, leaveQueue, useQueue } from './videoQueue'
@@ -572,7 +572,7 @@ function VideoView() {
   const list = pickedList as List
   const [channel, setChannel] = useLocalState('syncr.video.follow', 'all') // a follow's id, or all of them
   const [adding, setAdding] = useState<string | null>(null) // Add a follow open, with the link it starts with
-  const [addingVideo, setAddingVideo] = useState(false)
+  const [addingVideos, setAddingVideos] = useState<{ text?: string } | null>(null) // Add videos open (text: links pasted in the tab)
   const [addingPlaylist, setAddingPlaylist] = useState(false)
   const [playlistMenu, setPlaylistMenu] = useState<{ playlist: VideoPlaylist; x: number; y: number } | null>(null)
   const [removingPlaylist, setRemovingPlaylist] = useState<VideoPlaylist | null>(null)
@@ -591,9 +591,10 @@ function VideoView() {
   const pickStart = useRef<string | null>(null)
   const [pickFolders, setPickFolders] = useState<{ x: number; y: number } | null>(null)
   // The message at the bottom for a few seconds (videos filed by Enter), with Undo
-  const [undo, setUndo] = useState<{ label: string; restore?: () => void } | null>(null)
+  // (and what Add videos added: its skipped links under it, then it stays until closed)
+  const [undo, setUndo] = useState<{ label: string; restore?: () => void; skipped?: SkippedLink[] } | null>(null)
   useEffect(() => {
-    if (!undo) return
+    if (!undo || undo.skipped) return
     const timer = window.setTimeout(() => setUndo(null), UNDO_MS)
     return () => window.clearTimeout(timer)
   }, [undo])
@@ -686,6 +687,23 @@ function VideoView() {
     if (storedFilter !== 'sort') setFilter('all')
     openRow(id)
   }
+  // Add videos is done: the list shows where they went (kept when the column already shows it), and
+  // the message says how many, with the skipped links under it
+  function showAddedVideos({ added, skipped }: AddedVideos, folderId: string | null) {
+    setList('towatch')
+    setChannel('all')
+    if (!folderId) {
+      if (storedFilter !== 'sort') setFilter('all')
+    } else if (folderId === REWATCH) setFilter('rewatch')
+    else {
+      const shown = storedFilter === 'rewatch' ? REWATCH : storedFilter.startsWith('f:') ? storedFilter.slice(2) : null
+      if (!shown || !isInside(folderId, shown)) setFilter(`f:${folderId}`)
+    }
+    for (const followId of new Set(added.map((one) => one.followId))) openRow(followId)
+    const place = folderId ? placeLabel(folderOf(folderId)) : t('To sort')
+    const label = plural(added.length, '{n} video added to {place}', '{n} videos added to {place}', { place })
+    setUndo(skipped.length ? { label: `${label} · ${plural(skipped.length, '{n} link skipped', '{n} links skipped')}`, skipped } : { label })
+  }
   // A link pasted with Ctrl+V anywhere in the tab but a text field or a window, or copied before
   // the shortcut (videoPaste.ts): its line under the bar, then what to show once it's read
   const pasted = useSyncExternalStore(subscribePaste, pasteLine)
@@ -705,7 +723,14 @@ function VideoView() {
     function onPaste(event: ClipboardEvent) {
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.dialog')) return
-      const url = linkIn(event.clipboardData?.getData('text/plain') ?? '')
+      const text = event.clipboardData?.getData('text/plain') ?? ''
+      // Several links: Add videos, filled in
+      if (linksIn(text).length > 1) {
+        event.preventDefault()
+        setAddingVideos({ text })
+        return
+      }
+      const url = linkIn(text)
       if (!url) return
       event.preventDefault()
       void pasteLink(url, false)
@@ -873,6 +898,13 @@ function VideoView() {
       ...inOrder(savedOrder, tops.map((folder) => folder.id)).flatMap((id) => tops.filter((folder) => folder.id === id)),
       ...allFolders.filter((folder) => folder.id === REWATCH),
     ])
+  }
+  // Add videos' "Put them in": the same folders (not Music's: only songs go there), and it starts on
+  // the folder picked in the column (Rewatch's line: Rewatch), else To sort ('')
+  const addPlaces = () => ownFolderChoices().map(({ folder, depth }) => ({ id: folder.id, label: placeLabel(folder), depth }))
+  function addStart() {
+    const picked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : ''
+    return addPlaces().some((place) => place.id === picked) ? picked : ''
   }
   // A playlist's Move to folder list: your own folders only (a playlist isn't a channel's)
   function playlistFolderItems(playlist: VideoPlaylist): MenuItem[] {
@@ -1999,7 +2031,7 @@ function VideoView() {
         </div>
       )}
       {adding !== null && <FollowDialog startLink={adding} onClose={() => setAdding(null)} />}
-      {addingVideo && <AddVideoDialog onAdded={showAdded} onClose={() => setAddingVideo(false)} />}
+      {addingVideos && <AddVideosDialog places={addPlaces()} start={addStart()} text={addingVideos.text} onAdded={showAddedVideos} onClose={() => setAddingVideos(null)} />}
       {addingPlaylist && <AddPlaylistDialog onAdded={showAdded} onClose={() => setAddingPlaylist(false)} />}
       {listOpen && <FollowsWindow onClose={() => setListOpen(false)} />}
       {barMenu && (
@@ -2011,7 +2043,7 @@ function VideoView() {
           items={
             barMenu.kind === 'add'
               ? [
-                  { label: t('Add a video'), icon: Plus, onClick: () => setAddingVideo(true) },
+                  { label: t('Add videos'), icon: Plus, onClick: () => setAddingVideos({}) },
                   { label: t('Add a playlist'), icon: ListPlus, onClick: () => setAddingPlaylist(true) },
                   { label: t('Add a follow'), icon: UserPlus, onClick: () => setAdding('') },
                   // In the Rewatch list, it goes there
@@ -2267,7 +2299,9 @@ function VideoView() {
       )}
       {undo && (
         <div className="video-undo-spot">
-          <UndoMessage className="video-undo" label={undo.label} onUndo={undo.restore} />
+          <UndoMessage className="video-undo" label={undo.label} onUndo={undo.restore} onClose={undo.skipped && (() => setUndo(null))}>
+            {undo.skipped && <SkippedList skipped={undo.skipped} />}
+          </UndoMessage>
         </div>
       )}
     </main>
