@@ -18,7 +18,8 @@ import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, follow
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragTocLine, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, folderEmoji, inRewatch, moveFolder, moveToFolder, MUSIC, renameFolder, REWATCH, useBigPictures, useColumnRight, useQueuePlace } from './videoFolders'
+import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, editFolder, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, REWATCH, useBigPictures, useColumnRight, useQueuePlace } from './videoFolders'
+import VideoFolderWindow from './VideoFolderWindow'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
@@ -1253,6 +1254,22 @@ function VideoView() {
   // Your own folders at the top (those in the old Added by you too), in the order dragged
   const topFolders = [...foldersIn(null), ...foldersIn(ADDED)]
   const topOrder = inOrder(savedOrder, topFolders.map((folder) => folder.id))
+  // A folder as menus and windows name it: its emoji and name (Rewatch and Music: their name)
+  const placeLabel = (folder: VideoFolder | undefined) =>
+    !folder ? '' : folder.id === MUSIC ? t('Music') : builtIn(folder.id) ? folderName(folder) : `${folderEmoji(folder)} ${folder.name}`
+  const newFolderInside = (folder: VideoFolder) => setNaming({ parentId: folder.id, sub: true })
+  // One level up (out of Rewatch: to the top). At the top it lands just after the folder it was in.
+  function moveOut(folder: VideoFolder) {
+    const parent = folderOf(folder.parentId)
+    if (!parent) return
+    const to = parent.id === REWATCH || parent.parentId === ADDED ? null : parent.parentId
+    if (to === null && parent.id !== REWATCH) {
+      const next = topOrder.filter((id) => id !== folder.id)
+      next.splice(next.indexOf(parent.id) + 1, 0, folder.id)
+      void saveSectionOrder('towatch', next)
+    }
+    void moveFolder(folder.id, to)
+  }
   // The channels with sub-folders (from before folders were your own): under a line with the
   // channel's name, until they become your own folders (step 3)
   const channelTops = [...new Set(allFolders.filter((folder) => !folder.parentId && folder.channel).map((folder) => folder.channel!))]
@@ -1833,19 +1850,26 @@ function VideoView() {
           items={
             folderMenu.folder.id === REWATCH
               ? [
-                  { label: t('New sub-folder'), icon: FolderPlus, onClick: () => setNaming({ parentId: REWATCH, sub: true }) },
+                  { label: t('New folder inside'), icon: FolderPlus, onClick: () => newFolderInside(folderMenu.folder) },
                   { ...queueItem(true), divider: true },
                   startOverItem(folderStartOver(folderMenu.folder)),
                 ]
               : [
-                  // Moving first. Only a folder at the top (or in the old Added by you) or right in Rewatch: a sub-folder stays with its parent
-                  ...((!folderMenu.folder.parentId || folderMenu.folder.parentId === ADDED) && !folderMenu.folder.channel
-                    ? [{ label: t('Move to Rewatch'), icon: Repeat, onClick: () => void moveFolder(folderMenu.folder.id, REWATCH) }]
-                    : folderMenu.folder.parentId === REWATCH
-                      ? [{ label: t('Out of Rewatch'), icon: FolderOutput, onClick: () => void moveFolder(folderMenu.folder.id, null) }]
+                  // The mockup's order (Edit, New folder inside, Move out of …, Delete), with Rewatch's own lines before Delete
+                  { label: t('Edit…'), icon: Pencil, onClick: () => setNaming({ folder: folderMenu.folder }) },
+                  {
+                    label: t('New folder inside'),
+                    icon: FolderPlus,
+                    disabled: folderLevel(allFolders, folderMenu.folder.id) >= MAX_LEVELS,
+                    hint: t('3 levels at most'),
+                    onClick: () => newFolderInside(folderMenu.folder),
+                  },
+                  // Out of its folder, one level up. A folder at the top (or in the old Added by you) can go to Rewatch
+                  ...(folderMenu.folder.parentId && folderMenu.folder.parentId !== ADDED
+                    ? [{ label: t('Move out of {name}', { name: placeLabel(folderOf(folderMenu.folder.parentId)) }), icon: FolderOutput, divider: true, onClick: () => moveOut(folderMenu.folder) }]
+                    : !folderMenu.folder.channel
+                      ? [{ label: t('Move to Rewatch'), icon: Repeat, divider: true, onClick: () => void moveFolder(folderMenu.folder.id, REWATCH) }]
                       : []),
-                  { label: t('New sub-folder'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: folderMenu.folder.id, sub: true }) },
-                  { label: t('Rename'), icon: Pencil, onClick: () => setNaming({ folder: folderMenu.folder }) },
                   ...(rewatchIds.has(folderMenu.folder.id) ? [startOverItem(folderStartOver(folderMenu.folder))] : []),
                   { label: t('Delete'), icon: Trash2, danger: true, onClick: () => setDeleting(folderMenu.folder) },
                 ]
@@ -1927,27 +1951,25 @@ function VideoView() {
         />
       )}
       {naming && (
-        <Dialog
-          request={{
-            // The same word as the menu line that opened it (New folder in Rewatch or Music isn't a sub-folder)
-            title: 'folder' in naming ? t('Rename') : naming.sub ? t('New sub-folder') : t('New folder'),
-            input: { initial: 'folder' in naming ? naming.folder.name : '', placeholder: t('Folder name') },
-            confirmLabel: 'folder' in naming ? t('Rename') : t('Create'),
-            onConfirm: (typed) => {
-              const name = typed.trim()
-              if (!name) return
-              if ('folder' in naming) void renameFolder(naming.folder.id, name)
-              else {
-                const { parentId, channel: inChannel, videoIds, playlistId } = naming
-                void createFolder(name, parentId, inChannel).then((id) => {
-                  if (videoIds) for (const videoId of videoIds) void moveToFolder(videoId, id)
-                  else if (playlistId) void changePlaylist(playlistId, { folderId: id })
-                })
-                // Unfolded to show it
-                const openId = naming.openId ?? parentId
-                if (openId) openRow(openId)
-              }
-            },
+        <VideoFolderWindow
+          // Says where a folder made inside another goes (New folder in Rewatch or Music isn't one: the list it's made from says it)
+          title={'folder' in naming ? t('Edit folder') : naming.sub && naming.parentId ? t('New folder in {name}', { name: placeLabel(folderOf(naming.parentId)) }) : t('New folder')}
+          confirmLabel={'folder' in naming ? t('Save') : t('Create')}
+          name={'folder' in naming ? naming.folder.name : ''}
+          emoji={'folder' in naming ? folderEmoji(naming.folder) : FOLDER_EMOJI}
+          onSave={(name, emoji) => {
+            if ('folder' in naming) void editFolder(naming.folder.id, name, emoji)
+            else {
+              const { parentId, channel: inChannel, videoIds, playlistId } = naming
+              void createFolder(name, parentId, inChannel, emoji).then((id) => {
+                if (videoIds) for (const videoId of videoIds) void moveToFolder(videoId, id)
+                else if (playlistId) void changePlaylist(playlistId, { folderId: id })
+              })
+              // Unfolded to show it, in the list and in the column
+              const openId = naming.openId ?? parentId
+              if (openId) openRow(openId)
+              if (parentId) setClosedFolders((now) => now.filter((id) => id !== parentId))
+            }
           }}
           onClose={() => setNaming(null)}
         />
@@ -1956,13 +1978,18 @@ function VideoView() {
         <Dialog
           request={{
             title: t('Delete {name}?', { name: deleting.name }),
-            message: foldersIn(deleting.id).length
-              ? allPlaylistsIn(deleting).length
-                ? t('Its sub-folders go too. All their videos and playlists go back to the main list.')
-                : t('Its sub-folders go too. All their videos go back to the main list.')
-              : playlistsIn(deleting.id).length
-                ? t('Its videos and playlists go back to the main list.')
-                : t('Its videos go back to the main list.'),
+            // Music's folders: back in Music's list; any other's videos: in To sort, playlists under Playlists
+            message: inMusic(allFolders).has(deleting.id)
+              ? foldersIn(deleting.id).length
+                ? t('Its sub-folders go too. All their videos go back to the main list.')
+                : t('Its videos go back to the main list.')
+              : foldersIn(deleting.id).length
+                ? allPlaylistsIn(deleting).length
+                  ? t('Its folders inside go too. Their videos go back to To sort, their playlists to Playlists.')
+                  : t('Its folders inside go too. Their videos go back to To sort.')
+                : playlistsIn(deleting.id).length
+                  ? t('Its videos go back to To sort, its playlists to Playlists.')
+                  : t('Its videos go back to To sort.'),
             confirmLabel: t('Delete'),
             danger: true,
             onConfirm: () => void deleteFolder(deleting.id),

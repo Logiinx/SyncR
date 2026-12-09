@@ -10597,6 +10597,57 @@ button.history-row.selected {
   gap: 6px;
 }
 
+/* A folder's window (VideoFolderWindow.tsx): the picked emoji before the name, then the grid of
+   emojis (8 per line), the picked one framed like the color swatches */
+.video-folder-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.video-folder-name input {
+  flex: 1;
+  min-width: 0;
+  margin: 0; /* the row keeps the space under it, so the emoji stays level with the box */
+}
+
+.video-folder-picked {
+  flex: none;
+  width: 24px;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+
+.video-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 34px);
+  gap: 2px;
+  margin-bottom: 16px;
+}
+
+.video-emoji-grid button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.video-emoji-grid button:hover {
+  background: var(--border);
+}
+
+.video-emoji-grid button.selected {
+  border-color: var(--text-dim);
+  background: var(--hover);
+}
+
 /* Twitch follow's games (GamePicker): tags with ✕, a box, its suggestions in the "/" menu's look
    (under the box, pushing the rest down) */
 .video-games {

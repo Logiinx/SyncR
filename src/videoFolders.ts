@@ -4,9 +4,9 @@ import { read, write } from './localState'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
 // channel: at the top of that channel (channelKey) instead of among your own
-export async function createFolder(name: string, parentId: string | null, channel: string | null = null) {
+export async function createFolder(name: string, parentId: string | null, channel: string | null = null, emoji = FOLDER_EMOJI) {
   const id = crypto.randomUUID()
-  await db.videoFolders.put({ id, name, emoji: FOLDER_EMOJI, parentId, channel, deleted: false, updatedAt: Date.now() })
+  await db.videoFolders.put({ id, name, emoji, parentId, channel, deleted: false, updatedAt: Date.now() })
   changed()
   return id
 }
@@ -171,9 +171,19 @@ export function inRewatch(folders: VideoFolder[], root = REWATCH) {
 }
 export const inMusic = (folders: VideoFolder[]) => inRewatch(folders, MUSIC)
 
-export async function renameFolder(id: string, name: string) {
-  await db.videoFolders.update(id, { name, updatedAt: Date.now() })
+// The folder's Edit window
+export async function editFolder(id: string, name: string, emoji: string) {
+  await db.videoFolders.update(id, { name, emoji, updatedAt: Date.now() })
   changed()
+}
+
+// Folders inside folders: 3 levels at most (user, 2026-12-08). A folder's level: 1 at the top (built-in
+// ones like Rewatch don't count). Those made before the limit may go deeper; they stay.
+export const MAX_LEVELS = 3
+export function folderLevel(folders: VideoFolder[], id: string) {
+  let level = 0
+  for (let folder = folders.find((one) => one.id === id); folder && !builtIn(folder.id); folder = folders.find((one) => one.id === folder!.parentId)) level++
+  return level
 }
 
 // With its sub-folders. Their videos show in the main list from then on: see liveFolders.
