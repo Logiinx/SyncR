@@ -11275,7 +11275,7 @@ button.history-row.selected {
   top: var(--toc-top);
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
   gap: 4px 8px;
   max-height: none;
   padding: 0 0 8px;
@@ -11311,6 +11311,37 @@ button.history-row.selected {
 .video-queue-top > .video-row {
   min-width: 0;
   border-bottom: none;
+}
+
+/* Its cards (user, 2026-12-09, mockup video-queue-top-cards.html B): the text in 3 lines as tall as
+   the picture (112 px), centered beside it. The channel and the date share a line, the channel cut
+   with "…" first. */
+.video-queue-top > .video-row > .video-row-open {
+  align-items: center;
+}
+
+.video-queue-top .video-thumb {
+  width: 112px;
+}
+
+.video-queue-top > .video-row .video-text {
+  display: grid;
+  grid-template-columns: minmax(0, auto) max-content;
+  justify-content: start;
+  gap: 4px 6px;
+}
+
+.video-queue-top > .video-row .video-title {
+  grid-column: 1 / -1;
+  contain: inline-size; /* its width doesn't widen the date's column */
+}
+
+.video-queue-top > .video-row .video-by {
+  min-width: 0;
+}
+
+.video-queue-top > .video-row .video-by + .video-meta::before {
+  content: '·';
 }
 
 /* The list's headings pin under it */

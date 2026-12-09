@@ -8,6 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** les réglages qui dépendent d’un autre sont en retrait sous lui, grisés s’il est désactivé
 
 **Vidéo** (PC uniquement)
+- **Amélioré :** file d’attente en haut : cartes plus nettes, chaîne et date sur une ligne
 - **Supprimé :** réglage Miniatures plus grandes (Paramètres vidéo → Liste)
 
 ## [2.3.2] - 2026-12-09

@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** settings that need another one sit indented under it, grayed while it’s off
 
 **Video** (PC only)
+- **Better:** Queue on top: neater cards, channel and date on one line
 - **Removed:** Bigger thumbnails setting (Video settings → List)
 
 ## [2.3.2] - 2026-12-09
