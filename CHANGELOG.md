@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-09
+
 **Video** (PC only)
 - **Better:** the outer folder is suggested when the one inside it isn’t clearly ahead
 - **Fixed:** a video added again to To sort no longer lands in its old folder
