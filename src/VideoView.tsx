@@ -82,12 +82,11 @@ function HeadingRow(props: {
   count: number
   countText?: string // instead of the number of videos
   actions?: ReactNode // buttons at the end of the row
-  newCount: number
   onMenu?: (x: number, y: number) => void
   onPointerDown?: (e: React.PointerEvent<HTMLElement>) => void // dragging the row itself (a playlist)
   card?: ListCardContent // its card on hover; none: no card
 }) {
-  const { icon, title, logo, count, countText, actions, newCount, onMenu, onPointerDown, card } = props
+  const { icon, title, logo, count, countText, actions, onMenu, onPointerDown, card } = props
   const rowRef = useRef<HTMLLIElement>(null)
   const hover = useHoverTip(CARD_DELAY)
   const shows = useCardPieces()
@@ -114,7 +113,6 @@ function HeadingRow(props: {
           <span className="video-meta">
             {logo}
             <span>{countText ?? plural(count, '{n} video', '{n} videos')}</span>
-            {newCount > 0 && <span className="video-new">{plural(newCount, '{n} new video', '{n} new videos')}</span>}
           </span>
         </span>
       </div>
@@ -920,7 +918,6 @@ function VideoView() {
         logo={<VideoLogo platform="youtube" />}
         count={episodes.length}
         countText={lastAt ? `${watchedCount} · ${lastWatchedText(lastAt)}` : watchedCount}
-        newCount={episodes.filter(tagNew).length}
         onMenu={(x, y) => setPlaylistMenu({ playlist, x, y })}
         onPointerDown={(e) => dragPlaylist(e, playlist.id, placeOf(playlist))}
         card={{ videos: episodes, thumbnail: episodes[0]?.thumbnail }}
@@ -1149,7 +1146,6 @@ function VideoView() {
         icon={<span className="video-toc-icon"><CalendarDays size={18} /></span>}
         title={monthLabel(month.key)}
         count={month.videos.length}
-        newCount={0} // months don't say "N new" (user, 2026-12-08): the blue dots do
       />,
       ...month.videos.map((video) => videoRow(video, monthOrder)),
     ])
@@ -1682,7 +1678,7 @@ function VideoView() {
                     label: t('Clear watched videos'),
                     icon: Trash2,
                     disabled: list !== 'watched' || !videos?.length,
-                    hint: list !== 'watched' ? t('Only in Watched videos') : videos?.length ? undefined : t('No watched videos yet'),
+                    hint: list !== 'watched' ? t('Only in Watched') : videos?.length ? undefined : t('No watched videos yet'),
                     onClick: () => setClearingAll(true),
                   },
                 ]
@@ -1847,7 +1843,7 @@ function VideoView() {
             // Music's folders: back in Music's list; any other's videos: in To sort, playlists under Playlists
             message: inMusic(allFolders).has(deleting.id)
               ? foldersIn(deleting.id).length
-                ? t('Its sub-folders go too. All their videos go back to the main list.')
+                ? t('Its folders inside go too. All their videos go back to the main list.')
                 : t('Its videos go back to the main list.')
               : foldersIn(deleting.id).length
                 ? allPlaylistsIn(deleting).length
