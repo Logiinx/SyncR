@@ -66,6 +66,12 @@ export function currentZoom() {
   return Number(document.documentElement.style.getPropertyValue('--zoom')) || 1
 }
 
+// An element's exact height in the page's own pixels. offsetHeight rounds it (a 33.2 px bar gives
+// 33), so things pinned under a pinned bar from it slid a fraction of a pixel on the first scroll.
+export function exactHeight(element: HTMLElement) {
+  return element.getBoundingClientRect().height / currentZoom()
+}
+
 // One screen pixel in the page's own pixels (app scaling × Windows' display scaling), as
 // --device-px: the windows' rise stops on whole screen pixels only (index.css, window-rise).
 // Followed when the window moves to a screen with another scaling.

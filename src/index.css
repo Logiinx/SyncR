@@ -10987,8 +10987,11 @@ button.history-row.selected {
   flex-shrink: 0;
 }
 
+/* 12 px under it, where the column, the Queue and the headings pin (--toc-top): with Games' 16 px
+   they started 4 px lower and slid up on the first scroll (user, 2026-12-09) */
 .video-toolbar {
   flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 
 /* Music: its own switch, a little apart from To watch | Rewatch | Watched (the bar's gap) */

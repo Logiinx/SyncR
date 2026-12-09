@@ -27,6 +27,7 @@ import { dragPlayOrder, moveItem, savePlayOrder, sortPlayOrder } from './playOrd
 import Spinner from './Spinner'
 import { FillSwitch, TabLines, useTabLines } from './tabLines'
 import { useListItem, usePage } from './animations'
+import { exactHeight } from './appearance'
 import GamePreview from './GamePreview'
 
 // The Games tab: your games in groups by status, and a search (IGDB) to add more.
@@ -57,7 +58,7 @@ function GamesView() {
     const bar = barRef.current
     const page = pageRef.current
     if (!bar || !page) return
-    const observer = new ResizeObserver(() => page.style.setProperty('--games-bar-height', `${bar.offsetHeight}px`))
+    const observer = new ResizeObserver(() => page.style.setProperty('--games-bar-height', `${exactHeight(bar)}px`))
     observer.observe(bar)
     return () => observer.disconnect()
   }, [])

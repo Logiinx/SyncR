@@ -18,6 +18,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** les dossiers d’une chaîne sont à vous, dans un dossier 📺 à son nom
 - **Changé :** À revoir et Musique sont des lignes de la colonne, avec leurs dossiers
 - **Supprimé :** Par chaîne dans Musique, et le réglage Lignes des sections en couleur
+- **Petites corrections :** page qui bougeait un peu au premier défilement
 
 ## [2.2.0] - 2026-12-08
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import { animationsOn, useListItems, usePage } from './animations'
+import { exactHeight } from './appearance'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { FillSwitch } from './tabLines'
 import { CountBadge } from './CountBadge'
@@ -339,7 +340,7 @@ function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
       const style = getComputedStyle(column)
       const width = column.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
       setRoom(width >= THREE_COLUMNS ? 3 : width >= TWO_COLUMNS ? 2 : 1)
-      column.style.setProperty('--video-bar-height', `${bar?.offsetHeight ?? 0}px`)
+      column.style.setProperty('--video-bar-height', `${bar ? exactHeight(bar) : 0}px`)
       column.style.setProperty('--video-page-height', `${page.clientHeight}px`)
     }
     fit()

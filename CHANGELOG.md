@@ -18,6 +18,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** a channel's folders are now yours, in a 📺 folder with its name
 - **Changed:** Rewatch and Music are lines in the column, with their folders
 - **Removed:** By channel in Music, and the Colored section lines setting
+- **Small fixes:** page shifting a little on the first scroll
 
 ## [2.2.0] - 2026-12-08
 
