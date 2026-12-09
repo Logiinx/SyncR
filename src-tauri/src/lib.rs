@@ -9,6 +9,8 @@ mod black_screen;
 #[cfg(windows)]
 mod hardware;
 #[cfg(windows)]
+mod keyboard_language;
+#[cfg(windows)]
 mod link_shortcut;
 #[cfg(windows)]
 mod mouse_battery;
@@ -614,6 +616,7 @@ pub fn run() {
       link_shortcut::start_link_shortcut,
       screens::screen_names,
       black_screen::black_screen_config,
+      keyboard_language::keyboard_language_config,
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,
       mouse_battery::mouse_battery_tip,

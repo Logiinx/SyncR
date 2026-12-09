@@ -48,6 +48,7 @@ fn main() {
     "start_link_shortcut",
     "screen_names",
     "black_screen_config",
+    "keyboard_language_config",
     "mouse_battery_config",
     "mouse_battery_status",
     "mouse_battery_tip",
