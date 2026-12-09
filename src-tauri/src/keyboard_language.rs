@@ -1,5 +1,5 @@
 // The keyboard language badge (Settings → Keyboard language, PC; mockup
-// .claude/mockups/keyboard-language.html, size a): each time the keyboard language changes, a small
+// .claude/mockups/keyboard-language.html, its three sizes): each time the keyboard language changes, a small
 // "FR" / "EN" box shows in a corner of a screen for a moment, then fades away. A click on it switches
 // to the next language. It never takes the keyboard focus, and stays while the mouse is over it.
 // Its own thread checks the language of the window in front 10 times a second (Windows sends no
@@ -25,8 +25,8 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, TrackMouseEvent, HKL, TME_LEAVE, TRACKMOUSEEVENT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetForegroundWindow, GetMessageW,
-  GetWindowThreadProcessId, IsWindow, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPos, TranslateMessage, HWND_TOPMOST,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
+  GetWindowThreadProcessId, GUITHREADINFO, IsWindow, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPos, TranslateMessage, HWND_TOPMOST,
   MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_SHOWWINDOW, WM_CLOSE, WM_DESTROY, WM_INPUTLANGCHANGEREQUEST, WM_LBUTTONUP, WM_MOUSEACTIVATE,
   WM_MOUSEMOVE, WM_TIMER, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
@@ -44,12 +44,24 @@ const FADE_IN: Duration = Duration::from_millis(100);
 const HOLD: Duration = Duration::from_millis(1200);
 const FADE_OUT: Duration = Duration::from_millis(400);
 
-// The look at 100% (mockup size a), in SyncR's colors (index.css: --bg-overlay, --border-strong, --text)
-const HEIGHT: i32 = 22;
-const MIN_WIDTH: i32 = 32;
-const PAD: i32 = 6;
-const RADIUS: f32 = 6.0;
-const TEXT_PX: i32 = 11;
+// Its sizes at 100% (Settings → Keyboard language → Size: the mockup's three)
+struct Size {
+  height: i32,
+  min_width: i32,
+  pad: i32,
+  radius: f32,
+  text_px: i32,
+}
+
+fn size_named(name: &str) -> Size {
+  match name {
+    "medium" => Size { height: 28, min_width: 40, pad: 8, radius: 8.0, text_px: 13 },
+    "large" => Size { height: 36, min_width: 52, pad: 10, radius: 8.0, text_px: 16 },
+    _ => Size { height: 22, min_width: 32, pad: 6, radius: 6.0, text_px: 11 },
+  }
+}
+
+// In SyncR's colors (index.css: --bg-overlay, --border-strong, --text)
 const BACKGROUND: [u8; 3] = [0x20, 0x20, 0x20];
 const BORDER: [u8; 3] = [0x3a, 0x3a, 0x3a];
 const TEXT: [u8; 3] = [0xe4, 0xe4, 0xe4];
@@ -63,6 +75,8 @@ pub struct Config {
   screen: Option<String>,
   corner: String,
   follow: bool,
+  #[serde(default)]
+  size: String, // "small" (also when missing), "medium", "large"
 }
 
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None); // None: off
@@ -204,16 +218,27 @@ fn mouse() -> (i32, i32) {
   (point.x, point.y)
 }
 
-// The language of the window in front (None: no window in front, e.g. while switching)
-fn language_now() -> Option<HKL> {
+// The part of the window in front that has the keyboard (None: no window in front, e.g. while
+// switching). Not the window itself: in many apps the part you type in runs apart from the frame
+// (SyncR's page in its own Edge process, Windows' newer apps), and only that part's language changes.
+fn typing_window() -> Option<HWND> {
   unsafe {
     let window = GetForegroundWindow();
     if window.is_null() {
       return None;
     }
-    let layout = GetKeyboardLayout(GetWindowThreadProcessId(window, null_mut()));
-    (!layout.is_null()).then_some(layout)
+    let mut info: GUITHREADINFO = std::mem::zeroed();
+    info.cbSize = size_of::<GUITHREADINFO>() as u32;
+    let focus = GetGUIThreadInfo(GetWindowThreadProcessId(window, null_mut()), &mut info) != 0 && !info.hwndFocus.is_null();
+    Some(if focus { info.hwndFocus } else { window })
   }
+}
+
+// The language of the part you type in
+fn language_now() -> Option<HKL> {
+  let window = typing_window()?;
+  let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, null_mut())) };
+  (!layout.is_null()).then_some(layout)
 }
 
 // Every 100 ms: a new language shows the badge (not the first one read)
@@ -242,14 +267,11 @@ fn short_name(layout: HKL) -> String {
   format!("{language:04X}")
 }
 
-// The click: the next language in Windows' list, for the window in front (as Windows' own
+// The click: the next language in Windows' list, for the part you type in (as Windows' own
 // shortcut does). It changes, so the badge shows the new one.
 fn switch_to_next() {
   unsafe {
-    let window = GetForegroundWindow();
-    if window.is_null() {
-      return;
-    }
+    let Some(window) = typing_window() else { return };
     let count = GetKeyboardLayoutList(0, null_mut());
     if count < 2 {
       return;
@@ -304,7 +326,7 @@ fn show(local: &mut Local, text: &str) {
   let monitor = screen(&config);
   let dpi = monitor_dpi(monitor);
   let Some(work) = work_area(monitor) else { return };
-  let Some(picture) = draw(text, dpi) else { return };
+  let Some(picture) = draw(text, dpi, &size_named(&config.size)) else { return };
   let (width, height) = (picture.width as i32, picture.height as i32);
   let gap = margin(monitor);
   let x = if config.corner.ends_with("left") { work.left + gap } else { work.right - gap - width };
@@ -394,14 +416,14 @@ fn hide(local: &mut Local) {
 // The badge: a rounded box with a thin edge, the text in its exact middle (measured from the
 // letters' own pixels: Windows centers the line, which puts capitals a little low). Premultiplied
 // colors, as Windows wants them.
-fn draw(text: &str, dpi: u32) -> Option<Canvas> {
+fn draw(text: &str, dpi: u32, look: &Size) -> Option<Canvas> {
   let size = |px: i32| taskbar::scaled(px, dpi);
   let scale = dpi as f32 / 96.0;
-  let (pad, height, text_px) = (size(PAD), size(HEIGHT), size(TEXT_PX));
+  let (pad, height, text_px) = (size(look.pad), size(look.height), size(look.text_px));
   let ruler = Canvas::new(1, 1)?;
   let text_width = ruler.with_font(TEXT_FONTS, text_px, FW_SEMIBOLD, |canvas| canvas.measure(text).0)?;
   drop(ruler);
-  let width = (text_width + 2 * pad).max(size(MIN_WIDTH));
+  let width = (text_width + 2 * pad).max(size(look.min_width));
   // The letters drawn alone (white on black), then where their pixels really are
   let mut letters = Canvas::new(width as usize, height as usize)?;
   letters.with_font(TEXT_FONTS, text_px, FW_SEMIBOLD, |canvas| canvas.text(text, 0, 0, width, height, DT_LEFT))?;
@@ -431,7 +453,7 @@ fn draw(text: &str, dpi: u32) -> Option<Canvas> {
   let mut canvas = Canvas::new(width as usize, height as usize)?;
   let (w, h) = (width as f32, height as f32);
   let edge = scale.round().max(1.0);
-  let radius = RADIUS * scale;
+  let radius = look.radius * scale;
   for (index, pixel) in canvas.pixels().chunks_exact_mut(4).enumerate() {
     let (x, y) = ((index % columns) as i32, (index / columns) as i32);
     let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);

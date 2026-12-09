@@ -244,9 +244,13 @@ export const settings = {
   'Each time the keyboard language changes, a small FR or EN badge shows for a moment in a corner of a screen. A click on it switches to the next language. Off: nothing shows. This device only.':
     'À chaque changement de langue du clavier, un petit badge FR ou EN s’affiche un instant dans un coin d’écran. Un clic dessus passe à la langue suivante. Désactivé : rien ne s’affiche. Cet appareil uniquement.',
   'Click a corner of any screen to show the badge there.': 'Cliquez sur un coin de n’importe quel écran pour y afficher le badge.',
-  'On the screen you’re typing in': 'Sur l’écran où vous tapez',
-  'The badge shows in the chosen corner of the screen where the window you type in is, instead of the chosen screen.':
-    'Le badge s’affiche dans le coin choisi de l’écran où se trouve la fenêtre dans laquelle vous tapez, au lieu de l’écran choisi.',
+  'Chosen screen: the corner of the screen you click on the picture below. The one you’re typing in: that corner of the screen where the window you type in is.':
+    'Écran choisi : le coin de l’écran sur lequel vous cliquez dans l’image ci-dessous. Celui où vous tapez : ce coin de l’écran où se trouve la fenêtre dans laquelle vous tapez.',
+  Screen: 'Écran',
+  'Chosen screen': 'Écran choisi',
+  'The one you’re typing in': 'Celui où vous tapez',
+  Corner: 'Coin',
+  'Click a corner to show the badge there, on the screen you’re typing in.': 'Cliquez sur un coin pour y afficher le badge, sur l’écran où vous tapez.',
   Spotify: 'Spotify',
   'Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. SyncR reads it from Windows, so no Spotify sign-in is needed.':
     'Affiche le morceau que joue l’application Spotify, dans la barre des tâches ou dans un petit widget sur votre bureau. SyncR le lit depuis Windows : aucune connexion à Spotify n’est nécessaire.',

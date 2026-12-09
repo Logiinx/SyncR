@@ -1,12 +1,13 @@
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { t, textKey, type TextKey } from './i18n'
 import type { PopupCorner } from './desktop'
+import { STRIP_SIZES, type StripSize } from './hardware'
 import { saveKeyboardLanguage, useKeyboardLanguage } from './keyboardLanguage'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 
-// Settings → Keyboard language (PC): on or off, and where the badge shows: a corner of any screen,
-// clicked on the picture of the screens (like Alerts → Pop-up), or that corner of the screen you're
-// typing in (keyboardLanguage.ts)
+// Settings → Keyboard language (PC): on or off, which screen (the chosen one or the one you're typing
+// in), then on the picture of the screens (like Alerts → Pop-up) a corner of any screen, or just the
+// corner when it follows your typing; and its size (keyboardLanguage.ts)
 
 // The 4 corners, where each sits on a screen (% of the work area, like the pop-ups' spots)
 const CORNERS: { id: PopupCorner; name: TextKey; x: number; y: number }[] = [
@@ -27,8 +28,10 @@ export default function KeyboardLanguageSection() {
   const unplugged = settings.screen !== null && monitors.length > 0 && !chosen
   const shownOn = (screen: Drawn) => settings.follow || (chosen ? screen === chosen : isMain(screen))
 
-  // The main screen is saved as none (it may change)
-  const pick = (screen: Drawn, corner: PopupCorner) => saveKeyboardLanguage({ screen: isMain(screen) ? null : screen.path, corner })
+  // The main screen is saved as none (it may change). Following your typing, a click picks only the
+  // corner: the chosen screen stays for when "Chosen screen" is picked again.
+  const pick = (screen: Drawn, corner: PopupCorner) =>
+    saveKeyboardLanguage(settings.follow ? { corner } : { screen: isMain(screen) ? null : screen.path, corner })
 
   return (
     <>
@@ -40,9 +43,18 @@ export default function KeyboardLanguageSection() {
       />
       <fieldset className="settings-part" disabled={!settings.on}>
         <SettingRow
+          label={t('Screen')}
+          about={t('Chosen screen: the corner of the screen you click on the picture below. The one you’re typing in: that corner of the screen where the window you type in is.')}
+        >
+          <select value={settings.follow ? 'typing' : 'chosen'} onChange={(e) => saveKeyboardLanguage({ follow: e.target.value === 'typing' })}>
+            <option value="chosen">{t('Chosen screen')}</option>
+            <option value="typing">{t('The one you’re typing in')}</option>
+          </select>
+        </SettingRow>
+        <SettingRow
           className="settings-row-tall settings-row-picture"
-          label={t('Position')}
-          about={t('Click a corner of any screen to show the badge there.')}
+          label={settings.follow ? t('Corner') : t('Position')}
+          about={settings.follow ? t('Click a corner to show the badge there, on the screen you’re typing in.') : t('Click a corner of any screen to show the badge there.')}
         >
           <div className="screens-picture" style={pictureStyle(ratio)}>
             {screens.map((screen) => (
@@ -72,11 +84,14 @@ export default function KeyboardLanguageSection() {
             ))}
           </div>
         </SettingRow>
-        <SettingRow
-          label={t('On the screen you’re typing in')}
-          about={t('The badge shows in the chosen corner of the screen where the window you type in is, instead of the chosen screen.')}
-        >
-          <input type="checkbox" checked={settings.follow} onChange={(e) => saveKeyboardLanguage({ follow: e.target.checked })} />
+        <SettingRow label={t('Size')}>
+          <select value={settings.size} onChange={(e) => saveKeyboardLanguage({ size: e.target.value as StripSize })}>
+            {STRIP_SIZES.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name()}
+              </option>
+            ))}
+          </select>
         </SettingRow>
       </fieldset>
     </>
