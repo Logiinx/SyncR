@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-12-09
+
 **App**
 - **Better:** settings that need another one sit indented under it, grayed while it’s off
 
