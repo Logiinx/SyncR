@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -43,6 +43,8 @@ import MailSection from './MailSettings'
 import { useModuleOn } from './modules'
 import { useMouseBattery } from './mouseBattery'
 import { useBlackScreen } from './blackScreen'
+import { useKeyboardLanguage } from './keyboardLanguage'
+import KeyboardLanguageSection from './KeyboardLanguageSettings'
 import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
 import type { SettingsStart } from './openSettings'
@@ -218,6 +220,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const [showRules, setShowRules] = useState(false)
   const mouseBattery = useMouseBattery()
   const blackScreen = useBlackScreen()
+  const keyboardLanguage = useKeyboardLanguage()
   const hardware = useHardware()
   const spotify = useSpotify()
   const [rulesSummary, setRulesSummary] = useState('')
@@ -748,6 +751,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: Music, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
+    { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
     { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} />, connection: true },

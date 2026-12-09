@@ -54,8 +54,8 @@ const BACKGROUND: [u8; 3] = [0x20, 0x20, 0x20];
 const BORDER: [u8; 3] = [0x3a, 0x3a, 0x3a];
 const TEXT: [u8; 3] = [0xe4, 0xe4, 0xe4];
 
-// Settings → Keyboard language. screen: Windows' name for the chosen screen ("\\.\DISPLAY2"),
-// None = the main one; corner: "bottom-right"…; follow: on the screen of the window you type in.
+// Settings → Keyboard language. screen: the chosen monitor's device path (screens.rs: stays the
+// same when Windows renumbers the screens), None = the main one; corner: "bottom-right"…; follow: on the screen of the window you type in.
 #[derive(serde::Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
@@ -273,7 +273,8 @@ fn screen(config: &Config) -> HMONITOR {
       return unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY) };
     }
   }
-  config.screen.as_deref().and_then(monitor_named).unwrap_or_else(main_monitor)
+  let chosen = config.screen.as_ref().and_then(|path| crate::screens::screen_names().into_iter().find(|screen| &screen.path == path));
+  chosen.and_then(|screen| monitor_named(&screen.device)).unwrap_or_else(main_monitor)
 }
 
 fn monitor_named(name: &str) -> Option<HMONITOR> {

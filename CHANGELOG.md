@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** keyboard language badge: FR or EN shows a moment on each switch (PC only)
 - **New:** mouse battery graph: point at it for the time, percent and voltage (PC only)
 - **New:** mouse battery pop-up: “Full around 15:30” while charging (PC only)
 - **Better:** mouse battery graph shows the true level while charging (PC only)

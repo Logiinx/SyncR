@@ -21,6 +21,7 @@ import { followSectionColors, followSectionOrder } from './videoSections'
 import { followLinkSites } from './linkPreviews'
 import { startMouseBattery } from './mouseBattery'
 import { startBlackScreen } from './blackScreen'
+import { startKeyboardLanguage } from './keyboardLanguage'
 import { startHardware } from './hardware'
 import { startSpotify } from './spotify'
 import { showTray } from './desktop'
@@ -47,6 +48,7 @@ if (!isPopup) startTrayTexts()
 if (!isPopup) showTray()
 if (!isPopup) startMouseBattery()
 if (!isPopup) startBlackScreen()
+if (!isPopup) startKeyboardLanguage()
 if (!isPopup) startHardware()
 if (!isPopup) startSpotify()
 if (!isPopup) endLeftoverMoving() // the phone pop-up's Move by hand frame, left from a crash

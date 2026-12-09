@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** badge de langue du clavier : FR ou EN un instant à chaque changement (PC uniquement)
 - **Nouveau :** graphique batterie souris : survol = heure, pourcentage et tension (PC uniquement)
 - **Nouveau :** fenêtre batterie souris : « Pleine vers 15:30 » pendant la charge (PC uniquement)
 - **Amélioré :** graphique batterie souris : vrai niveau pendant la charge (PC uniquement)
