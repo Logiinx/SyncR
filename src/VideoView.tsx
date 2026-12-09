@@ -420,6 +420,36 @@ function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
   return room
 }
 
+// The Queue on top (Settings → Video, mockup video-topics-8.html): always open, its videos on as many
+// lines as needed up to the lines that hold ~10 at this width (12 with 3 per line), then it scrolls
+// (user, 2026-12-08). Measured where the first line that doesn't fit starts. Its height goes to CSS
+// (--queue-top-height), so the list's headings pin under it.
+const QUEUE_TOP_MAX = 10
+function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: string) {
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const main = box?.parentElement
+    if (!box || !main) return
+    const fit = () => {
+      const style = getComputedStyle(box)
+      const columns = style.gridTemplateColumns.split(' ').length
+      const tiles = box.querySelectorAll<HTMLElement>('[data-queue-group]')
+      const firstCut = tiles[Math.ceil(QUEUE_TOP_MAX / columns) * columns]
+      const cut = firstCut ? firstCut.offsetTop - parseFloat(style.paddingTop) - (parseFloat(style.rowGap) || 0) : 0
+      box.style.maxHeight = cut ? `${cut}px` : ''
+      main.style.setProperty('--queue-top-height', `${box.offsetHeight}px`)
+    }
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(box)
+    watch.observe(main)
+    return () => {
+      watch.disconnect()
+      main.style.removeProperty('--queue-top-height')
+    }
+  }, [boxRef, shown])
+}
+
 // The column lights the part whose heading is pinned at the top: the last heading that reached
 // the first one's place (all pinned headings pile up there; at the top of the page the first one
 // is still in its place). At the page's end: the last part, which may be too short to get there.
@@ -1079,18 +1109,22 @@ function VideoView() {
   }
   // On the right (queueRight, mockup video-column-variants.html "Chosen"): its header, its videos as
   // small rows, and where to drop more. Never folds. Its own scrolling list (videoDrag.ts QUEUE_COLUMN).
-  function queueColumn() {
+  // On top (onTop, mockup video-topics-8.html): pinned above the list, its videos as small cards side
+  // by side (useQueueTopFit), where to drop more said in its header.
+  function queueColumn(onTop = false) {
+    const hint = !searching && t('Drag a video here to queue it')
     return (
-      <ul className="video-list video-queue-column">
+      <ul ref={onTop ? queueTopRef : undefined} className={`video-list video-queue-column${onTop ? ' video-queue-top' : ''}`}>
         <li className="video-queue-head" data-queue-head="">
           <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
           <span className="video-text">
             <span className="video-title">{t('Queue')}</span>
             <span className="video-meta">{plural(queuedShown.length, '{n} video', '{n} videos')}</span>
           </span>
+          {onTop && hint && <span className="video-queue-hint">{hint}</span>}
         </li>
         {queueInside()}
-        {!searching && <li className="video-queue-drop">{t('Drag a video here to queue it')}</li>}
+        {!onTop && hint && <li className="video-queue-drop">{hint}</li>}
       </ul>
     )
   }
@@ -1247,10 +1281,10 @@ function VideoView() {
       ...month.videos.map((video) => videoRow(video, monthOrder)),
     ])
   }
-  // The Queue at the top of the list, when it isn't on the right
+  // The Queue on top of the list, when it isn't on a side (set so, or the window too narrow)
   const queueTop = toc && showQueue && !queueRight && (!searching || queuedShown.length > 0)
-    ? [<FoldRow key="queue" id="queue" heading="queue" icon={<span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>} title={t('Queue')} count={queuedShown.length} newCount={0} open queueHead />, ...queueInside()]
-    : []
+  const queueTopRef = useRef<HTMLUListElement>(null)
+  useQueueTopFit(queueTopRef, queueTop ? `${layout} ${queuedShown.length}` : '')
   const tocRows = toc ? filteredRows() : []
   // One line of the column: a click shows what it holds
   function columnLine(key: string, icon: ReactNode, label: string, videos: FeedVideo[], more: {
@@ -1609,15 +1643,15 @@ function VideoView() {
           // in the page's order, left to right
           <div
             key={`toc ${layout}`}
-            className={`video-toc${queueRight ? ' with-queue' : ''}${queueLeft ? ' queue-left' : ''}${columnRight ? ' column-right' : ''} games-tab-in`}
+            className={`video-toc${queueRight ? ' with-queue' : ''}${queueLeft ? ' queue-left' : ''}${queueTop ? ' queue-top' : ''}${columnRight ? ' column-right' : ''} games-tab-in`}
             ref={listRef as RefObject<HTMLDivElement>}
           >
             {!columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
             {queueLeft && queueColumn()}
             <div className="video-main">
+              {queueTop && queueColumn(true)}
               {filterHead()}
-              {/* One list, so a video dragged from it can be dropped on the Queue's heading */}
-              {queueTop.length + tocRows.length > 0 && <ul className={listClass}>{[...queueTop, ...tocRows]}</ul>}
+              {tocRows.length > 0 && <ul className={listClass}>{tocRows}</ul>}
               {emptyNote}
             </div>
             {queueRight && !queueLeft && queueColumn()}

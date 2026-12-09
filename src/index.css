@@ -11012,6 +11012,57 @@ button.history-row.selected {
   border-right: 1px solid var(--border);
 }
 
+/* The Queue on top (Settings → Video, or a narrow window; mockup video-topics-8.html): pinned above
+   the list while it scrolls, its videos as small cards side by side, as many lines as hold ~10, then
+   it scrolls (VideoView's useQueueTopFit sets its max-height). A strong line under it. */
+.video-queue-column.video-queue-top {
+  top: var(--toc-top);
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 8px;
+  max-height: none;
+  padding: 0 0 8px;
+  border-left: none;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg);
+}
+
+/* Its header on one line: Queue, its count, where to drop more at the right */
+.video-queue-top > .video-queue-head {
+  grid-column: 1 / -1;
+  padding: 2px 4px 6px;
+  border-bottom: none;
+}
+
+.video-queue-top > .video-queue-head .video-text {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.video-queue-hint {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-queue-top > .video-row {
+  min-width: 0;
+  border-bottom: none;
+}
+
+/* The list's headings pin under it */
+.video-toc.queue-top .video-row.video-toc-head {
+  top: calc(var(--toc-top) + var(--queue-top-height, 0px));
+  scroll-margin-top: calc(var(--toc-top) + var(--queue-top-height, 0px));
+}
+
 /* The column scrolls on its own when taller than the page; 24 px free under it, like the page's end */
 .video-toc-side {
   position: sticky;
@@ -11310,6 +11361,11 @@ button.history-row.selected {
   min-height: var(--queue-room);
 }
 
+/* Not on top: it would push the list down */
+.video-queue-column.video-queue-top.dragging {
+  min-height: 0;
+}
+
 .video-row {
   display: flex;
   align-items: center;
@@ -11397,6 +11453,23 @@ button.history-row.selected {
 
 .video-top-copy > .video-row {
   margin: 0;
+}
+
+/* A Queue row dragged in its own box (videoDrag.ts dragInQueue): its copy, as the box's rows look,
+   and the row itself hidden meanwhile */
+.video-queue-column.video-top-copy {
+  max-height: none;
+  padding: 0;
+  border: none;
+  overflow: visible;
+}
+
+.video-top-copy.from-top > .video-row {
+  border-bottom: none;
+}
+
+.video-row.lifted.copied {
+  visibility: hidden;
 }
 
 .video-row.ghost {
