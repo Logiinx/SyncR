@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.3.5] - 2026-12-09
+
 **Vidéo** (PC uniquement)
 - **Petites corrections :** file d’attente en haut : titres sur toute la carte, plus d’indice de glisser
 
