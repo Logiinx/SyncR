@@ -124,6 +124,12 @@ const musicName = localSwitch('syncr.video.musicName', true)
 export const setMusicName = musicName.set
 export const useMusicName = musicName.use
 
+// A folder button on a video while the mouse is over it, opening Move to folder (user, 2026-12-08;
+// on by default). Off: right-click only.
+const folderButton = localSwitch('syncr.video.folderButton', true)
+export const setFolderButton = folderButton.set
+export const useFolderButton = folderButton.use
+
 // Bigger thumbnails in the list's video rows: 224 x 126 instead of 192 x 108 (user, 2026-11-18)
 const bigPictures = localSwitch('syncr.video.bigPictures')
 export const setBigPictures = bigPictures.set

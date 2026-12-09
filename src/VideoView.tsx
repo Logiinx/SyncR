@@ -18,7 +18,7 @@ import { byChannel, channelKey, checkVideosNow, clearFresh, clearWatched, follow
 import { AddPlaylistDialog, AddVideoDialog, FollowDialog, FollowsWindow } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragTocLine, dragTop, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, editFolder, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, REWATCH, useBigPictures, useColumnRight, useQueuePlace } from './videoFolders'
+import { ADDED, builtIn, convertChannelFolders, createFolder, deleteFolder, editFolder, FOLDER_EMOJI, folderEmoji, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, REWATCH, useBigPictures, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import VideoFolderWindow from './VideoFolderWindow'
 import { inOrder, saveSectionOrder, sectionColor, useSectionOrder, type SectionName } from './videoSections'
 import VideoLogo, { ChannelPicture } from './VideoLogo'
@@ -274,7 +274,14 @@ function VideoGroup({ id, channelKey: key, name, icon, platform, videos, open, n
 type RowPick = { on: boolean; many: boolean; click: (e: React.MouseEvent, key: string) => void; drop: () => void }
 const rowKey = (videoId: string, playlistId?: string, queued?: string) => `${queued ? 'queued ' : ''}${playlistId ? `${playlistId} ${videoId}` : videoId}` // i18n-ok
 
-function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, lastWatched, queued, ofRewatch, from, after, toQueue, pick, onMenu, onOpenRow }: {
+// A row's folder button (shown on hover): the folder's emoji and name, if it says one; open = its list is showing
+interface FolderButton {
+  name?: string
+  open: boolean
+  onOpen: (box: DOMRect) => void
+}
+
+function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, lastWatched, queued, ofRewatch, from, after, toQueue, pick, folderButton, onMenu, onOpenRow }: {
   video: FeedVideo
   isNew: boolean
   depth?: number
@@ -287,6 +294,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   after?: UpNext[]
   toQueue?: { leaves: boolean }
   pick?: RowPick // none: this list can't pick (Watched), or the video is gone
+  folderButton?: FolderButton
   onMenu?: (x: number, y: number) => void
   onOpenRow: (id: string) => void
 }) {
@@ -358,6 +366,16 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
           </span>
         </span>
       </button>
+      {folderButton && (
+        <button
+          className={`video-row-action video-row-folder${folderButton.open ? ' menu-open' : ''}`}
+          title={t('Move to folder')}
+          onClick={(e) => folderButton.onOpen(e.currentTarget.getBoundingClientRect())}
+        >
+          <FolderInput size={16} />
+          {folderButton.name && <span className="video-row-folder-name">{folderButton.name}</span>}
+        </button>
+      )}
       {video.watched ? (
         <>
           <button className="video-row-action" title={t('Back to To watch')} onClick={() => void setWatched(video.id, false)}>
@@ -557,6 +575,8 @@ function VideoView() {
   // A video's right-click menu (a playlist's video: only the Queue's item, it can't be moved)
   const [moving, setMoving] = useState<{ video: FeedVideo; x: number; y: number; episode?: boolean } | null>(null)
   const [folderMenu, setFolderMenu] = useState<{ folder: VideoFolder; x: number; y: number } | null>(null)
+  const [folderPick, setFolderPick] = useState<{ video: FeedVideo; x: number; y: number } | null>(null) // the folder button's list
+  const folderButtonOn = useFolderButton()
   // The picked rows (RowPick), the row a Shift+click range starts from, and the bar's folder list
   const [picks, setPicks] = useState<ReadonlySet<string>>(() => new Set())
   const pickStart = useRef<string | null>(null)
@@ -763,8 +783,20 @@ function VideoView() {
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[], depth = 0) => (
-    <VideoRow key={video.id} video={video} isNew={tagNew(video)} depth={depth} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} onMenu={(x, y) => setMoving({ video, x, y })} onOpenRow={openRow} />
+    <VideoRow key={video.id} video={video} isNew={tagNew(video)} depth={depth} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} onMenu={(x, y) => setMoving({ video, x, y })} onOpenRow={openRow} />
   )
+  // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
+  // names the video's folder, unless that's the one picked in the column (the grid: its icon only).
+  const folderButtonOf = (video: FeedVideo): FolderButton | undefined => {
+    if (!folderButtonOn || list === 'watched' || video.gone) return undefined
+    const folder = video.folderId && video.folderId !== ADDED && video.folderId !== MUSIC ? folderOf(video.folderId) : undefined
+    const shown = folder && filter !== `f:${folder.id}` && !(folder.id === REWATCH && filter === 'rewatch')
+    return {
+      name: shown ? placeLabel(folder) : undefined,
+      open: folderPick?.video.id === video.id,
+      onOpen: (box) => setFolderPick({ video, x: box.right, y: box.bottom + 4 }),
+    }
+  }
   const folderName = (folder: VideoFolder) => (folder.id === REWATCH ? t('Rewatch') : folder.name)
   // The rows of the videos the search keeps; ⏭ still goes on through all of them
   const foundRows = (all: FeedVideo[], depth: number) => all.filter((video) => found(video)).map((video) => videoRow(video, all, depth))
@@ -779,13 +811,19 @@ function VideoView() {
   }
   const found = (video: FeedVideo, playlist?: VideoPlaylist) =>
     !searching || searchMatches(query, [video.title, video.originalTitle, video.channel]) || (playlist ? nameHit(playlist.name) || folderHit(placeOf(playlist)) : folderHit(video.folderId))
-  // Every folder to choose from, each under its parent, with its whole path
-  function folderChoices(level: VideoFolder[], path: string): { folder: VideoFolder; path: string }[] {
+  // Every folder to choose from, each under its parent and one step right per level, in the
+  // column's order (Rewatch's in its old list's)
+  type FolderChoice = { folder: VideoFolder; depth: number }
+  function folderChoices(level: VideoFolder[], depth = 0): FolderChoice[] {
     return level.flatMap((folder) => {
-      const own = path + folderName(folder)
-      return [{ folder, path: own }, ...folderChoices(allFolders.filter((other) => other.parentId === folder.id), `${own} / `)]
+      const inside = allFolders.filter((other) => other.parentId === folder.id)
+      const ordered = folder.id === REWATCH ? inOrder(savedRewatchOrder, inside.map((other) => other.id)).flatMap((id) => inside.filter((other) => other.id === id)) : inside
+      return [{ folder, depth }, ...folderChoices(ordered, depth + 1)]
     })
   }
+  // A folder's line in a Move to folder list: its emoji (Rewatch: its icon), its name
+  const folderLine = ({ folder, depth }: FolderChoice): MenuItem =>
+    folder.id === REWATCH ? { label: folderName(folder), icon: Repeat, indent: depth } : { label: folder.name, emoji: folderEmoji(folder), indent: depth }
   // The folder at the top of this one: its channel says whose it is (none: your own)
   function topFolder(folder: VideoFolder | undefined) {
     while (folder?.parentId) {
@@ -798,22 +836,21 @@ function VideoView() {
     const top = topFolder(allFolders.find((other) => other.id === video.folderId))
     return !!top && !top.channel
   }
-  // Your own folders by name (those in the old Added by you too), then Rewatch with its own
-  const ownFolderChoices = () => folderChoices([
-    ...allFolders.filter((folder) => (!folder.parentId || folder.parentId === ADDED) && !folder.channel && !builtIn(folder.id)),
-    ...allFolders.filter((folder) => folder.id === REWATCH),
-  ], '')
-  const folderIcon = (folder: VideoFolder) => (folder.id === REWATCH ? Repeat : Folder)
-  // Your own folders, then those of this video's channel: it can't go in another channel's. With
-  // both, each list gets a small title instead of the channel's name on every line.
+  // Your own folders in the column's order (those in the old Added by you too), then Rewatch with its own
+  function ownFolderChoices() {
+    const tops = allFolders.filter((folder) => (!folder.parentId || folder.parentId === ADDED) && !folder.channel && !builtIn(folder.id))
+    return folderChoices([
+      ...inOrder(savedOrder, tops.map((folder) => folder.id)).flatMap((id) => tops.filter((folder) => folder.id === id)),
+      ...allFolders.filter((folder) => folder.id === REWATCH),
+    ])
+  }
   // A playlist's Move to folder list: your own folders only (a playlist isn't a channel's)
   function playlistFolderItems(playlist: VideoPlaylist): MenuItem[] {
     return [
-      ...ownFolderChoices().map(({ folder, path }): MenuItem => ({
-        label: path,
-        icon: folderIcon(folder),
-        checked: folder.id === placeOf(playlist),
-        onClick: () => void changePlaylist(playlist.id, { folderId: folder.id }),
+      ...ownFolderChoices().map((choice): MenuItem => ({
+        ...folderLine(choice),
+        checked: choice.folder.id === placeOf(playlist),
+        onClick: () => void changePlaylist(playlist.id, { folderId: choice.folder.id }),
       })),
       { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: null, playlistId: playlist.id }) },
       // One kept in the old Added by you shows as in no folder
@@ -826,23 +863,37 @@ function VideoView() {
   function videoFolderItems(moved: FeedVideo[], onDone?: () => void): MenuItem[] {
     const [video] = moved
     // A music video: Music's folders only
-    const own = video.music ? folderChoices(allFolders.filter((folder) => folder.parentId === MUSIC), '') : ownFolderChoices()
+    const own = video.music ? folderChoices(allFolders.filter((folder) => folder.parentId === MUSIC)) : ownFolderChoices()
     const oneChannel = moved.every((other) => channelKey(other) === channelKey(video))
+    // A channel's old sub-folders (until they become your own when the tab opens): under its name
     const theirs = video.music || !oneChannel ? [] : allFolders.filter((folder) => !folder.parentId && folder.channel === channelKey(video))
-    const titled = own.length > 0 && theirs.length > 0
-    const items = (choices: { folder: VideoFolder; path: string }[], section?: string) => choices.map(({ folder, path }, index): MenuItem => ({
-      label: path,
-      icon: folderIcon(folder),
+    const items = (choices: FolderChoice[], section?: string) => choices.map((choice, index): MenuItem => ({
+      ...folderLine(choice),
       section: index === 0 ? section : undefined,
-      checked: moved.every((other) => other.folderId === folder.id),
+      checked: moved.every((other) => other.folderId === choice.folder.id),
       onClick: () => {
-        for (const other of moved) void moveToFolder(other.id, folder.id)
+        for (const other of moved) void moveToFolder(other.id, choice.folder.id)
         onDone?.()
       },
     }))
     return [
-      ...items(own, titled ? t('Your folders') : undefined),
-      ...items(folderChoices(theirs, titled ? '' : `${video.channel} / `), titled ? video.channel : undefined),
+      ...items(own, own.length > 0 && theirs.length > 0 ? t('Your folders') : undefined),
+      ...items(folderChoices(theirs), video.channel),
+    ]
+  }
+  // One video's Move to folder list: in its right-click menu and under its folder button
+  function moveToItems(video: FeedVideo): MenuItem[] {
+    return [
+      ...videoFolderItems([video]),
+      { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: video.music ? MUSIC : null, videoIds: [video.id] }) },
+      ...(grouping && !video.music
+        ? [{
+            label: t('New folder in {name}…', { name: video.channel }),
+            icon: FolderPlus,
+            onClick: () => setNaming({ parentId: null, channel: channelKey(video), openId: video.followId, videoIds: [video.id] }),
+          }]
+        : []),
+      ...(video.folderId ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void moveToFolder(video.id, null) }] : []),
     ]
   }
   const allIn = (folder: VideoFolder): FeedVideo[] => [...videosIn(folder.id), ...foldersIn(folder.id).flatMap(allIn)]
@@ -1940,29 +1991,17 @@ function VideoView() {
               label: t('Move to folder'),
               icon: FolderInput,
               divider: true,
-              submenu: {
-                title: t('Move to folder'),
-                items: [
-                  ...videoFolderItems([moving.video]),
-                  { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: moving.video.music ? MUSIC : null, videoIds: [moving.video.id] }) },
-                  ...(grouping && !moving.video.music
-                    ? [{
-                        label: t('New folder in {name}…', { name: moving.video.channel }),
-                        icon: FolderPlus,
-                        onClick: () => setNaming({ parentId: null, channel: channelKey(moving.video), openId: moving.video.followId, videoIds: [moving.video.id] }),
-                      }]
-                    : []),
-                  ...(moving.video.folderId
-                    ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void moveToFolder(moving.video.id, null) }]
-                    : []),
-                ],
-              },
+              submenu: { title: t('Move to folder'), items: moveToItems(moving.video) },
             },
             ...openVideoItem(moving.video),
             // Gone for good, on every device, like Clear (adding it again by link brings it back)
             { label: t('Delete'), icon: Trash2, danger: true, onClick: () => void clearWatched([moving.video.id]) },
           ]}
         />
+      )}
+      {folderPick && (
+        // Under the folder button, ending at its right edge
+        <ContextMenu x={folderPick.x} y={folderPick.y} alignRight onClose={() => setFolderPick(null)} items={moveToItems(folderPick.video)} />
       )}
       {pickFolders && picked.length > 0 && (
         <ContextMenu

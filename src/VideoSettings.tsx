@@ -10,7 +10,7 @@ import InfoTip from './InfoTip'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { t } from './i18n'
 import { loadAppearance } from './appearance'
-import { type QueuePlace, setAutoRewatch, setBigPictures, setColumnRight, setMusicName, setQueuePlace, setRewatchSection, useAutoRewatch, useBigPictures, useColumnRight, useMusicName, useQueuePlace, useRewatchSection } from './videoFolders'
+import { type QueuePlace, setAutoRewatch, setBigPictures, setColumnRight, setFolderButton, setMusicName, setQueuePlace, setRewatchSection, useAutoRewatch, useBigPictures, useColumnRight, useFolderButton, useMusicName, useQueuePlace, useRewatchSection } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
 import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSize } from './videoAlerts'
@@ -50,6 +50,7 @@ export default function VideoSection() {
   const queuePlace = useQueuePlace()
   const musicName = useMusicName()
   const bigPictures = useBigPictures()
+  const folderButton = useFolderButton()
   const deArrow = useDeArrow()
   const autoRewatch = useAutoRewatch()
   const shows = useCardPieces()
@@ -142,6 +143,9 @@ export default function VideoSection() {
           about={t('A playlist that no longer checks for new videos once a day moves to Rewatch, unless it’s in one of your folders. Turning this off leaves them where they are.')}
         >
           <input type="checkbox" checked={autoRewatch} onChange={(e) => void setAutoRewatch(e.target.checked)} />
+        </SettingRow>
+        <SettingRow label={t('Folder button on hover')} about={t('A button on the video under the mouse, to move it to a folder. Off: right-click the video instead.')}>
+          <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
         </SettingRow>
         <SettingRow label={t('Bigger thumbnails')} about={t('Easier to see, but fewer videos fit on the screen.')}>
           <input type="checkbox" checked={bigPictures} onChange={(e) => setBigPictures(e.target.checked)} />

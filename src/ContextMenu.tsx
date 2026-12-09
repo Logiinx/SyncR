@@ -7,6 +7,8 @@ import { MENU_EDGE, placeMenu } from './menuPlace'
 export interface MenuItem {
   label: string
   icon?: LucideIcon // before the label
+  emoji?: string // before the label instead of an icon (a video folder's), in the icon's place
+  indent?: number // steps to the right (a folder inside another: one per level)
   danger?: boolean // red; put it last: it always gets the line above it
   divider?: boolean // a thin line above it (starts a new group of actions)
   section?: string // a small dim title above it, naming the group it starts (only when there are two to tell apart)
@@ -113,6 +115,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
           data-line={main ? index : undefined}
           disabled={item.disabled}
           title={item.hint}
+          style={item.indent ? { paddingLeft: 10 + item.indent * 16 } : undefined}
           onMouseDown={item.keepFocus ? (e) => e.preventDefault() : undefined}
           onMouseEnter={main || item.onPreview ? () => {
             if (main) hover(index)
@@ -122,6 +125,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
           onClick={() => choose(item)}
         >
           {item.icon && <item.icon size={15} className="menu-icon" />}
+          {item.emoji && <span className="menu-icon menu-emoji">{item.emoji}</span>}
           {item.swatch && <span className="menu-swatch" style={{ background: item.swatch }} />}
           {item.label}
           {item.checked && <Check size={14} className="menu-check" />}
