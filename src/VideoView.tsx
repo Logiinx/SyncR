@@ -741,6 +741,9 @@ function VideoView() {
     }
   }
   const folderName = (folder: VideoFolder) => (folder.id === REWATCH ? t('Rewatch') : folder.name)
+  // A folder as menus and windows name it: its emoji and name (Rewatch and Music: their name)
+  const placeLabel = (folder: VideoFolder | undefined) =>
+    !folder ? '' : folder.id === MUSIC ? t('Music') : builtIn(folder.id) ? folderName(folder) : `${folderEmoji(folder)} ${folder.name}`
   // The search: a video shows when its title (DeArrow's or YouTube's) or channel matches, or the name
   // of its playlist or of a folder it's in (a name that matches shows all of it)
   const nameHit = (name: string) => searchMatches(query, [name])
@@ -831,12 +834,12 @@ function VideoView() {
     if ('folder' in naming) return may(naming.folder.id) ? { folder: naming.folder, folders, teachers } : undefined
     return may(naming.parentId) ? { folders, teachers } : undefined
   }
-  // Why, short: "in Outdoors · same channel + “hike”, “island”"
+  // Why, short: "in 🌲 Outdoors · same channel + “hike”, “island”"
   function reasonOf(suggestion: Suggestion) {
     const parent = folderOf(folderOf(suggestion.folderId)?.parentId ?? null)
     const quoted = (words: string[]) => words.map((word) => t('“{word}”', { word })).join(', ')
     const why = [suggestion.sameChannel ? t('same channel') : '', quoted(suggestion.yourWords), quoted(suggestion.learnedWords)].filter(Boolean).join(' + ')
-    return [parent ? t('in {name}', { name: parent.name }) : '', why].filter(Boolean).join(' · ')
+    return [parent ? t('in {name}', { name: placeLabel(parent) }) : '', why].filter(Boolean).join(' · ')
   }
   // The ✦ line, first in a video's menu and its folder lists: the suggested folder and why
   function suggestedItem(video: FeedVideo): MenuItem[] {
@@ -859,7 +862,7 @@ function VideoView() {
     const before = await Promise.all(moves.map(async ({ video, folderId }) => ({ videoId: video.id, place: await moveToFolder(video, folderId) })))
     const folder = folderOf(moves[0].folderId)
     setUndo({
-      label: moves.length === 1 && folder ? t('Moved to {name}', { name: `${folderEmoji(folder)} ${folder.name}` }) : plural(moves.length, '{n} video moved', '{n} videos moved'),
+      label: moves.length === 1 && folder ? t('Moved to {name}', { name: placeLabel(folder) }) : plural(moves.length, '{n} video moved', '{n} videos moved'),
       restore: () => {
         setUndo(null)
         void putPlacesBack(before)
@@ -1096,9 +1099,6 @@ function VideoView() {
   // Your own folders at the top (those in the old Added by you too), in the order dragged
   const topFolders = [...foldersIn(null), ...foldersIn(ADDED)]
   const topOrder = inOrder(savedOrder, topFolders.map((folder) => folder.id))
-  // A folder as menus and windows name it: its emoji and name (Rewatch and Music: their name)
-  const placeLabel = (folder: VideoFolder | undefined) =>
-    !folder ? '' : folder.id === MUSIC ? t('Music') : builtIn(folder.id) ? folderName(folder) : `${folderEmoji(folder)} ${folder.name}`
   const newFolderInside = (folder: VideoFolder) => setNaming({ parentId: folder.id, sub: true })
   // One level up (out of Rewatch: to the top). At the top it lands just after the folder it was in.
   function moveOut(folder: VideoFolder) {
@@ -1357,7 +1357,7 @@ function VideoView() {
     const shown = filterVideos(filter)
     const places = [...new Set(shown.map((video) => video.folderId).filter((id) => id && id !== ADDED))]
     const place = places.length === 1 ? folderOf(places[0]) : undefined
-    const where = place ? t('in {folder}', { folder: place.id === REWATCH ? folderName(place) : `${folderEmoji(place)} ${place.name}` }) : places.length > 1 ? plural(places.length, 'in {n} folder', 'in {n} folders') : ''
+    const where = place ? t('in {folder}', { folder: placeLabel(place) }) : places.length > 1 ? plural(places.length, 'in {n} folder', 'in {n} folders') : ''
     return (
       <div className="video-filter-head">
         <ChannelPicture src={icon} />
@@ -1843,7 +1843,7 @@ function VideoView() {
       {deleting && (
         <Dialog
           request={{
-            title: t('Delete {name}?', { name: deleting.name }),
+            title: t('Delete {name}?', { name: placeLabel(deleting) }),
             // Music's folders: back in Music's list; any other's videos: in To sort, playlists under Playlists
             message: inMusic(allFolders).has(deleting.id)
               ? foldersIn(deleting.id).length
