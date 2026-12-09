@@ -4,6 +4,21 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** dossiers suggérés : une vidéo À trier montre le dossier qui lui va (✦)
+- **Nouveau :** Entrée sur une vidéo À trier la met dans son dossier suggéré
+- **Nouveau :** fenêtre de dossier : emoji, vos mots, ce qu’il a appris pour suggérer
+- **Nouveau :** dossiers dans des dossiers, jusqu’à 3 niveaux (clic droit sur un dossier)
+- **Nouveau :** Ajouter des vidéos prend plusieurs liens et les met dans un dossier
+- **Nouveau :** Ctrl+V avec plusieurs liens dans l’onglet Vidéo ouvre Ajouter des vidéos
+- **Nouveau :** bouton dossier sur la vidéo sous la souris (Paramètres vidéo → Liste)
+- **Nouveau :** colonne et file d’attente de chaque côté, ou la file en haut de la liste
+- **Changé :** la colonne d’À regarder : Toutes, À trier, vos dossiers, mois, chaînes
+- **Changé :** À regarder est une liste par mois d’ajout, filtrée par la colonne
+- **Changé :** les dossiers d’une chaîne sont à vous, dans un dossier 📺 à son nom
+- **Changé :** À revoir et Musique sont des lignes de la colonne, avec leurs dossiers
+- **Supprimé :** Par chaîne dans Musique, et le réglage Lignes des sections en couleur
+
 ## [2.2.0] - 2026-12-08
 
 **Application**
