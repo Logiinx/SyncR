@@ -13,7 +13,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** Ctrl+V avec plusieurs liens dans l’onglet Vidéo ouvre Ajouter des vidéos
 - **Nouveau :** bouton dossier sur la vidéo sous la souris (Paramètres vidéo → Liste)
 - **Nouveau :** colonne et file d’attente de chaque côté, ou la file en haut de la liste
-- **Nouveau :** glissez le bord de la file d’attente pour l’élargir, ses images grandissent
+- **Nouveau :** glissez le bord de la colonne ou de la file d’attente pour changer sa largeur
 - **Amélioré :** l’onglet Vidéo remplit la fenêtre quand le Board est masqué
 - **Changé :** la colonne d’À regarder : Toutes, À trier, vos dossiers, mois, chaînes
 - **Changé :** À regarder est une liste par mois d’ajout, filtrée par la colonne

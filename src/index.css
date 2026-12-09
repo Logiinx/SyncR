@@ -11098,17 +11098,22 @@ button.history-row.selected {
   font-size: 1.07em;
 }
 
-/* Its line while the mouse can drag it (videoQueueWidth.ts): lit like the Board's edge */
-.video-toc.queue-edge {
+/* A side column's line while the mouse can drag it (videoColumnWidths.ts): lit like the Board's edge.
+   The Queue's and the column of names' (.names-edge, its line on the list's side too). */
+.video-toc.queue-edge,
+.video-toc.names-edge {
   cursor: ew-resize;
 }
 
-.video-toc.queue-edge > .video-queue-column {
+.video-toc.queue-edge > .video-queue-column,
+.video-toc.names-edge.column-right > .video-toc-side {
   border-color: var(--accent);
   box-shadow: -3px 0 0 var(--accent);
 }
 
-.video-toc.queue-edge.queue-left > .video-queue-column {
+.video-toc.queue-edge.queue-left > .video-queue-column,
+.video-toc.names-edge > .video-toc-side {
+  border-color: var(--accent);
   box-shadow: 3px 0 0 var(--accent);
 }
 
@@ -11165,52 +11170,47 @@ button.history-row.selected {
   background: color-mix(in srgb, var(--text) 12%, var(--bg));
 }
 
-.video-queue-drop {
-  margin-top: 10px;
-  padding: 14px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
-  color: var(--text-dim);
-  font-size: 0.85em;
-  text-align: center;
-}
-
 /* To watch with All follows (user, 2026-12-08, mockup video-column-variants.html "Chosen"): a
    column of names on the left, the list on the right under headings that stay pinned while their
-   videos scroll. Both pin right under the bar's background (12 px above the bar, 12 px under it). */
+   videos scroll. Both pin right under the bar's background (12 px above the bar, 12 px under it).
+   The column's width: dragged on its line (videoColumnWidths.ts, --names-width, user 2026-12-09),
+   else 22 % of the page up to 230 px. 150 to 400 px, and the list keeps 420 px next to it and the
+   gap (438): the same numbers as videoColumnWidths.ts, so a smaller window shrinks it too. */
 .video-toc {
   --toc-top: calc(24px + var(--video-bar-height, 33px));
+  --names-col: clamp(150px, var(--names-width, min(22%, 230px)), max(150px, min(400px, 100% - 438px)));
   display: grid;
-  grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr);
+  grid-template-columns: var(--names-col) minmax(0, 1fr);
   gap: 0 18px;
   align-items: start;
 }
 
 /* The Queue on a side too (.video-queue-column), next to the list; the column stays at the window's
    edge (Settings → Video, user 2026-12-08). The parts are in the page in this order.
-   Its width: dragged on its line (videoQueueWidth.ts, --queue-width), else about a quarter of the page up
+   Its width: dragged on its line (videoColumnWidths.ts, --queue-width), else about a quarter of the page up
    to 340 px (mockup video-space-queue.html B2). Never under 230 px (its pictures keep 100 px), and the
-   list keeps 420 px next to the column of names (230 px at most) and the gaps: the same numbers as
-   videoQueueWidth.ts, so a smaller window shrinks a dragged Queue too. */
+   list keeps 420 px next to the column of names and the two gaps (456). The column of names leaves
+   the Queue its 230 px at least (686), so a smaller window shrinks the Queue first. */
 .video-toc.with-queue {
-  --queue-col: clamp(230px, var(--queue-width, min(27%, 340px)), max(230px, 100% - 686px));
-  grid-template-columns: clamp(150px, 22%, 230px) minmax(0, 1fr) var(--queue-col);
+  --names-col: clamp(150px, var(--names-width, min(22%, 230px)), max(150px, min(400px, 100% - 686px)));
+  --queue-col: clamp(230px, var(--queue-width, min(27%, 340px)), max(230px, 100% - var(--names-col) - 456px));
+  grid-template-columns: var(--names-col) minmax(0, 1fr) var(--queue-col);
 }
 
 .video-toc.with-queue.queue-left {
-  grid-template-columns: clamp(150px, 22%, 230px) var(--queue-col) minmax(0, 1fr);
+  grid-template-columns: var(--names-col) var(--queue-col) minmax(0, 1fr);
 }
 
 .video-toc.column-right {
-  grid-template-columns: minmax(0, 1fr) clamp(150px, 22%, 230px);
+  grid-template-columns: minmax(0, 1fr) var(--names-col);
 }
 
 .video-toc.with-queue.column-right {
-  grid-template-columns: minmax(0, 1fr) var(--queue-col) clamp(150px, 22%, 230px);
+  grid-template-columns: minmax(0, 1fr) var(--queue-col) var(--names-col);
 }
 
 .video-toc.with-queue.queue-left.column-right {
-  grid-template-columns: var(--queue-col) minmax(0, 1fr) clamp(150px, 22%, 230px);
+  grid-template-columns: var(--queue-col) minmax(0, 1fr) var(--names-col);
 }
 
 /* Their line on the list's side */
