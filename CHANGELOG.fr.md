@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Vidéo** (PC uniquement)
+- **Amélioré :** le dossier autour est suggéré quand celui à l’intérieur n’est pas nettement devant
 - **Corrigé :** une vidéo ajoutée de nouveau à À trier ne revient plus dans son ancien dossier
 - **Corrigé :** Annuler dans Ajouter des vidéos s’arrête avant les liens pas encore lus
 - **Corrigé :** coller un texte avec des liens d’autres sites n’ouvre plus Ajouter des vidéos

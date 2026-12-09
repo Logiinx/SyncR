@@ -206,10 +206,16 @@ export function suggestFolder(model: SuggestModel, video: ToPlace): Suggestion |
   }
   // A folder and one inside it both fit about as well: the inner one (more precise) wins
   const left = all.filter((one) => !all.some((other) => other !== one && other.points >= ENOUGH && other.points >= one.points - 1 && inside(other.folderId, one.folderId)))
-  const [best] = left.sort((a, b) => b.points - a.points)
-  if (!best || best.points < ENOUGH) return null
   // Clearly ahead of every other folder but its own parents (also those set aside above for a
-  // folder inside them: 3 levels deep, an outer one could fit as well as best)
-  const next = Math.max(0, ...all.filter((other) => other !== best && !inside(best.folderId, other.folderId)).map((other) => other.points))
-  return best.points - next >= AHEAD ? best : null
+  // folder inside them: 3 levels deep, an outer one could fit as well as best) and those inside it
+  // (the same topic, more precise)
+  const clearlyAhead = (one: Suggestion) => {
+    const others = all.filter((other) => other !== one && !inside(one.folderId, other.folderId) && !inside(other.folderId, one.folderId))
+    return one.points >= ENOUGH && one.points - Math.max(0, ...others.map((other) => other.points)) >= AHEAD
+  }
+  const [best] = left.sort((a, b) => b.points - a.points)
+  if (!best) return null
+  if (clearlyAhead(best)) return best
+  // The inner one isn't clearly ahead, but a folder around it may be (user, 2026-12-09): the best of those
+  return all.filter((other) => inside(best.folderId, other.folderId)).sort((a, b) => b.points - a.points).find(clearlyAhead) ?? null
 }

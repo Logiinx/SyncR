@@ -96,6 +96,25 @@ describe('mockup 9', () => {
     expect(suggested('Trail running at dawn', 'Wild Trails', folders, [sorted('hiking', 'Wild Trails', 'Three passes in one day')])).toBe('hiking')
   })
 
+  test('the inner folder not clearly ahead: the folder around it, when that one is', () => {
+    // outdoors 8 (two of your words), hiking inside it 7 (its channel, 3 videos), running 6 (a word of
+    // yours + a learned one): hiking is only 1 ahead of running, outdoors 2
+    const folders = [folder('outdoors', { words: ['trail', 'dawn'] }), folder('hiking', { parentId: 'outdoors' }), folder('running', { words: ['crew'] })]
+    const teachers = [
+      sorted('hiking', 'Wild Trails', 'Three passes'),
+      sorted('hiking', 'Wild Trails', 'Ridge walk'),
+      sorted('hiking', 'Wild Trails', 'Summit fog'),
+      sorted('running', 'Club Channel', 'Running club meetup'),
+      sorted('running', 'Shoe Channel', 'Running shoes review'),
+    ]
+    const points = Object.fromEntries(scores(learn(folders, teachers), video('Wild Trails', 'Trail running at dawn with the crew')).map((one) => [one.folderId, one.points]))
+    expect(points).toEqual({ outdoors: 8, hiking: 7, running: 6 })
+    expect(suggested('Trail running at dawn with the crew', 'Wild Trails', folders, teachers)).toBe('outdoors')
+    // The folder around it not clearly ahead either (running 8, as much as outdoors): nothing
+    const close = [folders[0], folders[1], folder('running', { words: ['crew', 'dawn'] })]
+    expect(suggested('Trail running at dawn with the crew', 'Wild Trails', close, teachers.slice(0, 3))).toBeNull()
+  })
+
   test('freeze: Games keeps Speedrun Archive after its videos moved to Tech, and Tech does not learn it', () => {
     const before = learn(FOLDERS, SORTED)
     const games = { ...FOLDERS.find((one) => one.id === 'games')!, frozen: before.learned.get('games') }
@@ -213,11 +232,17 @@ describe('any folders and videos', () => {
         const its = list.find((one) => one.id === best.folderId)!
         expect(its.suggests).not.toBe(false)
         expect(best.points).toBeGreaterThanOrEqual(3)
-        // Ahead of every folder that isn't one of its parents by 2 or more
-        const parents = new Set<string>()
-        for (let at = its.parentId; at; at = list.find((one) => one.id === at)?.parentId ?? null) parents.add(at)
+        // Ahead by 2 or more of every folder that isn't one of its parents or inside it
+        const parentsOf = (id: string) => {
+          const parents = new Set<string>()
+          for (let at = list.find((one) => one.id === id)?.parentId ?? null; at; at = list.find((one) => one.id === at)?.parentId ?? null) parents.add(at)
+          return parents
+        }
+        const parents = parentsOf(best.folderId)
         for (const other of scores(model, video(ch, newTitle))) {
-          if (other.folderId !== best.folderId && !parents.has(other.folderId)) expect(best.points - other.points).toBeGreaterThanOrEqual(2)
+          if (other.folderId !== best.folderId && !parents.has(other.folderId) && !parentsOf(other.folderId).has(best.folderId)) {
+            expect(best.points - other.points).toBeGreaterThanOrEqual(2)
+          }
         }
       }),
     )

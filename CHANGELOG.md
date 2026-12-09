@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Video** (PC only)
+- **Better:** the outer folder is suggested when the one inside it isn’t clearly ahead
 - **Fixed:** a video added again to To sort no longer lands in its old folder
 - **Fixed:** Cancel in Add videos stops before the links not read yet
 - **Fixed:** pasting a text with other sites’ links no longer opens Add videos
