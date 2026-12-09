@@ -45,10 +45,33 @@ export function useKeyboardLanguage() {
 function send() {
   if (!isPcApp()) return
   const { on, screen, corner, follow, size } = current
-  invoke('keyboard_language_config', { config: { on, screen, corner, follow, size } }).catch(console.error)
+  const colors = badgeColors()
+  sentColors = JSON.stringify(colors)
+  invoke('keyboard_language_config', { config: { on, screen, corner, follow, size, colors } }).catch(console.error)
 }
 
-// Main window only (main.tsx), once at start
+// The badge follows Appearance → Background (gray, Black, OLED): the colors of SyncR's menus and
+// windows, as [red, green, blue]. A canvas turns any CSS color into #rrggbb.
+let sentColors = ''
+function badgeColors() {
+  const css = getComputedStyle(document.documentElement)
+  const context = document.createElement('canvas').getContext('2d')
+  const rgb = (name: string) => {
+    if (!context) return undefined
+    context.fillStyle = '#000'
+    context.fillStyle = css.getPropertyValue(name).trim()
+    const hex = String(context.fillStyle)
+    return /^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) : undefined
+  }
+  const [background, border, text] = [rgb('--bg-overlay'), rgb('--border-strong'), rgb('--text')]
+  return background && border && text ? { background, border, text } : null
+}
+
+// Main window only (main.tsx), once at start. Background changed (a class on the page): the new
+// colors go to the badge.
 export function startKeyboardLanguage() {
   if (current.on) send()
+  new MutationObserver(() => {
+    if (current.on && JSON.stringify(badgeColors()) !== sentColors) send()
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 }

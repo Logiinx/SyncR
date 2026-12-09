@@ -61,10 +61,16 @@ fn size_named(name: &str) -> Size {
   }
 }
 
-// In SyncR's colors (index.css: --bg-overlay, --border-strong, --text)
-const BACKGROUND: [u8; 3] = [0x20, 0x20, 0x20];
-const BORDER: [u8; 3] = [0x3a, 0x3a, 0x3a];
-const TEXT: [u8; 3] = [0xe4, 0xe4, 0xe4];
+// In SyncR's colors (index.css: --bg-overlay, --border-strong, --text), sent by the page so they
+// follow Appearance → Background (gray, Black, OLED). These: the gray ones, when none came.
+#[derive(serde::Deserialize, Clone, PartialEq)]
+pub struct Colors {
+  background: [u8; 3],
+  border: [u8; 3],
+  text: [u8; 3],
+}
+
+const GRAY: Colors = Colors { background: [0x20, 0x20, 0x20], border: [0x3a, 0x3a, 0x3a], text: [0xe4, 0xe4, 0xe4] };
 
 // Settings → Keyboard language. screen: the chosen monitor's device path (screens.rs: stays the
 // same when Windows renumbers the screens), None = the main one; corner: "bottom-right"…; follow: on the screen of the window you type in.
@@ -77,6 +83,8 @@ pub struct Config {
   follow: bool,
   #[serde(default)]
   size: String, // "small" (also when missing), "medium", "large"
+  #[serde(default)]
+  colors: Option<Colors>,
 }
 
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None); // None: off
@@ -326,7 +334,7 @@ fn show(local: &mut Local, text: &str) {
   let monitor = screen(&config);
   let dpi = monitor_dpi(monitor);
   let Some(work) = work_area(monitor) else { return };
-  let Some(picture) = draw(text, dpi, &size_named(&config.size)) else { return };
+  let Some(picture) = draw(text, dpi, &size_named(&config.size), config.colors.as_ref().unwrap_or(&GRAY)) else { return };
   let (width, height) = (picture.width as i32, picture.height as i32);
   let gap = margin(monitor);
   let x = if config.corner.ends_with("left") { work.left + gap } else { work.right - gap - width };
@@ -416,7 +424,7 @@ fn hide(local: &mut Local) {
 // The badge: a rounded box with a thin edge, the text in its exact middle (measured from the
 // letters' own pixels: Windows centers the line, which puts capitals a little low). Premultiplied
 // colors, as Windows wants them.
-fn draw(text: &str, dpi: u32, look: &Size) -> Option<Canvas> {
+fn draw(text: &str, dpi: u32, look: &Size, colors: &Colors) -> Option<Canvas> {
   let size = |px: i32| taskbar::scaled(px, dpi);
   let scale = dpi as f32 / 96.0;
   let (pad, height, text_px) = (size(look.pad), size(look.height), size(look.text_px));
@@ -462,8 +470,8 @@ fn draw(text: &str, dpi: u32, look: &Size) -> Option<Canvas> {
     let ink = letter(x, y) * inner;
     let alpha = ink + outer * (1.0 - ink);
     let channel = |part: usize| {
-      let under = BACKGROUND[part] as f32 * inner + BORDER[part] as f32 * (outer - inner).max(0.0);
-      (TEXT[part] as f32 * ink + under * (1.0 - ink)).round().clamp(0.0, 255.0) as u8
+      let under = colors.background[part] as f32 * inner + colors.border[part] as f32 * (outer - inner).max(0.0);
+      (colors.text[part] as f32 * ink + under * (1.0 - ink)).round().clamp(0.0, 255.0) as u8
     };
     pixel[0] = channel(2);
     pixel[1] = channel(1);
