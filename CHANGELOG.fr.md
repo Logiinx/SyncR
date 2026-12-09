@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Amélioré :** les réglages qui dépendent d’un autre sont en retrait sous lui, grisés s’il est désactivé
+
 **Vidéo** (PC uniquement)
 - **Supprimé :** réglage Miniatures plus grandes (Paramètres vidéo → Liste)
 

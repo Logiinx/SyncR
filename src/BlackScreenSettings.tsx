@@ -88,6 +88,7 @@ export default function BlackScreenSection() {
         </SettingRow>
         <fieldset className="settings-part" disabled={!settings.clickThrough}>
           <SettingRow
+            sub
             label={t('Darkness while the mouse moves')}
             value={percentText(Math.min(settings.movingDarkness, settings.darkness))}
             about={t('With click-through: while the mouse moves over the black, it gets this light, then dark again a moment after the mouse stops. Never darker than the darkness above.')}
@@ -103,6 +104,7 @@ export default function BlackScreenSection() {
             />
           </SettingRow>
           <SettingRow
+            sub
             label={t('Back to dark after')}
             value={settings.darkenAfter === 0 ? t('Instant') : t('{n} s', { n: decimal(settings.darkenAfter / 1000, settings.darkenAfter % 1000 ? 1 : 0) })}
             about={t('How long the mouse stays still before the black gets dark again.')}

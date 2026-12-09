@@ -153,7 +153,7 @@ export default function VideoSection() {
             <SettingRow label={t('Colored sections')} synced about={t('The Queue and Rewatch each get their own color. Off: all gray.')}>
               <input type="checkbox" checked={sections.on} onChange={(e) => void saveSectionColors({ on: e.target.checked })} />
             </SettingRow>
-            <SettingRow label={t('Section colors')}>
+            <SettingRow label={t('Section colors')} sub off={!sections.on}>
               <span className="tab-color-buttons">
                 {(Object.keys(sectionNames) as SectionName[]).map((name) => (
                   <button

@@ -6190,6 +6190,39 @@ button {
   min-width: 0;
 }
 
+/* A setting that needs the one above it (SettingRow's `sub`): indented, with a thin line on its
+   left, joined across several in a row (user, 2026-12-09); grayed while that one is off (`off`) */
+.settings-row.settings-row-sub {
+  position: relative;
+}
+
+.settings-row.settings-row-sub > .settings-row-label {
+  padding-left: 22px;
+}
+
+.settings-row.settings-row-sub::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
+.settings-row.settings-row-sub + .settings-row-sub::after {
+  top: 0;
+}
+
+.settings-row.settings-row-sub:has(+ .settings-row-sub)::after {
+  bottom: -1px; /* over the row's line */
+}
+
+.settings-row.settings-row-off > .settings-row-label {
+  color: var(--text-dim);
+}
+
 /* An icon inside a setting's name ("✕ hides SyncR in the tray") */
 .settings-row-label > svg {
   vertical-align: -2px;

@@ -136,6 +136,8 @@ export default function HardwareSection() {
               <InfoTip label={aboutLabel(t('Hide during full screen'))}>{fullScreenAbout()}</InfoTip>
             </>
           }
+          sub
+          off={!settings.onTop}
         >
           <input type="checkbox" checked={settings.hideFullScreen} disabled={!settings.onTop} onChange={(e) => saveHardware({ hideFullScreen: e.target.checked })} />
         </SettingRow>
@@ -282,7 +284,7 @@ function LimitsRow({ sensor, label, settings }: { sensor: HotSensor; label: stri
     />
   )
   return (
-    <SettingRow label={label}>
+    <SettingRow label={label} sub off={!settings.hot}>
       {field(0)}
       {field(1)}
     </SettingRow>

@@ -131,11 +131,13 @@ function SteamPart({ proxyReady }: { proxyReady: boolean }) {
             </InfoTip>
           </>
         }
+        sub
+        off={!profile?.link}
       >
         <input
           type="checkbox"
           checked={!!follow}
-          disabled={follow === undefined}
+          disabled={follow === undefined || !profile?.link}
           onChange={async (e) => {
             const on = e.target.checked // read first: the box shows the saved value again meanwhile
             await saveSteamFollow(on)

@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Better:** settings that need another one sit indented under it, grayed while it’s off
+
 **Video** (PC only)
 - **Removed:** Bigger thumbnails setting (Video settings → List)
 

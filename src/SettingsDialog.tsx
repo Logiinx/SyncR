@@ -356,17 +356,19 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         </select>
       </SettingRow>
       <SettingRow
-        label={t('Cards start with')}
-        about={t('For posts (X, Reddit, Bluesky…): who wrote it, or the post’s text and picture. With The post, other links also show the page’s picture instead of the site’s icon.')}
+        label={t('Link cards in a row')}
+        sub
+        off={links.style === 'off'}
+        about={t('When 2 or more lines in a row each hold only a link card, show them as a list, side by side, as small chips, or folded into one line.')}
       >
         <select
-          value={links.order}
-          disabled={links.style === 'off' && links.hover === 'off'}
-          onChange={(e) => updateLinks({ order: e.target.value as CardOrder })}
+          value={links.groups}
+          disabled={links.style === 'off'}
+          onChange={(e) => updateLinks({ groups: e.target.value as GroupStyle })}
         >
-          {(Object.keys(CARD_ORDERS) as CardOrder[]).map((id) => (
+          {(Object.keys(GROUP_STYLES) as GroupStyle[]).map((id) => (
             <option key={id} value={id}>
-              {t(CARD_ORDERS[id])}
+              {t(GROUP_STYLES[id])}
             </option>
           ))}
         </select>
@@ -387,22 +389,23 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         </SettingRow>
       )}
       <SettingRow
-        label={t('Link cards in a row')}
-        about={t('When 2 or more lines in a row each hold only a link card, show them as a list, side by side, as small chips, or folded into one line.')}
+        label={t('Cards start with')}
+        off={links.style === 'off' && links.hover === 'off'}
+        about={t('For posts (X, Reddit, Bluesky…): who wrote it, or the post’s text and picture. With The post, other links also show the page’s picture instead of the site’s icon.')}
       >
         <select
-          value={links.groups}
-          disabled={links.style === 'off'}
-          onChange={(e) => updateLinks({ groups: e.target.value as GroupStyle })}
+          value={links.order}
+          disabled={links.style === 'off' && links.hover === 'off'}
+          onChange={(e) => updateLinks({ order: e.target.value as CardOrder })}
         >
-          {(Object.keys(GROUP_STYLES) as GroupStyle[]).map((id) => (
+          {(Object.keys(CARD_ORDERS) as CardOrder[]).map((id) => (
             <option key={id} value={id}>
-              {t(GROUP_STYLES[id])}
+              {t(CARD_ORDERS[id])}
             </option>
           ))}
         </select>
       </SettingRow>
-      <SettingRow label={t('Make cards for')} synced>
+      <SettingRow label={t('Make cards for')} synced off={links.style === 'off' && links.hover === 'off'}>
         <select
           value={links.allSites ? 'all' : 'sites'}
           disabled={links.style === 'off' && links.hover === 'off'}
@@ -416,6 +419,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         className="settings-row-sites"
         label={t('Sites with cards')}
         synced
+        sub
+        off={(links.style === 'off' && links.hover === 'off') || links.allSites}
         about={t('Separate them with commas. A site’s subdomains count too (x.com covers m.x.com).')}
       >
         <SitesInput
@@ -564,6 +569,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       {/* A short sign that a sync worked (syncSign.ts); nothing without animations */}
       <SettingRow
         label={t('Sync visual indicator')}
+        sub
+        off={!appearance.animations}
         about={t('A short flash after a sync that sent or got changes, and when you click the sync button.')}
       >
         <span className="sync-sign-controls">
@@ -596,7 +603,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           >
             <input type="checkbox" checked={tabColors.on} onChange={(e) => saveTabColors({ on: e.target.checked })} />
           </SettingRow>
-          <SettingRow label={t('Icon colors')}>
+          <SettingRow label={t('Icon colors')} sub off={!tabColors.on}>
             <span className="tab-color-buttons">
               {colorTabs.map((kind) => (
                 <button
@@ -673,6 +680,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </SettingRow>
       <SettingRow
         label={t('Start hidden in the tray')}
+        sub
+        off={!autostart}
         about={t('When SyncR starts with Windows, it stays in the tray instead of opening its window.')}
       >
         <input
