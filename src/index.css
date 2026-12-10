@@ -5826,12 +5826,34 @@ button {
     box-shadow: 4px 0 16px rgb(0 0 0 / 40%);
   }
 
+  /* The window's left edge: touching it opens the sidebar like hovering ☰ (App.tsx). Maximized,
+     the screen's edge stops the mouse there. Under the opened panel (level 11). */
+  .sidebar-edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 6px;
+    z-index: 10;
+  }
+
   .board.slide-in {
     animation: board-in var(--open-big) var(--ease-open);
   }
 
   .sidebar.slide-in {
     animation: sidebar-in var(--open-big) var(--ease-open);
+  }
+
+  /* Opened by hovering: quicker, it should feel at hand (user, 2026-12-10) */
+  .sidebar.peek.slide-in {
+    animation-duration: var(--peek-in);
+  }
+}
+
+@media (max-width: 699px) {
+  .sidebar-edge {
+    display: none;
   }
 }
 

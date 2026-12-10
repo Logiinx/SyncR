@@ -5,6 +5,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** toucher le bord gauche de la fenêtre montre la liste des notes (PC uniquement)
+- **Amélioré :** survoler ☰ montre la liste des notes plus tôt et plus vite (PC uniquement)
 - **Corrigé :** pointeur toujours visible sur l’écran noir avec clic à travers (PC uniquement)
 
 ## [2.4.3] - 2026-12-10

@@ -138,29 +138,51 @@ function App() {
   // Settings was already open)
   const [settingsStart, setSettingsStart] = useState<{ start?: SettingsStart; key: number }>({ key: 0 })
 
-  // PC, mouse: hovering the ☰ button opens the sidebar over the note after 0.3 s ("peek"); it
-  // closes 0.5 s after the mouse left the button and the panel (not while one of its menus or
-  // windows is up). A click on ☰ pins it as usual (it then pushes the note).
+  // PC, mouse: the sidebar opens over the note ("peek") when the mouse rests on ☰ (0.12 s, once it
+  // slows down: a fast pass on the way to the tabs doesn't open it) or touches the window's left
+  // edge (0.06 s, a thin strip under the top bar). It closes 0.3 s after the mouse left ☰, the edge
+  // and the panel (not while one of its menus or windows is up). Nothing opens while a mouse
+  // button is held (dragging, selecting). A click on ☰ pins it as usual (it then pushes the note).
   const [sidebarPeek, setSidebarPeek] = useState(false)
   const [overSidebar, setOverSidebar] = useState(false)
+  const peekTimer = useRef<number>(undefined)
+  const menuMove = useRef<{ x: number; y: number; t: number } | null>(null)
   const busy = !!menu || !!dialog || settingsOpen
   useEffect(() => {
-    if (sidebarOpen || overSidebar === sidebarPeek || (!overSidebar && busy)) return
-    const timer = setTimeout(() => setSidebarPeek(overSidebar), overSidebar ? 300 : 500)
+    if (sidebarOpen || !sidebarPeek || overSidebar || busy) return
+    const timer = setTimeout(() => setSidebarPeek(false), 300)
     return () => clearTimeout(timer)
   }, [sidebarOpen, overSidebar, sidebarPeek, busy])
   // Pinned (or a note picked): the peek is over. The mouse counts as gone, else the panel would
   // open again under it (a removed panel never tells that the mouse left).
   function endPeek() {
+    clearTimeout(peekTimer.current)
     setSidebarPeek(false)
     setOverSidebar(false)
   }
   useEffect(() => {
     if (sidebarOpen) endPeek()
   }, [sidebarOpen])
-  function hoverSidebar(over: boolean) {
+  // openAfter: ms before it opens (☰, the edge); none for the panel itself (already open)
+  function hoverSidebar(over: boolean, openAfter?: number) {
+    clearTimeout(peekTimer.current)
     if (over && (sidebarOpen || isNarrowScreen())) return
     setOverSidebar(over)
+    if (over && openAfter !== undefined) peekTimer.current = window.setTimeout(() => setSidebarPeek(true), openAfter)
+  }
+  function hoverStart(e: React.PointerEvent, openAfter: number) {
+    if (e.pointerType !== 'mouse' || e.buttons) return
+    menuMove.current = null
+    hoverSidebar(true, openAfter)
+  }
+  // On ☰: while the mouse still moves fast, it's passing through: wait until it slows down
+  function moveOnMenu(e: React.PointerEvent) {
+    if (e.pointerType !== 'mouse' || e.buttons || sidebarOpen || sidebarPeek) return
+    const before = menuMove.current
+    menuMove.current = { x: e.clientX, y: e.clientY, t: e.timeStamp }
+    if (!before) return
+    const speed = Math.hypot(e.clientX - before.x, e.clientY - before.y) / Math.max(1, e.timeStamp - before.t)
+    if (speed > 0.5) hoverSidebar(true, 120)
   }
 
   useEffect(() => {
@@ -326,7 +348,8 @@ function App() {
             setSidebarOpen(!sidebarOpen)
             endPeek()
           }}
-          onPointerEnter={(e) => e.pointerType === 'mouse' && hoverSidebar(true)}
+          onPointerEnter={(e) => hoverStart(e, 120)}
+          onPointerMove={moveOnMenu}
           onPointerLeave={() => hoverSidebar(false)}
           title={t('Notes')}
         >
@@ -350,6 +373,9 @@ function App() {
       <UpdateBanner />
 
       <div className="body" ref={bodyRef}>
+        {!sidebarOpen && (
+          <div className="sidebar-edge" onPointerEnter={(e) => hoverStart(e, 60)} onPointerLeave={() => hoverSidebar(false)} />
+        )}
         {(sidebarOpen || sidebarPeek) && (
           <Sidebar
             peek={!sidebarOpen}

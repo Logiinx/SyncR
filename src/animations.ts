@@ -17,6 +17,8 @@ export const TIMING = {
   closeSmall: 170,
   openPhone: 340, // side panels on the phone: a bit quicker
   closePhone: 240,
+  peekIn: 260, // the sidebar opened by hovering (App.tsx): quicker, it should feel at hand
+  peekOut: 180,
 }
 export const EASE_OPEN = 'cubic-bezier(0.32, 0.72, 0, 1)' // gentle start, smooth stop: things arriving
 export const EASE_CLOSE = 'cubic-bezier(0.4, 0, 0.6, 0.6)' // things leaving
@@ -446,7 +448,8 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
     (el) => {
       const phone = matchMedia('(max-width: 699px)').matches
       const away = `translateX(${el.matches('.board') ? 100 : -100}%)`
-      return [play(el, [{ transform: 'none' }, { transform: away }], phone ? TIMING.closePhone : TIMING.closeBig)]
+      const time = phone ? TIMING.closePhone : el.matches('.peek') ? TIMING.peekOut : TIMING.closeBig
+      return [play(el, [{ transform: 'none' }, { transform: away }], time)]
     },
   ],
   ['.backdrop', (el) => [play(el, [{ opacity: 1 }, { opacity: 0 }], TIMING.closePhone)]],
