@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-10
+
 **Application**
 - **Corrigé :** widgets visibles un instant à l’arrivée de l’écran noir (PC uniquement)
 
