@@ -151,6 +151,11 @@ static FLOATING: Mutex<Option<isize>> = Mutex::new(None);
 
 // Checked each second (the widget's thread): a change draws the strip again (the widget is being
 // drawn already)
+// The black screen came or went (black_screen.rs): the widget's full-screen checks done now
+pub fn recheck_full_screen() {
+  widget::recheck();
+}
+
 fn check_floating() {
   let place = lock(&CONFIG).as_ref().filter(|config| config.show_as == "strip" && config.float_full_screen).map(|config| config.place);
   // Kept while Spotify is closed too: the floating widget fades out like the widget does (song_gone)

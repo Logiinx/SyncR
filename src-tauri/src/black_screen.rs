@@ -82,6 +82,20 @@ pub fn covers(monitor: &RECT) -> bool {
   lock(&COVERED).iter().any(|r| r.left >= monitor.left && r.right <= monitor.right && r.top == monitor.top && r.bottom == monitor.bottom)
 }
 
+// Set before the black shows (and after it's gone), then the widgets check at once instead of at
+// their next second: no flash of a widget over the black
+fn set_covered(places: &[RECT]) {
+  {
+    let mut covered = lock(&COVERED);
+    if covered.len() == places.len() && covered.iter().zip(places).all(|(a, b)| same_rect(a, b)) {
+      return;
+    }
+    *covered = places.to_vec();
+  }
+  crate::hardware::widget::recheck();
+  crate::spotify::recheck_full_screen();
+}
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
   mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -187,7 +201,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
   match message {
     WM_HOTKEY => {
       if is_on() {
-        hide();
+        turn_off();
       } else {
         show();
       }
@@ -218,7 +232,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       0
     }
     WM_CLOSE => {
-      hide();
+      turn_off();
       unsafe {
         UnregisterHotKey(window, SHORTCUT);
         DestroyWindow(window);
@@ -308,6 +322,7 @@ fn show() {
     watch_mouse(config.click_through);
     return;
   }
+  set_covered(&places);
   hide();
   if places.is_empty() {
     return;
@@ -341,11 +356,12 @@ fn show() {
     }
     blacks.push((black, place));
   }
+  // Some windows couldn't be made: only those count
+  set_covered(&blacks.iter().map(|(_, place)| *place).collect::<Vec<_>>());
   if blacks.is_empty() {
     return;
   }
   let hook = unsafe { SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, null_mut(), Some(window_switched), 0, 0, WINEVENT_OUTOFCONTEXT) };
-  *lock(&COVERED) = blacks.iter().map(|(_, place)| *place).collect();
   LOCAL.with_borrow_mut(|local| {
     local.blacks = blacks;
     local.hook = hook;
@@ -357,8 +373,8 @@ fn show() {
   wake_pointer();
 }
 
+// The black's windows gone (see turn_off: show calls this too, before making them again)
 fn hide() {
-  lock(&COVERED).clear();
   let (blacks, hook, controller) = LOCAL.with_borrow_mut(|local| (std::mem::take(&mut local.blacks), std::mem::replace(&mut local.hook, null_mut()), local.controller));
   unsafe {
     if !hook.is_null() {
@@ -376,6 +392,12 @@ fn hide() {
     local.lit = false;
     local.fade = None;
   });
+}
+
+// The black taken away: the widgets come back once it's gone
+fn turn_off() {
+  hide();
+  set_covered(&[]);
 }
 
 // The see-through levels: normal, and while the mouse moves (never darker than normal)

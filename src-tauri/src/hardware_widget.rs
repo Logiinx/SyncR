@@ -58,6 +58,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use windows_sys::Win32::System::SystemServices::MK_CONTROL;
 
 const WM_REFRESH: u32 = WM_APP + 1;
+const WM_RECHECK: u32 = WM_APP + 2; // the black screen came or went (recheck)
 const CHECK_TIMER: usize = 1;
 const WATCH_TIMER: usize = 2; // click-through: the mouse and Ctrl (follow_mouse)
 const CONTROLLER_CLASS: &str = "SyncRHardwareControl";
@@ -288,6 +289,14 @@ pub fn hardware_widget(app: AppHandle, content: Option<Content>) {
   std::thread::spawn(move || run(start));
 }
 
+// The black screen came or went (black_screen.rs): "Hide during full screen" checked now
+pub fn recheck() {
+  let controller = *lock(&CONTROLLER);
+  if controller != 0 {
+    unsafe { PostMessageW(controller as HWND, WM_RECHECK, 0, 0) };
+  }
+}
+
 fn stop() {
   STARTS.fetch_add(1, Ordering::SeqCst);
   let controller = std::mem::take(&mut *lock(&CONTROLLER));
@@ -419,8 +428,9 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       }
       0
     }
-    // A monitor came or went: away from it, or back to it, at once (place_now; else the next second)
-    WM_DISPLAYCHANGE => {
+    // A monitor came or went: away from it, or back to it, at once (place_now; else the next second).
+    // The black screen too: "Hide during full screen" at once, no flash until the next second.
+    WM_DISPLAYCHANGE | WM_RECHECK => {
       show(true);
       0
     }

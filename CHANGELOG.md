@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** widgets flashing a moment when the black screen turns on (PC only)
+
 ## [2.4.1] - 2026-12-10
 
 **App**

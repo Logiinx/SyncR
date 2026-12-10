@@ -93,6 +93,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 const WM_REFRESH: u32 = WM_APP + 1;
+const WM_RECHECK: u32 = WM_APP + 2; // the black screen came or went (recheck)
 const CHECK_TIMER: usize = 1;
 const MOTION_TIMER: usize = 2; // the fades: one frame each time
 const VOLUME_TIMER: usize = 3; // the volume goes back to the artist
@@ -164,6 +165,14 @@ pub fn refresh() {
   let controller = *lock(&CONTROLLER);
   if controller != 0 {
     unsafe { PostMessageW(controller as HWND, WM_REFRESH, 0, 0) };
+  }
+}
+
+// The black screen came or went (black_screen.rs): "Hide during full screen" checked now
+pub fn recheck() {
+  let controller = *lock(&CONTROLLER);
+  if controller != 0 {
+    unsafe { PostMessageW(controller as HWND, WM_RECHECK, 0, 0) };
   }
 }
 
@@ -430,8 +439,9 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       show(tick);
       0
     }
-    // A monitor came or went: away from it, or back to it, at once (place_now; else the next second)
-    WM_DISPLAYCHANGE => {
+    // A monitor came or went: away from it, or back to it, at once (place_now; else the next second).
+    // The black screen too: "Hide during full screen" at once, no flash until the next second.
+    WM_DISPLAYCHANGE | WM_RECHECK => {
       show(true);
       0
     }
