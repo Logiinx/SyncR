@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.4.4] - 2026-12-10
+
 **Application**
 - **Nouveau :** toucher le bord gauche de la fenêtre montre la liste des notes (PC uniquement)
 - **Amélioré :** survoler ☰ montre la liste des notes plus tôt et plus vite (PC uniquement)

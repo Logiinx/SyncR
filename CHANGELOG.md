@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.4.4] - 2026-12-10
+
 **App**
 - **New:** touching the window’s left edge shows the notes list (PC only)
 - **Better:** hovering ☰ shows the notes list sooner and slides it in faster (PC only)
