@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** pointer staying visible over the black screen with click-through (PC only)
+
 ## [2.4.3] - 2026-12-10
 
 **Video** (PC only)

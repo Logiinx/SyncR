@@ -231,8 +231,8 @@ export const settings = {
   Darkness: 'Obscurité',
   'At 100%, pure black. Lower, you can still make out what’s under it.': 'À 100 %, noir complet. Plus bas, on devine encore ce qu’il cache.',
   'Click through': 'Clics à travers',
-  'Clicks go through the black to the windows under it, so you can use that screen without turning the black off. While the mouse moves over the black, it gets lighter, to see what you click. The pointer then stays visible.':
-    'Les clics traversent le noir jusqu’aux fenêtres en dessous : vous pouvez utiliser cet écran sans retirer le noir. Quand la souris bouge sur le noir, il s’éclaircit, pour voir où vous cliquez. Le pointeur reste alors visible.',
+  'Clicks go through the black to the windows under it, so you can use that screen without turning the black off. While the mouse moves over the black, it gets lighter, to see what you click. The first click after the pointer hides only brings it back.':
+    'Les clics traversent le noir jusqu’aux fenêtres en dessous : vous pouvez utiliser cet écran sans retirer le noir. Quand la souris bouge sur le noir, il s’éclaircit, pour voir où vous cliquez. Le premier clic après que le pointeur s’est masqué ne fait que le réafficher.',
   'Darkness while the mouse moves': 'Obscurité quand la souris bouge',
   'Back to dark after': 'Retour au noir après',
   Instant: 'Immédiat',

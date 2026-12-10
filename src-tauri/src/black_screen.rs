@@ -5,10 +5,12 @@
 // every switch to another window, so over the taskbar too), aren't in alt-tab or the taskbar and
 // never take the focus (a game full screen on the other screen keeps it). Darkness: the windows'
 // see-through level. Click-through: the clicks go to the windows under them, which also means
-// they never hear the mouse, so the pointer can't hide then. Instead, the mouse's place is checked
-// a few times a second: while it moves over the black, the black lightens to the darkness "while
-// the mouse moves", and darkens again after a moment without moving (no fade with Animations off).
-// The pointer hides after a moment without moving over the black, like in the video player.
+// they never hear the mouse. Instead, the mouse's place is checked a few times a second: while it
+// moves over the black, the black lightens to the darkness "while the mouse moves", and darkens
+// again after a moment without moving (no fade with Animations off).
+// The pointer hides after a moment without moving over the black, like in the video player. With
+// click-through, the black catches the mouse while the pointer is hidden (only the window under
+// the pointer decides how it looks); the first move or click lets it through again (that click is lost).
 // SyncR's own pop-ups (reminders and mail, phone notifications) stay above the black: raised again
 // right after it each time.
 // Its own thread, with a hidden window that gets the shortcut: it runs only while the module is on,
@@ -26,12 +28,13 @@ use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWI
 use windows_sys::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor, GetCursorPos, GetMessageW, KillTimer, LoadCursorW, PostMessageW,
-  PostQuitMessage, RegisterClassExW, SetCursor, SetLayeredWindowAttributes, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
-  WindowFromPoint, EVENT_SYSTEM_FOREGROUND, GA_ROOT, GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, MA_NOACTIVATE, MSG, SWP_FRAMECHANGED,
-  SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY,
-  WM_DISPLAYCHANGE, WM_HOTKEY, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_SETCURSOR, WM_TIMER,
-  WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor, GetCursorPos, GetMessageW, GetWindowLongPtrW, KillTimer, LoadCursorW,
+  PostMessageW, PostQuitMessage, RegisterClassExW, SetCursor, SetCursorPos, SetLayeredWindowAttributes, SetTimer, SetWindowLongPtrW, SetWindowPos,
+  ShowWindow, TranslateMessage, WindowFromPoint, EVENT_SYSTEM_FOREGROUND, GA_ROOT, GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA,
+  MA_NOACTIVATE, MSG, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE,
+  WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEACTIVATE,
+  WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SETCURSOR, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+  WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 const WM_REFRESH: u32 = WM_APP + 1; // new settings
@@ -216,11 +219,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
     }
     WM_TIMER if wparam == POINTER_TIMER => {
       unsafe { KillTimer(window, POINTER_TIMER) };
-      POINTER_HIDDEN.set(true);
-      // Only over the black: elsewhere it's another app's pointer, which would stay hidden until it moves
-      if pointer_on_black() {
-        unsafe { SetCursor(null_mut()) };
-      }
+      hide_pointer();
       0
     }
     WM_TIMER if wparam == MOUSE_TIMER => {
@@ -261,7 +260,7 @@ unsafe extern "system" fn black_proc(window: HWND, message: u32, wparam: WPARAM,
       }
       0
     }
-    WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
+    WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
       wake_pointer();
       0
     }
@@ -270,12 +269,64 @@ unsafe extern "system" fn black_proc(window: HWND, message: u32, wparam: WPARAM,
   }
 }
 
+// Hides the pointer if it rests on the black. Only there: elsewhere it's another app's pointer,
+// which would stay hidden until it moves.
+fn hide_pointer() {
+  let click_through = config().is_some_and(|c| c.click_through);
+  if !click_through {
+    POINTER_HIDDEN.set(true);
+    if pointer_on_black() {
+      unsafe { SetCursor(null_mut()) };
+    }
+    return;
+  }
+  // Click-through: the black catches the mouse first (the pointer belongs to the window under it).
+  // The pointer's place now counts as "not moved", and hidden is set before: Windows checks the
+  // pointer again when the windows change under it.
+  let mut point = POINT { x: 0, y: 0 };
+  if unsafe { GetCursorPos(&mut point) } == 0 {
+    return;
+  }
+  LAST_POINT.set((point.x, point.y));
+  POINTER_HIDDEN.set(true);
+  let_mouse_through(false);
+  if pointer_on_black() {
+    unsafe {
+      SetCursor(null_mut());
+      // Makes Windows ask the black for the pointer now, not at the next move
+      SetCursorPos(point.x, point.y);
+    }
+  } else {
+    // A pop-up above the black, or another screen: nothing to hide
+    POINTER_HIDDEN.set(false);
+    let_mouse_through(true);
+  }
+}
+
 // Shows the pointer and hides it again after a moment without moving
 fn wake_pointer() {
-  POINTER_HIDDEN.set(false);
-  unsafe { SetCursor(LoadCursorW(null_mut(), IDC_ARROW)) };
+  if POINTER_HIDDEN.replace(false) {
+    unsafe { SetCursor(LoadCursorW(null_mut(), IDC_ARROW)) };
+    if config().is_some_and(|c| c.click_through) {
+      let_mouse_through(true);
+    }
+  }
   let controller = LOCAL.with_borrow(|local| local.controller);
   unsafe { SetTimer(controller, POINTER_TIMER, POINTER_HIDES_AFTER, None) };
+}
+
+// Click-through: the black lets the mouse through (normal) or catches it (pointer hidden).
+// No borrow held while Windows works: it may call black_proc.
+fn let_mouse_through(through: bool) {
+  let blacks: Vec<HWND> = LOCAL.with_borrow(|local| local.blacks.iter().map(|(black, _)| *black).collect());
+  for black in blacks {
+    unsafe {
+      let style = GetWindowLongPtrW(black, GWL_EXSTYLE);
+      let transparent = WS_EX_TRANSPARENT as isize;
+      SetWindowLongPtrW(black, GWL_EXSTYLE, if through { style | transparent } else { style & !transparent });
+      SetWindowPos(black, null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
+  }
 }
 
 fn pointer_on_black() -> bool {
@@ -437,6 +488,8 @@ fn check_mouse() {
   });
   if moved && over {
     LOCAL.with_borrow_mut(|local| local.last_move = now);
+    // The black doesn't hear the mouse here: the pointer hides a moment after this move
+    wake_pointer();
     if !lit {
       light(true, &config, now);
     }

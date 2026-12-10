@@ -82,7 +82,7 @@ export default function BlackScreenSection() {
         </SettingRow>
         <SettingRow
           label={t('Click through')}
-          about={t('Clicks go through the black to the windows under it, so you can use that screen without turning the black off. While the mouse moves over the black, it gets lighter, to see what you click. The pointer then stays visible.')}
+          about={t('Clicks go through the black to the windows under it, so you can use that screen without turning the black off. While the mouse moves over the black, it gets lighter, to see what you click. The first click after the pointer hides only brings it back.')}
         >
           <input type="checkbox" checked={settings.clickThrough} onChange={(e) => saveBlackScreen({ clickThrough: e.target.checked })} />
         </SettingRow>

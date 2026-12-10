@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** pointeur toujours visible sur l’écran noir avec clic à travers (PC uniquement)
+
 ## [2.4.3] - 2026-12-10
 
 **Vidéo** (PC uniquement)
