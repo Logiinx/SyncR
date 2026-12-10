@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-10
+
 **App**
 - **Fixed:** widgets’ “Hide during full screen” ignoring the black screen (PC only)
 

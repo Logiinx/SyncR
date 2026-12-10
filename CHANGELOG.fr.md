@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-10
+
 **Application**
 - **Corrigé :** « Masquer en plein écran » des widgets ignorait l’écran noir (PC uniquement)
 
