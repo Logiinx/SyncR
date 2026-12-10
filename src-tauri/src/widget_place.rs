@@ -175,9 +175,12 @@ unsafe extern "system" fn each_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, 
   1
 }
 
-// A full-screen app in front on this monitor
+// A full-screen app in front on this monitor, or the black screen over it (black_screen.rs)
 pub fn full_screen_on(monitor: HMONITOR) -> bool {
   let Some(info) = monitor_info(monitor) else { return false };
+  if crate::black_screen::covers(&info.rcMonitor) {
+    return true;
+  }
   let mut look = FullScreen { area: info.rcMonitor, found: false };
   // look outlives the call, which calls each_window once per window, front to back
   unsafe { EnumWindows(Some(each_window), &mut look as *mut FullScreen as LPARAM) };

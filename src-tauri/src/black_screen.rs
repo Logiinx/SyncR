@@ -73,6 +73,14 @@ struct Shared {
 static SHARED: Mutex<Shared> = Mutex::new(Shared { config: None, controller: 0, starts: 0 });
 // To find the pop-up windows
 static APP: Mutex<Option<tauri::AppHandle>> = Mutex::new(None);
+// The black windows' places while the black is on, for the widgets' "Hide during full screen"
+// (widget_place::full_screen_on): the full-screen check can't see them (two halves, tool windows)
+static COVERED: Mutex<Vec<RECT>> = Mutex::new(Vec::new());
+
+// The black is on over this monitor (its whole area, screen pixels)
+pub fn covers(monitor: &RECT) -> bool {
+  lock(&COVERED).iter().any(|r| r.left >= monitor.left && r.right <= monitor.right && r.top == monitor.top && r.bottom == monitor.bottom)
+}
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
   mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -337,6 +345,7 @@ fn show() {
     return;
   }
   let hook = unsafe { SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, null_mut(), Some(window_switched), 0, 0, WINEVENT_OUTOFCONTEXT) };
+  *lock(&COVERED) = blacks.iter().map(|(_, place)| *place).collect();
   LOCAL.with_borrow_mut(|local| {
     local.blacks = blacks;
     local.hook = hook;
@@ -349,6 +358,7 @@ fn show() {
 }
 
 fn hide() {
+  lock(&COVERED).clear();
   let (blacks, hook, controller) = LOCAL.with_borrow_mut(|local| (std::mem::take(&mut local.blacks), std::mem::replace(&mut local.hook, null_mut()), local.controller));
   unsafe {
     if !hook.is_null() {
