@@ -29,6 +29,7 @@ fn main() {
     "video_player_note",
     "video_player_next",
     "video_player_watched",
+    "video_player_fit",
     "video_player_upcoming",
     "close_video_player",
     "open_trailer_player",

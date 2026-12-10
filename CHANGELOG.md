@@ -4,6 +4,11 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **New:** player window: “Fit the window to the video” can be turned off, in its ⋯ menu
+- **Changed:** player window: Watched moved to the right, after the title
+- **Small fixes:** “via …” note no longer runs into the bar’s buttons
+
 ## [2.4.2] - 2026-12-10
 
 **App**

@@ -4,6 +4,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** fenêtre du lecteur : « Ajuster la fenêtre à la vidéo » désactivable, dans son menu ⋯
+- **Changé :** fenêtre du lecteur : Vu déplacé à droite, après le titre
+- **Petites corrections :** note « via … » ne chevauche plus les boutons de la barre
+
 ## [2.4.2] - 2026-12-10
 
 **Application**

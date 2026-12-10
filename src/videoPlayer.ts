@@ -74,6 +74,7 @@ export interface PlayerSettings {
   copiedLink: 'queue' | 'play' // a copied video (Ctrl+V in the tab, the global shortcut): added to the Queue or played at once
   black: boolean // the window's bar, its menu and the "can't play" screen in black (OLED screens)
   dimBar: boolean // the bar fades dark when the mouse is away (OLED screens' burn-in): video_window.rs, watch_mouse
+  fitWindow: boolean // the window takes the video's shape, so no black bars (⋯ menu): video_window.rs, fit_video_window
 }
 const KEY = 'syncr.videoPlayer'
 export const loadPlayerSettings = (): PlayerSettings => ({
@@ -85,6 +86,7 @@ export const loadPlayerSettings = (): PlayerSettings => ({
   copiedLink: 'queue',
   black: false,
   dimBar: false,
+  fitWindow: true,
   quality: 'hd1440',
   subtitleLanguage: locale().startsWith('fr') ? 'fr' : 'en',
   ...read<Partial<PlayerSettings>>(KEY, {}),
@@ -560,6 +562,7 @@ function barData(video: PlayableVideo, way: Way) {
     black: playerBlack(),
     allBlack: loadAppearance().background === 'all-black', // i18n-ok
     dim: loadPlayerSettings().dimBar,
+    fit: loadPlayerSettings().fitWindow,
     animations: animationsOn(),
     labels: {
       watched: t('Watched'),
@@ -575,6 +578,7 @@ function barData(video: PlayableVideo, way: Way) {
       // Its menu (video-menu.html) gets the same address
       browser: t('Open in browser'),
       anotherWay: t('Try another way'),
+      fitWindow: t('Fit the window to the video'),
       // Another streamer's POV (videoPov.ts)
       otherPov: t('Other POV…'),
       twitchName: t('Twitch name'),
@@ -742,6 +746,7 @@ function listenToBar() {
   })
   void listen<{ action: string; on?: boolean; name?: string }>('video-bar', ({ payload: { action, on, name } }) => {
     if (action === 'always-on-top') savePlayerSettings({ alwaysOnTop: !!on })
+    if (action === 'fit') savePlayerSettings({ fitWindow: !!on })
     if (!current) return
     if (action === 'watched') {
       void setWatched(current.id, !!on)
@@ -1039,6 +1044,7 @@ export function playVideo(video: PlayableVideo, playlistId?: string, start?: num
         barHeight: BAR_HEIGHT * currentZoom(),
         alwaysOnTop: loadPlayerSettings().alwaysOnTop,
         black: playerBlack(),
+        fit: loadPlayerSettings().fitWindow,
       })
       followWatched(video)
     })

@@ -201,6 +201,16 @@ export default function VideoSection() {
         <SettingRow label={t('Dim the bar when the mouse is away')} about={t('The bar fades dark 3 seconds after the mouse leaves the window or stops over the video. This protects OLED screens, which wear where something stays lit. Applies from the next video you open.')}>
           <input type="checkbox" checked={player.dimBar} onChange={(e) => updatePlayer({ dimBar: e.target.checked })} />
         </SettingRow>
+        <SettingRow label={t('Fit the window to the video')} about={withIcon(t('The player window takes the shape of the video, so there are no black bars. Off: it keeps the size you give it. Also in the player’s {more} menu.'), 'more', <Ellipsis size={13} aria-label={t('More')} />)}>
+          <input
+            type="checkbox"
+            checked={player.fitWindow}
+            onChange={(e) => {
+              updatePlayer({ fitWindow: e.target.checked })
+              invoke('video_player_fit', { on: e.target.checked }).catch(() => {}) // the window open now follows
+            }}
+          />
+        </SettingRow>
         <SettingRow label={t('Close the player after Mark as watched')}>
           <input type="checkbox" checked={player.watchedCloses} onChange={(e) => updatePlayer({ watchedCloses: e.target.checked })} />
         </SettingRow>

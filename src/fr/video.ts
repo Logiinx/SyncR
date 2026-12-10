@@ -191,6 +191,8 @@ export const video = {
   'Move to the screen above': 'Déplacer vers l’écran du haut',
   'Move to the screen below': 'Déplacer vers l’écran du bas',
   'Try another way': 'Essayer un autre moyen',
+  'Fit the window to the video': 'Ajuster la fenêtre à la vidéo',
+  'The player window takes the shape of the video, so there are no black bars. Off: it keeps the size you give it. Also in the player’s {more} menu.': 'La fenêtre du lecteur prend la forme de la vidéo, sans bandes noires. Désactivé : elle garde la taille que vous lui donnez. Aussi dans le menu {more} du lecteur.',
   'Place {n}': 'Emplacement {n}',
   'Save this place…': 'Enregistrer cet emplacement…',
   'Name (optional)': 'Nom (facultatif)',

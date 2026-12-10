@@ -597,6 +597,7 @@ pub fn video_menu(
   slot: Option<usize>,
   name: Option<String>,
   to: Option<usize>,
+  on: Option<bool>,
 ) -> Result<(), String> {
   if webview.label() != VIDEO_MENU {
     return Err("Only for the video menu".to_string());
@@ -644,6 +645,15 @@ pub fn video_menu(
       close_menu(&app);
       focus_site(&app);
       app.emit_to("main", "video-bar", serde_json::json!({ "action": action })).map_err(|e| e.to_string())?;
+    }
+    // "Fit the window to the video": done here, saved by the main window (videoPlayer.ts)
+    "fit" => {
+      use tauri::Emitter;
+      let on = on.ok_or("On or off?")?;
+      close_menu(&app);
+      focus_site(&app);
+      super::video_window::set_video_fit(&app, on);
+      app.emit_to("main", "video-bar", serde_json::json!({ "action": action, "on": on })).map_err(|e| e.to_string())?;
     }
     // Another streamer's POV (videoPov.ts): looked up by the main window; the menu stays open,
     // saying it looks, until the answer comes (video_menu_pov)

@@ -571,6 +571,9 @@ static VIDEO_SCREEN: std::sync::Mutex<Option<(i32, i32)>> = std::sync::Mutex::ne
 // While an edge is being dragged: when the last resize came. Some = a thread is waiting for the
 // end of the drag (one for the whole drag, not one per resize).
 static VIDEO_LAST_RESIZE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+// The ⋯ menu's "Fit the window to the video" (also Settings → Video). Off: the window keeps the
+// size it's given, black bars and all.
+static VIDEO_FIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 #[cfg(windows)]
 fn left_button_down() -> bool {
@@ -585,6 +588,9 @@ fn left_button_down() -> bool {
 
 pub(crate) fn fit_video_window(window: &tauri::Window, change_width: bool) {
   use tauri::{PhysicalPosition, PhysicalSize};
+  if !VIDEO_FIT.load(std::sync::atomic::Ordering::SeqCst) {
+    return;
+  }
   let Some((ratio, beside)) = *VIDEO_SHAPE.lock().unwrap() else {
     return;
   };
@@ -639,6 +645,9 @@ pub(crate) fn fit_video_window(window: &tauri::Window, change_width: bool) {
 // no resize came for 300 ms.
 fn settle_video_window(window: &tauri::Window, now: tauri::PhysicalSize<u32>) {
   use std::time::{Duration, Instant};
+  if !VIDEO_FIT.load(std::sync::atomic::Ordering::SeqCst) {
+    return;
+  }
   if now.width == 0 || now.height == 0 || (now.width, now.height) == *VIDEO_SIZE.lock().unwrap() {
     return;
   }
@@ -762,6 +771,7 @@ pub async fn open_video_player(
   bar_height: f64,
   always_on_top: bool,
   black: bool,
+  fit: bool,
 ) -> Result<(), String> {
   use std::sync::atomic::{AtomicBool, Ordering};
   use tauri::utils::config::Color;
@@ -865,6 +875,7 @@ pub async fn open_video_player(
   let maximize = VIDEO_PLACE.restore(&app, &window);
   place_video_pages(&window, bar_height);
   *VIDEO_SHAPE.lock().unwrap() = None;
+  VIDEO_FIT.store(fit, Ordering::SeqCst);
   *VIDEO_BAR_HEIGHT.lock().unwrap() = bar_height;
   if let Ok(size) = window.inner_size() {
     *VIDEO_SIZE.lock().unwrap() = (size.width, size.height);
@@ -1130,6 +1141,26 @@ pub fn video_player_watched(app: tauri::AppHandle, watched: bool) -> Result<(), 
     Some(bar) => bar.eval(format!("window.setWatched?.({watched})")).map_err(|e| e.to_string()),
     None => Ok(()),
   }
+}
+
+// "Fit the window to the video" turned on or off: from the ⋯ menu (video_extensions.rs) or from
+// Settings → Video while the window is open. Turned on, the black bars go at once.
+pub(crate) fn set_video_fit(app: &tauri::AppHandle, on: bool) {
+  VIDEO_FIT.store(on, std::sync::atomic::Ordering::SeqCst);
+  let Some(window) = app.get_window(VIDEO_WINDOW) else {
+    return;
+  };
+  if on {
+    fit_video_window(&window, false);
+  }
+  if let Some(menu) = window.get_webview(VIDEO_MENU) {
+    let _ = menu.eval(format!("window.setFit?.({on})"));
+  }
+}
+
+#[tauri::command]
+pub fn video_player_fit(app: tauri::AppHandle, on: bool) {
+  set_video_fit(&app, on);
 }
 
 // The open video's ⏭ changed while it plays (videoPlayer.ts: a Twitch stream's next part was
