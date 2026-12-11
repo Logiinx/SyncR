@@ -4,6 +4,14 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **New:** YouTube lives: preview pictures on the bar, sharp ones after the end
+- **New:** YouTube: quick jumps show a picture of where they land
+- **New:** YouTube lives and past lives: time of day, like on Twitch
+- **Better:** YouTube full screen: the current chapter shows at the top
+- **Changed:** YouTube: a click on the time opens “Go to a time”, like Twitch
+- **Changed:** YouTube chapters: their own button, with the current chapter’s name
+
 **Reminders**
 - **New:** Postpone: type your own time, like 45, 3h, 18:30 or tomorrow 9
 - **New:** your own Postpone buttons, in Settings → Alerts → Reminders
