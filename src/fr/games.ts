@@ -143,13 +143,14 @@ export const games = {
   'Games settings': 'Paramètres des jeux',
   'HowLongToBeat time': 'Durée HowLongToBeat',
   Lists: 'Listes',
-  'Show played time as “42 h / 52 h”': 'Temps de jeu sous la forme « 42 h / 52 h »',
+  'Played time as “42 h / 52 h”': 'Temps de jeu en « 42 h / 52 h »',
   'Prices beside the cover': 'Prix à côté de la jaquette',
-  'On covers with prices: Steam and key prices go on the right, and the HowLongToBeat time under the year. Tiles too narrow for it stay as they are.':
-    'Sur les jaquettes avec prix : les prix Steam et clé passent à droite, et la durée HowLongToBeat sous l’année. Les vignettes trop étroites restent comme avant.',
+  'Prices on the right, the time under the year.': 'Les prix à droite, la durée sous l’année.',
+  'On covers with prices. Tiles too narrow for it stay as they are.':
+    'Sur les jaquettes avec prix. Les vignettes trop étroites restent comme avant.',
   'On Playing cards, instead of “42 h played · 52 h”.': 'Sur les cartes En cours, au lieu de « 42 h de jeu · 52 h ».',
-  'Which time shows on tiles, list rows and Playing cards. A game’s window always shows all three.':
-    'La durée affichée sur les vignettes, les lignes de liste et les cartes En cours. La fenêtre d’un jeu montre toujours les trois.',
+  'The time on tiles, list rows and Playing cards.': 'La durée sur les vignettes, les listes et les cartes En cours.',
+  'A game’s window always shows all three.': 'La fenêtre d’un jeu montre toujours les trois.',
   'Not found on HowLongToBeat': 'Introuvable sur HowLongToBeat',
   'No HowLongToBeat page yet': 'Pas encore de page HowLongToBeat',
   'No times yet on HowLongToBeat': 'Pas encore de durées sur HowLongToBeat',

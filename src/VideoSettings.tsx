@@ -110,7 +110,8 @@ export default function VideoSection() {
     <>
       <ModuleSwitch
         name={t('Video')}
-        about={t('A Video tab with your YouTube and Twitch follows, new videos in the pop-up, and video links played in SyncR’s player. Off: the tab closes, links open in your browser and nothing is checked. This device only.')}
+        desc={t('YouTube and Twitch follows, played in SyncR.')}
+        about={t('New videos in the pop-up too. Off: the tab closes, links open in your browser and nothing is checked. This device only.')}
         on={on}
         onChange={(next) => {
           setModuleOn('video', next)
@@ -118,38 +119,31 @@ export default function VideoSection() {
         }}
       />
       <fieldset className="settings-part" disabled={!on}>
-        <h4 className="settings-card-sub">{t('List')}</h4>
-        <SettingRow label={t('Column')} about={t('To watch’s column: your folders, months and channels. It stays at the window’s edge.')}>
+        <h4 className="settings-card-sub">{t('Layout')}</h4>
+        <SettingRow
+          label={t('Column')}
+          desc={t('Your folders, months and channels: which side.')}
+          about={t('It stays at the window’s edge.')}
+        >
           <select value={columnRight ? 'right' : 'left'} onChange={(e) => setColumnRight(e.target.value === 'right')}>
             <option value="left">{t('On the left')}</option>
             <option value="right">{t('On the right')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Queue')} about={t('On a side, it stays in view next to the list. On top, it stays above the list while it scrolls; a narrow window puts it there too.')}>
+        <SettingRow
+          label={t('Queue')}
+          desc={t('Where the Queue stays in view.')}
+          about={t('On top, it stays above the list while it scrolls; a narrow window puts it there too.')}
+        >
           <select value={queuePlace} onChange={(e) => setQueuePlace(e.target.value as QueuePlace)}>
             <option value="right">{t('On the right')}</option>
             <option value="left">{t('On the left')}</option>
             <option value="top">{t('On top of the list')}</option>
           </select>
         </SettingRow>
-        <SettingRow
-          label={t('Move finished playlists to Rewatch')}
-          about={t('A playlist that no longer checks for new videos once a day moves to Rewatch, unless it’s in one of your folders. Turning this off leaves them where they are.')}
-        >
-          <input type="checkbox" checked={autoRewatch} onChange={(e) => void setAutoRewatch(e.target.checked)} />
-        </SettingRow>
-        <SettingRow label={t('Folder button on hover')} about={t('A button on the video under the mouse, to move it to a folder. Off: right-click the video instead.')}>
-          <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
-        </SettingRow>
-        <SettingRow
-          label={t('Clearer YouTube titles (DeArrow)')}
-          about={t('Less clickbait titles, picked by DeArrow’s users. The hover card still shows YouTube’s own title under it.')}
-        >
-          <input type="checkbox" checked={deArrow} onChange={(e) => setDeArrow(e.target.checked)} />
-        </SettingRow>
         {sections && (
           <>
-            <SettingRow label={t('Colored sections')} synced about={t('The Queue and Rewatch each get their own color. Off: all gray.')}>
+            <SettingRow label={t('Colored sections')} synced desc={t('The Queue and Rewatch in their own color.')}>
               <input type="checkbox" checked={sections.on} onChange={(e) => void saveSectionColors({ on: e.target.checked })} />
             </SettingRow>
             <SettingRow label={t('Section colors')} sub off={!sections.on}>
@@ -171,6 +165,28 @@ export default function VideoSection() {
             </SettingRow>
           </>
         )}
+        <h4 className="settings-card-sub">{t('Videos')}</h4>
+        <SettingRow
+          label={t('Move finished playlists to Rewatch')}
+          desc={t('Once they stop being checked for new videos.')}
+          about={t('Not those in one of your folders. Off: they stay where they are.')}
+        >
+          <input type="checkbox" checked={autoRewatch} onChange={(e) => void setAutoRewatch(e.target.checked)} />
+        </SettingRow>
+        <SettingRow
+          label={t('Folder button on hover')}
+          desc={t('On the video under the mouse, to move it to a folder.')}
+          about={t('Off: right-click the video instead.')}
+        >
+          <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
+        </SettingRow>
+        <SettingRow
+          label={t('Clearer YouTube titles (DeArrow)')}
+          desc={t('Less clickbait titles, picked by DeArrow’s users.')}
+          about={t('The hover card still shows YouTube’s own title under it.')}
+        >
+          <input type="checkbox" checked={deArrow} onChange={(e) => setDeArrow(e.target.checked)} />
+        </SettingRow>
         <h4 className="settings-card-sub">{t('Hover cards: videos')}</h4>
         {pieceRow('videoPicture', t('Bigger picture'))}
         {pieceRow('videoDetails', t('Title, channel and date'))}
@@ -181,7 +197,11 @@ export default function VideoSection() {
         {pieceRow('listTime', t('Time left'))}
         {pieceRow('listLatest', t('Latest video'))}
         <h4 className="settings-card-sub">{t('Pop-up')}</h4>
-        <SettingRow label={t('New video cards')} about={t('How new videos from channels with the bell show in the pop-up. Large: like the hover cards.')}>
+        <SettingRow
+          label={t('New video cards')}
+          desc={t('New videos from channels with the bell.')}
+          about={t('Large: like the hover cards.')}
+        >
           <select value={popupCards} onChange={(e) => setPopupCardSize(e.target.value as PopupCardSize)}>
             <option value="large">{t('Large')}</option>
             <option value="compact">{t('Compact')}</option>

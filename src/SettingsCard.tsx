@@ -13,7 +13,7 @@ export function Synced() {
 // One setting: its name (and a dim detail) on the left, its control on the right. `synced`: the
 // "synced" tag after the name. `about`: a longer explanation, in an ⓘ after the name (never a
 // hover-only title), labelled "About “name”", only for extra details. `desc`: what it does, a short
-// dim line always shown under the name (user, 2026-12-11), so it reads at a glance. `status`: a button's connection state, a line under the name.
+// dim line always shown under the name (user, 2026-12-11), so it reads at a glance. `status`: a button's connection state, a line under the name; while shown, it replaces `desc`.
 // `sub`: needs the setting above it, so indented under it with a thin line (user, 2026-12-09); `off`:
 // that setting is off, so its name is grayed too (its control gets `disabled` itself).
 export function SettingRow({ label, synced, value, desc, about, className, status, sub, off, children }: {
@@ -35,7 +35,7 @@ export function SettingRow({ label, synced, value, desc, about, className, statu
         {synced && <> <Synced /></>}
         {about && <InfoTip label={aboutLabel(label)}>{about}</InfoTip>}
         {value && <span className="setting-value"> {value}</span>}
-        {desc && <span className="settings-row-desc">{desc}</span>}
+        {desc && !status?.text && <span className="settings-row-desc">{desc}</span>}
         {status?.text && <RowStatus {...status} under="name" />}
       </span>
       <span className="settings-row-control">{children}</span>
@@ -65,14 +65,15 @@ function flipFromRow(event: React.MouseEvent<HTMLDivElement>) {
 // A module's on/off switch, the first row of its section (Mail, Video, Games, Hardware). What
 // follows it sits in a `settings-part` fieldset, grayed while off. Search shows it with any of the
 // module's results (SettingsSearch.tsx).
-export function ModuleSwitch({ name, about, on, onChange }: {
+export function ModuleSwitch({ name, desc, about, on, onChange }: {
   name: string
+  desc?: string
   about: string
   on: boolean
   onChange: (on: boolean) => void
 }) {
   return (
-    <SettingRow className="module-switch" label={name} about={about}>
+    <SettingRow className="module-switch" label={name} desc={desc} about={about}>
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
     </SettingRow>
   )

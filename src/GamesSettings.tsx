@@ -19,13 +19,18 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
     <>
       <ModuleSwitch
         name={t('Games')}
-        about={t('A Games tab with your game lists, kept up to date with release dates, prices and Steam playtimes. Off: the tab closes and nothing is checked. This device only.')}
+        desc={t('Your game lists, with release dates, prices and playtimes.')}
+        about={t('Off: the tab closes and nothing is checked. This device only.')}
         on={on}
         onChange={(next) => setModuleOn('games', next)}
       />
       <fieldset className="settings-part" disabled={!on}>
         <h4 className="settings-card-sub">{t('Lists')}</h4>
-        <SettingRow label={t('HowLongToBeat time')} about={t('Which time shows on tiles, list rows and Playing cards. A game’s window always shows all three.')}>
+        <SettingRow
+          label={t('HowLongToBeat time')}
+          desc={t('The time on tiles, list rows and Playing cards.')}
+          about={t('A game’s window always shows all three.')}
+        >
           <select value={playtime} onChange={(e) => setShortPlaytime(e.target.value as ShortPlaytime)}>
             <option value="off">{t('Off')}</option>
             <option value="main">{t('Main story')}</option>
@@ -36,15 +41,16 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
         {/* Nothing to join without the HowLongToBeat time (user: hidden, not grayed) */}
         {playtime !== 'off' && (
           <SettingRow
-            label={t('Show played time as “42 h / 52 h”')}
-            about={t('On Playing cards, instead of “42 h played · 52 h”.')}
+            label={t('Played time as “42 h / 52 h”')}
+            desc={t('On Playing cards, instead of “42 h played · 52 h”.')}
           >
             <input type="checkbox" checked={joinTimes} onChange={(e) => setJoinTimes(e.target.checked)} />
           </SettingRow>
         )}
         <SettingRow
           label={t('Prices beside the cover')}
-          about={t('On covers with prices: Steam and key prices go on the right, and the HowLongToBeat time under the year. Tiles too narrow for it stay as they are.')}
+          desc={t('Prices on the right, the time under the year.')}
+          about={t('On covers with prices. Tiles too narrow for it stay as they are.')}
         >
           <input type="checkbox" checked={pricesRight} onChange={(e) => setPricesRight(e.target.checked)} />
         </SettingRow>
@@ -131,6 +137,7 @@ function SteamPart({ proxyReady }: { proxyReady: boolean }) {
             </InfoTip>
           </>
         }
+        desc={t('Games you buy or start on Steam move by themselves.')}
         sub
         off={!profile?.link}
       >

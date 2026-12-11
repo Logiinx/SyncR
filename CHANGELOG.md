@@ -9,7 +9,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** YouTube: quick jumps show a picture of where they land
 - **New:** YouTube lives and past lives: time of day, like on Twitch
 - **Better:** YouTube full screen: the current chapter shows at the top
-- **Better:** Settings → Video player: small groups, a short line on what each does
+- **Better:** Settings → Video: small groups, a short line on what each does
 - **Changed:** YouTube: a click on the time opens “Go to a time”, like Twitch
 - **Changed:** YouTube chapters: their own button, with the current chapter’s name
 

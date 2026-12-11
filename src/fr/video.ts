@@ -18,11 +18,12 @@ export const video = {
   'Move to folder': 'Déplacer vers un dossier',
   Music: 'Musique',
   'Folder button on hover': 'Bouton dossier au survol',
-  'A button on the video under the mouse, to move it to a folder. Off: right-click the video instead.':
-    'Un bouton sur la vidéo sous la souris, pour la déplacer dans un dossier. Désactivé : clic droit sur la vidéo.',
+  'On the video under the mouse, to move it to a folder.': 'Sur la vidéo sous la souris, pour la ranger dans un dossier.',
+  'Off: right-click the video instead.': 'Désactivé : clic droit sur la vidéo.',
   'Clearer YouTube titles (DeArrow)': 'Titres YouTube plus clairs (DeArrow)',
-  'Less clickbait titles, picked by DeArrow’s users. The hover card still shows YouTube’s own title under it.':
-    'Des titres moins racoleurs, choisis par les utilisateurs de DeArrow. La carte au survol montre toujours le titre de YouTube en dessous.',
+  'Less clickbait titles, picked by DeArrow’s users.': 'Des titres moins racoleurs, choisis par ceux de DeArrow.',
+  'The hover card still shows YouTube’s own title under it.':
+    'La carte au survol montre toujours le titre de YouTube en dessous.',
   'Music channel': 'Chaîne musicale',
   'New videos in the pop-up: on': 'Nouvelles vidéos en pop-up : activé',
   'New videos in the pop-up: off': 'Nouvelles vidéos en pop-up : désactivé',
@@ -71,23 +72,23 @@ export const video = {
   'New video cards': 'Carte des nouvelles vidéos',
   'Pop-up': 'Pop-up',
   Compact: 'Compacte',
-  'How new videos from channels with the bell show in the pop-up. Large: like the hover cards.':
-    'Comment les nouvelles vidéos des chaînes avec la cloche s’affichent dans le pop-up. Grande : comme les cartes au survol.',
+  'New videos from channels with the bell.': 'Les nouvelles vidéos des chaînes avec la cloche.',
+  'Large: like the hover cards.': 'Grande : comme les cartes au survol.',
   'In Rewatch': 'Dans À revoir',
   Playlist: 'Playlist',
   Column: 'Colonne',
-  'To watch’s column: your folders, months and channels. It stays at the window’s edge.':
-    'La colonne d’À regarder : vos dossiers, les mois et les chaînes. Elle reste au bord de la fenêtre.',
-  'On a side, it stays in view next to the list. On top, it stays above the list while it scrolls; a narrow window puts it there too.':
-    'Sur un côté, elle reste visible à côté de la liste. En haut, elle reste au-dessus de la liste quand celle-ci défile ; une fenêtre étroite la met aussi là.',
+  'Your folders, months and channels: which side.': 'Vos dossiers, les mois et les chaînes : de quel côté.',
+  'It stays at the window’s edge.': 'Elle reste au bord de la fenêtre.',
+  'Where the Queue stays in view.': 'Où la file d’attente reste visible.',
+  'On top, it stays above the list while it scrolls; a narrow window puts it there too.':
+    'En haut, elle reste au-dessus de la liste quand celle-ci défile ; une fenêtre étroite la met aussi là.',
   'On the right': 'À droite',
   'On the left': 'À gauche',
   'On top of the list': 'En haut de la liste',
   'Videos to go on with, beside the list': 'Vidéos à continuer, à côté de la liste',
   'Move finished playlists to Rewatch': 'Déplacer les playlists terminées vers À revoir',
   'Colored sections': 'Sections en couleur',
-  'The Queue and Rewatch each get their own color. Off: all gray.':
-    'La file d’attente et À revoir ont chacune leur couleur. Désactivé : tout en gris.',
+  'The Queue and Rewatch in their own color.': 'La file d’attente et À revoir dans leur couleur.',
   'Section colors': 'Couleurs des sections',
   'Last watched today': 'Dernier visionnage aujourd’hui',
   'Last watched yesterday': 'Dernier visionnage hier',
@@ -112,8 +113,10 @@ export const video = {
   '{n} months ago': 'Il y a {n} mois',
   '{n} year ago': 'Il y a {n} an',
   '{n} years ago': 'Il y a {n} ans',
-  'A playlist that no longer checks for new videos once a day moves to Rewatch, unless it’s in one of your folders. Turning this off leaves them where they are.':
-    'Une playlist qui ne cherche plus de nouvelles vidéos chaque jour passe dans À revoir, sauf si elle est dans un de vos dossiers. Désactiver ceci les laisse où elles sont.',
+  'Once they stop being checked for new videos.': 'Quand on n’y cherche plus de nouvelles vidéos.',
+  'Not those in one of your folders. Off: they stay where they are.':
+    'Sauf celles dans un de vos dossiers. Désactivé : elles restent où elles sont.',
+  Videos: 'Vidéos',
   'This isn’t a video’s link. Paste the address of a YouTube or Twitch video.': 'Ce n’est pas le lien d’une vidéo. Collez l’adresse d’une vidéo YouTube ou Twitch.',
   'This is a channel’s link. To get its videos, use Add a follow.': 'C’est le lien d’une chaîne. Pour avoir ses vidéos, utilisez Suivre une chaîne.',
   'This video is still live. You can add it once it’s finished.': 'Cette vidéo est encore en direct. Vous pourrez l’ajouter une fois terminée.',

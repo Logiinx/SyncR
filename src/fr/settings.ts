@@ -142,6 +142,7 @@ export const settings = {
   'Connected as {name} · {n} games': 'Connecté en tant que {name} · {n} jeux',
   'Steam profile': 'Profil Steam',
   'Move games based on Steam': 'Déplacer les jeux selon Steam',
+  'Games you buy or start on Steam move by themselves.': 'Les jeux achetés ou lancés sur Steam se déplacent seuls.',
   'About every 30 minutes, SyncR checks your Steam account and moves games for you:':
     'Environ toutes les 30 minutes, SyncR regarde votre compte Steam et déplace vos jeux à votre place :',
   'A **To buy** game you own on Steam → **To play › Not started**': 'Un jeu **À acheter** que vous possédez sur Steam → **À jouer › Pas commencé**',
@@ -159,14 +160,15 @@ export const settings = {
   'Sign in…': 'Se connecter…',
   'Emails from {email}': 'E-mails de {email}',
   'Another account': 'Autre compte',
-  'SyncR reads each account’s Primary inbox only (not Promotions, Social…).':
-    'SyncR ne lit que la boîte Principale de chaque compte (pas Promotions, Réseaux sociaux…).',
+  'Only its Primary inbox (not Promotions, Social…).': 'Seulement sa boîte Principale (pas Promotions…).',
   'Add account…': 'Ajouter un compte…',
   'Account color': 'Couleur du compte',
   'Instant mail': 'E-mail instantané',
   'New emails show within seconds instead of within a minute. Needs your own Google Cloud project and one account signed in with the Pub/Sub permission.':
     'Les nouveaux e-mails arrivent en quelques secondes au lieu d’une minute. Nécessite votre propre projet Google Cloud et un compte connecté avec l’autorisation Pub/Sub.',
   'Google Cloud project ID': 'ID du projet Google Cloud',
+  'Your own project, for emails within seconds.': 'Votre projet, pour des e-mails en quelques secondes.',
+  'One account signed in with it is enough.': 'Un seul compte connecté avec elle suffit.',
   'e.g. syncr-123456': 'ex. syncr-123456',
   'Pub/Sub permission': 'Autorisation Pub/Sub',
   'not yet': 'pas encore',
@@ -370,12 +372,15 @@ export const settings = {
   // Modules: Hardware (HardwareSettings.tsx, hardware.ts)
   Hardware: 'Matériel',
   'Hardware widget': 'Widget Matériel',
-  'A Mail tab with your Gmail inboxes, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.':
-    'Un onglet Mail avec vos boîtes Gmail, et les nouveaux e-mails dans les pop-ups. Désactivé : l’onglet se ferme et aucun e-mail n’est vérifié. Cet appareil uniquement.',
-  'A Video tab with your YouTube and Twitch follows, new videos in the pop-up, and video links played in SyncR’s player. Off: the tab closes, links open in your browser and nothing is checked. This device only.':
-    'Un onglet Vidéo avec vos chaînes YouTube et Twitch suivies, les nouvelles vidéos dans les pop-ups, et les liens de vidéos lus dans le lecteur de SyncR. Désactivé : l’onglet se ferme, les liens s’ouvrent dans votre navigateur et rien n’est vérifié. Cet appareil uniquement.',
-  'A Games tab with your game lists, kept up to date with release dates, prices and Steam playtimes. Off: the tab closes and nothing is checked. This device only.':
-    'Un onglet Jeux avec vos listes de jeux, tenues à jour avec les dates de sortie, les prix et le temps de jeu Steam. Désactivé : l’onglet se ferme et rien n’est vérifié. Cet appareil uniquement.',
+  'Your Gmail inboxes, and new emails in the pop-up.': 'Vos boîtes Gmail, et les nouveaux e-mails en pop-up.',
+  'Off: the tab closes and no mail is checked. This device only.':
+    'Désactivé : l’onglet se ferme et aucun e-mail n’est vérifié. Cet appareil uniquement.',
+  'YouTube and Twitch follows, played in SyncR.': 'Vos chaînes YouTube et Twitch, lues dans SyncR.',
+  'New videos in the pop-up too. Off: the tab closes, links open in your browser and nothing is checked. This device only.':
+    'Les nouvelles vidéos en pop-up aussi. Désactivé : l’onglet se ferme, les liens s’ouvrent dans votre navigateur et rien n’est vérifié. Cet appareil uniquement.',
+  'Your game lists, with release dates, prices and playtimes.': 'Vos listes de jeux, avec dates de sortie, prix et durées.',
+  'Off: the tab closes and nothing is checked. This device only.':
+    'Désactivé : l’onglet se ferme et rien n’est vérifié. Cet appareil uniquement.',
   'Shows your CPU and GPU temperatures, loads, power, clocks, fan and memory in a small widget on your desktop.':
     'Affiche les températures, charges, consommations et fréquences du processeur et de la carte graphique, le ventilateur et la mémoire dans un petit widget sur votre bureau.',
   Readings: 'Mesures',

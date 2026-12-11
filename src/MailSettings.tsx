@@ -21,7 +21,8 @@ export default function MailSection() {
     <>
       <ModuleSwitch
         name={t('Mail')}
-        about={t('A Mail tab with your Gmail inboxes, and new emails in the pop-up. Off: the tab closes and no mail is checked. This device only.')}
+        desc={t('Your Gmail inboxes, and new emails in the pop-up.')}
+        about={t('Off: the tab closes and no mail is checked. This device only.')}
         on={on}
         onChange={(next) => {
           setModuleOn('mail', next)
@@ -126,7 +127,7 @@ function GmailPart() {
       ))}
       <SettingRow
         label={t('Another account')}
-        about={t('SyncR reads each account’s Primary inbox only (not Promotions, Social…).')}
+        desc={t('Only its Primary inbox (not Promotions, Social…).')}
         status={status ? { ok: !!message?.ok, text: status, busy: busy && isPcApp() } : null}
       >
         <button className="setting-button" disabled={busy || !isComplete(proxy)} onClick={() => add()}>
@@ -150,7 +151,11 @@ function GmailPart() {
               {t('New emails show within seconds instead of within a minute. Needs your own Google Cloud project and one account signed in with the Pub/Sub permission.')}
             </InfoTip>
           </h4>
-          <SettingRow label={t('Google Cloud project ID')} className="settings-row-field">
+          <SettingRow
+            label={t('Google Cloud project ID')}
+            desc={t('Your own project, for emails within seconds.')}
+            className="settings-row-field"
+          >
             <input
               type="text"
               placeholder={t('e.g. syncr-123456')}
@@ -165,6 +170,7 @@ function GmailPart() {
           </SettingRow>
           <SettingRow
             label={t('Pub/Sub permission')}
+            desc={t('One account signed in with it is enough.')}
             value={collector?.email ?? t('not yet')}
             status={instant.text ? instant : null}
           >
