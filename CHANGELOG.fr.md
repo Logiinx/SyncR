@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-11
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** directs YouTube : images d’aperçu sur la barre, nettes après la fin
 - **Nouveau :** YouTube : les sauts rapides montrent une image de l’endroit visé

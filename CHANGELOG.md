@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-11
+
 **Video** (PC only)
 - **New:** YouTube lives: preview pictures on the bar, sharp ones after the end
 - **New:** YouTube: quick jumps show a picture of where they land
