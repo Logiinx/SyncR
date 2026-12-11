@@ -11,7 +11,9 @@
 //   hooks: { fillTip, besideTime: (seconds) => text after the time, besideOnHover: it slides out only while the time is hovered, menu({ title, row, pick, choices, panel, element }): its part of the ⚙️ menu,
 //            keys: { key: action }, keyHelp: { key: its text in ⚙️ → Keyboard shortcuts }, keepShowing,
 //            beforeMenu, pictureClick: () => true when it did something,
-//            skimming(seconds, forward): a quick jump (5 s buttons, arrows, number keys) heads there }
+//            skimming(seconds, forward): a quick jump (5 s buttons, arrows, number keys) heads there,
+//            pictureWhileJumping(seconds): true when that spot has its own preview picture (the tip
+//            shows it while a quick jump loads: YouTube) }
 // }
 // media: {
 //   element: the <video> (its events), paused(), time(), duration(), bufferedEnd(),
@@ -159,7 +161,7 @@ function playerControls(env, media) {
     const loaded = media.bufferedEnd()
     const loadedEnd = loaded - now >= 1 ? Math.min(Math.max(loaded, now + loadedLeast()), length) : loaded
     $('buffer').style.width = `${length ? (loadedEnd / length) * 100 : 0}%`
-    if (!$('tip').hidden && dragging === null) tipLoaded()
+    if (!$('tip').hidden && dragging === null && !jumpTip) tipLoaded()
   }
 
   // gathered: one of the quick jumps above; otherwise at once (the bar, a chapter)
@@ -217,6 +219,7 @@ function playerControls(env, media) {
     aim = gathered ? { off: place - exact, at: Date.now() } : { off: 0, at: 0 }
     const wait = gathered ? lastJump + JUMP_GAP - Date.now() : 0
     if (gathered) hooks.skimming?.(place, place >= target())
+    if (gathered) showJumpTip(place)
     clearTimeout(gatherTimer)
     gatherTimer = null
     pending = place
@@ -406,17 +409,21 @@ function playerControls(env, media) {
     const area = $('progress').getBoundingClientRect()
     return Math.min(Math.max((event.clientX - area.left) / area.width, 0), 1)
   }
+  // Over that part of the bar (0 to 1), inside the window near both ends
+  function placeTip(part) {
+    const width = $('progress').clientWidth
+    const half = $('tip').offsetWidth / 2
+    $('tip').style.left = `${Math.min(Math.max(part * width, half), width - half)}px`
+  }
   $('progress').addEventListener('pointermove', (event) => {
+    hideJumpTip()
     const part = partAt(event)
     const length = media.duration()
     $('tip').hidden = !length
     if (length) fillTip(part * length)
     hovered = part * length
     tipLoaded()
-    // Stays inside the window near both ends
-    const width = $('progress').clientWidth
-    const half = $('tip').offsetWidth / 2
-    $('tip').style.left = `${Math.min(Math.max(part * width, half), width - half)}px`
+    placeTip(part)
     if (dragging !== null) {
       dragging = part
       drawTime()
@@ -441,10 +448,53 @@ function playerControls(env, media) {
   $('progress').addEventListener('pointerup', () => endDrag(true))
   $('progress').addEventListener('pointercancel', () => endDrag(false))
 
+  // ---- The tip while jumping (YouTube: hooks.pictureWhileJumping) ------------------------------
+  // A quick jump shows the hover tip over where it heads, with that spot's preview picture, until
+  // the player shows the real frame (behind a live YouTube freezes on the old one ~0.5–1 s). Only
+  // with a picture: none in a small player, nor in a live's last minute (the hook says no). The
+  // spinner waits behind it, the controls stay shown. A bar click doesn't: its picture was hovered.
+  const JUMP_TIP_LEAST = 500 // ms after the last jump (as long as its flash)
+  const JUMP_TIP_MOST = 4000 // ms after the last jump: still loading, the spinner takes over
+  let jumpTip = false
+  let jumpTipAt = 0
+  let jumpTipTimer = null
+  function showJumpTip(seconds) {
+    if (!hooks.pictureWhileJumping || dragging !== null || $('progress').matches(':hover')) return
+    const length = media.duration()
+    if (!length || !hooks.pictureWhileJumping(seconds)) return hideJumpTip()
+    fillTip(seconds)
+    if ($('tip-picture').hidden) return hideJumpTip() // no room, or its sheet failed
+    jumpTip = true
+    jumpTipAt = Date.now()
+    $('tip-loaded').hidden = true
+    $('tip').hidden = false
+    placeTip(seconds / length)
+    $('spinner').hidden = true
+    wake()
+    checkJumpTip()
+  }
+  function hideJumpTip() {
+    clearTimeout(jumpTipTimer)
+    jumpTipTimer = null
+    if (!jumpTip) return
+    jumpTip = false
+    if (dragging === null && !$('progress').matches(':hover')) $('tip').hidden = true
+    if (box.classList.contains('loading') && spinnerTimer === null) $('spinner').hidden = false
+  }
+  // Called again when loading ends (loading())
+  function checkJumpTip() {
+    if (!jumpTip) return
+    clearTimeout(jumpTipTimer)
+    const since = Date.now() - jumpTipAt
+    const busy = box.classList.contains('loading')
+    if (since >= JUMP_TIP_MOST || (since >= JUMP_TIP_LEAST && !busy)) return hideJumpTip()
+    jumpTipTimer = setTimeout(checkJumpTip, (busy ? JUMP_TIP_MOST : JUMP_TIP_LEAST) - since)
+  }
+
   // ---- Controls that fade -----------------------------------------------------------------------
   // Paused too (user, 2026-11-16): they and the big play button fade the same way
   let quietTimer
-  const keepShowing = () => dragging !== null || !$('menu').hidden || !$('context').hidden || !$('parts-box').hidden || $('bottom').matches(':hover') || !!hooks.keepShowing?.()
+  const keepShowing = () => dragging !== null || jumpTip || !$('menu').hidden || !$('context').hidden || !$('parts-box').hidden || $('bottom').matches(':hover') || !!hooks.keepShowing?.()
   function wake() {
     box.classList.remove('quiet')
     clearTimeout(quietTimer)
@@ -497,8 +547,10 @@ function playerControls(env, media) {
   let spinnerTimer = null
   function loading(on) {
     box.classList.toggle('loading', on)
-    if (on && spinnerTimer === null && $('spinner').hidden) spinnerTimer = setTimeout(() => { spinnerTimer = null; $('spinner').hidden = false }, SPINNER_AFTER)
+    // (not while the tip shows where a jump heads: hideJumpTip shows it then)
+    if (on && spinnerTimer === null && $('spinner').hidden) spinnerTimer = setTimeout(() => { spinnerTimer = null; $('spinner').hidden = jumpTip }, SPINNER_AFTER)
     if (on) return
+    checkJumpTip()
     clearTimeout(spinnerTimer)
     spinnerTimer = null
     $('spinner').hidden = true

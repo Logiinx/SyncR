@@ -490,7 +490,7 @@
     // A live's picture number, or -1. The stream's pieces aren't exactly their length each, so
     // seconds ÷ length drifts (measured 2026-12-11: 15 pictures off after 3 h). YouTube's player has
     // its own lookup (its bar's), which answers -1 for the last ~1 min whose pictures aren't online
-    // yet: there the newest it knows is shown.
+    // yet: there the newest it knows is shown (newest), or none (a jump: controls.js).
     const youtubePicture = (seconds) => {
       try {
         const index = player.getStoryboardFrameIndex?.(seconds, 0)
@@ -500,10 +500,13 @@
       }
     }
     const NEWEST_WITHIN = 300 // seconds before the point asked, looking for the newest picture
-    const livePictureIndex = (kind, seconds) => {
+    const livePictureIndex = (kind, seconds, newest) => {
       const index = youtubePicture(seconds)
-      if (index === null) return estimatedLivePicture(kind, seconds)
-      if (index >= 0) return index
+      if (index === null) {
+        const guess = estimatedLivePicture(kind, seconds)
+        return newest || guess === Math.floor(seconds / kind.interval) ? guess : -1
+      }
+      if (index >= 0 || !newest) return index
       let [known, unknown] = [seconds - NEWEST_WITHIN, seconds]
       if (!(youtubePicture(known) >= 0)) return -1
       while (unknown - known > 1) {
@@ -522,12 +525,12 @@
       const perSheet = kind.cols * kind.rows
       return Math.min(index, Math.floor(edge.seekableEnd / kind.interval / perSheet) * perSheet - 1)
     }
-    const pictureAt = (seconds) => {
+    const pictureAt = (seconds, newest = true) => {
       if (!previews) return null
       const { width, height, count, cols, rows } = previews
       const interval = previews.interval || (player.getDuration() || 0) / count
       if (!(interval > 0)) return null
-      const index = previews.live ? livePictureIndex(previews, seconds) : Math.min(Math.floor(seconds / interval), count - 1)
+      const index = previews.live ? livePictureIndex(previews, seconds, newest) : Math.min(Math.floor(seconds / interval), count - 1)
       if (index < 0) return null
       const spot = index % (cols * rows)
       return { address: sheetAddress(previews, index), width, height, cols, column: spot % cols, row: Math.floor(spot / cols) }
@@ -721,6 +724,7 @@
           const part = controls.markedAt(seconds)
           controls.tipLines(chapterAt(seconds), part && { color: SPONSOR_COLORS[part.category], text: labels.sponsorParts?.[part.category] || part.category })
         },
+        pictureWhileJumping: (seconds) => !!pictureAt(seconds, false),
         besideTime: (seconds) => chapterAt(seconds),
         // The app keeps it for the channel (video_window.rs /compressor)
         compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
