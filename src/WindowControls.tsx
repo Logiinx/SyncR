@@ -17,7 +17,7 @@ function WindowControls() {
     const win = getCurrentWindow()
     // The window starts hidden and was already moved to its saved place (lib.rs):
     // show it now that the app has drawn its first screen, so it appears in one go.
-    // Started by Windows at sign-in ("Start with Windows") with "Start hidden in the tray"
+    // Started by Windows at sign-in ("Start with Windows") with "Start hidden"
     // on: stay hidden, only the tray icon shows.
     startedHidden().then((byWindows) => {
       if (!(byWindows && loadBackground().startHidden)) win.show().then(() => win.setFocus())

@@ -5,10 +5,12 @@ export const settings = {
   'System language': 'Langue du système',
   'Text size': 'Taille du texte',
   'Smart typography': 'Typographie intelligente',
-  'Show dates in the note list': 'Afficher les dates dans la liste des notes',
+  'Dates in the note list': 'Dates dans la liste des notes',
+  'When each note was last changed.': 'Quand chaque note a été modifiée pour la dernière fois.',
   'Link cards': 'Cartes de lien',
-  'Shows a web address as a card with the page’s title, description and picture. Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.':
-    'Affiche une adresse web sous forme de carte avec le titre, la description et l’image de la page. Cliquez dessus pour ouvrir la page ; placez le curseur dedans pour modifier l’adresse. Les liens avec leur propre texte restent simples.',
+  'A web address shown with its page’s title and picture.': 'Une adresse web avec le titre et l’image de sa page.',
+  'Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.':
+    'Cliquez dessus pour ouvrir la page ; placez le curseur dedans pour modifier l’adresse. Les liens avec leur propre texte restent simples.',
   Off: 'Désactivé',
   On: 'Activé',
   'One line': 'Une ligne',
@@ -18,28 +20,28 @@ export const settings = {
   Medium: 'Moyenne',
   Large: 'Grande',
   'Card on hover': 'Carte au survol',
-  'A bigger card while you point at a link card, or at a link with its own text.':
-    'Une carte plus grande quand vous pointez une carte de lien, ou un lien avec son propre texte.',
+  'A bigger card while you point at a link.': 'Une carte plus grande quand vous pointez un lien.',
   'Cards start with': 'Les cartes commencent par',
-  'For posts (X, Reddit, Bluesky…): who wrote it, or the post’s text and picture. With The post, other links also show the page’s picture instead of the site’s icon.':
-    'Pour les publications (X, Reddit, Bluesky…) : leur auteur, ou leur texte et leur image. Avec La publication, les autres liens montrent aussi l’image de la page au lieu de l’icône du site.',
+  'For posts (X, Reddit…): who wrote it, or the post.': 'Publications (X, Reddit…) : l’auteur, ou la publication.',
+  'With The post, other links also show the page’s picture instead of the site’s icon.':
+    'Avec La publication, les autres liens montrent aussi l’image de la page au lieu de l’icône du site.',
   'The author': 'L’auteur',
   'The post': 'La publication',
-  'Link cards in a row': 'Cartes de lien à la suite',
-  'When 2 or more lines in a row each hold only a link card, show them as a list, side by side, as small chips, or folded into one line.':
-    'Quand au moins 2 lignes d’affilée ne contiennent chacune qu’une carte de lien, les afficher en liste, côte à côte, en petites pastilles ou repliées sur une ligne.',
+  'Several in a row': 'Plusieurs à la suite',
+  'Lines that each hold only a card: list, side by side…': 'Lignes d’une seule carte : en liste, côte à côte…',
   List: 'Liste',
   Grid: 'Grille',
   'Side by side': 'Côte à côte',
   Chips: 'Pastilles',
   Folded: 'Repliés',
-  'Make cards for': 'Créer des cartes pour',
+  'Which links': 'Quels liens',
+  'Cards for': 'Cartes pour',
+  'All links, or only the sites below.': 'Tous les liens, ou seulement les sites ci-dessous.',
   'Only the sites below': 'Les sites ci-dessous',
   'All links': 'Tous les liens',
   Sites: 'Sites',
-  'Sites with cards': 'Sites avec cartes',
-  'Separate them with commas. A site’s subdomains count too (x.com covers m.x.com).':
-    'Séparez-les par des virgules. Les sous-domaines d’un site comptent aussi (x.com couvre m.x.com).',
+  'Separated by commas.': 'Séparés par des virgules.',
+  'A site’s subdomains count too (x.com covers m.x.com).': 'Les sous-domaines d’un site comptent aussi (x.com couvre m.x.com).',
   'Color rules': 'Règles de couleur',
   'None yet': 'Aucune',
   '{n} on|one': '{n} active',
@@ -47,14 +49,16 @@ export const settings = {
   'Edit…': 'Modifier…',
 
   Alerts: 'Alertes',
-  'Reminder sound': 'Son des rappels',
-  'Alert for all-day events': 'Alerte des journées entières',
-  'Used for all-day events that have no alert of their own. Google doesn’t tell apps the default you set there, so set it here too.':
-    'Utilisée pour les événements sur la journée sans alerte propre. Google ne communique pas aux applications l’alerte par défaut que vous y avez choisie : choisissez-la ici aussi.',
+  Sound: 'Son',
+  'All-day events': 'Journées entières',
+  'Their alert, when they have none of their own.': 'Leur alerte, quand ils n’en ont pas une à eux.',
+  'Google doesn’t tell apps the default you set there, so set it here too.':
+    'Google ne communique pas aux applications l’alerte par défaut que vous y avez choisie : choisissez-la ici aussi.',
   'No alert': 'Aucune alerte',
   'Postpone choices': 'Choix pour reporter',
-  'The buttons that show when you click Postpone on a reminder, up to 5. Add them with the same words as the card’s box: 45, 2h, 18:30, tomorrow 9… All-day events keep Tomorrow, In 3 days and Next week.':
-    'Les boutons qui s’affichent quand vous cliquez sur Reporter dans un rappel, 5 au plus. Ajoutez-les avec les mêmes mots que dans la case de la carte : 45, 2h, 18h30, demain 9h… Les événements sur la journée gardent Demain, Dans 3 jours et Semaine prochaine.',
+  'The buttons under Postpone on a reminder, up to 5.': 'Les boutons sous Reporter dans un rappel, 5 au plus.',
+  'Type them like in the card’s box: 45, 2h, 18:30, tomorrow 9… All-day events keep Tomorrow, In 3 days and Next week.':
+    'Tapez-les comme dans la case de la carte : 45, 2h, 18h30, demain 9h… Les événements sur la journée gardent Demain, Dans 3 jours et Semaine prochaine.',
   '45, 2h, tomorrow 9…': '45, 2h, demain 9h…',
   'Add a postpone choice': 'Ajouter un choix pour reporter',
   'Up to 5: remove one first': '5 au plus : retirez-en un d’abord',
@@ -65,14 +69,15 @@ export const settings = {
   'Day before': 'La veille',
   '{n} days before': '{n} jours avant',
   '{day} at {time}': '{day} à {time}',
-  'Email sound': 'Son des e-mails',
-  'Fade email pop-ups': 'Estomper les pop-ups d’e-mails',
-  'An email that fades away stays unread, and shows as missed in the Mail tab.':
-    'Un e-mail estompé reste non lu, et compte comme manqué dans l’onglet Mail.',
-  'Drag an email right': 'Glisser un e-mail à droite',
-  'Drag an email left': 'Glisser un e-mail à gauche',
-  'Works in the Mail tab and on email pop-ups: press an email, drag it sideways, and let go when the action lights up.':
+  'Fade the pop-up': 'Estomper le pop-up',
+  'A faded email stays unread, shown as missed.': 'Un e-mail estompé reste non lu, et compte comme manqué.',
+  'Drag right': 'Glisser à droite',
+  'Drag left': 'Glisser à gauche',
+  'What dragging an email to the right does.': 'Ce que fait un e-mail glissé vers la droite.',
+  'The same, to the left.': 'Pareil, vers la gauche.',
+  'In the Mail tab and on email pop-ups: press an email, drag it sideways, let go when the action lights up.':
     'Dans l’onglet Mail et sur les pop-ups d’e-mails : appuyez sur un e-mail, faites-le glisser sur le côté, et lâchez-le quand l’action s’allume.',
+  'Add a Gmail account to get its emails here.': 'Ajoutez un compte Gmail pour recevoir ses e-mails ici.',
   'Mark read / unread': 'Marquer lu / non lu',
   Nothing: 'Rien',
   'Do nothing': 'Ne rien faire',
@@ -104,8 +109,8 @@ export const settings = {
   Position: 'Position',
   'Click a spot on any screen, or use Move by hand… to place it freely. {mail} marks the other pop-ups: click it to show the phone’s notifications with them, or drag it to move them all.':
     'Cliquez un emplacement sur n’importe quel écran, ou utilisez Déplacer à la main… pour le placer librement. {mail} marque les autres pop-ups : cliquez-le pour afficher les notifications du téléphone avec eux, ou glissez-le pour les déplacer tous.',
-  'Click a corner of any screen to show the pop-ups there, or drag {mail} to it.':
-    'Cliquez un coin de n’importe quel écran pour y afficher les pop-ups, ou glissez-y {mail}.',
+  'The corner where reminders and emails pop up.': 'Le coin où les rappels et les e-mails apparaissent.',
+  'Click a corner of any screen, or drag {mail} to it.': 'Cliquez un coin de n’importe quel écran, ou glissez-y {mail}.',
   'With the other pop-ups (drag it to move them)': 'Avec les autres pop-ups (glissez-le pour les déplacer)',
   'Pop-ups: drag to a corner of any screen': 'Pop-ups : glissez vers un coin de n’importe quel écran',
   'The phone’s pop-up (Settings → Phone)': 'Le pop-up du téléphone (Paramètres → Téléphone)',
@@ -179,30 +184,37 @@ export const settings = {
   'Search settings': 'Rechercher un paramètre',
   'No settings match': 'Aucun paramètre trouvé',
   'App size': 'Taille de l’application',
-  'Black: a black page, menus and windows a touch lighter. OLED: everything pure black, so an OLED screen’s pixels stay off.':
-    'Noir : une page noire, les menus et fenêtres un peu plus clairs. OLED : tout en noir pur, pour que les pixels d’un écran OLED restent éteints.',
+  General: 'Général',
+  Colors: 'Couleurs',
+  'Everything bigger or smaller: text, buttons, windows.': 'Tout en plus grand ou plus petit : texte, boutons, fenêtres.',
+  'Windows and menus slide and fade.': 'Les fenêtres et les menus glissent et s’estompent.',
+  'OLED: pure black, so the screen’s pixels stay off.': 'OLED : noir pur, les pixels de l’écran restent éteints.',
+  'Black: a black page, menus and windows a touch lighter.': 'Noir : une page noire, les menus et fenêtres un peu plus clairs.',
+  'Games, Reminders, Mail, Video and the phone.': 'Jeux, Rappels, Mail, Vidéo et le téléphone.',
   'Dark gray': 'Gris foncé',
   Black: 'Noir',
   OLED: 'OLED',
   Animations: 'Animations',
-  'Sync visual indicator': 'Indicateur visuel de synchro',
-  'A short flash after a sync that sent or got changes, and when you click the sync button.':
-    'Un bref éclat après une synchronisation qui a envoyé ou reçu des changements, et quand vous cliquez sur le bouton de synchronisation.',
+  'Sync flash': 'Éclat de synchro',
+  'A short flash when a sync sends or gets changes.': 'Un bref éclat quand une synchro change quelque chose.',
+  'Also when you click the sync button.': 'Aussi quand vous cliquez sur le bouton de synchronisation.',
   'Line under tabs': 'Sous les onglets',
   'Glowing edge': 'Bord lumineux',
   'Colored icons': 'Icônes en couleur',
   'Icon colors': 'Couleurs des icônes',
   White: 'Blanc',
   'Close to the tray': 'Fermer dans la zone de notification',
-  'The ✕ button hides SyncR in the tray instead of quitting, so reminders keep working. To quit: right-click the tray icon → Quit SyncR.':
-    'Le bouton ✕ masque SyncR dans la zone de notification au lieu de le quitter, pour que les rappels continuent. Pour quitter : clic droit sur l’icône → Quitter SyncR.',
+  'Start and close': 'Démarrer et fermer',
+  '✕ hides SyncR, so reminders keep working.': '✕ masque SyncR, pour que les rappels continuent.',
+  'To quit: right-click the tray icon → Quit SyncR.': 'Pour quitter : clic droit sur l’icône de la zone de notification → Quitter SyncR.',
   'Start with Windows': 'Démarrer avec Windows',
   'SyncR opens when you sign in to Windows.': 'SyncR s’ouvre quand vous ouvrez votre session Windows.',
-  'Start hidden in the tray': 'Démarrer masqué dans la zone de notification',
-  'When SyncR starts with Windows, it stays in the tray instead of opening its window.':
-    'Quand SyncR démarre avec Windows, il reste dans la zone de notification au lieu d’ouvrir sa fenêtre.',
-  'How often SyncR checks while it runs; it always checks when it starts. To check now, click the button next to Settings, at the bottom of the sidebar.':
-    'À quelle fréquence SyncR vérifie pendant qu’il tourne ; il vérifie toujours au démarrage. Pour vérifier maintenant, cliquez le bouton à côté de Paramètres, en bas de la barre latérale.',
+  'Start hidden': 'Démarrer masqué',
+  'It stays in the tray instead of opening its window.': 'Il reste dans la zone de notification sans ouvrir sa fenêtre.',
+  Updates: 'Mises à jour',
+  'How often while it runs. Always when it starts.': 'Fréquence pendant qu’il tourne. Toujours au démarrage.',
+  'To check now: the button next to Settings, at the bottom of the sidebar.':
+    'Pour vérifier maintenant : le bouton à côté de Paramètres, en bas de la barre latérale.',
   'Instant updates are on: new versions show within seconds, so this check runs every 6 hours at most, as a backup.':
     'Les mises à jour instantanées sont activées : les nouvelles versions s’affichent en quelques secondes, donc cette vérification n’a lieu que toutes les 6 heures au plus, en secours.',
   'Every minute': 'Toutes les minutes',
@@ -212,8 +224,10 @@ export const settings = {
   'Only at start-up': 'Au démarrage',
   'Lock with a PIN': 'Verrouiller par code PIN',
   'Set up sync first.': 'Configurez d’abord la synchronisation.',
-  'Asks for a PIN when SyncR starts; until you type it, your notes, sign-ins and sync key stay locked.':
-    'Demande un code PIN au démarrage de SyncR ; tant que vous ne l’avez pas tapé, vos notes, vos connexions et votre clé de synchronisation restent verrouillées.',
+  Privacy: 'Confidentialité',
+  'Asks for a PIN when SyncR starts.': 'Demande un code PIN au démarrage de SyncR.',
+  'Until you type it, your notes, sign-ins and sync key stay locked.':
+    'Tant que vous ne l’avez pas tapé, vos notes, vos connexions et votre clé de synchronisation restent verrouillées.',
   'Change PIN…': 'Changer le PIN…',
   'by Logiinx': 'par Logiinx',
   synced: 'synchro',
@@ -540,10 +554,8 @@ export const settings = {
   'Set it': 'Régler',
   'Battery is optimized: Android may cut the connection while SyncR is closed.': 'Batterie optimisée : Android peut couper la connexion quand SyncR est fermé.',
   'Set to Unrestricted': 'Passer en Sans restriction',
-  'Turns what you type into proper signs: "quotes" into “quotes”, -- into —, -> into →, ... into …':
-    'Transforme ce que vous tapez en vrais signes : les guillemets droits en guillemets typographiques, -- en —, -> en →, ... en …',
-  'Words you choose, like “Fire”, get a color by themselves in every note.':
-    'Les mots que vous choisissez, comme « Feu », prennent d’eux-mêmes une couleur dans toutes les notes.',
-  'Gives the icons of Games, Reminders, Mail, Video and the phone their own color, picked below.':
-    'Donne leur propre couleur, choisie ci-dessous, aux icônes de Jeux, Rappels, Mail, Vidéo et du téléphone.',
+  'Proper signs as you type: “quotes”, —, →, …': 'De vrais signes en tapant : « guillemets », —, →, …',
+  '"quotes" becomes “quotes”, -- becomes —, -> becomes →, ... becomes …':
+    'Les guillemets droits deviennent typographiques, -- devient —, -> devient →, ... devient …',
+  'Words you choose get a color by themselves.': 'Les mots choisis se colorent d’eux-mêmes.',
 }

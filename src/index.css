@@ -2309,7 +2309,7 @@ button {
   display: none;
 }
 
-/* Settings: "Show dates in the note list" off (appearance.ts) */
+/* Settings: "Dates in the note list" off (appearance.ts) */
 .hide-note-dates .note-date {
   display: none;
 }

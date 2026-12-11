@@ -131,7 +131,7 @@ export const startsWithWindows = () => (isPcApp() ? isEnabled() : Promise.resolv
 export const setStartWithWindows = (on: boolean) => (on ? enable() : disable())
 
 // The tray icon shows only when a setting uses it: ✕ hides SyncR there, or Windows starts it hidden
-// there ("Start hidden in the tray" counts only with "Start with Windows" on: it's grayed otherwise).
+// there ("Start hidden" counts only with "Start with Windows" on: it's grayed otherwise).
 // At start and when one of them changes. lib.rs shows it at start only when Windows started SyncR.
 export function showTray(background = loadBackground()) {
   if (!isPcApp()) return

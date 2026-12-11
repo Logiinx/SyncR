@@ -20,7 +20,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** all-day events can also be postponed by 3 days or a week
 
 **App**
-- **Better:** Settings: blue group titles, no lines between rows
+- **Better:** Settings: blue group titles, a short line under each setting
 
 ## [2.4.4] - 2026-12-10
 

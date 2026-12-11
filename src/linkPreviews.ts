@@ -92,11 +92,11 @@ export function saveLinkPreviewSettings(change: Partial<LinkPreviewSettings>) {
 }
 
 // ---------- Synced part: which links get a card ----------
-// The sites, "Make cards for" and the "Show as plain link" choices follow you (Settings' "synced" tag);
+// The sites, "Cards for" and the "Show as plain link" choices follow you (Settings' "synced" tag);
 // the looks stay per device (a phone and a PC differ). localStorage above keeps a copy of all of
 // it, so cards show at once on start-up; the database's row (synced like other settings) wins.
 // Before this was synced, each device had its own list: the first time a device sees the other
-// one's, it joins both (nothing lost; "Make cards for": the PC's), then the newest change wins.
+// one's, it joins both (nothing lost; "Cards for": the PC's), then the newest change wins.
 const SYNCED_SETTING = 'linkcards' // lower case: Dropbox lists file names in lower case
 const SYNCED_FIELDS = ['sites', 'allSites', 'plain'] as const
 type SyncedSites = Pick<LinkPreviewSettings, (typeof SYNCED_FIELDS)[number]> & { device?: string }

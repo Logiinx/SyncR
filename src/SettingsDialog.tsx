@@ -322,7 +322,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <SettingRow
         label={t('Smart typography')}
         value="“ ” — → … ½ ©"
-        about={t('Turns what you type into proper signs: "quotes" into “quotes”, -- into —, -> into →, ... into …')}
+        desc={t('Proper signs as you type: “quotes”, —, →, …')}
+        about={t('"quotes" becomes “quotes”, -- becomes —, -> becomes →, ... becomes …')}
       >
         <input
           type="checkbox"
@@ -330,13 +331,13 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onChange={(e) => updateEditing({ smartTypography: e.target.checked })}
         />
       </SettingRow>
-      <SettingRow label={t('Show dates in the note list')}>
+      <SettingRow label={t('Dates in the note list')} desc={t('When each note was last changed.')}>
         <input type="checkbox" checked={appearance.showDates} onChange={(e) => update({ showDates: e.target.checked })} />
       </SettingRow>
       <SettingRow
         label={t('Color rules')}
         synced
-        about={t('Words you choose, like “Fire”, get a color by themselves in every note.')}
+        desc={t('Words you choose get a color by themselves.')}
       >
         {/* The count is in the button: beside the name, the French doesn't fit on one line */}
         <button className="setting-button" onClick={() => setShowRules(true)}>
@@ -347,9 +348,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
   const linksCard = (
     <>
+      <h4 className="settings-card-sub">{t('Look')}</h4>
       <SettingRow
         label={t('Link cards')}
-        about={t('Shows a web address as a card with the page’s title, description and picture. Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.')}
+        desc={t('A web address shown with its page’s title and picture.')}
+        about={t('Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.')}
       >
         <select value={links.style} onChange={(e) => updateLinks({ style: e.target.value as CardStyle })}>
           {(Object.keys(CARD_STYLES) as CardStyle[]).map((id) => (
@@ -360,10 +363,10 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         </select>
       </SettingRow>
       <SettingRow
-        label={t('Link cards in a row')}
+        label={t('Several in a row')}
         sub
         off={links.style === 'off'}
-        about={t('When 2 or more lines in a row each hold only a link card, show them as a list, side by side, as small chips, or folded into one line.')}
+        desc={t('Lines that each hold only a card: list, side by side…')}
       >
         <select
           value={links.groups}
@@ -381,7 +384,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       {matchMedia('(hover: hover)').matches && (
         <SettingRow
           label={t('Card on hover')}
-          about={t('A bigger card while you point at a link card, or at a link with its own text.')}
+          desc={t('A bigger card while you point at a link.')}
         >
           <select value={links.hover} onChange={(e) => updateLinks({ hover: e.target.value as HoverSize })}>
             {(Object.keys(HOVER_SIZES) as HoverSize[]).map((id) => (
@@ -395,7 +398,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <SettingRow
         label={t('Cards start with')}
         off={links.style === 'off' && links.hover === 'off'}
-        about={t('For posts (X, Reddit, Bluesky…): who wrote it, or the post’s text and picture. With The post, other links also show the page’s picture instead of the site’s icon.')}
+        desc={t('For posts (X, Reddit…): who wrote it, or the post.')}
+        about={t('With The post, other links also show the page’s picture instead of the site’s icon.')}
       >
         <select
           value={links.order}
@@ -409,7 +413,13 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           ))}
         </select>
       </SettingRow>
-      <SettingRow label={t('Make cards for')} synced off={links.style === 'off' && links.hover === 'off'}>
+      <h4 className="settings-card-sub">{t('Which links')}</h4>
+      <SettingRow
+        label={t('Cards for')}
+        synced
+        off={links.style === 'off' && links.hover === 'off'}
+        desc={t('All links, or only the sites below.')}
+      >
         <select
           value={links.allSites ? 'all' : 'sites'}
           disabled={links.style === 'off' && links.hover === 'off'}
@@ -421,11 +431,12 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </SettingRow>
       <SettingRow
         className="settings-row-sites"
-        label={t('Sites with cards')}
+        label={t('Sites')}
         synced
         sub
         off={(links.style === 'off' && links.hover === 'off') || links.allSites}
-        about={t('Separate them with commas. A site’s subdomains count too (x.com covers m.x.com).')}
+        desc={t('Separated by commas.')}
+        about={t('A site’s subdomains count too (x.com covers m.x.com).')}
       >
         <SitesInput
           sites={links.sites}
@@ -445,13 +456,14 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       )}
       <h4 className="settings-card-sub calendar-part">{t('Reminders')}</h4>
       <CalendarRow />
-      <SettingRow label={t('Reminder sound')}>
+      <SettingRow label={t('Sound')}>
         <SoundChoice value={background.reminderSoundId} onChange={(id) => updateBackground({ reminderSoundId: id })} />
       </SettingRow>
       <SettingRow
-        label={t('Alert for all-day events')}
+        label={t('All-day events')}
         synced
-        about={t('Used for all-day events that have no alert of their own. Google doesn’t tell apps the default you set there, so set it here too.')}
+        desc={t('Their alert, when they have none of their own.')}
+        about={t('Google doesn’t tell apps the default you set there, so set it here too.')}
       >
         {allDayAlert !== undefined && (
           <select
@@ -470,12 +482,12 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       {mail && gmailAccounts.length > 0 && (
         <>
           <h4 className="settings-card-sub">{t('Emails')}</h4>
-          <SettingRow label={t('Email sound')}>
+          <SettingRow label={t('Sound')}>
             <SoundChoice value={background.emailSoundId} onChange={(id) => updateBackground({ emailSoundId: id })} />
           </SettingRow>
           <SettingRow
-            label={t('Fade email pop-ups')}
-            about={t('An email that fades away stays unread, and shows as missed in the Mail tab.')}
+            label={t('Fade the pop-up')}
+            desc={t('A faded email stays unread, shown as missed.')}
           >
             <select value={background.emailFade} onChange={(e) => updateBackground({ emailFade: Number(e.target.value) })}>
               {FADE_CHOICES.map(({ seconds, name }) => (
@@ -486,18 +498,19 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
             </select>
           </SettingRow>
           <SettingRow
-            label={t('Drag an email right')}
-            about={t('Works in the Mail tab and on email pop-ups: press an email, drag it sideways, and let go when the action lights up.')}
+            label={t('Drag right')}
+            desc={t('What dragging an email to the right does.')}
+            about={t('In the Mail tab and on email pop-ups: press an email, drag it sideways, let go when the action lights up.')}
           >
             <MailDragChoice value={background.emailDragRight} onChange={(emailDragRight) => updateBackground({ emailDragRight })} />
           </SettingRow>
-          <SettingRow label={t('Drag an email left')}>
+          <SettingRow label={t('Drag left')} desc={t('The same, to the left.')}>
             <MailDragChoice value={background.emailDragLeft} onChange={(emailDragLeft) => updateBackground({ emailDragLeft })} />
           </SettingRow>
         </>
       )}
       {mail && gmailAccounts.length === 0 && (
-        <SettingRow label={t('Emails')}>
+        <SettingRow label={t('Emails')} desc={t('Add a Gmail account to get its emails here.')}>
           <button className="setting-button" onClick={() => openSection('mail')}>
             {t('Add account…')}
           </button>
@@ -534,6 +547,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
   const lookCard = (
     <>
+      <h4 className="settings-card-sub">{t('General')}</h4>
       <SettingRow label={t('Language')} synced>
         {languageChoice !== undefined && (
           <select value={languageChoice} onChange={(e) => saveLanguageChoice(validChoice(e.target.value))}>
@@ -544,7 +558,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           </select>
         )}
       </SettingRow>
-      <SettingRow label={t('App size')} value={percentText(scale)}>
+      <SettingRow label={t('App size')} value={percentText(scale)} desc={t('Everything bigger or smaller: text, buttons, windows.')}>
         <RulerSlider
           min={SCALE_MIN}
           max={SCALE_MAX}
@@ -558,25 +572,16 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onBlur={applyScale}
         />
       </SettingRow>
-      <SettingRow
-        label={t('Background')}
-        about={t('Black: a black page, menus and windows a touch lighter. OLED: everything pure black, so an OLED screen’s pixels stay off.')}
-      >
-        <select value={appearance.background} onChange={(e) => update({ background: e.target.value as AppBackground })}>
-          <option value="gray">{t('Dark gray')}</option>
-          <option value="black">{t('Black')}</option>
-          <option value="all-black">{t('OLED')}</option>
-        </select>
-      </SettingRow>
-      <SettingRow label={t('Animations')}>
+      <SettingRow label={t('Animations')} desc={t('Windows and menus slide and fade.')}>
         <input type="checkbox" checked={appearance.animations} onChange={(e) => update({ animations: e.target.checked })} />
       </SettingRow>
       {/* A short sign that a sync worked (syncSign.ts); nothing without animations */}
       <SettingRow
-        label={t('Sync visual indicator')}
+        label={t('Sync flash')}
         sub
         off={!appearance.animations}
-        about={t('A short flash after a sync that sent or got changes, and when you click the sync button.')}
+        desc={t('A short flash when a sync sends or gets changes.')}
+        about={t('Also when you click the sync button.')}
       >
         <span className="sync-sign-controls">
           <button
@@ -599,12 +604,24 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           </select>
         </span>
       </SettingRow>
+      <h4 className="settings-card-sub">{t('Colors')}</h4>
+      <SettingRow
+        label={t('Background')}
+        desc={t('OLED: pure black, so the screen’s pixels stay off.')}
+        about={t('Black: a black page, menus and windows a touch lighter.')}
+      >
+        <select value={appearance.background} onChange={(e) => update({ background: e.target.value as AppBackground })}>
+          <option value="gray">{t('Dark gray')}</option>
+          <option value="black">{t('Black')}</option>
+          <option value="all-black">{t('OLED')}</option>
+        </select>
+      </SettingRow>
       {tabColors && (
         <>
           <SettingRow
             label={t('Colored icons')}
             synced
-            about={t('Gives the icons of Games, Reminders, Mail, Video and the phone their own color, picked below.')}
+            desc={t('Games, Reminders, Mail, Video and the phone.')}
           >
             <input type="checkbox" checked={tabColors.on} onChange={(e) => saveTabColors({ on: e.target.checked })} />
           </SettingRow>
@@ -646,7 +663,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           x={syncColorMenu.x}
           y={syncColorMenu.y}
           onClose={() => setSyncColorMenu(null)}
-          header={{ title: t('Sync visual indicator') }}
+          header={{ title: t('Sync flash') }}
           items={colorMenuItems(appearance.syncSignColor, (color) => color && update({ syncSignColor: color }), false)}
         />
       )}
@@ -665,17 +682,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
   const windowCard = isPcApp() && (
     <>
-      <SettingRow
-        label={t('Close to the tray')}
-        about={t('The ✕ button hides SyncR in the tray instead of quitting, so reminders keep working. To quit: right-click the tray icon → Quit SyncR.')}
-      >
-        <input
-          type="checkbox"
-          checked={background.closeToTray}
-          onChange={(e) => updateBackground({ closeToTray: e.target.checked })}
-        />
-      </SettingRow>
-      <SettingRow label={t('Start with Windows')} about={t('SyncR opens when you sign in to Windows.')}>
+      <h4 className="settings-card-sub">{t('Start and close')}</h4>
+      <SettingRow label={t('Start with Windows')} desc={t('SyncR opens when you sign in to Windows.')}>
         <input
           type="checkbox"
           checked={autostart ?? false}
@@ -684,10 +692,10 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         />
       </SettingRow>
       <SettingRow
-        label={t('Start hidden in the tray')}
+        label={t('Start hidden')}
         sub
         off={!autostart}
-        about={t('When SyncR starts with Windows, it stays in the tray instead of opening its window.')}
+        desc={t('It stays in the tray instead of opening its window.')}
       >
         <input
           type="checkbox"
@@ -697,10 +705,23 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         />
       </SettingRow>
       <SettingRow
+        label={t('Close to the tray')}
+        desc={t('✕ hides SyncR, so reminders keep working.')}
+        about={t('To quit: right-click the tray icon → Quit SyncR.')}
+      >
+        <input
+          type="checkbox"
+          checked={background.closeToTray}
+          onChange={(e) => updateBackground({ closeToTray: e.target.checked })}
+        />
+      </SettingRow>
+      <h4 className="settings-card-sub">{t('Updates')}</h4>
+      <SettingRow
         label={t('Check for updates')}
+        desc={t('How often while it runs. Always when it starts.')}
         about={
           <>
-            {t('How often SyncR checks while it runs; it always checks when it starts. To check now, click the button next to Settings, at the bottom of the sidebar.')}
+            {t('To check now: the button next to Settings, at the bottom of the sidebar.')}
             {/* instant (useInstantStatus above) re-renders this when the signals start or stop */}
             {instant.ok && signalsWork() && ` ${t('Instant updates are on: new versions show within seconds, so this check runs every 6 hours at most, as a backup.')}`}
           </>
@@ -714,12 +735,14 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           ))}
         </select>
       </SettingRow>
+      <h4 className="settings-card-sub">{t('Privacy')}</h4>
       <SettingRow
         label={t('Lock with a PIN')}
+        desc={t('Asks for a PIN when SyncR starts.')}
         about={
           <>
             {!pinOn && syncReady === false && `${t('Set up sync first.')} `}
-            {t('Asks for a PIN when SyncR starts; until you type it, your notes, sign-ins and sync key stay locked.')}
+            {t('Until you type it, your notes, sign-ins and sync key stay locked.')}
           </>
         }
       >

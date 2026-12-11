@@ -65,7 +65,8 @@ export function PopupPlace({ background, onChange }: { background: Background; o
     <SettingRow
       className="settings-row-tall settings-row-picture"
       label={t('Position')}
-      about={withIcon(t('Click a corner of any screen to show the pop-ups there, or drag {mail} to it.'), 'mail', <SpecialIcon kind="mail" size={13} />)}
+      desc={t('The corner where reminders and emails pop up.')}
+      about={withIcon(t('Click a corner of any screen, or drag {mail} to it.'), 'mail', <SpecialIcon kind="mail" size={13} />)}
     >
       <ScreensPicture background={background} phone={paired ? 'shown' : 'none'} onChange={onChange} />
     </SettingRow>

@@ -20,7 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** événements sur la journée reportables aussi de 3 jours ou d’une semaine
 
 **Application**
-- **Amélioré :** Paramètres : titres de groupe en bleu, plus de lignes entre les réglages
+- **Amélioré :** Paramètres : titres de groupe en bleu, une courte ligne sous chaque réglage
 
 ## [2.4.4] - 2026-12-10
 

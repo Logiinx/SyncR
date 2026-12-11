@@ -1,6 +1,6 @@
 import { loadAppearance } from './appearance'
 
-// A short sign that a sync worked (Settings → Appearance → Sync visual indicator, per device): a line
+// A short sign that a sync worked (Settings → Appearance → Sync flash, per device): a line
 // sweeping under the tabs, or a glow around the edge of the page, in the chosen color. Shown
 // by autoSync.ts after a sync that sent or received changes, once the user stopped typing
 // (signWhenQuiet), and after a click on the sync button. Never with animations off, nor while the app is hidden (nobody would see it).

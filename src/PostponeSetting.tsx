@@ -42,7 +42,8 @@ export default function PostponeSetting() {
       className="postpone-row"
       label={t('Postpone choices')}
       synced
-      about={t('The buttons that show when you click Postpone on a reminder, up to 5. Add them with the same words as the card’s box: 45, 2h, 18:30, tomorrow 9… All-day events keep Tomorrow, In 3 days and Next week.')}
+      desc={t('The buttons under Postpone on a reminder, up to 5.')}
+      about={t('Type them like in the card’s box: 45, 2h, 18:30, tomorrow 9… All-day events keep Tomorrow, In 3 days and Next week.')}
     >
       {choices && (
         <span className="postpone-setting">
