@@ -18,8 +18,8 @@ import { formatDue } from './reminders'
 import { eventColor } from './calendarEvents'
 import { isPcApp } from './platform'
 import { alertTime } from './eventAlerts'
-import { postponeUntil, readPostpone } from './postponeTime'
-import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, TIMED_CHOICES } from './postponeChoices'
+import { postponeUntil, readPostpone, type PostponeRule } from './postponeTime'
+import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, usePostponeChoices } from './postponeChoices'
 
 // One due event alert: a strip in the event's color (none: the accent), time, title, note. A click on the text
 // opens the event in SyncR (a price alert: its game). The card bar (CardBar.tsx): Done (solid blue),
@@ -28,6 +28,7 @@ import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, TIMED_CHOICES } fro
 // the quick choices, then a box for a time of your own (PostponeBox).
 export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (action: ReminderAction) => void }) {
   const [snoozing, setSnoozing] = useState(false)
+  const choices = usePostponeChoices() // loaded with the card, so Postpone opens complete
   const color = eventColor(item.colorId)
   return (
     <div className="reminder-alert bar-card" style={color ? { borderLeftColor: color } : undefined}>
@@ -47,7 +48,7 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
           {item.elsewhere.text}
         </div>
       ) : snoozing ? (
-        <PostponeChoices item={item} onPostpone={(until) => onAction(`postpone:${until}`)} onBack={() => setSnoozing(false)} />
+        <PostponeChoices item={item} choices={choices ?? []} onPostpone={(until) => onAction(`postpone:${until}`)} onBack={() => setSnoozing(false)} />
       ) : (
         <CardBar
           buttons={[
@@ -71,8 +72,9 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
 // Postpone's choices (mockup postpone-choices.html, A): ← and the quick choices (their tooltip says
 // when the alert comes back), then the box: what's typed is read as it's typed (postponeTime.ts) and
 // the line under it says when the alert comes back, or why it can't. Enter postpones, Escape goes back.
-function PostponeChoices({ item, onPostpone, onBack }: {
+function PostponeChoices({ item, choices, onPostpone, onBack }: {
   item: DueItem
+  choices: PostponeRule[] // the user's own, for timed events
   onPostpone: (until: number) => void
   onBack: () => void
 }) {
@@ -106,7 +108,7 @@ function PostponeChoices({ item, onPostpone, onBack }: {
       <CardBar
         buttons={[
           { label: t('Back'), icon: <ArrowLeft size={15} />, end: 'back', onClick: onBack },
-          ...(item.allDay ? ALL_DAY_CHOICES : TIMED_CHOICES).map((choice) => {
+          ...(item.allDay ? ALL_DAY_CHOICES : choices).map((choice) => {
             const back = postponeUntil(choice, Date.now(), at)
             return { label: postponeLabel(choice), title: back ? backText(back) : undefined, onClick: () => back && onPostpone(back) }
           }),

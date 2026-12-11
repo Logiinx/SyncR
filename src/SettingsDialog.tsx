@@ -88,6 +88,7 @@ import PinDialog, { type PinDialogMode } from './PinDialog'
 import { pinLockOn } from './secrets'
 import { getKey } from './crypto'
 import { ALL_DAY_ALERTS, allDayAlertText, saveAllDayAlert, useAllDayAlert } from './eventAlerts'
+import PostponeSetting from './PostponeSetting'
 import { percentText, plural, t, useLanguage, validChoice } from './i18n'
 import SecretField from './SecretField'
 import { useNarrow } from './useNarrow'
@@ -465,6 +466,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           </select>
         )}
       </SettingRow>
+      <PostponeSetting />
       {mail && gmailAccounts.length > 0 && (
         <>
           <h4 className="settings-card-sub">{t('Emails')}</h4>

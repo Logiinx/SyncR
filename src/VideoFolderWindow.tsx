@@ -181,9 +181,9 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
               {ignored.length > 0 && (
                 <div className="video-field">
                   {t('Ignored')}
-                  <div className="video-games">
+                  <div className="pick-tags">
                     {ignored.map((clue) => (
-                      <span key={clue.key} className="video-game ignored" title={clue.name}>
+                      <span key={clue.key} className="pick-tag ignored" title={clue.name}>
                         <span>{clue.name}</span>
                         <button type="button" aria-label={t('Use {name} again', { name: clue.name })} title={t('Use it again')} onClick={clue.back}>
                           <RotateCcw size={12} />
@@ -216,9 +216,9 @@ function ClueTags({ label, empty, clues, onIgnore }: {
     <div className="video-field">
       {label}
       {clues.length ? (
-        <div className="video-games">
+        <div className="pick-tags">
           {clues.map((clue) => (
-            <span key={clue.key} className="video-game" title={plural(clue.count, '{name}: in {n} video here', '{name}: in {n} videos here', { name: clue.name })}>
+            <span key={clue.key} className="pick-tag" title={plural(clue.count, '{name}: in {n} video here', '{name}: in {n} videos here', { name: clue.name })}>
               <span>{clue.name}</span>
               <span className="video-clue-count">{decimal(clue.count, 0)}</span>
               <button type="button" aria-label={t('Ignore {name}', { name: clue.name })} title={t('Ignore it')} onClick={() => onIgnore(clue.key)}>

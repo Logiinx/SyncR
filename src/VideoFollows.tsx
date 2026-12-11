@@ -230,9 +230,9 @@ function GamePicker(props: { id: string; channelId?: string; games: string[]; on
         </InfoTip>
       </label>
       {games.length > 0 && (
-        <div className="video-games">
+        <div className="pick-tags">
           {games.map((game) => (
-            <span key={game} className="video-game" title={game}>
+            <span key={game} className="pick-tag" title={game}>
               <span>{game}</span>
               <button type="button" aria-label={t('Remove {name}', { name: game })} onClick={() => onChange(games.filter((other) => other !== game))}>
                 <X size={12} />

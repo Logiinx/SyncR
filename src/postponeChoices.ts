@@ -1,10 +1,12 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { changed, db } from './db'
 import { capitalize, locale, plural, t } from './i18n'
 import { clockTime, dayMonth, nearDay, shortDate } from './dates'
 import type { PostponeRule } from './postponeTime'
 
 // The quick choices of a reminder card's Postpone (ReminderAlerts.tsx) and the words that show
-// them. Timed events: 10 min · 30 min · 1 h · 3 h · Tomorrow (step 3: the user's own, Settings →
-// Reminders). All-day events (game releases): Tomorrow · In 3 days · Next week, always.
+// them. Timed events: the user's own (Settings → Reminders, synced), at first 10 min · 30 min ·
+// 1 h · 3 h · Tomorrow. All-day events (game releases): Tomorrow · In 3 days · Next week, always.
 export const TIMED_CHOICES: PostponeRule[] = [
   { kind: 'in', minutes: 10 },
   { kind: 'in', minutes: 30 },
@@ -17,6 +19,44 @@ export const ALL_DAY_CHOICES: PostponeRule[] = [
   { kind: 'days', days: 3 },
   { kind: 'days', days: 7 },
 ]
+
+// ---------- The user's own quick choices (Settings → Reminders, synced) ----------
+
+const CHOICES_SETTING = 'postpone-choices' // lower case: Dropbox lists file names in lower case
+export const MAX_CHOICES = 5
+
+const isWhole = (value: unknown, min: number, max: number) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+const timeOk = (time: unknown) => time === undefined || isWhole(time, 0, 24 * 60 - 1)
+
+// A saved choice that a newer or older app version might write differently is checked before use.
+// A fixed date is never a quick choice: it would stop working once that day has passed.
+function isChoice(rule: unknown): rule is PostponeRule {
+  if (!rule || typeof rule !== 'object') return false
+  const r = rule as Record<string, unknown>
+  if (r.kind === 'in') return isWhole(r.minutes, 1, 366 * 24 * 60)
+  if (r.kind === 'days') return isWhole(r.days, 1, 366) && timeOk(r.time)
+  if (r.kind === 'weekday') return isWhole(r.weekday, 0, 6) && timeOk(r.time)
+  if (r.kind === 'at') return isWhole(r.time, 0, 24 * 60 - 1)
+  return false
+}
+
+export const canBeChoice = (rule: PostponeRule) => isChoice(rule)
+export const sameChoice = (a: PostponeRule, b: PostponeRule) => postponeLabel(a) === postponeLabel(b)
+
+export async function loadPostponeChoices(): Promise<PostponeRule[]> {
+  const row = await db.settings.get(CHOICES_SETTING)
+  if (!row || !Array.isArray(row.value)) return TIMED_CHOICES
+  return row.value.filter(isChoice).slice(0, MAX_CHOICES)
+}
+
+export async function savePostponeChoices(choices: PostponeRule[]) {
+  const change = { value: choices, updatedAt: Date.now() }
+  if (!(await db.settings.update(CHOICES_SETTING, change))) await db.settings.put({ name: CHOICES_SETTING, ...change })
+  changed()
+}
+
+export const usePostponeChoices = () => useLiveQuery(loadPostponeChoices, [])
 
 // Minutes after midnight → "18:30" in the app's clock format
 const clockOf = (minutes: number) => clockTime(new Date(2000, 0, 1, 0, minutes).getTime())

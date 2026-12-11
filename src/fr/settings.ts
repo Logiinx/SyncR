@@ -52,6 +52,15 @@ export const settings = {
   'Used for all-day events that have no alert of their own. Google doesn’t tell apps the default you set there, so set it here too.':
     'Utilisée pour les événements sur la journée sans alerte propre. Google ne communique pas aux applications l’alerte par défaut que vous y avez choisie : choisissez-la ici aussi.',
   'No alert': 'Aucune alerte',
+  'Postpone choices': 'Choix pour reporter',
+  'The buttons that show when you click Postpone on a reminder, up to 5. Add them with the same words as the card’s box: 45, 2h, 18:30, tomorrow 9… All-day events keep Tomorrow, In 3 days and Next week.':
+    'Les boutons qui s’affichent quand vous cliquez sur Reporter dans un rappel, 5 au plus. Ajoutez-les avec les mêmes mots que dans la case de la carte : 45, 2h, 18h30, demain 9h… Les événements sur la journée gardent Demain, Dans 3 jours et Semaine prochaine.',
+  '45, 2h, tomorrow 9…': '45, 2h, demain 9h…',
+  'Add a postpone choice': 'Ajouter un choix pour reporter',
+  'Up to 5: remove one first': '5 au plus : retirez-en un d’abord',
+  'A set date can’t be a quick choice: it would stop working after that day': 'Une date précise ne peut pas être un choix rapide : il ne marcherait plus après ce jour',
+  'Already in the list': 'Déjà dans la liste',
+  'Enter adds “{name}”': 'Entrée ajoute « {name} »',
   'On the day': 'Jour même',
   'Day before': 'La veille',
   '{n} days before': '{n} jours avant',

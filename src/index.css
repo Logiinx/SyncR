@@ -6485,6 +6485,63 @@ button {
   padding-top: 3px;
 }
 
+/* Reminders → Postpone choices (PostponeSetting.tsx): under its name, the row's whole width (in a
+   170 px column the tags would wrap to 3 ragged lines): tags, "+ Add" (a dashed tag) or its box,
+   then a line saying what Enter adds or why it can't */
+.settings-row.postpone-row {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding-block: 3px 8px;
+}
+
+.postpone-row .settings-row-control {
+  flex-basis: 100%;
+  max-width: 100%;
+}
+
+.postpone-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.pick-tag.pick-tag-add {
+  gap: 4px;
+  padding: 2px 10px 2px 7px;
+  border-style: dashed;
+  border-radius: 999px;
+  color: var(--text-dim);
+  font: inherit;
+}
+
+.pick-tag.pick-tag-add:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pick-tag.pick-tag-add:disabled {
+  opacity: 0.5;
+}
+
+.dialog .settings-row input.pick-tag-field {
+  width: 180px;
+  margin: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: inherit;
+}
+
+.postpone-setting-hint {
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.postpone-setting-hint.bad {
+  color: var(--error);
+}
+
 .dialog .settings-row textarea.settings-sites {
   display: block;
   width: var(--settings-control);
@@ -6789,7 +6846,7 @@ button {
 /* Settings → Alerts / Phone → Pop-up and Black screen: all the screens drawn small as Windows
    arranges them (their own shapes, the taskbar at the bottom), the spots to click on each
    (ScreensDrawing.tsx, PopupPlaceSettings.tsx, BlackScreenSettings.tsx) */
-.settings-page .settings-row-tall {
+.settings-page .settings-row-sites {
   padding-block: 10px;
 }
 
@@ -10860,15 +10917,16 @@ button.history-row.selected {
   background: var(--hover);
 }
 
-/* Twitch follow's games (GamePicker): tags with ✕, a box, its suggestions in the "/" menu's look
-   (under the box, pushing the rest down) */
-.video-games {
+/* Picked items as round tags with ✕ (`.pick-tags`, `.pick-tag`): a Twitch follow's games
+   (GamePicker: a box, its suggestions in the "/" menu's look, under the box, pushing the rest
+   down), a folder's learned clues, Settings → Reminders' postpone choices */
+.pick-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.video-game {
+.pick-tag {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -10879,13 +10937,13 @@ button.history-row.selected {
   color: var(--text);
 }
 
-.video-game > span {
+.pick-tag > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.video-game button {
+.pick-tag button {
   display: grid;
   place-items: center;
   width: 20px;
@@ -10896,7 +10954,7 @@ button.history-row.selected {
   color: var(--text-dim);
 }
 
-.video-game button:hover {
+.pick-tag button:hover {
   background: var(--hover);
   color: var(--text);
 }
@@ -10917,14 +10975,14 @@ button.history-row.selected {
   margin-bottom: 12px;
 }
 
-.video-game > .video-clue-count {
+.pick-tag > .video-clue-count {
   flex-shrink: 0;
   margin-left: 6px;
   color: var(--text-dim);
   font-size: 0.85em;
 }
 
-.video-game.ignored > span {
+.pick-tag.ignored > span {
   color: var(--text-dim);
 }
 
