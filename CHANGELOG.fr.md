@@ -4,6 +4,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-11
+
+**Application**
+- **Amélioré :** Paramètres : réglages indisponibles grisés plus nettement
+
 ## [2.5.1] - 2026-12-11
 
 **Vidéo** (PC uniquement)

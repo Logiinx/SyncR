@@ -4,6 +4,11 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-11
+
+**App**
+- **Better:** Settings: unavailable settings grayed out more clearly
+
 ## [2.5.1] - 2026-12-11
 
 **Video** (PC only)
