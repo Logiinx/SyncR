@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-11
+
 **Video** (PC only)
 - **Fixed:** Twitch chat stopping on its own with “Back to latest” showing
 
