@@ -113,7 +113,7 @@ function drawMarks() {
   setGaps(gamesShown() ? games.map((game) => game.at) : [])
 }
 
-// ---- The games button (right of the time, where YouTube's chapter is) and its list: jump to where a game starts ------------
+// ---- The games button (right of the time, where YouTube's chapters button is) and its list: jump to where a game starts ------------
 // Like Twitch's own player. Shown once Twitch has named a game, also when there's only one.
 const GAMEPAD = '<svg viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>'
 const gamesButton = document.createElement('button')
@@ -163,7 +163,6 @@ function drawGamesButton() {
 const gamesOpen = () => partsOpen(gamesButton)
 const closeGames = () => { if (gamesOpen()) closeParts() }
 function openGames() {
-  closeGoTo()
   openParts({ button: gamesButton, title: labels.games, parts: games, picture: gamePicture })
 }
 gamesButton.onclick = () => (gamesOpen() ? closeGames() : openGames())
@@ -278,107 +277,12 @@ function streamOver() {
   }
 }
 
-// ---- Time of day -------------------------------------------------------------------------------
-// The stream's start plus the position, in the PC's time zone. 24 hours, same as dates.ts.
-// Always on: it slides out of the bar's time while hovered (controls.js), and shows in the tip.
-let streamStart = null // ms
-const dayKnown = () => streamStart !== null
-dayAt = (seconds) => (dayKnown() ? new Date(streamStart + seconds * 1000).toLocaleTimeString(data.locale || undefined, { hour: '2-digit', minute: '2-digit' }) : '')
-
+// ---- Time of day and Go to (controls.js): the stream's start, from Twitch's answer ----------------
 function noteStart(recordedAt) {
   const start = Date.parse(recordedAt)
   streamStart = Number.isNaN(start) ? null : start
   drawTime()
 }
-
-// ---- Go to a time -------------------------------------------------------------------------------
-// A place in the video: 23:45 or 1:23:45. With the time of day known, 21:30 means the time of day
-// first (a place only when that time isn't in the stream). Answers in seconds, or null.
-function placeIn(text, needsHours) {
-  const match = text.match(/^(?:(\d+):)?(\d+):(\d{1,2})$/)
-  if (!match || Number(match[3]) > 59) return null
-  if (match[1] === undefined && needsHours) return null
-  if (match[1] !== undefined && Number(match[2]) > 59) return null
-  return Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3])
-}
-
-// A time of day: 21:30, 21h30, 21h or 21:30:15. The first time it comes up during the stream, so
-// past midnight it's the next day. Answers in seconds from the start, or null.
-// On a clock change night, a time can come twice (winter time starts: both are tried) or not at
-// all (summer time starts: the moment the clock jumped).
-const HOUR = 3600 * 1000
-const wallClock = (time) => {
-  const date = new Date(time)
-  return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds()
-}
-function dayMoment(text) {
-  const match = text.match(/^(\d{1,2})(?:[:h](\d{2})?)?(?::(\d{2}))?$/)
-  if (!match || (match[2] === undefined && !text.includes('h'))) return null
-  const [hour, minute, second] = [Number(match[1]), Number(match[2] || 0), Number(match[3] || 0)]
-  if (hour > 23 || minute > 59 || second > 59) return null
-  const wanted = hour * 3600 + minute * 60 + second
-  const start = new Date(streamStart)
-  for (let day = 0; ; day++) {
-    const guess = new Date(start.getFullYear(), start.getMonth(), start.getDate() + day, hour, minute, second).getTime()
-    let moments = [guess - HOUR, guess, guess + HOUR].filter((time) => wallClock(time) === wanted)
-    if (!moments.length) {
-      let jump = guess
-      while (wallClock(jump - 60 * 1000) > wanted) jump -= 60 * 1000
-      moments = [jump]
-    }
-    for (const time of moments) {
-      const at = (time - streamStart) / 1000
-      if (at >= video.duration) return null
-      if (at >= 0) return at
-      if (match[3] === undefined && at > -60) return 0 // the minute it started in
-    }
-  }
-}
-
-function findMoment(text) {
-  const inside = (at) => (at !== null && at < video.duration ? at : null)
-  return inside(placeIn(text, dayKnown())) ?? (dayKnown() ? dayMoment(text) : null) ?? inside(placeIn(text, false))
-}
-
-function drawGoToNote(wrong) {
-  const note = $('goto-note')
-  note.classList.toggle('wrong', wrong)
-  note.textContent = wrong ? labels.goToWrong : dayKnown() ? labels.goToHintDay : labels.goToHint
-}
-function closeGoTo() {
-  $('goto').hidden = true
-  $('time').classList.remove('open')
-  if (document.activeElement === $('goto-text')) $('goto-text').blur()
-}
-function openGoTo() {
-  closeMenu()
-  closeGames()
-  const box = $('goto')
-  box.hidden = false
-  $('time').classList.add('open')
-  $('goto-text').value = ''
-  drawGoToNote(false)
-  // Above the time, inside the player
-  box.style.left = `${Math.max(Math.min($('time').offsetLeft, $('bottom').clientWidth - box.offsetWidth - 12), 12)}px`
-  $('goto-text').focus()
-  wake()
-}
-$('time').title = labels.goTo
-$('goto-title').textContent = labels.goTo
-$('time').onclick = () => {
-  if (!video.duration) return
-  if ($('goto').hidden) openGoTo()
-  else closeGoTo()
-}
-$('goto-text').addEventListener('input', () => drawGoToNote(false))
-$('goto-text').addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeGoTo()
-  if (event.key !== 'Enter') return
-  const moment = findMoment($('goto-text').value.trim().toLowerCase())
-  if (moment === null) return drawGoToNote(true)
-  closeGoTo()
-  jumpTo(moment)
-})
 
 // ---- The tip above the bar (player.js places it) --------------------------------------------------
 function fillTip(seconds) {

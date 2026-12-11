@@ -448,8 +448,8 @@
         .sort((a, b) => a.at - b.at)
       controls.setGaps(chapters.map((chapter) => chapter.at))
       // Another video's (the next one of a playlist): its list is redrawn, or the time is just the time
-      if (controls.partsOpen()) chapters.length ? controls.openParts(chaptersList()) : controls.closeParts()
-      drawTimeButton()
+      if (controls.partsOpen(chaptersButton)) chapters.length ? controls.openParts(chaptersList()) : controls.closeParts()
+      drawChaptersButton()
       return true
     }
     // "base|w#h#count#cols#rows#interval#name#sigh|…", the last kind the sharpest. A kind that
@@ -622,10 +622,10 @@
         controls.setMarked(sponsorParts.map((part) => ({ ...part, color: SPONSOR_COLORS[part.category] })))
       } catch {}
     }
-    // YouTube's "most replayed" curve: the player-only page's answers leave it out, so it's asked
-    // once per video from YouTube's own "next" service, as its website's client (the player-only
-    // one gets none), without cookies. Any change on YouTube's side: no curve, nothing else.
-    const HEAT_CLIENT = { clientName: 'WEB', clientVersion: '2.20261118.01.00' }
+    // YouTube's "most replayed" curve and a live's start: the player-only page's answers leave them
+    // out, so each is asked once per video from YouTube's own services, as its website's client (the
+    // player-only one gets none), without cookies. Any change on YouTube's side: only that one is missing.
+    const WEBSITE_CLIENT = { clientName: 'WEB', clientVersion: '2.20261118.01.00' }
     const findHeat = (value, id, depth = 0) => {
       if (!value || typeof value !== 'object' || depth > 30) return null
       const list = value.macroMarkersListEntity
@@ -653,7 +653,7 @@
           method: 'POST',
           credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ videoId: id, context: { client: { ...HEAT_CLIENT, hl: 'en' } } }),
+          body: JSON.stringify({ videoId: id, context: { client: { ...WEBSITE_CLIENT, hl: 'en' } } }),
         })
         if (!answer.ok) return
         const markers = findHeat(await answer.json(), id) || []
@@ -661,6 +661,24 @@
         controls.setHeat(markers
           .map((one) => ({ start: Number(one.startMillis) / 1000, end: (Number(one.startMillis) + Number(one.durationMillis)) / 1000, value: Number(one.intensityScoreNormalized) }))
           .filter((one) => one.end > one.start && Number.isFinite(one.value)))
+      } catch {}
+    }
+    // When a live or past live started (ms), for the time of day and Go to (controls.js); the player's
+    // 0:00 is that start (checked on real lives: within the ~10 s live delay). Ordinary videos: none.
+    let startedAt = null
+    const askStart = async (id) => {
+      try {
+        const answer = await fetch('/youtubei/v1/player?prettyPrint=false', {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoId: id, context: { client: { ...WEBSITE_CLIENT, hl: 'en' } } }),
+        })
+        if (!answer.ok) return
+        const start = Date.parse((await answer.json())?.microformat?.playerMicroformatRenderer?.liveBroadcastDetails?.startTimestamp ?? '')
+        if (shownFor !== id || Number.isNaN(start)) return
+        startedAt = start
+        controls.drawTime()
       } catch {}
     }
     let chaptersRead = false
@@ -683,6 +701,7 @@
         chapters = []
         previews = null
         sponsorParts = []
+        startedAt = null
         chaptersRead = previewsRead = false
         tries = 0
         controls.setGaps([])
@@ -693,9 +712,10 @@
         startKind = startPictures = null
         startLive = startPastLive = false
         controls.closeParts()
-        drawTimeButton()
+        drawChaptersButton()
         askSponsorBlock(id)
         askHeat(id)
+        askStart(id)
       }
       // YouTube's answers can come a little after the video
       if ((chaptersRead && previewsRead) || ++tries > 30) return
@@ -719,13 +739,14 @@
         // Not after dragging the subtitles
         pictureClick: () => { const was = justMoved; justMoved = false; return was },
         fillTip: (seconds) => {
-          root.getElementById('tip-time').textContent = controls.clock(seconds)
+          const day = controls.dayAt(seconds)
+          root.getElementById('tip-time').textContent = day ? `${controls.clock(seconds)} · ${day}` : controls.clock(seconds)
           controls.showPicture(pictureAt(seconds))
           const part = controls.markedAt(seconds)
           controls.tipLines(chapterAt(seconds), part && { color: SPONSOR_COLORS[part.category], text: labels.sponsorParts?.[part.category] || part.category })
         },
         pictureWhileJumping: (seconds) => !!pictureAt(seconds, false),
-        besideTime: (seconds) => chapterAt(seconds),
+        startedAt: () => startedAt,
         // The app keeps it for the channel (video_window.rs /compressor)
         compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
         rememberStart: () => rememberStart(),
@@ -739,9 +760,15 @@
     root.getElementById('chat-button').hidden = true
     setNextShown = controls.setNext
     setCompressor = controls.setChannelCompressor
-    // A click on the time (and the chapter after it) lists the chapters, like the Twitch player's games
-    const timeButton = root.getElementById('time')
-    const chaptersList = () => ({ button: timeButton, title: labels.chapters, parts: chapters, picture: chapterPictureBox })
+    // The chapters button (after the time and its "● LIVE"): an icon and the current chapter's name; a
+    // click lists them, like the Twitch player's games button. Hidden without chapters.
+    const chaptersButton = document.createElement('button')
+    chaptersButton.className = 'button'
+    chaptersButton.id = 'chapters'
+    chaptersButton.hidden = true
+    chaptersButton.innerHTML = policy.createHTML(`${controls.icon('chapters')}<span id="chapter-name"></span>`)
+    root.getElementById('live').after(chaptersButton)
+    const chaptersList = () => ({ button: chaptersButton, title: labels.chapters, parts: chapters, picture: chapterPictureBox })
     // A chapter's picture: YouTube's own, else the hover preview at its start, else an empty box
     function chapterPictureBox(chapter) {
       const holder = document.createElement('span')
@@ -764,17 +791,23 @@
       holder.append(image)
       return holder
     }
-    function drawTimeButton() {
-      timeButton.title = chapters.length ? labels.chapters || '' : ''
-      // Without chapters the time is only text (the page's style: no clicks, no hover)
-      timeButton.style.pointerEvents = chapters.length ? 'auto' : ''
+    // Its name and the full-screen header's (like Twitch's game) at this moment
+    let chapterShown = null
+    function drawChaptersButton() {
+      chaptersButton.hidden = !chapters.length
+      const name = chapterAt(media.time())
+      if (name === chapterShown) return
+      chapterShown = name
+      root.getElementById('chapter-name').textContent = name
+      chaptersButton.title = name ? `${labels.chapters || ''} · ${name}` : labels.chapters || ''
+      controls.setHeader({ game: name })
     }
-    timeButton.onclick = () => {
-      if (!chapters.length) return
-      if (controls.partsOpen()) controls.closeParts()
+    chaptersButton.onclick = () => {
+      if (controls.partsOpen(chaptersButton)) controls.closeParts()
       else controls.openParts(chaptersList())
     }
-    drawTimeButton()
+    for (const kind of ['timeupdate', 'seeking']) element.addEventListener(kind, drawChaptersButton)
+    drawChaptersButton()
     // YouTube keeps its subtitles 2% above the bottom; our bar is 72 px high (controls.js) at the app's scale
     const BAR_HEIGHT = 72
     const LOWEST = 0.02

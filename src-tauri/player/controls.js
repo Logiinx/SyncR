@@ -8,7 +8,7 @@
 //   next: { title, thumbnail } of the video ⏭ plays (videoPlayer.ts), or null (grayed),
 //   surface: what a click on the picture lands on, html: (text) => what innerHTML takes,
 //   labels, locale, stopKeys: true to keep every plain key from the page under it,
-//   hooks: { fillTip, besideTime: (seconds) => text after the time, besideOnHover: it slides out only while the time is hovered, menu({ title, row, pick, choices, panel, element }): its part of the ⚙️ menu,
+//   hooks: { fillTip, startedAt: () => when the stream started (ms) or null (the time of day, Go to's times of day), menu({ title, row, pick, choices, panel, element }): its part of the ⚙️ menu,
 //            keys: { key: action }, keyHelp: { key: its text in ⚙️ → Keyboard shortcuts }, keepShowing,
 //            beforeMenu, pictureClick: () => true when it did something,
 //            skimming(seconds, forward): a quick jump (5 s buttons, arrows, number keys) heads there,
@@ -57,6 +57,7 @@ function playerControls(env, media) {
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     skipStart: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>', // Lucide ChevronsRight: past the waiting screen
     skipBack: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>', // Lucide ChevronsLeft: back to it
+    chapters: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>', // Lucide List: YouTube's chapters button
   }
   const icon = (name) => `<svg viewBox="0 0 24 24">${ICONS[name]}</svg>`
   const html = env.html || ((text) => text)
@@ -118,7 +119,6 @@ function playerControls(env, media) {
   <div id="message" hidden><div id="message-text"></div><button id="retry"></button></div>`))
 
   // ---- Time -----------------------------------------------------------------------------------
-  $('time-beside').classList.toggle('on-hover', !!hooks.besideOnHover)
   function clock(seconds) {
     const total = Math.max(0, Math.floor(seconds || 0))
     const hours = Math.floor(total / 3600)
@@ -151,8 +151,8 @@ function playerControls(env, media) {
     $('track').style.setProperty('--played', `${part * 100}%`)
     $('knob').style.left = `${part * 100}%`
     $('time-now').textContent = `${clock(shown)} / ${clock(length)}`
-    const beside = hooks.besideTime?.(shown)
-    $('time-beside').textContent = beside ? `· ${beside}` : ''
+    const day = dayAt(shown)
+    $('time-beside').textContent = day ? `· ${day}` : ''
     drawLive()
     fitBarIfChanged()
     // The loaded part shows at least as wide as the tip's area over it (loadedLeast): ~30 s ahead
@@ -177,10 +177,10 @@ function playerControls(env, media) {
     $('live').title = behind ? labels.backToLive || '' : ''
   }
   // ---- A narrow bar (small window, large app scale): parts go in this order until the rest fits
-  // uncut: the gear's text, the word LIVE (its dot stays: user 2026-12-06, the only quick way back),
-  // ±5 s, the time, then the chat button while it can't show, the games button, ⏭. Measured, not
+  // uncut: the chapter's name (its button stays), the gear's text, the word LIVE (its dot stays: user 2026-12-06, the only quick way back),
+  // ±5 s, the time, then the chat button while it can't show, the games or chapters button, ⏭. Measured, not
   // set widths: Twitch's bar has two buttons more than YouTube's, and texts change with the language.
-  const DROPS = ['drop-gear', 'drop-live', 'drop-jumps', 'drop-time', 'drop-chat', 'drop-games', 'drop-next']
+  const DROPS = ['drop-part-name', 'drop-gear', 'drop-live', 'drop-jumps', 'drop-time', 'drop-chat', 'drop-games', 'drop-next']
   const cut = (element) => !!element && element.offsetParent !== null && element.scrollWidth > element.clientWidth + 0.5
   const barFits = (bar) => bar.scrollWidth <= bar.clientWidth && !cut($('time')) && !cut($('settings-text'))
   function fitBar() {
@@ -195,7 +195,7 @@ function playerControls(env, media) {
   let fitted = ''
   function fitBarIfChanged() {
     const bar = $('bar')
-    const key = [$('bottom').clientWidth, $('time-now').textContent.length, $('time-beside').textContent.length, $('settings-text').textContent, $('chat-button').className, ...[...bar.children].map((part) => (part.hidden ? 0 : 1))].join('|')
+    const key = [$('bottom').clientWidth, $('time-now').textContent.length, $('time-beside').textContent.length, $('settings-text').textContent, $('chapter-name')?.textContent, $('chat-button').className, ...[...bar.children].map((part) => (part.hidden ? 0 : 1))].join('|')
     if (key === fitted) return
     fitted = key
     fitBar()
@@ -494,7 +494,7 @@ function playerControls(env, media) {
   // ---- Controls that fade -----------------------------------------------------------------------
   // Paused too (user, 2026-11-16): they and the big play button fade the same way
   let quietTimer
-  const keepShowing = () => dragging !== null || jumpTip || !$('menu').hidden || !$('context').hidden || !$('parts-box').hidden || $('bottom').matches(':hover') || !!hooks.keepShowing?.()
+  const keepShowing = () => dragging !== null || jumpTip || !$('menu').hidden || !$('context').hidden || !$('parts-box').hidden || !$('goto').hidden || $('bottom').matches(':hover') || !!hooks.keepShowing?.()
   function wake() {
     box.classList.remove('quiet')
     clearTimeout(quietTimer)
@@ -716,6 +716,7 @@ function playerControls(env, media) {
   env.surface.addEventListener('click', () => {
     if (skipClick) skipClick = false // it only closed the right-click menu
     else if (partsShown) closeParts()
+    else if (!$('goto').hidden) closeGoTo()
     else if (!$('menu').hidden) closeMenu()
     else if (!hooks.pictureClick?.()) togglePlay()
   })
@@ -746,6 +747,7 @@ function playerControls(env, media) {
     if (!media.link) return
     closeMenu()
     closeParts()
+    closeGoTo()
     hooks.beforeMenu?.()
     const at = Math.floor(media.time())
     const menu = $('context')
@@ -1708,6 +1710,7 @@ function playerControls(env, media) {
   function openMenu() {
     closeContext()
     closeParts()
+    closeGoTo()
     hooks.beforeMenu?.()
     sideKey = null
     narrow = false
@@ -1725,6 +1728,109 @@ function playerControls(env, media) {
     $('settings').classList.remove('open')
   }
   $('settings').onclick = () => ($('menu').hidden ? openMenu() : closeMenu())
+
+  // ---- Time of day -------------------------------------------------------------------------------
+  // The stream's start (hooks.startedAt(): ms, or null while unknown) plus the position, in the PC's
+  // time zone. 24 hours, same as dates.ts. It slides out of the bar's time while hovered (drawTime),
+  // and each player's tip shows it (dayAt).
+  // (declared, not constants: the time is drawn before this part runs)
+  function streamStart() { return hooks.startedAt?.() ?? null }
+  function dayKnown() { return streamStart() !== null }
+  function dayAt(seconds) {
+    return dayKnown() ? new Date(streamStart() + seconds * 1000).toLocaleTimeString(env.locale || undefined, { hour: '2-digit', minute: '2-digit' }) : ''
+  }
+
+  // ---- Go to a time (a click on the time) ---------------------------------------------------------
+  // A place in the video: 23:45 or 1:23:45. With the time of day known, 21:30 means the time of day
+  // first (a place only when that time isn't in the stream). Answers in seconds, or null.
+  function placeIn(text, needsHours) {
+    const match = text.match(/^(?:(\d+):)?(\d+):(\d{1,2})$/)
+    if (!match || Number(match[3]) > 59) return null
+    if (match[1] === undefined && needsHours) return null
+    if (match[1] !== undefined && Number(match[2]) > 59) return null
+    return Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3])
+  }
+
+  // A time of day: 21:30, 21h30, 21h or 21:30:15. The first time it comes up during the stream, so
+  // past midnight it's the next day. Answers in seconds from the start, or null.
+  // On a clock change night, a time can come twice (winter time starts: both are tried) or not at
+  // all (summer time starts: the moment the clock jumped).
+  const HOUR = 3600 * 1000
+  const wallClock = (time) => {
+    const date = new Date(time)
+    return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds()
+  }
+  function dayMoment(text) {
+    const match = text.match(/^(\d{1,2})(?:[:h](\d{2})?)?(?::(\d{2}))?$/)
+    if (!match || (match[2] === undefined && !text.includes('h'))) return null
+    const [hour, minute, second] = [Number(match[1]), Number(match[2] || 0), Number(match[3] || 0)]
+    if (hour > 23 || minute > 59 || second > 59) return null
+    const wanted = hour * 3600 + minute * 60 + second
+    const startedAt = streamStart()
+    const start = new Date(startedAt)
+    for (let day = 0; ; day++) {
+      const guess = new Date(start.getFullYear(), start.getMonth(), start.getDate() + day, hour, minute, second).getTime()
+      let moments = [guess - HOUR, guess, guess + HOUR].filter((time) => wallClock(time) === wanted)
+      if (!moments.length) {
+        let jump = guess
+        while (wallClock(jump - 60 * 1000) > wanted) jump -= 60 * 1000
+        moments = [jump]
+      }
+      for (const time of moments) {
+        const at = (time - startedAt) / 1000
+        if (at >= media.duration()) return null
+        if (at >= 0) return at
+        if (match[3] === undefined && at > -60) return 0 // the minute it started in
+      }
+    }
+  }
+
+  function findMoment(text) {
+    const inside = (at) => (at !== null && at < media.duration() ? at : null)
+    return inside(placeIn(text, dayKnown())) ?? (dayKnown() ? dayMoment(text) : null) ?? inside(placeIn(text, false))
+  }
+
+  function drawGoToNote(wrong) {
+    const note = $('goto-note')
+    note.classList.toggle('wrong', wrong)
+    note.textContent = wrong ? labels.goToWrong : dayKnown() ? labels.goToHintDay : labels.goToHint
+  }
+  function closeGoTo() {
+    $('goto').hidden = true
+    $('time').classList.remove('open')
+    if (focused() === $('goto-text')) $('goto-text').blur()
+  }
+  function openGoTo() {
+    closeMenu()
+    closeContext()
+    closeParts()
+    const holder = $('goto')
+    holder.hidden = false
+    $('time').classList.add('open')
+    $('goto-text').value = ''
+    drawGoToNote(false)
+    // Above the time, inside the player
+    holder.style.left = `${Math.max(Math.min($('time').offsetLeft, $('bottom').clientWidth - holder.offsetWidth - 12), 12)}px`
+    $('goto-text').focus()
+    wake()
+  }
+  const goToOpen = () => !$('goto').hidden
+  $('time').title = labels.goTo || ''
+  $('goto-title').textContent = labels.goTo || ''
+  $('time').onclick = () => {
+    if (!media.duration()) return
+    if (goToOpen()) closeGoTo()
+    else openGoTo()
+  }
+  $('goto-text').addEventListener('input', () => drawGoToNote(false))
+  $('goto-text').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeGoTo()
+    if (event.key !== 'Enter') return
+    const moment = findMoment($('goto-text').value.trim().toLowerCase())
+    if (moment === null) return drawGoToNote(true)
+    closeGoTo()
+    jumpTo(moment)
+  })
 
   // ---- A list of the video's parts: Twitch's games, YouTube's chapters ----------------------------
   // Opened by a button of the bar, over it, bottoms in line with the gear menu: a title, then one line
@@ -1796,6 +1902,7 @@ function playerControls(env, media) {
   function openParts(shown) {
     closeMenu()
     closeContext()
+    closeGoTo()
     hooks.beforeMenu?.()
     partsShown = shown
     const holder = $('parts-box')
@@ -1889,7 +1996,7 @@ function playerControls(env, media) {
       return
     }
     // Not held back: the browser leaves full screen on it by itself
-    if (event.key === 'Escape') { closeContext(); closeParts(); return closeMenu() }
+    if (event.key === 'Escape') { closeContext(); closeParts(); closeGoTo(); return closeMenu() }
     if (env.stopKeys && event.key !== 'Tab') event.stopImmediatePropagation()
     const plain = event.key.length === 1 ? event.key.toLowerCase() : event.key
     const key = plain === 'n' && event.shiftKey ? 'N' : plain
@@ -1954,7 +2061,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, pictureRoom, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, pictureRoom, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
@@ -2114,9 +2221,13 @@ const CONTROLS_CSS = `
   #time-beside { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #time-beside:empty { display: none; }
   /* Slides out to the right while the time is hovered (or its Go to box is open), like the volume */
-  #time-beside.on-hover { max-width: 0; margin-left: -4px; opacity: 0; transition: max-width 0.2s, margin 0.2s, opacity 0.2s; }
-  #time:hover #time-beside.on-hover, #time.open #time-beside.on-hover, #time:focus-visible #time-beside.on-hover { max-width: 120px; margin-left: 0; opacity: 1; }
+  #time-beside { max-width: 0; margin-left: -4px; opacity: 0; transition: max-width 0.2s, margin 0.2s, opacity 0.2s; }
+  #time:hover #time-beside, #time.open #time-beside, #time:focus-visible #time-beside { max-width: 120px; margin-left: 0; opacity: 1; }
   #live { width: auto; height: 28px; gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap; }
+  /* YouTube's chapters button (video-watch.js): its icon and the current chapter's name, cut when long */
+  #chapters { flex: none; width: auto; gap: 6px; padding: 0 8px; }
+  #chapter-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  #chapter-name:empty { display: none; }
   #live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-red, #f0716b); }
   #live.behind #live-dot { background: var(--text-dim, #9a9a9a); }
   /* At the live point it's only a sign: nothing to click */
@@ -2131,7 +2242,7 @@ const CONTROLS_CSS = `
   /* A small window at a large app scale: the least needed go first (fitBar measures which) */
   #bottom { container-type: inline-size; }
   #bar.drop-gear #settings-text, #bar.drop-live #live-text, #bar.drop-jumps :is(#back, #forward), #bar.drop-time #time,
-  #bar.drop-chat #chat-button.off, #bar.drop-games #games, #bar.drop-next #next { display: none; }
+  #bar.drop-chat #chat-button.off, #bar.drop-games :is(#games, #chapters), #bar.drop-part-name #chapter-name, #bar.drop-next #next { display: none; }
   @container (max-width: 540px) { #time-beside { display: none; } }
 
   /* The list on the right, a row's panel on its left, bottoms in line */

@@ -155,7 +155,7 @@ const media = {
   },
 }
 
-let dayAt = () => '' // the time of day at a moment; timeline.js fills it in
+let streamStart = null // ms, the time of day's start; timeline.js fills it in from Twitch's answer
 const controls = playerControls({
   root: document,
   box: player,
@@ -171,10 +171,9 @@ const controls = playerControls({
     noiseFrom: location.origin,
     // The app keeps it for the channel (video_window.rs /compressor)
     compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
-    besideTime: (seconds) => dayAt(seconds),
+    startedAt: () => streamStart,
     skimming: (seconds, forward) => skimTo(seconds, forward),
     keyframe: (seconds) => nearestKeyframe(seconds),
-    besideOnHover: true, // the time of day: only while the time is hovered
     menu: (menu) => {
       chatMenu(menu)
       timelineMenu(menu)
@@ -182,21 +181,10 @@ const controls = playerControls({
     keys: { c: () => toggleChat() },
     keyHelp: { c: labels.chatTitle }, // its line in ⚙️ → Keyboard shortcuts
     rememberStart: () => rememberStart(), // timeline.js
-    keepShowing: () => !$('goto').hidden || gamesOpen(),
-    beforeMenu: () => {
-      closeGoTo()
-      closeGames()
-    },
-    pictureClick: () => {
-      if ($('goto').hidden && !gamesOpen()) return false
-      closeGoTo()
-      closeGames()
-      return true
-    },
   },
 }, media)
 // For timeline.js and chat.js
-const { $, icon, clock, setHeader, percentText, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, showPicture, pictureRoom, tipLines, openParts, closeParts, partsOpen, drawPartsList } = controls
+const { $, icon, clock, dayAt, setHeader, percentText, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, showPicture, pictureRoom, tipLines, openParts, closeParts, partsOpen, drawPartsList } = controls
 // What ⏭ plays changed while this one plays: the stream's next part was found (video_window.rs,
 // video_player_upcoming)
 window.syncrUpcoming = (shown) => controls.setNext(shown)
