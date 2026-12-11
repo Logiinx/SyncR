@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Small fixes:** Settings: linked settings indented once
+
 ## [2.5.0] - 2026-12-11
 
 **Video** (PC only)

@@ -6318,7 +6318,7 @@ button {
 }
 
 .settings-row.settings-row-sub > .settings-row-label {
-  padding-left: 22px;
+  padding-left: 14px;
 }
 
 .settings-row.settings-row-sub::after {
@@ -6326,7 +6326,7 @@ button {
   position: absolute;
   top: 8px;
   bottom: 8px;
-  left: 8px;
+  left: 0; /* right under the name above it: one indent, not a gap then the line (user, 2026-12-11) */
   width: 2px;
   border-radius: 1px;
   background: var(--border-strong);
