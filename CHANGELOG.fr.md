@@ -9,7 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** YouTube : les sauts rapides montrent une image de l’endroit visé
 - **Nouveau :** directs et anciens directs YouTube : heure du jour, comme sur Twitch
 - **Amélioré :** plein écran YouTube : le chapitre en cours s’affiche en haut
-- **Amélioré :** Paramètres → Vidéo : petits groupes, une ligne sur ce que fait chacun
+- **Amélioré :** Paramètres → Vidéo, fenêtres dossier et chaîne : groupes, une ligne chacun
 - **Changé :** YouTube : un clic sur le temps ouvre « Aller à un moment », comme Twitch
 - **Changé :** chapitres YouTube : leur propre bouton, avec le nom du chapitre en cours
 

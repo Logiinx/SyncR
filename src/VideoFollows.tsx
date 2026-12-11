@@ -3,6 +3,7 @@ import { ChevronsRight, Pencil, Trash2, X } from 'lucide-react'
 import PopupBell from './PopupBell'
 import CloseButton from './CloseButton'
 import Dialog from './Dialog'
+import { FormCheck, FormGroupTitle } from './FormParts'
 import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import SubmitButton from './SubmitButton'
@@ -16,7 +17,8 @@ import { addPlaylist } from './videoPlaylists'
 import { channelGames, searchTwitchGames } from './videoTwitch'
 
 // Add a follow, or change one: which channel (only when adding), which of its videos count, and
-// (only when adding) how far back to start.
+// (only when adding) how far back to start. Grouped like a Settings page (FormParts.tsx): which
+// videos get into the list, then what happens while watching.
 // startLink: a pasted channel link, already in the field
 export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFollow; startLink?: string; onClose: () => void }) {
   // Each label names its input: without that it takes the first thing it can inside it, the ⓘ
@@ -79,64 +81,40 @@ export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFol
           />
         </label>
       )}
+      <FormGroupTitle>{t('Which videos')}</FormGroupTitle>
       <label className="video-field" htmlFor={`${fieldId}-only`}>
         <span className="video-field-name">
           {t('Only titles with')}
-          <InfoTip label={t('Only titles with')}>
-            {t('Keeps a video if its title has one of these words. Separate them with commas. Capitals and accents don’t matter. Empty: all titles.')}
-          </InfoTip>
+          <InfoTip label={t('Only titles with')}>{t('Separate them with commas. Capitals and accents don’t matter.')}</InfoTip>
         </span>
         <input id={`${fieldId}-only`} autoFocus={!!follow} value={only} placeholder={t('hotline, talk show')} onChange={(e) => setOnly(e.target.value)} />
+        <span className="form-desc">{t('Keeps a video if its title has one. Empty: all titles.')}</span>
       </label>
       <label className="video-field" htmlFor={`${fieldId}-except`}>
-        <span className="video-field-name">
-          {t('Except titles with')}
-          <InfoTip label={t('Except titles with')}>
-            {t('Leaves out a video if its title has one of these words, even when it has a word from the list above.')}
-          </InfoTip>
-        </span>
+        {t('Except titles with')}
         <input id={`${fieldId}-except`} value={except} placeholder={t('trailer, best of')} onChange={(e) => setExcept(e.target.value)} />
+        <span className="form-desc">{t('Leaves a video out, even with a word from above.')}</span>
       </label>
       {!youtube && <GamePicker id={`${fieldId}-games`} channelId={follow?.channelId} games={games} onChange={setGames} onTyped={(text) => (typedGame.current = text)} />}
       <label className="video-field" htmlFor={`${fieldId}-minutes`}>
         <span className="video-field-name">
           {t('Hide videos shorter than (minutes)')}
-          <InfoTip label={t('Hide videos shorter than (minutes)')}>
-            {t('Useful when a stream breaks: each piece becomes a video with the same title. Empty: show them all.')}
-          </InfoTip>
+          <InfoTip label={t('Hide videos shorter than (minutes)')}>{t('Each piece becomes a video with the same title. Empty: show them all.')}</InfoTip>
         </span>
         {/* No min, max or step: the browser would refuse the form with its own bubble; minuteCount cleans up */}
         <input id={`${fieldId}-minutes`} type="number" value={minutes} placeholder={t('Off')} onChange={(e) => setMinutes(e.target.value)} />
+        <span className="form-desc">{t('For streams that broke into short pieces.')}</span>
       </label>
+      {youtube && <FormCheck label={t('Hide Shorts')} checked={hideShorts} onChange={setHideShorts} />}
       {youtube && (
-        <label className="dialog-check">
-          <input type="checkbox" checked={hideShorts} onChange={(e) => setHideShorts(e.target.checked)} />
-          {t('Hide Shorts')}
-        </label>
-      )}
-      {youtube && (
-        <label className="dialog-check">
-          <input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} />
-          {t('Music channel')}
-          <InfoTip label={t('About music channels')}>{t('Its videos go to the Music list instead of To watch. Ticking one there removes it.')}</InfoTip>
-        </label>
-      )}
-      {/* Music videos never get it (DECISIONS.md "VOD start skip"): grayed, the switch kept */}
-      <label className="dialog-check">
-        <input type="checkbox" checked={autoSkip} disabled={youtube && music} onChange={(e) => setAutoSkip(e.target.checked)} />
-        {t('Skip the waiting screen by itself')}
-        <InfoTip label={t('About skipping the waiting screen')}>
-          {withIcon(t('Jumps past the “starting soon” screen at the start of its videos, once it has learned this channel’s screen: until then the {skip} button shows, and using it once teaches it (so does “Remember as waiting screen”, in the video’s right-click menu).'), 'skip', <ChevronsRight size={13} aria-label={t('Skip the waiting screen')} />)}
-        </InfoTip>
-      </label>
-      {!youtube && (
-        <label className="dialog-check">
-          <input type="checkbox" checked={saveMuted} onChange={(e) => setSaveMuted(e.target.checked)} />
-          {t('Save the sound of muted parts')}
-          <InfoTip label={t('About saving the sound of muted parts')}>
-            {t('Twitch deletes the sound of the parts it mutes, often within hours. While SyncR is open, it saves that sound from this channel’s new videos once the stream is over, so those parts keep their sound. Kept on this PC until the video leaves your list.')}
-          </InfoTip>
-        </label>
+        <FormCheck
+          label={t('Music channel')}
+          desc={t('Its videos go to the Music list, not To watch.')}
+          about={t('Ticking a video in the Music list removes it.')}
+          aboutLabel={t('About music channels')}
+          checked={music}
+          onChange={setMusic}
+        />
       )}
       {!follow && (
         <label className="video-field">
@@ -148,6 +126,27 @@ export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFol
             <option value="all">{t('All that are still available')}</option>
           </select>
         </label>
+      )}
+      <FormGroupTitle>{t('Watching')}</FormGroupTitle>
+      {/* Music videos never get it (DECISIONS.md "VOD start skip"): grayed, the switch kept */}
+      <FormCheck
+        label={t('Skip the waiting screen by itself')}
+        desc={t('Jumps past “starting soon” once it knows the screen.')}
+        about={withIcon(t('Until then the {skip} button shows, and using it once teaches it (so does “Remember as waiting screen”, in the video’s right-click menu).'), 'skip', <ChevronsRight size={13} aria-label={t('Skip the waiting screen')} />)}
+        aboutLabel={t('About skipping the waiting screen')}
+        checked={autoSkip}
+        disabled={youtube && music}
+        onChange={setAutoSkip}
+      />
+      {!youtube && (
+        <FormCheck
+          label={t('Save the sound of muted parts')}
+          desc={t('Twitch deletes it within hours: SyncR keeps a copy.')}
+          about={t('While SyncR is open, it saves that sound from this channel’s new videos once the stream is over. Kept on this PC until the video leaves your list.')}
+          aboutLabel={t('About saving the sound of muted parts')}
+          checked={saveMuted}
+          onChange={setSaveMuted}
+        />
       )}
       {error && <p className="dialog-error">{error}</p>}
       <div className="dialog-buttons">
@@ -225,9 +224,7 @@ function GamePicker(props: { id: string; channelId?: string; games: string[]; on
     <div className="video-field">
       <label className="video-field-name" htmlFor={id}>
         {t('Only streams with these games')}
-        <InfoTip label={t('Only streams with these games')}>
-          {t('Keeps a stream if one of these games is played in it at any point. With title words too, either one keeps it.')}
-        </InfoTip>
+        <InfoTip label={t('Only streams with these games')}>{t('With title words too, either one keeps it.')}</InfoTip>
       </label>
       {games.length > 0 && (
         <div className="pick-tags">
@@ -299,6 +296,7 @@ function GamePicker(props: { id: string; channelId?: string; games: string[]; on
           </div>
         )}
       </div>
+      <span className="form-desc">{t('Keeps a stream if one is played in it at any point.')}</span>
     </div>
   )
 }

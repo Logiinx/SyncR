@@ -10,6 +10,7 @@ import Window from './Window'
 import { withIcon } from './richText'
 import { COLORS } from './cardColors'
 import { FOLDER_ICONS, FolderIcon, folderCircleStyle, GRAY } from './folderIcons'
+import { FormCheck, FormGroupTitle } from './FormParts'
 import type { FolderLook } from './videoFolders'
 
 // What a folder may be suggested from (videoSuggest.ts). folder: the one edited (none: a new one,
@@ -22,7 +23,7 @@ export interface FolderSuggestions {
 
 // A Video folder's window: + New folder, New folder inside and Edit…: name, look (icon, color, tinted
 // circle: folderIcons.tsx) and what it uses
-// for suggestions. A form, so Cancel and no ✕ (like every window that asks); nothing saved before
+// for suggestions, in groups like a Settings page (FormParts.tsx). A form, so Cancel and no ✕ (like every window that asks); nothing saved before
 // Create or Save. Taller than the app's window: it scrolls inside (every .dialog does).
 export default function VideoFolderWindow({ title, confirmLabel, name: startName, look: startLook, suggestions, onSave, onClose }: {
   title: string
@@ -94,6 +95,7 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
           <input ref={nameRef} value={name} placeholder={t('Folder name')} onChange={(e) => setName(e.target.value)} />
         </span>
       </label>
+      <FormGroupTitle>{t('Look')}</FormGroupTitle>
       <div className="video-field">
         {t('Color')}
         <div className="video-icon-grid" role="radiogroup" aria-label={t('Color')}>
@@ -130,42 +132,41 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
           ))}
         </div>
       </div>
-      <label className="dialog-check">
-        <input type="checkbox" checked={tinted} onChange={(e) => setTinted(e.target.checked)} />
-        {t('Tinted circle')}
-        <InfoTip label={t('About the tinted circle')}>{t('Fills the circle behind its icon in the column with a soft shade of its color.')}</InfoTip>
-      </label>
+      <FormCheck label={t('Tinted circle')} desc={t('A soft shade of its color behind the icon.')} checked={tinted} onChange={setTinted} />
       {suggestions && (
         <>
-          <label className="dialog-check">
-            <input type="checkbox" checked={suggests} onChange={(e) => setSuggests(e.target.checked)} />
-            {t('Suggest videos for this folder')}
-            <InfoTip label={t('About suggesting videos for this folder')}>
-              {t('It learns from the videos you sort into it, also once watched, and is suggested for videos in To sort. Off: a holding folder, never suggested, learning nothing.')}
-            </InfoTip>
-          </label>
+          <FormGroupTitle>{t('Suggestions')}</FormGroupTitle>
+          <FormCheck
+            label={t('Suggest this folder')}
+            desc={t('For videos in To sort, from what you sort into it.')}
+            about={t('It also learns from videos once watched. Off: a holding folder, never suggested, learning nothing.')}
+            aboutLabel={t('About suggesting this folder')}
+            checked={suggests}
+            onChange={setSuggests}
+          />
           {suggests && (
             <label className="video-field" htmlFor={`${fieldId}-words`}>
               <span className="video-field-name">
                 {t('Your words')}
-                <InfoTip label={t('Your words')}>
-                  {t('A title with one of these words points here. Separate them with commas. Their other forms count too: hike also finds hiking.')}
-                </InfoTip>
+                <InfoTip label={t('Your words')}>{t('Separate them with commas. Their other forms count too: hike also finds hiking.')}</InfoTip>
               </span>
               <input id={`${fieldId}-words`} value={words} placeholder={t('hike, mountain')} onChange={(e) => setWords(e.target.value)} />
+              <span className="form-desc">{t('A title with one of these words points here.')}</span>
             </label>
           )}
           {suggests && folder && (
             <div className="video-learned">
-              <div className="video-learned-title">{plural(taughtBy, 'Learned from {n} video you sorted here', 'Learned from {n} videos you sorted here')}</div>
+              <FormGroupTitle>{t('What it has learned')}</FormGroupTitle>
               {/* Nothing to keep yet: on, it would never learn anything */}
-              <label className="dialog-check">
-                <input type="checkbox" checked={!!frozen} disabled={!frozen && nothingLearned} onChange={(e) => setFrozen(e.target.checked ? live(false) : undefined)} />
-                {t('Keep what it has learned')}
-                <InfoTip label={t('About keeping what it has learned')}>
-                  {withIcon(t('On: sorting and watching no longer change the clues below, and other folders don’t learn them. Your words and {ignore} still work.'), 'ignore', <X size={13} aria-label={t('Ignore it')} />)}
-                </InfoTip>
-              </label>
+              <FormCheck
+                label={t('Keep what it has learned')}
+                desc={taughtBy ? plural(taughtBy, 'From {n} video you sorted here. On: no more changes.', 'From {n} videos you sorted here. On: no more changes.') : t('Nothing sorted here yet.')}
+                about={withIcon(t('Sorting and watching no longer change the clues below, and other folders don’t learn them. Your words and {ignore} still work.'), 'ignore', <X size={13} aria-label={t('Ignore it')} />)}
+                aboutLabel={t('About keeping what it has learned')}
+                checked={!!frozen}
+                disabled={!frozen && nothingLearned}
+                onChange={(on) => setFrozen(on ? live(false) : undefined)}
+              />
               <ClueTags
                 label={t('Channels')}
                 empty={learned.channels.length ? t('All ignored|channels') : t('None yet')}

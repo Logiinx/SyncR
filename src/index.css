@@ -6020,6 +6020,45 @@ button {
   cursor: pointer;
 }
 
+/* A grayed tick box: its name grayed too, as a grayed Settings row */
+.dialog-check:has(> input:disabled) {
+  color: var(--text-dim);
+  cursor: default;
+}
+
+/* In a form (FormParts.tsx): a group title after a field's 16 px space, then the group's fields */
+.dialog .form-group-title {
+  margin: 8px 0 12px;
+}
+
+/* A tick box with a dim line under its name (FormCheck): the box stays by the name's line */
+.dialog-check.has-desc {
+  align-items: flex-start;
+}
+
+.dialog .dialog-check.has-desc > input {
+  margin-top: calc((1lh - 13px) / 2); /* a tick box is 13 px high: centered on the name's line */
+}
+
+/* What a choice does: a short dim line, under a tick box's name or under a field's box */
+.form-desc {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.video-field > .form-desc {
+  margin: 0 0 16px;
+  font-size: 1em; /* the field is already 0.85em */
+}
+
+.dialog .video-field:has(> .form-desc) input {
+  margin-bottom: 0;
+}
+
 .dialog .dialog-check input {
   width: auto;
   margin: 0;
@@ -6222,18 +6261,23 @@ button {
 
 /* A group's title (user, 2026-12-11, mockup settings-clarity.html C): small blue capitals, then a
    thin line to the right edge */
-.settings-page .settings-card-sub {
+/* Group titles: blue, a line after them. Settings pages and the forms that read like them (a
+   Video folder's window, a channel's options: FormParts.tsx) */
+.settings-page .settings-card-sub,
+.form-group-title {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 24px 0 4px;
   color: var(--text-blue);
   font-size: 0.8em;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.settings-page .settings-card-sub::after {
+.settings-page .settings-card-sub::after,
+.form-group-title::after {
   content: '';
   flex: 1;
   height: 1px;
@@ -10861,6 +10905,10 @@ button.history-row.selected {
   gap: 6px;
 }
 
+.video-field-name > .info-tip {
+  margin-left: 0; /* the gap already spaces it: 6 px, as after a Settings name */
+}
+
 /* A folder's window (VideoFolderWindow.tsx): its circle as the column will show it before the name,
    then its color and its icon (8 per line), the picked ones framed like the color swatches */
 .video-folder-name {
@@ -10973,11 +11021,6 @@ button.history-row.selected {
 
 /* A folder's window (VideoFolderWindow.tsx), what it has learned: the same tags, each with its
    count dim after the name (✕ ignores it); ignored ones dim, ↺ uses them again */
-.video-learned-title {
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
 .video-learned .video-field {
   margin-bottom: 12px;
 }
