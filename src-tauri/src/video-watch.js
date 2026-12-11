@@ -464,21 +464,71 @@
       })
     }
     // The sheet holding a kind's picture number `index`
-    const sheetAddress = (kind, index) => `${kind.base.replace('$L', kind.level).replace('$N', kind.name.replace('$M', Math.floor(index / (kind.cols * kind.rows))))}${kind.sigh ? `&sigh=${kind.sigh}` : ''}`
+    const sheetAddress = (kind, index) => kind.live ? kind.base.replace('$M', Math.floor(index / (kind.cols * kind.rows))) : `${kind.base.replace('$L', kind.level).replace('$N', kind.name.replace('$M', Math.floor(index / (kind.cols * kind.rows))))}${kind.sigh ? `&sigh=${kind.sigh}` : ''}`
+    // A live's own sheets (checked on a live, 2026-12-11): "base with M$M#w#h#cols#rows", one
+    // picture per piece of the stream (its targetDurationSec, 5 s on a normal live) counted from
+    // its start, so a sheet of 3×3 covers 45 s. A sheet is put online once full and never changes;
+    // the newest ~45 s have none yet.
+    const readLiveKind = (spec, answer) => {
+      const [base, ...numbers] = spec?.split('#') || []
+      const [width, height, cols, rows] = numbers.map(Number)
+      if (!base?.includes('$M') || [width, height, cols, rows].some((number) => !(number > 0))) return null
+      const piece = Number(answer.streamingData?.adaptiveFormats?.find((format) => format.targetDurationSec)?.targetDurationSec)
+      return { base, live: true, width, height, count: Infinity, cols, rows, interval: piece > 0 ? piece : 5 }
+    }
+    // The sharp kind once YouTube has made it (some hours after a live ends), read when the video
+    // opens: the page can't ask for it again while playing (its own player request is refused
+    // outside YouTube's own loading, tried 2026-12-11)
     const readPreviews = (id) => {
       const answer = player.getPlayerResponse?.()
       if (!answer || answer.videoDetails?.videoId !== id) return false
       const kinds = readKinds(answer.storyboards?.playerStoryboardSpecRenderer?.spec)
-      previews = kinds[kinds.length - 1] || null
+      previews = kinds[kinds.length - 1] || readLiveKind(answer.storyboards?.playerLiveStoryboardSpecRenderer?.spec, answer)
       checkStart(id, answer, kinds).catch((error) => console.error(error))
       return true
+    }
+    // A live's picture number, or -1. The stream's pieces aren't exactly their length each, so
+    // seconds ÷ length drifts (measured 2026-12-11: 15 pictures off after 3 h). YouTube's player has
+    // its own lookup (its bar's), which answers -1 for the last ~1 min whose pictures aren't online
+    // yet: there the newest it knows is shown.
+    const youtubePicture = (seconds) => {
+      try {
+        const index = player.getStoryboardFrameIndex?.(seconds, 0)
+        return Number.isInteger(index) ? index : null
+      } catch {
+        return null
+      }
+    }
+    const NEWEST_WITHIN = 300 // seconds before the point asked, looking for the newest picture
+    const livePictureIndex = (kind, seconds) => {
+      const index = youtubePicture(seconds)
+      if (index === null) return estimatedLivePicture(kind, seconds)
+      if (index >= 0) return index
+      let [known, unknown] = [seconds - NEWEST_WITHIN, seconds]
+      if (!(youtubePicture(known) >= 0)) return -1
+      while (unknown - known > 1) {
+        const middle = (known + unknown) / 2
+        if (youtubePicture(middle) >= 0) known = middle
+        else unknown = middle
+      }
+      return youtubePicture(known)
+    }
+    // Only if a later YouTube drops its lookup: seconds ÷ length, and while live nothing past the
+    // sheet before the one being filled (a sheet goes online once full)
+    const estimatedLivePicture = (kind, seconds) => {
+      const index = Math.floor(seconds / kind.interval)
+      const edge = liveEdge()
+      if (!edge) return index
+      const perSheet = kind.cols * kind.rows
+      return Math.min(index, Math.floor(edge.seekableEnd / kind.interval / perSheet) * perSheet - 1)
     }
     const pictureAt = (seconds) => {
       if (!previews) return null
       const { width, height, count, cols, rows } = previews
       const interval = previews.interval || (player.getDuration() || 0) / count
       if (!(interval > 0)) return null
-      const index = Math.min(Math.floor(seconds / interval), count - 1)
+      const index = previews.live ? livePictureIndex(previews, seconds) : Math.min(Math.floor(seconds / interval), count - 1)
+      if (index < 0) return null
       const spot = index % (cols * rows)
       return { address: sheetAddress(previews, index), width, height, cols, column: spot % cols, row: Math.floor(spot / cols) }
     }

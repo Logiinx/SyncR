@@ -342,6 +342,7 @@ function playerControls(env, media) {
   // (the sheet's size and where in it), or null. Shown 220 wide; none in a small player.
   const PICTURE = { width: 220, needsWidth: 260, needsHeight: 220 }
   const sheets = new Map() // address: 'loading', 'ready' or 'failed'
+  const SHEET_RETRY = 60000 // ms a failed sheet stays failed
   let wantedPicture = null
   const pictureRoom = () => box.clientWidth >= PICTURE.needsWidth && box.clientHeight >= PICTURE.needsHeight
   function showPicture(picture) {
@@ -358,6 +359,8 @@ function playerControls(env, media) {
       }
       image.onerror = () => {
         sheets.set(address, 'failed')
+        // Tried again later: a live's newest sheet may not be online yet (video-watch.js)
+        setTimeout(() => sheets.delete(address), SHEET_RETRY)
         if (wantedPicture?.address === address) tipPicture.hidden = true
       }
       image.src = address
