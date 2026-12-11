@@ -9,6 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** YouTube : les sauts rapides montrent une image de l’endroit visé
 - **Nouveau :** directs et anciens directs YouTube : heure du jour, comme sur Twitch
 - **Amélioré :** plein écran YouTube : le chapitre en cours s’affiche en haut
+- **Amélioré :** Paramètres → lecteur vidéo : petits groupes, une ligne sur ce que fait chacun
 - **Changé :** YouTube : un clic sur le temps ouvre « Aller à un moment », comme Twitch
 - **Changé :** chapitres YouTube : leur propre bouton, avec le nom du chapitre en cours
 
@@ -17,6 +18,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** vos propres boutons pour reporter, dans Paramètres → Alertes → Rappels
 - **Amélioré :** plus de boutons pour reporter : 10 min, 30 min, 1 h, 3 h, Demain
 - **Amélioré :** événements sur la journée reportables aussi de 3 jours ou d’une semaine
+
+**Application**
+- **Amélioré :** Paramètres : titres de groupe en bleu, plus de lignes entre les réglages
 
 ## [2.4.4] - 2026-12-10
 

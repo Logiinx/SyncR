@@ -6159,10 +6159,6 @@ button {
   display: none !important;
 }
 
-.settings-page .settings-results [data-last] {
-  border-bottom: none;
-}
-
 .settings-result-section {
   display: flex;
   align-items: center;
@@ -6204,8 +6200,7 @@ button {
   position: relative;
   isolation: isolate; /* its hover band (below) stays behind its own text, above the window */
   min-height: 40px;
-  padding-block: 4px;
-  border-bottom: 1px solid var(--border);
+  padding-block: 6px; /* no lines between rows: groups and room tell them apart (user, 2026-12-11) */
 }
 
 /* The row under the mouse lights up, a little wider than the row, so the eye follows a name to
@@ -6221,23 +6216,42 @@ button {
   }
 }
 
-.settings-page .settings-row:last-child,
-.settings-page .settings-row:has(+ .settings-card-sub),
-.settings-page .settings-row:has(+ .settings-part > .settings-card-sub:first-child) {
-  border-bottom: none;
-}
-
 .settings-page .settings-row-label {
   color: var(--text);
 }
 
+/* A group's title (user, 2026-12-11, mockup settings-clarity.html C): small blue capitals, then a
+   thin line to the right edge */
 .settings-page .settings-card-sub {
-  margin: 20px 0 4px;
-  font-size: 0.9em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0 4px;
+  color: var(--text-blue);
+  font-size: 0.8em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.settings-page .settings-card-sub::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
 }
 
 .settings-page > .settings-card-sub:first-child {
   margin-top: 8px;
+}
+
+/* What a setting does, under its name (SettingRow's `desc`) */
+.settings-row-desc {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  line-height: 1.35;
+  text-wrap: pretty; /* no lone word on a second line */
 }
 
 .settings-row {
@@ -6596,7 +6610,6 @@ button {
   width: min(var(--settings-field), 60%);
   margin: -4px 0 0 auto;
   padding-bottom: 7px;
-  border-bottom: 1px solid var(--border);
 }
 
 .settings-row-status.under-name {
@@ -6614,12 +6627,6 @@ button {
 
 .settings-row-status.ok {
   color: var(--text-green);
-}
-
-.settings-page .settings-row:has(+ .settings-row-status),
-.settings-page .settings-row-status.under-field:last-child,
-.settings-page .settings-row-status.under-field:has(+ .settings-card-sub) {
-  border-bottom: none;
 }
 
 /* Settings → Phone (PC, PhoneSettings.tsx): the pairing code in place of the row, big and

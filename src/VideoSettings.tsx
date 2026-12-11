@@ -4,9 +4,8 @@ import { Ellipsis, ListStart, Puzzle, Repeat, RefreshCw, Settings, Trash2 } from
 import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'
 import { colorMenuItems } from './cardColors'
-import { aboutLabel, ModuleSwitch, SettingRow } from './SettingsCard'
+import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { setModuleOn, useModuleOn } from './modules'
-import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { t } from './i18n'
@@ -188,20 +187,23 @@ export default function VideoSection() {
             <option value="compact">{t('Compact')}</option>
           </select>
         </SettingRow>
-        <h4 className="settings-card-sub">{t('Player')}</h4>
-        <SettingRow label={t('Pasted video link')} about={t('When you press Ctrl+V in the Video tab, or Ctrl+Alt+Shift+V anywhere in Windows.')}>
+        {/* The player's rows in small groups, each with a dim line saying what it does (user, 2026-12-11) */}
+        <h4 className="settings-card-sub">{t('Opening a video')}</h4>
+        <SettingRow
+          label={t('Pasted video link')}
+          desc={t('What Ctrl+V does with a copied video link.')}
+          about={t('In the Video tab. Ctrl+Alt+Shift+V does the same anywhere in Windows.')}
+        >
           <select value={player.copiedLink} onChange={(e) => updatePlayer({ copiedLink: e.target.value as PlayerSettings['copiedLink'] })}>
             <option value="queue">{t('First in the Queue')}</option>
             <option value="play">{t('Plays right away')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Black player')} about={appBlack ? t('Always on with a black background (Appearance → Background).') : withIcon(t('Makes the player’s bar, its {more} menu and its error screen pure black, which turns OLED pixels off. Applies from the next video you open.'), 'more', <Ellipsis size={13} aria-label={t('More')} />)}>
-          <input type="checkbox" checked={player.black || appBlack} disabled={appBlack} onChange={(e) => updatePlayer({ black: e.target.checked })} />
-        </SettingRow>
-        <SettingRow label={t('Dim the bar when the mouse is away')} about={t('The bar fades dark 3 seconds after the mouse leaves the window or stops over the video. This protects OLED screens, which wear where something stays lit. Applies from the next video you open.')}>
-          <input type="checkbox" checked={player.dimBar} onChange={(e) => updatePlayer({ dimBar: e.target.checked })} />
-        </SettingRow>
-        <SettingRow label={t('Fit the window to the video')} about={withIcon(t('The player window takes the shape of the video, so there are no black bars. Off: it keeps the size you give it. Also in the player’s {more} menu.'), 'more', <Ellipsis size={13} aria-label={t('More')} />)}>
+        <SettingRow
+          label={t('Fit the window to the video')}
+          desc={t('The window takes the video’s shape: no black bars.')}
+          about={withIcon(t('Off: it keeps the size you give it. Also in the player’s {more} menu.'), 'more', <Ellipsis size={13} aria-label={t('More')} />)}
+        >
           <input
             type="checkbox"
             checked={player.fitWindow}
@@ -211,37 +213,52 @@ export default function VideoSection() {
             }}
           />
         </SettingRow>
-        <SettingRow label={t('Close the player after Mark as watched')}>
-          <input type="checkbox" checked={player.watchedCloses} onChange={(e) => updatePlayer({ watchedCloses: e.target.checked })} />
+        <h4 className="settings-card-sub">{t('Look')}</h4>
+        <SettingRow
+          label={t('Black player')}
+          desc={appBlack ? t('Always on with a black background (Appearance).') : t('Pure black bar and menus, kind to OLED screens.')}
+          about={appBlack ? undefined : t('Its error screen too, which turns OLED pixels off. Applies from the next video you open.')}
+        >
+          <input type="checkbox" checked={player.black || appBlack} disabled={appBlack} onChange={(e) => updatePlayer({ black: e.target.checked })} />
         </SettingRow>
-        <SettingRow label={t('Play the next video')} about={t('When a video ends: the next one in its playlist, or in the list you opened it from.')}>
+        <SettingRow
+          label={t('Dim the bar when the mouse is away')}
+          desc={t('Darkens after 3 seconds, to spare OLED screens.')}
+          about={t('When the mouse leaves the window or stops over the video. Applies from the next video you open.')}
+        >
+          <input type="checkbox" checked={player.dimBar} onChange={(e) => updatePlayer({ dimBar: e.target.checked })} />
+        </SettingRow>
+        <h4 className="settings-card-sub">{t('When a video ends')}</h4>
+        <SettingRow label={t('Play the next video')} desc={t('The next in its playlist, or the list it’s from.')}>
           <select value={player.autoNext} onChange={(e) => updatePlayer({ autoNext: e.target.value as PlayerSettings['autoNext'] })}>
             <option value="off">{t('Never')}</option>
             <option value="playlists">{t('Only in playlists')}</option>
             <option value="always">{t('Always')}</option>
           </select>
         </SettingRow>
-        <SettingRow label={t('Close the player when a video ends')} about={t('Only when no next video plays after it.')}>
+        <SettingRow label={t('Close the player')} desc={t('When no next video plays after it.')}>
           <input type="checkbox" checked={player.endCloses} onChange={(e) => updatePlayer({ endCloses: e.target.checked })} />
         </SettingRow>
-        <SettingRow
-          label={
-            <>
-              {t('Mark as watched near the end')}{' '}
-              <InfoTip label={aboutLabel(t('Mark as watched near the end'))}>{t('With 2 minutes or 5% left, whichever is less. You can undo it on the player bar.')}</InfoTip>
-            </>
-          }
-        >
+        <h4 className="settings-card-sub">{t('Mark as watched')}</h4>
+        <SettingRow label={t('Near the end, by itself')} desc={t('With 2 minutes or 5% left. Undo it on the bar.')} about={t('Whichever is less: 2 minutes, or 5% of the video.')}>
           <input type="checkbox" checked={player.watchedNearEnd} onChange={(e) => updatePlayer({ watchedNearEnd: e.target.checked })} />
         </SettingRow>
-        <SettingRow label={t('YouTube quality')} about={t('Each video starts in this quality, or the closest one below. You can still change it in the player for one video.')}>
+        <SettingRow label={t('Close the player when you mark it')} desc={t('Clicking Watched on the bar closes the player.')}>
+          <input type="checkbox" checked={player.watchedCloses} onChange={(e) => updatePlayer({ watchedCloses: e.target.checked })} />
+        </SettingRow>
+        <h4 className="settings-card-sub">YouTube</h4>
+        <SettingRow
+          label={t('Quality')}
+          desc={t('Each video starts in it, or the closest one below.')}
+          about={t('You can still change it in the player for one video.')}
+        >
           <select value={player.quality} onChange={(e) => updatePlayer({ quality: e.target.value as PlayerSettings['quality'] })}>
             {YOUTUBE_QUALITIES.map(([value, label]) => (
               <option key={value} value={value}>{label || t('Auto')}</option>
             ))}
           </select>
         </SettingRow>
-        <SettingRow label={t('YouTube subtitle language')} about={t('Turn subtitles on or off with the button in the player: SyncR remembers it for each channel.')}>
+        <SettingRow label={t('Subtitle language')} desc={t('On or off in the player, kept for each channel.')}>
           <select
             value={player.subtitleLanguage}
             onChange={(e) => updatePlayer({ subtitleLanguage: e.target.value as PlayerSettings['subtitleLanguage'] })}
@@ -252,15 +269,19 @@ export default function VideoSection() {
           </select>
         </SettingRow>
         {extensions && (
-          <SettingRow
-            label={t('Saved Twitch sound')}
-            value={soundSpace ? fileSize(soundSpace) : undefined}
-            about={t('The sound SyncR saved for muted parts of Twitch videos, for channels with “Save the sound of muted parts” on. Deleted when its video leaves your list; past 2 GB, the oldest goes first.')}
-          >
-            <button className="setting-button" disabled={!soundSpace} onClick={() => setDeletingSound(true)}>
-              {t('Delete')}
-            </button>
-          </SettingRow>
+          <>
+            <h4 className="settings-card-sub">Twitch</h4>
+            <SettingRow
+              label={t('Saved sound')}
+              value={soundSpace ? fileSize(soundSpace) : undefined}
+              desc={t('The sound of muted parts, kept while their video is in your list.')}
+              about={t('Only for channels with “Save the sound of muted parts” on. Past 2 GB, the oldest goes first.')}
+            >
+              <button className="setting-button" disabled={!soundSpace} onClick={() => setDeletingSound(true)}>
+                {t('Delete')}
+              </button>
+            </SettingRow>
+          </>
         )}
         {extensions && (
           <>

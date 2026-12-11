@@ -122,7 +122,7 @@ function filterGroup(group: HTMLElement, wanted: string[]) {
       wholeBlock = has(`${section} ${headingText}`)
       show = wholeBlock
     } else if (piece.matches('.settings-row')) {
-      const label = piece.querySelector('.settings-row-label')?.textContent ?? ''
+      const label = rowName(piece)
       show = wholeBlock || has(`${section} ${headingText} ${label}`)
       if (piece.matches('.module-switch')) moduleSwitch = piece
       // Its subheading above it
@@ -143,16 +143,14 @@ function filterGroup(group: HTMLElement, wanted: string[]) {
     moduleSwitch.removeAttribute('data-unmatched')
     shown.push(moduleSwitch)
   }
-  // No line under the last row shown before a subheading or the end (rows hidden after it)
-  let before: HTMLElement | null = null
-  for (const piece of all) {
-    piece.removeAttribute('data-last')
-    if (!shown.includes(piece)) continue
-    if (before && piece.matches('.settings-card-sub')) before.setAttribute('data-last', '')
-    before = piece
-  }
-  before?.setAttribute('data-last', '')
   return shown.length > 0
+}
+
+// A row's name as searched: its label without the dim line under it (that line isn't searched)
+function rowName(row: HTMLElement) {
+  const label = row.querySelector('.settings-row-label')
+  const desc = label?.querySelector('.settings-row-desc')?.textContent ?? ''
+  return (label?.textContent ?? '').replace(desc, '')
 }
 
 // A section's rows, subheadings and the rest, in order, looking inside what only holds them (a
