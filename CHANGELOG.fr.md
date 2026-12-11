@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Corrigé :** chat Twitch qui s’arrêtait tout seul avec « Revenir aux derniers messages »
+
 **Application**
 - **Petites corrections :** Paramètres : réglages liés décalés une seule fois
 

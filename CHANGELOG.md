@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** Twitch chat stopping on its own with “Back to latest” showing
+
 **App**
 - **Small fixes:** Settings: linked settings indented once
 

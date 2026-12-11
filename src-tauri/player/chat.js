@@ -260,18 +260,20 @@ let chatHeld = false
 function toLatest() {
   chatList.scrollTop = chatList.scrollHeight
 }
-// Lines removed at the top: the browser keeps the ones in view in place by scrolling itself, which
-// isn't the user reading further up (it fires a scroll event within a frame)
-let trimScroll = false
-let trimTimer
-function trimming() {
-  trimScroll = true
-  clearTimeout(trimTimer)
-  trimTimer = setTimeout(() => { trimScroll = false }, 100)
-}
+// Only the user holds it: the wheel, the scrollbar or selecting text. The chat also scrolls by
+// itself (lines growing as an emote's size arrives just before its picture, lines removed at the
+// top), which only catches up.
+let pressed = false
+let wheelAt = 0
+chatList.addEventListener('wheel', () => { wheelAt = Date.now() }, { passive: true })
+chatList.addEventListener('pointerdown', () => { pressed = true })
+addEventListener('pointerup', () => { pressed = false }, true)
+addEventListener('pointercancel', () => { pressed = false }, true)
+const userScrolling = () => pressed || Date.now() - wheelAt < 500
 chatList.addEventListener('scroll', () => {
-  if (trimScroll) return void (trimScroll = false)
-  chatHeld = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight > 40
+  const away = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight > 40
+  if (away && !chatHeld && !userScrolling()) return follow()
+  chatHeld = away
   chatLatest.hidden = !chatHeld
 })
 chatLatest.onclick = () => {
@@ -293,7 +295,6 @@ function addLines(all) {
   chatList.append(...messages.map(chatLine))
   // More kept while paused or read further up: they're removed only from far above
   const limit = chatHeld || tipOn ? LINES_HELD : LINES
-  if (chatList.childElementCount > limit && !chatHeld) trimming()
   while (chatList.childElementCount > limit) chatList.firstElementChild.remove()
   follow()
   showNote('')
