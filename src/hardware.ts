@@ -96,8 +96,9 @@ export const STRIP_SIZES: [StripSize, () => string][] = [
 ]
 export const clickThroughAbout = () =>
   t('Clicks pass through the widget to what’s under it. Hold Ctrl to use the widget itself (move it, open its menu). With Left clicks only, a right-click still opens its menu.')
-// "Hide during full screen" (this widget's and the Spotify widget's)
-export const fullScreenAbout = () => t('Hides the widget while a game or video fills its screen. Only works with Always on top.')
+// "Hide during full screen" (this widget's and the Spotify widget's): its gray line; grayed while
+// Always on top is off, which says the rest
+export const fullScreenDesc = () => t('While a game or video fills its screen.')
 
 // "Hide during full screen" is off by default since 1.6.2 (user's choice). The whole settings are
 // saved, so an old "on" can't be told from a chosen one: it's turned off once per widget (key), then

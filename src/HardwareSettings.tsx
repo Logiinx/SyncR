@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import InfoTip from './InfoTip'
-import { ModuleSwitch, SettingRow, aboutLabel } from './SettingsCard'
+import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
   BACKGROUNDS,
@@ -15,14 +14,12 @@ import {
   SIZES,
   SPEEDS,
   THEMES,
-  clickThroughAbout,
-  fullScreenAbout,
+  fullScreenDesc,
   groupName,
   heatLevel,
   hasMemTemp,
   isPeakSensor,
   peakText,
-  peaksAbout,
   removeHelper,
   resetPeaks,
   saveHardware,
@@ -88,7 +85,7 @@ export default function HardwareSection() {
     <>
       <ModuleSwitch
         name={t('Hardware widget')}
-        about={t('Shows your CPU and GPU temperatures, loads, power, clocks, fan and memory in a small widget on your desktop.')}
+        desc={t('CPU and GPU temperatures and loads, on your desktop.')}
         on={settings.on}
         onChange={toggleHardware}
       />
@@ -96,14 +93,9 @@ export default function HardwareSection() {
       <fieldset className="settings-part" disabled={!settings.on}>
         <h4 className="settings-card-sub">{t('Readings')}</h4>
         <SettingRow
-          label={
-            <>
-              {t('Refresh every')}
-              <InfoTip label={aboutLabel(t('Refresh every'))}>
-                {t('Only the ticked readings are measured. While this page is open, all of them are, so you can see them.')}
-              </InfoTip>
-            </>
-          }
+          label={t('Refresh every')}
+          desc={t('How often the ticked readings are measured.')}
+          about={t('While this page is open, all of them are, so you can see them.')}
         >
           <select value={settings.everyMs} onChange={(e) => saveHardware({ everyMs: Number(e.target.value) })}>
             {SPEEDS.map((ms) => (
@@ -113,44 +105,25 @@ export default function HardwareSection() {
             ))}
           </select>
         </SettingRow>
-        <SettingRow
-          label={
-            <>
-              {t('Peaks')}
-              <InfoTip label={aboutLabel(t('Peaks'))}>{peaksAbout()}</InfoTip>
-            </>
-          }
-        >
+        <SettingRow label={t('Peaks')} desc={t('The highest since SyncR started, next to each one.')}>
           <button className="setting-button" disabled={Object.keys(peaks).length === 0} onClick={resetPeaks}>
             {t('Reset')}
           </button>
         </SettingRow>
-        <h4 className="settings-card-sub">{t('Widget')}</h4>
+        <h4 className="settings-card-sub">{t('Widget: behavior')}</h4>
         <SettingRow label={t('Always on top')}>
           <input type="checkbox" checked={settings.onTop} onChange={(e) => saveHardware({ onTop: e.target.checked })} />
         </SettingRow>
-        <SettingRow
-          label={
-            <>
-              {t('Hide during full screen')}
-              <InfoTip label={aboutLabel(t('Hide during full screen'))}>{fullScreenAbout()}</InfoTip>
-            </>
-          }
-          sub
-          off={!settings.onTop}
-        >
+        <SettingRow label={t('Hide during full screen')} desc={fullScreenDesc()} sub off={!settings.onTop}>
           <input type="checkbox" checked={settings.hideFullScreen} disabled={!settings.onTop} onChange={(e) => saveHardware({ hideFullScreen: e.target.checked })} />
         </SettingRow>
-        <SettingRow label={t('Lock position and size')}>
+        <SettingRow label={t('Lock position and size')} desc={t('So it can’t be moved or resized by mistake.')}>
           <input type="checkbox" checked={settings.locked} onChange={(e) => saveHardware({ locked: e.target.checked })} />
         </SettingRow>
         <SettingRow
-          label={
-            <>
-              {t('Click-through')}
-              <InfoTip label={aboutLabel(t('Click-through'))}>{clickThroughAbout()}</InfoTip>
-            </>
-          }
+          label={t('Click-through')}
+          desc={t('Clicks go to what’s under the widget.')}
+          about={t('Hold Ctrl to use the widget itself (move it, open its menu). With Left clicks only, a right-click still opens its menu.')}
         >
           <select
             value={settings.clickThrough}
@@ -161,12 +134,7 @@ export default function HardwareSection() {
             ))}
           </select>
         </SettingRow>
-        <SettingRow label={t('Temperatures in')}>
-          <select value={settings.fahrenheit ? 'f' : 'c'} onChange={(e) => saveHardware({ fahrenheit: e.target.value === 'f' })}>
-            <option value="c">{t('Celsius (°C)')}</option>
-            <option value="f">{t('Fahrenheit (°F)')}</option>
-          </select>
-        </SettingRow>
+        <h4 className="settings-card-sub">{t('Widget: look')}</h4>
         <SettingRow label={t('Layout')}>
           <select value={settings.look} onChange={(e) => saveHardware({ look: e.target.value as HardwareSettingsType['look'] })}>
             {LOOKS.map(([look, label]) => (
@@ -202,18 +170,19 @@ export default function HardwareSection() {
             ))}
           </select>
         </SettingRow>
+        <SettingRow label={t('Temperatures in')}>
+          <select value={settings.fahrenheit ? 'f' : 'c'} onChange={(e) => saveHardware({ fahrenheit: e.target.value === 'f' })}>
+            <option value="c">{t('Celsius (°C)')}</option>
+            <option value="f">{t('Fahrenheit (°F)')}</option>
+          </select>
+        </SettingRow>
         <h4 className="settings-card-sub">{t('Hot colors')}</h4>
         <SettingRow
-          label={
-            <>
-              {t('Color hot temperatures')}
-              <InfoTip label={aboutLabel(t('Color hot temperatures'))}>
-                {t('A temperature turns orange at its first limit and red at its second. It only goes back once it’s {n} below, so it doesn’t flicker.', {
-                  n: settings.fahrenheit ? t('{n} °F', { n: decimal((HOT_MARGIN * 9) / 5, 0) }) : t('{n} °C', { n: decimal(HOT_MARGIN, 0) }),
-                })}
-              </InfoTip>
-            </>
-          }
+          label={t('Color hot temperatures')}
+          desc={t('Orange, then red, from the limits below.')}
+          about={t('The color only goes back once the temperature is {n} below, so it doesn’t flicker.', {
+            n: settings.fahrenheit ? t('{n} °F', { n: decimal((HOT_MARGIN * 9) / 5, 0) }) : t('{n} °C', { n: decimal(HOT_MARGIN, 0) }),
+          })}
         >
           <input type="checkbox" checked={settings.hot} onChange={(e) => saveHardware({ hot: e.target.checked })} />
         </SettingRow>
@@ -227,14 +196,9 @@ export default function HardwareSection() {
         {row('cpuClock')}
         {(helper === 'ok' || helper === 'notRunning' || helper === 'outdated' || helper === 'failed') && (
           <SettingRow
-            label={
-              <>
-                {t('Admin helper')}
-                <InfoTip label={aboutLabel(t('Admin helper'))}>
-                  {helperAbout()}
-                </InfoTip>
-              </>
-            }
+            label={t('Admin helper')}
+            desc={t('Reads the CPU temperature and power for SyncR.')}
+            about={t('They need admin rights, which SyncR doesn’t have. It starts with Windows and reads them only when SyncR asks. With the module off, it stays idle.')}
           >
             <button className="setting-button" disabled={asking} onClick={() => askAdmin(false)}>
               {t('Remove')}

@@ -37,15 +37,16 @@ export default function BlackScreenSection() {
     <>
       <ModuleSwitch
         name={t('Black screen')}
-        about={t('Covers the screens you pick with black, so a video or game full screen on another one has no light around it. The screens stay on, so your windows keep their place.')}
+        desc={t('Black on other screens, around a full screen video.')}
+        about={t('Or a game. The screens stay on, so your windows keep their place.')}
         on={settings.on}
         onChange={toggle}
       />
       <fieldset className="settings-part" disabled={!settings.on}>
-        <SettingRow label={t('Shortcut')} about={t('Turns the black on or off from anywhere in Windows, even while a video or game is full screen. Works while SyncR runs.')}>
+        <SettingRow label={t('Shortcut')} desc={t('Turns the black on or off from anywhere in Windows.')} about={t('Even while a video or game is full screen. Works while SyncR runs.')}>
           <span className="settings-status">{SHORTCUT}</span>
         </SettingRow>
-        <SettingRow className="settings-row-tall settings-row-picture" label={t('Screens to cover')} about={t('Click a screen to cover it with black, click it again to leave it as it is.')}>
+        <SettingRow className="settings-row-tall settings-row-picture" label={t('Screens to cover')} desc={t('Click a screen to cover it, again to leave it.')}>
           <div className="screens-picture" style={pictureStyle(ratio)}>
             {screens.map((screen) => {
               const covered = settings.screens.includes(screen.path)
@@ -69,7 +70,7 @@ export default function BlackScreenSection() {
             })}
           </div>
         </SettingRow>
-        <SettingRow label={t('Darkness')} value={percentText(settings.darkness)} about={t('At 100%, pure black. Lower, you can still make out what’s under it.')}>
+        <SettingRow label={t('Darkness')} value={percentText(settings.darkness)} desc={t('Lower, you can still make out what’s under it.')}>
           <RulerSlider
             min={DARKNESS_MIN}
             max={DARKNESS_MAX}
@@ -82,7 +83,8 @@ export default function BlackScreenSection() {
         </SettingRow>
         <SettingRow
           label={t('Click through')}
-          about={t('Clicks go through the black to the windows under it, so you can use that screen without turning the black off. While the mouse moves over the black, it gets lighter, to see what you click. The first click after the pointer hides only brings it back.')}
+          desc={t('Clicks go to the windows under the black.')}
+          about={t('So you can use that screen without turning the black off. The first click after the pointer hides only brings it back.')}
         >
           <input type="checkbox" checked={settings.clickThrough} onChange={(e) => saveBlackScreen({ clickThrough: e.target.checked })} />
         </SettingRow>
@@ -91,7 +93,8 @@ export default function BlackScreenSection() {
             sub
             label={t('Darkness while the mouse moves')}
             value={percentText(Math.min(settings.movingDarkness, settings.darkness))}
-            about={t('With click-through: while the mouse moves over the black, it gets this light, then dark again a moment after the mouse stops. Never darker than the darkness above.')}
+            desc={t('Lighter while it moves, to see what you click.')}
+            about={t('Never darker than the darkness above.')}
           >
             <RulerSlider
               min={MOVING_DARKNESS_MIN}
@@ -107,7 +110,7 @@ export default function BlackScreenSection() {
             sub
             label={t('Back to dark after')}
             value={settings.darkenAfter === 0 ? t('Instant') : t('{n} s', { n: decimal(settings.darkenAfter / 1000, settings.darkenAfter % 1000 ? 1 : 0) })}
-            about={t('How long the mouse stays still before the black gets dark again.')}
+            desc={t('Once the mouse stays still this long.')}
           >
             <RulerSlider
               min={DARKEN_AFTER_MIN}

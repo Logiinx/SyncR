@@ -304,14 +304,8 @@ function LinkRows({ pairing, name, about, onPair }: {
       </SettingRow>
       {pairing && (
         <SettingRow
-          label={
-            <>
-              {t('Test the connection')}
-              <InfoTip label={aboutLabel(t('Test the connection'))}>
-                {t('Sends a ping to {name}, which shows a short notice. Here you see how fast it answered.', { name: pairing.name })}
-              </InfoTip>
-            </>
-          }
+          label={t('Test the connection')}
+          desc={t('The other device shows a short notice.')}
           status={pingStatus}
         >
           <button className="setting-button" disabled={!link.connected || pinged?.kind === 'busy'} onClick={() => void tryLink()}>

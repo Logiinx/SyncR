@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import Dialog from './Dialog'
-import InfoTip from './InfoTip'
-import { ModuleSwitch, SettingRow, aboutLabel } from './SettingsCard'
+import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { clockTime } from './dates'
 import { loadBackground } from './desktop'
 import { STRIP_SIZES, type StripSize } from './hardware'
@@ -31,20 +30,16 @@ export default function MouseBatterySection() {
     <>
       <ModuleSwitch
         name={t('Mouse battery')}
-        about={t('Shows the battery of a Teevolution Terra Pro mouse (8K receiver) in the taskbar, next to the clock.')}
+        desc={t('Your mouse’s battery in the taskbar, by the clock.')}
+        about={t('For a Teevolution Terra Pro mouse (8K receiver).')}
         on={settings.on}
         onChange={toggle}
       />
       <fieldset className="settings-part" disabled={!settings.on}>
         <SettingRow
-          label={
-            <>
-              {t('Battery')}
-              <InfoTip label={aboutLabel(t('Battery'))}>
-                {t('Checked every minute through the 8K receiver, and shown in the taskbar, left of the icons by the clock. While the mouse sleeps, the last level stays.')}
-              </InfoTip>
-            </>
-          }
+          label={t('Battery')}
+          desc={t('Checked every minute through the receiver.')}
+          about={t('While the mouse sleeps, the last level stays.')}
         >
           <span className={`settings-status${status?.answering ? ' ok' : ''}`}>{settings.on ? battery : '—'}</span>
         </SettingRow>
@@ -56,12 +51,9 @@ export default function MouseBatterySection() {
           </SettingRow>
         )}
         <SettingRow
-          label={
-            <>
-              {t('Low battery')}
-              <InfoTip label={aboutLabel(t('Low battery'))}>{t('At or below this level, the number turns red and the pop-up warns you once. It warns again only after the mouse has charged above it.')}</InfoTip>
-            </>
-          }
+          label={t('Low battery')}
+          desc={t('The number turns red and the pop-up warns you.')}
+          about={t('At or below this level, once. It warns again only after the mouse has charged above it.')}
         >
           <select value={settings.low} onChange={(e) => saveMouseBattery({ low: Number(e.target.value) })}>
             {LOW_LEVELS.map((level) => (

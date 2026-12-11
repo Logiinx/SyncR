@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import Dialog from './Dialog'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { loadBackground } from './desktop'
-import { STRIP_SIZES, type StripSize, fullScreenAbout } from './hardware'
+import { STRIP_SIZES, type StripSize, fullScreenDesc } from './hardware'
 import { t } from './i18n'
 import { withIcon } from './richText'
 import { type Room, SHOW_AS, type ShowAs, type SpotifySettings, THEMES, saveSpotify, useSpotify, useSpotifySong } from './spotify'
@@ -34,12 +34,15 @@ export default function SpotifySection() {
     saveSpotify(warn ? { on, warned: true } : { on })
     if (warn) setQuitWarning(true)
   }
+  const strip = settings.showAs === 'strip'
+  const widget = settings.showAs === 'widget'
 
   return (
     <>
       <ModuleSwitch
         name={t('Spotify')}
-        about={t('Shows the song the Spotify app is playing, in the taskbar or in a small widget on your desktop. SyncR reads it from Windows, so no Spotify sign-in is needed.')}
+        desc={t('The song playing in Spotify, in the taskbar or a widget.')}
+        about={t('SyncR reads it from Windows, so no Spotify sign-in is needed.')}
         on={settings.on}
         onChange={toggle}
       />
@@ -52,55 +55,6 @@ export default function SpotifySection() {
               </option>
             ))}
           </select>
-        </SettingRow>
-        {/* Strip only, then widget only (indented under Show as, grayed for the other), then both */}
-        <SettingRow sub off={settings.showAs !== 'strip'} label={t('Strip size')} about={t('Size of the taskbar strip. The floating widget’s size is in its right-click menu.')}>
-          <select value={settings.stripSize} disabled={settings.showAs !== 'strip'} onChange={(e) => saveSpotify({ stripSize: e.target.value as StripSize })}>
-            {STRIP_SIZES.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name()}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-        <SettingRow
-          sub
-          off={settings.showAs !== 'strip' || monitors < 2}
-          label={t('Use the other screen in full screen')}
-          value={monitors < 2 ? t('Needs 2 screens') : undefined}
-          about={t('When a game or video fills the main screen, the taskbar hides, and the strip with it. The song then shows as a widget on your other screen until it ends.')}
-        >
-          <input type="checkbox" checked={settings.floatFullScreen} disabled={settings.showAs !== 'strip' || monitors < 2} onChange={(e) => saveSpotify({ floatFullScreen: e.target.checked })} />
-        </SettingRow>
-        <SettingRow sub off={settings.showAs !== 'widget'} label={t('Theme')} about={t('The floating widget’s background. Black is pure black, which turns OLED pixels off.')}>
-          <select value={settings.theme} disabled={settings.showAs !== 'widget'} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
-            {THEMES.map(([theme, label]) => (
-              <option key={theme} value={theme}>
-                {label()}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-        <SettingRow sub off={settings.showAs !== 'widget'} label={t('Colors from the cover')} about={t('The floating widget’s background takes a dark shade of the album cover’s main color.')}>
-          <input type="checkbox" checked={settings.coverColors} disabled={settings.showAs !== 'widget'} onChange={(e) => saveSpotify({ coverColors: e.target.checked })} />
-        </SettingRow>
-        <SettingRow sub off={settings.showAs !== 'widget' || !settings.onTop} label={t('Hide during full screen')} about={fullScreenAbout()}>
-          <input type="checkbox" checked={settings.hideFullScreen} disabled={settings.showAs !== 'widget' || !settings.onTop} onChange={(e) => saveSpotify({ hideFullScreen: e.target.checked })} />
-        </SettingRow>
-        <SettingRow sub off={settings.showAs !== 'widget'} label={t('Fade when paused')} about={t('After 2 minutes paused, the floating widget fades. It comes back when you point at it or the music plays.')}>
-          <input type="checkbox" checked={settings.fadePaused} disabled={settings.showAs !== 'widget'} onChange={(e) => saveSpotify({ fadePaused: e.target.checked })} />
-        </SettingRow>
-        <SettingRow label={t('Previous and next buttons')} about={t('Strip widens: it grows to the left when you point at it. Space kept: their space is always there, so nothing moves (the widget always works this way). None: only play/pause, on the cover.')}>
-          <select value={settings.room} onChange={(e) => saveSpotify({ room: e.target.value as Room })}>
-            {ROOM.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name()}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-        <SettingRow label={t('Scroll long names')} about={t('Names too long to fit slide to show the rest: once when the song changes, then while you point at them.')}>
-          <input type="checkbox" checked={settings.scrollNames} onChange={(e) => saveSpotify({ scrollNames: e.target.checked })} />
         </SettingRow>
         <SettingRow label={t('Now playing')}>
           {!settings.on ? (
@@ -118,6 +72,62 @@ export default function SpotifySection() {
               </span>
             </span>
           )}
+        </SettingRow>
+        {/* A group for the strip, one for the widget (grayed while the other is shown), then both */}
+        <h4 className="settings-card-sub">{t('Taskbar strip')}</h4>
+        <SettingRow off={!strip} label={t('Size')} about={t('The floating widget’s size is in its right-click menu.')}>
+          <select value={settings.stripSize} disabled={!strip} onChange={(e) => saveSpotify({ stripSize: e.target.value as StripSize })}>
+            {STRIP_SIZES.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow
+          off={!strip || monitors < 2}
+          label={t('Other screen in full screen')}
+          value={monitors < 2 ? t('Needs 2 screens') : undefined}
+          desc={t('The song moves to a widget on your other screen.')}
+          about={t('When a game or video fills the main screen, the taskbar hides, and the strip with it. The widget stays until the song ends.')}
+        >
+          <input type="checkbox" checked={settings.floatFullScreen} disabled={!strip || monitors < 2} onChange={(e) => saveSpotify({ floatFullScreen: e.target.checked })} />
+        </SettingRow>
+        <h4 className="settings-card-sub">{t('Floating widget')}</h4>
+        <SettingRow off={!widget} label={t('Theme')} desc={t('Black is pure black, kind to OLED screens.')}>
+          <select value={settings.theme} disabled={!widget} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
+            {THEMES.map(([theme, label]) => (
+              <option key={theme} value={theme}>
+                {label()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow off={!widget} label={t('Colors from the cover')} desc={t('A dark shade of the cover’s main color.')}>
+          <input type="checkbox" checked={settings.coverColors} disabled={!widget} onChange={(e) => saveSpotify({ coverColors: e.target.checked })} />
+        </SettingRow>
+        <SettingRow off={!widget || !settings.onTop} label={t('Hide during full screen')} desc={fullScreenDesc()}>
+          <input type="checkbox" checked={settings.hideFullScreen} disabled={!widget || !settings.onTop} onChange={(e) => saveSpotify({ hideFullScreen: e.target.checked })} />
+        </SettingRow>
+        <SettingRow off={!widget} label={t('Fade when paused')} desc={t('After 2 minutes paused.')} about={t('It comes back when you point at it or the music plays.')}>
+          <input type="checkbox" checked={settings.fadePaused} disabled={!widget} onChange={(e) => saveSpotify({ fadePaused: e.target.checked })} />
+        </SettingRow>
+        <h4 className="settings-card-sub">{t('Both')}</h4>
+        <SettingRow
+          label={t('Previous and next buttons')}
+          desc={t('How the ⏮ ⏭ buttons show.')}
+          about={t('Strip widens: it grows to the left when you point at it. Space kept: their space is always there, so nothing moves (the widget always works this way). None: only play/pause, on the cover.')}
+        >
+          <select value={settings.room} onChange={(e) => saveSpotify({ room: e.target.value as Room })}>
+            {ROOM.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Scroll long names')} desc={t('Names too long to fit slide to show the rest.')} about={t('Once when the song changes, then while you point at them.')}>
+          <input type="checkbox" checked={settings.scrollNames} onChange={(e) => saveSpotify({ scrollNames: e.target.checked })} />
         </SettingRow>
       </fieldset>
       {quitWarning && (

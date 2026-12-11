@@ -67,8 +67,8 @@ function flipFromRow(event: React.MouseEvent<HTMLDivElement>) {
 // module's results (SettingsSearch.tsx).
 export function ModuleSwitch({ name, desc, about, on, onChange }: {
   name: string
-  desc?: string
-  about: string
+  desc: string
+  about?: string
   on: boolean
   onChange: (on: boolean) => void
 }) {

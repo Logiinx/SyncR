@@ -37,13 +37,15 @@ export default function KeyboardLanguageSection() {
     <>
       <ModuleSwitch
         name={t('Keyboard language')}
-        about={t('Each time the keyboard language changes, a small FR or EN badge shows for a moment in a corner of a screen. A click on it switches to the next language. Off: nothing shows. This device only.')}
+        desc={t('A FR or EN badge each time the language changes.')}
+        about={t('For a moment, in a corner of a screen. A click on it switches to the next language. Off: nothing shows. This device only.')}
         on={settings.on}
         onChange={(on) => saveKeyboardLanguage({ on })}
       />
       <fieldset className="settings-part" disabled={!settings.on}>
         <SettingRow
           label={t('Screen')}
+          desc={t('A screen you choose, or the one you’re typing in.')}
           about={t('Chosen screen: the corner of the screen you click on the picture below. The one you’re typing in: that corner of the screen where the window you type in is.')}
         >
           <select value={settings.follow ? 'typing' : 'chosen'} onChange={(e) => saveKeyboardLanguage({ follow: e.target.value === 'typing' })}>
@@ -54,7 +56,7 @@ export default function KeyboardLanguageSection() {
         <SettingRow
           className="settings-row-tall settings-row-picture"
           label={settings.follow ? t('Corner') : t('Position')}
-          about={settings.follow ? t('Click a corner to show the badge there, on the screen you’re typing in.') : t('Click a corner of any screen to show the badge there.')}
+          desc={t('Click a corner on the picture.')}
         >
           <div className="screens-picture" style={pictureStyle(ratio)}>
             {screens.map((screen) => (

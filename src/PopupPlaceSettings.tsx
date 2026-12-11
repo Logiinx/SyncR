@@ -85,6 +85,8 @@ export function PhonePopupPlace({ background, onChange }: { background: Backgrou
           <InfoTip label={aboutLabel(t('Position'))}>
             {withIcon(t('Click a spot on any screen, or use Move by hand… to place it freely. {mail} marks the other pop-ups: click it to show the phone’s notifications with them, or drag it to move them all.'), 'mail', <SpecialIcon kind="mail" size={13} />)}
           </InfoTip>
+          {/* The gray line by hand: SettingRow's `desc` would go under the button */}
+          <span className="settings-row-desc">{t('Where the phone’s notifications pop up.')}</span>
           <button type="button" className="setting-button screen-move" disabled={moving} onClick={() => setPhoneMoving(true)}>
             {t('Move by hand…')}
           </button>
