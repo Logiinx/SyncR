@@ -4,6 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Rappels**
+- **Nouveau :** Reporter : tapez votre propre délai, comme 45, 3h, 18h30 ou demain 9h
+- **Nouveau :** vos propres boutons pour reporter, dans Paramètres → Alertes → Rappels
+- **Amélioré :** plus de boutons pour reporter : 10 min, 30 min, 1 h, 3 h, Demain
+- **Amélioré :** événements sur la journée reportables aussi de 3 jours ou d’une semaine
+
 ## [2.4.4] - 2026-12-10
 
 **Application**

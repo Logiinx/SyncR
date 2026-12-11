@@ -4,6 +4,12 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Reminders**
+- **New:** Postpone: type your own time, like 45, 3h, 18:30 or tomorrow 9
+- **New:** your own Postpone buttons, in Settings → Alerts → Reminders
+- **Better:** more Postpone buttons: 10 min, 30 min, 1 h, 3 h, Tomorrow
+- **Better:** all-day events can also be postponed by 3 days or a week
+
 ## [2.4.4] - 2026-12-10
 
 **App**
