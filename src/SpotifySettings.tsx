@@ -74,7 +74,7 @@ export default function SpotifySection() {
           )}
         </SettingRow>
         {/* A group for the strip, one for the widget (grayed while the other is shown), then both */}
-        <h4 className="settings-card-sub">{t('Taskbar strip')}</h4>
+        <h4 className={`settings-card-sub${strip ? '' : ' off'}`}>{t('Taskbar strip')}</h4>
         <SettingRow off={!strip} label={t('Size')} about={t('The floating widget’s size is in its right-click menu.')}>
           <select value={settings.stripSize} disabled={!strip} onChange={(e) => saveSpotify({ stripSize: e.target.value as StripSize })}>
             {STRIP_SIZES.map(([id, name]) => (
@@ -93,7 +93,7 @@ export default function SpotifySection() {
         >
           <input type="checkbox" checked={settings.floatFullScreen} disabled={!strip || monitors < 2} onChange={(e) => saveSpotify({ floatFullScreen: e.target.checked })} />
         </SettingRow>
-        <h4 className="settings-card-sub">{t('Floating widget')}</h4>
+        <h4 className={`settings-card-sub${widget ? '' : ' off'}`}>{t('Floating widget')}</h4>
         <SettingRow off={!widget} label={t('Theme')} desc={t('Black is pure black, kind to OLED screens.')}>
           <select value={settings.theme} disabled={!widget} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
             {THEMES.map(([theme, label]) => (
