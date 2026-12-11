@@ -88,7 +88,7 @@ export async function listEventAlerts(): Promise<EventAlert[]> {
 }
 
 // "event:<id>@<time>" → the alert time, and the event's id
-const alertTime = (key: string) => Number(key.slice(key.lastIndexOf('@') + 1))
+export const alertTime = (key: string) => Number(key.slice(key.lastIndexOf('@') + 1))
 export const eventId = (key: string) => key.slice(ALERT_PREFIX.length, key.lastIndexOf('@'))
 
 // Replaces what the alert was marked with before (keeps what sync remembers about it)
@@ -112,16 +112,6 @@ export function markedElsewhere(mark: AlertMark | undefined): { done: boolean; t
 }
 
 export const markAlertDone = (key: string) => save(key, { doneAt: Date.now() })
-// When a snoozed alert shows again: in some minutes, or "Tomorrow": the alert's own time of day,
-// tomorrow
-function snoozeEnd(key: string, minutes: number | 'tomorrow') {
-  if (minutes !== 'tomorrow') return Date.now() + minutes * 60 * 1000
-  const at = new Date(alertTime(key))
-  const next = new Date()
-  next.setHours(at.getHours(), at.getMinutes(), 0, 0)
-  next.setDate(next.getDate() + 1)
-  return next.getTime()
-}
 
 // Snooze: the card goes away at once, then the event moves in Google so that its alert comes back
 // at the snooze's end, on every device (event 14:30, 15-min alert shown at 14:15, 10 min → event at
@@ -131,8 +121,8 @@ function snoozeEnd(key: string, minutes: number | 'tomorrow') {
 // The event is read again from Google first. If the other device has snoozed it already, this alert
 // isn't on the event anymore and nothing moves: adding this snooze on top would delay it twice.
 // A short message says so, and when the event is now.
-export async function snoozeAlert(key: string, minutes: number | 'tomorrow') {
-  const until = snoozeEnd(key, minutes)
+// until: when the alert shows again (the card works it out: postponeTime.ts)
+export async function snoozeAlert(key: string, until: number) {
   await save(key, { snoozedUntil: until })
   const at = alertTime(key)
   const stored = await db.events.get(eventId(key))

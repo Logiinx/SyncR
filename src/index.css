@@ -735,7 +735,7 @@ button {
   font-size: 12px;
 }
 
-.phone-reply textarea:disabled {
+.card-field:disabled {
   border-color: var(--border);
   color: var(--text-faint);
 }
@@ -800,14 +800,16 @@ button {
   border-top: 1px solid var(--border);
 }
 
-.phone-reply-row {
+/* A text box in a card with its button: the phone's Reply and a reminder's Postpone box
+   (ReminderAlerts.tsx) */
+.card-field-row {
   display: flex;
   align-items: flex-end;
   gap: 6px;
   padding: 6px 6px 6px 10px;
 }
 
-.phone-reply textarea {
+.card-field {
   flex: 1;
   box-sizing: border-box;
   min-width: 0;
@@ -826,11 +828,11 @@ button {
   outline: none;
 }
 
-.phone-reply textarea:focus {
+.card-field:focus {
   border-color: var(--link);
 }
 
-.phone-reply-send {
+.card-field-send {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -844,11 +846,11 @@ button {
   white-space: nowrap;
 }
 
-.phone-reply-send:hover:not(:disabled) {
+.card-field-send:hover:not(:disabled) {
   filter: brightness(1.2);
 }
 
-.phone-reply-send:disabled {
+.card-field-send:disabled {
   background: color-mix(in srgb, var(--accent) 45%, var(--bg));
   color: var(--text-dim);
   cursor: default;
@@ -2769,6 +2771,33 @@ button {
 
 .bar-card > .card-bar > :last-child {
   border-bottom-right-radius: 7px;
+}
+
+/* Postpone's choices (ReminderAlerts.tsx): the quick choices' bar, then a time of your own in a box,
+   then when the alert comes back (bright) or why it can't (red). The bar isn't the card's bottom. */
+.bar-card > .card-bar:not(:last-child) > * {
+  border-radius: 0;
+}
+
+.bar-card > .card-field-row {
+  border-top: 1px solid var(--border);
+}
+
+.postpone-hint {
+  margin-top: -2px;
+  padding: 0 10px 8px;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.postpone-hint b {
+  color: var(--text-green);
+  font-weight: 600;
+}
+
+.postpone-hint.bad {
+  color: var(--error);
 }
 
 /* Reminder and battery cards (and the phone's Move by hand frame) keep a solid blue Done (user

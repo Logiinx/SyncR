@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound } from 'lucide-react'
 import CardBar from './CardBar'
@@ -16,11 +17,15 @@ import { usePhonePopped } from './phoneNotices'
 import { formatDue } from './reminders'
 import { eventColor } from './calendarEvents'
 import { isPcApp } from './platform'
+import { alertTime } from './eventAlerts'
+import { postponeUntil, readPostpone } from './postponeTime'
+import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, TIMED_CHOICES } from './postponeChoices'
 
 // One due event alert: a strip in the event's color (none: the accent), time, title, note. A click on the text
 // opens the event in SyncR (a price alert: its game). The card bar (CardBar.tsx): Done (solid blue),
 // Postpone (a key price alert: also Wrong key, see priceWatch.ts ignoreAlertKey); Postpone unfolds
-// its choices in place of the buttons (inside the card: a menu could be cut off by the pop-up's edge).
+// its choices in place of the buttons (inside the card: a menu could be cut off by the pop-up's edge):
+// the quick choices, then a box for a time of your own (PostponeBox).
 export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (action: ReminderAction) => void }) {
   const [snoozing, setSnoozing] = useState(false)
   const color = eventColor(item.colorId)
@@ -42,14 +47,7 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
           {item.elsewhere.text}
         </div>
       ) : snoozing ? (
-        <CardBar
-          buttons={[
-            { label: t('Back'), icon: <ArrowLeft size={15} />, end: 'back', onClick: () => setSnoozing(false) },
-            { label: t('10 min'), onClick: () => onAction('snooze10') },
-            { label: t('1 hour'), onClick: () => onAction('snooze60') },
-            { label: t('Tomorrow'), onClick: () => onAction('tomorrow') },
-          ]}
-        />
+        <PostponeChoices item={item} onPostpone={(until) => onAction(`postpone:${until}`)} onBack={() => setSnoozing(false)} />
       ) : (
         <CardBar
           buttons={[
@@ -68,6 +66,75 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
       )}
     </div>
   )
+}
+
+// Postpone's choices (mockup postpone-choices.html, A): ← and the quick choices (their tooltip says
+// when the alert comes back), then the box: what's typed is read as it's typed (postponeTime.ts) and
+// the line under it says when the alert comes back, or why it can't. Enter postpones, Escape goes back.
+function PostponeChoices({ item, onPostpone, onBack }: {
+  item: DueItem
+  onPostpone: (until: number) => void
+  onBack: () => void
+}) {
+  const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  const at = alertTime(item.key)
+  // Opened by a click: on the PC the box takes the keyboard (the pop-up never takes it by itself),
+  // with a mouse in a browser too; never on a phone (its keyboard would cover the screen)
+  useEffect(() => {
+    if (isPcApp()) {
+      void getCurrentWindow()
+        .setFocus()
+        .catch(() => {})
+        .finally(() => field.current?.focus())
+    } else if (matchMedia('(hover: hover) and (pointer: fine)').matches) field.current?.focus()
+  }, [])
+  const rule = text.trim() ? readPostpone(text) : undefined
+  const until = rule && postponeUntil(rule, Date.now(), at)
+  const hint = !text.trim() ? null
+    : until ? fillIn(t('Back {when}'), '{when}', <b>{backWhen(until)}</b>)
+    : rule ? t('Not possible: already past, no such date, or over a year away')
+    : t('Not understood. Try 45, 3h, 1h30, 18:30, tomorrow 9, mon 9')
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      onBack()
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && until) onPostpone(until)
+  }
+  return (
+    <>
+      <CardBar
+        buttons={[
+          { label: t('Back'), icon: <ArrowLeft size={15} />, end: 'back', onClick: onBack },
+          ...(item.allDay ? ALL_DAY_CHOICES : TIMED_CHOICES).map((choice) => {
+            const back = postponeUntil(choice, Date.now(), at)
+            return { label: postponeLabel(choice), title: back ? backText(back) : undefined, onClick: () => back && onPostpone(back) }
+          }),
+        ]}
+      />
+      <div className="card-field-row">
+        <input
+          ref={field}
+          className="card-field"
+          value={text}
+          placeholder={item.allDay ? t('tomorrow 18, sat 10…') : t('45, 3h, 18:30, tomorrow 9…')}
+          aria-label={t('A time of your own')}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKey}
+        />
+        <button className="card-field-send" disabled={!until} onClick={() => until && onPostpone(until)}>
+          {t('Postpone')}
+        </button>
+      </div>
+      {hint && <div className={until ? 'postpone-hint' : 'postpone-hint bad'}>{hint}</div>}
+    </>
+  )
+}
+
+// A translated text with one {gap} filled by a part drawn differently (the bright time)
+function fillIn(text: string, gap: string, part: ReactNode) {
+  const [before, after = ''] = text.split(gap)
+  return <>{before}{part}{after}</>
 }
 
 // The cards, with "Done all" above them when there are 2 or more

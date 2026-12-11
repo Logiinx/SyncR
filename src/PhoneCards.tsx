@@ -188,9 +188,10 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
   }
   return (
     <div className="phone-reply">
-      <div className="phone-reply-row">
+      <div className="card-field-row">
         <textarea
           ref={field}
+          className="card-field"
           rows={1}
           value={text}
           placeholder={placeholder ?? t('Reply')}
@@ -201,7 +202,7 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
           }}
           onKeyDown={onKey}
         />
-        <button className="phone-reply-send" disabled={disabled || !text.trim() || sending} onClick={() => void send()}>
+        <button className="card-field-send" disabled={disabled || !text.trim() || sending} onClick={() => void send()}>
           <SendHorizontal size={14} />
           {t('Send')}
         </button>

@@ -27,8 +27,9 @@ export interface DueItem {
   elsewhere?: { done: boolean; text: string } // handled on the other device while its card showed: says so instead of buttons
 }
 
-// The buttons on a due item ('open': a click on the card's text)
-export type ReminderAction = 'done' | 'snooze10' | 'snooze60' | 'tomorrow' | 'open' | 'wrongkey'
+// The buttons on a due item ('open': a click on the card's text; postpone: until when, worked out
+// by the card, ReminderAlerts.tsx)
+export type ReminderAction = 'done' | `postpone:${number}` | 'open' | 'wrongkey'
 
 // A click on a card: SyncR shows the Reminders tab with the event's preview. RemindersView takes
 // the event (takeAlertEvent) when it opens, or right away if it's already open.
@@ -48,9 +49,7 @@ export function runAction(key: string, action: Exclude<ReminderAction, 'open'>) 
   if (action === 'done') return markAlertDone(key)
   // Done, and the watch goes on without that key price
   if (action === 'wrongkey') return ignoreAlertKey(eventId(key)).then(() => markAlertDone(key))
-  if (action === 'snooze10') return snoozeAlert(key, 10)
-  if (action === 'snooze60') return snoozeAlert(key, 60)
-  return snoozeAlert(key, 'tomorrow')
+  return snoozeAlert(key, Number(action.slice('postpone:'.length)))
 }
 
 // ---------- Up to date before a card shows ----------
