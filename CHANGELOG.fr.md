@@ -4,6 +4,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Synchronisation**
+- **Amélioré :** le nuage passe au vert plus tôt une fois les changements envoyés
+- **Petites corrections :** déconnexion de Dropbox pendant une synchro
+
 ## [2.5.2] - 2026-12-11
 
 **Application**

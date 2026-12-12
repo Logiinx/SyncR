@@ -27,6 +27,7 @@ import { startSpotify } from './spotify'
 import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
 import { startPhoneLink } from './phoneLink'
+import { renewTokenEarly, warmConnections } from './dropbox'
 
 // The desktop pop-up windows (reminders etc., the phone's own) load this same page (popupWindow.ts)
 const popupPage = popupPageOf() // the reminder pop-up, or the phone's own one
@@ -71,6 +72,9 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
   // Side panels slide in only when opened, not when the app starts with them open (useSlideIn)
   const ready = () => setTimeout(() => document.documentElement.classList.add('ready'), 1000)
   const showApp = () => {
+    // The first sync's Dropbox pass and connections, while the app draws (dropbox.ts)
+    renewTokenEarly()
+    warmConnections()
     followLanguageChoice()
     followTabColors()
     followSectionColors()

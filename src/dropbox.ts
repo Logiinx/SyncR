@@ -199,6 +199,57 @@ async function accessToken() {
   if (auth.accessToken && auth.expiresAt && auth.expiresAt > Date.now() + 60_000) {
     return auth.accessToken
   }
+  return renewToken()
+}
+
+// One renewal at a time: a sync and the early renewal below share it
+let renewing: Promise<string> | null = null
+let renewFailedAt = 0
+const RENEW_AHEAD_MS = 10 * 60_000
+const RENEW_RETRY_MS = 60_000
+
+function renewToken() {
+  renewing ??= fetchToken()
+    .catch((e) => {
+      renewFailedAt = Date.now()
+      throw e
+    })
+    .finally(() => (renewing = null))
+  return renewing
+}
+
+// The access token lasts 4 hours. Renewed in the background when it ends within 10 minutes, so a
+// sync doesn't wait for it: called at start-up (main.tsx, while the app draws) and every few
+// seconds while sync runs (autoSync.ts heartbeat). A failure waits a minute; the sync reports it.
+export function renewTokenEarly() {
+  const auth = loadAuth()
+  if (!auth || renewing || !navigator.onLine || Date.now() - renewFailedAt < RENEW_RETRY_MS) return
+  if (auth.accessToken && auth.expiresAt && auth.expiresAt > Date.now() + RENEW_AHEAD_MS) return
+  renewToken().catch(() => {})
+}
+
+// Opens the connections to Dropbox before a sync needs them (the user is typing: the sync follows
+// in ~1.5 s; the app starts), so its first request doesn't wait for the handshake. Sends nothing.
+// The browser keeps an unused connection about 10 s, hence not more often.
+const WARM_MS = 10_000
+let warmedAt = 0
+
+export function warmConnections() {
+  if (Date.now() - warmedAt < WARM_MS || !isConnected() || !navigator.onLine) return
+  warmedAt = Date.now()
+  for (const host of ['https://api.dropboxapi.com', 'https://content.dropboxapi.com']) {
+    const link = document.createElement('link')
+    link.rel = 'preconnect'
+    link.href = host
+    link.crossOrigin = 'anonymous' // like fetch() here (no cookies), or it opens another connection
+    document.head.append(link)
+    window.setTimeout(() => link.remove(), WARM_MS)
+  }
+}
+
+async function fetchToken() {
+  const auth = loadAuth()
+  if (!auth) throw new Error(t('Not connected to Dropbox'))
   const res = await request('https://api.dropboxapi.com/oauth2/token', {
     method: 'POST',
     body: new URLSearchParams({
@@ -207,6 +258,9 @@ async function accessToken() {
       client_id: APP_KEY,
     }),
   })
+  // Signed out or into another account meanwhile: this answer is for a sign-in that's gone
+  const current = loadAuth()
+  if (current?.refreshToken !== auth.refreshToken) throw new Error(t('Not connected to Dropbox'))
   if (!res.ok) {
     // The sign-in was revoked (e.g. from the Dropbox website): only "invalid_grant" means that.
     // Other errors (also 400s) may pass: keep the sign-in, sync tries again later.
@@ -217,7 +271,8 @@ async function accessToken() {
     throw new Error(t('Dropbox error ({status})', { status: res.status }))
   }
   const data = await res.json()
-  saveAuth({ ...auth, accessToken: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 })
+  if (loadAuth()?.refreshToken !== auth.refreshToken) throw new Error(t('Not connected to Dropbox')) // (same, while reading)
+  saveAuth({ ...current, accessToken: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 })
   return data.access_token as string
 }
 

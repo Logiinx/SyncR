@@ -4,6 +4,10 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Sync**
+- **Better:** cloud turns green sooner once your changes are sent
+- **Small fixes:** signing out of Dropbox during a sync
+
 ## [2.5.2] - 2026-12-11
 
 **App**

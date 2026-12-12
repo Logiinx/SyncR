@@ -264,11 +264,14 @@ async function uploadAll<T>(
 
 let running = false
 
-export async function syncNow(): Promise<SyncResult> {
+// sent() is called once everything is sent and received (the cloud turns green); the promise
+// ends after the steps that only tidy up (images no longer used, skipping our own writes). They
+// never fail the sync: what they leave undone, the next sync does.
+export async function syncNow(sent: (result: SyncResult) => void = () => {}): Promise<SyncResult> {
   if (running) throw new Error(t('Sync is already running'))
   running = true
   try {
-    return await runSync()
+    return await runSync(sent)
   } catch (e) {
     // Dropbox wasn't as expected: the next sync fetches the whole file list, in case the saved one is wrong
     if (e instanceof RetrySoonError) await db.syncListing.update('listing', { listedAt: 0 }).catch(() => {})
@@ -278,7 +281,7 @@ export async function syncNow(): Promise<SyncResult> {
   }
 }
 
-async function runSync(): Promise<SyncResult> {
+async function runSync(sent: (result: SyncResult) => void): Promise<SyncResult> {
   const key = await getKey()
   if (!key) throw new Error(t('Enter your passphrase first'))
   const result: SyncResult = { uploaded: 0, downloaded: 0, deleted: 0, conflicts: 0, unreadable: 0, cursor: '' }
@@ -594,54 +597,67 @@ async function runSync(): Promise<SyncResult> {
     window.dispatchEvent(new Event('attachments-changed'))
   })
 
-  // ---------- 6. Clean up images no note uses anymore ----------
-  // Deleted here and in Dropbox once no note on this device has used them for 30 days.
-  // The wait keeps Undo working, gives other devices time to sync, and keeps the images of
-  // older versions in note history (kept 30 days too). If another device
-  // still uses the image, it uploads it again (step 0).
+  // ---------- Everything is sent and received: the cloud turns green ----------
+  // The steps below only tidy up. An error there doesn't fail the sync (the next one does them
+  // again): images are checked again by their dates; a list not saved only means the next sync
+  // asks Dropbox for more (every write is conditional, so an older list is safe).
 
-  // The dates are kept apart from the images (db.unusedImages), so the images are never opened here.
-  await moveUnusedDates()
-  const now = Date.now()
-  const unused = new Map((await db.unusedImages.toArray()).map((mark) => [mark.id, mark.since]))
-  for (const id of localAttachments) {
-    const since = unused.get(id)
-    if (used.has(id)) {
-      if (since) await db.unusedImages.delete(id)
-    } else if (!since) {
-      await db.unusedImages.put({ id, since: now })
-    } else if (now - since > UNUSED_IMAGE_MS) {
-      if (remoteAttachments.has(id)) await deleteFile(attachmentPath(id))
-      await db.transaction('rw', db.attachments, db.unusedImages, async () => {
-        await db.attachments.delete(id)
-        await db.unusedImages.delete(id)
-      })
-    }
+  sent(result)
+  try {
+    await tidyUp()
+  } catch (e) {
+    console.warn('Sync clean-up failed', e)
   }
-  // Dates of images that are gone
-  await db.unusedImages.bulkDelete([...unused.keys()].filter((id) => !localAttachments.has(id)))
-
-  // ---------- 7. Skip our own changes when waiting for the next ones ----------
-  // The cursor is from the listing, before this sync wrote anything, so Dropbox would report
-  // our own writes as changes and start a second, useless sync. If everything changed since
-  // then was written by us, the cursor moves on; anything else (the other device saved during
-  // this sync) keeps the old one, so that change is still reported.
-
-  // The saved file list moves on with the cursor (our writes added), so it always matches it.
-  if (ownWrites.size) {
-    try {
-      const since = await changesSince(cursor)
-      if (since.changes.every((change) => ownWrites.get(change.path) === change.rev)) {
-        result.cursor = listing.cursor = since.cursor
-        applyChanges(listing, since.changes, syncedFolders)
-      }
-    } catch {
-      // Keep the old cursor: at worst one extra sync
-    }
-  }
-  await saveListing(listing)
-
   return result
+
+  async function tidyUp() {
+    // ---------- 6. Clean up images no note uses anymore ----------
+    // Deleted here and in Dropbox once no note on this device has used them for 30 days.
+    // The wait keeps Undo working, gives other devices time to sync, and keeps the images of
+    // older versions in note history (kept 30 days too). If another device
+    // still uses the image, it uploads it again (step 0).
+
+    // The dates are kept apart from the images (db.unusedImages), so the images are never opened here.
+    await moveUnusedDates()
+    const now = Date.now()
+    const unused = new Map((await db.unusedImages.toArray()).map((mark) => [mark.id, mark.since]))
+    for (const id of localAttachments) {
+      const since = unused.get(id)
+      if (used.has(id)) {
+        if (since) await db.unusedImages.delete(id)
+      } else if (!since) {
+        await db.unusedImages.put({ id, since: now })
+      } else if (now - since > UNUSED_IMAGE_MS) {
+        if (remoteAttachments.has(id)) await deleteFile(attachmentPath(id))
+        await db.transaction('rw', db.attachments, db.unusedImages, async () => {
+          await db.attachments.delete(id)
+          await db.unusedImages.delete(id)
+        })
+      }
+    }
+    // Dates of images that are gone
+    await db.unusedImages.bulkDelete([...unused.keys()].filter((id) => !localAttachments.has(id)))
+
+    // ---------- 7. Skip our own changes when waiting for the next ones ----------
+    // The cursor is from the listing, before this sync wrote anything, so Dropbox would report
+    // our own writes as changes and start a second, useless sync. If everything changed since
+    // then was written by us, the cursor moves on; anything else (the other device saved during
+    // this sync) keeps the old one, so that change is still reported.
+
+    // The saved file list moves on with the cursor (our writes added), so it always matches it.
+    if (ownWrites.size) {
+      try {
+        const since = await changesSince(cursor)
+        if (since.changes.every((change) => ownWrites.get(change.path) === change.rev)) {
+          result.cursor = listing.cursor = since.cursor
+          applyChanges(listing, since.changes, syncedFolders)
+        }
+      } catch {
+        // Keep the old cursor: at worst one extra sync
+      }
+    }
+    await saveListing(listing)
+  }
 }
 
 // Up to v0.65 each image kept its "unused since" date itself. Moved once to db.unusedImages (the

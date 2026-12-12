@@ -1,5 +1,5 @@
 import { deviceName } from './device'
-import { cancelStuckRequests, isConnected, waitForChanges } from './dropbox'
+import { cancelStuckRequests, isConnected, renewTokenEarly, waitForChanges, warmConnections } from './dropbox'
 import { plural, t } from './i18n'
 import { read, write } from './localState'
 import { endAllSessions } from './noteHistory'
@@ -105,34 +105,14 @@ async function run(manual = false): Promise<SyncResult | undefined> {
   changedDuringSync = false
   setStatus('syncing')
   try {
-    const result = await syncNow()
-    cursor = result.cursor
-    lastSyncAt = Date.now()
-    lastSuccessAt = lastSyncAt
-    write('syncr.lastSyncedAt', lastSuccessAt)
-    quickRetries = 0
-    failing = false
-    setStatus(changedDuringSync ? 'pending' : 'synced')
-    if (!changedDuringSync && (buzzWanted || manual)) vibrateDone()
-    if (result.uploaded + result.downloaded + result.deleted + result.conflicts > 0) signDue = true
-    if (manual || signWanted) {
-      // A click on the cloud: the sign right away
-      signDue = false
-      window.clearTimeout(signTimer)
-      playSyncSign()
-    } else signWhenQuiet()
-    signWanted = false
-    if (!manual && result.conflicts) {
-      notify(plural(result.conflicts, '{n} conflict copy created.', '{n} conflict copies created.'))
-    }
-    // Unreadable files are skipped every sync: told once, and again if their number changes
-    if (!manual && result.unreadable && result.unreadable !== lastUnreadable) {
-      notify(plural(result.unreadable, "{n} item in Dropbox couldn't be read and was skipped (saved with another passphrase?).", "{n} items in Dropbox couldn't be read and were skipped (saved with another passphrase?)."))
-    }
-    lastUnreadable = result.unreadable
+    // Green as soon as everything is sent (sync.ts): the tidy-up steps after it still run, so
+    // `running` stays true until they end (markChanged turns the cloud blue again meanwhile)
+    const result = await syncNow((sent) => synced(sent, manual))
+    cursor = result.cursor // moved past our own writes by the tidy-up
     poll()
     return result
   } catch (e) {
+    if (!enabled) return // signed out or locked meanwhile: the cloud stays "off"
     const message =
       e instanceof DOMException && e.name === 'TimeoutError'
         ? t('Dropbox is not answering')
@@ -168,6 +148,34 @@ async function run(manual = false): Promise<SyncResult | undefined> {
     if (changedDuringSync && enabled) syncAfter(urgentAfterSync ? 0 : EDIT_DELAY_MS)
     urgentAfterSync = false
   }
+}
+
+// Everything is sent and received: green cloud, buzz, sign, notices
+function synced(result: SyncResult, manual: boolean) {
+  if (!enabled) return // signed out or locked meanwhile: the cloud stays "off"
+  lastSyncAt = Date.now()
+  lastSuccessAt = lastSyncAt
+  write('syncr.lastSyncedAt', lastSuccessAt)
+  quickRetries = 0
+  failing = false
+  setStatus(changedDuringSync ? 'pending' : 'synced')
+  if (!changedDuringSync && (buzzWanted || manual)) vibrateDone()
+  if (result.uploaded + result.downloaded + result.deleted + result.conflicts > 0) signDue = true
+  if (manual || signWanted) {
+    // A click on the cloud: the sign right away
+    signDue = false
+    window.clearTimeout(signTimer)
+    playSyncSign()
+  } else signWhenQuiet()
+  signWanted = false
+  if (!manual && result.conflicts) {
+    notify(plural(result.conflicts, '{n} conflict copy created.', '{n} conflict copies created.'))
+  }
+  // Unreadable files are skipped every sync: told once, and again if their number changes
+  if (!manual && result.unreadable && result.unreadable !== lastUnreadable) {
+    notify(plural(result.unreadable, "{n} item in Dropbox couldn't be read and was skipped (saved with another passphrase?).", "{n} items in Dropbox couldn't be read and were skipped (saved with another passphrase?)."))
+  }
+  lastUnreadable = result.unreadable
 }
 
 // A short buzz on a phone once the user left the editor (keyboard closed, tapped outside) and
@@ -211,7 +219,8 @@ function syncAfter(delay: number) {
 export function syncSoon() {
   if (!enabled) return
   lastTypedAt = 0 // done typing: the sign needn't wait (signWhenQuiet)
-  if (running) {
+  // (Green while running = the tidy-up after a sync: all is sent, as below)
+  if (running && status !== 'synced') {
     buzzWanted = true
     if (changedDuringSync) urgentAfterSync = true
     return
@@ -294,7 +303,8 @@ function markChanged(delay: number) {
   buzzWanted = false // editing again: no buzz until the editor is left again (syncSoon)
   window.clearTimeout(signTimer) // changed again: the sign waits for the sync that follows
   if (running) changedDuringSync = true
-  else if (status !== 'pending') setStatus('pending') // once, not at every key
+  // Once, not at every key. During a sync the cloud spins, except in its tidy-up after green
+  if (status !== 'pending' && (!running || status === 'synced')) setStatus('pending')
   syncAfter(delay)
 }
 
@@ -305,7 +315,9 @@ function onTyped(event: Event) {
   // In a note or card: the cloud turns blue at the first key (user 2026-11-23: blue = something
   // waiting), not at the save. The save that follows syncs as usual; this delay only covers a
   // key that changed nothing to save, so the cloud can't stay blue.
-  if (event.target instanceof Element && event.target.closest('.tiptap')) markChanged(EDIT_DELAY_MS + SAVE_DELAY_MS)
+  if (!(event.target instanceof Element && event.target.closest('.tiptap'))) return
+  markChanged(EDIT_DELAY_MS + SAVE_DELAY_MS)
+  warmConnections() // the sync that follows needn't wait for the connection
 }
 
 function onVisible() {
@@ -341,6 +353,7 @@ function onHeartbeat() {
   const now = Date.now()
   if (now - lastBeat > WAKE_GAP_MS && document.visibilityState === 'visible') onFocus()
   lastBeat = now
+  renewTokenEarly() // only when it ends within 10 minutes
 }
 
 export function startAutoSync() {
