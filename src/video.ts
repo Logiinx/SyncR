@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { alertMarkId, changed, db, type AddedVideo, type VideoFollow, type VideoMark, type VideoRow } from './db'
+import { alertMarkId, changed, db, type AddedVideo, type PlaylistEpisode, type VideoFollow, type VideoMark, type VideoRow } from './db'
 import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
@@ -376,8 +376,18 @@ export async function clearFresh(videoIds: string[]) {
   if (lists.length) await db.playlistVideos.bulkPut(lists.map((list) => ({ ...list, videos: list.videos.map((video) => (shown.has(video.id) && video.fresh ? { ...video, fresh: false, foundAt: video.foundAt ?? now } : video)) })))
 }
 
+// The mouse rested on its row (VideoView.tsx): not "New" anymore (user, 2026-12-12). Its foundAt
+// goes, like a follow's first videos, which never were; a later check keeps it gone.
+export async function markSeen(videoId: string) {
+  const row = await db.videos.get(videoId)
+  if (row && (row.fresh || row.foundAt)) await db.videos.put({ ...row, fresh: false, foundAt: undefined })
+  const isIt = (video: PlaylistEpisode) => video.id === videoId && (video.fresh || !!video.foundAt)
+  const lists = (await db.playlistVideos.toArray()).filter((list) => list.videos.some(isIt))
+  if (lists.length) await db.playlistVideos.bulkPut(lists.map((list) => ({ ...list, videos: list.videos.map((video) => (isIt(video) ? { ...video, fresh: false, foundAt: undefined } : video)) })))
+}
+
 const NEW_FOR = 7 * 24 * 60 * 60 * 1000
-// "New": found by a check less than a week ago, and not opened yet
+// "New": found by a check less than a week ago, and not opened or rested on yet
 export const isRecent = (video: FeedVideo) => !!video.foundAt && Date.now() - video.foundAt < NEW_FOR
 
 type ListMarks = Record<string, { mark: string; at: number }>

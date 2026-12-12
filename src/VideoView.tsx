@@ -16,7 +16,7 @@ import { useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
 import { LIST_PIECES, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
-import { channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
+import { channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPlaylist, dragFolder, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
@@ -40,16 +40,29 @@ import { VideoCardContent, VideoThumb } from './VideoHoverCard'
 type List = 'towatch' | 'watched'
 
 // Videos found since the tab last showed: marked as shown right away, which gives older ones (found
-// before foundAt existed) their week of "New" from now. Kept here too so the tag doesn't blink.
+// before foundAt existed) their week of "New" from now. Until then `fresh` tags them (tagNew).
 function useNewVideos(feed: ReturnType<typeof useVideoFeed>) {
-  const [newIds, setNewIds] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => {
     const fresh = [...(feed?.toWatch ?? []), ...(feed?.rewatch ?? []), ...(feed?.watched ?? []), ...(feed?.music ?? []), ...(feed?.playlists ?? []).flatMap((list) => list.videos)].filter((video) => video.fresh).map((video) => video.id)
-    if (!fresh.length) return
-    void clearFresh(fresh)
-    setNewIds((now) => new Set([...now, ...fresh]))
+    if (fresh.length) void clearFresh(fresh)
   }, [feed])
-  return newIds
+}
+
+const SEEN_AFTER = 500 // ms the mouse rests on a new video's row before its dot goes (user, 2026-12-12)
+
+// A new video's row: the mouse resting on it clears its dot, sweeping across the list doesn't.
+// Playlists and the column's names keep theirs until all their videos are cleared.
+function useSeenOnRest(videoId: string, isNew: boolean) {
+  const timer = useRef(0)
+  useEffect(() => () => clearTimeout(timer.current), [isNew])
+  if (!isNew) return {}
+  return {
+    onPointerEnter: () => {
+      clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => void markSeen(videoId), SEEN_AFTER)
+    },
+    onPointerLeave: () => clearTimeout(timer.current),
+  }
 }
 
 // A list button's new videos, on its corner (the Video tab's count is the sum of both)
@@ -284,6 +297,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   // i18n-ok
   const deletion = deletionSoon ? twitchDeletionText(video.published, video.keep!) : null
   const rowRef = useRef<HTMLLIElement>(null)
+  const restProps = useSeenOnRest(video.id, isNew && !opened)
   const hover = useHoverTip(CARD_DELAY)
   const shows = useCardPieces()
   const withCard = VIDEO_PIECES.some(shows)
@@ -309,6 +323,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
       data-pick={pick ? key : undefined}
       data-queue-group={queued}
       data-queue-id={queued && video.id}
+      {...restProps}
       // No dragging while several are picked (user): which ones would move isn't clear
       onPointerDown={pick?.many ? undefined : queued ? (e) => dragInQueue(e, video, { episode: !!playlistId }) : playlistId && !toQueue ? undefined : (e) => dragVideo(e, video, { toQueue, episode: !!playlistId })}
       onDragStart={(e) => e.preventDefault()} // the thumbnail's own dragging
@@ -526,7 +541,7 @@ function VideoView() {
     cluesFilled.current = true
     void fillOldClues([...feed.toWatch, ...feed.rewatch, ...feed.music, ...feed.watched])
   }, [feed])
-  const newIds = useNewVideos(feed)
+  useNewVideos(feed)
   const { checking, errors } = useChecking()
   // The list and follow last shown, on this PC (user, 2026-11-16): the tab reopens on them
   const [storedList, setList] = useLocalState<List | 'rewatch' | 'music'>('syncr.video.list', 'towatch') // the last two: old lists
@@ -622,7 +637,7 @@ function VideoView() {
   const queueDrops = useQueueDrops()
   const videoLifted = useVideoLifted()
   useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${!!feed} ${queueDrops} ${layout} ${queueRight} ${queueLeft} ${columnRight} ${query}`) // a search shows its rows at once
-  const tagNew = (video: FeedVideo) => (newIds.has(video.id) || isRecent(video)) && !video.opened && !video.gone && !video.watched
+  const tagNew = (video: FeedVideo) => (!!video.fresh || isRecent(video)) && !video.opened && !video.gone && !video.watched
   const anyVideos = !!feed?.toWatch.length || !!feed?.watched.length
   // Under its button, ending at its right edge
   function openBarMenu(kind: 'add' | 'more', button: HTMLElement) {

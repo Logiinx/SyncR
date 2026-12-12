@@ -321,7 +321,7 @@ export interface VideoRow {
   keep?: number // Twitch past streams: the days Twitch keeps it from its start (its channel's level); unknown for older ones
   games?: VideoGame[] // Twitch: every game played in it (video.ts); not asked yet = undefined
   fresh?: boolean // found by a check and not shown yet: tagged "New" when the Video tab shows it
-  foundAt?: number // when a check found it: "New" for a week, until it's opened (none: a follow's first videos)
+  foundAt?: number // when a check found it: "New" for a week, until it's opened (none: a follow's first videos, or the mouse rested on it)
 }
 
 // A game played in a Twitch stream: Twitch's own name and the one it shows (translated, e.g.
