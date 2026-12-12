@@ -387,8 +387,11 @@ export async function markSeen(videoId: string) {
 }
 
 const NEW_FOR = 7 * 24 * 60 * 60 * 1000
+// The blue New dot (with not opened, gone or watched: tagNew in VideoView.tsx), also what the counts count
+const hasDot = (video: { fresh?: boolean; foundAt?: number }) => !!video.fresh || isRecent(video)
+
 // "New": found by a check less than a week ago, and not opened or rested on yet
-export const isRecent = (video: FeedVideo) => !!video.foundAt && Date.now() - video.foundAt < NEW_FOR
+export const isRecent = (video: { foundAt?: number }) => !!video.foundAt && Date.now() - video.foundAt < NEW_FOR
 
 type ListMarks = Record<string, { mark: string; at: number }>
 
@@ -843,12 +846,14 @@ export function useVideoFeed() {
     const newInPlaylists = new Set(episodes.filter((video) => {
       if (!counted.has(video.id)) return false
       const mark = markOf.get(videoMarkId(video.id))
-      return video.later && !mark?.opened && !mark?.watched
+      return video.later && hasDot(video) && !mark?.opened && !mark?.watched
     }).map((video) => video.id))
     // The list buttons' counts; the Video tab's is their sum (user, 2026-11-20). Only what was
     // missed: brought by a follow, not opened, not in the Queue (user, 2026-11-23). A video added
     // by hand never counts. The Queue is left out below (it isn't in the database).
-    const unopened = (list: FeedVideo[]) => list.filter((video) => !video.opened && !video.gone && !addedIds.has(video.id)).map((video) => video.id)
+    // Only those still showing the blue New dot (user, 2026-12-12: a dot cleared by resting on it
+    // left the count up)
+    const unopened = (list: FeedVideo[]) => list.filter((video) => hasDot(video) && !video.opened && !video.gone && !addedIds.has(video.id)).map((video) => video.id)
     const newToWatchIds = [...unopened(toWatch), ...newInPlaylists]
     const newMusicIds = unopened(music)
     const suggestFolders = suggestionFolders(allFolders)
