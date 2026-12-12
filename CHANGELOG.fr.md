@@ -4,6 +4,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-12
+
+**Vidéo** (PC uniquement)
+- **Corrigé :** le nombre de nouvelles vidéos de l’onglet Vidéo restait après les points
+
 ## [2.5.5] - 2026-12-12
 
 **Vidéo** (PC uniquement)

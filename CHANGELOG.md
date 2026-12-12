@@ -4,6 +4,11 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-12
+
+**Video** (PC only)
+- **Fixed:** new-video count on the Video tab staying up after the dots went
+
 ## [2.5.5] - 2026-12-12
 
 **Video** (PC only)
