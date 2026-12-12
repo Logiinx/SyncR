@@ -4,6 +4,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-12
+
+**Vidéo** (PC uniquement)
+- **Amélioré :** le point bleu « nouveau » disparaît quand la souris reste sur une vidéo
+
 ## [2.5.4] - 2026-12-12
 
 **Vidéo** (PC uniquement)

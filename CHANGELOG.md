@@ -4,6 +4,11 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-12
+
+**Video** (PC only)
+- **Better:** the blue “new” dot goes once you rest the mouse on a video
+
 ## [2.5.4] - 2026-12-12
 
 **Video** (PC only)
