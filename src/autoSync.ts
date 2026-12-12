@@ -57,6 +57,8 @@ let lastSyncAt = 0
 let timer: number | undefined
 let cursor: string | null = null
 let pollAbort: AbortController | null = null
+// The poll is waiting on this cursor and Dropbox has reported nothing (see quietCursor)
+let listening: { cursor: string; since: number } | null = null
 let heartbeat: number | undefined
 let lastBeat = 0
 
@@ -107,11 +109,13 @@ async function run(manual = false): Promise<SyncResult | undefined> {
   try {
     // Green as soon as everything is sent (sync.ts): the tidy-up steps after it still run, so
     // `running` stays true until they end (markChanged turns the cloud blue again meanwhile)
-    const result = await syncNow((sent) => synced(sent, manual))
+    // A click on the cloud always asks Dropbox what changed
+    const result = await syncNow((sent) => synced(sent, manual), manual ? null : quietCursor())
     cursor = result.cursor // moved past our own writes by the tidy-up
     poll()
     return result
   } catch (e) {
+    listening = null // the retry asks Dropbox what changed (until the poll answers again)
     if (!enabled) return // signed out or locked meanwhile: the cloud stays "off"
     const message =
       e instanceof DOMException && e.name === 'TimeoutError'
@@ -270,13 +274,32 @@ export async function finalSync() {
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
-async function poll() {
+// Waiting this long without an answer: Dropbox had nothing to report when the poll began (it
+// answers at once if there was), so a sync can skip asking (quietCursor)
+const QUIET_AFTER_MS = 1000
+
+// The cursor a sync can trust as up to date without asking Dropbox (sync.ts remoteListing), or
+// null. Only while the poll waits, and never after something may have cut its connection
+// unnoticed: sleep, focus, back online, a failed sync (stopPoll and onFocus forget it).
+function quietCursor() {
+  return listening && Date.now() - listening.since >= QUIET_AFTER_MS ? listening.cursor : null
+}
+
+function stopPoll() {
   pollAbort?.abort()
+  listening = null
+}
+
+async function poll() {
+  stopPoll()
   const abort = new AbortController()
   pollAbort = abort
   while (enabled && cursor && !abort.signal.aborted && document.visibilityState === 'visible') {
     try {
-      const { changes, backoff } = await waitForChanges(cursor, abort.signal)
+      listening = { cursor, since: Date.now() }
+      const { changes, backoff } = await waitForChanges(cursor, abort.signal).finally(() => {
+        if (pollAbort === abort) listening = null
+      })
       if (abort.signal.aborted) return
       if (backoff) await sleep(backoff * 1000)
       if (changes) {
@@ -322,7 +345,7 @@ function onTyped(event: Event) {
 
 function onVisible() {
   if (document.visibilityState === 'hidden') {
-    pollAbort?.abort()
+    stopPoll()
     // Going to the background (back button, switching apps): send waiting changes now
     if (status === 'pending') syncAfter(0)
     return
@@ -332,8 +355,10 @@ function onVisible() {
 
 // During a sync, coming back to the window doesn't queue another one (the poll that follows the
 // sync reports anything the other device saves meanwhile), but a sync stuck on a dead
-// connection starts over.
+// connection starts over. Also after sleep: the next sync asks Dropbox what changed (the poll's
+// connection may have died unnoticed).
 function onFocus() {
+  listening = null
   if (running) {
     cancelStuckRequests()
     return
@@ -343,6 +368,7 @@ function onFocus() {
 }
 
 function onOnline() {
+  listening = null // the poll's connection may have died with the network
   cancelStuckRequests()
   schedule(0)
 }
@@ -381,7 +407,7 @@ export function stopAutoSync() {
   window.clearTimeout(signTimer)
   signDue = false
   window.clearInterval(heartbeat)
-  pollAbort?.abort()
+  stopPoll()
   cursor = null
   setStatus('off')
 }

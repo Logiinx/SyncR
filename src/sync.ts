@@ -167,14 +167,22 @@ function applyChanges(listing: Listing, changes: Change[], folders: string[]) {
   }
 }
 
-async function remoteListing(folders: string[]): Promise<Listing> {
+// quiet = the cursor the live listener (autoSync.ts) has been waiting on without hearing of a
+// change: if it's the saved one, the saved list is used without asking Dropbox. A change the
+// listener hasn't reported yet is safe: every write is conditional, so Dropbox refuses it and the
+// retry asks (askedLess). And the listener, restarted after each sync, reports it right after.
+async function remoteListing(folders: string[], quiet: string | null): Promise<Listing> {
   const saved = await db.syncListing.get('listing')
   const folderList = folders.join(',')
   if (saved && saved.folders === folderList && Date.now() - saved.listedAt < FULL_LISTING_MS) {
+    const files = async () => new Map((await db.remoteFiles.toArray()).map((file) => [file.path, file]))
+    if (quiet === saved.cursor) {
+      askedLess = true
+      return { files: await files(), cursor: saved.cursor, listedAt: saved.listedAt, folders: folderList, full: false, changes: [] }
+    }
     try {
       const { changes, cursor } = await changesSince(saved.cursor)
-      const files = new Map((await db.remoteFiles.toArray()).map((file) => [file.path, file]))
-      const listing: Listing = { files, cursor, listedAt: saved.listedAt, folders: folderList, full: false, changes: [] }
+      const listing: Listing = { files: await files(), cursor, listedAt: saved.listedAt, folders: folderList, full: false, changes: [] }
       applyChanges(listing, changes, folders)
       return listing
     } catch (e) {
@@ -263,25 +271,29 @@ async function uploadAll<T>(
 }
 
 let running = false
+let askedLess = false // this sync used the saved file list without asking Dropbox (remoteListing)
 
 // sent() is called once everything is sent and received (the cloud turns green); the promise
 // ends after the steps that only tidy up (images no longer used, skipping our own writes). They
 // never fail the sync: what they leave undone, the next sync does.
-export async function syncNow(sent: (result: SyncResult) => void = () => {}): Promise<SyncResult> {
+// quiet: see remoteListing.
+export async function syncNow(sent: (result: SyncResult) => void = () => {}, quiet: string | null = null): Promise<SyncResult> {
   if (running) throw new Error(t('Sync is already running'))
   running = true
+  askedLess = false
   try {
-    return await runSync(sent)
+    return await runSync(sent, quiet)
   } catch (e) {
-    // Dropbox wasn't as expected: the next sync fetches the whole file list, in case the saved one is wrong
-    if (e instanceof RetrySoonError) await db.syncListing.update('listing', { listedAt: 0 }).catch(() => {})
+    // Dropbox wasn't as expected: the next sync fetches the whole file list, in case the saved one
+    // is wrong. Not when this sync didn't ask: a change not reported yet explains it.
+    if (e instanceof RetrySoonError && !askedLess) await db.syncListing.update('listing', { listedAt: 0 }).catch(() => {})
     throw e
   } finally {
     running = false
   }
 }
 
-async function runSync(sent: (result: SyncResult) => void): Promise<SyncResult> {
+async function runSync(sent: (result: SyncResult) => void, quiet: string | null): Promise<SyncResult> {
   const key = await getKey()
   if (!key) throw new Error(t('Enter your passphrase first'))
   const result: SyncResult = { uploaded: 0, downloaded: 0, deleted: 0, conflicts: 0, unreadable: 0, cursor: '' }
@@ -384,7 +396,7 @@ async function runSync(sent: (result: SyncResult) => void): Promise<SyncResult> 
   const remoteRecords = new Map(folders.map(({ folder }) => [folder, new Map<string, string>()])) // folder -> id -> rev
   ownWrites.clear()
   const syncedFolders = [...NOTE_FOLDERS, ...folders.map(({ folder }) => `/${folder}`)]
-  const listing = await remoteListing(syncedFolders)
+  const listing = await remoteListing(syncedFolders, quiet)
   const cursor = listing.cursor
   result.cursor = cursor
   for (const file of listing.files.values()) {
@@ -652,8 +664,10 @@ async function runSync(sent: (result: SyncResult) => void): Promise<SyncResult> 
           result.cursor = listing.cursor = since.cursor
           applyChanges(listing, since.changes, syncedFolders)
         }
-      } catch {
-        // Keep the old cursor: at worst one extra sync
+      } catch (e) {
+        // Keep the old cursor: at worst one extra sync. Dropbox forgot it (this sync may not have
+        // asked, see remoteListing): the next one fetches the whole list.
+        if (isCursorReset(e)) listing.listedAt = 0
       }
     }
     await saveListing(listing)
