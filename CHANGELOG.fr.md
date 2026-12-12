@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-12-12
+
 **Vidéo** (PC uniquement)
 - **Corrigé :** Déplacer vers un dossier pour plusieurs vidéos sélectionnées
 
