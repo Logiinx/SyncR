@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** Move to folder for several selected videos
+
 ## [2.5.3] - 2026-12-12
 
 **Sync**

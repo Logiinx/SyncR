@@ -724,8 +724,10 @@ function VideoView() {
     }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.context-menu, .dialog') && drop()
     // Pressed and let go on empty space: a press on a row let go elsewhere (trying to drag) keeps them,
-    // so does dragging a column's line (videoColumnWidths.ts marks it while the mouse is on it)
-    const outside = (e: Event) => !(e.target as Element).closest('[data-pick], .video-pick-bar, .video-toc.queue-edge, .video-toc.names-edge')
+    // so does dragging a column's line (videoColumnWidths.ts marks it while the mouse is on it).
+    // A menu's line isn't empty space: dropping them first would close the menu before its click
+    // (the bar's Move to folder did nothing)
+    const outside = (e: Event) => !(e.target as Element).closest('[data-pick], .video-pick-bar, .context-menu, .video-toc.queue-edge, .video-toc.names-edge')
     let pressedOutside = false
     const onDown = (e: PointerEvent) => (pressedOutside = outside(e))
     const onClick = (e: MouseEvent) => pressedOutside && outside(e) && drop()
