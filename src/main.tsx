@@ -22,6 +22,7 @@ import { followLinkSites } from './linkPreviews'
 import { startMouseBattery } from './mouseBattery'
 import { startBlackScreen } from './blackScreen'
 import { startKeyboardLanguage } from './keyboardLanguage'
+import { followWindowLayout } from './windowLayout'
 import { startHardware } from './hardware'
 import { startSpotify } from './spotify'
 import { showTray } from './desktop'
@@ -80,6 +81,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followSectionColors()
     followSectionOrder()
     followLinkSites()
+    followWindowLayout()
     void startPhoneLink()
     root.render(<StrictMode><App /></StrictMode>)
     ready()

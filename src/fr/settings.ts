@@ -276,6 +276,17 @@ export const settings = {
   'The one you’re typing in': 'Celui où vous tapez',
   Corner: 'Coin',
   'A screen you choose, or the one you’re typing in.': 'Un écran choisi, ou celui où vous tapez.',
+  // Window Layout (WindowLayoutSettings.tsx)
+  'Window Layout': 'Disposition des fenêtres',
+  'Puts your windows back where you want them.': 'Remet vos fenêtres là où vous les voulez.',
+  'Save a window’s place with Ctrl+Alt+S: it goes back there by itself each time the app opens. Off: windows are left alone.':
+    'Enregistrez la place d’une fenêtre avec Ctrl+Alt+S : elle y revient d’elle-même à chaque ouverture de l’application. Désactivé : les fenêtres ne sont pas touchées.',
+  Shortcuts: 'Raccourcis',
+  'Save the window in front': 'Enregistrer la fenêtre au premier plan',
+  'Works in any app.': 'Fonctionne dans toutes les applications.',
+  'Put it back': 'La remettre en place',
+  'Put back every saved window': 'Remettre toutes les fenêtres enregistrées',
+  'One window of each saved app.': 'Une fenêtre de chaque application enregistrée.',
   Spotify: 'Spotify',
   'The song playing in Spotify, in the taskbar or a widget.': 'Le morceau en cours, en barre des tâches ou en widget.',
   'SyncR reads it from Windows, so no Spotify sign-in is needed.': 'SyncR le lit depuis Windows : aucune connexion à Spotify n’est nécessaire.',

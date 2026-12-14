@@ -1,0 +1,118 @@
+import { useSyncExternalStore } from 'react'
+import { liveQuery } from 'dexie'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { changed, db } from './db'
+import { read, write } from './localState'
+import { isPcApp } from './platform'
+
+// Window Layout module (PC, Settings → Window Layout): saved places for other apps' windows. The
+// work is in Rust (window_layout.rs): Ctrl+Alt+S there sends the window in front here, which adds
+// or updates its app in the list. The list is a synced setting (a backup for a new PC or a Windows
+// reinstall; the phone ignores it); on or off stays on this device.
+
+export interface WindowPlace {
+  screen: string // the monitor's device path (screens.rs)
+  x: number // the visible frame, from the monitor's top left, screen pixels
+  y: number
+  width: number
+  height: number
+  maximized: boolean // then x… are its normal place, borders included
+}
+
+export interface WindowApp {
+  id: string
+  exe: string // the program's file name, "Discord.exe"
+  name: string // its own name, "Discord"
+  title: string // only windows whose title has this text; '' = any
+  savedTitle: string // the window's title when last saved (shown as a hint)
+  sizeOnly: boolean
+  place: WindowPlace
+}
+
+interface Settings {
+  on: boolean
+  apps: WindowApp[]
+}
+
+const KEY = 'syncr.windowLayout' // on or off, this device
+const SETTING = 'windowlayout' // the list (lower case: Dropbox lists file names in lower case)
+
+let current: Settings = { on: read<{ on?: boolean }>(KEY, {}).on === true, apps: [] }
+let loaded = false // the list read from the database (until then, nothing is sent)
+const listeners = new Set<() => void>()
+
+function update(change: Partial<Settings>) {
+  current = { ...current, ...change }
+  listeners.forEach((listener) => listener())
+  send()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function useWindowLayout() {
+  return useSyncExternalStore(subscribe, () => current)
+}
+
+export function setWindowLayoutOn(on: boolean) {
+  write(KEY, { on })
+  update({ on })
+}
+
+export function changeWindowApp(id: string, change: Partial<WindowApp>) {
+  void saveApps(current.apps.map((app) => (app.id === id ? { ...app, ...change } : app)))
+}
+
+export function deleteWindowApp(id: string) {
+  void saveApps(current.apps.filter((app) => app.id !== id))
+}
+
+async function saveApps(apps: WindowApp[]) {
+  update({ apps })
+  const change = { value: apps, updatedAt: Date.now() }
+  if (!(await db.settings.update(SETTING, change))) await db.settings.put({ name: SETTING, ...change })
+  changed()
+}
+
+function send() {
+  if (!isPcApp() || !loaded) return
+  invoke('window_layout_config', { config: { on: current.on, apps: current.apps } }).catch(console.error)
+}
+
+// What was saved, without anything broken (an older or newer version)
+function validApps(value: unknown): WindowApp[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((app): app is WindowApp => typeof app?.id === 'string' && typeof app.exe === 'string' && typeof app.place?.screen === 'string')
+}
+
+// What Ctrl+Alt+S sends (window_layout.rs Saved)
+interface Saved {
+  id: string | null
+  exe: string
+  name: string
+  title: string
+  place: WindowPlace
+}
+
+function saved({ id, exe, name, title, place }: Saved) {
+  const known = id ? current.apps.find((app) => app.id === id) : undefined
+  if (known) return void saveApps(current.apps.map((app) => (app === known ? { ...app, name, savedTitle: title, place } : app)))
+  const app: WindowApp = { id: crypto.randomUUID(), exe, name, title: '', savedTitle: title, sizeOnly: false, place }
+  void saveApps([...current.apps, app])
+}
+
+// Main window, once the database is open (main.tsx): follows the list, also when sync brings it.
+// Also in the dev server, to try Settings in the pane (nothing is sent there).
+export function followWindowLayout() {
+  if (!isPcApp() && !import.meta.env.DEV) return
+  liveQuery(() => db.settings.get(SETTING)).subscribe((row) => {
+    loaded = true
+    update({ apps: validApps(row?.value) })
+  })
+  if (isPcApp()) void listen<Saved>('window-layout-saved', (event) => saved(event.payload))
+}

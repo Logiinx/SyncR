@@ -50,6 +50,7 @@ fn main() {
     "screen_names",
     "black_screen_config",
     "keyboard_language_config",
+    "window_layout_config",
     "mouse_battery_config",
     "mouse_battery_status",
     "mouse_battery_tip",

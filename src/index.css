@@ -7181,6 +7181,22 @@ button {
   color: var(--text-dim);
 }
 
+/* A fixed keyboard shortcut in a Settings row (Window Layout): a small key cap */
+.settings-key {
+  font: inherit;
+  font-size: 0.9em;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.settings-part:disabled .settings-key {
+  color: var(--text-off);
+}
+
 /* App numbers that change in place (a slider's value while dragging, the update download, the
    mouse battery): fixed-width digits, so they don't jiggle (Games' own: see .game-prices) */
 .setting-value,

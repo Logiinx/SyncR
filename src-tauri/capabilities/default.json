@@ -46,6 +46,7 @@
     "allow-screen-names",
     "allow-black-screen-config",
     "allow-keyboard-language-config",
+    "allow-window-layout-config",
     "allow-mouse-battery-config",
     "allow-mouse-battery-status",
     "allow-mouse-battery-tip",

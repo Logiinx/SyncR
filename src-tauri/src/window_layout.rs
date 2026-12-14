@@ -1,0 +1,655 @@
+// Window Layout module (Settings → Window Layout, PC; DECISIONS.md "App: window resizer in SyncR"):
+// saved places for other apps' windows. Ctrl+Alt+S saves the window in front (sent to the page,
+// windowLayout.ts, which keeps the list and syncs it), Ctrl+Alt+R puts it back, Ctrl+Alt+Shift+R
+// puts back one window of each saved app. A saved app's first window goes back by itself when it
+// shows; more windows of it stay where the app puts them.
+// Places are the window's visible frame: most windows have invisible borders (~7 px at 100 %)
+// around it, which made WindowResizer's windows spill onto the next screen. They're kept in screen
+// pixels from the monitor's top left, the monitor named by its device path (screens.rs: stays the
+// same when Windows renumbers the screens). A maximized window keeps its normal place (borders
+// included, as Windows gives it) and is maximized there.
+// Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
+
+use std::cell::RefCell;
+use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use tauri::{AppHandle, Emitter};
+use windows_sys::core::BOOL;
+use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+use windows_sys::Win32::Graphics::Gdi::{
+  EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
+  MONITOR_DEFAULTTOPRIMARY,
+};
+use windows_sys::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
+  GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+  IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPlacement, SetWindowPos, ShowWindow, TranslateMessage, CHILDID_SELF,
+  EVENT_OBJECT_SHOW, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SW_MAXIMIZE,
+  SW_RESTORE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_CLOSE, WM_DESTROY, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+};
+
+const CONTROLLER_CLASS: &str = "SyncRWindowLayoutControl";
+const SAVE_KEY: i32 = 1; // Ctrl+Alt+S
+const RESTORE_KEY: i32 = 2; // Ctrl+Alt+R
+const RESTORE_ALL_KEY: i32 = 3; // Ctrl+Alt+Shift+R
+const RECHECK_TIMER: usize = 1;
+const RECHECK_MS: u32 = 250;
+const RECHECKS: u32 = 4; // a window that just showed is checked again for 1 s: many apps put themselves back right after showing
+const MIN_SIZE: i32 = 120; // smaller windows aren't app windows (splash bits, helpers)
+
+// One saved app (windowLayout.ts sends them; unknown fields are left out)
+#[derive(serde::Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct App {
+  id: String,
+  exe: String, // the program's file name, "Discord.exe"
+  #[serde(default)]
+  title: Option<String>, // only windows whose title has this text; empty or none = any
+  #[serde(default)]
+  size_only: bool,
+  place: Place,
+}
+
+#[derive(serde::Deserialize, serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+  screen: String, // the monitor's device path (screens.rs)
+  x: i32,         // from the monitor's top left, screen pixels
+  y: i32,
+  width: i32,
+  height: i32,
+  maximized: bool,
+}
+
+#[derive(serde::Deserialize, Clone)]
+pub struct Config {
+  on: bool,
+  #[serde(default)]
+  apps: Vec<App>,
+}
+
+// What Ctrl+Alt+S sends to the page
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Saved {
+  id: Option<String>, // the saved app it updates; none: a new one
+  exe: String,
+  name: String, // the program's own name ("Brave Browser"), else its file name without .exe
+  title: String,
+  place: Place,
+}
+
+static CONFIG: Mutex<Option<Config>> = Mutex::new(None); // None: off
+static APP: OnceLock<AppHandle> = OnceLock::new();
+// The running thread's hidden window (0: none), and the number of the latest start or stop (an
+// older thread that comes up late closes itself)
+static CONTROLLER: Mutex<isize> = Mutex::new(0);
+static STARTS: AtomicU64 = AtomicU64::new(0);
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+  mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn apps() -> Vec<App> {
+  lock(&CONFIG).as_ref().map(|config| config.apps.clone()).unwrap_or_default()
+}
+
+// Called at start and on every change of the module or its list
+#[tauri::command]
+pub fn window_layout_config(app: AppHandle, config: Config) {
+  let _ = APP.set(app);
+  let was_on = {
+    let mut now = lock(&CONFIG);
+    let was_on = now.is_some();
+    *now = config.on.then_some(config);
+    was_on
+  };
+  let on = lock(&CONFIG).is_some();
+  if on && !was_on {
+    let start = STARTS.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::spawn(move || run(start));
+  } else if !on && was_on {
+    STARTS.fetch_add(1, Ordering::SeqCst);
+    let controller = std::mem::take(&mut *lock(&CONTROLLER));
+    if controller != 0 {
+      unsafe { PostMessageW(controller as HWND, WM_CLOSE, 0, 0) };
+    }
+  }
+}
+
+// The thread's own state: windows that just showed, checked again a few times
+struct Local {
+  hook: HWINEVENTHOOK,
+  pending: Vec<(isize, String, u32)>, // window, saved app's id, checks left
+}
+
+thread_local! {
+  static LOCAL: RefCell<Local> = const { RefCell::new(Local { hook: null_mut(), pending: Vec::new() }) };
+}
+
+fn run(start: u64) {
+  unsafe {
+    let instance = GetModuleHandleW(null());
+    let class = wide(CONTROLLER_CLASS);
+    crate::taskbar::register(instance, &class, Some(controller_proc));
+    let controller = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), null(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), instance, null());
+    if controller.is_null() {
+      return;
+    }
+    {
+      let mut registered = lock(&CONTROLLER);
+      if STARTS.load(Ordering::SeqCst) != start {
+        drop(registered);
+        DestroyWindow(controller);
+        return;
+      }
+      *registered = controller as isize;
+    }
+    let keys = [
+      (SAVE_KEY, MOD_CONTROL | MOD_ALT, b'S', "Ctrl+Alt+S"),
+      (RESTORE_KEY, MOD_CONTROL | MOD_ALT, b'R', "Ctrl+Alt+R"),
+      (RESTORE_ALL_KEY, MOD_CONTROL | MOD_ALT | MOD_SHIFT, b'R', "Ctrl+Alt+Shift+R"),
+    ];
+    for (id, modifiers, key, name) in keys {
+      if RegisterHotKey(controller, id, modifiers | MOD_NOREPEAT, u32::from(key)) == 0 {
+        log::warn!("Window Layout: {name} is already taken by another app");
+      }
+    }
+    // Windows that show, from every app; called on this thread while it reads its messages
+    let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT);
+    LOCAL.with_borrow_mut(|local| local.hook = hook);
+    let mut message: MSG = std::mem::zeroed();
+    while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+      TranslateMessage(&message);
+      DispatchMessageW(&message);
+    }
+  }
+}
+
+unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+  match message {
+    WM_HOTKEY => {
+      match wparam as i32 {
+        SAVE_KEY => save_front(),
+        RESTORE_KEY => restore_front(),
+        RESTORE_ALL_KEY => restore_all(),
+        _ => {}
+      }
+      0
+    }
+    WM_TIMER if wparam == RECHECK_TIMER => {
+      recheck(window);
+      0
+    }
+    WM_CLOSE => {
+      let hook = LOCAL.with_borrow_mut(|local| {
+        local.pending.clear();
+        std::mem::replace(&mut local.hook, null_mut())
+      });
+      unsafe {
+        if !hook.is_null() {
+          UnhookWinEvent(hook);
+        }
+        KillTimer(window, RECHECK_TIMER);
+        for id in [SAVE_KEY, RESTORE_KEY, RESTORE_ALL_KEY] {
+          UnregisterHotKey(window, id);
+        }
+        DestroyWindow(window);
+      }
+      0
+    }
+    WM_DESTROY => {
+      unsafe { PostQuitMessage(0) };
+      0
+    }
+    _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+  }
+}
+
+// ---------- Which windows ----------
+
+// An app's own window: top level, not owned by another (dialogs, menus), not a tool window
+// (floating toolbars, tooltips), big enough, not SyncR's, not the desktop or the taskbar
+fn app_window(window: HWND) -> bool {
+  unsafe {
+    if window.is_null() || IsWindow(window) == 0 || GetAncestor(window, GA_ROOT) != window || !GetWindow(window, GW_OWNER).is_null() {
+      return false;
+    }
+    if GetWindowLongW(window, GWL_STYLE) as u32 & WS_CHILD != 0 || GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0 {
+      return false;
+    }
+    let mut process = 0u32;
+    GetWindowThreadProcessId(window, &mut process);
+    if process == GetCurrentProcessId() {
+      return false;
+    }
+  }
+  if matches!(class_name(window).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
+    return false;
+  }
+  let Some(frame) = frame(window) else { return false };
+  frame.right - frame.left >= MIN_SIZE && frame.bottom - frame.top >= MIN_SIZE
+}
+
+// The saved app a window belongs to: same program, then one whose title text is in the window's
+// title, else the one for any title
+fn saved_app<'a>(apps: &'a [App], exe: &str, title: &str) -> Option<&'a App> {
+  let title = title.to_lowercase();
+  let exe = exe.to_lowercase();
+  let same = || apps.iter().filter(|app| app.exe.to_lowercase() == exe);
+  same()
+    .find(|app| wanted_title(app).is_some_and(|text| title.contains(&text.to_lowercase())))
+    .or_else(|| same().find(|app| wanted_title(app).is_none()))
+}
+
+fn wanted_title(app: &App) -> Option<&str> {
+  app.title.as_deref().map(str::trim).filter(|text| !text.is_empty())
+}
+
+fn app_of(window: HWND, apps: &[App]) -> Option<App> {
+  let (exe, _) = program(window)?;
+  saved_app(apps, &exe, &title(window)).cloned()
+}
+
+// The app windows shown now, front to back
+fn shown_windows() -> Vec<HWND> {
+  unsafe extern "system" fn each(window: HWND, lparam: LPARAM) -> BOOL {
+    // lparam is the Vec below, alive for the whole EnumWindows call
+    let found = unsafe { &mut *(lparam as *mut Vec<HWND>) };
+    if unsafe { IsWindowVisible(window) } != 0 && app_window(window) {
+      found.push(window);
+    }
+    1
+  }
+  let mut found: Vec<HWND> = Vec::new();
+  unsafe { EnumWindows(Some(each), &mut found as *mut Vec<HWND> as LPARAM) };
+  found
+}
+
+// ---------- Shortcuts ----------
+
+fn save_front() {
+  let window = unsafe { GetForegroundWindow() };
+  if !app_window(window) {
+    return;
+  }
+  let Some((exe, path)) = program(window) else { return };
+  let Some(place) = place_of(window) else { return };
+  let title = title(window);
+  let id = saved_app(&apps(), &exe, &title).map(|app| app.id.clone());
+  let name = program_name(&path).unwrap_or_else(|| exe.trim_end_matches(".exe").trim_end_matches(".EXE").to_string());
+  if let Some(app) = APP.get() {
+    let _ = app.emit("window-layout-saved", Saved { id, exe, name, title, place });
+  }
+}
+
+fn restore_front() {
+  let window = unsafe { GetForegroundWindow() };
+  if !app_window(window) {
+    return;
+  }
+  if let Some(app) = app_of(window, &apps()) {
+    put_back(window, &app, true);
+  }
+}
+
+// One window per saved app: its frontmost one
+fn restore_all() {
+  let apps = apps();
+  let windows = shown_windows();
+  let mut done: Vec<String> = Vec::new();
+  for window in windows {
+    let Some(app) = app_of(window, &apps) else { continue };
+    if done.contains(&app.id) {
+      continue;
+    }
+    done.push(app.id.clone());
+    put_back(window, &app, true);
+  }
+}
+
+// ---------- A window shows ----------
+
+unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window: HWND, object: i32, child: i32, _thread: u32, _time: u32) {
+  if object != OBJID_WINDOW || child != CHILDID_SELF as i32 || !app_window(window) {
+    return;
+  }
+  let apps = apps();
+  let Some(app) = app_of(window, &apps) else { return };
+  // Only the app's first window: another one of it already shown stays where the app puts it
+  let others = shown_windows().into_iter().any(|other| other != window && app_of(other, &apps).is_some_and(|found| found.id == app.id));
+  if others {
+    return;
+  }
+  put_back(window, &app, false);
+  let controller = *lock(&CONTROLLER) as HWND;
+  LOCAL.with_borrow_mut(|local| {
+    local.pending.retain(|(pending, _, _)| *pending != window as isize);
+    local.pending.push((window as isize, app.id.clone(), RECHECKS));
+  });
+  unsafe { SetTimer(controller, RECHECK_TIMER, RECHECK_MS, None) };
+}
+
+// A window that just showed: moved again if the app moved it away
+fn recheck(controller: HWND) {
+  let pending = LOCAL.with_borrow_mut(|local| std::mem::take(&mut local.pending));
+  let apps = apps();
+  let mut left = Vec::new();
+  for (window, id, checks) in pending {
+    let handle = window as HWND;
+    let Some(app) = apps.iter().find(|app| app.id == id) else { continue };
+    if unsafe { IsWindow(handle) } == 0 {
+      continue;
+    }
+    if !in_place(handle, app) {
+      put_back(handle, app, false);
+    }
+    if checks > 1 {
+      left.push((window, id, checks - 1));
+    }
+  }
+  let done = left.is_empty();
+  LOCAL.with_borrow_mut(|local| local.pending.extend(left));
+  if done && LOCAL.with_borrow(|local| local.pending.is_empty()) {
+    unsafe { KillTimer(controller, RECHECK_TIMER) };
+  }
+}
+
+// ---------- Places ----------
+
+struct Monitor {
+  path: String,
+  rect: RECT, // the whole monitor, screen pixels
+}
+
+// The monitors now, each with its device path
+fn monitors() -> Vec<Monitor> {
+  unsafe extern "system" fn each(monitor: HMONITOR, _dc: HDC, _rect: *mut RECT, lparam: LPARAM) -> BOOL {
+    // lparam is the Vec below, alive for the whole EnumDisplayMonitors call
+    let found = unsafe { &mut *(lparam as *mut Vec<HMONITOR>) };
+    found.push(monitor);
+    1
+  }
+  let mut handles: Vec<HMONITOR> = Vec::new();
+  unsafe { EnumDisplayMonitors(null_mut(), null(), Some(each), &mut handles as *mut Vec<HMONITOR> as LPARAM) };
+  let names = crate::screens::screen_names();
+  handles
+    .into_iter()
+    .filter_map(|monitor| {
+      let (device, rect) = monitor_device(monitor)?;
+      let path = names.iter().find(|name| name.device == device)?.path.clone();
+      Some(Monitor { path, rect })
+    })
+    .collect()
+}
+
+// A monitor's Windows name ("\\.\DISPLAY2") and its whole rectangle
+fn monitor_device(monitor: HMONITOR) -> Option<(String, RECT)> {
+  let mut info: MONITORINFOEXW = unsafe { std::mem::zeroed() };
+  info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+  // info has its size set, as Windows asks; the EX size makes it fill the device name too
+  if unsafe { GetMonitorInfoW(monitor, &mut info as *mut MONITORINFOEXW as *mut MONITORINFO) } == 0 {
+    return None;
+  }
+  let end = info.szDevice.iter().position(|&c| c == 0).unwrap_or(info.szDevice.len());
+  Some((String::from_utf16_lossy(&info.szDevice[..end]), info.monitorInfo.rcMonitor))
+}
+
+// Where a window is now, as it would be saved
+fn place_of(window: HWND) -> Option<Place> {
+  let handle = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
+  let (device, monitor) = monitor_device(handle)?;
+  let screen = crate::screens::screen_names().into_iter().find(|name| name.device == device)?.path;
+  if unsafe { IsZoomed(window) } != 0 {
+    let normal = normal_rect(window)?;
+    return Some(Place {
+      screen,
+      x: normal.left - monitor.left,
+      y: normal.top - monitor.top,
+      width: normal.right - normal.left,
+      height: normal.bottom - normal.top,
+      maximized: true,
+    });
+  }
+  let frame = frame(window)?;
+  Some(Place {
+    screen,
+    x: frame.left - monitor.left,
+    y: frame.top - monitor.top,
+    width: frame.right - frame.left,
+    height: frame.bottom - frame.top,
+    maximized: false,
+  })
+}
+
+// Already where it's saved (a window that just showed: no need to move it again)
+fn in_place(window: HWND, app: &App) -> bool {
+  let place = &app.place;
+  if place.maximized {
+    return unsafe { IsZoomed(window) } != 0 && (app.size_only || monitor_path_of(window).as_deref() == Some(place.screen.as_str()));
+  }
+  if unsafe { IsZoomed(window) } != 0 || unsafe { IsIconic(window) } != 0 {
+    return false;
+  }
+  let Some(frame) = frame(window) else { return true };
+  let same_size = frame.right - frame.left == place.width && frame.bottom - frame.top == place.height;
+  if app.size_only {
+    return same_size;
+  }
+  let Some(monitor) = monitors().into_iter().find(|monitor| monitor.path == place.screen) else { return true };
+  same_size && frame.left == monitor.rect.left + place.x && frame.top == monitor.rect.top + place.y
+}
+
+fn monitor_path_of(window: HWND) -> Option<String> {
+  let (device, _) = monitor_device(unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) })?;
+  crate::screens::screen_names().into_iter().find(|name| name.device == device).map(|name| name.path)
+}
+
+// Moves a window to its saved place. by_hand: a shortcut (a minimized window comes back too).
+// Its saved screen not connected: left where it is (for now).
+fn put_back(window: HWND, app: &App, by_hand: bool) {
+  let place = &app.place;
+  unsafe {
+    if IsIconic(window) != 0 {
+      if !by_hand {
+        return;
+      }
+      ShowWindow(window, SW_RESTORE);
+    }
+  }
+  let monitor = if app.size_only { None } else { monitors().into_iter().find(|monitor| monitor.path == place.screen) };
+  if !app.size_only && monitor.is_none() {
+    return;
+  }
+  if place.maximized {
+    maximize(window, app, monitor.as_ref());
+    return;
+  }
+  unsafe {
+    if IsZoomed(window) != 0 {
+      ShowWindow(window, SW_SHOWNOACTIVATE); // back to its normal size first
+    }
+  }
+  let Some(now) = frame(window) else { return };
+  let (x, y) = match &monitor {
+    Some(monitor) => (monitor.rect.left + place.x, monitor.rect.top + place.y),
+    None => (now.left, now.top),
+  };
+  let target = RECT { left: x, top: y, right: x + place.width, bottom: y + place.height };
+  // Twice: moving onto a monitor with another scale makes the app resize itself and its
+  // invisible borders change size, so the second pass measures them again
+  for _ in 0..2 {
+    move_frame(window, &target);
+  }
+}
+
+// A window whose saved place is maximized: its normal place set on the saved monitor, then
+// maximized there. Size only: just maximized where it is.
+fn maximize(window: HWND, app: &App, monitor: Option<&Monitor>) {
+  if in_place(window, app) {
+    return;
+  }
+  let Some(monitor) = monitor else {
+    unsafe { ShowWindow(window, SW_MAXIMIZE) };
+    return;
+  };
+  let place = &app.place;
+  let mut placement: WINDOWPLACEMENT = unsafe { std::mem::zeroed() };
+  placement.length = size_of::<WINDOWPLACEMENT>() as u32;
+  // placement has its size set, as Windows asks
+  if unsafe { GetWindowPlacement(window, &mut placement) } == 0 {
+    return;
+  }
+  let (dx, dy) = workspace_offset();
+  let (x, y) = (monitor.rect.left + place.x - dx, monitor.rect.top + place.y - dy);
+  placement.rcNormalPosition = RECT { left: x, top: y, right: x + place.width, bottom: y + place.height };
+  placement.showCmd = SW_MAXIMIZE as u32;
+  placement.flags = 0;
+  unsafe { SetWindowPlacement(window, &placement) };
+}
+
+// Moves a window so its visible frame covers target, counting its invisible borders
+fn move_frame(window: HWND, target: &RECT) {
+  let (Some(frame), Some(outer)) = (frame(window), window_rect(window)) else { return };
+  let (left, top) = (frame.left - outer.left, frame.top - outer.top);
+  let (right, bottom) = (outer.right - frame.right, outer.bottom - frame.bottom);
+  unsafe {
+    SetWindowPos(
+      window,
+      null_mut(),
+      target.left - left,
+      target.top - top,
+      target.right - target.left + left + right,
+      target.bottom - target.top + top + bottom,
+      SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+    )
+  };
+}
+
+// The visible frame, without the invisible borders
+fn frame(window: HWND) -> Option<RECT> {
+  let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+  // rect is as big as Windows writes for this attribute
+  let got = unsafe { DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS as u32, &mut rect as *mut RECT as *mut _, size_of::<RECT>() as u32) } == 0;
+  if got && rect.right > rect.left {
+    Some(rect)
+  } else {
+    window_rect(window)
+  }
+}
+
+fn window_rect(window: HWND) -> Option<RECT> {
+  let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+  (unsafe { GetWindowRect(window, &mut rect) } != 0).then_some(rect)
+}
+
+// A maximized window's normal place on screen (borders included)
+fn normal_rect(window: HWND) -> Option<RECT> {
+  let mut placement: WINDOWPLACEMENT = unsafe { std::mem::zeroed() };
+  placement.length = size_of::<WINDOWPLACEMENT>() as u32;
+  // placement has its size set, as Windows asks
+  if unsafe { GetWindowPlacement(window, &mut placement) } == 0 {
+    return None;
+  }
+  let (dx, dy) = workspace_offset();
+  let rect = placement.rcNormalPosition;
+  Some(RECT { left: rect.left + dx, top: rect.top + dy, right: rect.right + dx, bottom: rect.bottom + dy })
+}
+
+// Windows gives a window's normal place from the main screen's work area (not its top left): they
+// differ when the taskbar is at the top or on the left
+fn workspace_offset() -> (i32, i32) {
+  let main = unsafe { MonitorFromPoint(windows_sys::Win32::Foundation::POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) };
+  let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..unsafe { std::mem::zeroed() } };
+  // info has its size set, as Windows asks
+  if unsafe { GetMonitorInfoW(main, &mut info) } == 0 {
+    return (0, 0);
+  }
+  (info.rcWork.left - info.rcMonitor.left, info.rcWork.top - info.rcMonitor.top)
+}
+
+// ---------- Names ----------
+
+// The program's file name ("Discord.exe") and full path (wide, no ending zero)
+fn program(window: HWND) -> Option<(String, Vec<u16>)> {
+  let mut id = 0u32;
+  unsafe { GetWindowThreadProcessId(window, &mut id) };
+  // A handle that may only ask for the program's name, closed below
+  let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id) };
+  if process.is_null() {
+    return None;
+  }
+  let mut path = [0u16; 1024];
+  let mut size = path.len() as u32;
+  // path has room for size characters
+  let named = unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &mut size) } != 0;
+  unsafe { CloseHandle(process) };
+  if !named {
+    return None;
+  }
+  let path = path.get(..size as usize)?.to_vec();
+  let full = String::from_utf16_lossy(&path);
+  let exe = full.rsplit(['\\', '/']).next().unwrap_or(&full).to_string();
+  Some((exe, path))
+}
+
+// The program's own name from its file ("Brave Browser")
+fn program_name(path: &[u16]) -> Option<String> {
+  let mut file = path.to_vec();
+  file.push(0);
+  let size = unsafe { GetFileVersionInfoSizeW(file.as_ptr(), null_mut()) };
+  if size == 0 {
+    return None;
+  }
+  let mut data = vec![0u8; size as usize];
+  // data has room for size bytes
+  if unsafe { GetFileVersionInfoW(file.as_ptr(), 0, size, data.as_mut_ptr() as *mut _) } == 0 {
+    return None;
+  }
+  let mut found: *mut core::ffi::c_void = null_mut();
+  let mut length = 0u32;
+  // Its first language and code page, then that language's description
+  if unsafe { VerQueryValueW(data.as_ptr() as *const _, wide("\\VarFileInfo\\Translation").as_ptr(), &mut found, &mut length) } == 0 || length < 4 || found.is_null() {
+    return None;
+  }
+  // found points at least 4 bytes inside data: two u16
+  let (language, page) = unsafe { (*(found as *const u16), *(found as *const u16).add(1)) };
+  let key = format!("\\StringFileInfo\\{language:04x}{page:04x}\\FileDescription");
+  if unsafe { VerQueryValueW(data.as_ptr() as *const _, wide(&key).as_ptr(), &mut found, &mut length) } == 0 || length == 0 || found.is_null() {
+    return None;
+  }
+  // found points at length u16 characters inside data (the ending zero included)
+  let text = unsafe { std::slice::from_raw_parts(found as *const u16, length as usize) };
+  let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+  let name = String::from_utf16_lossy(&text[..end]).trim().to_string();
+  (!name.is_empty()).then_some(name)
+}
+
+fn title(window: HWND) -> String {
+  let length = unsafe { GetWindowTextLengthW(window) };
+  if length <= 0 {
+    return String::new();
+  }
+  let mut text = vec![0u16; length as usize + 1];
+  // text has room for length characters and the ending zero
+  let got = unsafe { GetWindowTextW(window, text.as_mut_ptr(), text.len() as i32) };
+  String::from_utf16_lossy(text.get(..got.max(0) as usize).unwrap_or(&[]))
+}
+
+fn class_name(window: HWND) -> String {
+  let mut text = [0u16; 128];
+  // text has room for its length
+  let got = unsafe { GetClassNameW(window, text.as_mut_ptr(), text.len() as i32) };
+  String::from_utf16_lossy(text.get(..got.max(0) as usize).unwrap_or(&[]))
+}
+
+fn wide(text: &str) -> Vec<u16> {
+  text.encode_utf16().chain(Some(0)).collect()
+}

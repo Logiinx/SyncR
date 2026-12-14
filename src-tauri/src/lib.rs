@@ -34,6 +34,8 @@ mod video_window;
 mod widget_menu;
 #[cfg(windows)]
 mod widget_place;
+#[cfg(windows)]
+mod window_layout;
 #[cfg(desktop)]
 mod window_place;
 // The PC <-> phone link on the home Wi-Fi, in both apps (the network parts; the commands in
@@ -618,6 +620,7 @@ pub fn run() {
       screens::screen_names,
       black_screen::black_screen_config,
       keyboard_language::keyboard_language_config,
+      window_layout::window_layout_config,
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,
       mouse_battery::mouse_battery_tip,
