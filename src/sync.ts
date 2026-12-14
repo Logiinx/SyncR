@@ -14,6 +14,7 @@ import {
 import { decrypt, encrypt, getKey } from './crypto'
 import { clockTime, yearDate } from './dates'
 import { deviceName } from './device'
+import { hasVideo } from './platform'
 import { syncHistory } from './historySync'
 import { blobFromBytes } from './sealing'
 import { markGlow, startGlows, unmarkGlow } from './syncGlow'
@@ -111,13 +112,19 @@ const recordFolders = (): RecordFolder[] => [
   // Calendar alerts marked Done or snoozed: no deleted rows, an old mark goes here and from
   // Dropbox, and other devices remove theirs when they see its file is gone.
   records('alerts', db.alertMarks, { removeOld: removeOldAlertMarks }),
-  // Video tab: followed channels, marks, videos added by link (a follow's videos stay local)
-  records('videofollows', db.videoFollows, { removeOld: removeOldDeletedFollows }),
-  records('videomarks', db.videoMarks),
-  records('addedvideos', db.addedVideos),
-  records('videofolders', db.videoFolders, { removeOld: removeOldDeletedFolders }),
-  records('videoplaces', db.videoPlaces),
-  records('videoplaylists', db.videoPlaylists, { removeOld: removeOldDeletedPlaylists }),
+  // Video tab: followed channels, marks, videos added by link (a follow's videos stay local).
+  // Only where the tab exists: a phone would download a file per video opened on the PC, for
+  // nothing (it made catching up slow). Its folder list changes, so its next sync lists all once.
+  ...(hasVideo()
+    ? [
+        records('videofollows', db.videoFollows, { removeOld: removeOldDeletedFollows }),
+        records('videomarks', db.videoMarks),
+        records('addedvideos', db.addedVideos),
+        records('videofolders', db.videoFolders, { removeOld: removeOldDeletedFolders }),
+        records('videoplaces', db.videoPlaces),
+        records('videoplaylists', db.videoPlaylists, { removeOld: removeOldDeletedPlaylists }),
+      ]
+    : []),
 ]
 
 // The folders sync reads each time (not history/: see noteHistory.ts)

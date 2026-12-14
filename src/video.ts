@@ -14,7 +14,7 @@ import { joinedAlone, leaveQueue, replaceInQueue, useQueue } from './videoQueue'
 import { addTwitchGames } from './videoTwitch'
 import { saveMutedAhead } from './mutedSound'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
-import { isPcApp } from './platform'
+import { hasVideo } from './platform'
 
 // The Video tab: a feed of new videos from followed YouTube and Twitch channels. For the owner's
 // own use for now: it only exists when their Worker says so (their password + YOUTUBE_KEY, see
@@ -22,7 +22,7 @@ import { isPcApp } from './platform'
 
 export const VIDEO_TAB = 'video' // its id among the open tabs (like GAMES_TAB)
 
-const available = isPcApp() || import.meta.env.DEV
+const available = hasVideo()
 
 // The Worker's answer, or null when it can't give one now (offline, Cloudflare trouble).
 // Refused or unknown (a Worker without the video routes) = off.
@@ -436,7 +436,7 @@ function alertNewVideos(follow: VideoFollow, found: string[], every: number) {
   const now = Date.now()
   checkedThisRun.set(follow.id, now)
   if (!follow.notify || !found.length || before === undefined || now - before > Math.max(AWAY, 2 * every)) return
-  if (isPcApp() || import.meta.env.DEV) addVideoAlerts(found)
+  if (hasVideo()) addVideoAlerts(found)
 }
 
 // Added videos still live: their new length, title and picture, and the end of the live.
