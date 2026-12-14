@@ -340,6 +340,7 @@ export const video = {
   'Progress bar': 'Barre de progression',
   'Game changes': 'Changements de jeu',
   'Most replayed': 'Moments les plus revus',
+  'Preview stretch': 'Passage de l’aperçu',
   'Go to a time': 'Aller à un moment',
   'LIVE': 'EN DIRECT',
   'Back to live': 'Revenir au direct',

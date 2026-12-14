@@ -10,7 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Wrong key missing on key price alerts with SyncR in French
 
 **Video** (PC only)
-- **New:** bar preview shows the stretch it covers, with its start → end times
+- **New:** bar preview shows its stretch, start → end (⚙️ → Miscellaneous)
 
 ## [2.6.0] - 2026-12-14
 

@@ -10,7 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Mauvaise clé absent des alertes de prix de clé avec SyncR en français
 
 **Vidéo** (PC uniquement)
-- **Nouveau :** l’aperçu de la barre montre le passage qu’il couvre, de début → fin
+- **Nouveau :** l’aperçu de la barre montre son passage, début → fin (⚙️ → Divers)
 
 ## [2.6.0] - 2026-12-14
 

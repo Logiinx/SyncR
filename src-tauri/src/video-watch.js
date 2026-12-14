@@ -798,6 +798,7 @@
         menu: ({ panel }) => panel('misc', labels.miscTitle, '', ({ row, title }) => {
           title(labels.barTitle)
           row(labels.mostReplayed, heatOn, toggleHeat)
+          row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch)
         }, 'misc'),
       },
     }, media)

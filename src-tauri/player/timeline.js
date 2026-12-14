@@ -307,6 +307,7 @@ function timelineMenu({ panel }) {
       localStorage.setItem('player.gameChanges', showGames ? 1 : 0)
       drawMarks()
     })
+    row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch)
   }, 'misc')
 }
 

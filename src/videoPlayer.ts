@@ -381,10 +381,12 @@ function controlsData() {
       nextVideo: t('Next video'),
       jumpTenths: t('Jump to 0%–90% of the video'),
       closeMenu: t('Close the menu'),
-      // ⚙️ → Miscellaneous: Twitch's Game changes (timeline.js), YouTube's Most replayed (video-watch.js)
+      // ⚙️ → Miscellaneous: Twitch's Game changes (timeline.js), YouTube's Most replayed (video-watch.js),
+      // both players' Preview stretch (controls.js, drawStretch)
       miscTitle: t('Miscellaneous'),
       barTitle: t('Progress bar'),
       mostReplayed: t('Most replayed'),
+      previewStretch: t('Preview stretch'),
       // SponsorBlock's categories, named in the tip over the bar
       sponsorParts: {
         sponsor: t('Sponsor'),

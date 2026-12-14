@@ -425,6 +425,15 @@ function playerControls(env, media) {
   // showPicture). A shown picture that tells its stretch (picture.from / .to, seconds) turns it into
   // "start → end" and draws that stretch on the bar as a white band, so it's clear the picture is
   // the start of it and how long it lasts. Twitch's own pictures while live have no stretch.
+  // Its switch in ⚙️ → Miscellaneous, in each player's own part of the menu (on by default; off:
+  // the hovered time only, as before). Each player keeps its own (Twitch's page and YouTube's).
+  const STRETCH_KEY = 'syncr-preview-stretch'
+  let stretchOn = true
+  try { stretchOn = localStorage.getItem(STRETCH_KEY) !== '0' } catch {}
+  function togglePreviewStretch() {
+    stretchOn = !stretchOn
+    try { localStorage.setItem(STRETCH_KEY, stretchOn ? '1' : '0') } catch {}
+  }
   let tipSeconds = 0
   function tipTime(seconds) {
     tipSeconds = seconds
@@ -432,7 +441,7 @@ function playerControls(env, media) {
   }
   function drawStretch(picture) {
     const bar = barPixels()
-    const stretch = bar?.length > 0 && picture?.from >= 0 && picture.to > picture.from ? picture : null
+    const stretch = stretchOn && bar?.length > 0 && picture?.from >= 0 && picture.to > picture.from ? picture : null
     const at = stretch ? stretch.from : tipSeconds
     const day = dayAt(at)
     const time = $('tip-time')
@@ -2153,7 +2162,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, pictureRoom, tipTime, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
