@@ -642,6 +642,7 @@ pub fn run() {
       phone_notifications::pc::phone_notice_act,
       phone_notifications::pc::phone_popped,
       phone_notifications::pc::phone_popped_close,
+      phone_notifications::pc::phone_calendar_done,
       phone_notifications::pc::phone_apps,
       phone_notifications::pc::phone_notice_apps,
       phone_notifications::pc::phone_mail_accounts

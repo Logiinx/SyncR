@@ -40,6 +40,7 @@
     "allow-phone-apps",
     "allow-phone-notice-apps",
     "allow-phone-mail-accounts",
+    "allow-phone-calendar-done",
     "allow-set-tray-texts",
     "allow-show-tray",
     "allow-screen-names",

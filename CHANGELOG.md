@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Reminders**
+- **New:** Done or Postpone also clears the phone’s Calendar alert (PC only)
+
 **Board**
 - **Fixed:** card pictures stuck on “Image loading…” on your other devices
 - **Fixed:** card pictures vanishing about 30 days after being added

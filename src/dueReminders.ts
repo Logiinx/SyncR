@@ -7,11 +7,13 @@ import { playReminderSound } from './sounds'
 import { eventId, listEventAlerts, markAlertDone, markedElsewhere, MISSED_MS, snoozeAlert } from './eventAlerts'
 import { REMINDERS_TAB } from './reminders'
 import { ignoreAlertKey, priceEventGame } from './priceWatch'
+import { clearCalendarOnPhone } from './phoneNotices'
 
 // What is due right now, used by the cards (ReminderAlerts.tsx) and the desktop pop-up
 // (ReminderPopup.tsx): the alerts of Google Calendar events (eventAlerts.ts).
 
 const MINUTE_MS = 60 * 1000
+const CLEAR_ON_PHONE_MS = 6 * 60 * MINUTE_MS
 
 // One card: an event alert
 export interface DueItem {
@@ -46,10 +48,20 @@ export function takeAlertEvent() {
 }
 
 export function runAction(key: string, action: Exclude<ReminderAction, 'open'>) {
+  void clearOnPhone(key, action)
   if (action === 'done') return markAlertDone(key)
   // Done, and the watch goes on without that key price
   if (action === 'wrongkey') return ignoreAlertKey(eventId(key)).then(() => markAlertDone(key))
   return snoozeAlert(key, Number(action.slice('postpone:'.length)))
+}
+
+// Done, Wrong key or Postpone: the phone's Calendar notification for the event goes too. Done: for
+// 6 h if the phone isn't linked (Rust's cap); postponed: only until its new alert, which must stay.
+async function clearOnPhone(key: string, action: Exclude<ReminderAction, 'open'>) {
+  const event = await db.events.get(eventId(key))
+  if (!event) return
+  const forMs = action.startsWith('postpone:') ? Number(action.slice('postpone:'.length)) - Date.now() : CLEAR_ON_PHONE_MS
+  clearCalendarOnPhone(event.title, forMs)
 }
 
 // ---------- Up to date before a card shows ----------

@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Rappels**
+- **Nouveau :** Terminé ou Reporter efface aussi l’alerte Agenda du téléphone (PC uniquement)
+
 **Board**
 - **Corrigé :** images des cartes bloquées sur « Chargement de l’image… » sur les autres appareils
 - **Corrigé :** images des cartes qui disparaissaient environ 30 jours après l’ajout

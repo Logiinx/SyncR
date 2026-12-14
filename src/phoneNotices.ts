@@ -71,6 +71,14 @@ export function dismissPhoneNotices(keys: string[]) {
   void invoke('phone_notices_dismiss', { keys }).catch((error) => console.error('Phone notification not dismissed', error))
 }
 
+// A reminder done or postponed on the PC: the phone's Calendar notification for that event goes
+// too (user, 2026-12-14), even if Calendar isn't let through. Link down: Rust keeps it and sends
+// it once linked again, while forMs lasts (6 h at most; a postponed one: until its new alert).
+export function clearCalendarOnPhone(title: string, forMs: number) {
+  if (!isPcApp() || !title.trim() || forMs <= 0) return
+  void invoke('phone_calendar_done', { title, forMs: Math.round(forMs) }).catch((error) => console.error('Calendar notification not cleared on the phone', error))
+}
+
 // The PC pop-up's phone cards (step 4): Rust keeps them (also while the link is down, until closed
 // or gone from the phone) and tells every window when they change. Read by the main window (it
 // opens the pop-up) and by the pop-up (it shows them). Empty outside the PC app.

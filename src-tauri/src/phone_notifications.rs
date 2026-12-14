@@ -6,7 +6,7 @@
 //
 // Messages (first byte, then JSON or text), next to the link's own (link_session.rs: A a P p F,
 // never reuse those: the link would take them as its own):
-// PC → phone: FILTER, DISMISS, APPS, ACT · phone → PC: START, POSTED…, DONE (a full list), POSTED,
+// PC → phone: FILTER, DISMISS, APPS, ACT, CALENDAR_DONE · phone → PC: START, POSTED…, DONE (a full list), POSTED,
 // REMOVED, APP (an app's name and icon, before its first notification or the app list), APP_ROWS…
 // (a long app list's first rows), APP_LIST, ACTED.
 
@@ -16,7 +16,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
-#[cfg(any(target_os = "android", test))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FILTER: u8 = b'N'; // JSON Filter
@@ -31,6 +30,7 @@ const APP_ROWS: u8 = b'r'; // JSON [AppRow]: the list's first rows, when they do
 const APP_LIST: u8 = b'l'; // JSON AppList: its (last) rows (the icons came before, as APP)
 const ACT: u8 = b'B'; // JSON Act: press one of a notification's buttons (Reply: with the text)
 const ACTED: u8 = b'b'; // JSON Acted: pressed or not
+const CALENDAR_DONE: u8 = b'C'; // JSON CalendarDone: a reminder done or postponed on the PC
 
 /// How long the PC waits for the phone to say a button was pressed
 const ACT_WAIT: Duration = Duration::from_secs(10);
@@ -45,6 +45,17 @@ const FRESH_MS: u64 = 2 * 60 * 1000;
 /// the PC (the mail's own card does), and one appearing or going makes Mail check at once
 /// (user, 2026-12-04)
 const GMAIL: &str = "com.google.android.gm";
+
+/// The phone's calendar apps: a reminder done or postponed on SyncR PC clears their notification
+/// for that event on the phone, whatever the filter (user, 2026-12-14)
+#[cfg(any(target_os = "android", test))]
+const CALENDARS: [&str; 2] = ["com.google.android.calendar", "com.samsung.android.calendar"];
+/// The longest the PC keeps a reminder's "clear it on the phone" while the link is down
+const CALENDAR_KEEP_MS: u64 = 6 * 60 * 60 * 1000;
+/// The phone also clears a matching notification arriving this long after (the reminder done on
+/// the PC before the phone's alert showed)
+#[cfg(any(target_os = "android", test))]
+const CALENDAR_LATE_MS: u64 = 2 * 60 * 1000;
 
 // Size limits (applied on the phone), so one message always fits in the link's frame (64 KB)
 #[cfg(any(target_os = "android", test))]
@@ -168,6 +179,21 @@ struct Act {
   text: Option<String>,
 }
 
+/// A reminder done or postponed on the PC: its event's title, and for how long a matching
+/// notification still counts (a postponed one: until its new alert, which must stay)
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+struct CalendarDone {
+  title: String,
+  #[serde(rename = "for")]
+  for_ms: u64,
+}
+
+// A title as both sides compare it: cut like the phone's notifications, spaces and case aside
+#[cfg(any(target_os = "android", test))]
+fn same_title(title: &str) -> String {
+  cut(title.trim(), MAX_TITLE).trim().to_lowercase()
+}
+
 /// The phone's answer: pressed or not
 #[derive(Serialize, Deserialize)]
 struct Acted {
@@ -214,7 +240,6 @@ fn read<T: for<'a> Deserialize<'a>>(bytes: &[u8]) -> Option<T> {
   serde_json::from_slice(bytes).ok()
 }
 
-#[cfg(any(target_os = "android", test))]
 fn now_ms() -> i64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map(|time| time.as_millis() as i64).unwrap_or(0)
 }
@@ -291,6 +316,18 @@ struct OnPhone {
   filter: Option<Filter>,     // none until the PC sent it on this connection
   sent: HashSet<String>,      // keys on the PC now
   sent_apps: HashSet<String>, // apps whose name and icon the PC has (this connection)
+  calendar_done: Vec<(String, i64)>, // reminders done on the PC: title (same_title), until (ms)
+}
+
+#[cfg(any(target_os = "android", test))]
+impl OnPhone {
+  // A calendar app's notification for a reminder done on the PC lately
+  fn calendar_done(&mut self, notice: &Notice) -> bool {
+    let now = now_ms();
+    self.calendar_done.retain(|(_, until)| *until > now);
+    let title = same_title(&notice.title);
+    CALENDARS.contains(&notice.app.as_str()) && self.calendar_done.iter().any(|(done, _)| *done == title)
+  }
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -341,12 +378,19 @@ impl PhoneSide {
     }
     let app = App { app: notice.app.clone(), name: cut(&posted.app_name, MAX_TITLE), icon: small(posted.icon) };
 
-    let mut state = self.state.lock().unwrap();
-    state.last.insert(notice.app.clone(), notice.posted);
-    state.apps.insert(app.app.clone(), app);
-    state.all.insert(notice.key.clone(), notice.clone());
-    if state.filter.as_ref().is_some_and(|filter| filter.lets(&notice.app)) {
-      self.send(&mut state, &notice);
+    let done = {
+      let mut state = self.state.lock().unwrap();
+      state.last.insert(notice.app.clone(), notice.posted);
+      state.apps.insert(app.app.clone(), app);
+      state.all.insert(notice.key.clone(), notice.clone());
+      let done = state.calendar_done(&notice);
+      if !done && state.filter.as_ref().is_some_and(|filter| filter.lets(&notice.app)) {
+        self.send(&mut state, &notice);
+      }
+      done
+    };
+    if done {
+      self.android.dismiss(&[notice.key]); // outside the lock: Android tells `removed` back
     }
   }
 
@@ -441,6 +485,21 @@ impl PhoneSide {
     let done = same && self.android.act(&act.key, act.index, act.text.as_deref());
     self.links.send(&message(ACTED, &Acted { id: act.id, done }));
   }
+
+  // A reminder done or postponed on the PC: its calendar notifications go now, and one arriving
+  // soon after too (kept at most CALENDAR_LATE_MS, never past what the PC allows)
+  fn calendar_done(&self, done: CalendarDone) {
+    let keys: Vec<String> = {
+      let mut state = self.state.lock().unwrap();
+      let until = now_ms() + done.for_ms.min(CALENDAR_LATE_MS) as i64;
+      state.calendar_done.push((same_title(&done.title), until));
+      let all: Vec<Notice> = state.all.values().cloned().collect();
+      all.iter().filter(|notice| state.calendar_done(notice)).map(|notice| notice.key.clone()).collect()
+    };
+    if !keys.is_empty() {
+      self.android.dismiss(&keys);
+    }
+  }
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -472,6 +531,11 @@ impl Listener for PhoneSide {
       ACT => {
         if let Some(act) = read::<Act>(rest) {
           self.act(act);
+        }
+      }
+      CALENDAR_DONE => {
+        if let Some(done) = read::<CalendarDone>(rest) {
+          self.calendar_done(done);
         }
       }
       _ => {}
@@ -517,6 +581,7 @@ struct OnPc {
   quiet_apps: HashSet<String>, // apps whose bell is off in Settings: the 📱 list only
   mail: HashSet<String>,       // the addresses SyncR's Mail checks (lower case), from the page
   chats: BTreeMap<(String, String), KeptChat>, // by app and chat id (`key` filled when read)
+  calendar_waiting: Vec<(String, i64)>, // reminders done while the link was down: title, until (ms)
 }
 
 impl OnPc {
@@ -734,6 +799,18 @@ impl PcSide {
     done
   }
 
+  /// A reminder done or postponed on the PC: its calendar notification on the phone goes too.
+  /// Link down: sent once linked again, if still within `for_ms` (at most CALENDAR_KEEP_MS).
+  pub fn calendar_done(&self, title: String, for_ms: u64) {
+    let for_ms = for_ms.min(CALENDAR_KEEP_MS);
+    if title.trim().is_empty() || for_ms == 0 {
+      return;
+    }
+    if !self.links.send(&message(CALENDAR_DONE, &CalendarDone { title: title.clone(), for_ms })) {
+      self.state.lock().unwrap().calendar_waiting.push((title, now_ms() + for_ms as i64));
+    }
+  }
+
   /// Asks the phone for its app list (answered with `Told::Apps`); false if not connected
   pub fn ask_apps(&self) -> bool {
     self.links.send(&[APPS])
@@ -788,12 +865,16 @@ impl PcSide {
 
 impl Listener for PcSide {
   fn connected(&self) {
-    let filter = {
+    let (filter, waiting) = {
       let mut state = self.state.lock().unwrap();
       state.app_rows.clear(); // a list cut short by the connection before
-      state.filter.clone()
+      (state.filter.clone(), std::mem::take(&mut state.calendar_waiting))
     };
     self.links.send(&message(FILTER, &filter));
+    let now = now_ms();
+    for (title, until) in waiting.into_iter().filter(|(_, until)| *until > now) {
+      self.calendar_done(title, (until - now) as u64);
+    }
   }
 
   fn message(&self, message: &[u8]) {
@@ -968,6 +1049,13 @@ pub mod pc {
   #[tauri::command]
   pub fn phone_mail_accounts(side: State<'_, Arc<PcSide>>, emails: Vec<String>) {
     side.set_mail(emails);
+  }
+
+  /// A reminder done or postponed on the PC: its calendar notification on the phone goes too
+  /// (`for_ms`: how long it may wait for the link, and a late notification still counts)
+  #[tauri::command]
+  pub fn phone_calendar_done(side: State<'_, Arc<PcSide>>, title: String, for_ms: u64) {
+    side.calendar_done(title, for_ms);
   }
 
   /// Asks the phone for its app list ("phone-apps" answers); false if not connected
@@ -1149,6 +1237,69 @@ mod tests {
     assert!(pair.pc.shown().notices.is_empty());
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(*pair.android.dismissed.lock().unwrap(), vec!["a".to_string()]);
+  }
+
+  const GOOGLE_CALENDAR: &str = "com.google.android.calendar";
+
+  fn dismissed(pair: &Pair) -> Vec<String> {
+    std::thread::sleep(Duration::from_millis(300));
+    std::mem::take(&mut *pair.android.dismissed.lock().unwrap())
+  }
+
+  #[test]
+  fn a_reminder_done_on_the_pc_clears_the_phones_calendar_notification() {
+    let pair = pair(|phone| {
+      phone.posted(&posted("cal", GOOGLE_CALENDAR, "Dentist ", 0, false));
+      phone.posted(&posted("other", GOOGLE_CALENDAR, "Gym", 0, false));
+      phone.posted(&posted("chat", "chat.app", "Dentist", 0, false)); // not a calendar app
+      phone.posted(&posted("samsung", "com.samsung.android.calendar", "dentist", 0, false));
+    });
+    pair.pc.set_apps(Filter::default(), vec![]); // no app picked: the phone still looks itself
+    std::thread::sleep(Duration::from_millis(300));
+    pair.pc.calendar_done(" Dentist".into(), CALENDAR_KEEP_MS);
+    let mut gone = dismissed(&pair);
+    gone.sort();
+    assert_eq!(gone, vec!["cal", "samsung"]);
+    // Its alert arriving just after (Done pressed first): cleared too, never sent to the PC
+    pair.pc.set_apps(Filter { except: true, apps: vec![] }, vec![]);
+    std::thread::sleep(Duration::from_millis(300));
+    pair.phone.posted(&posted("late", GOOGLE_CALENDAR, "Dentist", 0, false));
+    assert_eq!(dismissed(&pair), vec!["late"]);
+    assert!(!pair.phone.state.lock().unwrap().sent.contains("late"));
+    // Nothing for an empty title or no time left
+    pair.pc.calendar_done("  ".into(), CALENDAR_KEEP_MS);
+    pair.pc.calendar_done("Gym".into(), 0);
+    assert!(dismissed(&pair).is_empty());
+  }
+
+  #[test]
+  fn a_late_calendar_notification_counts_only_for_a_short_time() {
+    let pair = pair(|_| {});
+    // Postponed: the new alert comes in 100 ms and must stay
+    pair.pc.calendar_done("Dentist".into(), 100);
+    std::thread::sleep(Duration::from_millis(300));
+    pair.phone.posted(&posted("again", GOOGLE_CALENDAR, "Dentist", 0, false));
+    assert!(dismissed(&pair).is_empty());
+    // Done: at most CALENDAR_LATE_MS on the phone
+    pair.pc.calendar_done("Gym".into(), CALENDAR_KEEP_MS);
+    std::thread::sleep(Duration::from_millis(300));
+    let until = pair.phone.state.lock().unwrap().calendar_done.iter().find(|(title, _)| title == "gym").unwrap().1;
+    assert!(until <= now_ms() + CALENDAR_LATE_MS as i64);
+  }
+
+  #[test]
+  fn a_reminder_done_while_not_connected_waits_for_the_link() {
+    let pair = pair(|phone| phone.posted(&posted("cal", GOOGLE_CALENDAR, "Dentist", 0, false)));
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    std::thread::sleep(Duration::from_millis(300));
+    pair.pc.calendar_done("Dentist".into(), CALENDAR_KEEP_MS);
+    pair.pc.calendar_done("Gym".into(), 1); // postponed: its time is over before the link is back
+    assert!(dismissed(&pair).is_empty());
+    pair.phone.posted(&posted("gym", GOOGLE_CALENDAR, "Gym", 0, false));
+    std::thread::sleep(Duration::from_millis(100));
+    link(&pair);
+    assert_eq!(dismissed(&pair), vec!["cal"]);
+    assert!(pair.pc.state.lock().unwrap().calendar_waiting.is_empty()); // sent once only
   }
 
   #[test]
