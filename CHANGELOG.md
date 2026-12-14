@@ -9,6 +9,9 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** Wrong key is now a key icon at the end of key price alerts (PC only)
 - **Fixed:** Wrong key missing on key price alerts with SyncR in French
 
+**Video** (PC only)
+- **New:** bar preview shows the stretch it covers, with its start → end times
+
 ## [2.6.0] - 2026-12-14
 
 **Reminders**

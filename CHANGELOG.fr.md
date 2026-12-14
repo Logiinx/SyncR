@@ -9,6 +9,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** Mauvaise clé devient une icône de clé au bout des alertes de clé (PC uniquement)
 - **Corrigé :** Mauvaise clé absent des alertes de prix de clé avec SyncR en français
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** l’aperçu de la barre montre le passage qu’il couvre, de début → fin
+
 ## [2.6.0] - 2026-12-14
 
 **Rappels**

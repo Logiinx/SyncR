@@ -175,7 +175,8 @@ video.addEventListener('seeking', drawGamesButton)
 let previews = null
 let previewsKnown = false // Twitch answered (or couldn't): without its list, previews.js's own
 let previewsAddress = null
-// The picture at a moment, as controls.js shows it
+// The picture at a moment, as controls.js shows it, with the stretch it stands for (the last one
+// until the end)
 function pictureAt(seconds) {
   if (!previews) return previewsKnown ? ownPictureAt(seconds) : null
   const { interval, count, cols, rows, width, height, images, folder } = previews
@@ -184,7 +185,9 @@ function pictureAt(seconds) {
   const name = images[Math.floor(index / perSheet)]
   if (!name) return null
   const spot = index % perSheet
-  return { address: `${folder}/${encodeURIComponent(name)}`, width, height, cols, column: spot % cols, row: Math.floor(spot / cols) }
+  const from = index * interval
+  const to = index === count - 1 ? Infinity : from + interval
+  return { address: `${folder}/${encodeURIComponent(name)}`, width, height, cols, column: spot % cols, row: Math.floor(spot / cols), from, to }
 }
 
 async function askPreviews(url) {
@@ -287,8 +290,7 @@ function noteStart(recordedAt) {
 // ---- The tip above the bar (player.js places it) --------------------------------------------------
 function fillTip(seconds) {
   if (!video.duration) return
-  const day = dayAt(seconds)
-  $('tip-time').textContent = day ? `${clock(seconds)} · ${day}` : clock(seconds)
+  tipTime(seconds)
   showPicture(pictureAt(seconds))
   // Over a muted part (red on the bar) or one with another quality's sound (green): its name and
   // length, in its color

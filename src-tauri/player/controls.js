@@ -81,7 +81,7 @@ function playerControls(env, media) {
     <div id="bottom">
       <div id="progress">
         <svg id="heat" viewBox="0 0 1000 100" preserveAspectRatio="none" hidden><path></path><path vector-effect="non-scaling-stroke"></path></svg>
-        <div id="track"><div id="buffer"></div><div id="played"></div><div id="marked"></div><div id="marked-played"></div></div>
+        <div id="track"><div id="buffer"></div><div id="played"></div><div id="marked"></div><div id="marked-played"></div><div id="stretch" hidden></div></div>
         <div id="knob"></div>
         <div id="tip" hidden><div id="tip-picture" hidden></div><div id="tip-time"></div><div id="tip-game" hidden></div><div id="tip-part" hidden><i></i><span></span></div><div id="tip-loaded" hidden></div></div>
       </div>
@@ -285,18 +285,25 @@ function playerControls(env, media) {
     track.style.setProperty(`--${name}-size`, size)
     track.style.setProperty(`--${name}-position`, position)
   }
-  function drawParts() {
+  // The bar on screen: pixel(seconds, shift) → screen pixels from its left, on a whole pixel (shift:
+  // moves the place first), its end, and screenPx: one CSS px on screen. Null while hidden.
+  function barPixels() {
     const track = $('track')
     const length = media.duration()
     const area = track.getBoundingClientRect()
-    if (!area.width) return // hidden: drawn once shown
+    if (!area.width) return null
     const ratio = window.devicePixelRatio || 1
     const left = area.left * ratio
     const width = area.width * ratio
-    const screenPx = (area.width / (track.offsetWidth || area.width)) * ratio // one CSS px on screen
-    // seconds → screen pixels from the bar's left, on a whole pixel (shift: moves the place first)
+    const screenPx = (area.width / (track.offsetWidth || area.width)) * ratio
     const pixel = (seconds, shift = 0) => Math.round(left + (seconds / length) * width + shift) - left
-    const end = Math.round(left + width) - left
+    return { length, pixel, end: Math.round(left + width) - left, screenPx }
+  }
+  function drawParts() {
+    const track = $('track')
+    const bar = barPixels()
+    if (!bar) return // hidden: drawn once shown
+    const { length, pixel, end, screenPx } = bar
     // The pieces between the gaps (the mask shows only them); none without gaps: the whole bar
     const gap = Math.max(1, Math.round(GAP * screenPx))
     const pieces = []
@@ -372,6 +379,7 @@ function playerControls(env, media) {
   function showPicture(picture) {
     const tipPicture = $('tip-picture')
     wantedPicture = pictureRoom() ? picture : null
+    drawStretch(wantedPicture)
     if (!wantedPicture) return void (tipPicture.hidden = true)
     const { address } = picture
     if (!sheets.has(address)) {
@@ -385,12 +393,15 @@ function playerControls(env, media) {
         sheets.set(address, 'failed')
         // Tried again later: a live's newest sheet may not be online yet (video-watch.js)
         setTimeout(() => sheets.delete(address), SHEET_RETRY)
-        if (wantedPicture?.address === address) tipPicture.hidden = true
+        if (wantedPicture?.address !== address) return
+        tipPicture.hidden = true
+        drawStretch(null)
       }
       image.src = address
     }
     const state = sheets.get(address)
     tipPicture.hidden = state === 'failed'
+    if (state === 'failed') drawStretch(null)
     const scale = PICTURE.width / picture.width
     tipPicture.style.width = `${PICTURE.width}px`
     tipPicture.style.height = `${Math.round(picture.height * scale)}px`
@@ -410,9 +421,40 @@ function playerControls(env, media) {
     $('tip-part').querySelector('span').textContent = part.text
   }
 
+  // The tip's time: the hovered one with its time of day (each player's fillTip calls it before
+  // showPicture). A shown picture that tells its stretch (picture.from / .to, seconds) turns it into
+  // "start → end" and draws that stretch on the bar as a white band, so it's clear the picture is
+  // the start of it and how long it lasts. Twitch's own pictures while live have no stretch.
+  let tipSeconds = 0
+  function tipTime(seconds) {
+    tipSeconds = seconds
+    drawStretch(null)
+  }
+  function drawStretch(picture) {
+    const bar = barPixels()
+    const stretch = bar?.length > 0 && picture?.from >= 0 && picture.to > picture.from ? picture : null
+    const at = stretch ? stretch.from : tipSeconds
+    const day = dayAt(at)
+    const time = $('tip-time')
+    time.textContent = clock(at)
+    if (stretch) {
+      const end = document.createElement('span')
+      end.textContent = ` → ${clock(Math.min(stretch.to, bar.length))}`
+      time.append(end)
+    }
+    if (day) time.append(` · ${day}`)
+    $('stretch').hidden = !stretch
+    if (!stretch) return
+    // Both edges on whole screen pixels (as the marked parts), 2 px wide at least
+    const { pixel, screenPx } = bar
+    const from = pixel(stretch.from)
+    const to = Math.max(pixel(Math.min(stretch.to, bar.length)), from + Math.max(1, Math.round(2 * screenPx)))
+    $('stretch').style.left = `${from / screenPx}px`
+    $('stretch').style.width = `${(to - from) / screenPx}px`
+  }
   function fillTip(seconds) {
     if (hooks.fillTip) return hooks.fillTip(seconds)
-    $('tip-time').textContent = clock(seconds)
+    tipTime(seconds)
   }
   // Over the loaded part ahead: how much is there, so it's clear how far it plays without internet
   let hovered = 0
@@ -2111,7 +2153,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, pictureRoom, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, pictureRoom, tipTime, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
@@ -2181,6 +2223,10 @@ const CONTROLS_CSS = `
   }
   #marked { opacity: 0.6; }
   #marked-played { clip-path: inset(0 calc(100% - var(--played, 0%)) 0 0); }
+  /* The stretch the tip's picture stands for (drawStretch): fully white, while the loaded part is
+     55% white. Only while the tip shows. */
+  #stretch { position: absolute; top: 0; bottom: 0; left: 0; background: #fff; }
+  #progress:has(#tip[hidden]) #stretch { display: none; }
   /* Where you are: a thin line, always shown (a dot only on hover was hard to find), with a dark
      edge so it still shows over the white buffer and a bright picture */
   #knob {
@@ -2193,6 +2239,7 @@ const CONTROLS_CSS = `
     text-align: center;
   }
   #tip-picture { margin: 2px -5px 4px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.08); background-repeat: no-repeat; }
+  #tip-time span { color: var(--text-dim, #9a9a9a); }
   #tip-game { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim, #9a9a9a); }
   #tip-part { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-dim, #9a9a9a); }
   #tip-loaded { color: var(--text-dim, #9a9a9a); }

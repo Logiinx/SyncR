@@ -739,8 +739,7 @@
         // Not after dragging the subtitles
         pictureClick: () => { const was = justMoved; justMoved = false; return was },
         fillTip: (seconds) => {
-          const day = controls.dayAt(seconds)
-          root.getElementById('tip-time').textContent = day ? `${controls.clock(seconds)} · ${day}` : controls.clock(seconds)
+          controls.tipTime(seconds)
           controls.showPicture(pictureAt(seconds))
           const part = controls.markedAt(seconds)
           controls.tipLines(chapterAt(seconds), part && { color: SPONSOR_COLORS[part.category], text: labels.sponsorParts?.[part.category] || part.category })
