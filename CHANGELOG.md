@@ -11,6 +11,9 @@ All notable changes to SyncR. Newest version first.
 **Notes**
 - **Fixed:** Enter after a section title on a phone making extra sections
 
+**Video** (PC only)
+- **Fixed:** a click in the sound at each jump in Twitch videos (±5 s and others)
+
 ## [2.5.6] - 2026-12-12
 
 **Video** (PC only)

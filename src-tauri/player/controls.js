@@ -13,7 +13,8 @@
 //            beforeMenu, pictureClick: () => true when it did something,
 //            skimming(seconds, forward): a quick jump (5 s buttons, arrows, number keys) heads there,
 //            pictureWhileJumping(seconds): true when that spot has its own preview picture (the tip
-//            shows it while a quick jump loads: YouTube) }
+//            shows it while a quick jump loads: YouTube),
+//            smoothJumps: true to fade the sound around every jump (FADE: Twitch's player) }
 // }
 // media: {
 //   element: the <video> (its events), paused(), time(), duration(), bufferedEnd(),
@@ -133,6 +134,12 @@ function playerControls(env, media) {
   // JUMP_GAP at most, to where the last one leads. Each jump drops what the player was downloading
   // (on Twitch the app still fetches it to the end), so a held key would only slow it down.
   const JUMP_GAP = 150 // ms
+  // A jump cuts the sound from one spot of its wave to another, heard as a click (user 2026-12-14:
+  // at every +5 s). Where hooks.smoothJumps (Twitch's player; YouTube's has no click), the sound
+  // fades out (out), the video jumps once it's silent (wait), and the sound comes back once the new
+  // spot plays: silent a moment more (hold), then fades in (in). ms. Measured in the pane: a jump
+  // inside what's loaded reaches the sound chain within a few ms.
+  const FADE = { out: 15, wait: 25, hold: 30, in: 40 }
   let pending = null // where the waiting jump leads, or none
   let gatherTimer = null
   let lastJump = 0
@@ -206,6 +213,7 @@ function playerControls(env, media) {
     if (!$('live').classList.contains('behind')) return
     clearTimeout(gatherTimer)
     gatherTimer = pending = null
+    fadeIn() // a jump that was fading out is dropped
     media.goLive()
     drawTime()
   }
@@ -230,9 +238,22 @@ function playerControls(env, media) {
   function endGathering() {
     gatherTimer = null
     if (pending === null) return
+    lastJump = Date.now()
+    if (fadeOut()) {
+      // pending stays set while the sound fades: a press meanwhile counts from where this one leads
+      gatherTimer = setTimeout(() => {
+        gatherTimer = null
+        if (pending === null) return fadeIn() // gone back to live meanwhile
+        const place = pending
+        pending = null
+        media.seek(place)
+        fadeIn()
+        drawTime()
+      }, FADE.wait)
+      return
+    }
     const place = pending
     pending = null
-    lastJump = Date.now()
     media.seek(place)
     drawTime()
   }
@@ -819,8 +840,8 @@ function playerControls(env, media) {
   // ---- ⚙️ → Sound: evens out loud and quiet sound, removes background noise ---------------------
   // The compressor: loud parts are turned down, then the whole is raised (the browser's compressor
   // adds its own gain), so quiet talk comes up. Web Audio takes over the video's sound for good once
-  // connected, so that only happens the first time it's turned on; Original sound then sends the
-  // sound straight out. The video's volume is applied before the sound reaches us: it's undone
+  // connected, so that only happens the first time it's turned on (at once in Twitch's player, for smooth
+  // jumps); Original sound then sends the sound straight to the fade (FADE), then out. The video's volume is applied before the sound reaches us: it's undone
   // before the chain and applied again after it, so it acts the same at any volume.
   // The Even out volume switch, measured with a steady tone: quiet talk = a sound at −45 dB, loud
   // parts one at −3 dB, normal talk at −20 dB stays about as loud (`after`, in dB, undoes the
@@ -971,7 +992,7 @@ function playerControls(env, media) {
   // { on, strength, custom, voice, noise }, none for a video without a channel (a trailer: off, nothing remembered);
   // while every channel shares one: that one, plus every: true and own: the channel's own choice
   const known = (name) => Object.hasOwn(COMPRESSOR, name) || (name === 'custom' && !!custom)
-  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after, noise (once loaded): between before and rumble }
+  let sound = null // { context, source (once connected), before, rumble, compressor, lift, after, fade (smooth jumps, last), noise (once loaded): between before and rumble }
   let compressing = false
   let strength = 'light' // the last one picked, which A turns back on
   function setSoundLevel() {
@@ -1004,13 +1025,41 @@ function playerControls(env, media) {
     if (!sound?.source) return
     setStrength()
     sound.source.disconnect()
-    sound.source.connect(compressing ? sound.before : sound.context.destination)
+    sound.source.connect(compressing ? sound.before : sound.fade)
   }
+  // Smooth jumps (FADE, at the top): true when the sound is fading out, so the jump waits
+  let faded = false
+  function fadeOut() {
+    if (!hooks.smoothJumps || !sound?.source || sound.context.state !== 'running') return false
+    if (media.paused() || media.muted() || media.volume() === 0) return false // nothing heard
+    const { gain } = sound.fade
+    const now = sound.context.currentTime
+    gain.cancelScheduledValues(now)
+    gain.setValueAtTime(gain.value, now)
+    gain.linearRampToValueAtTime(0, now + FADE.out / 1000)
+    faded = true
+    return true
+  }
+  // After the jump: back once the new spot plays (at once when it's loaded, else at 'playing'), or
+  // right away when paused (nothing to hear, and never left silent)
+  function fadeIn() {
+    if (!faded) return
+    if (!media.paused() && (video.seeking || video.readyState < 3)) return
+    faded = false
+    const { gain } = sound.fade
+    const now = sound.context.currentTime
+    gain.cancelScheduledValues(now)
+    if (media.paused()) return gain.setValueAtTime(1, now)
+    gain.setValueAtTime(0, now + FADE.hold / 1000)
+    gain.linearRampToValueAtTime(1, now + (FADE.hold + FADE.in) / 1000)
+  }
+  for (const kind of ['seeked', 'playing', 'pause']) video.addEventListener(kind, () => { if (!gatherTimer) fadeIn() })
   // on: false, or a strength (true = the last one)
   function setCompressor(on) {
     if (on && on !== true && known(on)) strength = on
     compressing = !!on
-    if (on && !sound) {
+    // Smooth jumps need the chain even on Original sound (straight to the fade)
+    if ((on || hooks.smoothJumps) && !sound) {
       try {
         const context = new AudioContext({ sampleRate: 48000 }) // RNNoise's rate; the browser converts for the speakers
         const before = context.createGain()
@@ -1022,8 +1071,9 @@ function playerControls(env, media) {
         lift.frequency.value = VOICE.lift
         lift.Q.value = VOICE.liftQ
         const after = context.createGain()
-        before.connect(rumble).connect(compressor).connect(lift).connect(after).connect(context.destination)
-        sound = { context, source: null, before, rumble, compressor, lift, after }
+        const fade = context.createGain()
+        before.connect(rumble).connect(compressor).connect(lift).connect(after).connect(fade).connect(context.destination)
+        sound = { context, source: null, before, rumble, compressor, lift, after, fade }
         context.onstatechange = connectSound
       } catch {
         compressing = false

@@ -173,6 +173,7 @@ const controls = playerControls({
     compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
     startedAt: () => streamStart,
     skimming: (seconds, forward) => skimTo(seconds, forward),
+    smoothJumps: true, // the sound fades around each jump (controls.js, FADE)
     keyframe: (seconds) => nearestKeyframe(seconds),
     menu: (menu) => {
       chatMenu(menu)
