@@ -104,18 +104,19 @@ export async function setEditionWatch(
   return updateGame(game.id, { editionWatches: list.length > 0 ? list : undefined })
 }
 
-// "Wrong key" on a key price alert (dueReminders.ts): the key that alerted isn't one I can use
-// (e.g. Xbox), so the watch goes on, skipping keys at that exact price (GG.deals gives only the
-// cheapest key's price, not its platform). A new setAt: a next alert is a new Calendar event.
-export async function ignoreAlertKey(eventId: string) {
+// A button on a price alert (dueReminders.ts): changes the watch that alerted (the game's own or
+// an edition's), only if it's still the same one (not changed or turned off since). The change
+// gets the watch's alerted price (null: leave it as it is); a new setAt makes a next alert a new
+// Calendar event.
+async function changeAlertedWatch(eventId: string, change: (w: PriceWatch, firedPrice: number) => Partial<PriceWatch> | null) {
   const match = eventId.match(/^price(\d+)t(\d+)(?:e(\d+))?$/)
   const game = match && (await db.games.get(gameId(Number(match[1]))))
   if (!match || !game) return
   const setAt = Number(match[2])
-  const rearm = <W extends PriceWatch>(w: W): W =>
-    w.firedPrice === undefined
-      ? w
-      : { ...w, firedAt: undefined, firedPrice: undefined, setAt: Date.now(), ignoredKeys: [...(w.ignoredKeys ?? []), w.firedPrice].slice(-5) }
+  const rearm = <W extends PriceWatch>(w: W): W => {
+    const changed = w.firedPrice === undefined ? null : change(w, w.firedPrice)
+    return changed ? { ...w, firedAt: undefined, firedPrice: undefined, setAt: Date.now(), ...changed } : w
+  }
   if (!match[3]) {
     if (game.watch?.setAt === setAt) await updateGame(game.id, { watch: rearm(game.watch) })
     return
@@ -125,6 +126,19 @@ export async function ignoreAlertKey(eventId: string) {
   if (!list.some((w) => w.id === id && w.setAt === setAt)) return
   await updateGame(game.id, { editionWatches: list.map((w) => (w.id === id && w.setAt === setAt ? rearm(w) : w)) })
 }
+
+// "Wrong key" on a key price alert: the key that alerted isn't one I can use (e.g. Xbox), so the
+// watch goes on, skipping keys at that exact price (GG.deals gives only the cheapest key's price,
+// not its platform)
+export const ignoreAlertKey = (eventId: string) =>
+  changeAlertedWatch(eventId, (w, firedPrice) => ({ ignoredKeys: [...(w.ignoredKeys ?? []), firedPrice].slice(-5) }))
+
+// "Not cheap enough" on any price alert (user, 2026-12-14): the watch goes on with its target just
+// under the alerted price (one cent), so the game window shows the new limit; a "lowest ever"
+// watch becomes a price one. Can be used again on the next alert. A free game can't go lower:
+// the watch stays alerted.
+export const notCheapEnough = (eventId: string) =>
+  changeAlertedWatch(eventId, (_w, firedPrice) => (firedPrice > 0 ? { when: 'price', target: firedPrice - 1 } : null))
 
 // "Stop watching": the game and all its editions
 export const stopWatching = (game: Game) => updateGame(game.id, { watch: undefined, editionWatches: undefined })

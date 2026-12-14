@@ -32,7 +32,7 @@ vi.mock('../src/editions', () => ({
 ;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
 
 const { db, setGameStatus, updateGame } = await import('../src/db')
-const { checkWatches } = await import('../src/priceWatch')
+const { checkWatches, ignoreAlertKey, notCheapEnough } = await import('../src/priceWatch')
 type Game = Parameters<typeof db.games.put>[0]
 
 const ID = 'igdb-1'
@@ -74,4 +74,38 @@ test('editions failing still lets the game alert, and the check counts as failed
   editionsFail = true
   expect(await checkWatches()).toBe(false)
   expect((await db.games.get(ID))!.watch!.firedPrice).toBe(500)
+})
+
+// "Not cheap enough" on an alert: the target goes just under the alerted price, again on the next
+// alert; only the watch that alerted ("price<IGDB id>t<setAt>")
+test('Not cheap enough: target just under the alerted price, a lowest-ever watch too', async () => {
+  await db.games.put(game({ watch: { when: 'low', setAt: 1, firedAt: 5, firedPrice: 749, ignoredKeys: [300] } }))
+  await notCheapEnough('price1t1')
+  const watch = (await db.games.get(ID))!.watch!
+  expect(watch).toMatchObject({ when: 'price', target: 748, ignoredKeys: [300] })
+  expect(watch.firedAt).toBeUndefined()
+  expect(watch.setAt).toBeGreaterThan(1)
+  // The next alert, clicked again: lower again
+  await updateGame(ID, { watch: { ...watch, firedAt: 6, firedPrice: 500 } })
+  await notCheapEnough(`price1t${watch.setAt}`)
+  expect((await db.games.get(ID))!.watch!.target).toBe(499)
+})
+
+test('Not cheap enough: a changed watch, a free game and an edition', async () => {
+  await db.games.put(game({
+    watch: { when: 'price', target: 1000, setAt: 2, firedAt: 5, firedPrice: 0 },
+    editionWatches: [{ kind: 'sub', id: 7, name: 'Deluxe', when: 'price', target: 2000, setAt: 3, firedAt: 5, firedPrice: 1500 }],
+  }))
+  await notCheapEnough('price1t1') // an older watch's alert: nothing
+  expect((await db.games.get(ID))!.watch!.setAt).toBe(2)
+  await notCheapEnough('price1t2') // free: can't go lower, stays alerted
+  expect((await db.games.get(ID))!.watch).toMatchObject({ setAt: 2, firedPrice: 0 })
+  await notCheapEnough('price1t3e7')
+  expect((await db.games.get(ID))!.editionWatches![0]).toMatchObject({ target: 1499, firedPrice: undefined })
+})
+
+test('Wrong key still skips the alerted key price', async () => {
+  await db.games.put(game({ watch: { when: 'price', target: 1000, setAt: 1, firedAt: 5, firedPrice: 620 } }))
+  await ignoreAlertKey('price1t1')
+  expect((await db.games.get(ID))!.watch).toMatchObject({ when: 'price', target: 1000, ignoredKeys: [620], firedAt: undefined })
 })

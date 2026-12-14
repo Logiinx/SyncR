@@ -4,6 +4,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Jeux**
+- **Nouveau :** « Pas assez bas » sur les alertes de prix : prochaine alerte sous ce prix (PC uniquement)
+- **Changé :** Mauvaise clé devient une icône de clé au bout des alertes de clé (PC uniquement)
+- **Corrigé :** Mauvaise clé absent des alertes de prix de clé avec SyncR en français
+
 ## [2.6.0] - 2026-12-14
 
 **Rappels**

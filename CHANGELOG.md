@@ -4,6 +4,11 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Games**
+- **New:** “Not cheap enough” on price alerts: next alert only below that price (PC only)
+- **Changed:** Wrong key is now a key icon at the end of key price alerts (PC only)
+- **Fixed:** Wrong key missing on key price alerts with SyncR in French
+
 ## [2.6.0] - 2026-12-14
 
 **Reminders**

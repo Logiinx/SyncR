@@ -6,7 +6,8 @@ import type { ReactNode } from 'react'
 // video's ✕. Email cards and reader (MailCards.tsx, MailReader.tsx), video cards (VideoAlertCards.tsx).
 // Reminder and battery cards (and the phone pop-up's Move by hand frame) keep a solid blue Done
 // (`filled`, user 2026-11-22); a narrow icon can also start the bar (`end: 'back'`: the Postpone
-// choices' way back).
+// choices' way back), or be a plain action at the end (`end: 'icon'`: a key price alert's Wrong key,
+// its words in the tooltip).
 export interface BarButton {
   label: string
   icon?: ReactNode
@@ -15,7 +16,7 @@ export interface BarButton {
   onClick: () => void
   primary?: boolean
   filled?: boolean
-  end?: 'delete' | 'close' | 'back'
+  end?: 'delete' | 'close' | 'back' | 'icon'
 }
 
 export default function CardBar({ buttons }: { buttons: BarButton[] }) {
@@ -27,7 +28,7 @@ export default function CardBar({ buttons }: { buttons: BarButton[] }) {
             key={button.label}
             className={`card-bar-end${button.end === 'delete' ? ' card-bar-delete' : ''}`}
             onClick={button.onClick}
-            title={button.label}
+            title={button.title ?? button.label}
             aria-label={button.label}
           >
             {button.icon}

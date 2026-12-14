@@ -3,10 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { syncAndWait } from './autoSync'
 import { refreshEvents } from './calendarEvents'
 import { db } from './db'
+import { t } from './i18n'
 import { playReminderSound } from './sounds'
 import { eventId, listEventAlerts, markAlertDone, markedElsewhere, MISSED_MS, snoozeAlert } from './eventAlerts'
 import { REMINDERS_TAB } from './reminders'
-import { ignoreAlertKey, priceEventGame } from './priceWatch'
+import { ignoreAlertKey, notCheapEnough, priceEventGame } from './priceWatch'
 import { clearCalendarOnPhone } from './phoneNotices'
 
 // What is due right now, used by the cards (ReminderAlerts.tsx) and the desktop pop-up
@@ -25,13 +26,14 @@ export interface DueItem {
   dueAt: number // when it came due (a snoozed one: when the snooze ended)
   notMoved: boolean // snoozed in SyncR only: the event couldn't be moved in Google
   colorId?: string // the event's Google color (the card's strip)
+  priceAlert: boolean // a game's price alert: also "Not cheap enough" (priceWatch.ts notCheapEnough)
   keyAlert: boolean // a price alert for a key: also "Wrong key" (priceWatch.ts ignoreAlertKey)
   elsewhere?: { done: boolean; text: string } // handled on the other device while its card showed: says so instead of buttons
 }
 
 // The buttons on a due item ('open': a click on the card's text; postpone: until when, worked out
 // by the card, ReminderAlerts.tsx)
-export type ReminderAction = 'done' | `postpone:${number}` | 'open' | 'wrongkey'
+export type ReminderAction = 'done' | `postpone:${number}` | 'open' | 'wrongkey' | 'notcheap'
 
 // A click on a card: SyncR shows the Reminders tab with the event's preview. RemindersView takes
 // the event (takeAlertEvent) when it opens, or right away if it's already open.
@@ -52,10 +54,12 @@ export function runAction(key: string, action: Exclude<ReminderAction, 'open'>) 
   if (action === 'done') return markAlertDone(key)
   // Done, and the watch goes on without that key price
   if (action === 'wrongkey') return ignoreAlertKey(eventId(key)).then(() => markAlertDone(key))
+  // Done, and the watch goes on below that price
+  if (action === 'notcheap') return notCheapEnough(eventId(key)).then(() => markAlertDone(key))
   return snoozeAlert(key, Number(action.slice('postpone:'.length)))
 }
 
-// Done, Wrong key or Postpone: the phone's Calendar notification for the event goes too. Done: for
+// Done, Wrong key, Not cheap enough or Postpone: the phone's Calendar notification for the event goes too. Done: for
 // 6 h if the phone isn't linked (Rust's cap); postponed: only until its new alert, which must stay.
 async function clearOnPhone(key: string, action: Exclude<ReminderAction, 'open'>) {
   const event = await db.events.get(eventId(key))
@@ -95,7 +99,9 @@ async function listItems() {
   const items: DueItem[] = alerts
     .map((a) => ({
       key: a.key, text: a.title, note: a.description, time: a.start, allDay: a.allDay, dueAt: a.dueAt, notMoved: a.notMoved, colorId: a.colorId,
-      keyAlert: !!priceEventGame(eventId(a.key)) && a.title.endsWith(' for a key'), // priceWatch.ts alertText
+      priceAlert: !!priceEventGame(eventId(a.key)),
+      // priceWatch.ts alertText's ending, in the language it was made in (English or the one shown)
+      keyAlert: !!priceEventGame(eventId(a.key)) && [' for a key', t('{price} for a key', { price: '' })].some((end) => a.title.endsWith(end)), // i18n-ok
     }))
     .sort((a, b) => a.dueAt - b.dueAt)
   return { items, marks: new Map(marks.map((mark) => [mark.key, mark])) }

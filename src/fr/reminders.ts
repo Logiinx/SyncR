@@ -76,6 +76,8 @@ export const reminders = {
   Postpone: 'Reporter',
   'Not a key I can use (e.g. Xbox): keep watching, skip keys at this price': 'Clé inutilisable (ex. Xbox) : continuer à surveiller, ignorer les clés à ce prix',
   'Wrong key': 'Mauvaise clé',
+  'Not cheap enough': 'Pas assez bas',
+  'Alert again only below this price': 'Alerter de nouveau seulement en dessous de ce prix',
   '{n} reminder': '{n} rappel',
   '{n} reminders': '{n} rappels',
   'Done all': 'Tout terminer',

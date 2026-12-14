@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
-import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound } from 'lucide-react'
+import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound, TrendingDown } from 'lucide-react'
 import CardBar from './CardBar'
 import { openAlertEvent, runAction, useChime, useDueReminders, type DueItem, type ReminderAction } from './dueReminders'
 import { useMailAlerts, useMailCheck } from './mailAlerts'
@@ -23,13 +23,17 @@ import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, usePostponeChoices 
 
 // One due event alert: a strip in the event's color (none: the accent), time, title, note. A click on the text
 // opens the event in SyncR (a price alert: its game). The card bar (CardBar.tsx): Done (solid blue),
-// Postpone (a key price alert: also Wrong key, see priceWatch.ts ignoreAlertKey); Postpone unfolds
+// Postpone; a price alert on the PC: also Not cheap enough (priceWatch.ts notCheapEnough; PC only,
+// user 2026-12-14: it wouldn't fit beside Wrong key on a phone, which has no tooltips), a key's also
+// Wrong key (ignoreAlertKey), then a narrow key icon at the end (mockup not-cheap-enough.html C: 4
+// words don't fit); Postpone unfolds
 // its choices in place of the buttons (inside the card: a menu could be cut off by the pop-up's edge):
 // the quick choices, then a box for a time of your own (PostponeBox).
 export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (action: ReminderAction) => void }) {
   const [snoozing, setSnoozing] = useState(false)
   const choices = usePostponeChoices() // loaded with the card, so Postpone opens complete
   const color = eventColor(item.colorId)
+  const notCheap = item.priceAlert && isPcApp()
   return (
     <div className="reminder-alert bar-card" style={color ? { borderLeftColor: color } : undefined}>
       <button className="reminder-alert-body" onClick={() => onAction('open')} title={t('Show in SyncR')}>
@@ -54,11 +58,22 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
           buttons={[
             { label: t('Done'), icon: <Check size={15} />, filled: true, onClick: () => onAction('done') },
             { label: t('Postpone'), icon: <Clock size={15} />, after: <ChevronDown size={14} />, onClick: () => setSnoozing(true) },
+            ...(notCheap
+              ? [{
+                  label: t('Not cheap enough'),
+                  icon: <TrendingDown size={15} />,
+                  title: t('Alert again only below this price'),
+                  onClick: () => onAction('notcheap'),
+                }]
+              : []),
             ...(item.keyAlert
               ? [{
                   label: t('Wrong key'),
                   icon: <KeyRound size={15} />,
-                  title: t('Not a key I can use (e.g. Xbox): keep watching, skip keys at this price'),
+                  title: notCheap
+                    ? `${t('Wrong key')}\n${t('Not a key I can use (e.g. Xbox): keep watching, skip keys at this price')}`
+                    : t('Not a key I can use (e.g. Xbox): keep watching, skip keys at this price'),
+                  end: notCheap ? ('icon' as const) : undefined,
                   onClick: () => onAction('wrongkey'),
                 }]
               : []),
