@@ -4,6 +4,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Board**
+- **Corrigé :** images des cartes bloquées sur « Chargement de l’image… » sur les autres appareils
+- **Corrigé :** images des cartes qui disparaissaient environ 30 jours après l’ajout
+
 **Notes**
 - **Corrigé :** Entrée après un titre de section sur téléphone créait des sections en trop
 

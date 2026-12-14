@@ -411,6 +411,11 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   const done = new Set<string>() // notes fully handled by an earlier step
   await countGlows(remoteNotes, remoteDeleted, synced, remoteRecords.get('cards')!)
   const imagesUsedIn = (notes: Note[]) => new Set(notes.flatMap((n) => imageIds(n.content)))
+  // Board cards have pictures too. Deleted cards count while their row is kept (they can come
+  // back): their pictures start their 30 days once the row is gone.
+  const addCardImages = async () => {
+    for (const card of await db.cards.toArray()) for (const image of imageIds(card.content)) used.add(image)
+  }
   const localAttachments = new Set(await db.attachments.toCollection().primaryKeys())
 
   // ---------- 0. Images used on this device that Dropbox doesn't have yet ----------
@@ -421,6 +426,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   // sync add theirs (storeNote, saveConflictCopy, step 4). An edit made during the sync is seen
   // by the next one: until then an image may count as used a bit longer, never less.
   const used = imagesUsedIn(await db.notes.toArray())
+  await addCardImages()
   const missingImages = [...used].filter((id) => !remoteAttachments.has(id) && localAttachments.has(id))
   // 20 at a time, so a first sync with many big images doesn't hold them all in memory
   for (let i = 0; i < missingImages.length; i += 20) {
@@ -578,6 +584,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   // ---------- 4b. Settings, cards, games, alerts, Video tab (recordFolders above) ----------
 
   for (const { folder, sync } of folders) await sync(remoteRecords.get(folder)!, key, result)
+  await addCardImages() // cards just received from other devices (see step 0)
 
   // ---------- 4d. Note history (historySync.ts) ----------
   // Never stops the sync: what isn't sent now is sent next time.
@@ -588,7 +595,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
     console.warn('Note history sync failed', e)
   }
 
-  // ---------- 5. Images used in notes that this device doesn't have yet ----------
+  // ---------- 5. Images used in notes and cards that this device doesn't have yet ----------
   // Checks all notes (`used`, step 0), so an image that wasn't in Dropbox yet last time arrives now.
   // `used` is shared with step 6 (neither step changes notes).
 
@@ -623,8 +630,8 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   return result
 
   async function tidyUp() {
-    // ---------- 6. Clean up images no note uses anymore ----------
-    // Deleted here and in Dropbox once no note on this device has used them for 30 days.
+    // ---------- 6. Clean up images no note or card uses anymore ----------
+    // Deleted here and in Dropbox once no note or card on this device has used them for 30 days.
     // The wait keeps Undo working, gives other devices time to sync, and keeps the images of
     // older versions in note history (kept 30 days too). If another device
     // still uses the image, it uploads it again (step 0).

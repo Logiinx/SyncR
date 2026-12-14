@@ -4,6 +4,10 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Board**
+- **Fixed:** card pictures stuck on “Image loading…” on your other devices
+- **Fixed:** card pictures vanishing about 30 days after being added
+
 **Notes**
 - **Fixed:** Enter after a section title on a phone making extra sections
 
