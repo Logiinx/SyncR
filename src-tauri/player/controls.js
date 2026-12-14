@@ -1308,6 +1308,24 @@ function playerControls(env, media) {
   let hoverTimer
   const speedName = (speed) => (speed === 1 ? labels.normal : speedText(speed))
   const tick = (button) => button.insertAdjacentHTML('beforeend', html(icon('check')))
+  // A row on two lines: its name (and tick) on top, a dim line under it, and a dimmer advice line
+  function detailed(button, text, advice) {
+    const top = document.createElement('span')
+    top.className = 'menu-top'
+    top.append(...button.childNodes)
+    const under = document.createElement('span')
+    under.className = 'menu-under'
+    under.textContent = text
+    button.classList.add('two-lines')
+    button.append(top, under)
+    if (advice) {
+      const tip = document.createElement('span')
+      tip.className = 'menu-under menu-advice'
+      tip.textContent = advice
+      button.append(tip)
+    }
+    return button
+  }
 
   // What fills the list or a panel: titles, rows, a sliding switch
   function builder(target) {
@@ -1340,8 +1358,12 @@ function playerControls(env, media) {
       target.append(button)
       return button
     }
-    // A choice that stays (redraws the menu), and one that's done (closes it)
-    const row = (text, on, action) => item(text, on, () => { action(); drawMenu() })
+    // A choice that stays (redraws the menu), and one that's done (closes it). detail: a dim line
+    // under its name saying what it does (like the app's settings)
+    const row = (text, on, action, detail) => {
+      const button = item(text, on, () => { action(); drawMenu() })
+      return detail ? detailed(button, detail) : button
+    }
     const pick = (text, on, action) => item(text, on, () => { action(); closeMenu(); drawSettings() })
     // The app's sliding switch: equal buttons, the blue fill and a faint one under the mouse slide
     // between them. choose(value) mustn't redraw the menu, or nothing slides. Nothing chosen (current
@@ -1446,23 +1468,6 @@ function playerControls(env, media) {
     if (labels.compressor) {
       panel('compressor', labels.compressor, soundValue(), ({ title, row, choices, element }) => { // the menu stays open, to compare them
         // A row with what it does on a second line, dim, and when to use it on a third, dimmer
-        const detailed = (button, text, advice) => {
-          const top = document.createElement('span')
-          top.className = 'menu-top'
-          top.append(...button.childNodes)
-          const under = document.createElement('span')
-          under.className = 'menu-under'
-          under.textContent = text
-          button.classList.add('two-lines')
-          button.append(top, under)
-          if (advice) {
-            const tip = document.createElement('span')
-            tip.className = 'menu-under menu-advice'
-            tip.textContent = advice
-            button.append(tip)
-          }
-          return button
-        }
         // A dim line that keeps the height of the tallest text it can show (texts), so the menu
         // doesn't jump when it changes (the menu sits on the bottom: a taller line pushes the
         // switch up). They all lie in the same spot, hidden; the shown one on top. Returns its setter.

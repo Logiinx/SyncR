@@ -863,18 +863,18 @@ function drawChatPanel({ title, row, choices, element: menu }) {
     chatBlack = !chatBlack
     localStorage.setItem('player.chatBlack', chatBlack ? 1 : 0)
     drawChatLook()
-  })
+  }, labels.chatBlackDetail)
   row(labels.chatSoft, chatSoft, () => {
     chatSoft = !chatSoft
     localStorage.setItem('player.chatSoft', chatSoft ? 1 : 0)
     drawChatLook()
-  })
+  }, labels.chatSoftDetail)
   title(labels.chatMessages)
   row(labels.chatHideBots, hideBots, () => {
     hideBots = !hideBots
     localStorage.setItem('player.hideBots', hideBots ? 1 : 0)
     redrawChat()
-  })
+  }, labels.chatHideBotsDetail)
   const names = document.createElement('input')
   names.id = 'bot-names'
   names.type = 'text'
@@ -895,7 +895,7 @@ function drawChatPanel({ title, row, choices, element: menu }) {
     showTimes = !showTimes
     localStorage.setItem('player.chatTimes', showTimes ? 1 : 0)
     redrawChat()
-  })
+  }, labels.chatTimesDetail)
   drawTiming(title, menu)
   title(labels.chatWindowTitle)
   choices([{ value: false, text: labels.chatBeside }, { value: true, text: labels.chatOver }], chatOver, (on) => {

@@ -797,8 +797,8 @@
         // Like the Twitch player's Miscellaneous panel (timeline.js)
         menu: ({ panel }) => panel('misc', labels.miscTitle, '', ({ row, title }) => {
           title(labels.barTitle)
-          row(labels.mostReplayed, heatOn, toggleHeat)
-          row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch)
+          row(labels.mostReplayed, heatOn, toggleHeat, labels.mostReplayedDetail)
+          row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail)
         }, 'misc'),
       },
     }, media)
