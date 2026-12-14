@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** Window Layout module: windows go back where you saved them (PC only)
+- **Changed:** badge place and size now in Settings → Alerts → Badges (PC only)
 
 **Games**
 - **New:** “Not cheap enough” on price alerts: next alert only below that price (PC only)

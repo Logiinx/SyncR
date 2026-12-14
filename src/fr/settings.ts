@@ -267,15 +267,18 @@ export const settings = {
   // Keyboard language (KeyboardLanguageSettings.tsx)
   'Keyboard language': 'Langue du clavier',
   'A FR or EN badge each time the language changes.': 'Un badge FR ou EN à chaque changement de langue.',
-  'For a moment, in a corner of a screen. A click on it switches to the next language. Off: nothing shows. This device only.': 'Un instant, dans un coin d’écran. Un clic dessus passe à la langue suivante. Désactivé : rien ne s’affiche. Cet appareil uniquement.',
+  'For a moment, in a corner of a screen (Alerts → Badges). A click on it switches to the next language. Off: nothing shows. This device only.':
+    'Un instant, dans un coin d’écran (Alertes → Badges). Un clic dessus passe à la langue suivante. Désactivé : rien ne s’affiche. Cet appareil uniquement.',
+  // Badges (BadgeSettings.tsx)
+  Badges: 'Badges',
   'Click a corner on the picture.': 'Cliquez sur un coin de l’image.',
-  'Chosen screen: the corner of the screen you click on the picture below. The one you’re typing in: that corner of the screen where the window you type in is.':
-    'Écran choisi : le coin de l’écran sur lequel vous cliquez dans l’image ci-dessous. Celui où vous tapez : ce coin de l’écran où se trouve la fenêtre dans laquelle vous tapez.',
+  'For Keyboard language and Window Layout. Chosen screen: the corner of the screen you click on the picture below. Active window: that corner of the screen where the window in front is.':
+    'Pour Langue du clavier et Disposition des fenêtres. Écran choisi : le coin de l’écran sur lequel vous cliquez dans l’image ci-dessous. Fenêtre active : ce coin de l’écran où se trouve la fenêtre au premier plan.',
   Screen: 'Écran',
   'Chosen screen': 'Écran choisi',
-  'The one you’re typing in': 'Celui où vous tapez',
+  'Active window': 'Fenêtre active',
   Corner: 'Coin',
-  'A screen you choose, or the one you’re typing in.': 'Un écran choisi, ou celui où vous tapez.',
+  'A screen you choose, or the one with the window in front.': 'Un écran choisi, ou celui de la fenêtre au premier plan.',
   // Window Layout (WindowLayoutSettings.tsx)
   'Window Layout': 'Disposition des fenêtres',
   'Puts your windows back where you want them.': 'Remet vos fenêtres là où vous les voulez.',
@@ -299,6 +302,13 @@ export const settings = {
   'Remove from the list': 'Retirer de la liste',
   'Ctrl+Alt+S saves it again.': 'Ctrl+Alt+S l’enregistre de nouveau.',
   'Screen not connected': 'Écran non branché',
+  // Window Layout's badge (windowLayout.ts)
+  'Saved|window badge': 'Enregistrée',
+  'Put back|window badge': 'Remise en place',
+  'Not saved|window badge': 'Non enregistrée',
+  'No saved window open': 'Aucune fenêtre enregistrée ouverte',
+  '{n} window': '{n} fenêtre',
+  '{n} windows': '{n} fenêtres',
   maximized: 'agrandie',
   'size only': 'taille seulement',
   Spotify: 'Spotify',

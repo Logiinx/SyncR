@@ -45,6 +45,7 @@
     "allow-show-tray",
     "allow-screen-names",
     "allow-black-screen-config",
+    "allow-badge-config",
     "allow-keyboard-language-config",
     "allow-window-layout-config",
     "allow-mouse-battery-config",

@@ -10,6 +10,7 @@
 // included, as Windows gives it) and is maximized there.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
+use crate::badge::{Badge, Click, Mark};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -51,6 +52,8 @@ pub struct App {
   id: String,
   exe: String, // the program's file name, "Discord.exe"
   #[serde(default)]
+  name: String, // its own name, "Discord" (shown on the badge)
+  #[serde(default)]
   title: Option<String>, // only windows whose title has this text; empty or none = any
   #[serde(default)]
   size_only: bool,
@@ -73,6 +76,32 @@ pub struct Config {
   on: bool,
   #[serde(default)]
   apps: Vec<App>,
+  #[serde(default)]
+  words: Words,
+}
+
+// The badge's words, in SyncR's language (windowLayout.ts). "{n}": the number of windows.
+#[derive(serde::Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+struct Words {
+  saved: String,
+  put_back: String,
+  not_saved: String,
+  screen_not_connected: String,
+  none_open: String,
+  one_window: String,
+  windows: String,
+}
+
+fn words() -> Words {
+  lock(&CONFIG).as_ref().map(|config| config.words.clone()).unwrap_or_default()
+}
+
+// The badge (badge.rs): "✓ Saved · Discord"
+fn badge(done: bool, text: &str, name: &str) {
+  let text = if name.is_empty() { text.to_string() } else { format!("{text} · {name}") };
+  let mark = if done { Mark::Done } else { Mark::NotDone };
+  crate::badge::show(Badge { mark: Some(mark), text, click: Click::Nothing });
 }
 
 // What Ctrl+Alt+S sends to the page
@@ -284,10 +313,16 @@ fn save_front() {
   let Some(place) = place_of(window) else { return };
   let title = title(window);
   let id = saved_app(&apps(), &exe, &title).map(|app| app.id.clone());
-  let name = program_name(&path).unwrap_or_else(|| exe.trim_end_matches(".exe").trim_end_matches(".EXE").to_string());
+  let name = shown_name(&exe, &path);
   if let Some(app) = APP.get() {
+    badge(true, &words().saved, &name);
     let _ = app.emit("window-layout-saved", Saved { id, exe, name, title, place });
   }
+}
+
+// The program's own name ("Brave Browser"), else its file name without .exe
+fn shown_name(exe: &str, path: &[u16]) -> String {
+  program_name(path).unwrap_or_else(|| exe.trim_end_matches(".exe").trim_end_matches(".EXE").to_string())
 }
 
 fn restore_front() {
@@ -295,8 +330,14 @@ fn restore_front() {
   if !app_window(window) {
     return;
   }
-  if let Some(app) = app_of(window, &apps()) {
-    put_back(window, &app, true);
+  let words = words();
+  match app_of(window, &apps()) {
+    Some(app) if put_back(window, &app, true) => badge(true, &words.put_back, &app.name),
+    Some(app) => badge(false, &words.screen_not_connected, &app.name),
+    None => {
+      let name = program(window).map(|(exe, path)| shown_name(&exe, &path)).unwrap_or_default();
+      badge(false, &words.not_saved, &name);
+    }
   }
 }
 
@@ -305,13 +346,28 @@ fn restore_all() {
   let apps = apps();
   let windows = shown_windows();
   let mut done: Vec<String> = Vec::new();
+  let (mut moved, mut no_screen) = (0, 0);
   for window in windows {
     let Some(app) = app_of(window, &apps) else { continue };
     if done.contains(&app.id) {
       continue;
     }
     done.push(app.id.clone());
-    put_back(window, &app, true);
+    if put_back(window, &app, true) {
+      moved += 1;
+    } else {
+      no_screen += 1;
+    }
+  }
+  // "✓ Put back · 3 windows"; none: why
+  let words = words();
+  if moved > 0 {
+    let count = if moved == 1 { &words.one_window } else { &words.windows };
+    badge(true, &words.put_back, &count.replace("{n}", &moved.to_string()));
+  } else if no_screen > 0 {
+    badge(false, &words.screen_not_connected, "");
+  } else {
+    badge(false, &words.none_open, "");
   }
 }
 
@@ -453,31 +509,31 @@ fn monitor_path_of(window: HWND) -> Option<String> {
 }
 
 // Moves a window to its saved place. by_hand: a shortcut (a minimized window comes back too).
-// Its saved screen not connected: left where it is (for now).
-fn put_back(window: HWND, app: &App, by_hand: bool) {
+// Its saved screen not connected: left where it is (for now), false.
+fn put_back(window: HWND, app: &App, by_hand: bool) -> bool {
   let place = &app.place;
+  let monitor = if app.size_only { None } else { monitors().into_iter().find(|monitor| monitor.path == place.screen) };
+  if !app.size_only && monitor.is_none() {
+    return false;
+  }
   unsafe {
     if IsIconic(window) != 0 {
       if !by_hand {
-        return;
+        return true;
       }
       ShowWindow(window, SW_RESTORE);
     }
   }
-  let monitor = if app.size_only { None } else { monitors().into_iter().find(|monitor| monitor.path == place.screen) };
-  if !app.size_only && monitor.is_none() {
-    return;
-  }
   if place.maximized {
     maximize(window, app, monitor.as_ref());
-    return;
+    return true;
   }
   unsafe {
     if IsZoomed(window) != 0 {
       ShowWindow(window, SW_SHOWNOACTIVATE); // back to its normal size first
     }
   }
-  let Some(now) = frame(window) else { return };
+  let Some(now) = frame(window) else { return true };
   let (x, y) = match &monitor {
     Some(monitor) => (monitor.rect.left + place.x, monitor.rect.top + place.y),
     None => (now.left, now.top),
@@ -488,6 +544,7 @@ fn put_back(window: HWND, app: &App, by_hand: bool) {
   for _ in 0..2 {
     move_frame(window, &target);
   }
+  true
 }
 
 // A window whose saved place is maximized: its normal place set on the saved monitor, then

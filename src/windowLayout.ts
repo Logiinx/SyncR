@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import { changed, db } from './db'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
+import { subscribe as onLanguageChange, t } from './i18n'
 
 // Window Layout module (PC, Settings → Window Layout): saved places for other apps' windows. The
 // work is in Rust (window_layout.rs): Ctrl+Alt+S there sends the window in front here, which adds
@@ -81,8 +82,20 @@ async function saveApps(apps: WindowApp[]) {
 
 function send() {
   if (!isPcApp() || !loaded) return
-  invoke('window_layout_config', { config: { on: current.on, apps: current.apps } }).catch(console.error)
+  invoke('window_layout_config', { config: { on: current.on, apps: current.apps, words: badgeWords() } }).catch(console.error)
 }
+
+// The badge's words after a shortcut (window_layout.rs: "✓ Saved · Discord", "✓ Put back · 3
+// windows"). Only 1 window takes the singular: 0 has its own words.
+const badgeWords = () => ({
+  saved: t('Saved|window badge'),
+  putBack: t('Put back|window badge'),
+  notSaved: t('Not saved|window badge'),
+  screenNotConnected: t('Screen not connected'),
+  noneOpen: t('No saved window open'),
+  oneWindow: t('{n} window'),
+  windows: t('{n} windows'),
+})
 
 // What was saved, without anything broken (an older or newer version)
 function validApps(value: unknown): WindowApp[] {
@@ -115,4 +128,5 @@ export function followWindowLayout() {
     update({ apps: validApps(row?.value) })
   })
   if (isPcApp()) void listen<Saved>('window-layout-saved', (event) => saved(event.payload))
+  onLanguageChange(send)
 }

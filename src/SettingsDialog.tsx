@@ -45,6 +45,7 @@ import { useMouseBattery } from './mouseBattery'
 import { useBlackScreen } from './blackScreen'
 import { useKeyboardLanguage } from './keyboardLanguage'
 import KeyboardLanguageSection from './KeyboardLanguageSettings'
+import BadgeSection from './BadgeSettings'
 import WindowLayoutSection from './WindowLayoutSettings'
 import { useWindowLayout } from './windowLayout'
 import { useHardware } from './hardware'
@@ -455,6 +456,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         <>
           <h4 className="settings-card-sub">{t('Pop-up')}</h4>
           <PopupPlace background={background} onChange={updateBackground} />
+          <BadgeSection />
         </>
       )}
       <h4 className="settings-card-sub calendar-part">{t('Reminders')}</h4>

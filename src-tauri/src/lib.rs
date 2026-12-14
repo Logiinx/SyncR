@@ -9,6 +9,8 @@ mod black_screen;
 #[cfg(windows)]
 mod hardware;
 #[cfg(windows)]
+mod badge;
+#[cfg(windows)]
 mod keyboard_language;
 #[cfg(windows)]
 mod link_shortcut;
@@ -619,6 +621,7 @@ pub fn run() {
       link_shortcut::start_link_shortcut,
       screens::screen_names,
       black_screen::black_screen_config,
+      badge::badge_config,
       keyboard_language::keyboard_language_config,
       window_layout::window_layout_config,
       mouse_battery::mouse_battery_config,

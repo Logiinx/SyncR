@@ -21,6 +21,7 @@ import { followSectionColors, followSectionOrder } from './videoSections'
 import { followLinkSites } from './linkPreviews'
 import { startMouseBattery } from './mouseBattery'
 import { startBlackScreen } from './blackScreen'
+import { startBadge } from './badge'
 import { startKeyboardLanguage } from './keyboardLanguage'
 import { followWindowLayout } from './windowLayout'
 import { startHardware } from './hardware'
@@ -50,6 +51,7 @@ if (!isPopup) startTrayTexts()
 if (!isPopup) showTray()
 if (!isPopup) startMouseBattery()
 if (!isPopup) startBlackScreen()
+if (!isPopup) startBadge()
 if (!isPopup) startKeyboardLanguage()
 if (!isPopup) startHardware()
 if (!isPopup) startSpotify()

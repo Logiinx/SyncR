@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** module Disposition des fenêtres : les fenêtres reviennent à leur place (PC uniquement)
+- **Changé :** place et taille du badge dans Paramètres → Alertes → Badges (PC uniquement)
 
 **Jeux**
 - **Nouveau :** « Pas assez bas » sur les alertes de prix : prochaine alerte sous ce prix (PC uniquement)
