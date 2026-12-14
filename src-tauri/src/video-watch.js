@@ -499,22 +499,57 @@
         return null
       }
     }
+    // Returns { index, at }: at = a moment YouTube's lookup gives that picture (null: guessed).
     const NEWEST_WITHIN = 300 // seconds before the point asked, looking for the newest picture
-    const livePictureIndex = (kind, seconds, newest) => {
+    const livePicture = (kind, seconds, newest) => {
       const index = youtubePicture(seconds)
       if (index === null) {
         const guess = estimatedLivePicture(kind, seconds)
-        return newest || guess === Math.floor(seconds / kind.interval) ? guess : -1
+        return { index: newest || guess === Math.floor(seconds / kind.interval) ? guess : -1, at: null }
       }
-      if (index >= 0 || !newest) return index
+      if (index >= 0 || !newest) return { index, at: seconds }
       let [known, unknown] = [seconds - NEWEST_WITHIN, seconds]
-      if (!(youtubePicture(known) >= 0)) return -1
+      if (!(youtubePicture(known) >= 0)) return { index: -1, at: null }
       while (unknown - known > 1) {
         const middle = (known + unknown) / 2
         if (youtubePicture(middle) >= 0) known = middle
         else unknown = middle
       }
-      return youtubePicture(known)
+      return { index: youtubePicture(known), at: known }
+    }
+    // The stretch a live's picture stands for ({ from, to }, seconds; to = Infinity: until the end),
+    // from YouTube's lookup too, as plain math drifts: a picture's length at a time until its number
+    // changes, then halved down to a tenth of a second. Kept per picture once the next one is known
+    // (they never move); null if not found.
+    const liveStretch = (kind, index, at) => {
+      if (at === null) return { from: index * kind.interval, to: (index + 1) * kind.interval }
+      kind.stretches ||= new Map()
+      if (kind.stretches.has(index)) return kind.stretches.get(index)
+      const length = player.getDuration() || 0
+      const edge = (step) => {
+        let inside = at
+        let outside = null
+        for (let tries = 0; tries < 20 && outside === null; tries++) {
+          const next = Math.min(Math.max(inside + step * kind.interval, 0), length || Infinity)
+          if (next === inside) return step < 0 ? 0 : Infinity // the video's start or end
+          if (youtubePicture(next) === index) inside = next
+          else outside = next
+        }
+        if (outside === null) return null
+        while (Math.abs(outside - inside) > 0.1) {
+          const middle = (inside + outside) / 2
+          if (youtubePicture(middle) === index) inside = middle
+          else outside = middle
+        }
+        return step < 0 ? inside : outside
+      }
+      const from = edge(-1)
+      const to = edge(1)
+      if (from === null || to === null) return null
+      const stretch = { from, to }
+      // The newest picture's end is where YouTube has none yet: asked again once it has
+      if (to === Infinity || youtubePicture(to) >= 0) kind.stretches.set(index, stretch)
+      return stretch
     }
     // Only if a later YouTube drops its lookup: seconds ÷ length, and while live nothing past the
     // sheet before the one being filled (a sheet goes online once full)
@@ -525,15 +560,25 @@
       const perSheet = kind.cols * kind.rows
       return Math.min(index, Math.floor(edge.seekableEnd / kind.interval / perSheet) * perSheet - 1)
     }
+    // The picture at a moment, as controls.js shows it, with the stretch it stands for (from / to,
+    // seconds; the last one until the end)
     const pictureAt = (seconds, newest = true) => {
       if (!previews) return null
       const { width, height, count, cols, rows } = previews
       const interval = previews.interval || (player.getDuration() || 0) / count
       if (!(interval > 0)) return null
-      const index = previews.live ? livePictureIndex(previews, seconds, newest) : Math.min(Math.floor(seconds / interval), count - 1)
+      let index, stretch
+      if (previews.live) {
+        const found = livePicture(previews, seconds, newest)
+        index = found.index
+        if (index >= 0) stretch = liveStretch(previews, index, found.at)
+      } else {
+        index = Math.min(Math.floor(seconds / interval), count - 1)
+        stretch = { from: index * interval, to: index === count - 1 ? Infinity : (index + 1) * interval }
+      }
       if (index < 0) return null
       const spot = index % (cols * rows)
-      return { address: sheetAddress(previews, index), width, height, cols, column: spot % cols, row: Math.floor(spot / cols) }
+      return { address: sheetAddress(previews, index), width, height, cols, column: spot % cols, row: Math.floor(spot / cols), ...stretch }
     }
 
     // ---- The waiting screen at the start (startSkip.js) ---------------------------------------------
