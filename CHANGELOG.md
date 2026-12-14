@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **New:** Window Layout module: windows go back where you saved them (PC only)
+
 **Games**
 - **New:** “Not cheap enough” on price alerts: next alert only below that price (PC only)
 - **Changed:** Wrong key is now a key icon at the end of key price alerts (PC only)

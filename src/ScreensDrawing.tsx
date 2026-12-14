@@ -87,9 +87,11 @@ const GAP = 3
 const percent = (part: number) => `${part * 100}%`
 
 // The whole picture's box. The gap around each screen sticks out by GAP, so the screens' outer
-// edges line up with the names.
-export function pictureStyle(ratio: number): React.CSSProperties {
-  return { aspectRatio: `${ratio}`, width: `calc(min(100%, ${MAX_WIDTH}px, ${MAX_HEIGHT * ratio}px) + ${2 * GAP}px)`, margin: -GAP }
+// edges line up with the names. wide: as wide as the row allows (Window Layout's, where windows are
+// drawn on it), still at most MAX_HEIGHT tall.
+export function pictureStyle(ratio: number, wide = false): React.CSSProperties {
+  const width = wide ? '100%' : `min(100%, ${MAX_WIDTH}px)`
+  return { aspectRatio: `${ratio}`, width: `calc(min(${width}, ${MAX_HEIGHT * ratio}px) + ${2 * GAP}px)`, margin: -GAP }
 }
 
 // One screen's place in the picture

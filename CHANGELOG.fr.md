@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** module Disposition des fenêtres : les fenêtres reviennent à leur place (PC uniquement)
+
 **Jeux**
 - **Nouveau :** « Pas assez bas » sur les alertes de prix : prochaine alerte sous ce prix (PC uniquement)
 - **Changé :** Mauvaise clé devient une icône de clé au bout des alertes de clé (PC uniquement)
