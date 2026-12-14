@@ -57,19 +57,7 @@ export const DragSections = Extension.create({
 
   addKeyboardShortcuts() {
     return {
-      // In a title: open the section if it's closed, cursor on its first line
-      Enter: ({ editor }) => {
-        const { state, view } = editor
-        const { $head } = state.selection
-        if ($head.parent.type.name !== 'detailsSummary') return false
-        const section = view.nodeDOM($head.before($head.depth - 1))
-        if (section instanceof HTMLElement) toggleSection(section, true)
-        // Read the state again: opening may have changed it
-        const tr = view.state.tr
-        tr.setSelection(Selection.near(tr.doc.resolve($head.after() + 1)))
-        view.dispatch(tr.scrollIntoView())
-        return true
-      },
+      Enter: ({ editor }) => enterInTitle(editor.view),
     }
   },
 
@@ -81,7 +69,7 @@ export const DragSections = Extension.create({
           shown = view
           return new SectionDragger(view)
         },
-        props: { handleDOMEvents: { dragstart: blockTitleDrag } },
+        props: { handleDOMEvents: { dragstart: blockTitleDrag, beforeinput: androidEnterInTitle } },
         appendTransaction: (transactions, _old, state) => {
           if (!shown || !transactions.some((tr) => tr.selectionSet) || transactions.some((tr) => tr.docChanged)) return null
           const fixed = cursorOutOfHidden(shown, state)
@@ -91,6 +79,33 @@ export const DragSections = Extension.create({
     ]
   },
 })
+
+// In a title: open the section if it's closed, cursor on its first line
+function enterInTitle(view: EditorView): boolean {
+  const { $head } = view.state.selection
+  if ($head.parent.type.name !== 'detailsSummary') return false
+  const section = view.nodeDOM($head.before($head.depth - 1))
+  if (section instanceof HTMLElement) toggleSection(section, true)
+  // Read the state again: opening may have changed it
+  const tr = view.state.tr
+  tr.setSelection(Selection.near(tr.doc.resolve($head.after() + 1)))
+  view.dispatch(tr.scrollIntoView())
+  return true
+}
+
+// On Android, ProseMirror ignores the Enter key (keyboards send it in confusing ways): the
+// browser makes the new line itself and ProseMirror reads it back. In a title, the browser
+// splits the section's HTML, which came back as new sections nested in it, cursor in an empty
+// title (user, 2026-12-14). So in a title, the browser's new line is stopped and ours runs.
+function androidEnterInTitle(view: EditorView, event: Event): boolean {
+  const type = (event as InputEvent).inputType
+  if (type !== 'insertParagraph' && type !== 'insertLineBreak') return false
+  // Letters the keyboard just put in the title come in first
+  ;(view as unknown as { domObserver: { flush(): void } }).domObserver.flush()
+  if (view.state.selection.$head.parent.type.name !== 'detailsSummary') return false
+  event.preventDefault()
+  return enterInTitle(view)
+}
 
 // Open or close a section on screen, without focusing the editor. The arrow's own click also
 // focuses it at the cursor it last had: on a phone that opened the keyboard, often with the

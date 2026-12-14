@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Notes**
+- **Fixed:** Enter after a section title on a phone making extra sections
+
 ## [2.5.6] - 2026-12-12
 
 **Video** (PC only)
