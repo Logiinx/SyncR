@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-14
+
 **Reminders**
 - **New:** Done or Postpone also clears the phone’s Calendar alert (PC only)
 

@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-14
+
 **Rappels**
 - **Nouveau :** Terminé ou Reporter efface aussi l’alerte Agenda du téléphone (PC uniquement)
 
