@@ -19,7 +19,7 @@ import Spinner from './Spinner'
 import { channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import { openSettings } from './openSettings'
-import { dragInQueue, dragPlaylist, dragFolder, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
+import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import { FOLDER_ICON, FolderIcon, folderCircleStyle, folderIconName } from './folderIcons'
 import { withIcon } from './richText'
@@ -32,7 +32,7 @@ import { playVideo, type UpNext } from './videoPlayer'
 import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
 import { changePlaylist, playlistAddress, removePlaylist } from './videoPlaylists'
 import { resumePosition, useResumePosition } from './videoPositions'
-import { addToQueue, leaveQueue, useQueue } from './videoQueue'
+import { addToQueue, leaveQueue, placeInQueue, useQueue } from './videoQueue'
 import { playtimeText } from './playtimes'
 import { byMonth, monthLabel } from './videoMonths'
 import { VideoCardContent, VideoThumb } from './VideoHoverCard'
@@ -260,7 +260,8 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
 // toQueue: it can be dragged into the Queue (videoDrag.ts); a playlist's video only there.
 // Picking several videos (Ctrl+click, Shift+click a range; user, 2026-11-18): a row's part of it.
 // Its key is the row's data-item, so a video shown twice (Queue and below) is two rows.
-type RowPick = { on: boolean; many: boolean; click: (e: React.MouseEvent, key: string) => void; drop: () => void; menu: (x: number, y: number) => void }
+// drag: all the picked ones dragged together (videoDrag.ts dragPicked).
+type RowPick = { on: boolean; many: boolean; click: (e: React.MouseEvent, key: string) => void; drop: () => void; menu: (x: number, y: number) => void; drag: (e: React.PointerEvent<HTMLElement>) => void }
 const rowKey = (videoId: string, playlistId?: string, queued?: string) => `${queued ? 'queued ' : ''}${playlistId ? `${playlistId} ${videoId}` : videoId}` // i18n-ok
 
 // A row's folder button (shown on hover): the folder's icon and name, if it says one; open = its list is showing
@@ -324,8 +325,14 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
       data-queue-group={queued}
       data-queue-id={queued && video.id}
       {...restProps}
-      // No dragging while several are picked (user): which ones would move isn't clear
-      onPointerDown={pick?.many ? undefined : queued ? (e) => dragInQueue(e, video, { episode: !!playlistId }) : playlistId && !toQueue ? undefined : (e) => dragVideo(e, video, { toQueue, episode: !!playlistId })}
+      // One of several picked: all of them go (user, 2026-12-15). Another row (or the Queue's copy of
+      // one, which only changes its place there) goes alone and the picks drop, as with right-click.
+      onPointerDown={
+        pick?.many && pick.on && !queued ? pick.drag
+        : queued ? (e) => dragInQueue(e, video, { episode: !!playlistId, onLift: pick?.many ? pick.drop : undefined })
+        : playlistId && !toQueue ? undefined
+        : (e) => dragVideo(e, video, { toQueue, episode: !!playlistId, onLift: pick?.many ? pick.drop : undefined })
+      }
       onDragStart={(e) => e.preventDefault()} // the thumbnail's own dragging
       // On one of several picked: a menu for all of them. Else the usual one-video menu; the picks
       // drop, so it's clear it's for this one, like Windows Explorer (user, 2026-12-15)
@@ -741,8 +748,9 @@ function VideoView() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  // The picks drop on another list or follow, on Escape (a menu or window open closes first), and
-  // on a click on empty space in the tab (a scroll bar's isn't a click)
+  // The picks drop on another list or follow, on Escape (a menu or window open closes first; while
+  // dragging, it only puts the drag back), and on a click on empty space in the tab (a scroll bar's
+  // isn't a click)
   useEffect(() => {
     pickStart.current = null
     setPicks(new Set())
@@ -754,7 +762,7 @@ function VideoView() {
       pickStart.current = null
       setPicks(new Set())
     }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.context-menu, .dialog') && drop()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.context-menu, .dialog') && !pageRef.current?.querySelector('.lifted') && drop()
     // Pressed and let go on empty space: a press on a row let go elsewhere (trying to drag) keeps them,
     // so does dragging a column's line (videoColumnWidths.ts marks it while the mouse is on it).
     // A menu's line isn't empty space: dropping them first would close the menu before its click
@@ -819,7 +827,7 @@ function VideoView() {
     if (video.gone) return undefined
     const key = rowKey(video.id, playlistId, queued)
     pickRows.set(key, { video, episode: !!playlistId })
-    return { on: picks.has(key), many: picks.size > 1, click: clickPick, drop: dropPicks, menu: (x, y) => setPickMenu({ x, y }) }
+    return { on: picks.has(key), many: picks.size > 1, click: clickPick, drop: dropPicks, menu: (x, y) => setPickMenu({ x, y }), drag: dragPicks }
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[], depth = 0) => (
@@ -1609,6 +1617,56 @@ function VideoView() {
       ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: pickAction(() => pickedVideos.filter((video) => video.folderId).forEach((video) => void moveToFolder(video, null))) }]
       : []),
   ]
+  // Several dragged onto a folder line or into the Queue (videoDrag.ts dragPicked): those that can
+  // go, then the message says how many and why the others stayed, with Undo (mockup
+  // video-selection-bar-2.html 4A). The picks drop once they're moved.
+  function dragPicks(e: React.PointerEvent<HTMLElement>) {
+    dragPicked(e, picked, {
+      toQueue: picked.filter(({ video, episode }) => toQueue(video, episode)).map(({ video }) => video),
+      onFolder: async (folderId, videos) => {
+        const before = await Promise.all(videos.map(async (video) => ({ videoId: video.id, place: await moveToFolder(video, folderId) })))
+        const place = folderId ? placeLabel(folderOf(folderId)) : t('To sort')
+        const stayed = picked.filter(({ video }) => !videos.includes(video)).map(({ video, episode }): Stayed => (episode ? 'episode' : video.folderId === folderId ? 'there' : 'song'))
+        const label = plural(videos.length, '{n} video moved to {place}', '{n} videos moved to {place}', { place })
+        setUndo({ label: withStayed(label, stayed), restore: () => {
+          setUndo(null)
+          void putPlacesBack(before)
+        } })
+        dropPicks()
+      },
+      // In the list's order, where the gap was (before: the Queue's video after it, after: the one before)
+      onQueue: (videos, before, after) => {
+        let last = after
+        for (const video of videos) {
+          placeInQueue(video.id, before, last)
+          last = video.id
+        }
+        const stayed = pickedVideos.filter((video) => !videos.includes(video)).map((video): Stayed => (queuedIds.has(video.id) ? 'queued' : video.watched ? 'watched' : 'other'))
+        const label = plural(videos.length, '{n} video added to the Queue', '{n} videos added to the Queue')
+        setUndo({ label: withStayed(label, stayed), restore: () => {
+          setUndo(null)
+          leaveQueue(pickedIds(videos))
+        } })
+        dropPicks()
+      },
+    })
+  }
+  // "2 videos moved to Trips · 1 stayed (a playlist’s video)": the reason when it's the same for all
+  type Stayed = 'episode' | 'song' | 'there' | 'queued' | 'watched' | 'other'
+  function withStayed(label: string, stayed: Stayed[]) {
+    const n = stayed.length
+    if (!n) return label
+    const reasons: Record<Stayed, string | null> = {
+      episode: plural(n, 'a playlist’s video', 'a playlist’s videos'),
+      song: plural(n, 'a song', 'songs'),
+      there: t('already there'),
+      queued: t('already in the Queue'),
+      watched: plural(n, 'already watched|one', 'already watched'),
+      other: null,
+    }
+    const reason = stayed.every((one) => one === stayed[0]) ? reasons[stayed[0]] : null
+    return `${label} · ${reason ? plural(n, '{n} stayed ({reason})|one', '{n} stayed ({reason})', { reason }) : plural(n, '{n} stayed|one', '{n} stayed')}`
+  }
   // Right-click on one of several picked: the bar's actions for all of them (mockup
   // video-selection-bar-2 part 2). Grayed when none can take it, like the other menus.
   const pickMenuItems = (): MenuItem[] => [

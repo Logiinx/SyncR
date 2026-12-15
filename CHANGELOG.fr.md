@@ -22,6 +22,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** l’aperçu de la barre montre son passage, début → fin (⚙️ → Divers)
 - **Nouveau :** Tout sélectionner dans la barre des vidéos choisies, ou Ctrl+A
 - **Nouveau :** clic droit sur une vidéo choisie : un menu pour toutes les choisies
+- **Nouveau :** glisser les vidéos choisies ensemble dans un dossier ou la file d’attente, avec Annuler
 - **Amélioré :** la barre des vidéos choisies est plus sobre, ✕ et le nombre en premier
 - **Amélioré :** ⚙️ → Divers et Chat expliquent chaque option en une ligne grise
 - **Amélioré :** les aperçus de la barre Twitch s’affichent tout de suite, même en balayant vite

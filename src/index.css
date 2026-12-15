@@ -12153,6 +12153,44 @@ button.history-row.selected {
   visibility: hidden;
 }
 
+/* Several picked dragged at once (videoDrag.ts dragPicked, mockup video-selection-bar-2.html 3A): the
+   pressed row as a stack, two layers behind it (each a 1 px edge around a raised fill), with their
+   count in the app's count badge, bigger; the other picked rows faint in place until dropped */
+.video-row.lifted.lifted-many {
+  box-shadow:
+    4px 4px 0 -1px var(--bg-raised), 4px 4px 0 0 var(--border-strong),
+    8px 8px 0 -1px var(--bg-raised), 8px 8px 0 0 var(--border-strong),
+    0 10px 26px rgb(0 0 0 / 55%);
+}
+
+.count-badge.drag-count {
+  position: fixed;
+  z-index: 21; /* over the column of names and the Queue's dragged copy (.video-top-copy) */
+  right: auto;
+  pointer-events: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.video-row.along > * {
+  opacity: 0.35;
+}
+
+/* The lit line says how many of them it takes ("+3") in its count's place */
+.video-toc-line.drop-into[data-take] .video-toc-count {
+  display: none;
+}
+
+.video-toc-line.drop-into[data-take]::after {
+  content: attr(data-take);
+  margin-left: auto;
+  color: var(--text-blue);
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
 .video-row.drop-into,
 .video-list.dragging .video-row.drop-into .video-row-open:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));

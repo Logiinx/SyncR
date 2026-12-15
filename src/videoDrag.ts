@@ -84,22 +84,51 @@ export const useQueueDrops = () => useSyncExternalStore(subscribe, () => drops)
 // or onto To sort to take it out of its folder. toQueue: it can also go
 // into the Queue (one the Queue would show, not in it yet); leaves: it then leaves its place (a
 // loose To watch video). A playlist's video (episode) only goes into the Queue.
-export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { toQueue, episode }: {
+// onLift: once it's lifted (several others picked: they drop, it goes alone).
+export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { toQueue, episode, onLift }: {
   toQueue?: { leaves: boolean }
   episode?: boolean
+  onLift?: () => void
 }) {
   dragToFolder(event, {
     from: video.folderId,
     accepts: folderRowFor(video, episode),
     move: (folderId) => moveToFolder(video, folderId).then(() => {}),
-    queue: toQueue && { id: video.id, leaves: toQueue.leaves },
+    queue: toQueue && { leaves: toQueue.leaves, place: (before, after) => placeInQueue(video.id, before, after) },
+    onLift,
   })
 }
 
 // The folder lines a video can be dropped on: your own folders and To sort. A playlist's video: none.
 // A song (Music) only out of its folder: your folders don't take it (Music's own are in its menu).
-const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) =>
-  !episode && (!video.music || !el.dataset.dropFolder)
+export const folderTakes = (video: FeedVideo, episode: boolean, folderId: string | null) => !episode && (!video.music || !folderId)
+const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) => folderTakes(video, !!episode, el.dataset.dropFolder || null)
+
+// Several picked videos dragged at once (user, 2026-12-15; mockup video-selection-bar-2.html 3A + 4A):
+// the pressed row follows the mouse as a stack with their count, the other picked rows stay faint in
+// place. A place takes them when at least one of them can go there (a lit line says how many); the
+// others stay where they are (onFolder / onQueue get the ones that go, VideoView says why the rest
+// stayed). Into the Queue they go together, in the order shown.
+export function dragPicked(event: ReactPointerEvent<HTMLElement>, picked: { video: FeedVideo; episode: boolean }[], { toQueue, onFolder, onQueue }: {
+  toQueue: FeedVideo[] // those that can join the Queue
+  onFolder: (folderId: string | null, going: FeedVideo[]) => Promise<void>
+  onQueue: (going: FeedVideo[], before: string | null, after: string | null) => void
+}) {
+  const going = (folderId: string | null) => picked.filter(({ video, episode }) => folderTakes(video, episode, folderId) && video.folderId !== folderId).map(({ video }) => video)
+  const takes = (el: HTMLElement) => (el.dataset.queueHead !== undefined ? toQueue.length : going(el.dataset.dropFolder || null).length)
+  const page = event.currentTarget.closest('.page')
+  dragToFolder(event, {
+    from: null,
+    accepts: (el) => takes(el) > 0,
+    move: (folderId) => onFolder(folderId, going(folderId)),
+    queue: toQueue.length ? { leaves: false, place: (before, after) => onQueue(toQueue, before, after) } : undefined,
+    many: {
+      count: picked.length,
+      takes,
+      along: [...(page?.querySelectorAll<HTMLElement>('.video-row.picked') ?? [])].filter((el) => el !== event.currentTarget),
+    },
+  })
+}
 
 // A playlist's heading: only into your own folders. Out of one is by right-click.
 export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: string, from: string | null) {
@@ -144,8 +173,9 @@ function waitingEdgeScroll() {
 // top, the mouse under its box. Its own box would cut off a row leaving it: a copy follows the mouse.
 // Out over a folder row it can go to (as dragVideo's), it goes into that folder too (user, 2026-11-30);
 // back loose, an added video shows first among them, as if added now (addedFirst).
-export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { episode }: {
+export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { episode, onLift }: {
   episode?: boolean
+  onLift?: () => void // as dragVideo's
 }) {
   if (event.button !== 0 || event.pointerType !== 'mouse' || (event.target as HTMLElement).closest('.video-row-action')) return
   const row = event.currentTarget
@@ -244,6 +274,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     pointerY = e.clientY
     if (started || Math.hypot(e.clientX - startX, e.clientY - startY) < 4) return
     started = true
+    onLift?.()
     row.classList.add('lifted')
     list!.classList.add('dragging', 'reordering')
     side?.classList.add('dragging')
@@ -333,19 +364,23 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
 // The row only moves up and down, like the Board's cards, and goes by the mouse's height, so leaving
 // the list sideways is fine (a grid's tile follows the mouse sideways too: isGrid). from = the folder it's in (null: none). queue: it can go into the Queue
 // too (dragVideo): over its videos they open a gap where it would go; over the bar's strip,
-// that lights up like a folder (it goes at the end).
-function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, move: moveTo, queue }: {
+// that lights up like a folder (it goes at the end). queue.place puts it there (before / after: the
+// Queue's videos around the gap). many: several picked go with it (dragPicked): takes = how many a
+// place takes (a lit one says "+3"), along = the other picked rows, faint meanwhile.
+function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, move: moveTo, queue, many, onLift }: {
   from: string | null
   accepts: (row: HTMLElement) => boolean
   move: (folderId: string | null) => Promise<void>
-  queue?: { id: string; leaves: boolean }
+  queue?: { leaves: boolean; place: (before: string | null, after: string | null) => void }
+  many?: { count: number; takes: (el: HTMLElement) => number; along: HTMLElement[] }
+  onLift?: () => void
 }) {
   if (event.button !== 0 || event.pointerType !== 'mouse' || (event.target as HTMLElement).closest('.video-row-action')) return
   const row = event.currentTarget
   const list = row.closest<HTMLElement>('.video-list')
   const page = row.closest<HTMLElement>('.page')
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
-  const changesPlace = (el: HTMLElement) => el.dataset.queueHead !== undefined || folderOf(el) !== from
+  const changesPlace = (el: HTMLElement) => el.dataset.queueHead !== undefined || (many ? many.takes(el) > 0 : folderOf(el) !== from)
   // To watch's column of names (VideoView's tocParts): its lines are places to drop too. A line
   // takes it when it changes its place (the Queue's: when it can join the Queue); lines without a
   // drop (other channels, playlists): never.
@@ -437,9 +472,36 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   function setOver(el: HTMLElement | null) {
     if (el !== over) {
       over?.classList.remove('drop-into')
+      if (over) delete over.dataset.take
       over = el
     }
-    over?.classList.toggle('drop-into', changesPlace(over))
+    if (!over) return
+    const lit = changesPlace(over)
+    over.classList.toggle('drop-into', lit)
+    if (many && lit) over.dataset.take = `+${many.takes(over)}` // i18n-ok
+  }
+
+  // Several: the row as a stack with their count (the app's count badge, bigger) on its top right
+  // corner. The badge is over everything and kept in view: a row as wide as the list dragged to the
+  // Queue on the right has its corner past the window's edge.
+  let badge: HTMLElement | null = null
+  function liftMany(on: boolean) {
+    if (!many) return
+    row.classList.toggle('lifted-many', on)
+    badge?.remove()
+    badge = null
+    if (!on) return
+    badge = document.createElement('span')
+    badge.className = 'count-badge drag-count'
+    badge.textContent = String(many.count)
+    page!.append(badge)
+  }
+  function placeBadge() {
+    if (!badge) return
+    const zoom = currentZoom()
+    const box = row.getBoundingClientRect()
+    const right = Math.min(box.right, page!.getBoundingClientRect().right - 16)
+    Object.assign(badge.style, { left: `${(right - badge.offsetWidth + 8) / zoom}px`, top: `${(box.top - 8) / zoom}px` })
   }
 
   // Each frame, as the page can scroll and rows can open under a mouse that doesn't move
@@ -464,6 +526,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const at = listPoint(row, pointerX, pointerY)
     const dx = grid || across || side ? (pointerX - grabX - left) / currentZoom() : 0
     row.style.transform = `translate(${dx}px, ${(pointerY - grab - top) / currentZoom()}px)`
+    placeBadge()
     // The lines that can't take it fade (again each time: the lit line's classes get rewritten)
     for (const line of side?.querySelectorAll<HTMLElement>('.video-toc-line') ?? []) line.classList.toggle('no-drop', !lineTakes(line))
     if (overSide) {
@@ -490,7 +553,10 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     pointerY = e.clientY
     if (started || Math.hypot(e.clientX - startX, e.clientY - startY) < 4) return
     started = true
+    onLift?.()
     row.classList.add('lifted')
+    liftMany(true)
+    for (const el of many?.along ?? []) el.classList.add('along') // the other picked rows faint
     for (const el of lists) el.classList.add('dragging', 'reordering')
     side?.classList.add('dragging')
     // The bar's strip shows at once, to be measured
@@ -522,14 +588,20 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const into = e?.type === 'pointerup' ? spot : null
     const toFolder = e?.type === 'pointerup' && !into && !!target && changesPlace(target)
     setOver(null)
+    liftMany(false)
     for (const el of lists) el.classList.remove('dragging')
     side?.classList.remove('dragging')
     for (const line of side?.querySelectorAll('.video-toc-line') ?? []) line.classList.remove('no-drop')
+    // Several: those that went stay faint until the list closes up without them; the others come back
+    // when the picks drop (VideoView, once moved), or now when nothing was dropped
+    if (!toFolder && !into) for (const el of many?.along ?? []) el.classList.remove('along')
     if (toFolder) {
       openGap(null)
       if (queue) changed({ lifted: false })
       window.setTimeout(() => lists.forEach((el) => el.classList.remove('reordering')), 200)
-      landInFolder(row, from, moveTo(folderOf(target)), side)
+      const moved = moveTo(folderOf(target))
+      landInFolder(row, from, moved, side)
+      if (many) void moved.catch(() => {}).then(() => window.setTimeout(() => many.along.forEach((el) => el.classList.contains('closing') || el.classList.remove('along')), LAND_WAIT_MS))
       return
     }
     row.classList.remove('lifted')
@@ -538,10 +610,11 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       // Drawn in the Queue at once, then the gap goes without sliding (already in place)
       const id = (el: HTMLElement | undefined) => el?.dataset.queueId ?? null
       flushSync(() => {
-        if ('head' in into) placeInQueue(queue!.id, null, null)
-        else placeInQueue(queue!.id, id(into.rows[into.place]), id(into.rows[into.place - 1]))
+        if ('head' in into) queue!.place(null, null)
+        else queue!.place(id(into.rows[into.place]), id(into.rows[into.place - 1]))
         changed({ lifted: false, dropped: true })
       })
+      if (many) for (const el of many.along) el.classList.remove('along')
       for (const el of lists) {
         el.classList.add('settling')
         for (const item of el.children) (item as HTMLElement).style.transform = ''
