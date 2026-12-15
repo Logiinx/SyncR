@@ -347,6 +347,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       0
     }
     WM_DISPLAYCHANGE => {
+      *lock(&SCREEN_PATHS) = None;
       screens_changed();
       0
     }
@@ -893,12 +894,12 @@ fn monitor_handles() -> Vec<HMONITOR> {
 
 // The monitors now, each with its device path
 fn monitors() -> Vec<Monitor> {
-  let names = crate::screens::screen_names();
+  let names = screen_paths();
   monitor_handles()
     .into_iter()
     .filter_map(|monitor| {
       let (device, rect) = monitor_device(monitor)?;
-      let path = names.iter().find(|name| name.device == device)?.path.clone();
+      let path = names.iter().find(|(name, _)| *name == device)?.1.clone();
       Some(Monitor { path, rect })
     })
     .collect()
@@ -920,7 +921,7 @@ fn monitor_device(monitor: HMONITOR) -> Option<(String, RECT)> {
 fn place_of(window: HWND) -> Option<Place> {
   let handle = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
   let (device, monitor) = monitor_device(handle)?;
-  let screen = crate::screens::screen_names().into_iter().find(|name| name.device == device)?.path;
+  let screen = screen_paths().into_iter().find(|(name, _)| *name == device)?.1;
   if unsafe { IsZoomed(window) } != 0 {
     let normal = normal_rect(window)?;
     return Some(Place {
@@ -963,7 +964,27 @@ fn in_place(window: HWND, app: &App) -> bool {
 
 fn monitor_path_of(window: HWND) -> Option<String> {
   let (device, _) = monitor_device(unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) })?;
-  crate::screens::screen_names().into_iter().find(|name| name.device == device).map(|name| name.path)
+  screen_paths().into_iter().find(|(name, _)| *name == device).map(|(_, path)| path)
+}
+
+// Each monitor's Windows name and device path (screens.rs). Asking the graphics driver takes a
+// moment and may hold up a game's frame, and it's asked on every move of a followed window: the
+// answer is kept until the monitors change (their names or rectangles, a quick question to
+// Windows), or Windows says the screens changed.
+static SCREEN_PATHS: Mutex<Option<(Vec<(String, (i32, i32, i32, i32))>, Vec<(String, String)>)>> = Mutex::new(None);
+
+fn screen_paths() -> Vec<(String, String)> {
+  let now: Vec<(String, (i32, i32, i32, i32))> =
+    monitor_handles().into_iter().filter_map(monitor_device).map(|(device, rect)| (device, (rect.left, rect.top, rect.right, rect.bottom))).collect();
+  let mut cache = lock(&SCREEN_PATHS);
+  if let Some((seen, paths)) = cache.as_ref() {
+    if *seen == now {
+      return paths.clone();
+    }
+  }
+  let paths: Vec<(String, String)> = crate::screens::screen_names().into_iter().map(|name| (name.device, name.path)).collect();
+  *cache = Some((now, paths.clone()));
+  paths
 }
 
 // Moves a window to its saved place and size (Position off: its size where it is; Size off: its
