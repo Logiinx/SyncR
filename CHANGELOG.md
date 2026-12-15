@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **New:** Window Layout shows a shortcut another app already uses (PC only)
 - **Better:** screen pictures in Settings show the taskbar clearly (PC only)
+- **Fixed:** Window Layout said ✓ on windows of apps run as administrator (PC only)
 
 ## [2.7.0] - 2026-12-15
 

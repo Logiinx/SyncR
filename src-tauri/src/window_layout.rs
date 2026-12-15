@@ -20,7 +20,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::core::BOOL;
-use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, SetLastError, ERROR_ACCESS_DENIED, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows_sys::Win32::Graphics::Gdi::{
   DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromWindow, ReleaseDC, BITMAP, BITMAPINFO,
@@ -37,7 +37,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPlacement, SetWindowPos, ShowWindow, TranslateMessage, CHILDID_SELF,
-  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SW_MAXIMIZE,
+  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOREDRAW, SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE,
   SW_RESTORE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
@@ -154,6 +154,8 @@ struct Words {
   top_left: String,
   #[serde(default)]
   top_right: String,
+  #[serde(default)]
+  admin: String,
 }
 
 fn words() -> Words {
@@ -433,6 +435,16 @@ fn app_window(window: HWND) -> bool {
   frame.right - frame.left >= MIN_SIZE && frame.bottom - frame.top >= MIN_SIZE
 }
 
+// False for a window SyncR may not move: an app run as administrator (Windows refuses a normal
+// app). Asked with a move that changes nothing, so nothing happens to a window that may be moved.
+fn movable(window: HWND) -> bool {
+  let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_NOREDRAW;
+  unsafe {
+    SetLastError(0);
+    SetWindowPos(window, null_mut(), 0, 0, 0, 0, keep) != 0 || GetLastError() != ERROR_ACCESS_DENIED
+  }
+}
+
 // The saved app a window belongs to: same program, then one whose title matches the window's
 // (all of it, or a part, as set), else the one for any title. Upper or lower case don't matter.
 fn saved_app<'a>(apps: &'a [App], exe: &str, title: &str) -> Option<&'a App> {
@@ -484,7 +496,7 @@ fn save_front() {
   let title = title(window);
   let known = saved_app(&apps(), &exe, &title).cloned();
   let id = known.as_ref().map(|app| app.id.clone());
-  let name = shown_name(&exe, &path);
+  let name = shown_name(window, &exe, &path);
   if let Some(app) = APP.get() {
     badge(true, &words().saved, &name);
     let icons = icons(&path, &wanted_sizes()); // taken again: the app may have a new icon
@@ -496,9 +508,23 @@ fn save_front() {
   }
 }
 
-// The program's own name ("Brave Browser"), else its file name without .exe
-fn shown_name(exe: &str, path: &[u16]) -> String {
+// The program's own name ("Brave Browser"), else its file name without .exe. VSCodium inside
+// another app's folder (Windhawk's window is one): that app's name, the title's last part
+// ("file - Windhawk").
+fn shown_name(window: HWND, exe: &str, path: &[u16]) -> String {
+  let folder = String::from_utf16_lossy(path).to_lowercase();
+  if exe.eq_ignore_ascii_case("VSCodium.exe") && !folder.contains("\\vscodium\\") {
+    let title = title(window);
+    let last = title.rsplit(" - ").next().unwrap_or("").trim();
+    if !last.is_empty() {
+      return last.to_string();
+    }
+  }
   program_name(path).unwrap_or_else(|| exe.trim_end_matches(".exe").trim_end_matches(".EXE").to_string())
+}
+
+fn name_of(window: HWND) -> String {
+  program(window).map(|(exe, path)| shown_name(window, &exe, &path)).unwrap_or_default()
 }
 
 fn restore_front() {
@@ -513,12 +539,10 @@ fn restore_front() {
   }
   match app {
     Some(app) if !app.on() => badge(false, &words.turned_off, &app.name),
+    Some(app) if !movable(window) => badge(false, &words.admin, &app.name),
     Some(app) if put_back(window, &app, true) => badge(true, &words.put_back, &app.name),
     Some(app) => badge(false, &words.screen_not_connected, &app.name),
-    None => {
-      let name = program(window).map(|(exe, path)| shown_name(&exe, &path)).unwrap_or_default();
-      badge(false, &words.not_saved, &name);
-    }
+    None => badge(false, &words.not_saved, &name_of(window)),
   }
 }
 
@@ -527,7 +551,7 @@ fn restore_all() {
   let apps = apps();
   let windows = shown_windows();
   let mut done: Vec<String> = Vec::new();
-  let (mut moved, mut no_screen) = (0, 0);
+  let (mut moved, mut no_screen, mut admin) = (0, 0, 0);
   for window in windows {
     let Some(app) = app_of(window, &apps) else { continue };
     fill_icons(window, &app);
@@ -535,7 +559,9 @@ fn restore_all() {
       continue;
     }
     done.push(app.id.clone());
-    if put_back(window, &app, true) {
+    if !movable(window) {
+      admin += 1;
+    } else if put_back(window, &app, true) {
       moved += 1;
     } else {
       no_screen += 1;
@@ -548,6 +574,8 @@ fn restore_all() {
     badge(true, &words.put_back, &count.replace("{n}", &moved.to_string()));
   } else if no_screen > 0 {
     badge(false, &words.screen_not_connected, "");
+  } else if admin > 0 {
+    badge(false, &words.admin, "");
   } else {
     badge(false, &words.none_open, "");
   }
@@ -570,6 +598,10 @@ enum Corner {
 fn to_corner(corner: Corner) {
   let window = unsafe { GetForegroundWindow() };
   if !app_window(window) {
+    return;
+  }
+  if !movable(window) {
+    badge(false, &words().admin, &name_of(window));
     return;
   }
   unsafe {
@@ -603,8 +635,7 @@ fn to_corner(corner: Corner) {
     Corner::TopLeft => words.top_left,
     Corner::TopRight => words.top_right,
   };
-  let name = program(window).map(|(exe, path)| shown_name(&exe, &path)).unwrap_or_default();
-  badge(true, &text, &name);
+  badge(true, &text, &name_of(window));
 }
 
 // ---------- A window shows ----------
@@ -616,7 +647,9 @@ unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window
   let apps = apps();
   let Some(app) = app_of(window, &apps) else { return };
   fill_icons(window, &app); // also turned off: it's still in the list
-  if !app.on() {
+  // Run as administrator: Windows won't let SyncR move it, so it's left alone (no badge: nothing
+  // was pressed)
+  if !app.on() || !movable(window) {
     return;
   }
   // Only the app's first window: another one of it already shown stays where the app puts it

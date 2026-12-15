@@ -7,6 +7,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Nouveau :** Disposition des fenêtres signale un raccourci déjà pris par une autre application (PC uniquement)
 - **Amélioré :** les images des écrans dans les Paramètres montrent bien la barre des tâches (PC uniquement)
+- **Corrigé :** Disposition des fenêtres affichait ✓ sur les applications lancées en administrateur (PC uniquement)
 
 ## [2.7.0] - 2026-12-15
 

@@ -325,6 +325,7 @@ export const settings = {
   'Bottom right|window badge': 'En bas à droite',
   'Top left|window badge': 'En haut à gauche',
   'Top right|window badge': 'En haut à droite',
+  'Can’t move: runs as administrator': 'Impossible à déplacer : lancée en administrateur',
   maximized: 'agrandie',
   'size only': 'taille seulement',
   'place only': 'place seulement',

@@ -167,6 +167,7 @@ const badgeWords = () => ({
   bottomRight: t('Bottom right|window badge'),
   topLeft: t('Top left|window badge'),
   topRight: t('Top right|window badge'),
+  admin: t('Can’t move: runs as administrator'),
 })
 
 // What was saved, without anything broken (an older or newer version)
