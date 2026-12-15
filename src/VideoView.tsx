@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import { animationsOn, useListItems, usePage } from './animations'
 import { exactHeight } from './appearance'
 import { useColumnWidths } from './videoColumnWidths'
@@ -720,6 +720,19 @@ function VideoView() {
       if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.querySelector('.dialog, .context-menu')) return
       if ((e.target as Element).closest?.('input, textarea, select, [contenteditable="true"]')) return
       if (enterAction.current()) e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  // Ctrl+A: picks every video shown (selectAllAction, set below with the list), unless typing or a
+  // window or menu is open
+  const selectAllAction = useRef<() => void>(() => {})
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'a' || document.querySelector('.dialog, .context-menu')) return
+      if ((e.target as Element).closest?.('input, textarea, select, [contenteditable="true"]')) return
+      e.preventDefault()
+      selectAllAction.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -1502,6 +1515,14 @@ function VideoView() {
   const picked = [...new Map([...pickRows].filter(([key]) => picks.has(key)).map(([, row]) => [row.video.id, row])).values()]
   const pickedVideos = picked.map(({ video }) => video)
   const pickedIds = (some: FeedVideo[]) => some.map((video) => video.id)
+  // How many could be picked (each video once): the bar's "of 24"
+  const pickable = new Set([...pickRows.values()].map(({ video }) => video.id)).size
+  // Select all (the bar's button, Ctrl+A): every row shown that can be picked (folded ones aren't)
+  function selectAll() {
+    pickStart.current = null
+    setPicks(new Set([...(listRef.current?.querySelectorAll<HTMLElement>('[data-pick]') ?? [])].map((row) => row.dataset.pick!)))
+  }
+  selectAllAction.current = selectAll
   // Enter: the picked videos in To sort, else the one under the mouse, into their suggested folders.
   // True when it did something (the key then does nothing else, e.g. press a focused button).
   enterAction.current = () => {
@@ -1706,14 +1727,21 @@ function VideoView() {
         )}
       </div>
       {/* Videos picked: their actions in a bar floating at the bottom of the list, named buttons,
-          only those that fit one of them at least; Delete in red, apart (user, 2026-11-25, from mockups) */}
+          only those that fit one of them at least; Delete in red, apart (user, 2026-11-25, from mockups).
+          ✕, the count and Select all first (user, 2026-12-15, mockup video-selection-bar-2 1B) */}
       {picked.length > 0 && !videoLifted && (
         <div className="video-pick-place">
           <div ref={pickBar} className={pickCompact ? 'video-pick-bar compact' : 'video-pick-bar'}>
+            <button className="video-pick-icon" title={t('Deselect all')} onClick={dropPicks}>
+              <X size={15} />
+            </button>
             <span className="video-pick-count">
-              <span className="video-pick-number">{decimal(picked.length, 0)}</span>
-              <span className="video-pick-label">{plural(picked.length, 'selected|one video', 'selected|several videos')}</span>
+              {decimal(picked.length, 0)} <span className="video-pick-label">{plural(picked.length, 'selected|one video', 'selected|several videos')}</span>
+              <span className="video-pick-total video-pick-label">{t('of {total}', { total: decimal(pickable, 0) })}</span>
             </span>
+            <button className="video-pick-icon" title={t('Select all (Ctrl+A)')} disabled={picked.length >= pickable} onClick={selectAll}>
+              <ListChecks size={15} />
+            </button>
             <span className="video-pick-divider" />
             {pickedUnwatched.length > 0 && (
               <button
@@ -1750,6 +1778,7 @@ function VideoView() {
                 <FolderInput size={15} /> <span className="video-pick-label">{t('Move to folder')}</span>
               </button>
             )}
+            <span className="video-pick-divider" />
             <button
               className="video-pick-delete"
               disabled={!pickedDeletable.length}
@@ -1757,10 +1786,6 @@ function VideoView() {
               onClick={() => setDeletingPicks({ videos: pickedDeletable, skipped: pickedDeletable.length < picked.length })}
             >
               <Trash2 size={15} /> <span className="video-pick-label">{t('Delete')}</span>
-            </button>
-            <span className="video-pick-divider" />
-            <button className="video-pick-close" title={t('Deselect all')} onClick={dropPicks}>
-              <X size={15} />
             </button>
           </div>
         </div>

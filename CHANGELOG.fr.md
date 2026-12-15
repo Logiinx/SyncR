@@ -20,6 +20,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** l’aperçu de la barre montre son passage, début → fin (⚙️ → Divers)
+- **Nouveau :** Tout sélectionner dans la barre des vidéos choisies, ou Ctrl+A
+- **Amélioré :** la barre des vidéos choisies est plus sobre, ✕ et le nombre en premier
 - **Amélioré :** ⚙️ → Divers et Chat expliquent chaque option en une ligne grise
 - **Amélioré :** les aperçus de la barre Twitch s’affichent tout de suite, même en balayant vite
 - **Amélioré :** la ligne « d’avance » de la barre dit aussi où finit le chargement

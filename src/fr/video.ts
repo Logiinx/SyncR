@@ -10,6 +10,8 @@ export const video = {
   'A playlist’s videos stay in it': 'Les vidéos d’une playlist y restent',
   'Songs and other videos have different folders': 'Les chansons et les autres vidéos ont des dossiers différents',
   'Deselect all': 'Tout désélectionner',
+  'Select all (Ctrl+A)': 'Tout sélectionner (Ctrl+A)',
+  'of {total}': 'sur {total}',
   'Delete {n} video?': 'Supprimer {n} vidéo ?',
   'Delete {n} videos?': 'Supprimer {n} vidéos ?',
   'It’s gone on every device.': 'Elle disparaît sur tous les appareils.',

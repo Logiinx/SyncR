@@ -20,6 +20,8 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **New:** bar preview shows its stretch, start → end (⚙️ → Miscellaneous)
+- **New:** Select all in the bar for picked videos, or Ctrl+A
+- **Better:** picked videos’ bar looks calmer, with ✕ and the count first
 - **Better:** ⚙️ → Miscellaneous and Chat explain each switch in a dim line
 - **Better:** Twitch bar previews show up at once, even when sweeping quickly
 - **Better:** time bar’s “loaded ahead” line also says where loading ends

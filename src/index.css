@@ -12189,41 +12189,38 @@ button.history-row.selected {
   pointer-events: none;
 }
 
+/* Calm look (user, 2026-12-15, mockup video-selection-bar-2 1B): a faint edge (--border, as it
+   floats: with OLED only the edge shows it), softer shadow; ✕, the count and Select all first */
 .video-pick-bar {
   display: flex;
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  padding: 5px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--bg-overlay);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 60%);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 55%);
   pointer-events: auto;
 }
 
 .video-pick-count {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px 0 3px;
+  padding: 0 4px;
   white-space: nowrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.video-pick-number {
-  min-width: 12px;
-  padding: 1px 8px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.video-pick-total {
+  margin-left: 5px;
+  color: var(--text-dim);
+  font-weight: 400;
 }
 
 .video-pick-divider {
   align-self: stretch;
   width: 1px;
-  margin: 5px 4px;
+  margin: 6px 4px;
   background: var(--border-strong);
 }
 
@@ -12267,7 +12264,7 @@ button.history-row.selected {
   justify-content: center;
 }
 
-.video-pick-bar .video-pick-close {
+.video-pick-bar .video-pick-icon {
   width: 34px;
   padding: 0;
   justify-content: center;
