@@ -94,14 +94,15 @@ export function pictureStyle(ratio: number, wide = false): React.CSSProperties {
   return { aspectRatio: `${ratio}`, width: `calc(min(${width}, ${MAX_HEIGHT * ratio}px) + ${2 * GAP}px)`, margin: -GAP }
 }
 
-// One screen's place in the picture
+// One screen's place in the picture. --work: where its taskbar starts (filled below it, index.css)
 export function screenStyle(screen: Drawn): React.CSSProperties {
   return {
     left: `calc(${percent(screen.left)} + ${GAP}px)`,
     top: `calc(${percent(screen.top)} + ${GAP}px)`,
     width: `calc(${percent(screen.width)} - ${2 * GAP}px)`,
     height: `calc(${percent(screen.height)} - ${2 * GAP}px)`,
-  }
+    '--work': percent(screen.work),
+  } as React.CSSProperties
 }
 
 // Its part above the taskbar (where the names and spots sit)

@@ -6937,13 +6937,14 @@ button {
   box-sizing: border-box;
   border: 1.5px solid var(--border-strong);
   border-radius: 6px;
-  background: var(--bg);
+  /* Its taskbar filled below the free part (--work, ScreensDrawing.tsx), so a window above it or
+     over it shows clearly */
+  background: linear-gradient(var(--bg) var(--work, 100%), var(--border) 0);
 }
 
 .screen-picture-work {
   position: relative;
   display: block;
-  border-bottom: 1px solid var(--border);
 }
 
 /* The screen's name, dim in its middle, the monitor's own under it */
