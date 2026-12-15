@@ -465,7 +465,9 @@ function playerControls(env, media) {
     if (hooks.fillTip) return hooks.fillTip(seconds)
     tipTime(seconds)
   }
-  // Over the loaded part ahead: how much is there, so it's clear how far it plays without internet
+  // Over the loaded part ahead: how much is there, so it's clear how far it plays without internet,
+  // and where it ends (the drawn part and its hover zone are at least 12 px wide, minutes past the
+  // real end on a long video: user 2026-12-15)
   let hovered = 0
   // At least 12 px wide from the knob (in seconds): on a long video a few minutes are only a sliver
   function loadedLeast() { return (12 / ($('progress').clientWidth || 1)) * media.duration() }
@@ -475,7 +477,7 @@ function playerControls(env, media) {
     const least = loadedLeast()
     const over = dragging === null && ahead >= 1 && hovered >= now - least / 4 && hovered <= now + Math.max(ahead, least)
     $('tip-loaded').hidden = !over
-    if (over) $('tip-loaded').textContent = (labels.loadedAhead || '{time}').replace('{time}', clock(ahead))
+    if (over) $('tip-loaded').textContent = (labels.loadedAhead || '{time} ({end})').replace('{time}', clock(ahead)).replace('{end}', clock(now + ahead))
   }
   const partAt = (event) => {
     const area = $('progress').getBoundingClientRect()

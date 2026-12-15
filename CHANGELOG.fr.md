@@ -18,6 +18,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Vidéo** (PC uniquement)
 - **Nouveau :** l’aperçu de la barre montre son passage, début → fin (⚙️ → Divers)
 - **Amélioré :** ⚙️ → Divers et Chat expliquent chaque option en une ligne grise
+- **Amélioré :** la ligne « d’avance » de la barre dit aussi où finit le chargement
 
 ## [2.6.0] - 2026-12-14
 

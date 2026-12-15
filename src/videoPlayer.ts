@@ -344,7 +344,7 @@ function controlsData() {
       goToWrong: t("That time isn't in this video"),
       copyLink: t('Copy link'),
       copyLinkAt: t('Copy link at {time}'),
-      loadedAhead: t('{time} loaded ahead'),
+      loadedAhead: t('{time} loaded ahead (until {end})'),
       linkCopied: t('Link copied'),
       linkNotCopied: t("Couldn't copy the link"),
       dragSubtitles: t('Drag the subtitles to move them'),
