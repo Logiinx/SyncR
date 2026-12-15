@@ -6937,9 +6937,31 @@ button {
   box-sizing: border-box;
   border: 1.5px solid var(--border-strong);
   border-radius: 6px;
-  /* Its taskbar filled below the free part (--work, ScreensDrawing.tsx), so a window above it or
-     over it shows clearly */
-  background: linear-gradient(var(--bg) var(--work, 100%), var(--border) 0);
+  background: var(--bg);
+}
+
+/* Its taskbar below the free part (--work, ScreensDrawing.tsx; user 2026-12-15, mockup
+   taskbar-band.html D + C's icons): a filled band with a lighter top edge and three tiny icons in
+   its middle (one plain layer each), so a window above it or over it shows clearly. ::before, so
+   the saved windows are drawn over it. */
+.screen-picture::before {
+  content: '';
+  position: absolute;
+  inset: var(--work, 100%) 0 0;
+  box-sizing: border-box;
+  border-top: 1px solid var(--text-faint);
+  border-radius: 0 0 4.5px 4.5px; /* the screen's corners, inside its 1.5 px frame */
+  background:
+    linear-gradient(var(--text-off), var(--text-off)) calc(50% - 5px) 50% / 3px max(2px, 50%) no-repeat,
+    linear-gradient(var(--text-off), var(--text-off)) 50% 50% / 3px max(2px, 50%) no-repeat,
+    linear-gradient(var(--text-off), var(--text-off)) calc(50% + 5px) 50% / 3px max(2px, 50%) no-repeat,
+    var(--border);
+  pointer-events: none;
+}
+
+/* Black screen covers it too */
+.screen-pick.covered::before {
+  content: none;
 }
 
 .screen-picture-work {
