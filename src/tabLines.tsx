@@ -9,13 +9,20 @@ import { animationsOn, TIMING } from './animations'
 // waits hidden until the copy arrives.
 // Filled switches (My games | Calendar, grid / list…) do the same with the chosen button's blue
 // fill (<TabLines fill />). Their copy moves inside the row, behind the buttons' text.
+// Lists (sidebar, History, Video column) do the same with the selected item's short mark on its
+// left (<TabLines mark />). The row is the list's scrolling box: the copy moves inside it, over
+// the items, so it scrolls with them and is cut at the list's edges.
+
+export type LineKind = 'line' | 'fill' | 'mark'
+
+const CLASS: Record<LineKind, string> = { line: 'tab-line', fill: 'tab-fill', mark: 'list-mark' }
 
 const SLIDE_MS = TIMING.openSmall
 const FADE_MS = 150
 
 // Put inside each tab, in the element the line should be as wide as (position: relative)
-export function TabLines({ fill = false }: { fill?: boolean }) {
-  const className = fill ? 'tab-fill' : 'tab-line'
+export function TabLines({ fill = false, mark = false }: { fill?: boolean; mark?: boolean }) {
+  const className = CLASS[fill ? 'fill' : mark ? 'mark' : 'line']
   return (
     <>
       <span className={`${className} ghost`} />
@@ -25,14 +32,14 @@ export function TabLines({ fill = false }: { fill?: boolean }) {
 }
 
 // row: the row of tabs. active: the open tab's key. Each tab gets tabProps(key) and the
-// class "hovered" when its key is `hovered`. fill: a filled switch (<TabLines fill />).
-export function useTabLines(row: RefObject<HTMLElement | null>, active: string | null, fill = false) {
+// class "hovered" when its key is `hovered`. kind: a filled switch (<TabLines fill />), a list
+// (<TabLines mark />).
+export function useTabLines(row: RefObject<HTMLElement | null>, active: string | null, kind: LineKind = 'line') {
   const [hovered, setHovered] = useState<string | null>(null)
-  const kind = fill ? '.tab-fill' : '.tab-line'
   const find = (selector: string) => (key: string) =>
-    row.current?.querySelector<HTMLElement>(`[data-line="${CSS.escape(key)}"] ${selector}`)
-  useSlidingLine(row, active, find(`${kind}:not(.ghost)`), fill)
-  useSlidingLine(row, hovered, find(`${kind}.ghost`), fill)
+    row.current?.querySelector<HTMLElement>(`[data-line="${CSS.escape(key)}"] .${CLASS[kind]}${selector}`)
+  useSlidingLine(row, active, find(':not(.ghost)'), kind)
+  useSlidingLine(row, hovered, find('.ghost'), kind)
   return {
     hovered,
     // Only a mouse: a finger has no hover
@@ -72,7 +79,7 @@ export function FillSwitch<T extends string | number>({
   label?: string
 }) {
   const row = useRef<HTMLDivElement>(null)
-  const lines = useTabLines(row, String(value), true)
+  const lines = useTabLines(row, String(value), 'fill')
   const group = { title, role: label ? 'group' : undefined, 'aria-label': label }
   // The track holds only the buttons: "before" sits outside it, in the outer row
   const track = (
@@ -143,8 +150,9 @@ function useSlidingLine(
   row: RefObject<HTMLElement | null>,
   key: string | null,
   line: (key: string) => HTMLElement | null | undefined,
-  fill: boolean,
+  kind: LineKind,
 ) {
+  const inside = kind !== 'line' // the copy moves inside the row (see above)
   const last = useRef(key)
   const slide = useRef<Slide | null>(null)
 
@@ -158,12 +166,13 @@ function useSlidingLine(
   }
 
   // Screen pixels → the zoomed page's pixels (Settings → App → App scaling). A line: on the page,
-  // never outside the row. A fill: inside the row (from its top left corner).
+  // never outside the row. A fill or a mark: inside the row (from its top left corner, plus how
+  // far a list is scrolled).
   function draw(s: Slide) {
     const zoom = currentZoom()
     const bounds = row.current?.getBoundingClientRect()
     let { left, top, width } = s.now
-    if (fill && bounds) {
+    if (inside && bounds) {
       left -= bounds.left
       top -= bounds.top
     } else if (bounds) {
@@ -171,9 +180,10 @@ function useSlidingLine(
       left = Math.max(left, bounds.left)
       width = right - left
     }
-    // A fill is placed from inside the row's frame (a switch's track has one), not its outer edge
-    const frameLeft = fill ? row.current?.clientLeft ?? 0 : 0
-    const frameTop = fill ? row.current?.clientTop ?? 0 : 0
+    // Placed from inside the row's frame (a switch's track has one), not its outer edge
+    const el = row.current
+    const frameLeft = inside && el ? el.clientLeft - el.scrollLeft : 0
+    const frameTop = inside && el ? el.clientTop - el.scrollTop : 0
     const style = s.copy.style
     style.display = width > 0 ? '' : 'none'
     style.left = `${left / zoom - frameLeft}px`
@@ -209,10 +219,11 @@ function useSlidingLine(
 
     const copy = document.createElement('div')
     const { backgroundColor, borderRadius } = getComputedStyle(look)
-    copy.className = fill ? 'tab-fill-copy' : 'tab-line-copy'
+    copy.className = `${CLASS[kind]}-copy`
     copy.style.backgroundColor = backgroundColor
     copy.style.borderRadius = borderRadius
-    if (fill) row.current.prepend(copy) // first: the buttons cover it
+    if (kind === 'fill') row.current.prepend(copy) // first: the buttons cover it
+    else if (kind === 'mark') row.current.append(copy) // last: over the items' backgrounds
     else document.body.append(copy)
     target?.classList.add('sliding')
     const s: Slide = { copy, target, from, now: from, start: performance.now(), frame: 0 }

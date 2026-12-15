@@ -11,7 +11,7 @@ import { listVersions, loadVersion, NeedsPassphraseError, type VersionInfo, type
 import { hashOf, restoreVersion } from './noteHistory'
 import { extensions } from './NoteEditor'
 import { diffNotes } from './noteDiff'
-import { FillSwitch } from './tabLines'
+import { FillSwitch, TabLines, useTabLines } from './tabLines'
 import { useNarrow } from './useNarrow'
 
 // Note history (noteHistory.ts): the older versions of a note, over the note like a conflict
@@ -111,6 +111,9 @@ function HistoryView({ note, onClose }: { note: Note; onClose: () => void }) {
   }
 
   const showList = !narrow || !selected
+  // The selected version's mark and the faint one under the mouse slide (tabLines.tsx)
+  const listRef = useRef<HTMLDivElement>(null)
+  const marks = useTabLines(listRef, selected?.path ?? null, 'mark')
   const showDetail = !narrow || selected
 
   // In the top bar on the PC, in a row of their own under it on the phone (no room)
@@ -137,7 +140,7 @@ function HistoryView({ note, onClose }: { note: Note; onClose: () => void }) {
       </div>
       <div className="history-body">
         {showList && (
-          <div className="history-list">
+          <div className="history-list" ref={listRef} onPointerLeave={marks.onRowLeave}>
             {versions === 'loading' &&
               Array.from({ length: 6 }, (_, i) => (
                 <div key={i} className="history-row">
@@ -167,6 +170,8 @@ function HistoryView({ note, onClose }: { note: Note; onClose: () => void }) {
                     version={version}
                     current={version.hash === currentHash}
                     selected={version.path === selected?.path}
+                    hovered={marks.hovered === version.path}
+                    markProps={marks.tabProps(version.path)}
                     onClick={() => pick(version)}
                   />
                 ))}
@@ -263,11 +268,20 @@ function FullText({ text }: { text: VersionText }) {
   )
 }
 
-function VersionRow(props: { version: VersionInfo; current: boolean; selected: boolean; onClick: () => void }) {
-  const { version, current, selected, onClick } = props
+// hovered, markProps: the sliding marks (useTabLines in HistoryView)
+function VersionRow(props: {
+  version: VersionInfo
+  current: boolean
+  selected: boolean
+  hovered: boolean
+  markProps: ReturnType<ReturnType<typeof useTabLines>['tabProps']>
+  onClick: () => void
+}) {
+  const { version, current, selected, hovered, markProps, onClick } = props
   const { added, removed } = version
   return (
-    <button className={`history-row${selected ? ' selected' : ''}`} onClick={onClick}>
+    <button {...markProps} className={`history-row${selected ? ' selected' : ''}${hovered ? ' hovered' : ''}`} onClick={onClick}>
+      <TabLines mark />
       <span className="history-time">{clockTime(version.savedAt)}</span>
       <span className="history-device">{deviceName(version.device)}</span>
       <span

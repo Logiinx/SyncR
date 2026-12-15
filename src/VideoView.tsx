@@ -4,7 +4,7 @@ import { animationsOn, useListItems, usePage } from './animations'
 import { exactHeight } from './appearance'
 import { useColumnWidths } from './videoColumnWidths'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import { FillSwitch } from './tabLines'
+import { FillSwitch, TabLines, useTabLines } from './tabLines'
 import { CountBadge } from './CountBadge'
 import { type VideoFolder, type VideoFollow, type VideoPlaylist } from './db'
 import { dayTime, lastWatchedText, twitchDeletionText } from './dates'
@@ -1232,6 +1232,9 @@ function VideoView() {
     (key.startsWith('p:') && !!feed?.playlists.some(({ playlist }) => playlist.id === key.slice(2)))
   // Before the list loads, keep what was picked (it isn't known yet whether it's still there)
   const filter = !feed || filterOk(storedFilter) ? storedFilter : 'all'
+  // The column's lit line: its mark and the faint one under the mouse slide (tabLines.tsx)
+  const sideRef = useRef<HTMLElement>(null)
+  const columnMarks = useTabLines(sideRef, filter, 'mark')
   const unsorted = (video: FeedVideo) => !video.folderId || video.folderId === ADDED
   function filterVideos(key: string): FeedVideo[] {
     if (key === 'sort') return towatchBase.filter(unsorted)
@@ -1311,7 +1314,8 @@ function VideoView() {
     return (
       <button
         key={key}
-        className={`video-toc-line${filter === key ? ' lit' : ''}`}
+        {...columnMarks.tabProps(key)}
+        className={`video-toc-line${filter === key ? ' lit' : ''}${columnMarks.hovered === key ? ' hovered' : ''}`}
         style={more.depth ? { paddingLeft: 8 + more.depth * 14 } : undefined}
         data-key={key}
         data-drop-folder={more.drop}
@@ -1323,6 +1327,7 @@ function VideoView() {
           more.onMenu!(e.clientX, e.clientY)
         })}
       >
+        <TabLines mark />
         {icon}
         <span className="video-toc-name">{label}</span>
         <span className="video-toc-count">
@@ -1825,7 +1830,7 @@ function VideoView() {
             ref={listRef as RefObject<HTMLDivElement>}
             {...columnWidths}
           >
-            {!columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
+            {!columnRight && <nav className="video-toc-side" ref={sideRef} onPointerLeave={columnMarks.onRowLeave}>{columnLines()}</nav>}
             {queueLeft && queueBox}
             <div className="video-main">
               {queueTop && queueBox}
@@ -1834,7 +1839,7 @@ function VideoView() {
               {emptyNote}
             </div>
             {queueRight && !queueLeft && queueBox}
-            {columnRight && <nav className="video-toc-side">{columnLines()}</nav>}
+            {columnRight && <nav className="video-toc-side" ref={sideRef} onPointerLeave={columnMarks.onRowLeave}>{columnLines()}</nav>}
           </div>
         ) : (
           <ul key={layout} className={`${listClass} games-tab-in`} ref={listRef as RefObject<HTMLUListElement>}>{watchedList}</ul>

@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **New:** Window Layout shows a shortcut another app already uses (PC only)
 - **Better:** softer color marks: rounded lines on tabs, lists, notifications, cards
+- **Better:** the mark in lists slides to the new item, a faint one follows the mouse
 - **Better:** screen pictures in Settings show the taskbar clearly (PC only)
 - **Better:** the last round buttons and tags now have rounded corners like the rest
 - **Fixed:** Window Layout said ✓ on windows of apps run as administrator (PC only)

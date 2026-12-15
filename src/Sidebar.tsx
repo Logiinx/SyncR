@@ -17,6 +17,7 @@ import { checkForUpdates } from './UpdateBanner'
 import { searchNotes, type Snippet } from './noteSearch'
 import { dayTime } from './dates'
 import { isPcApp } from './platform'
+import { TabLines, useTabLines } from './tabLines'
 
 interface Props {
   peek: boolean // opened by hovering ☰ (App.tsx): over the note, closes when the mouse leaves
@@ -68,6 +69,17 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
   // New and deleted notes grow in and shrink out; not while the search changes the list
   const listRef = useRef<HTMLUListElement>(null)
   useListItems(listRef, query.trim(), true)
+  // The selected item's mark and the faint one under the mouse slide (tabLines.tsx): one set for
+  // Games / Reminders / Mail / Video, one for the notes
+  const specialsRef = useRef<HTMLDivElement>(null)
+  const specialIds = [GAMES_TAB, REMINDERS_TAB, MAIL_TAB, VIDEO_TAB]
+  const specialMarks = useTabLines(specialsRef, activeId && specialIds.includes(activeId) ? activeId : null, 'mark')
+  const noteMarks = useTabLines(listRef, activeId && !specialIds.includes(activeId) ? activeId : null, 'mark')
+  // One of Games / Reminders / Mail / Video: its classes, the marks' props
+  const special = (id: string) => ({
+    ...specialMarks.tabProps(id),
+    className: 'sidebar-games' + (activeId === id ? ' active' : '') + (specialMarks.hovered === id ? ' hovered' : ''),
+  })
   useEffect(() => {
     if (!focusSearch) return
     searchInput.current?.select()
@@ -82,31 +94,34 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
         onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(true)}
         onPointerLeave={() => onHover(false)}
       >
-        {onGames && (
-          <button className={activeId === GAMES_TAB ? 'sidebar-games active' : 'sidebar-games'} onClick={onGames}>
-            <SpecialIcon kind="games" size={15} /> {t('Games')}
+        <div className="sidebar-specials" ref={specialsRef} onPointerLeave={specialMarks.onRowLeave}>
+          {onGames && (
+            <button {...special(GAMES_TAB)} onClick={onGames}>
+              <TabLines mark />
+              <SpecialIcon kind="games" size={15} /> {t('Games')}
+            </button>
+          )}
+          <button {...special(REMINDERS_TAB)} onClick={onReminders}>
+            <TabLines mark />
+            <SpecialIcon kind="reminders" size={15} /> {t('Reminders')}
           </button>
-        )}
-        <button
-          className={activeId === REMINDERS_TAB ? 'sidebar-games active' : 'sidebar-games'}
-          onClick={onReminders}
-        >
-          <SpecialIcon kind="reminders" size={15} /> {t('Reminders')}
-        </button>
-        {/* PC only (the phone has the Gmail app), once a Gmail account is added. The count:
-            emails whose pop-up left them unread ("missed") */}
-        {(isPcApp() || import.meta.env.DEV) && accounts.length > 0 && onMail && (
-          <button className={activeId === MAIL_TAB ? 'sidebar-games active' : 'sidebar-games'} onClick={onMail}>
-            <SpecialIcon kind="mail" size={15} /> {t('Mail')}
-            <CountBadge pill count={missed.length} title={t('Missed emails')} />
-          </button>
-        )}
-        {onVideo && (
-          <button className={activeId === VIDEO_TAB ? 'sidebar-games active' : 'sidebar-games'} onClick={onVideo}>
-            <SpecialIcon kind="video" size={15} /> {t('Video')}
-            <CountBadge pill count={newVideos} title={t('New videos')} />
-          </button>
-        )}
+          {/* PC only (the phone has the Gmail app), once a Gmail account is added. The count:
+              emails whose pop-up left them unread ("missed") */}
+          {(isPcApp() || import.meta.env.DEV) && accounts.length > 0 && onMail && (
+            <button {...special(MAIL_TAB)} onClick={onMail}>
+              <TabLines mark />
+              <SpecialIcon kind="mail" size={15} /> {t('Mail')}
+              <CountBadge pill count={missed.length} title={t('Missed emails')} />
+            </button>
+          )}
+          {onVideo && (
+            <button {...special(VIDEO_TAB)} onClick={onVideo}>
+              <TabLines mark />
+              <SpecialIcon kind="video" size={15} /> {t('Video')}
+              <CountBadge pill count={newVideos} title={t('New videos')} />
+            </button>
+          )}
+        </div>
         <div className="game-search-bar sidebar-search">
           <Search size={15} />
           <input
@@ -124,19 +139,21 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
           )}
         </div>
         {results?.length === 0 && <p className="sidebar-no-results">{t('No notes found')}</p>}
-        <ul className="note-list" ref={listRef}>
+        <ul className="note-list" ref={listRef} onPointerLeave={noteMarks.onRowLeave}>
           {(results ?? notes?.map((note) => ({ note, snippet: null })))?.map(({ note, snippet }) => {
             const preview = snippet ? snippet.map((part) => part.text).join('') : notePreview(note)
             return (
               <li key={note.id} data-item={note.id}>
                 <button
-                  className={note.id === activeId ? 'active' : ''}
+                  {...noteMarks.tabProps(note.id)}
+                  className={(note.id === activeId ? 'active' : '') + (noteMarks.hovered === note.id ? ' hovered' : '')}
                   onClick={() => onOpen(note.id)}
                   onContextMenu={(e) => {
                     e.preventDefault()
                     onMenu(note.id, e.clientX, e.clientY)
                   }}
                 >
+                  <TabLines mark />
                   <span className="note-date">{formatDate(note.updatedAt)}</span>
                   <span className="note-title" title={noteTitle(note)}>
                     {/* A conflict copy made by sync: open it to compare it with the original */}

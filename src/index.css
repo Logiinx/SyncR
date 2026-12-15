@@ -2311,13 +2311,12 @@ button {
   background: var(--border);
 }
 
-/* The selected item in a list: a short rounded blue mark inside, on the left. Same mark in the
-   sidebar (notes, Games / Reminders / Mail / Video), History and the Video column. */
-.note-list button.active::before,
-.sidebar-games.active::before,
-button.history-row.selected::before,
-.video-toc-line.lit::before {
-  content: '';
+/* The selected item in a list: a short rounded blue mark inside, on the left, and a faint one
+   under the mouse. Same marks in the sidebar (notes, Games / Reminders / Mail / Video), History
+   and the Video column. Like the tab rows' lines (tabLines.tsx), they slide from item to item: a
+   copy moves inside the list (.list-mark-copy) while the item's own mark waits hidden (.sliding).
+   The list holding them is position: relative, for the copy. */
+.list-mark {
   position: absolute;
   top: calc(50% - 8px);
   left: 4px;
@@ -2325,7 +2324,40 @@ button.history-row.selected::before,
   height: 16px;
   border-radius: 2px;
   background: var(--link);
+  opacity: 0;
   pointer-events: none;
+}
+
+.list-mark.ghost {
+  background: color-mix(in srgb, var(--link) 40%, transparent);
+}
+
+.active > .list-mark:not(.ghost),
+.selected > .list-mark:not(.ghost),
+.lit > .list-mark:not(.ghost),
+.hovered > .list-mark.ghost {
+  opacity: 1;
+}
+
+/* Into the list from outside: the faint mark fades in */
+.hovered > .list-mark.ghost {
+  animation: fade-in 0.15s;
+}
+
+.list-mark.sliding {
+  visibility: hidden;
+}
+
+.list-mark-copy {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.sidebar-specials,
+.note-list,
+.history-list {
+  position: relative;
 }
 
 .note-date {
@@ -9886,7 +9918,7 @@ button.history-row {
 }
 
 /* Like the sidebar's note list: gray under the mouse, the version being compared also gets
-   the blue mark on the left */
+   the blue mark on the left (.list-mark) */
 button.history-row {
   position: relative; /* for the selected mark */
   padding-left: 11px;
@@ -11890,13 +11922,13 @@ button.history-row.selected {
   background: var(--hover);
 }
 
-/* Where the list is: its line lit, with the blue mark (see .note-list button.active::before) */
+/* Where the list is: its line lit, with the blue mark (.list-mark) */
 .video-toc-line.lit {
   background: var(--bg-raised);
 }
 
 /* Closer to the edge here: the channels' pictures start 8 px in */
-.video-toc-line.lit::before {
+.video-toc-line > .list-mark {
   left: 2px;
 }
 
