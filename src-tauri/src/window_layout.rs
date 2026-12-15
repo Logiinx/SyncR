@@ -156,6 +156,7 @@ struct Icon {
 struct MoreIcons {
   id: String,
   icons: Vec<Icon>,
+  wanted: Vec<u32>, // every size needed now: the others are dropped (an old scale's)
 }
 
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None); // None: off
@@ -746,19 +747,21 @@ fn wanted_sizes() -> Vec<u32> {
 // A saved app's icon at the sizes it doesn't have yet (saved before icons, or a scale changed
 // since), from its window's program
 fn fill_icons(window: HWND, app: &App) {
-  let missing: Vec<u32> = wanted_sizes().into_iter().filter(|size| !app.icon_sizes.contains(size)).collect();
+  let wanted = wanted_sizes();
+  let missing: Vec<u32> = wanted.iter().copied().filter(|size| !app.icon_sizes.contains(size)).collect();
   if missing.is_empty() {
     return;
   }
   let Some((_, path)) = program(window) else { return };
-  // Counted as there already, so it isn't taken again before the page sends the list back
+  // Counted as there already (and the old sizes as gone), so it isn't taken again before the page
+  // sends the list back
   if let Some(config) = lock(&CONFIG).as_mut() {
     if let Some(saved) = config.apps.iter_mut().find(|saved| saved.id == app.id) {
-      saved.icon_sizes.extend(&missing);
+      saved.icon_sizes = wanted.clone();
     }
   }
   if let Some(handle) = APP.get() {
-    let _ = handle.emit("window-layout-icons", MoreIcons { id: app.id.clone(), icons: icons(&path, &missing) });
+    let _ = handle.emit("window-layout-icons", MoreIcons { id: app.id.clone(), icons: icons(&path, &missing), wanted });
   }
 }
 

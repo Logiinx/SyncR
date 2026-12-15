@@ -201,11 +201,13 @@ function saved({ id, exe, name, title, place, icons: taken }: Saved) {
   void saveApps([...current.apps, app])
 }
 
-// Sizes a saved app didn't have yet (window_layout.rs fill_icons)
-function moreIcons({ id, icons }: { id: string; icons: Icon[] }) {
+// Sizes a saved app didn't have yet (window_layout.rs fill_icons). Sizes no longer wanted (an old
+// scale's) are dropped, so they don't pile up in the synced list.
+function moreIcons({ id, icons, wanted }: { id: string; icons: Icon[]; wanted: number[] }) {
   const added = pngs(icons)
   if (Object.keys(added).length === 0) return
-  void saveApps(current.apps.map((app) => (app.id === id ? { ...app, icons: { ...app.icons, ...added } } : app)))
+  const kept = (app: WindowApp) => Object.fromEntries(Object.entries({ ...app.icons, ...added }).filter(([size]) => wanted.includes(Number(size))))
+  void saveApps(current.apps.map((app) => (app.id === id ? { ...app, icons: kept(app) } : app)))
 }
 
 // Main window, once the database is open (main.tsx): follows the list, also when sync brings it.
@@ -218,7 +220,7 @@ export function followWindowLayout() {
   })
   if (isPcApp()) {
     void listen<Saved>('window-layout-saved', (event) => saved(event.payload))
-    void listen<{ id: string; icons: Icon[] }>('window-layout-icons', (event) => moreIcons(event.payload))
+    void listen<{ id: string; icons: Icon[]; wanted: number[] }>('window-layout-icons', (event) => moreIcons(event.payload))
   }
   onLanguageChange(send)
 }
