@@ -236,7 +236,7 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
   const color = useAppColor(app?.icon ?? null)
   const pressing = useRef(false) // at once, so a double click presses only once
   const [failed, setFailed] = useState(false)
-  const style = { borderLeftColor: color, '--account': color } as CSSProperties
+  const style = { '--card-edge': color, '--account': color } as CSSProperties
   const name = notice.title || app?.name
   const reply = notice.buttons.find((button) => button.reply)
   const replyButton: BarButton[] = reply ? [{ label: t('Reply'), icon: <Reply size={15} />, primary: true, onClick: () => onReply(true) }] : []
@@ -421,7 +421,7 @@ export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCan
     if (e.button === 0 && !(e.target as Element).closest('button')) void getCurrentWindow().startDragging()
   }
   const name = t('Sample card')
-  const style = { borderLeftColor: 'var(--link)', '--account': 'var(--link)' } as CSSProperties
+  const style = { '--card-edge': 'var(--link)', '--account': 'var(--link)' } as CSSProperties
   return (
     <div className="phone-move" onMouseDown={drag}>
       <div className="phone-move-head">

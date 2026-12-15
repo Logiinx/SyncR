@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** Disposition des fenêtres signale un raccourci déjà pris par une autre application (PC uniquement)
+- **Amélioré :** repères de couleur plus doux : lignes arrondies sur onglets, notifications et cartes
 - **Amélioré :** les images des écrans dans les Paramètres montrent bien la barre des tâches (PC uniquement)
 - **Amélioré :** les derniers boutons et étiquettes ronds ont des coins arrondis comme le reste
 - **Corrigé :** Disposition des fenêtres affichait ✓ sur les applications lancées en administrateur (PC uniquement)

@@ -17,8 +17,8 @@ const MIN_SPIN_MS = 600 // the refresh button's ring, at least
 // again by itself, soon at first, then every minute, and as soon as the PC is back online (like Mail)
 const RETRY_MS = [5000, 15_000, 60_000]
 
-// Google Calendar's event colors (colorId "1" to "11"): the alert card's strip, the Reminders
-// list's dot and the month grid's stripe. No color (the calendar's own): undefined, each
+// Google Calendar's event colors (colorId "1" to "11"): the alert card's line, the Reminders
+// list's dot and the month grid's mark. No color (the calendar's own): undefined, each
 // place has its default.
 const EVENT_COLORS: Record<string, string> = {
   1: '#7986cb', 2: '#33b679', 3: '#8e24aa', 4: '#e67c73', 5: '#f6bf26', 6: '#f4511e',

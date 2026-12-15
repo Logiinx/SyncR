@@ -506,7 +506,7 @@ button {
 }
 
 .phone-drop .reminder-alert {
-  border-left: 4px solid var(--link);
+  border-left: 1px solid transparent;
 }
 
 /* Each card in a .drag-card, dragged aside to dismiss (MailDrag.tsx) */
@@ -1054,8 +1054,8 @@ button {
    The same space above (margin) and below (padding), so the title stays centered. */
 .tab-title {
   position: relative;
-  margin-top: 4px;
-  padding-bottom: 4px;
+  margin-top: 5px;
+  padding-bottom: 5px;
 }
 
 /* Tab rows' lines (tabLines.tsx; note tabs, Games' status tabs): the open tab's in blue, a faint
@@ -1066,7 +1066,8 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 2px;
+  height: 3px;
+  border-radius: 2px; /* round ends (user 2026-12-15, mockup left-stripe.html 1A) */
   background: var(--link);
   opacity: 0;
   pointer-events: none;
@@ -1097,6 +1098,33 @@ button {
   position: fixed;
   z-index: 30;
   pointer-events: none;
+}
+
+/* A rounded line down a box's left side, inside it (user 2026-12-15, mockup left-stripe.html; never
+   a colored left border on a rounded box, which bends with the corners): Board groups, quotes in
+   the conflict window, big link cards, reminders in the calendar (a 2 px mark). Drawn as the box's background (a round cap, the line, a
+   round cap), so nothing moves or gets a new position (Board's drag measures from .board-cards).
+   Each sets --line-color, and if needed --line-x (from the left), --line-y (from top and bottom),
+   --line-w (width). Notifications draw theirs with ::before (see .reminder-alert). Two classes
+   each: over the boxes' own `background` (the conflict window's line colors). */
+.card-group .card-group-cards,
+.cmp-cell.cmp-kind-quote,
+.calendar-reminder,
+.link-card.link-card-large {
+  --cap: calc(var(--line-w, 3px) / 2);
+  background-image:
+    radial-gradient(circle at 50% 100%, var(--line-color) calc(var(--cap) - 0.4px), transparent var(--cap)),
+    linear-gradient(var(--line-color), var(--line-color)),
+    radial-gradient(circle at 50% 0, var(--line-color) calc(var(--cap) - 0.4px), transparent var(--cap));
+  background-position:
+    var(--line-x, 0px) var(--line-y, 0px),
+    var(--line-x, 0px) calc(var(--line-y, 0px) + var(--cap)),
+    var(--line-x, 0px) calc(100% - var(--line-y, 0px));
+  background-size:
+    var(--line-w, 3px) var(--cap),
+    var(--line-w, 3px) calc(100% - 2 * var(--line-y, 0px) - 2 * var(--cap)),
+    var(--line-w, 3px) var(--cap);
+  background-repeat: no-repeat;
 }
 
 /* Phones: no tap highlight (a blue box flashing over the tab) on tabs and filled switches: the
@@ -1876,12 +1904,12 @@ button {
   flex-direction: column;
   gap: 6px;
   margin: 6px 0 0 8px;
-  padding-left: 8px;
-  border-left: 2px solid var(--border);
+  padding-left: 10px;
+  --line-color: var(--border);
 }
 
 .card-group.colored .card-group-cards {
-  border-left-color: color-mix(in srgb, var(--tint) 45%, transparent);
+  --line-color: color-mix(in srgb, var(--tint) 45%, transparent);
 }
 
 .card-group-empty {
@@ -2075,7 +2103,7 @@ button {
 
 /* A card dragged into an open group: its line turns blue. Over a folded group: the pile lights up. */
 .card-group.drop-target .card-group-cards {
-  border-left-color: var(--text-blue);
+  --line-color: var(--text-blue);
 }
 
 .card-group.drop-into .card-group-head {
@@ -2418,12 +2446,46 @@ button {
 /* One alert card: a strip on the left (the event's Google color, else the accent), the text
    (a click opens the event), then the card bar (CardBar.tsx): Done, Postpone (which unfolds its choices) */
 .reminder-alert {
-  padding: 12px 14px 12px 12px;
+  position: relative;
+  padding: 12px 14px 12px 15px;
   border: 1px solid var(--border);
-  border-left: 4px solid var(--link);
   border-radius: 8px;
   background: var(--bg-overlay);
   box-shadow: 0 6px 20px rgb(0 0 0 / 45%);
+}
+
+/* Every notification's colored line (user 2026-12-15, mockup left-stripe.html 2D): a rounded line
+   inside the card, left of its text, in the card's color (--card-edge, set by the card: event,
+   mail account, phone app, video site…; blue without one). On the part with the text, never next
+   to a card's button bar: the card itself, a bar card's top, the mail reader's header. The text
+   starts 16 px from the card's outer edge. */
+.reminder-alert:not(.bar-card, .mail-reader)::before,
+.bar-card > .reminder-alert-body::before,
+.mail-reader-head::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: var(--edge-left, 4px);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--card-edge, var(--link));
+  pointer-events: none;
+}
+
+.reminder-alert.card-line::before {
+  top: 8px;
+  bottom: 8px;
+}
+
+.bar-card > .reminder-alert-body,
+.mail-reader-head {
+  position: relative;
+}
+
+/* The header starts at the text (15 px in) */
+.mail-reader-head {
+  --edge-left: -11px;
 }
 
 .reminder-alert-body {
@@ -2635,7 +2697,7 @@ button {
 
 .bar-card > .reminder-alert-body {
   margin: 0;
-  padding: 12px 14px 10px 12px;
+  padding: 12px 14px 10px 15px;
   border-radius: 0;
 }
 
@@ -2844,7 +2906,7 @@ button {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 7px 8px 7px 12px;
+  padding: 7px 8px 7px 15px;
   font-size: 13px;
   text-align: left;
 }
@@ -2937,8 +2999,8 @@ button {
    4 px strip on the left, so 4 px wide there) */
 .mail-reader .card-bar {
   flex-shrink: 0;
-  margin: 12px -14px -12px -12px;
-  border-radius: 0 0 7px 4px / 0 0 7px 7px;
+  margin: 12px -14px -12px -15px;
+  border-radius: 0 0 7px 7px;
   overflow: hidden;
 }
 
@@ -3233,8 +3295,9 @@ button {
   box-shadow: none;
 }
 
+/* No frame here: an empty 1 px edge keeps the text where a framed card has it */
 .reminder-popup .reminder-alert {
-  border-left: 4px solid var(--link);
+  border-left: 1px solid transparent;
 }
 
 /* An email card sits in a .drag-card (MailDrag.tsx): the line goes on it */
@@ -3538,8 +3601,10 @@ button {
   white-space: pre-wrap;
 }
 
+/* --line-x: set by the line (ConflictCompare.tsx), just left of the text */
 .cmp-kind-quote {
-  border-left: 3px solid var(--border);
+  --line-color: var(--border-strong);
+  --line-y: 3px;
 }
 
 .cmp-kind-image .cmp-text {
@@ -3981,16 +4046,18 @@ button {
   object-fit: cover;
 }
 
-/* D, large card: a column with a colored edge, like Discord */
+/* D, large card: a column with a blue rounded line inside on the left (user 2026-12-15, 5B) */
 .link-card.link-card-large {
+  --line-color: var(--link);
+  --line-x: 5px;
+  --line-y: 8px;
   display: inline-flex;
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
   width: 460px;
-  padding: 8px 12px;
-  border-left: 3px solid var(--link);
-  border-radius: 0 8px 8px 0;
+  padding: 8px 12px 8px 16px;
+  border-radius: 8px;
   vertical-align: top;
 }
 
@@ -7917,8 +7984,7 @@ button {
   min-height: 36px;
   padding: 4px 12px 4px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-raised);
-  box-shadow: inset 3px 0 0 var(--edge);
+  background: color-mix(in srgb, var(--edge) 12%, var(--bg-raised)); /* faintly blue, red when it failed (user 2026-12-15, 4B) */
   font-size: 0.9em;
 }
 
@@ -8446,7 +8512,7 @@ h3.games-group-title {
   flex: 1 0 auto;
   padding: 9px 8px;
   font-size: 1.05em;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -8461,7 +8527,7 @@ h3.games-group-title {
 
 /* The lines (.tab-line) on the row's line, over the button's empty bottom border */
 .games-status-list .tab-line {
-  bottom: -2px;
+  bottom: -3px;
 }
 
 .games-status-tabs .games-count {
@@ -9072,10 +9138,13 @@ h3.games-group-title {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  padding: 2px 4px;
-  border-left: 2px solid var(--event, var(--link));
+  --line-color: var(--event, var(--link));
+  --line-x: 3px;
+  --line-y: 3px;
+  --line-w: 2px;
+  padding: 2px 4px 2px 9px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--event, var(--link)) 10%, var(--bg));
+  background-color: color-mix(in srgb, var(--event, var(--link)) 10%, var(--bg));
   color: var(--text);
   font-size: 0.75em;
   line-height: 1.3;
@@ -9085,7 +9154,7 @@ h3.games-group-title {
 
 @media (hover: hover) {
   .calendar-reminder:hover {
-    background: color-mix(in srgb, var(--event, var(--link)) 18%, var(--bg));
+    background-color: color-mix(in srgb, var(--event, var(--link)) 18%, var(--bg));
   }
 }
 
@@ -9123,8 +9192,10 @@ h3.games-group-title {
   }
 
   .calendar-reminder {
+    --line-x: 2px;
+    --line-y: 2px;
     -webkit-line-clamp: 2;
-    padding: 1px 2px;
+    padding: 1px 2px 1px 6px;
     line-height: 1.25;
   }
 

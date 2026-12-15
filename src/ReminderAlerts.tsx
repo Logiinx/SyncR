@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound, TrendingDown } from 'lucide-react'
@@ -35,7 +35,7 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
   const color = eventColor(item.colorId)
   const notCheap = item.priceAlert && isPcApp()
   return (
-    <div className="reminder-alert bar-card" style={color ? { borderLeftColor: color } : undefined}>
+    <div className="reminder-alert bar-card" style={color ? ({ '--card-edge': color } as CSSProperties) : undefined}>
       <button className="reminder-alert-body" onClick={() => onAction('open')} title={t('Show in SyncR')}>
         <span className="reminder-alert-due">
           <Bell size={12} /> {formatDue(item.time, item.allDay)}

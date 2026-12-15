@@ -290,8 +290,11 @@ interface LineProps {
 
 function LineView({ line, className, prefixClass = '', before, children }: LineProps) {
   const mark = marker(line)
+  const indent = 8 + line.depth * 16
+  // A quote: its rounded line (index.css) just left of the text, which moves 4 px further in
+  const style = line.kind === 'quote' ? { paddingLeft: `${indent + 4}px`, '--line-x': `${indent - 6}px` } : { paddingLeft: `${indent}px` }
   return (
-    <div className={`${className} cmp-kind-${line.kind}`} style={{ paddingLeft: `${8 + line.depth * 16}px` }}>
+    <div className={`${className} cmp-kind-${line.kind}`} style={style as CSSProperties}>
       {before}
       {mark && <span className={`cmp-marker ${prefixClass}`}>{mark}</span>}
       <span className="cmp-text">{children ?? <Tokens tokens={line.tokens} />}</span>

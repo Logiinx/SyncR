@@ -19,7 +19,7 @@ const VERIFIER_KEY = 'syncr.gmail.verifier'
 export interface GmailAccount {
   email: string
   refreshToken: string
-  color: string // a palette name (var(--text-<name>)): the strip on its pop-up cards
+  color: string // a palette name (var(--text-<name>)): the line on its pop-up cards
   enabled: boolean // off: not checked for new mail
   alerts?: boolean // false: no pop-up or sound for its new mail, which shows as missed (Mail tab)
   expired?: boolean // Google refused the sign-in (e.g. access removed): sign in again

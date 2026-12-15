@@ -11,7 +11,7 @@ import CardBar, { LineButtons, type BarButton } from './CardBar'
 import { SpecialIcon } from './tabIcons'
 
 // New emails in the desktop pop-up, below the reminders (mockup H, mail-popup-cards.html): a
-// strip in the account's color, the sender's first letter in a circle of that color, sender +
+// line in the account's color, the sender's first letter in a circle of that color, sender +
 // when, the account (dot + address), the subject (bold until opened), 2 lines of the text. A
 // click on the text opens the mail to read in the pop-up (MailReader.tsx). A flat bar of
 // buttons at the bottom (MailBar). A spinner before the time while a clicked mail is still
@@ -41,7 +41,7 @@ function MailCard({ alert, fading, loading, single, onAction, onRead }: {
     >
       <div
         className={`reminder-alert bar-card mail-card${alert.opened ? ' opened' : ''}${single ? ' single' : ''}${fading ? ' fading' : ''}`}
-        style={{ borderLeftColor: color, '--account': color } as CSSProperties}
+        style={{ '--card-edge': color, '--account': color } as CSSProperties}
       >
         <button className="reminder-alert-body" onClick={onRead} title={t('Read')}>
           <span className="mail-card-top">
@@ -77,7 +77,7 @@ export function firstLetter(from: string) {
 
 // An older email, as one line below the newest one's card (mockup H, from D): the sender's
 // letter (small), sender (bold until opened), subject, when, then the card's 3 actions as icons.
-// The account only by its color (strip + letter). A click on the line opens it, like a card.
+// The account only by its color (line + letter). A click on the line opens it, like a card.
 function MailRow({ alert, fading, loading, onAction, onRead }: {
   alert: MailAlert
   fading: boolean
@@ -95,7 +95,7 @@ function MailRow({ alert, fading, loading, onAction, onRead }: {
     >
       <div
         className={`reminder-alert card-line${alert.opened ? ' opened' : ''}${fading ? ' fading' : ''}`}
-        style={{ borderLeftColor: color, '--account': color } as CSSProperties}
+        style={{ '--card-edge': color, '--account': color } as CSSProperties}
       >
         <button className="card-line-body" onClick={onRead} title={t('Read')}>
           <span className="mail-letter">{firstLetter(alert.from)}</span>

@@ -25,7 +25,7 @@ export interface DueItem {
   allDay: boolean
   dueAt: number // when it came due (a snoozed one: when the snooze ended)
   notMoved: boolean // snoozed in SyncR only: the event couldn't be moved in Google
-  colorId?: string // the event's Google color (the card's strip)
+  colorId?: string // the event's Google color (the card's line)
   priceAlert: boolean // a game's price alert: also "Not cheap enough" (priceWatch.ts notCheapEnough)
   keyAlert: boolean // a price alert for a key: also "Wrong key" (priceWatch.ts ignoreAlertKey)
   elsewhere?: { done: boolean; text: string } // handled on the other device while its card showed: says so instead of buttons

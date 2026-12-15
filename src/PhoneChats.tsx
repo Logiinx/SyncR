@@ -43,7 +43,7 @@ function preview(chat: KeptChat) {
 // read ones dim
 function ChatRow({ chat, app, onOpen }: { chat: KeptChat; app: PhoneApp | undefined; onOpen: () => void }) {
   const color = useAppColor(app?.icon ?? null)
-  const style = { borderLeftColor: chat.key ? color : 'transparent' } as CSSProperties
+  const style = { '--card-edge': chat.key ? color : 'transparent' } as CSSProperties
   const last = chat.messages.at(-1)
   return (
     <div className={`reminder-alert card-line${chat.key ? '' : ' phone-chat-read'}`} style={style}>

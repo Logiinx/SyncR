@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { plural, t } from './i18n'
 import { ImageOff, Moon, ShieldCheck, Sun } from 'lucide-react'
 import BackButton from './BackButton'
@@ -140,7 +140,7 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
   }
 
   return (
-    <div className="reminder-alert mail-reader" style={{ borderLeftColor: accountColor(alert.account) }}>
+    <div className="reminder-alert mail-reader" style={{ '--card-edge': accountColor(alert.account) } as CSSProperties}>
       <div className="mail-reader-head">
         <BackButton onClick={onBack} title={t('Back to the list')} />
         <div className="mail-reader-title">

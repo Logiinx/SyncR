@@ -61,7 +61,7 @@ function VideoCard({ shown: { alert, video, channel }, large, fading, onAction }
 }) {
   const shows = useCardPieces()
   return (
-    <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ borderLeftColor: `var(--${video.platform})` }}>
+    <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
       {large ? (
         <button className="reminder-alert-body video-card video-alert-large" onClick={() => onAction('video-play')} title={t('Watch')}>
           <VideoCardContent video={{ ...video, channel }} opened={null} shows={shows} />
@@ -101,7 +101,7 @@ function VideoRow({ shown: { video, channel }, fading, onAction }: {
   onAction: (action: VideoAlertAction) => void
 }) {
   return (
-    <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ borderLeftColor: `var(--${video.platform})` }}>
+    <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
       <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
         {video.thumbnail ? <img className="video-line-thumb" src={video.thumbnail} alt="" /> : <span className="video-line-thumb" />}
         <span className="card-line-name">{channel}</span>
@@ -157,7 +157,7 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
   return (
     <div
       className={`reminder-alert bar-card queued-card${fading ? ' fading' : ''}`}
-      style={{ borderLeftColor: color, '--queued-color': color, '--countdown': `${QUEUED_FADE_SECONDS}s` } as CSSProperties}
+      style={{ '--card-edge': color, '--queued-color': color, '--countdown': `${QUEUED_FADE_SECONDS}s` } as CSSProperties}
     >
       <button className="reminder-alert-body" onClick={onOpen} title={t('Show the queue')}>
         <span className="video-alert-main">
