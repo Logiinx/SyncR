@@ -44,6 +44,15 @@ export default function WindowLayoutSection() {
         <SettingRow label={t('Put back every saved window')} desc={t('One window of each saved app.')}>
           <kbd className="settings-key">{RESTORE_ALL_KEY}</kbd>
         </SettingRow>
+        <SettingRow label={t('Move it to a corner')} desc={t('Ctrl+Alt and the key at that corner.')}
+          about={t('Of the screen it’s on, just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.')}>
+          <span className="settings-keys-corners">
+            <kbd className="settings-key">{t('Home|key')}</kbd>
+            <kbd className="settings-key">{t('PgUp|key')}</kbd>
+            <kbd className="settings-key">{t('End|key')}</kbd>
+            <kbd className="settings-key">{t('PgDn|key')}</kbd>
+          </span>
+        </SettingRow>
         <h4 className="settings-card-sub">{t('Saved windows')}</h4>
         {settings.apps.length ? (
           <SavedWindows apps={settings.apps} />

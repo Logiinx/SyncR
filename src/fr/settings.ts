@@ -290,6 +290,15 @@ export const settings = {
   'Put it back': 'La remettre en place',
   'Put back every saved window': 'Remettre toutes les fenêtres enregistrées',
   'One window of each saved app.': 'Une fenêtre de chaque application enregistrée.',
+  'Move it to a corner': 'La placer dans un coin',
+  'Ctrl+Alt and the key at that corner.': 'Ctrl+Alt et la touche de ce coin.',
+  'Of the screen it’s on, just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.':
+    'Sur l’écran où elle se trouve, juste au-dessus de la barre des tâches. Elle garde sa taille, réduite seulement si elle ne tient pas.',
+  // Keys as printed on French keyboards
+  'Home|key': 'Début',
+  'PgUp|key': 'Pg préc',
+  'End|key': 'Fin',
+  'PgDn|key': 'Pg suiv',
   'Saved windows': 'Fenêtres enregistrées',
   'No saved windows yet. Press Ctrl+Alt+S on a window to save it.':
     'Aucune fenêtre enregistrée. Appuyez sur Ctrl+Alt+S sur une fenêtre pour l’enregistrer.',
@@ -310,6 +319,10 @@ export const settings = {
   'No saved window open': 'Aucune fenêtre enregistrée ouverte',
   '{n} window': '{n} fenêtre',
   '{n} windows': '{n} fenêtres',
+  'Bottom left|window badge': 'En bas à gauche',
+  'Bottom right|window badge': 'En bas à droite',
+  'Top left|window badge': 'En haut à gauche',
+  'Top right|window badge': 'En haut à droite',
   maximized: 'agrandie',
   'size only': 'taille seulement',
   'place only': 'place seulement',

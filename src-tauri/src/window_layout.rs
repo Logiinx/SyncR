@@ -32,7 +32,7 @@ use windows_sys::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVe
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, VK_END, VK_HOME, VK_NEXT, VK_PRIOR};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
@@ -45,6 +45,13 @@ const CONTROLLER_CLASS: &str = "SyncRWindowLayoutControl";
 const SAVE_KEY: i32 = 1; // Ctrl+Alt+S
 const RESTORE_KEY: i32 = 2; // Ctrl+Alt+R
 const RESTORE_ALL_KEY: i32 = 3; // Ctrl+Alt+Shift+R
+// Ctrl+Alt+End, Page Down, Home, Page Up: to the corner where the key sits on the keyboard
+const CORNER_KEYS: [(i32, u16, Corner); 4] = [
+  (4, VK_END, Corner::BottomLeft),
+  (5, VK_NEXT, Corner::BottomRight),
+  (6, VK_HOME, Corner::TopLeft),
+  (7, VK_PRIOR, Corner::TopRight),
+];
 const RECHECK_TIMER: usize = 1;
 const RECHECK_MS: u32 = 250;
 const RECHECKS: u32 = 4; // a window that just showed is checked again for 1 s: many apps put themselves back right after showing
@@ -127,6 +134,14 @@ struct Words {
   none_open: String,
   one_window: String,
   windows: String,
+  #[serde(default)]
+  bottom_left: String,
+  #[serde(default)]
+  bottom_right: String,
+  #[serde(default)]
+  top_left: String,
+  #[serde(default)]
+  top_right: String,
 }
 
 fn words() -> Words {
@@ -266,14 +281,15 @@ fn run(start: u64) {
       }
       *registered = controller as isize;
     }
-    let keys = [
-      (SAVE_KEY, MOD_CONTROL | MOD_ALT, b'S', "Ctrl+Alt+S"),
-      (RESTORE_KEY, MOD_CONTROL | MOD_ALT, b'R', "Ctrl+Alt+R"),
-      (RESTORE_ALL_KEY, MOD_CONTROL | MOD_ALT | MOD_SHIFT, b'R', "Ctrl+Alt+Shift+R"),
+    let mut keys = vec![
+      (SAVE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'S')),
+      (RESTORE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'R')),
+      (RESTORE_ALL_KEY, MOD_CONTROL | MOD_ALT | MOD_SHIFT, u16::from(b'R')),
     ];
-    for (id, modifiers, key, name) in keys {
+    keys.extend(CORNER_KEYS.map(|(id, key, _)| (id, MOD_CONTROL | MOD_ALT, key)));
+    for (id, modifiers, key) in keys {
       if RegisterHotKey(controller, id, modifiers | MOD_NOREPEAT, u32::from(key)) == 0 {
-        log::warn!("Window Layout: {name} is already taken by another app");
+        log::warn!("Window Layout: shortcut {id} is already taken by another app");
       }
     }
     // Windows that show, from every app; called on this thread while it reads its messages
@@ -299,7 +315,11 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
         SAVE_KEY => save_front(),
         RESTORE_KEY => restore_front(),
         RESTORE_ALL_KEY => restore_all(),
-        _ => {}
+        id => {
+          if let Some((_, _, corner)) = CORNER_KEYS.iter().find(|(key, _, _)| *key == id) {
+            to_corner(*corner);
+          }
+        }
       }
       0
     }
@@ -336,7 +356,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
         }
         KillTimer(window, RECHECK_TIMER);
         KillTimer(window, MOVED_TIMER);
-        for id in [SAVE_KEY, RESTORE_KEY, RESTORE_ALL_KEY] {
+        for id in [SAVE_KEY, RESTORE_KEY, RESTORE_ALL_KEY].into_iter().chain(CORNER_KEYS.map(|(id, _, _)| id)) {
           UnregisterHotKey(window, id);
         }
         DestroyWindow(window);
@@ -495,6 +515,60 @@ fn restore_all() {
   } else {
     badge(false, &words.none_open, "");
   }
+}
+
+// ---------- Corners ----------
+
+#[derive(Clone, Copy)]
+enum Corner {
+  BottomLeft,
+  BottomRight,
+  TopLeft,
+  TopRight,
+}
+
+// The window in front to a corner of the screen it's on, inside the free area (above the
+// taskbar). It keeps its size, shrunk only if bigger than that area; a maximized window goes
+// back to its normal size first. Its visible frame touches the edges, so nothing spills onto the
+// next screen. A "Where I left it" app remembers it there, like any move of the user's.
+fn to_corner(corner: Corner) {
+  let window = unsafe { GetForegroundWindow() };
+  if !app_window(window) {
+    return;
+  }
+  unsafe {
+    if IsZoomed(window) != 0 {
+      ShowWindow(window, SW_RESTORE);
+    }
+  }
+  let monitor = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
+  let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..unsafe { std::mem::zeroed() } };
+  // info has its size set, as Windows asks
+  let (Some(now), true) = (frame(window), unsafe { GetMonitorInfoW(monitor, &mut info) } != 0) else { return };
+  let free = info.rcWork;
+  let width = (now.right - now.left).min(free.right - free.left);
+  let height = (now.bottom - now.top).min(free.bottom - free.top);
+  let left = match corner {
+    Corner::BottomLeft | Corner::TopLeft => free.left,
+    Corner::BottomRight | Corner::TopRight => free.right - width,
+  };
+  let top = match corner {
+    Corner::TopLeft | Corner::TopRight => free.top,
+    Corner::BottomLeft | Corner::BottomRight => free.bottom - height,
+  };
+  // Twice, as in put_back: the app may resize itself and its invisible borders change
+  for _ in 0..2 {
+    move_frame(window, &RECT { left, top, right: left + width, bottom: top + height });
+  }
+  let words = words();
+  let text = match corner {
+    Corner::BottomLeft => words.bottom_left,
+    Corner::BottomRight => words.bottom_right,
+    Corner::TopLeft => words.top_left,
+    Corner::TopRight => words.top_right,
+  };
+  let name = program(window).map(|(exe, path)| shown_name(&exe, &path)).unwrap_or_default();
+  badge(true, &text, &name);
 }
 
 // ---------- A window shows ----------

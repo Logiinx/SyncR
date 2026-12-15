@@ -133,7 +133,7 @@ function pngs(icons: Icon[]): Record<string, string> {
   return found
 }
 
-// The badge's words after a shortcut (window_layout.rs: "✓ Saved · Discord", "✓ Put back · 3
+// The badge's words after a shortcut (window_layout.rs: "✓ Saved · Discord", "✓ Bottom left · Discord", "✓ Put back · 3
 // windows"). Only 1 window takes the singular: 0 has its own words.
 const badgeWords = () => ({
   saved: t('Saved|window badge'),
@@ -144,6 +144,10 @@ const badgeWords = () => ({
   noneOpen: t('No saved window open'),
   oneWindow: t('{n} window'),
   windows: t('{n} windows'),
+  bottomLeft: t('Bottom left|window badge'),
+  bottomRight: t('Bottom right|window badge'),
+  topLeft: t('Top left|window badge'),
+  topRight: t('Top right|window badge'),
 })
 
 // What was saved, without anything broken (an older or newer version)

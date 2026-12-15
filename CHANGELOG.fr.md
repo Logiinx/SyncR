@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** module Disposition des fenêtres : les fenêtres reviennent à leur place ou là où vous les laissez (PC uniquement)
+- **Nouveau :** Ctrl+Alt+Fin, Début, Pg préc ou Pg suiv place une fenêtre dans un coin (PC uniquement)
 - **Changé :** place et taille du badge dans Paramètres → Alertes → Badges (PC uniquement)
 
 **Jeux**

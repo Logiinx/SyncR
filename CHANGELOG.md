@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** Window Layout module: windows go back where you saved or left them (PC only)
+- **New:** Ctrl+Alt+End, Home, PgUp or PgDn puts a window in a screen corner (PC only)
 - **Changed:** badge place and size now in Settings → Alerts → Badges (PC only)
 
 **Games**

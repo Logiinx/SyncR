@@ -7193,6 +7193,14 @@ button {
   white-space: nowrap;
 }
 
+/* Window Layout's corner keys, placed like the corners they send the window to */
+.settings-keys-corners {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px;
+  text-align: center;
+}
+
 .settings-part:disabled .settings-key {
   color: var(--text-off);
 }
