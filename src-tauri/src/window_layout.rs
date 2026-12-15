@@ -52,6 +52,17 @@ const CORNER_KEYS: [(i32, u16, Corner); 4] = [
   (6, VK_HOME, Corner::TopLeft),
   (7, VK_PRIOR, Corner::TopRight),
 ];
+// Every shortcut: its number, keys, and the name the page knows it by (window-layout-taken)
+fn shortcuts() -> Vec<(i32, u32, u16, &'static str)> {
+  let mut keys = vec![
+    (SAVE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'S'), "save"),
+    (RESTORE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'R'), "restore"),
+    (RESTORE_ALL_KEY, MOD_CONTROL | MOD_ALT | MOD_SHIFT, u16::from(b'R'), "restoreAll"),
+  ];
+  let names = ["end", "pageDown", "home", "pageUp"];
+  keys.extend(CORNER_KEYS.iter().zip(names).map(|((id, key, _), name)| (*id, MOD_CONTROL | MOD_ALT, *key, name)));
+  keys
+}
 const RECHECK_TIMER: usize = 1;
 const RECHECK_MS: u32 = 250;
 const RECHECKS: u32 = 4; // a window that just showed is checked again for 1 s: many apps put themselves back right after showing
@@ -60,6 +71,7 @@ const MOVED_TIMER: usize = 2;
 const MOVED_MS: u32 = 1000; // a "Where I left it" window's place is sent this long after its moves stop
 const QUIET: Duration = Duration::from_secs(5); // after a screen change, moves are Windows' (or a game's), not the user's
 const RETRACK: u32 = WM_APP + 1; // the list changed: which windows are followed
+const RETRY_KEYS: u32 = WM_APP + 2; // Settings opened: the shortcuts another app had are tried again
 
 // One saved app (windowLayout.ts sends them; unknown fields are left out)
 #[derive(serde::Deserialize, Clone)]
@@ -247,6 +259,7 @@ struct Local {
   dragging: isize, // the followed window the user is moving or sizing (0: none)
   screens: Vec<(i32, i32, i32, i32)>, // every monitor's rectangle, to see when they change
   quiet_until: Option<Instant>, // right after a screen change: moves aren't saved until then
+  taken: Vec<i32>, // the shortcuts Windows refused (another app has them), tried again when Settings opens
 }
 
 // A "Where I left it" app's window, followed
@@ -259,7 +272,7 @@ struct Tracked {
 
 thread_local! {
   static LOCAL: RefCell<Local> = const {
-    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None })
+    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None, taken: Vec::new() })
   };
 }
 
@@ -281,17 +294,7 @@ fn run(start: u64) {
       }
       *registered = controller as isize;
     }
-    let mut keys = vec![
-      (SAVE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'S')),
-      (RESTORE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'R')),
-      (RESTORE_ALL_KEY, MOD_CONTROL | MOD_ALT | MOD_SHIFT, u16::from(b'R')),
-    ];
-    keys.extend(CORNER_KEYS.map(|(id, key, _)| (id, MOD_CONTROL | MOD_ALT, key)));
-    for (id, modifiers, key) in keys {
-      if RegisterHotKey(controller, id, modifiers | MOD_NOREPEAT, u32::from(key)) == 0 {
-        log::warn!("Window Layout: shortcut {id} is already taken by another app");
-      }
-    }
+    register_keys(controller, shortcuts().iter().map(|(id, ..)| *id).collect());
     // Windows that show, from every app; called on this thread while it reads its messages
     let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT);
     LOCAL.with_borrow_mut(|local| local.hook = hook);
@@ -336,6 +339,11 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       retrack();
       0
     }
+    RETRY_KEYS => {
+      let taken = LOCAL.with_borrow(|local| local.taken.clone());
+      register_keys(window, taken);
+      0
+    }
     WM_DISPLAYCHANGE => {
       screens_changed();
       0
@@ -356,7 +364,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
         }
         KillTimer(window, RECHECK_TIMER);
         KillTimer(window, MOVED_TIMER);
-        for id in [SAVE_KEY, RESTORE_KEY, RESTORE_ALL_KEY].into_iter().chain(CORNER_KEYS.map(|(id, _, _)| id)) {
+        for (id, ..) in shortcuts() {
           UnregisterHotKey(window, id);
         }
         DestroyWindow(window);
@@ -368,6 +376,34 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       0
     }
     _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+  }
+}
+
+// Asks Windows for these shortcuts, on the controller's thread (the only one that may). The ones
+// another app already has are kept, and their names sent to the page (Settings shows them)
+fn register_keys(controller: HWND, ids: Vec<i32>) {
+  let all = shortcuts();
+  let taken: Vec<i32> = ids
+    .into_iter()
+    .filter(|id| {
+      let Some((_, modifiers, key, _)) = all.iter().find(|(key_id, ..)| key_id == id) else { return false };
+      // controller is this thread's window
+      unsafe { RegisterHotKey(controller, *id, modifiers | MOD_NOREPEAT, u32::from(*key)) == 0 }
+    })
+    .collect();
+  let names: Vec<&str> = all.iter().filter(|(id, ..)| taken.contains(id)).map(|(.., name)| *name).collect();
+  LOCAL.with_borrow_mut(|local| local.taken = taken);
+  if let Some(app) = APP.get() {
+    let _ = app.emit("window-layout-taken", names);
+  }
+}
+
+// Settings → Window Layout opened: the shortcuts another app had are tried again (it may have let go)
+#[tauri::command]
+pub fn window_layout_retry_keys() {
+  let controller = *lock(&CONTROLLER);
+  if controller != 0 {
+    unsafe { PostMessageW(controller as HWND, RETRY_KEYS, 0, 0) };
   }
 }
 

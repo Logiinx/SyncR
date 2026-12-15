@@ -287,6 +287,8 @@ export const settings = {
   Shortcuts: 'Raccourcis',
   'Save the window in front': 'Enregistrer la fenêtre au premier plan',
   'Works in any app.': 'Fonctionne dans toutes les applications.',
+  'Taken by another app': 'Déjà pris par une autre application',
+  '{keys}: taken by another app': '{keys} : déjà pris par une autre application',
   'Put it back': 'La remettre en place',
   'Put back every saved window': 'Remettre toutes les fenêtres enregistrées',
   'One window of each saved app.': 'Une fenêtre de chaque application enregistrée.',

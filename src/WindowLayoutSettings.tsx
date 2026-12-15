@@ -6,7 +6,7 @@ import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { t } from './i18n'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 import { FillSwitch } from './tabLines'
-import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, setWindowLayoutOn, useWindowLayout, type WindowApp } from './windowLayout'
+import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, retryTakenKeys, setWindowLayoutOn, useTakenKeys, useWindowLayout, type WindowApp } from './windowLayout'
 
 // Settings → Window Layout (PC; mockup .claude/mockups/window-layout.html, option C): on or off,
 // the three shortcuts, then the saved windows (windowLayout.ts): the picture of the screens with
@@ -21,9 +21,23 @@ const RESTORE_ALL_KEY = 'Ctrl+Alt+Shift+R' // i18n-ok
 const COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'red'] // i18n-ok
 const appColor = (index: number) => `var(--text-${COLORS[index % COLORS.length]})`
 
+// The corner keys, by the name window_layout.rs gives them, in the order shown
+const cornerKeys = () => [
+  { name: 'home', label: t('Home|key') }, // i18n-ok
+  { name: 'pageUp', label: t('PgUp|key') }, // i18n-ok
+  { name: 'end', label: t('End|key') }, // i18n-ok
+  { name: 'pageDown', label: t('PgDn|key') }, // i18n-ok
+]
+
 export default function WindowLayoutSection() {
   const settings = useWindowLayout()
+  const taken = useTakenKeys() // shortcuts another app already has: tried again each time this opens
   useEffect(checkIconSizes, [])
+  useEffect(retryTakenKeys, [])
+  const key = (name: string) => `settings-key${taken.includes(name) ? ' taken' : ''}`
+  const takenLine = (text: string) => <span className="settings-key-taken">{text}</span>
+  const corners = cornerKeys().filter(({ name }) => taken.includes(name)).map(({ label }) => label)
+  const takenCorners = t('{keys}: taken by another app', { keys: corners.join(', ') }) // i18n-ok
   return (
     <>
       <ModuleSwitch
@@ -35,22 +49,21 @@ export default function WindowLayoutSection() {
       />
       <fieldset className="settings-part" disabled={!settings.on}>
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
-        <SettingRow label={t('Save the window in front')} desc={t('Works in any app.')}>
-          <kbd className="settings-key">{SAVE_KEY}</kbd>
+        <SettingRow label={t('Save the window in front')} desc={taken.includes('save') ? takenLine(t('Taken by another app')) : t('Works in any app.')}>
+          <kbd className={key('save')}>{SAVE_KEY}</kbd>
         </SettingRow>
-        <SettingRow label={t('Put it back')}>
-          <kbd className="settings-key">{RESTORE_KEY}</kbd>
+        <SettingRow label={t('Put it back')} desc={taken.includes('restore') && takenLine(t('Taken by another app'))}>
+          <kbd className={key('restore')}>{RESTORE_KEY}</kbd>
         </SettingRow>
-        <SettingRow label={t('Put back every saved window')} desc={t('One window of each saved app.')}>
-          <kbd className="settings-key">{RESTORE_ALL_KEY}</kbd>
+        <SettingRow label={t('Put back every saved window')} desc={taken.includes('restoreAll') ? takenLine(t('Taken by another app')) : t('One window of each saved app.')}>
+          <kbd className={key('restoreAll')}>{RESTORE_ALL_KEY}</kbd>
         </SettingRow>
-        <SettingRow label={t('Move it to a corner')} desc={t('Ctrl+Alt and the key at that corner.')}
+        <SettingRow label={t('Move it to a corner')} desc={corners.length ? takenLine(takenCorners) : t('Ctrl+Alt and the key at that corner.')}
           about={t('Of the screen it’s on, just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.')}>
           <span className="settings-keys-corners">
-            <kbd className="settings-key">{t('Home|key')}</kbd>
-            <kbd className="settings-key">{t('PgUp|key')}</kbd>
-            <kbd className="settings-key">{t('End|key')}</kbd>
-            <kbd className="settings-key">{t('PgDn|key')}</kbd>
+            {cornerKeys().map(({ name, label }) => (
+              <kbd key={name} className={key(name)}>{label}</kbd>
+            ))}
           </span>
         </SettingRow>
         <h4 className="settings-card-sub">{t('Saved windows')}</h4>

@@ -624,6 +624,7 @@ pub fn run() {
       badge::badge_config,
       keyboard_language::keyboard_language_config,
       window_layout::window_layout_config,
+      window_layout::window_layout_retry_keys,
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,
       mouse_battery::mouse_battery_tip,

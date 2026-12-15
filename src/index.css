@@ -7214,6 +7214,17 @@ button {
   color: var(--text-off);
 }
 
+/* A shortcut another app already has (Windows gave it to that app): dimmed key in a red frame,
+   and a red line in place of the row's description */
+.settings-key.taken {
+  color: var(--text-off);
+  border-color: var(--error);
+}
+
+.settings-key-taken {
+  color: var(--error);
+}
+
 /* Window Layout's saved windows (WindowLayoutSettings.tsx): the picture of the screens, each saved
    window drawn in its app's color (--app-color), then a line per app that opens its settings */
 .window-layout-picture {

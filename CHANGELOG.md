@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **New:** Window Layout shows a shortcut another app already uses (PC only)
+
 ## [2.7.0] - 2026-12-15
 
 **App**

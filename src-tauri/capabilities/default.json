@@ -48,6 +48,7 @@
     "allow-badge-config",
     "allow-keyboard-language-config",
     "allow-window-layout-config",
+    "allow-window-layout-retry-keys",
     "allow-mouse-battery-config",
     "allow-mouse-battery-status",
     "allow-mouse-battery-tip",

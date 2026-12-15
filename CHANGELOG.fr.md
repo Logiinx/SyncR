@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** Disposition des fenêtres signale un raccourci déjà pris par une autre application (PC uniquement)
+
 ## [2.7.0] - 2026-12-15
 
 **Application**

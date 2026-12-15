@@ -52,6 +52,7 @@ fn main() {
     "badge_config",
     "keyboard_language_config",
     "window_layout_config",
+    "window_layout_retry_keys",
     "mouse_battery_config",
     "mouse_battery_status",
     "mouse_battery_tip",
