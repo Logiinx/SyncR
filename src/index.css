@@ -293,9 +293,11 @@ button {
   color: var(--text-dim);
 }
 
+/* The stroke is the dark edge, half of it over the color: r 3.75 = a 6px dot with a 1.5px edge,
+   the same as the 📱 button's (mockup status-dot-sizes.html, B) */
 .sync-button .badge {
   stroke: var(--gap);
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 
 .sync-button .badge.synced {
@@ -451,9 +453,16 @@ button {
   box-shadow: 0 0 0 2px var(--badge-ring);
 }
 
+/* Connected: a 6px green dot with a 1.5px edge, the same as the cloud's (mockup
+   status-dot-sizes.html, B), on the same center as the 8px empty ring */
 .phone-button.connected .link-dot {
+  right: 4px;
+  bottom: 5px;
+  width: 6px;
+  height: 6px;
   border: none;
   background: var(--ok);
+  box-shadow: 0 0 0 1.5px var(--badge-ring);
 }
 
 .phone-button:hover,

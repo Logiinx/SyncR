@@ -226,7 +226,7 @@ function SyncButton() {
           <path className="cloud" d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
           {/* Status in the corner: a colored dot (green synced, blue waiting, red error), a turning
               ring while syncing, an empty dot offline, an orange padlock when locked */}
-          {signInError && !connected && <circle className="badge error" cx="19" cy="18" r="3.25" />}
+          {signInError && !connected && <circle className="badge error" cx="19" cy="18" r="3.75" />}
           {locked && (
             <>
               <g className="lock-gap">{padlock}</g>
@@ -234,7 +234,7 @@ function SyncButton() {
             </>
           )}
           {!locked && connected && ['synced', 'pending', 'error', 'offline'].includes(status) && (
-            <circle className={`badge ${status}`} cx="19" cy="18" r="3.25" />
+            <circle className={`badge ${status}`} cx="19" cy="18" r={status === 'offline' ? 3.25 : 3.75} />
           )}
           {!locked && connected && status === 'syncing' && (
             <>

@@ -9,6 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** Ctrl+Alt+Fin, Début, Pg préc ou Pg suiv place une fenêtre dans un coin (PC uniquement)
 - **Amélioré :** les petits ratés de YouTube, Agenda ou Gmail n’affichent plus d’erreur
 - **Changé :** place et taille du badge dans Paramètres → Alertes → Badges (PC uniquement)
+- **Petites corrections :** points du téléphone et du nuage de même taille
 
 **Jeux**
 - **Nouveau :** « Pas assez bas » sur les alertes de prix : prochaine alerte sous ce prix (PC uniquement)
