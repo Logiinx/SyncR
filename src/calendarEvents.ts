@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, removeOldAlertMarks, type CalendarEvent } from './db'
 import { isConnected as dropboxConnected } from './dropbox'
 import { calendarApi, calendarErrorPasses, isConnected } from './google'
+import { showError } from './hiccups'
 
 // The main Google Calendar's events, shown in the Reminders tab (see DECISIONS.md, "Reminders
 // become Google Calendar events"). Loaded from Google and kept on this device (db.events), so
@@ -452,7 +453,8 @@ export function startCalendarChecks() {
 // For the Reminders tab: the stored events (soonest first), refreshed when the tab opens, every
 // 5 minutes while it's open, when the app comes back to the front or the PC back online, and soon
 // after a refresh that failed for a passing reason (RETRY_MS). error: the last refresh
-// failed (the stored events still show). refresh: the refresh button (refreshing: running).
+// failed (the stored events still show); a passing one only once its retry fails too
+// (hiccups.ts). refresh: the refresh button (refreshing: running).
 export function useCalendarEvents() {
   const events = useLiveQuery(async () => (await db.events.toArray()).sort((a, b) => a.start - b.start), [])
   const [connected, setConnected] = useState(isConnected)
@@ -488,6 +490,8 @@ export function useCalendarEvents() {
   function refresh() {
     clearTimeout(retry.current.timer)
     retry.current.timer = 0
+    // Read now: overlapping refreshes share one load, and the first to fail schedules the retry
+    const failedBefore = retry.current.count > 0
     setRefreshing(true)
     const minSpin = new Promise((resolve) => setTimeout(resolve, MIN_SPIN_MS))
     return Promise.all([refreshEvents(), minSpin])
@@ -496,7 +500,7 @@ export function useCalendarEvents() {
         setError(null)
       })
       .catch((e) => {
-        setError(e instanceof Error ? e.message : String(e))
+        if (showError(calendarErrorPasses(e), failedBefore)) setError(e instanceof Error ? e.message : String(e))
         // Overlapping refreshes share one load (refreshEvents): its failure counts once
         if (!retry.current.on || !calendarErrorPasses(e) || retry.current.timer) return
         retry.current.timer = window.setTimeout(refresh, RETRY_MS[Math.min(retry.current.count++, RETRY_MS.length - 1)])

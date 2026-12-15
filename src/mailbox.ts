@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText, loadAccounts } from './gmail'
+import { showError } from './hiccups'
 import { fetchAlert, QUERY, type MailAlert } from './mailAlerts'
 import { isPcApp } from './platform'
 
@@ -109,6 +110,8 @@ const setMailbox = (change: Partial<Mailbox>) => {
 let lastLoad = 0
 let retryTimer: number | undefined
 let retryCount = 0
+// Accounts whose last load failed for a passing reason: their next failure shows (hiccups.ts)
+let failedBefore = new Set<string>()
 export async function refreshMailbox() {
   const load = ++lastLoad
   clearTimeout(retryTimer)
@@ -116,7 +119,13 @@ export async function refreshMailbox() {
   setMailbox({ loading: true })
   const result = await loadInbox()
   if (load !== lastLoad) return
-  setMailbox({ rows: result.rows, errors: result.errors, loadedFrom: startedAt, loading: false })
+  const errors = result.errors.filter((error) => showError(error.retry, failedBefore.has(error.email)))
+  // A hidden failure keeps that account's mails from the last load, so the list doesn't look emptied
+  const hidden = new Set(result.errors.filter((error) => !errors.includes(error)).map((error) => error.email))
+  const kept = (mailbox.rows ?? []).filter((row) => hidden.has(row.account))
+  const rows = kept.length ? [...result.rows, ...kept].sort((a, b) => b.date - a.date) : result.rows
+  failedBefore = new Set(result.errors.filter((error) => error.retry).map((error) => error.email))
+  setMailbox({ rows: hidden.size && !mailbox.rows && !rows.length ? null : rows, errors, loadedFrom: startedAt, loading: false })
   if (!result.errors.some((error) => error.retry)) retryCount = 0
   else retryTimer = window.setTimeout(refreshMailbox, RETRY_MS[Math.min(retryCount++, RETRY_MS.length - 1)])
 }

@@ -9,6 +9,7 @@ import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from 
 import { learn, teachersOf } from './videoSuggest'
 import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './videoPlaylists'
 import { forgetPositions } from './videoPositions'
+import { passingStatus, showError } from './hiccups'
 import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
 import { joinedAlone, leaveQueue, replaceInQueue, useQueue } from './videoQueue'
 import { addTwitchGames } from './videoTwitch'
@@ -280,7 +281,12 @@ let checkAgain = false
 let errors: string[] = []
 let checkState = { checking, errors }
 let stoppedOffline = false // the last check couldn't reach the Worker: try again at the next tick
-const failures = new Map<string, { count: number; retryAt: number; message: string }>() // by follow id
+let offlineStreak = 0 // checks in a row that couldn't reach it: shown from the second (hiccups.ts)
+export type CheckFailure = { count: number; retryAt: number; message: string; passing: boolean }
+const failures = new Map<string, CheckFailure>() // by follow id
+// A failure's message, if it should show: a temporary one only from its second time in a row
+export const failureMessage = (failure: CheckFailure | undefined) =>
+  failure && showError(failure.passing, failure.count > 1) ? failure.message : []
 const listeners = new Set<() => void>()
 
 function checkChanged() {
@@ -410,7 +416,7 @@ async function checkFollow(follow: VideoFollow) {
     : { since: follow.startAt ? new Date(follow.startAt).toISOString() : LONG_AGO }
   const response = await igdbProxyFetch('video/list', JSON.stringify({ platform: follow.platform, id: follow.channelId, ...request }), 60_000)
   const answer = await response.json().catch(() => null)
-  if (!response.ok || !(answer?.unchanged || Array.isArray(answer?.videos))) throw new Error(String(answer?.error ?? response.status))
+  if (!response.ok || !(answer?.unchanged || Array.isArray(answer?.videos))) throw Object.assign(new Error(String(answer?.error ?? response.status)), { status: response.status })
   if (!answer.unchanged) {
     const { fresh, ended } = await saveVideos(follow, answer.videos, !lastChecked)
     // Twitch's website failing only leaves the games for the next check: the list itself was read
@@ -518,6 +524,7 @@ export async function checkVideos(only?: string[]) {
           count,
           retryAt: Date.now() + Math.min(FIRST_RETRY * 2 ** (count - 1), LAST_RETRY),
           message: t('{name}: {error}', { name: follow.name, error: e instanceof Error ? e.message : String(e) }),
+          passing: passingStatus(e),
         })
       }
     }
@@ -527,6 +534,7 @@ export async function checkVideos(only?: string[]) {
       offlineMessage = await checkPlaylists(force)
     }
     if (offlineMessage) stoppedOffline = true
+    offlineStreak = stoppedOffline ? offlineStreak + 1 : 0
     if (!stoppedOffline && !only) await refreshLiveAdded().catch((e) => console.warn('Video check failed', e))
     // Even when a follow failed (a deleted channel fails every time): checkGone stops by itself
     // at the first unclear answer
@@ -535,8 +543,8 @@ export async function checkVideos(only?: string[]) {
     if (!stoppedOffline) void saveMutedAhead(videoKept)
     // Also what failed earlier and is waiting for its retry
     const playlists = await db.videoPlaylists.filter((playlist) => !playlist.deleted).toArray()
-    const waiting = [...follows.flatMap((item) => failures.get(item.id)?.message ?? []), ...playlists.flatMap((item) => playlistFailures.get(item.id)?.message ?? [])]
-    errors = offlineMessage ? [offlineMessage, ...waiting] : waiting
+    const waiting = [...follows.flatMap((item) => failureMessage(failures.get(item.id))), ...playlists.flatMap((item) => failureMessage(playlistFailures.get(item.id)))]
+    errors = offlineMessage && offlineStreak > 1 ? [offlineMessage, ...waiting] : waiting
     only = undefined // asked again: a new follow, so everything
   } while (checkAgain)
   checking = false

@@ -3,14 +3,15 @@ import { t } from './i18n'
 import { igdbProxyFetch } from './igdb'
 import { read, write } from './localState'
 import { autoRewatchOn, REWATCH, shownFolderIds } from './videoFolders'
-import type { ListedVideo } from './video'
+import type { CheckFailure, ListedVideo } from './video'
+import { passingStatus } from './hiccups'
 
 // The Video tab's YouTube playlists: read through the Worker, checked once a day if asked, played
 // in their order. Checked as part of checkVideos (video.ts).
 
 const DAY = 24 * 60 * 60 * 1000
 // Like the follows' in video.ts, for the playlists: what went wrong, by playlist id
-export const playlistFailures = new Map<string, { count: number; retryAt: number; message: string }>()
+export const playlistFailures = new Map<string, CheckFailure>()
 // A failing playlist waits longer each time (each read uses YouTube's quota), up to the day a
 // working one waits. Check for new videos reads it at once.
 const FIRST_RETRY = 15 * 60 * 1000
@@ -26,7 +27,7 @@ async function readPlaylist(link: string) {
   do {
     const response: Response = await igdbProxyFetch('video/playlist', JSON.stringify({ link, pageToken }), 30_000)
     const answer = await response.json().catch(() => null)
-    if (!response.ok || !Array.isArray(answer?.videos)) throw Object.assign(new Error(String(answer?.error ?? response.status)), { code: String(answer?.error ?? '') })
+    if (!response.ok || !Array.isArray(answer?.videos)) throw Object.assign(new Error(String(answer?.error ?? response.status)), { code: String(answer?.error ?? ''), status: response.status })
     info ??= { id: answer.id, name: answer.name }
     videos.push(...answer.videos)
     pageToken = answer.nextPageToken
@@ -102,7 +103,7 @@ export async function checkPlaylists(force: boolean) {
         continue
       }
       const count = (failure?.count ?? 0) + 1
-      playlistFailures.set(playlist.id, { count, retryAt: Date.now() + Math.min(FIRST_RETRY * 2 ** (count - 1), DAY), message: t('{name}: {error}', { name: playlist.name, error: e instanceof Error ? e.message : String(e) }) })
+      playlistFailures.set(playlist.id, { count, retryAt: Date.now() + Math.min(FIRST_RETRY * 2 ** (count - 1), DAY), message: t('{name}: {error}', { name: playlist.name, error: e instanceof Error ? e.message : String(e) }), passing: passingStatus(e) })
     }
   }
   return null

@@ -5,7 +5,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 // Twitch website: a Twitch follow with "only these games" and the bell must get a pop-up card for a
 // new video of that game, and Twitch's website failing must not fail the follow.
 
-vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
+vi.mock('../src/i18n', () => ({ t: (text: string, values?: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values?.[key] ?? key) }))
+// The page's hook (useChecking) read directly: what the last check shows
+vi.mock('react', async (original) => ({ ...(await original<typeof import('react')>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }))
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false })) // the pop-up's cards also come in dev (import.meta.env.DEV)
 const store = new Map<string, unknown>()
 vi.mock('../src/localState', () => ({
@@ -19,11 +21,15 @@ vi.mock('../src/videoAlerts', () => ({ addVideoAlerts: (ids: string[]) => void a
 // What the Worker lists for the channel now; how many times a playlist was read (it always fails)
 let playlistReads = 0
 let listed: { id: string; title: string; live?: boolean; upcoming?: boolean; duration?: number }[] = []
+// The list failing: the Worker's error status, or no answer at all (offline)
+let listFails: { status: number; error: string } | 'offline' | null = null
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 vi.mock('../src/igdb', () => ({
   isComplete: () => true,
   useConnection: () => null,
   igdbProxyFetch: async (endpoint: string, body: string) => {
+    if (listFails === 'offline') throw Object.assign(new Error('Offline'), { offline: true })
+    if (endpoint === 'video/list' && listFails) return new Response(JSON.stringify({ error: listFails.error }), { status: listFails.status })
     if (endpoint === 'video/list') {
       return json({ videos: listed.map((video) => ({ kind: 'archive', url: '', thumbnail: null, published: new Date().toISOString(), duration: 3600, live: false, ...video })) })
     }
@@ -57,6 +63,7 @@ beforeEach(async () => {
   store.clear()
   alerted.length = 0
   twitchFails = false
+  listFails = null
   playing.clear()
   listed = [{ id: '1', title: 'Old stream' }]
   await db.videoFollows.put({
@@ -171,4 +178,40 @@ test('a failing playlist waits longer before each new try, unless Check for new 
   await checkVideosNow()
   expect(playlistReads).toBe(2)
   await db.videoPlaylists.clear()
+})
+
+// A temporary error (YouTube's backendError, Google busy, offline) shows only when the retry fails
+// too (user, 2026-12-15); one that won't fix itself shows at once
+test('a temporary failure shows only from its second time in a row', async () => {
+  const { useChecking } = await import('../src/video')
+  listFails = { status: 502, error: 'YouTube: backendError' }
+  await checkVideos()
+  expect(useChecking().errors).toEqual([])
+  await checkVideos()
+  expect(useChecking().errors).toEqual(['Streamer: YouTube: backendError'])
+  listFails = null
+  await checkVideos()
+  expect(useChecking().errors).toEqual([])
+  listFails = { status: 502, error: 'YouTube: backendError' } // a new hiccup after it worked: hidden again
+  await checkVideos()
+  expect(useChecking().errors).toEqual([])
+})
+
+test('a failure that won’t fix itself shows at once', async () => {
+  const { useChecking } = await import('../src/video')
+  listFails = { status: 400, error: 'Unknown channel' }
+  await checkVideos()
+  expect(useChecking().errors).toEqual(['Streamer: Unknown channel'])
+})
+
+test('no connection shows only from the second check in a row', async () => {
+  const { useChecking } = await import('../src/video')
+  listFails = 'offline'
+  await checkVideos()
+  expect(useChecking().errors).toEqual([])
+  await checkVideos()
+  expect(useChecking().errors).toEqual(['Offline'])
+  listFails = null
+  await checkVideos()
+  expect(useChecking().errors).toEqual([])
 })
