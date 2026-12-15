@@ -37,6 +37,8 @@ pub struct Config {
   low: u8, // at or below this percent the number turns red
   #[serde(default)]
   size: String, // the strip's: "small" · "medium" · "large" (or anything else)
+  #[serde(default)]
+  look: String, // "number" (or anything else) · "ring" · "both"
 }
 
 #[derive(Clone, Copy, serde::Serialize)]
@@ -84,6 +86,8 @@ struct Shown {
   charging: bool,
   dim: bool,
   size: strip::Size,
+  look: strip::Show,
+  percent: Option<u8>, // the ring's level (None: no answer yet)
 }
 
 fn shown() -> Shown {
@@ -94,10 +98,23 @@ fn shown() -> Shown {
     Some("medium") => strip::MEDIUM,
     _ => strip::LARGE,
   };
+  let look = match config.as_ref().map(|config| config.look.as_str()) {
+    Some("ring") => strip::Show::Ring,
+    Some("both") => strip::Show::Both,
+    _ => strip::Show::Number,
+  };
   let dim = !status.answering;
   match status.last {
-    Some(reading) => Shown { text: format!("{}%", reading.percent), low: reading.percent <= low, charging: reading.charging && !dim, dim, size },
-    None => Shown { text: "–".to_string(), low: false, charging: false, dim, size },
+    Some(reading) => Shown {
+      text: format!("{}%", reading.percent),
+      low: reading.percent <= low,
+      charging: reading.charging && !dim,
+      dim,
+      size,
+      look,
+      percent: Some(reading.percent),
+    },
+    None => Shown { text: "–".to_string(), low: false, charging: false, dim, size, look, percent: None },
   }
 }
 
@@ -612,6 +629,28 @@ pub(crate) mod theme {
   // SyncR's blue (charging): --text-blue on a dark taskbar, the darker --accent on a light one
   pub fn charging(light: bool) -> [u8; 3] {
     if light { [45, 79, 124] } else { [111, 169, 242] }
+  }
+
+  // The ring's filled part: SyncR's blue while charging, red at or below the low level, yellow at
+  // 50% and below, else green (Windows' own green and caution yellow, darker on a light taskbar)
+  pub fn ring(light: bool, percent: u8, low: bool, on_charger: bool) -> [u8; 3] {
+    if on_charger {
+      return charging(light);
+    }
+    if low {
+      return paint(light, true);
+    }
+    match (light, percent <= 50) {
+      (false, false) => [108, 203, 95],
+      (true, false) => [15, 123, 15],
+      (false, true) => [252, 225, 0],
+      (true, true) => [157, 93, 0],
+    }
+  }
+
+  // The ring's empty part: the taskbar's white or black, this faint
+  pub fn track(light: bool) -> f32 {
+    if light { 0.22 } else { 0.28 }
   }
 
   pub fn light_taskbar() -> bool {

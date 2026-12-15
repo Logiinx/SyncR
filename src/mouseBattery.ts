@@ -16,12 +16,19 @@ export interface MouseBatterySettings {
   on: boolean // shows the mouse and its percent inside the taskbar, left of the notification area
   low: number // at or below this percent, the number turns red
   size: StripSize // the strip's text and mouse
+  look: StripLook // the percent, a ring around the mouse filled to the level, or both
   warned: boolean // "✕ quits SyncR, and the battery with it" was shown once
 }
 
 const KEY = 'syncr.mouseBattery'
-const DEFAULTS: MouseBatterySettings = { on: false, low: 15, size: 'large', warned: false }
+const DEFAULTS: MouseBatterySettings = { on: false, low: 15, size: 'large', look: 'number', warned: false }
 export const LOW_LEVELS = [5, 10, 15, 20, 25, 30, 40, 50]
+export type StripLook = 'number' | 'ring' | 'both'
+export const STRIP_LOOKS: [StripLook, () => string][] = [
+  ['number', () => t('Number')],
+  ['ring', () => t('Ring')],
+  ['both', () => t('Ring and number')],
+]
 
 let current: MouseBatterySettings = { ...DEFAULTS, ...read<Partial<MouseBatterySettings>>(KEY, {}) }
 const listeners = new Set<() => void>()
@@ -50,8 +57,8 @@ export function useMouseBattery() {
 
 function send() {
   if (!isPcApp()) return
-  const { on, low, size } = current
-  invoke('mouse_battery_config', { config: { on, low, size } }).catch(console.error)
+  const { on, low, size, look } = current
+  invoke('mouse_battery_config', { config: { on, low, size, look } }).catch(console.error)
 }
 
 // Main window only (main.tsx), once at start

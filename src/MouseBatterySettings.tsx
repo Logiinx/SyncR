@@ -7,7 +7,7 @@ import { loadBackground } from './desktop'
 import { STRIP_SIZES, type StripSize } from './hardware'
 import { percentText, t } from './i18n'
 import { withIcon } from './richText'
-import { LOW_LEVELS, saveMouseBattery, useMouseBattery, useMouseBatteryStatus } from './mouseBattery'
+import { LOW_LEVELS, STRIP_LOOKS, saveMouseBattery, type StripLook, useMouseBattery, useMouseBatteryStatus } from './mouseBattery'
 
 // Settings → Mouse battery (a click on the taskbar strip opens it): on or off, what it shows now,
 // and the low level (mouseBattery.ts)
@@ -66,6 +66,15 @@ export default function MouseBatterySection() {
         <SettingRow label={t('Strip size')}>
           <select value={settings.size} onChange={(e) => saveMouseBattery({ size: e.target.value as StripSize })}>
             {STRIP_SIZES.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Strip look')} desc={t('The percent, a ring around the mouse, or both.')}>
+          <select value={settings.look} onChange={(e) => saveMouseBattery({ look: e.target.value as StripLook })}>
+            {STRIP_LOOKS.map(([id, name]) => (
               <option key={id} value={id}>
                 {name()}
               </option>

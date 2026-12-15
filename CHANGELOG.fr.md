@@ -7,6 +7,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Nouveau :** module Disposition des fenêtres : les fenêtres reviennent à leur place ou là où vous les laissez (PC uniquement)
 - **Nouveau :** Ctrl+Alt+Fin, Début, Pg préc ou Pg suiv place une fenêtre dans un coin (PC uniquement)
+- **Nouveau :** batterie souris en anneau coloré : Paramètres → Batterie de la souris (PC uniquement)
 - **Amélioré :** les petits ratés de YouTube, Agenda ou Gmail n’affichent plus d’erreur
 - **Amélioré :** l’info-bulle de la batterie souris dit le temps restant, ou l’heure de charge complète (PC uniquement)
 - **Changé :** place et taille du badge dans Paramètres → Alertes → Badges (PC uniquement)

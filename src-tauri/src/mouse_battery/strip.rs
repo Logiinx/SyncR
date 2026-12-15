@@ -53,6 +53,15 @@ pub const SMALL: Size = Size { icon: 16, text: 12 };
 pub const MEDIUM: Size = Size { icon: 17, text: 13 };
 pub const LARGE: Size = Size { icon: 19, text: 14 };
 
+// Settings → Mouse battery → Strip look: the percent (the first look), a ring around a smaller
+// mouse, filled to the level, or both
+#[derive(Clone, Copy, PartialEq)]
+pub enum Show {
+  Number,
+  Ring,
+  Both,
+}
+
 // The running strip thread's hidden window (0: none), and the number of the latest start or stop
 // (an older thread that comes up late closes itself)
 static CONTROLLER: Mutex<isize> = Mutex::new(0);
@@ -86,6 +95,8 @@ struct Look {
   dpi: u32,
   height: i32,
   size: Size,
+  show: Show,
+  percent: Option<u8>,
   text: String,
   low: bool,
   charging: bool,
@@ -287,6 +298,8 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
     dpi: spot.dpi,
     height: spot.height,
     size: now.size,
+    show: now.look,
+    percent: now.percent,
     text: now.text,
     low: now.low,
     charging: now.charging,
@@ -335,36 +348,65 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
   true
 }
 
-// [space][mouse][gap][93%][space], as tall as the taskbar. Premultiplied colors (as Windows wants
-// them); the empty parts are nearly invisible but not fully, so the whole strip takes clicks and
-// hovering.
+// [space][mouse][gap][93%][space], as tall as the taskbar; with a ring the mouse is smaller and
+// sits in a circle filled clockwise from the top to the level ([space][ring][space], or the ring
+// then the percent). Premultiplied colors (as Windows wants them); the empty parts are nearly
+// invisible but not fully, so the whole strip takes clicks and hovering.
 fn draw(look: &Look) -> Option<Canvas> {
   let size = |px: i32| scaled(px, look.dpi);
-  let (pad, gap, icon_px, text_px) = (size(6), size(4), size(look.size.icon), size(look.size.text));
+  let (ring, number) = (look.show != Show::Number, look.show != Show::Ring);
+  // The ring: 7 px wider than the plain mouse, the mouse inside it two thirds of its size
+  let diameter = size(look.size.icon + 7);
+  let icon_px = if ring { size((look.size.icon * 2 + 1) / 3) } else { size(look.size.icon) };
+  let (pad, gap, text_px) = (size(6), size(4), size(look.size.text));
   let ruler = Canvas::new(1, 1)?;
   let icon_width = ruler.with_font(ICON_FONTS, icon_px, FW_NORMAL, |canvas| canvas.measure(MOUSE_GLYPH).0)?;
-  let text_width = ruler.with_font(TEXT_FONTS, text_px, FW_NORMAL, |canvas| canvas.measure(&look.text).0)?;
+  let text_width = if number { ruler.with_font(TEXT_FONTS, text_px, FW_NORMAL, |canvas| canvas.measure(&look.text).0)? } else { 0 };
   drop(ruler);
-  let text_left = pad + icon_width + gap;
-  let width = text_left + text_width + pad;
+  let mouse_width = if ring { diameter } else { icon_width };
+  let text_left = if number { pad + mouse_width + gap } else { pad + mouse_width + pad };
+  let width = if number { text_left + text_width + pad } else { text_left };
   let height = look.height;
+  let scale = look.dpi as f32 / 96.0;
+  let (center_x, center_y) = (pad as f32 + diameter as f32 / 2.0, height as f32 / 2.0);
+  let stroke = 2.0 * scale;
+  let radius = (diameter as f32 - stroke) / 2.0;
   let mut canvas = Canvas::new(width.max(1) as usize, height.max(1) as usize)?;
-  canvas.with_font(ICON_FONTS, icon_px, FW_NORMAL, |canvas| canvas.text(MOUSE_GLYPH, pad, 0, pad + icon_width, height, DT_LEFT))?;
-  canvas.with_font(TEXT_FONTS, text_px, FW_NORMAL, |canvas| canvas.text(&look.text, text_left, 0, width, height, DT_LEFT))?;
+  if ring {
+    // The mouse's ink centered in the ring (its font box isn't centered on it)
+    let (ink_x, ink_y) = ink_middle(icon_px, icon_width, height)?;
+    let (left, top) = ((center_x - ink_x).round() as i32, (center_y - ink_y).round() as i32);
+    canvas.with_font(ICON_FONTS, icon_px, FW_NORMAL, |canvas| canvas.text(MOUSE_GLYPH, left, top, left + icon_width, top + height, DT_LEFT))?;
+  } else {
+    canvas.with_font(ICON_FONTS, icon_px, FW_NORMAL, |canvas| canvas.text(MOUSE_GLYPH, pad, 0, pad + icon_width, height, DT_LEFT))?;
+  }
+  if number {
+    canvas.with_font(TEXT_FONTS, text_px, FW_NORMAL, |canvas| canvas.text(&look.text, text_left, 0, width, height, DT_LEFT))?;
+  }
   // Only the number turns red when low; the mouse keeps the taskbar's color
-  let (plain, number) = (theme::paint(look.light, false), theme::paint(look.light, look.low));
+  let (plain, number_color) = (theme::paint(look.light, false), theme::paint(look.light, look.low));
+  let filled = theme::ring(look.light, look.percent.unwrap_or(0), look.low, look.charging);
+  let track = if ring { theme::track(look.light) } else { 0.0 };
+  // The filled part's two round ends (none before any answer, or at 0%)
+  let level = look.percent.unwrap_or(0).min(100) as f32 / 100.0;
+  let turn = level * std::f32::consts::TAU;
+  let ends = [(center_x, center_y - radius), (center_x + radius * turn.sin(), center_y - radius * turn.cos())];
   let strength = if look.dim { 0.5 } else { 1.0 };
   // The hover highlight: like the taskbar's own, a little inside its height, rounded
   let (highlight, highlight_alpha) = taskbar::highlight(look.light);
   let inset = size(4) as f32;
   let corner = size(4) as f32;
-  // A badge on the mouse's bottom right corner, at full strength, with a thin gap cut around it like
-  // Windows' badges: "Zz" (the taskbar's white or black) when there's no answer, else a blue bolt
-  // while charging (the two never meet: charging is only known from an answer)
+  // A badge on the mouse's bottom right corner (with a ring: on the ring, down and right), at full
+  // strength, with a thin gap cut around it like Windows' badges: "Zz" (the taskbar's white or
+  // black) when there's no answer, else a blue bolt while charging (the two never meet: charging is
+  // only known from an answer)
   // (5 px below the middle for the first mouse, further for a bigger one)
   let below_middle = scaled((look.size.icon * 5 + 8) / 16, look.dpi);
-  let (badge_x, badge_y) = ((pad + icon_width) as f32 - size(2) as f32, height as f32 / 2.0 + below_middle as f32);
-  let scale = look.dpi as f32 / 96.0;
+  let (badge_x, badge_y) = if ring {
+    (center_x + radius * 0.72, center_y + radius * 0.72)
+  } else {
+    ((pad + icon_width) as f32 - size(2) as f32, height as f32 / 2.0 + below_middle as f32)
+  };
   let badge_gap = 1.5 * scale;
   let badge = if look.dim {
     Some(Badge::Asleep(Sleep::draw(look.dpi, badge_x, badge_y)?))
@@ -387,8 +429,19 @@ fn draw(look: &Look) -> Option<Canvas> {
       Some(Badge::Asleep(sleep)) => (sleep.cover(x, y), sleep.near(x, y, badge_gap)),
       None => (0.0, 0.0),
     };
-    let cover = pixel[2] as f32 / 255.0 * strength * (1.0 - gap_cover);
-    let color = if x < text_left { plain } else { number };
+    // The ring (never under the text): the filled part over the faint track
+    let (arc, band) = if ring { ring_cover((px, py), (center_x, center_y), radius, stroke, turn, &ends) } else { (0.0, 0.0) };
+    let ring_alpha = arc + band * track * (1.0 - arc);
+    let ink = pixel[2] as f32 / 255.0;
+    let text_color = if x < text_left { plain } else { number_color };
+    let mixed = ink + ring_alpha * (1.0 - ink);
+    let color = |part: usize| {
+      if mixed <= 0.0 {
+        return 0.0;
+      }
+      (text_color[part] as f32 * ink + (filled[part] as f32 * arc + plain[part] as f32 * band * track * (1.0 - arc)) * (1.0 - ink)) / mixed
+    };
+    let cover = mixed * strength * (1.0 - gap_cover);
     let background = if look.hover {
       highlight_alpha * rounded_box(px, py, 0.0, inset, width as f32, height as f32 - inset, corner)
     } else {
@@ -402,7 +455,7 @@ fn draw(look: &Look) -> Option<Canvas> {
       continue;
     }
     let channel = |part: usize| {
-      let below = color[part] as f32 * cover + highlight[part] as f32 * background * (1.0 - cover);
+      let below = color(part) * cover + highlight[part] as f32 * background * (1.0 - cover);
       (badge_color[part] as f32 * badge_cover + below * (1.0 - badge_cover)).round().clamp(0.0, 255.0) as u8
     };
     pixel[0] = channel(2);
@@ -411,6 +464,42 @@ fn draw(look: &Look) -> Option<Canvas> {
     pixel[3] = (alpha * 255.0).round().clamp(1.0, 255.0) as u8;
   }
   Some(canvas)
+}
+
+// How much of the pixel at (x, y) the ring covers: (filled part, whole ring), 0 to 1. The filled
+// part runs clockwise from the top for `turn` (radians), with round ends.
+fn ring_cover((x, y): (f32, f32), (center_x, center_y): (f32, f32), radius: f32, stroke: f32, turn: f32, ends: &[(f32, f32); 2]) -> (f32, f32) {
+  let half = stroke / 2.0;
+  let (dx, dy) = (x - center_x, y - center_y);
+  let band = (half + 0.5 - ((dx * dx + dy * dy).sqrt() - radius).abs()).clamp(0.0, 1.0);
+  if turn <= 0.0 {
+    return (0.0, band);
+  }
+  let mut angle = dx.atan2(-dy); // 0 at the top, growing clockwise
+  if angle < 0.0 {
+    angle += std::f32::consts::TAU;
+  }
+  let mut arc = if angle <= turn { band } else { 0.0 };
+  for &(end_x, end_y) in ends {
+    let from_end = ((x - end_x).powi(2) + (y - end_y).powi(2)).sqrt();
+    arc = arc.max((half + 0.5 - from_end).clamp(0.0, 1.0));
+  }
+  (arc, band.max(arc))
+}
+
+// The middle of the mouse's ink when drawn at `px` in a box at (0, 0) of this size
+fn ink_middle(px: i32, width: i32, height: i32) -> Option<(f32, f32)> {
+  let mut sheet = Canvas::new(width.max(1) as usize, height.max(1) as usize)?;
+  sheet.with_font(ICON_FONTS, px, FW_NORMAL, |canvas| canvas.text(MOUSE_GLYPH, 0, 0, width, height, DT_LEFT))?;
+  let columns = sheet.width as i32;
+  let (mut low_x, mut low_y, mut high_x, mut high_y) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+  for (index, pixel) in sheet.pixels().chunks_exact(4).enumerate() {
+    if pixel[2] > 25 {
+      let (x, y) = (index as i32 % columns, index as i32 / columns);
+      (low_x, low_y, high_x, high_y) = (low_x.min(x), low_y.min(y), high_x.max(x + 1), high_y.max(y + 1));
+    }
+  }
+  (low_x < high_x).then(|| ((low_x + high_x) as f32 / 2.0, (low_y + high_y) as f32 / 2.0))
 }
 
 enum Badge {
@@ -513,3 +602,4 @@ fn from_shape(x: f32, y: f32, points: &[(f32, f32)]) -> f32 {
   }
   if inside { -nearest.sqrt() } else { nearest.sqrt() }
 }
+
