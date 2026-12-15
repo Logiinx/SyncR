@@ -2,7 +2,8 @@
 // saved places for other apps' windows. Ctrl+Alt+S saves the window in front (sent to the page,
 // windowLayout.ts, which keeps the list and syncs it), Ctrl+Alt+R puts it back, Ctrl+Alt+Shift+R
 // puts back one window of each saved app. A saved app's first window goes back by itself when it
-// shows; more windows of it stay where the app puts them.
+// shows; more windows of it stay where the app puts them. SyncR's own main window can be saved
+// too (not its other windows); it's already open when the module starts, so it's put back then.
 // Places are the window's visible frame: most windows have invisible borders (~7 px at 100 %)
 // around it, which made WindowResizer's windows spill onto the next screen. They're kept in screen
 // pixels from the monitor's top left, the monitor named by its device path (screens.rs: stays the
@@ -13,9 +14,9 @@
 use crate::badge::{Badge, Click, Mark};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
@@ -54,10 +55,26 @@ pub struct App {
   #[serde(default)]
   name: String, // its own name, "Discord" (shown on the badge)
   #[serde(default)]
-  title: Option<String>, // only windows whose title has this text; empty or none = any
+  title: String, // the title to match
   #[serde(default)]
-  size_only: bool,
+  match_title: bool, // off: any title
+  #[serde(default)]
+  exact_title: bool, // the whole title, else a part of it
+  #[serde(default = "yes")]
+  position: bool, // put back in its place
+  #[serde(default = "yes")]
+  size: bool, // given back its size (both off: turned off, its windows left alone)
   place: Place,
+}
+
+fn yes() -> bool {
+  true
+}
+
+impl App {
+  fn on(&self) -> bool {
+    self.position || self.size
+  }
 }
 
 #[derive(serde::Deserialize, serde::Serialize, Clone)]
@@ -87,6 +104,8 @@ struct Words {
   saved: String,
   put_back: String,
   not_saved: String,
+  #[serde(default)]
+  turned_off: String,
   screen_not_connected: String,
   none_open: String,
   one_window: String,
@@ -121,6 +140,7 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 // older thread that comes up late closes itself)
 static CONTROLLER: Mutex<isize> = Mutex::new(0);
 static STARTS: AtomicU64 = AtomicU64::new(0);
+static MAIN_WINDOW: AtomicIsize = AtomicIsize::new(0); // SyncR's main window (0: not known yet)
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
   mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -133,6 +153,9 @@ fn apps() -> Vec<App> {
 // Called at start and on every change of the module or its list
 #[tauri::command]
 pub fn window_layout_config(app: AppHandle, config: Config) {
+  if let Some(hwnd) = app.get_webview_window("main").and_then(|window| window.hwnd().ok()) {
+    MAIN_WINDOW.store(hwnd.0 as isize, Ordering::SeqCst);
+  }
   let _ = APP.set(app);
   let was_on = {
     let mut now = lock(&CONFIG);
@@ -194,6 +217,7 @@ fn run(start: u64) {
     // Windows that show, from every app; called on this thread while it reads its messages
     let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT);
     LOCAL.with_borrow_mut(|local| local.hook = hook);
+    put_back_syncr();
     let mut message: MSG = std::mem::zeroed();
     while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
       TranslateMessage(&message);
@@ -245,7 +269,8 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
 // ---------- Which windows ----------
 
 // An app's own window: top level, not owned by another (dialogs, menus), not a tool window
-// (floating toolbars, tooltips), big enough, not SyncR's, not the desktop or the taskbar
+// (floating toolbars, tooltips), big enough, not the desktop or the taskbar. Of SyncR's own
+// windows, only the main one (the pop-up, widgets, menus and video player place themselves).
 fn app_window(window: HWND) -> bool {
   unsafe {
     if window.is_null() || IsWindow(window) == 0 || GetAncestor(window, GA_ROOT) != window || !GetWindow(window, GW_OWNER).is_null() {
@@ -256,7 +281,7 @@ fn app_window(window: HWND) -> bool {
     }
     let mut process = 0u32;
     GetWindowThreadProcessId(window, &mut process);
-    if process == GetCurrentProcessId() {
+    if process == GetCurrentProcessId() && window as isize != MAIN_WINDOW.load(Ordering::SeqCst) {
       return false;
     }
   }
@@ -267,19 +292,23 @@ fn app_window(window: HWND) -> bool {
   frame.right - frame.left >= MIN_SIZE && frame.bottom - frame.top >= MIN_SIZE
 }
 
-// The saved app a window belongs to: same program, then one whose title text is in the window's
-// title, else the one for any title
+// The saved app a window belongs to: same program, then one whose title matches the window's
+// (all of it, or a part, as set), else the one for any title. Upper or lower case don't matter.
 fn saved_app<'a>(apps: &'a [App], exe: &str, title: &str) -> Option<&'a App> {
-  let title = title.to_lowercase();
+  let title = title.trim().to_lowercase();
   let exe = exe.to_lowercase();
   let same = || apps.iter().filter(|app| app.exe.to_lowercase() == exe);
+  let matches = |app: &App, text: &str| {
+    let text = text.to_lowercase();
+    if app.exact_title { title == text } else { title.contains(&text) }
+  };
   same()
-    .find(|app| wanted_title(app).is_some_and(|text| title.contains(&text.to_lowercase())))
+    .find(|app| wanted_title(app).is_some_and(|text| matches(app, text)))
     .or_else(|| same().find(|app| wanted_title(app).is_none()))
 }
 
 fn wanted_title(app: &App) -> Option<&str> {
-  app.title.as_deref().map(str::trim).filter(|text| !text.is_empty())
+  Some(app.title.trim()).filter(|text| app.match_title && !text.is_empty())
 }
 
 fn app_of(window: HWND, apps: &[App]) -> Option<App> {
@@ -332,6 +361,7 @@ fn restore_front() {
   }
   let words = words();
   match app_of(window, &apps()) {
+    Some(app) if !app.on() => badge(false, &words.turned_off, &app.name),
     Some(app) if put_back(window, &app, true) => badge(true, &words.put_back, &app.name),
     Some(app) => badge(false, &words.screen_not_connected, &app.name),
     None => {
@@ -349,7 +379,7 @@ fn restore_all() {
   let (mut moved, mut no_screen) = (0, 0);
   for window in windows {
     let Some(app) = app_of(window, &apps) else { continue };
-    if done.contains(&app.id) {
+    if !app.on() || done.contains(&app.id) {
       continue;
     }
     done.push(app.id.clone());
@@ -379,6 +409,9 @@ unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window
   }
   let apps = apps();
   let Some(app) = app_of(window, &apps) else { return };
+  if !app.on() {
+    return;
+  }
   // Only the app's first window: another one of it already shown stays where the app puts it
   let others = shown_windows().into_iter().any(|other| other != window && app_of(other, &apps).is_some_and(|found| found.id == app.id));
   if others {
@@ -400,7 +433,7 @@ fn recheck(controller: HWND) {
   let mut left = Vec::new();
   for (window, id, checks) in pending {
     let handle = window as HWND;
-    let Some(app) = apps.iter().find(|app| app.id == id) else { continue };
+    let Some(app) = apps.iter().find(|app| app.id == id && app.on()) else { continue };
     if unsafe { IsWindow(handle) } == 0 {
       continue;
     }
@@ -415,6 +448,18 @@ fn recheck(controller: HWND) {
   LOCAL.with_borrow_mut(|local| local.pending.extend(left));
   if done && LOCAL.with_borrow(|local| local.pending.is_empty()) {
     unsafe { KillTimer(controller, RECHECK_TIMER) };
+  }
+}
+
+// SyncR's main window, when the module starts: it's already open, so it didn't show since. Hidden
+// (in the tray): put back when it shows, like any window.
+fn put_back_syncr() {
+  let window = MAIN_WINDOW.load(Ordering::SeqCst) as HWND;
+  if window.is_null() || unsafe { IsWindowVisible(window) } == 0 || !app_window(window) {
+    return;
+  }
+  if let Some(app) = app_of(window, &apps()).filter(App::on) {
+    put_back(window, &app, false);
   }
 }
 
@@ -489,14 +534,14 @@ fn place_of(window: HWND) -> Option<Place> {
 fn in_place(window: HWND, app: &App) -> bool {
   let place = &app.place;
   if place.maximized {
-    return unsafe { IsZoomed(window) } != 0 && (app.size_only || monitor_path_of(window).as_deref() == Some(place.screen.as_str()));
+    return unsafe { IsZoomed(window) } != 0 && (!app.position || monitor_path_of(window).as_deref() == Some(place.screen.as_str()));
   }
   if unsafe { IsZoomed(window) } != 0 || unsafe { IsIconic(window) } != 0 {
     return false;
   }
   let Some(frame) = frame(window) else { return true };
-  let same_size = frame.right - frame.left == place.width && frame.bottom - frame.top == place.height;
-  if app.size_only {
+  let same_size = !app.size || (frame.right - frame.left == place.width && frame.bottom - frame.top == place.height);
+  if !app.position {
     return same_size;
   }
   let Some(monitor) = monitors().into_iter().find(|monitor| monitor.path == place.screen) else { return true };
@@ -508,12 +553,13 @@ fn monitor_path_of(window: HWND) -> Option<String> {
   crate::screens::screen_names().into_iter().find(|name| name.device == device).map(|name| name.path)
 }
 
-// Moves a window to its saved place. by_hand: a shortcut (a minimized window comes back too).
-// Its saved screen not connected: left where it is (for now), false.
+// Moves a window to its saved place and size (Position off: its size where it is; Size off: its
+// own size at the saved place). by_hand: a shortcut (a minimized window comes back too). Its saved
+// screen not connected: left where it is (for now), false.
 fn put_back(window: HWND, app: &App, by_hand: bool) -> bool {
   let place = &app.place;
-  let monitor = if app.size_only { None } else { monitors().into_iter().find(|monitor| monitor.path == place.screen) };
-  if !app.size_only && monitor.is_none() {
+  let monitor = if app.position { monitors().into_iter().find(|monitor| monitor.path == place.screen) } else { None };
+  if app.position && monitor.is_none() {
     return false;
   }
   unsafe {
@@ -538,7 +584,8 @@ fn put_back(window: HWND, app: &App, by_hand: bool) -> bool {
     Some(monitor) => (monitor.rect.left + place.x, monitor.rect.top + place.y),
     None => (now.left, now.top),
   };
-  let target = RECT { left: x, top: y, right: x + place.width, bottom: y + place.height };
+  let (width, height) = if app.size { (place.width, place.height) } else { (now.right - now.left, now.bottom - now.top) };
+  let target = RECT { left: x, top: y, right: x + width, bottom: y + height };
   // Twice: moving onto a monitor with another scale makes the app resize itself and its
   // invisible borders change size, so the second pass measures them again
   for _ in 0..2 {
@@ -548,7 +595,7 @@ fn put_back(window: HWND, app: &App, by_hand: bool) -> bool {
 }
 
 // A window whose saved place is maximized: its normal place set on the saved monitor, then
-// maximized there. Size only: just maximized where it is.
+// maximized there. Position off: just maximized where it is.
 fn maximize(window: HWND, app: &App, monitor: Option<&Monitor>) {
   if in_place(window, app) {
     return;
@@ -566,7 +613,9 @@ fn maximize(window: HWND, app: &App, monitor: Option<&Monitor>) {
   }
   let (dx, dy) = workspace_offset();
   let (x, y) = (monitor.rect.left + place.x - dx, monitor.rect.top + place.y - dy);
-  placement.rcNormalPosition = RECT { left: x, top: y, right: x + place.width, bottom: y + place.height };
+  let normal = placement.rcNormalPosition; // Size off: it keeps its own normal size
+  let (width, height) = if app.size { (place.width, place.height) } else { (normal.right - normal.left, normal.bottom - normal.top) };
+  placement.rcNormalPosition = RECT { left: x, top: y, right: x + width, bottom: y + height };
   placement.showCmd = SW_MAXIMIZE as u32;
   placement.flags = 0;
   unsafe { SetWindowPlacement(window, &placement) };

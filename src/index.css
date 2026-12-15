@@ -7313,6 +7313,44 @@ button {
   text-align: center;
 }
 
+/* "Match the title": the box right under its switch, full width, then Title contains | Exact title */
+.window-layout-title.settings-row {
+  gap: 8px;
+  padding-left: 14px;
+}
+
+.dialog .window-layout-title input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 26px; /* as tall as the toggle beside it */
+  margin: 0;
+  padding: 0 6px;
+  font-size: 0.95em;
+}
+
+.dialog .window-layout-title input[type='text']:disabled {
+  border-color: var(--border);
+  color: var(--text-off);
+}
+
+.window-layout-match.fill-switch {
+  flex-shrink: 0;
+}
+
+.window-layout-match.fill-switch > button {
+  padding: 1px 9px;
+  font-size: 13px;
+}
+
+/* Both switches off: kept in the list, dim */
+.window-layout-app.turned-off .window-layout-line {
+  color: var(--text-off);
+}
+
+.window-layout-app.turned-off .window-layout-letter {
+  filter: grayscale(1);
+}
+
 .settings-part:disabled :is(.window-layout-line, .window-layout-window) {
   color: var(--text-off);
   cursor: default;
