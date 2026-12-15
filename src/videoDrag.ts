@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { animationsOn, play, TIMING } from './animations'
+import { animationsOn, EASE_CLOSE, play, TIMING } from './animations'
 import { currentZoom } from './appearance'
 import { addedFirst, type FeedVideo } from './video'
 import { moveToFolder } from './videoFolders'
@@ -275,6 +275,13 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     window.removeEventListener('pointercancel', end)
     window.removeEventListener('keydown', onKey)
     if (!started) return
+    // Where it's let go, not where the last frame saw it (moved and let go within one frame)
+    if (e instanceof PointerEvent && e.type === 'pointerup' && row.isConnected) {
+      pointerX = e.clientX
+      pointerY = e.clientY
+      tick()
+      cancelAnimationFrame(frame)
+    }
     // The click that ends a drag mustn't also open the video
     const swallow = (c: Event) => c.stopPropagation()
     window.addEventListener('click', swallow, { capture: true, once: true })
@@ -499,6 +506,13 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     window.removeEventListener('pointercancel', end)
     window.removeEventListener('keydown', onKey)
     if (!started) return
+    // Where it's let go, not where the last frame saw it (moved and let go within one frame)
+    if (e instanceof PointerEvent && e.type === 'pointerup' && row.isConnected) {
+      pointerX = e.clientX
+      pointerY = e.clientY
+      tick()
+      cancelAnimationFrame(frame)
+    }
     // The click that ends a drag mustn't also open the video
     const swallow = (c: Event) => c.stopPropagation()
     window.addEventListener('click', swallow, { capture: true, once: true })
@@ -506,11 +520,19 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const from = row.style.transform
     const target = over
     const into = e?.type === 'pointerup' ? spot : null
+    const toFolder = e?.type === 'pointerup' && !into && !!target && changesPlace(target)
     setOver(null)
-    row.classList.remove('lifted')
     for (const el of lists) el.classList.remove('dragging')
     side?.classList.remove('dragging')
     for (const line of side?.querySelectorAll('.video-toc-line') ?? []) line.classList.remove('no-drop')
+    if (toFolder) {
+      openGap(null)
+      if (queue) changed({ lifted: false })
+      window.setTimeout(() => lists.forEach((el) => el.classList.remove('reordering')), 200)
+      landInFolder(row, from, moveTo(folderOf(target)), side)
+      return
+    }
+    row.classList.remove('lifted')
     row.style.transform = ''
     if (into) {
       // Drawn in the Queue at once, then the gap goes without sliding (already in place)
@@ -530,18 +552,59 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     openGap(null)
     if (queue) changed({ lifted: false })
     window.setTimeout(() => lists.forEach((el) => el.classList.remove('reordering')), 200)
-    if (e?.type === 'pointerup' && target && changesPlace(target)) void moveTo(folderOf(target))
-    else if (animationsOn()) {
-      // Not moved: it slides back. Its end is taken off, or it would hold the row still next time.
-      const back = play(row, [{ transform: from }, { transform: 'none' }], TIMING.closeSmall)
-      if (back) back.onfinish = () => back.cancel()
-    }
+    slideBack(row, from)
   }
 
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', end)
   window.addEventListener('pointercancel', end)
   window.addEventListener('keydown', onKey)
+}
+
+// Not moved: it slides back. Its end is taken off, or it would hold the row still next time.
+function slideBack(row: HTMLElement, from: string) {
+  if (!animationsOn()) return
+  const back = play(row, [{ transform: from }, { transform: 'none' }], TIMING.closeSmall)
+  if (back) back.onfinish = () => back.cancel()
+}
+
+// Dropped on a folder: it stays where it was let go until the list is redrawn, instead of jumping
+// back to its place first ("landed somewhere a bit messy", user 2026-12-15). Leaving the list
+// (useListItems shrinks it out: the same element, marked closing), its place closes up empty while
+// a copy where it was dropped fades. Still shown (All videos, a channel): it slides back.
+const LAND_WAIT_MS = 100 // the list redraws a few frames after the move is saved (~40 ms in the pane)
+// The column of names stays over it meanwhile (.landing), as while it was dragged.
+function landInFolder(row: HTMLElement, from: string, moved: Promise<void>, side: HTMLElement | null) {
+  side?.classList.add('landing')
+  const landed = () => side?.classList.remove('landing')
+  let since = 0
+  const settle = (now: number) => {
+    if (!row.isConnected) return landed() // gone without shrinking (many at once, animations off)
+    if (row.classList.contains('closing')) return void fadeAt(row).then(landed, landed)
+    since ||= now
+    if (now - since < LAND_WAIT_MS) return void requestAnimationFrame(settle)
+    row.classList.remove('lifted')
+    row.style.transform = ''
+    slideBack(row, from)
+    window.setTimeout(landed, TIMING.closeSmall)
+  }
+  void moved.catch(() => {}).then(() => requestAnimationFrame(settle))
+}
+
+// A copy where it was dropped fades (over the others, as the lifted row was); the row itself, in its
+// place, shrinks out empty
+function fadeAt(row: HTMLElement): Promise<unknown> {
+  const copy = row.cloneNode(true) as HTMLElement
+  copy.inert = true
+  Object.assign(copy.style, { position: 'absolute', top: `${row.offsetTop}px`, left: `${row.offsetLeft}px`, width: `${row.offsetWidth}px`, margin: '0' })
+  row.after(copy)
+  row.classList.remove('lifted')
+  row.classList.add('sent')
+  row.style.transition = 'none' // straight to its place (the list's .reordering slides rows)
+  row.style.transform = ''
+  return copy
+    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: TIMING.closeSmall, easing: EASE_CLOSE, fill: 'forwards' })
+    .finished.finally(() => copy.remove())
 }
 
 type QueueSpot = { head: HTMLElement } | { rows: HTMLElement[]; place: number }
@@ -647,6 +710,12 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
     window.removeEventListener('pointercancel', end)
     window.removeEventListener('keydown', onKey)
     if (!started) return
+    // Where it's let go (as dragToFolder's)
+    if (e instanceof PointerEvent && e.type === 'pointerup' && block!.isConnected) {
+      pointerY = e.clientY
+      tick()
+      cancelAnimationFrame(frame)
+    }
     // The click that ends a drag mustn't also pick the folder
     const swallow = (c: Event) => c.stopPropagation()
     window.addEventListener('click', swallow, { capture: true, once: true })

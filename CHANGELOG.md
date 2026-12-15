@@ -26,6 +26,8 @@ All notable changes to SyncR. Newest version first.
 - **Better:** ⚙️ → Miscellaneous and Chat explain each switch in a dim line
 - **Better:** Twitch bar previews show up at once, even when sweeping quickly
 - **Better:** time bar’s “loaded ahead” line also says where loading ends
+- **Better:** a video dropped on a folder fades where it’s let go
+- **Fixed:** a video dropped quickly sometimes going into the wrong folder
 
 ## [2.6.0] - 2026-12-14
 

@@ -26,6 +26,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** ⚙️ → Divers et Chat expliquent chaque option en une ligne grise
 - **Amélioré :** les aperçus de la barre Twitch s’affichent tout de suite, même en balayant vite
 - **Amélioré :** la ligne « d’avance » de la barre dit aussi où finit le chargement
+- **Amélioré :** une vidéo déposée sur un dossier s’efface là où on la lâche
+- **Corrigé :** une vidéo lâchée vite allant parfois dans le mauvais dossier
 
 ## [2.6.0] - 2026-12-14
 
