@@ -2300,8 +2300,8 @@ button {
   gap: 2px;
   width: 100%;
   margin-bottom: 2px;
-  padding: 10px 10px 10px 12px;
-  border-left: 3px solid transparent;
+  position: relative; /* for the selected mark */
+  padding: 10px 10px 10px 15px;
   border-radius: 6px;
   text-align: left;
 }
@@ -2311,10 +2311,21 @@ button {
   background: var(--border);
 }
 
-/* The open note gets a blue bar on the left */
-.note-list button.active {
-  border-left-color: var(--link);
-  border-radius: 0 6px 6px 0;
+/* The selected item in a list: a short rounded blue mark inside, on the left. Same mark in the
+   sidebar (notes, Games / Reminders / Mail / Video), History and the Video column. */
+.note-list button.active::before,
+.sidebar-games.active::before,
+button.history-row.selected::before,
+.video-toc-line.lit::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 4px;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--link);
+  pointer-events: none;
 }
 
 .note-date {
@@ -3329,8 +3340,7 @@ button {
   align-items: center;
   gap: 8px;
   flex: 1;
-  padding: 8px 10px 8px 12px; /* same size and icon position as Games / Reminders */
-  border-left: 3px solid transparent;
+  padding: 8px 10px 8px 15px; /* same size and icon position as Games / Reminders */
   border-radius: 6px;
   color: var(--text-dim);
 }
@@ -8094,9 +8104,9 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
+  position: relative; /* for the selected mark */
   margin: 8px 8px 0;
-  padding: 8px 10px 8px 12px;
-  border-left: 3px solid transparent;
+  padding: 8px 10px 8px 15px;
   border-radius: 6px;
   color: var(--text-dim);
 }
@@ -8105,11 +8115,6 @@ button {
 .sidebar-games.active {
   background: var(--border);
   color: var(--text);
-}
-
-.sidebar-games.active {
-  border-left-color: var(--link);
-  border-radius: 0 6px 6px 0;
 }
 
 /* Mail's missed emails, Video's new videos: the count's pill (.count-badge.pill) at the end */
@@ -9881,19 +9886,15 @@ button.history-row {
 }
 
 /* Like the sidebar's note list: gray under the mouse, the version being compared also gets
-   the blue bar on the left */
+   the blue mark on the left */
 button.history-row {
-  border-left: 3px solid transparent;
+  position: relative; /* for the selected mark */
+  padding-left: 11px;
 }
 
 button.history-row:hover,
 button.history-row.selected {
   background: var(--border);
-}
-
-button.history-row.selected {
-  border-left-color: var(--link);
-  border-radius: 0 6px 6px 0;
 }
 
 .history-time {
@@ -11878,6 +11879,7 @@ button.history-row.selected {
   align-items: center;
   gap: 10px;
   width: 100%;
+  position: relative; /* for the lit mark */
   padding: 6px 8px;
   border-radius: 6px;
   text-align: left;
@@ -11888,10 +11890,14 @@ button.history-row.selected {
   background: var(--hover);
 }
 
-/* Where the list is: its line lit, a blue mark on its left */
+/* Where the list is: its line lit, with the blue mark (see .note-list button.active::before) */
 .video-toc-line.lit {
   background: var(--bg-raised);
-  box-shadow: inset 3px 0 var(--text-blue);
+}
+
+/* Closer to the edge here: the channels' pictures start 8 px in */
+.video-toc-line.lit::before {
+  left: 2px;
 }
 
 /* A video dragged (videoDrag.ts): the lines that can't take it fade, by their colors (text stays
