@@ -376,29 +376,50 @@ function playerControls(env, media) {
   const SHEET_RETRY = 60000 // ms a failed sheet stays failed
   let wantedPicture = null
   const pictureRoom = () => box.clientWidth >= PICTURE.needsWidth && box.clientHeight >= PICTURE.needsHeight
-  function showPicture(picture) {
-    const tipPicture = $('tip-picture')
-    wantedPicture = pictureRoom() ? picture : null
-    drawStretch(wantedPicture)
-    if (!wantedPicture) return void (tipPicture.hidden = true)
-    const { address } = picture
-    if (!sheets.has(address)) {
-      sheets.set(address, 'loading')
+  const keptSheets = [] // loaded sheets, held so the browser keeps them ready to draw
+  // Resolves once the sheet is ready or failed
+  function loadSheet(address) {
+    if (sheets.has(address)) return Promise.resolve()
+    sheets.set(address, 'loading')
+    return new Promise((done) => {
       const image = new Image()
-      image.onload = () => {
+      image.onload = async () => {
+        await image.decode().catch(() => {}) // unpacked now, not on the first hover
+        keptSheets.push(image)
         sheets.set(address, 'ready')
+        done()
         if (wantedPicture?.address === address && !$('tip').hidden) showPicture(wantedPicture)
       }
       image.onerror = () => {
         sheets.set(address, 'failed')
         // Tried again later: a live's newest sheet may not be online yet (video-watch.js)
         setTimeout(() => sheets.delete(address), SHEET_RETRY)
+        done()
         if (wantedPicture?.address !== address) return
-        tipPicture.hidden = true
+        $('tip-picture').hidden = true
         drawStretch(null)
       }
       image.src = address
+    })
+  }
+  // All sheets downloaded ahead, a few at a time, in the given order (nearest first), so a quick
+  // sweep over the bar finds them ready. A sheet hovered meanwhile still loads at once.
+  const SHEETS_AT_ONCE = 3
+  function preloadSheets(addresses) {
+    const waiting = [...new Set(addresses)]
+    const next = () => {
+      const address = waiting.shift()
+      if (address) loadSheet(address).then(next)
     }
+    for (let i = 0; i < SHEETS_AT_ONCE; i++) next()
+  }
+  function showPicture(picture) {
+    const tipPicture = $('tip-picture')
+    wantedPicture = pictureRoom() ? picture : null
+    drawStretch(wantedPicture)
+    if (!wantedPicture) return void (tipPicture.hidden = true)
+    const { address } = picture
+    loadSheet(address)
     const state = sheets.get(address)
     tipPicture.hidden = state === 'failed'
     if (state === 'failed') drawStretch(null)
@@ -2169,7 +2190,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each

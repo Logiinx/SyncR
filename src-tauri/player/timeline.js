@@ -204,6 +204,10 @@ async function askPreviews(url) {
   if (!usable) return
   previews = { ...best, folder }
   dropOwnPictures()
+  // Every sheet ahead (about 4 of ~130 KB), the one under the playing time first, then outwards
+  const playing = Math.floor(startHere() / best.interval / (best.cols * best.rows))
+  const sheets = best.images.map((name, at) => ({ name, away: Math.abs(at - playing) })).sort((a, b) => a.away - b.away)
+  controls.preloadSheets(sheets.map(({ name }) => `${folder}/${encodeURIComponent(name)}`))
   checkStart(list, folder).catch((error) => console.error(error))
 }
 

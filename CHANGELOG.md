@@ -18,6 +18,7 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **New:** bar preview shows its stretch, start → end (⚙️ → Miscellaneous)
 - **Better:** ⚙️ → Miscellaneous and Chat explain each switch in a dim line
+- **Better:** Twitch bar previews show up at once, even when sweeping quickly
 - **Better:** time bar’s “loaded ahead” line also says where loading ends
 
 ## [2.6.0] - 2026-12-14
