@@ -5,7 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
-- **New:** Window Layout module: windows go back where you saved them (PC only)
+- **New:** Window Layout module: windows go back where you saved or left them (PC only)
 - **Changed:** badge place and size now in Settings → Alerts → Badges (PC only)
 
 **Games**

@@ -5,7 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
-- **Nouveau :** module Disposition des fenêtres : les fenêtres reviennent à leur place (PC uniquement)
+- **Nouveau :** module Disposition des fenêtres : les fenêtres reviennent à leur place ou là où vous les laissez (PC uniquement)
 - **Changé :** place et taille du badge dans Paramètres → Alertes → Badges (PC uniquement)
 
 **Jeux**

@@ -2,7 +2,8 @@
 // saved places for other apps' windows. Ctrl+Alt+S saves the window in front (sent to the page,
 // windowLayout.ts, which keeps the list and syncs it), Ctrl+Alt+R puts it back, Ctrl+Alt+Shift+R
 // puts back one window of each saved app. A saved app's first window goes back by itself when it
-// shows; more windows of it stay where the app puts them. SyncR's own main window can be saved
+// shows; more windows of it stay where the app puts them. A "Where I left it" app's place is saved
+// again each time the user moves or closes its window (see "Where I left it" below). SyncR's own main window can be saved
 // too (not its other windows); it's already open when the module starts, so it's put back then.
 // Places are the window's visible frame: most windows have invisible borders (~7 px at 100 %)
 // around it, which made WindowResizer's windows spill onto the next screen. They're kept in screen
@@ -16,6 +17,7 @@ use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -35,8 +37,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPlacement, SetWindowPos, ShowWindow, TranslateMessage, CHILDID_SELF,
-  EVENT_OBJECT_SHOW, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SW_MAXIMIZE,
-  SW_RESTORE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_CLOSE, WM_DESTROY, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SW_MAXIMIZE,
+  SW_RESTORE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const CONTROLLER_CLASS: &str = "SyncRWindowLayoutControl";
@@ -47,6 +49,10 @@ const RECHECK_TIMER: usize = 1;
 const RECHECK_MS: u32 = 250;
 const RECHECKS: u32 = 4; // a window that just showed is checked again for 1 s: many apps put themselves back right after showing
 const MIN_SIZE: i32 = 120; // smaller windows aren't app windows (splash bits, helpers)
+const MOVED_TIMER: usize = 2;
+const MOVED_MS: u32 = 1000; // a "Where I left it" window's place is sent this long after its moves stop
+const QUIET: Duration = Duration::from_secs(5); // after a screen change, moves are Windows' (or a game's), not the user's
+const RETRACK: u32 = WM_APP + 1; // the list changed: which windows are followed
 
 // One saved app (windowLayout.ts sends them; unknown fields are left out)
 #[derive(serde::Deserialize, Clone)]
@@ -66,6 +72,8 @@ pub struct App {
   position: bool, // put back in its place
   #[serde(default = "yes")]
   size: bool, // given back its size (both off: turned off, its windows left alone)
+  #[serde(default)]
+  remember: bool, // "Where I left it": its place is saved each time the user moves or closes it
   place: Place,
   #[serde(default)]
   icon_sizes: Vec<u32>, // the pixel sizes its icon is saved at (the pictures stay in the page)
@@ -81,7 +89,7 @@ impl App {
   }
 }
 
-#[derive(serde::Deserialize, serde::Serialize, Clone)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Place {
   screen: String, // the monitor's device path (screens.rs)
@@ -151,6 +159,13 @@ struct Icon {
   pixels: String,
 }
 
+// A "Where I left it" window's new place (window-layout-moved)
+#[derive(serde::Serialize, Clone)]
+struct Moved {
+  id: String,
+  place: Place,
+}
+
 // Icons at sizes a saved app didn't have yet (window-layout-icons)
 #[derive(serde::Serialize, Clone)]
 struct MoreIcons {
@@ -194,6 +209,10 @@ pub fn window_layout_config(app: AppHandle, config: Config) {
     std::thread::spawn(move || run(start));
   } else if on {
     fill_open_icons(); // the list or the sizes may have changed
+    let controller = *lock(&CONTROLLER);
+    if controller != 0 {
+      unsafe { PostMessageW(controller as HWND, RETRACK, 0, 0) };
+    }
   } else if was_on {
     STARTS.fetch_add(1, Ordering::SeqCst);
     let controller = std::mem::take(&mut *lock(&CONTROLLER));
@@ -203,14 +222,30 @@ pub fn window_layout_config(app: AppHandle, config: Config) {
   }
 }
 
-// The thread's own state: windows that just showed, checked again a few times
+// The thread's own state: windows that just showed, checked again a few times, and the windows of
+// "Where I left it" apps that are followed
 struct Local {
   hook: HWINEVENTHOOK,
   pending: Vec<(isize, String, u32)>, // window, saved app's id, checks left
+  tracked: Vec<Tracked>,
+  hooks: Vec<(u32, [HWINEVENTHOOK; 3])>, // a followed window's thread, and its moves, close and hide watched there only
+  dragging: isize, // the followed window the user is moving or sizing (0: none)
+  screens: Vec<(i32, i32, i32, i32)>, // every monitor's rectangle, to see when they change
+  quiet_until: Option<Instant>, // right after a screen change: moves aren't saved until then
+}
+
+// A "Where I left it" app's window, followed
+struct Tracked {
+  window: isize,
+  id: String,    // its saved app
+  thread: u32,   // the app's thread that owns it
+  place: Option<Place>, // its latest place, not sent yet
 }
 
 thread_local! {
-  static LOCAL: RefCell<Local> = const { RefCell::new(Local { hook: null_mut(), pending: Vec::new() }) };
+  static LOCAL: RefCell<Local> = const {
+    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None })
+  };
 }
 
 fn run(start: u64) {
@@ -245,6 +280,9 @@ fn run(start: u64) {
     let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT);
     LOCAL.with_borrow_mut(|local| local.hook = hook);
     put_back_syncr();
+    let screens = screens_now();
+    LOCAL.with_borrow_mut(|local| local.screens = screens);
+    retrack();
     fill_open_icons();
     let mut message: MSG = std::mem::zeroed();
     while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
@@ -269,7 +307,25 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       recheck(window);
       0
     }
+    WM_TIMER if wparam == MOVED_TIMER => {
+      unsafe { KillTimer(window, MOVED_TIMER) };
+      send_places();
+      0
+    }
+    RETRACK => {
+      retrack();
+      0
+    }
+    WM_DISPLAYCHANGE => {
+      screens_changed();
+      0
+    }
     WM_CLOSE => {
+      send_places();
+      let followed: Vec<isize> = LOCAL.with_borrow(|local| local.tracked.iter().map(|tracked| tracked.window).collect());
+      for window in followed {
+        untrack(window, false);
+      }
       let hook = LOCAL.with_borrow_mut(|local| {
         local.pending.clear();
         std::mem::replace(&mut local.hook, null_mut())
@@ -279,6 +335,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
           UnhookWinEvent(hook);
         }
         KillTimer(window, RECHECK_TIMER);
+        KillTimer(window, MOVED_TIMER);
         for id in [SAVE_KEY, RESTORE_KEY, RESTORE_ALL_KEY] {
           UnregisterHotKey(window, id);
         }
@@ -369,12 +426,17 @@ fn save_front() {
   let Some((exe, path)) = program(window) else { return };
   let Some(place) = place_of(window) else { return };
   let title = title(window);
-  let id = saved_app(&apps(), &exe, &title).map(|app| app.id.clone());
+  let known = saved_app(&apps(), &exe, &title).cloned();
+  let id = known.as_ref().map(|app| app.id.clone());
   let name = shown_name(&exe, &path);
   if let Some(app) = APP.get() {
     badge(true, &words().saved, &name);
     let icons = icons(&path, &wanted_sizes()); // taken again: the app may have a new icon
     let _ = app.emit("window-layout-saved", Saved { id, exe, name, title, place, icons });
+  }
+  // "Where I left it": the window just saved is the one followed (an older unsent place is dropped)
+  if let Some(app) = known.filter(|app| app.remember && app.on()) {
+    track(window, &app.id);
   }
 }
 
@@ -459,6 +521,9 @@ unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window
     local.pending.push((window as isize, app.id.clone(), RECHECKS));
   });
   unsafe { SetTimer(controller, RECHECK_TIMER, RECHECK_MS, None) };
+  if app.remember {
+    track(window, &app.id);
+  }
 }
 
 // A window that just showed: moved again if the app moved it away
@@ -498,6 +563,170 @@ fn put_back_syncr() {
   if app.on() {
     put_back(window, &app, false);
   }
+}
+
+// ---------- Where I left it ----------
+// A "Where I left it" app's window is followed: the one put back when the app opened, or the one
+// saved with Ctrl+Alt+S, else (the list changed, the module started) its frontmost one. Its place is
+// saved when the user moves it, sizes it, maximizes it or snaps it, sent a moment after the moves
+// stop, or right away when it closes or hides. Not saved: while it's just been put back, while it's
+// minimized (it keeps its normal place), and right after a screen change (Windows or a game moved
+// it): its place from before then stays. Only its app's thread is watched, not every app's.
+
+// Follows the right windows after the list changed: none for apps no longer "Where I left it", one
+// for each that has none yet
+fn retrack() {
+  let apps = apps();
+  let followed = |id: &str| apps.iter().any(|app| app.id == id && app.remember && app.on());
+  let gone: Vec<(isize, bool)> = LOCAL.with_borrow(|local| local.tracked.iter().map(|tracked| (tracked.window, followed(&tracked.id))).collect());
+  for (window, still) in gone {
+    let handle = window as HWND;
+    if !still || unsafe { IsWindow(handle) } == 0 || unsafe { IsWindowVisible(handle) } == 0 {
+      untrack(window, still);
+    }
+  }
+  for window in shown_windows() {
+    let Some(app) = app_of(window, &apps) else { continue };
+    if app.remember && app.on() && !LOCAL.with_borrow(|local| local.tracked.iter().any(|tracked| tracked.id == app.id)) {
+      track(window, &app.id);
+    }
+  }
+}
+
+// Follows a window for its app, instead of the one followed before (whose unsent place is dropped)
+fn track(window: HWND, id: &str) {
+  let key = window as isize;
+  let old: Vec<isize> = LOCAL.with_borrow(|local| local.tracked.iter().filter(|tracked| tracked.id == id || tracked.window == key).map(|tracked| tracked.window).collect());
+  for old in old {
+    untrack(old, false);
+  }
+  let mut process = 0u32;
+  let thread = unsafe { GetWindowThreadProcessId(window, &mut process) };
+  if thread == 0 {
+    return;
+  }
+  if !LOCAL.with_borrow(|local| local.hooks.iter().any(|(hooked, _)| *hooked == thread)) {
+    let hook = |first: u32, last: u32| unsafe { SetWinEventHook(first, last, null_mut(), Some(tracked_event), process, thread, WINEVENT_OUTOFCONTEXT) };
+    let hooks = [
+      hook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND),
+      hook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE),
+      hook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE),
+    ];
+    LOCAL.with_borrow_mut(|local| local.hooks.push((thread, hooks)));
+  }
+  LOCAL.with_borrow_mut(|local| local.tracked.push(Tracked { window: key, id: id.to_string(), thread, place: None }));
+}
+
+// Stops following a window (send: its unsent place is sent first). Its thread's watch stops with
+// the last window followed there.
+fn untrack(window: isize, send: bool) {
+  let (place, hooks) = LOCAL.with_borrow_mut(|local| {
+    let Some(index) = local.tracked.iter().position(|tracked| tracked.window == window) else { return (None, None) };
+    let tracked = local.tracked.remove(index);
+    if local.dragging == window {
+      local.dragging = 0;
+    }
+    let place = tracked.place.map(|place| (tracked.id, place));
+    if local.tracked.iter().any(|other| other.thread == tracked.thread) {
+      return (place, None);
+    }
+    let hooks = local.hooks.iter().position(|(hooked, _)| *hooked == tracked.thread).map(|index| local.hooks.remove(index).1);
+    (place, hooks)
+  });
+  for hook in hooks.into_iter().flatten() {
+    if !hook.is_null() {
+      unsafe { UnhookWinEvent(hook) };
+    }
+  }
+  if let (true, Some((id, place))) = (send, place) {
+    send_place(&id, place);
+  }
+}
+
+// A followed window's thread: it's moved or sized by the user, moves, hides or closes
+unsafe extern "system" fn tracked_event(_hook: HWINEVENTHOOK, event: u32, window: HWND, object: i32, child: i32, _thread: u32, _time: u32) {
+  if object != OBJID_WINDOW || child != CHILDID_SELF as i32 {
+    return;
+  }
+  let key = window as isize;
+  if !LOCAL.with_borrow(|local| local.tracked.iter().any(|tracked| tracked.window == key)) {
+    return;
+  }
+  match event {
+    EVENT_SYSTEM_MOVESIZESTART => LOCAL.with_borrow_mut(|local| local.dragging = key),
+    EVENT_SYSTEM_MOVESIZEEND => {
+      LOCAL.with_borrow_mut(|local| local.dragging = 0);
+      moved(window);
+    }
+    // While it's dragged: only its place at the end counts
+    EVENT_OBJECT_LOCATIONCHANGE if LOCAL.with_borrow(|local| local.dragging != key) => moved(window),
+    EVENT_OBJECT_HIDE | EVENT_OBJECT_DESTROY => untrack(key, true),
+    _ => {}
+  }
+}
+
+// A followed window moved or changed size: its place, sent a moment after the moves stop
+fn moved(window: HWND) {
+  let key = window as isize;
+  if LOCAL.with_borrow(|local| local.pending.iter().any(|(pending, _, _)| *pending == key)) {
+    return; // just put back: SyncR's moves, or the app's own
+  }
+  if screens_changed() || unsafe { IsIconic(window) } != 0 {
+    return;
+  }
+  let Some(place) = place_of(window) else { return };
+  LOCAL.with_borrow_mut(|local| {
+    if let Some(tracked) = local.tracked.iter_mut().find(|tracked| tracked.window == key) {
+      tracked.place = Some(place);
+    }
+  });
+  let controller = *lock(&CONTROLLER) as HWND;
+  unsafe { SetTimer(controller, MOVED_TIMER, MOVED_MS, None) };
+}
+
+// Every followed window's unsent place
+fn send_places() {
+  let places: Vec<(String, Place)> =
+    LOCAL.with_borrow_mut(|local| local.tracked.iter_mut().filter_map(|tracked| tracked.place.take().map(|place| (tracked.id.clone(), place))).collect());
+  for (id, place) in places {
+    send_place(&id, place);
+  }
+}
+
+// To the page (windowLayout.ts), which saves it in the list; kept here too, so Ctrl+Alt+R uses it
+// right away. Nothing sent when it didn't change, or the app is no longer "Where I left it".
+fn send_place(id: &str, place: Place) {
+  {
+    let mut config = lock(&CONFIG);
+    let Some(app) = config.as_mut().and_then(|config| config.apps.iter_mut().find(|app| app.id == id)) else { return };
+    if !app.remember || !app.on() || app.place == place {
+      return;
+    }
+    app.place = place.clone();
+  }
+  if let Some(app) = APP.get() {
+    let _ = app.emit("window-layout-moved", Moved { id: id.to_string(), place });
+  }
+}
+
+// Every monitor's rectangle, in one order
+fn screens_now() -> Vec<(i32, i32, i32, i32)> {
+  let mut screens: Vec<_> = monitor_handles().into_iter().filter_map(monitor_device).map(|(_, rect)| (rect.left, rect.top, rect.right, rect.bottom)).collect();
+  screens.sort_unstable();
+  screens
+}
+
+// True right after the screens changed (resolution, a screen plugged in or out, a game in
+// exclusive fullscreen): Windows moves the windows then, and those aren't the user's moves
+fn screens_changed() -> bool {
+  let now = screens_now();
+  LOCAL.with_borrow_mut(|local| {
+    if local.screens != now {
+      local.screens = now;
+      local.quiet_until = Some(Instant::now() + QUIET);
+    }
+    local.quiet_until.is_some_and(|until| Instant::now() < until)
+  })
 }
 
 // ---------- Places ----------

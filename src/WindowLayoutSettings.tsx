@@ -171,6 +171,12 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
       </button>
       {open && (
         <>
+          <SettingRow sub label={t('Mode')} desc={app.remember ? t('Saved each time you move or close it.') : t('Changes only with Ctrl+Alt+S.')}>
+            <select value={app.remember ? 'left' : 'fixed'} onChange={(e) => changeWindowApp(app.id, { remember: e.target.value === 'left' })}>
+              <option value="fixed">{t('Fixed|window layout')}</option>
+              <option value="left">{t('Where I left it')}</option>
+            </select>
+          </SettingRow>
           <SettingRow sub label={t('Position')} desc={t('Puts it back in its place.')}>
             <input type="checkbox" checked={app.position} onChange={(e) => changeWindowApp(app.id, { position: e.target.checked })} />
           </SettingRow>
@@ -216,12 +222,13 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
   )
 }
 
-// "Screen 2 · 1280 × 1400 · size only"
+// "Screen 2 · 1280 × 1400 · where I left it · size only"
 function where(app: WindowApp, screen: Drawn | undefined) {
   const parts = [screen ? screen.name : t('Screen not connected')]
   parts.push(app.place.maximized ? t('maximized') : `${app.place.width} × ${app.place.height}`) // i18n-ok
-  if (!appOn(app)) parts.push(t('off|window layout'))
-  else if (!app.position) parts.push(t('size only'))
+  if (!appOn(app)) return [...parts, t('off|window layout')].join(' · ') // i18n-ok
+  if (app.remember) parts.push(t('where I left it'))
+  if (!app.position) parts.push(t('size only'))
   else if (!app.size) parts.push(t('place only'))
   return parts.join(' · ') // i18n-ok
 }

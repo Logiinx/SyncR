@@ -32,6 +32,7 @@ export interface WindowApp {
   savedTitle: string // the window's title when last saved (shown in the ⓘ)
   position: boolean // put back in its place
   size: boolean // given back its size (both off: turned off, kept in the list)
+  remember: boolean // "Where I left it": saved each time the user moves or closes it (window_layout.rs), else fixed
   place: WindowPlace
   icons: Record<string, string> // its icon, a PNG data URL per pixel size (none yet: its letter)
 }
@@ -168,6 +169,7 @@ function upgraded(app: WindowApp & { sizeOnly?: boolean }): WindowApp {
     savedTitle,
     position: typeof app.position === 'boolean' ? app.position : !sizeOnly,
     size: typeof app.size === 'boolean' ? app.size : true,
+    remember: app.remember === true, // before step 2: all fixed
     icons: validIcons(app.icons),
   }
 }
@@ -197,8 +199,14 @@ function saved({ id, exe, name, title, place, icons: taken }: Saved) {
   // Saved again: the box follows the new title, unless it's being matched
   const box = (app: WindowApp) => (app.matchTitle ? app.title : title)
   if (known) return void saveApps(current.apps.map((app) => (app === known ? { ...app, name, title: box(app), savedTitle: title, place, icons } : app)))
-  const app: WindowApp = { id: crypto.randomUUID(), exe, name, title, matchTitle: false, exactTitle: false, savedTitle: title, position: true, size: true, place, icons }
+  const app: WindowApp = { id: crypto.randomUUID(), exe, name, title, matchTitle: false, exactTitle: false, savedTitle: title, position: true, size: true, remember: false, place, icons }
   void saveApps([...current.apps, app])
+}
+
+// A "Where I left it" window was moved, sized or closed (window_layout.rs send_place)
+function moved({ id, place }: { id: string; place: WindowPlace }) {
+  if (!current.apps.some((app) => app.id === id && app.remember)) return
+  void saveApps(current.apps.map((app) => (app.id === id ? { ...app, place } : app)))
 }
 
 // Sizes a saved app didn't have yet (window_layout.rs fill_icons). Sizes no longer wanted (an old
@@ -220,6 +228,7 @@ export function followWindowLayout() {
   })
   if (isPcApp()) {
     void listen<Saved>('window-layout-saved', (event) => saved(event.payload))
+    void listen<{ id: string; place: WindowPlace }>('window-layout-moved', (event) => moved(event.payload))
     void listen<{ id: string; icons: Icon[]; wanted: number[] }>('window-layout-icons', (event) => moreIcons(event.payload))
   }
   onLanguageChange(send)
