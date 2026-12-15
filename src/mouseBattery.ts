@@ -2,11 +2,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { read, write } from './localState'
-import { percentText, subscribe as onLanguageChange, t } from './i18n'
-import { clockTime } from './dates'
+import { percentText, plural, subscribe as onLanguageChange, t } from './i18n'
+import { clockTime, dayTime } from './dates'
 import { isPcApp } from './platform'
 import type { StripSize } from './hardware'
-import { recordStatus } from './mouseBatteryHistory'
+import { daysLeft, fullAt, loadHistory, recordStatus } from './mouseBatteryHistory'
 
 // Mouse battery module (PC, Settings → Hardware): its settings, kept on this device, never synced.
 // The checks and the taskbar strip are in Rust (mouse_battery.rs, strip.rs): this sends them the
@@ -66,8 +66,8 @@ export function startMouseBattery() {
   }
   void listen<MouseBatteryStatus>('mouse-battery', (event) => {
     latest = event.payload
+    recordStatus(event.payload) // first: the tooltip's time left reads the history
     sendTip()
-    recordStatus(event.payload)
     checkLow(event.payload)
   })
   onLanguageChange(sendTip)
@@ -131,17 +131,42 @@ export function useLowAlert() {
   return alert
 }
 
-// "Teevolution Terra Pro / 93 %, charging / Last reading: 14:32", one per line (Windows' tooltip)
+// Windows' tooltip, one line each: "Teevolution Terra Pro: 65%" (", charging"), then the pop-up's
+// time left ("About 5 days left"), or while charging "Full around 15:30". The mouse's own number,
+// like the strip. "Last reading" only while it doesn't answer: answers come every minute.
 export function tipText({ last, answering }: MouseBatteryStatus) {
-  const lines = [t('Teevolution Terra Pro')]
-  if (last) {
-    const percent = last.percent
-    lines.push(last.charging && answering ? t('{percent}%, charging', { percent }) : percentText(percent))
-    lines.push(t('Last reading: {time}', { time: clockTime(last.at) }))
-  } else lines.push(t('No answer yet'))
-  if (last && !answering) lines.push(t('Asleep or out of reach'))
+  const name = t('Teevolution Terra Pro')
+  if (!last) return [name, t('No answer yet')].join('\n')
+  const history = loadHistory()
+  const charging = last.charging && answering
+  const lines = [
+    charging
+      ? t('{name}: {percent}%, charging', { name, percent: last.percent })
+      : t('{name}: {percent}', { name, percent: percentText(last.percent) }),
+  ]
+  if (charging) {
+    const full = fullAt(history, last)
+    if (full != null) lines.push(full > Date.now() ? t('Full around {time}', { time: clockTime(full) }) : t('Probably full'))
+  } else {
+    const days = daysLeft(history)
+    if (days != null) lines.push(timeLeftText(days))
+  }
+  if (!answering) lines.push(t('Asleep or out of reach'), t('Last reading: {time}', { time: readingTime(last.at) }))
   return lines.join('\n')
 }
+
+// "About 9 days left", under a day "About 14 hours left", under an hour "Less than 1 hour left"
+export function timeLeftText(days: number) {
+  if (days >= 1) return plural(Math.round(days), 'About {n} day left', 'About {n} days left')
+  if (days * 24 < 1) return t('Less than 1 hour left')
+  return plural(Math.round(days * 24), 'About {n} hour left', 'About {n} hours left')
+}
+
+// "14:32" today, else "yesterday, 09:10" or "14 Oct 2026" (the mouse may have slept for days)
+export const readingTime = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clockTime(at) : lowerFirst(dayTime(at, true)))
+
+// ageText starts a line ("3 days ago"): here it ends one
+export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1)
 
 // The pop-up's ⚙ (widget_menu.rs, "settings"): App opens Settings on the Mouse battery window
 export function listenMouseBatteryOpen(open: () => void) {

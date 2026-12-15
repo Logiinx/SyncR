@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Window Layout module: windows go back where you saved or left them (PC only)
 - **New:** Ctrl+Alt+End, Home, PgUp or PgDn puts a window in a screen corner (PC only)
 - **Better:** brief YouTube, Calendar or Gmail hiccups no longer show an error
+- **Better:** mouse battery tooltip says the time left, or when it’s full (PC only)
 - **Changed:** badge place and size now in Settings → Alerts → Badges (PC only)
 - **Small fixes:** phone and cloud dots same size
 

@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Mouse, Settings, Zap } from 'lucide-react'
 import { decimal, percentText, plural, t } from './i18n'
-import { ageText, clockTime, dayMonth, dayTime, nearDay } from './dates'
+import { ageText, clockTime, dayMonth, nearDay } from './dates'
 import { read, write } from './localState'
 import { placeMenu } from './menuPlace'
 import { FillSwitch } from './tabLines'
-import { savedLow, type MouseBatteryStatus } from './mouseBattery'
+import { lowerFirst, readingTime, savedLow, timeLeftText, type MouseBatteryStatus } from './mouseBattery'
 import {
   chargingSince,
   correctedNow,
@@ -194,20 +194,8 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   )
 }
 
-// "About 9 days left", under a day "About 14 hours left"
-function timeLeftText(days: number) {
-  if (days >= 1) return plural(Math.round(days), 'About {n} day left', 'About {n} days left')
-  return plural(Math.max(1, Math.round(days * 24)), 'About {n} hour left', 'About {n} hours left')
-}
-
 // "6%", under 1 % a day "0.5%"
 const rateText = (rate: number) => (rate < 1 ? percentText(decimal(rate, 1)) : percentText(Math.round(rate)))
-
-// "14:32" today, else "yesterday, 09:10" or "14 Oct 2026" (the mouse may have slept for days)
-const readingTime = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clockTime(at) : lowerFirst(dayTime(at, true)))
-
-// ageText starts a line ("3 days ago"): here it ends one
-const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1)
 
 // The percent over time: a line (broken where there's no reading), the charging times shaded,
 // a dot on the latest reading. guess (24 h only): days left, drawn dashed on the right half, from
