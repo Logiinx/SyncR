@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-15
+
 **Application**
 - **Nouveau :** module Disposition des fenêtres : les fenêtres reviennent à leur place ou là où vous les laissez (PC uniquement)
 - **Nouveau :** Ctrl+Alt+Fin, Début, Pg préc ou Pg suiv place une fenêtre dans un coin (PC uniquement)
@@ -12,11 +14,6 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** l’info-bulle de la batterie souris dit le temps restant, ou l’heure de charge complète (PC uniquement)
 - **Changé :** place et taille du badge dans Paramètres → Alertes → Badges (PC uniquement)
 - **Petites corrections :** points du téléphone et du nuage de même taille
-
-**Jeux**
-- **Nouveau :** « Pas assez bas » sur les alertes de prix : prochaine alerte sous ce prix (PC uniquement)
-- **Changé :** Mauvaise clé devient une icône de clé au bout des alertes de clé (PC uniquement)
-- **Corrigé :** Mauvaise clé absent des alertes de prix de clé avec SyncR en français
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** l’aperçu de la barre montre son passage, début → fin (⚙️ → Divers)
@@ -29,6 +26,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** la ligne « d’avance » de la barre dit aussi où finit le chargement
 - **Amélioré :** une vidéo déposée sur un dossier s’efface là où on la lâche
 - **Corrigé :** une vidéo lâchée vite allant parfois dans le mauvais dossier
+
+**Jeux**
+- **Nouveau :** « Pas assez bas » sur les alertes de prix : prochaine alerte sous ce prix (PC uniquement)
+- **Changé :** Mauvaise clé devient une icône de clé au bout des alertes de clé (PC uniquement)
+- **Corrigé :** Mauvaise clé absent des alertes de prix de clé avec SyncR en français
 
 ## [2.6.0] - 2026-12-14
 

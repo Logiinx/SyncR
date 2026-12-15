@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-15
+
 **App**
 - **New:** Window Layout module: windows go back where you saved or left them (PC only)
 - **New:** Ctrl+Alt+End, Home, PgUp or PgDn puts a window in a screen corner (PC only)
@@ -12,11 +14,6 @@ All notable changes to SyncR. Newest version first.
 - **Better:** mouse battery tooltip says the time left, or when it’s full (PC only)
 - **Changed:** badge place and size now in Settings → Alerts → Badges (PC only)
 - **Small fixes:** phone and cloud dots same size
-
-**Games**
-- **New:** “Not cheap enough” on price alerts: next alert only below that price (PC only)
-- **Changed:** Wrong key is now a key icon at the end of key price alerts (PC only)
-- **Fixed:** Wrong key missing on key price alerts with SyncR in French
 
 **Video** (PC only)
 - **New:** bar preview shows its stretch, start → end (⚙️ → Miscellaneous)
@@ -29,6 +26,11 @@ All notable changes to SyncR. Newest version first.
 - **Better:** time bar’s “loaded ahead” line also says where loading ends
 - **Better:** a video dropped on a folder fades where it’s let go
 - **Fixed:** a video dropped quickly sometimes going into the wrong folder
+
+**Games**
+- **New:** “Not cheap enough” on price alerts: next alert only below that price (PC only)
+- **Changed:** Wrong key is now a key icon at the end of key price alerts (PC only)
+- **Fixed:** Wrong key missing on key price alerts with SyncR in French
 
 ## [2.6.0] - 2026-12-14
 
