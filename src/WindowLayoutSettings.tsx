@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, Trash2 } from 'lucide-react'
 import ContextMenu from './ContextMenu'
+import { firstLetter } from './MailCards'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { t } from './i18n'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 import { FillSwitch } from './tabLines'
-import { appOn, changeWindowApp, deleteWindowApp, setWindowLayoutOn, useWindowLayout, type WindowApp } from './windowLayout'
+import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, setWindowLayoutOn, useWindowLayout, type WindowApp } from './windowLayout'
 
 // Settings → Window Layout (PC; mockup .claude/mockups/window-layout.html, option C): on or off,
 // the three shortcuts, then the saved windows (windowLayout.ts): the picture of the screens with
@@ -16,12 +17,13 @@ const SAVE_KEY = 'Ctrl+Alt+S' // i18n-ok
 const RESTORE_KEY = 'Ctrl+Alt+R' // i18n-ok
 const RESTORE_ALL_KEY = 'Ctrl+Alt+Shift+R' // i18n-ok
 
-// Each saved app's color, in the list's order (its letter and its window on the picture)
+// Each saved app's color, in the list's order (its window on the picture, its letter until it has an icon)
 const COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'red'] // i18n-ok
 const appColor = (index: number) => `var(--text-${COLORS[index % COLORS.length]})`
 
 export default function WindowLayoutSection() {
   const settings = useWindowLayout()
+  useEffect(checkIconSizes, [])
   return (
     <>
       <ModuleSwitch
@@ -89,7 +91,10 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
                       onClick={() => setOpen(app.id)}
                       onContextMenu={onMenu(app.id)}
                     >
-                      <span>{app.name}</span>
+                      <span className="window-layout-label">
+                        <AppIcon app={app} size={ICON_SIZES.picture} />
+                        <span>{app.name}</span>
+                      </span>
                     </button>
                   ),
               )}
@@ -122,7 +127,7 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
   )
 }
 
-// One saved app: its line (letter, name, where it goes), and once opened its settings under it.
+// One saved app: its line (icon, name, where it goes), and once opened its settings under it.
 // Right-click: Delete (no question: Ctrl+Alt+S saves it again).
 function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
   app: WindowApp
@@ -155,7 +160,7 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
         onMouseLeave={() => onHot(false)}
       >
         <ChevronDown size={14} className={`window-layout-chevron${open ? '' : ' closed'}`} />
-        <span className="window-layout-letter">{app.name.charAt(0).toUpperCase()}</span>
+        <AppIcon app={app} size={ICON_SIZES.list} letter />
         <span className="window-layout-who">
           <span className="window-layout-name">
             {app.name}
@@ -232,4 +237,12 @@ function windowStyle(app: WindowApp, screen: Drawn): React.CSSProperties {
     width: percent(app.place.width / size.width),
     height: percent(app.place.height / size.height),
   }
+}
+
+// The app's icon, saved at exactly the screen pixels it's drawn at (windowLayout.ts iconFor). None
+// yet (saved before icons, filled when the app next opens): its colored letter in the list.
+function AppIcon({ app, size, letter }: { app: WindowApp; size: number; letter?: boolean }) {
+  const icon = iconFor(app, size)
+  if (icon) return <img className="window-layout-icon" src={icon} alt="" width={size} height={size} draggable={false} />
+  return letter ? <span className="window-layout-letter">{firstLetter(app.name)}</span> : null
 }

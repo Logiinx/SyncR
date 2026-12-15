@@ -21,16 +21,18 @@ use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows_sys::Win32::Graphics::Gdi::{
-  EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
-  MONITOR_DEFAULTTOPRIMARY,
+  DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromWindow, ReleaseDC, BITMAP, BITMAPINFO,
+  BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY,
 };
+use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows_sys::Win32::UI::Shell::{SHDefExtractIconW, SHGetStockIconInfo, SHGSI_ICONLOCATION, SHSTOCKICONINFO, SIID_APPLICATION};
 use windows_sys::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
+  CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPlacement, SetWindowPos, ShowWindow, TranslateMessage, CHILDID_SELF,
   EVENT_OBJECT_SHOW, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SW_MAXIMIZE,
@@ -65,6 +67,8 @@ pub struct App {
   #[serde(default = "yes")]
   size: bool, // given back its size (both off: turned off, its windows left alone)
   place: Place,
+  #[serde(default)]
+  icon_sizes: Vec<u32>, // the pixel sizes its icon is saved at (the pictures stay in the page)
 }
 
 fn yes() -> bool {
@@ -95,6 +99,10 @@ pub struct Config {
   apps: Vec<App>,
   #[serde(default)]
   words: Words,
+  // The sizes app icons are drawn at in Settings, in the page's pixels times SyncR's scale
+  // (windowLayout.ts). Each is saved at that times each screen's scale, so it's drawn 1:1.
+  #[serde(default)]
+  icon_sizes: Vec<f64>,
 }
 
 // The badge's words, in SyncR's language (windowLayout.ts). "{n}": the number of windows.
@@ -132,6 +140,21 @@ struct Saved {
   name: String, // the program's own name ("Brave Browser"), else its file name without .exe
   title: String,
   place: Place,
+  icons: Vec<Icon>, // its icon at every size Settings needs now
+}
+
+// An app's icon at one size: its pixels, red green blue alpha, in base64 (the page makes a PNG)
+#[derive(serde::Serialize, Clone)]
+struct Icon {
+  size: u32,
+  pixels: String,
+}
+
+// Icons at sizes a saved app didn't have yet (window-layout-icons)
+#[derive(serde::Serialize, Clone)]
+struct MoreIcons {
+  id: String,
+  icons: Vec<Icon>,
 }
 
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None); // None: off
@@ -345,7 +368,8 @@ fn save_front() {
   let name = shown_name(&exe, &path);
   if let Some(app) = APP.get() {
     badge(true, &words().saved, &name);
-    let _ = app.emit("window-layout-saved", Saved { id, exe, name, title, place });
+    let icons = icons(&path, &wanted_sizes()); // taken again: the app may have a new icon
+    let _ = app.emit("window-layout-saved", Saved { id, exe, name, title, place, icons });
   }
 }
 
@@ -360,7 +384,11 @@ fn restore_front() {
     return;
   }
   let words = words();
-  match app_of(window, &apps()) {
+  let app = app_of(window, &apps());
+  if let Some(app) = &app {
+    fill_icons(window, app);
+  }
+  match app {
     Some(app) if !app.on() => badge(false, &words.turned_off, &app.name),
     Some(app) if put_back(window, &app, true) => badge(true, &words.put_back, &app.name),
     Some(app) => badge(false, &words.screen_not_connected, &app.name),
@@ -379,6 +407,7 @@ fn restore_all() {
   let (mut moved, mut no_screen) = (0, 0);
   for window in windows {
     let Some(app) = app_of(window, &apps) else { continue };
+    fill_icons(window, &app);
     if !app.on() || done.contains(&app.id) {
       continue;
     }
@@ -409,6 +438,7 @@ unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window
   }
   let apps = apps();
   let Some(app) = app_of(window, &apps) else { return };
+  fill_icons(window, &app); // also turned off: it's still in the list
   if !app.on() {
     return;
   }
@@ -458,7 +488,9 @@ fn put_back_syncr() {
   if window.is_null() || unsafe { IsWindowVisible(window) } == 0 || !app_window(window) {
     return;
   }
-  if let Some(app) = app_of(window, &apps()).filter(App::on) {
+  let Some(app) = app_of(window, &apps()) else { return };
+  fill_icons(window, &app);
+  if app.on() {
     put_back(window, &app, false);
   }
 }
@@ -470,8 +502,7 @@ struct Monitor {
   rect: RECT, // the whole monitor, screen pixels
 }
 
-// The monitors now, each with its device path
-fn monitors() -> Vec<Monitor> {
+fn monitor_handles() -> Vec<HMONITOR> {
   unsafe extern "system" fn each(monitor: HMONITOR, _dc: HDC, _rect: *mut RECT, lparam: LPARAM) -> BOOL {
     // lparam is the Vec below, alive for the whole EnumDisplayMonitors call
     let found = unsafe { &mut *(lparam as *mut Vec<HMONITOR>) };
@@ -480,8 +511,13 @@ fn monitors() -> Vec<Monitor> {
   }
   let mut handles: Vec<HMONITOR> = Vec::new();
   unsafe { EnumDisplayMonitors(null_mut(), null(), Some(each), &mut handles as *mut Vec<HMONITOR> as LPARAM) };
-  let names = crate::screens::screen_names();
   handles
+}
+
+// The monitors now, each with its device path
+fn monitors() -> Vec<Monitor> {
+  let names = crate::screens::screen_names();
+  monitor_handles()
     .into_iter()
     .filter_map(|monitor| {
       let (device, rect) = monitor_device(monitor)?;
@@ -679,6 +715,151 @@ fn workspace_offset() -> (i32, i32) {
     return (0, 0);
   }
   (info.rcWork.left - info.rcMonitor.left, info.rcWork.top - info.rcMonitor.top)
+}
+
+// ---------- Icons ----------
+
+// The pixel sizes Settings draws icons at now: each size it asks for, on each screen's scale
+fn wanted_sizes() -> Vec<u32> {
+  let sizes = lock(&CONFIG).as_ref().map(|config| config.icon_sizes.clone()).unwrap_or_default();
+  let mut wanted = Vec::new();
+  for monitor in monitor_handles() {
+    let (mut dpi, mut _dpi_y) = (96u32, 96u32);
+    if unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut _dpi_y) } != 0 {
+      dpi = 96;
+    }
+    for size in &sizes {
+      // The same sum as the page's (windowLayout.ts iconFor), so both get the same whole number
+      let pixels = (size * (f64::from(dpi) / 96.0)).round();
+      if (8.0..=256.0).contains(&pixels) && !wanted.contains(&(pixels as u32)) {
+        wanted.push(pixels as u32);
+      }
+    }
+  }
+  wanted
+}
+
+// A saved app's icon at the sizes it doesn't have yet (saved before icons, or a scale changed
+// since), from its window's program
+fn fill_icons(window: HWND, app: &App) {
+  let missing: Vec<u32> = wanted_sizes().into_iter().filter(|size| !app.icon_sizes.contains(size)).collect();
+  if missing.is_empty() {
+    return;
+  }
+  let Some((_, path)) = program(window) else { return };
+  // Counted as there already, so it isn't taken again before the page sends the list back
+  if let Some(config) = lock(&CONFIG).as_mut() {
+    if let Some(saved) = config.apps.iter_mut().find(|saved| saved.id == app.id) {
+      saved.icon_sizes.extend(&missing);
+    }
+  }
+  if let Some(handle) = APP.get() {
+    let _ = handle.emit("window-layout-icons", MoreIcons { id: app.id.clone(), icons: icons(&path, &missing) });
+  }
+}
+
+// A program's icon at each size, else Windows' plain app icon
+fn icons(path: &[u16], sizes: &[u32]) -> Vec<Icon> {
+  use base64::{engine::general_purpose::STANDARD, Engine};
+  let mut file = path.to_vec();
+  file.push(0);
+  sizes
+    .iter()
+    .filter_map(|&size| {
+      let pixels = icon_pixels(&file, 0, size).or_else(|| default_icon(size))?;
+      Some(Icon { size, pixels: STANDARD.encode(pixels) })
+    })
+    .collect()
+}
+
+// Windows' plain app icon (a program without its own)
+fn default_icon(size: u32) -> Option<Vec<u8>> {
+  let mut stock: SHSTOCKICONINFO = unsafe { std::mem::zeroed() };
+  stock.cbSize = size_of::<SHSTOCKICONINFO>() as u32;
+  // stock has its size set, as Windows asks; it gets the file and number of the icon
+  if unsafe { SHGetStockIconInfo(SIID_APPLICATION, SHGSI_ICONLOCATION, &mut stock) } != 0 {
+    return None;
+  }
+  let path = stock.szPath; // a copy: the struct is packed on 32-bit
+  if !path.contains(&0) {
+    return None;
+  }
+  icon_pixels(&path, stock.iIcon, size)
+}
+
+// One icon of a file (file: ends with a zero; index: its number, or minus its id) at size × size
+// pixels: Windows picks the closest one it has and resizes it with its own care
+fn icon_pixels(file: &[u16], index: i32, size: u32) -> Option<Vec<u8>> {
+  let mut icon: HICON = null_mut();
+  // The low word asks for one icon of that size (no small one)
+  if unsafe { SHDefExtractIconW(file.as_ptr(), index, 0, &mut icon, null_mut(), size & 0xFFFF) } != 0 || icon.is_null() {
+    return None;
+  }
+  let pixels = icon_rgba(icon, size);
+  unsafe { DestroyIcon(icon) };
+  pixels
+}
+
+// An icon's pixels, red green blue alpha
+fn icon_rgba(icon: HICON, size: u32) -> Option<Vec<u8>> {
+  let mut info: ICONINFO = unsafe { std::mem::zeroed() };
+  if unsafe { GetIconInfo(icon, &mut info) } == 0 {
+    return None;
+  }
+  // GetIconInfo gave copies of its two pictures: deleted at the end. No color picture: a black
+  // and white icon from long ago (Windows' plain one instead).
+  let mut pixels = if info.hbmColor.is_null() { None } else { bitmap_pixels(info.hbmColor, size) };
+  if let Some(bgra) = pixels.as_mut() {
+    // An old icon without see-through levels: its mask says which pixels are see-through (white)
+    if bgra.chunks(4).all(|pixel| pixel[3] == 0) {
+      match bitmap_pixels(info.hbmMask, size) {
+        Some(mask) => bgra.chunks_mut(4).zip(mask.chunks(4)).for_each(|(pixel, mask)| pixel[3] = if mask[0] == 0 { 255 } else { 0 }),
+        None => pixels = None,
+      }
+    }
+  }
+  if let Some(bgra) = pixels.as_mut() {
+    bgra.chunks_mut(4).for_each(|pixel| pixel.swap(0, 2));
+  }
+  unsafe {
+    if !info.hbmColor.is_null() {
+      DeleteObject(info.hbmColor);
+    }
+    if !info.hbmMask.is_null() {
+      DeleteObject(info.hbmMask);
+    }
+  }
+  pixels
+}
+
+// A picture's pixels (blue green red alpha, top row first), if it's size × size
+fn bitmap_pixels(bitmap: HBITMAP, size: u32) -> Option<Vec<u8>> {
+  let mut about: BITMAP = unsafe { std::mem::zeroed() };
+  // about is as big as Windows writes for a picture
+  if unsafe { GetObjectW(bitmap, size_of::<BITMAP>() as i32, &mut about as *mut BITMAP as *mut _) } == 0 {
+    return None;
+  }
+  if about.bmWidth != size as i32 || about.bmHeight != size as i32 {
+    return None;
+  }
+  let mut header: BITMAPINFO = unsafe { std::mem::zeroed() };
+  header.bmiHeader = BITMAPINFOHEADER {
+    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+    biWidth: size as i32,
+    biHeight: -(size as i32), // top row first
+    biPlanes: 1,
+    biBitCount: 32,
+    biCompression: BI_RGB,
+    ..unsafe { std::mem::zeroed() }
+  };
+  let mut pixels = vec![0u8; (size * size * 4) as usize];
+  unsafe {
+    let screen = GetDC(null_mut());
+    // pixels has room for size rows of size 32-bit pixels, as header asks
+    let rows = GetDIBits(screen, bitmap, 0, size, pixels.as_mut_ptr() as *mut _, &mut header, DIB_RGB_COLORS);
+    ReleaseDC(null_mut(), screen);
+    (rows == size as i32).then_some(pixels)
+  }
 }
 
 // ---------- Names ----------

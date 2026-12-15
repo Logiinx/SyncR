@@ -7225,13 +7225,27 @@ button {
 }
 
 /* Its name at its top left (a button would center it) */
-.window-layout-window > span {
+/* Its icon then its name, top left; too narrow for both: the name is cut off first */
+.window-layout-label {
   position: absolute;
   inset: 1px 4px auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
   overflow: hidden;
   text-align: left;
+}
+
+.window-layout-label > span {
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* An app's real icon, saved at exactly the screen pixels it's drawn at (WindowLayoutSettings.tsx) */
+.window-layout-icon {
+  flex-shrink: 0;
+  display: block;
 }
 
 /* Size only: where it is doesn't matter, so its frame is dashed */
@@ -7347,7 +7361,7 @@ button {
   color: var(--text-off);
 }
 
-.window-layout-app.turned-off .window-layout-letter {
+.window-layout-app.turned-off :is(.window-layout-letter, .window-layout-icon) {
   filter: grayscale(1);
 }
 
@@ -7356,7 +7370,7 @@ button {
   cursor: default;
 }
 
-.settings-part:disabled :is(.window-layout-letter, .window-layout-window) {
+.settings-part:disabled :is(.window-layout-letter, .window-layout-icon, .window-layout-window) {
   filter: grayscale(1);
 }
 

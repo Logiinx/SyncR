@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import { changed, db } from './db'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
+import { currentZoom } from './appearance'
 import { subscribe as onLanguageChange, t } from './i18n'
 
 // Window Layout module (PC, Settings → Window Layout): saved places for other apps' windows. The
@@ -32,7 +33,11 @@ export interface WindowApp {
   position: boolean // put back in its place
   size: boolean // given back its size (both off: turned off, kept in the list)
   place: WindowPlace
+  icons: Record<string, string> // its icon, a PNG data URL per pixel size (none yet: its letter)
 }
+
+// The sizes icons are drawn at in Settings (WindowLayoutSettings.tsx), in the page's pixels
+export const ICON_SIZES = { list: 20, picture: 12 }
 
 interface Settings {
   on: boolean
@@ -83,9 +88,48 @@ async function saveApps(apps: WindowApp[]) {
   changed()
 }
 
+let sentZoom = 0 // SyncR's scale in the last config (the icon sizes follow it)
+
+// The pictures stay here: Rust only gets which sizes each app has
 function send() {
   if (!isPcApp() || !loaded) return
-  invoke('window_layout_config', { config: { on: current.on, apps: current.apps, words: badgeWords() } }).catch(console.error)
+  sentZoom = currentZoom()
+  const apps = current.apps.map(({ icons, ...app }) => ({ ...app, iconSizes: Object.keys(icons).map(Number) }))
+  const iconSizes = Object.values(ICON_SIZES).map((size) => size * sentZoom)
+  invoke('window_layout_config', { config: { on: current.on, apps, words: badgeWords(), iconSizes } }).catch(console.error)
+}
+
+// Settings opened: SyncR's scale may have changed since, so the icons wanted are other sizes
+export function checkIconSizes() {
+  if (currentZoom() !== sentZoom) send()
+}
+
+// The icon to draw at size (page pixels): the one saved at exactly that many screen pixels (the
+// same sum as window_layout.rs wanted_sizes), else the closest bigger, else the biggest
+export function iconFor(app: WindowApp, size: number): string | undefined {
+  const wanted = Math.round(size * currentZoom() * window.devicePixelRatio)
+  const sizes = Object.keys(app.icons).map(Number).sort((a, b) => a - b)
+  const best = sizes.includes(wanted) ? wanted : (sizes.find((saved) => saved > wanted) ?? sizes.at(-1))
+  return best === undefined ? undefined : app.icons[best]
+}
+
+// An icon's pixels from Rust (red green blue alpha, base64) as a PNG data URL
+interface Icon {
+  size: number
+  pixels: string
+}
+
+function pngs(icons: Icon[]): Record<string, string> {
+  const found: Record<string, string> = {}
+  for (const { size, pixels } of icons) {
+    const bytes = Uint8ClampedArray.from(atob(pixels), (c) => c.charCodeAt(0))
+    if (bytes.length !== size * size * 4) continue
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    canvas.getContext('2d')?.putImageData(new ImageData(bytes, size, size), 0, 0)
+    found[size] = canvas.toDataURL('image/png') // i18n-ok
+  }
+  return found
 }
 
 // The badge's words after a shortcut (window_layout.rs: "✓ Saved · Discord", "✓ Put back · 3
@@ -124,7 +168,14 @@ function upgraded(app: WindowApp & { sizeOnly?: boolean }): WindowApp {
     savedTitle,
     position: typeof app.position === 'boolean' ? app.position : !sizeOnly,
     size: typeof app.size === 'boolean' ? app.size : true,
+    icons: validIcons(app.icons),
   }
+}
+
+// Saved before step 1e (2026-12-15): no icons (filled when the app's window next opens)
+function validIcons(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object') return {}
+  return Object.fromEntries(Object.entries(value).filter(([size, url]) => Number(size) > 0 && typeof url === 'string' && url.startsWith('data:image/png'))) // i18n-ok
 }
 
 // Not turned off (both switches off: kept in the list, its windows left alone)
@@ -137,15 +188,24 @@ interface Saved {
   name: string
   title: string
   place: WindowPlace
+  icons: Icon[] // at every size wanted now (taken again: the app may have a new icon)
 }
 
-function saved({ id, exe, name, title, place }: Saved) {
+function saved({ id, exe, name, title, place, icons: taken }: Saved) {
+  const icons = pngs(taken)
   const known = id ? current.apps.find((app) => app.id === id) : undefined
   // Saved again: the box follows the new title, unless it's being matched
   const box = (app: WindowApp) => (app.matchTitle ? app.title : title)
-  if (known) return void saveApps(current.apps.map((app) => (app === known ? { ...app, name, title: box(app), savedTitle: title, place } : app)))
-  const app: WindowApp = { id: crypto.randomUUID(), exe, name, title, matchTitle: false, exactTitle: false, savedTitle: title, position: true, size: true, place }
+  if (known) return void saveApps(current.apps.map((app) => (app === known ? { ...app, name, title: box(app), savedTitle: title, place, icons } : app)))
+  const app: WindowApp = { id: crypto.randomUUID(), exe, name, title, matchTitle: false, exactTitle: false, savedTitle: title, position: true, size: true, place, icons }
   void saveApps([...current.apps, app])
+}
+
+// Sizes a saved app didn't have yet (window_layout.rs fill_icons)
+function moreIcons({ id, icons }: { id: string; icons: Icon[] }) {
+  const added = pngs(icons)
+  if (Object.keys(added).length === 0) return
+  void saveApps(current.apps.map((app) => (app.id === id ? { ...app, icons: { ...app.icons, ...added } } : app)))
 }
 
 // Main window, once the database is open (main.tsx): follows the list, also when sync brings it.
@@ -156,6 +216,9 @@ export function followWindowLayout() {
     loaded = true
     update({ apps: validApps(row?.value) })
   })
-  if (isPcApp()) void listen<Saved>('window-layout-saved', (event) => saved(event.payload))
+  if (isPcApp()) {
+    void listen<Saved>('window-layout-saved', (event) => saved(event.payload))
+    void listen<{ id: string; icons: Icon[] }>('window-layout-icons', (event) => moreIcons(event.payload))
+  }
   onLanguageChange(send)
 }
