@@ -133,6 +133,7 @@ interface Slide {
   now: Box
   start: number
   frame: number
+  played?: Animation // a list's mark: the move the graphics card plays (see useSlidingLine)
 }
 
 function box(el: HTMLElement): Box {
@@ -160,6 +161,7 @@ function useSlidingLine(
     const s = slide.current
     if (!s) return
     cancelAnimationFrame(s.frame)
+    s.played?.cancel()
     s.copy.remove()
     s.target?.classList.remove('sliding')
     slide.current = null
@@ -204,6 +206,25 @@ function useSlidingLine(
     else stop()
   }
 
+  // A list's mark keeps its size and the list doesn't move under it (the copy scrolls with it),
+  // so the copy is placed once where it ends and the move there is handed to the graphics card
+  // (a transform). It keeps playing while the page is busy: opening a note used to make the
+  // frame-by-frame slide skip ~70 px. No text in it, so nothing to blur.
+  function play(s: Slide) {
+    const zoom = currentZoom()
+    const to = s.target ? box(s.target) : s.from
+    s.now = to
+    draw(s)
+    const dx = (s.from.left - to.left) / zoom
+    const dy = (s.from.top - to.top) / zoom
+    s.played = s.copy.animate(
+      s.target ? [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }] : [{ opacity: 1 }, { opacity: 0 }],
+      // Same easing as step(): fast, then slowing down
+      { duration: s.target ? SLIDE_MS : FADE_MS, easing: s.target ? 'cubic-bezier(0.33, 1, 0.68, 1)' : 'linear' },
+    )
+    s.played.onfinish = () => slide.current === s && stop()
+  }
+
   useLayoutEffect(() => {
     const prevKey = last.current
     last.current = key
@@ -212,7 +233,7 @@ function useSlidingLine(
     const old = (prevKey && line(prevKey)) || null // gone if that tab was closed
     // From where the line is now: mid-slide, or on the old tab
     const running = slide.current
-    const from = running ? running.now : old && box(old)
+    const from = running ? (running.played ? box(running.copy) : running.now) : old && box(old)
     const look = target ?? old
     stop()
     if (!from || !look || !row.current || !animationsOn()) return
@@ -228,6 +249,7 @@ function useSlidingLine(
     target?.classList.add('sliding')
     const s: Slide = { copy, target, from, now: from, start: performance.now(), frame: 0 }
     slide.current = s
+    if (kind === 'mark') return play(s)
     draw(s)
     s.frame = requestAnimationFrame((time) => step(s, time))
   }, [key])
