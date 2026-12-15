@@ -93,6 +93,7 @@ pub struct Place {
 }
 
 #[derive(serde::Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct Config {
   on: bool,
   #[serde(default)]
@@ -190,7 +191,9 @@ pub fn window_layout_config(app: AppHandle, config: Config) {
   if on && !was_on {
     let start = STARTS.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || run(start));
-  } else if !on && was_on {
+  } else if on {
+    fill_open_icons(); // the list or the sizes may have changed
+  } else if was_on {
     STARTS.fetch_add(1, Ordering::SeqCst);
     let controller = std::mem::take(&mut *lock(&CONTROLLER));
     if controller != 0 {
@@ -241,6 +244,7 @@ fn run(start: u64) {
     let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT);
     LOCAL.with_borrow_mut(|local| local.hook = hook);
     put_back_syncr();
+    fill_open_icons();
     let mut message: MSG = std::mem::zeroed();
     while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
       TranslateMessage(&message);
@@ -755,6 +759,16 @@ fn fill_icons(window: HWND, app: &App) {
   }
   if let Some(handle) = APP.get() {
     let _ = handle.emit("window-layout-icons", MoreIcons { id: app.id.clone(), icons: icons(&path, &missing) });
+  }
+}
+
+// Saved apps whose windows are open now (they won't show again soon): their missing icons
+fn fill_open_icons() {
+  for window in shown_windows() {
+    // The list read again each time: an app with two windows gets its icons once
+    if let Some(app) = app_of(window, &apps()) {
+      fill_icons(window, &app);
+    }
   }
 }
 
