@@ -6,7 +6,7 @@ import { canBeChoice, MAX_CHOICES, postponeLabel, sameChoice, savePostponeChoice
 import { readPostpone } from './postponeTime'
 
 // Settings → Alerts → Reminders → "Postpone choices" (synced): the quick buttons a reminder card's
-// Postpone shows for timed events (postponeChoices.ts). Round tags with ✕ (the shared `.pick-tag`
+// Postpone shows for timed events (postponeChoices.ts). Tags with ✕ (the shared `.pick-tag`
 // look), then "+ Add", which turns into a box reading the same words as the card's box; the line
 // under it says what it adds, or why it can't. Up to 5, new ones last. Enter adds, Escape cancels.
 export default function PostponeSetting() {

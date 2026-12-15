@@ -935,7 +935,7 @@ button {
   max-width: min(320px, calc(100vw - 16px));
   padding: 5px 12px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--bg-overlay);
   box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
   font-size: 13px;
@@ -3320,7 +3320,7 @@ button {
   width: 40px;
   height: 40px;
   border: 1px solid var(--border-strong);
-  border-radius: 50%;
+  border-radius: 8px;
   background: var(--bg-overlay);
   color: var(--text);
   opacity: 0;
@@ -6386,7 +6386,7 @@ button {
 .info-tip-button {
   display: flex;
   padding: 2px;
-  border-radius: 50%;
+  border-radius: 6px;
   color: var(--text-dim);
 }
 
@@ -6594,7 +6594,7 @@ button {
   gap: 4px;
   padding: 2px 10px 2px 7px;
   border-style: dashed;
-  border-radius: 999px;
+  border-radius: 6px;
   color: var(--text-dim);
   font: inherit;
 }
@@ -6612,7 +6612,7 @@ button {
   width: 180px;
   margin: 0;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: inherit;
 }
 
@@ -9443,7 +9443,7 @@ img[data-fade] {
   right: 6px;
   display: flex;
   padding: 4px;
-  border-radius: 50%;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--bg) 85%, transparent);
 }
 
@@ -9458,6 +9458,7 @@ img[data-fade] {
   right: -4px;
   bottom: -3px;
   padding: 2px;
+  border-radius: 3px;
 }
 
 .game-row-cover .game-badge svg {
@@ -10088,7 +10089,7 @@ button.history-row.selected {
   gap: 5px;
   padding: 4px 12px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 6px;
   color: var(--text-dim);
 }
 
@@ -11233,7 +11234,7 @@ button.history-row.selected {
   background: var(--hover);
 }
 
-/* Picked items as round tags with ✕ (`.pick-tags`, `.pick-tag`): a Twitch follow's games
+/* Picked items as tags with ✕ (`.pick-tags`, `.pick-tag`): a Twitch follow's games
    (GamePicker: a box, its suggestions in the "/" menu's look, under the box, pushing the rest
    down), a folder's learned clues, Settings → Reminders' postpone choices */
 .pick-tags {
@@ -11249,7 +11250,7 @@ button.history-row.selected {
   max-width: 100%;
   padding: 2px 2px 2px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 6px;
   color: var(--text);
 }
 
@@ -11266,7 +11267,7 @@ button.history-row.selected {
   height: 20px;
   flex-shrink: 0;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 4px;
   color: var(--text-dim);
 }
 

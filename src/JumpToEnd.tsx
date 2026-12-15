@@ -4,7 +4,7 @@ import { ArrowDownToLine } from 'lucide-react'
 import { animationsOn } from './animations'
 import { deviceName } from './device'
 
-// Phone: a round button at the note's bottom right that jumps to the end. It fades in while you
+// Phone: a button at the note's bottom right that jumps to the end. It fades in while you
 // scroll and are far from the end, and fades out again soon after, so it doesn't sit on the text.
 // Not while the keyboard is open.
 
