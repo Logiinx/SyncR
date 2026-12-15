@@ -260,7 +260,7 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
 // toQueue: it can be dragged into the Queue (videoDrag.ts); a playlist's video only there.
 // Picking several videos (Ctrl+click, Shift+click a range; user, 2026-11-18): a row's part of it.
 // Its key is the row's data-item, so a video shown twice (Queue and below) is two rows.
-type RowPick = { on: boolean; many: boolean; click: (e: React.MouseEvent, key: string) => void; drop: () => void }
+type RowPick = { on: boolean; many: boolean; click: (e: React.MouseEvent, key: string) => void; drop: () => void; menu: (x: number, y: number) => void }
 const rowKey = (videoId: string, playlistId?: string, queued?: string) => `${queued ? 'queued ' : ''}${playlistId ? `${playlistId} ${videoId}` : videoId}` // i18n-ok
 
 // A row's folder button (shown on hover): the folder's icon and name, if it says one; open = its list is showing
@@ -327,9 +327,11 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
       // No dragging while several are picked (user): which ones would move isn't clear
       onPointerDown={pick?.many ? undefined : queued ? (e) => dragInQueue(e, video, { episode: !!playlistId }) : playlistId && !toQueue ? undefined : (e) => dragVideo(e, video, { toQueue, episode: !!playlistId })}
       onDragStart={(e) => e.preventDefault()} // the thumbnail's own dragging
-      // The usual one-video menu; the picks drop, so it's clear it's for this one (user)
+      // On one of several picked: a menu for all of them. Else the usual one-video menu; the picks
+      // drop, so it's clear it's for this one, like Windows Explorer (user, 2026-12-15)
       onContextMenu={(e) => {
         e.preventDefault()
+        if (pick?.on && pick.many) return pick.menu(e.clientX, e.clientY)
         pick?.drop()
         onMenu?.(e.clientX, e.clientY)
       }}
@@ -574,10 +576,12 @@ function VideoView() {
   const [folderMenu, setFolderMenu] = useState<{ folder: VideoFolder; x: number; y: number } | null>(null)
   const [folderPick, setFolderPick] = useState<{ video: FeedVideo; x: number; y: number } | null>(null) // the folder button's list
   const folderButtonOn = useFolderButton()
-  // The picked rows (RowPick), the row a Shift+click range starts from, and the bar's folder list
+  // The picked rows (RowPick), the row a Shift+click range starts from, the bar's folder list and
+  // the right-click menu for all of them
   const [picks, setPicks] = useState<ReadonlySet<string>>(() => new Set())
   const pickStart = useRef<string | null>(null)
   const [pickFolders, setPickFolders] = useState<{ x: number; y: number } | null>(null)
+  const [pickMenu, setPickMenu] = useState<{ x: number; y: number } | null>(null)
   // The message at the bottom for a few seconds (videos filed by Enter), with Undo
   // (and what Add videos added: its skipped links under it, then it stays until closed)
   const [undo, setUndo] = useState<{ label: string; restore?: () => void; skipped?: SkippedLink[] } | null>(null)
@@ -815,7 +819,7 @@ function VideoView() {
     if (video.gone) return undefined
     const key = rowKey(video.id, playlistId, queued)
     pickRows.set(key, { video, episode: !!playlistId })
-    return { on: picks.has(key), many: picks.size > 1, click: clickPick, drop: dropPicks }
+    return { on: picks.has(key), many: picks.size > 1, click: clickPick, drop: dropPicks, menu: (x, y) => setPickMenu({ x, y }) }
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[], depth = 0) => (
@@ -1578,6 +1582,58 @@ function VideoView() {
     void action()
     dropPicks()
   }
+  // What the bar's buttons and the right-click menu do with the picked videos (each drops them)
+  const watchPicked = pickAction(() => {
+    const songs = pickedUnwatched.filter((video) => video.music)
+    if (songs.length) void clearWatched(pickedIds(songs))
+    const others = pickedUnwatched.filter((video) => !video.music)
+    if (others.length) void markAllWatched(pickedIds(others))
+  })
+  const queuePicked = pickAction(() => pickedToQueue.forEach((video) => addToQueue(video.id)))
+  const unqueuePicked = pickAction(() => leaveQueue(pickedIds(pickedInQueue)))
+  const deletePicked = () => setDeletingPicks({ videos: pickedDeletable, skipped: pickedDeletable.length < picked.length })
+  // Their folder list: under the bar's Move to folder, and the menu's side list
+  const pickFolderItems = (): MenuItem[] => [
+    ...pickedSuggestedItem(),
+    ...videoFolderItems(pickedVideos, dropPicks).map((item, index) => (index === 0 && pickedVideos.some(suggestionOf) ? { ...item, divider: true } : item)),
+    {
+      label: t('New folder…'),
+      icon: FolderPlus,
+      divider: true,
+      onClick: () => {
+        setNaming({ parentId: pickedVideos[0].music ? MUSIC : null, videos: pickedVideos })
+        dropPicks()
+      },
+    },
+    ...(pickedVideos.some((video) => video.folderId)
+      ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: pickAction(() => pickedVideos.filter((video) => video.folderId).forEach((video) => void moveToFolder(video, null))) }]
+      : []),
+  ]
+  // Right-click on one of several picked: the bar's actions for all of them (mockup
+  // video-selection-bar-2 part 2). Grayed when none can take it, like the other menus.
+  const pickMenuItems = (): MenuItem[] => [
+    {
+      label: allSongs ? t('Done') : t('Mark as watched'),
+      icon: Check,
+      disabled: !pickedUnwatched.length,
+      hint: pickedUnwatched.length ? undefined : t('Already watched'),
+      onClick: watchPicked,
+    },
+    ...(pickedToQueue.length || !pickedInQueue.length
+      ? [{ label: t('Add to queue'), icon: ListPlus, disabled: !pickedToQueue.length, hint: pickedToQueue.length ? undefined : t('Already watched'), onClick: queuePicked }]
+      : []),
+    ...(pickedInQueue.length ? [{ label: t('Remove from queue'), icon: ListX, onClick: unqueuePicked }] : []),
+    { label: t('Move to folder'), icon: FolderInput, disabled: !!pickedFolders, hint: pickedFolders, submenu: { title: t('Move to folder'), items: pickFolderItems() } },
+    { label: t('Select all'), icon: ListChecks, detail: 'Ctrl+A', disabled: picked.length >= pickable, onClick: selectAll }, // i18n-ok
+    {
+      label: t('Delete'),
+      icon: Trash2,
+      danger: true,
+      disabled: !pickedDeletable.length,
+      hint: pickedDeletable.length ? undefined : t('A playlist’s videos stay in it'),
+      onClick: deletePicked,
+    },
+  ]
   const empty = searching
     ? t('No videos match')
     : toc && filter === 'rewatch'
@@ -1746,23 +1802,18 @@ function VideoView() {
             {pickedUnwatched.length > 0 && (
               <button
                 title={allSongs ? t('Done: remove from Music') : pickName(t('Mark as watched'))}
-                onClick={pickAction(() => {
-                  const songs = pickedUnwatched.filter((video) => video.music)
-                  if (songs.length) void clearWatched(pickedIds(songs))
-                  const others = pickedUnwatched.filter((video) => !video.music)
-                  if (others.length) void markAllWatched(pickedIds(others))
-                })}
+                onClick={watchPicked}
               >
                 <Check size={15} /> <span className="video-pick-label">{allSongs ? t('Done') : t('Mark as watched')}</span>
               </button>
             )}
             {pickedToQueue.length > 0 && (
-              <button title={pickName(t('Add to queue'))} onClick={pickAction(() => pickedToQueue.forEach((video) => addToQueue(video.id)))}>
+              <button title={pickName(t('Add to queue'))} onClick={queuePicked}>
                 <ListPlus size={15} /> <span className="video-pick-label">{t('Add to queue')}</span>
               </button>
             )}
             {pickedInQueue.length > 0 && (
-              <button title={pickName(t('Remove from queue'))} onClick={pickAction(() => leaveQueue(pickedIds(pickedInQueue)))}>
+              <button title={pickName(t('Remove from queue'))} onClick={unqueuePicked}>
                 <ListX size={15} /> <span className="video-pick-label">{t('Remove from queue')}</span>
               </button>
             )}
@@ -1783,7 +1834,7 @@ function VideoView() {
               className="video-pick-delete"
               disabled={!pickedDeletable.length}
               title={pickedDeletable.length ? pickName(t('Delete')) : t('A playlist’s videos stay in it')}
-              onClick={() => setDeletingPicks({ videos: pickedDeletable, skipped: pickedDeletable.length < picked.length })}
+              onClick={deletePicked}
             >
               <Trash2 size={15} /> <span className="video-pick-label">{t('Delete')}</span>
             </button>
@@ -1945,23 +1996,11 @@ function VideoView() {
           above
           onClose={() => setPickFolders(null)}
           header={{ title: plural(picked.length, '{n} video', '{n} videos') }}
-          items={[
-            ...pickedSuggestedItem(),
-            ...videoFolderItems(pickedVideos, dropPicks).map((item, index) => (index === 0 && pickedVideos.some(suggestionOf) ? { ...item, divider: true } : item)),
-            {
-              label: t('New folder…'),
-              icon: FolderPlus,
-              divider: true,
-              onClick: () => {
-                setNaming({ parentId: pickedVideos[0].music ? MUSIC : null, videos: pickedVideos })
-                dropPicks()
-              },
-            },
-            ...(pickedVideos.some((video) => video.folderId)
-              ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: pickAction(() => pickedVideos.filter((video) => video.folderId).forEach((video) => void moveToFolder(video, null))) }]
-              : []),
-          ]}
+          items={pickFolderItems()}
         />
+      )}
+      {pickMenu && picked.length > 1 && (
+        <ContextMenu x={pickMenu.x} y={pickMenu.y} onClose={() => setPickMenu(null)} header={{ title: plural(picked.length, '{n} video', '{n} videos') }} items={pickMenuItems()} />
       )}
       {naming && (
         <VideoFolderWindow

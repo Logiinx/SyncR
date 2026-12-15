@@ -11,6 +11,7 @@ export const video = {
   'Songs and other videos have different folders': 'Les chansons et les autres vidéos ont des dossiers différents',
   'Deselect all': 'Tout désélectionner',
   'Select all (Ctrl+A)': 'Tout sélectionner (Ctrl+A)',
+  'Select all': 'Tout sélectionner',
   'of {total}': 'sur {total}',
   'Delete {n} video?': 'Supprimer {n} vidéo ?',
   'Delete {n} videos?': 'Supprimer {n} vidéos ?',
