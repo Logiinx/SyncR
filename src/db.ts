@@ -425,6 +425,17 @@ export interface Playtime {
   checkedAt: number
 }
 
+// A list game's developer, publisher, modes and trailer (gameExtras.ts). Only on this device: a
+// cache that can be asked again, refreshed weekly, removed when the game leaves the list.
+export interface GameExtrasRow {
+  id: string // the game's id
+  developers: string[]
+  publishers: string[]
+  modes: string[]
+  trailer?: { id: string; name: string }
+  checkedAt: number
+}
+
 // A YouTube video's better title from DeArrow (videoTitles.ts). Only on this device: a cache that
 // can be asked again. Kept apart from the video so the feed's own checks can't overwrite it.
 export interface VideoTitle {
@@ -507,6 +518,7 @@ export const db = new Dexie(sealedDb ? 'syncr-local' : 'syncr') as Dexie & {
   unusedImages: EntityTable<UnusedImage, 'id'>
   playtimes: EntityTable<Playtime, 'id'>
   videoTitles: EntityTable<VideoTitle, 'id'>
+  gameExtras: EntityTable<GameExtrasRow, 'id'>
 }
 
 // The tables and their lookup fields, version by version. Also used by the move to the sealed
@@ -618,6 +630,10 @@ export function defineSchema(d: Dexie) {
 
   d.version(24).stores({
     videoTitles: 'id',
+  })
+
+  d.version(25).stores({
+    gameExtras: 'id',
   })
 }
 

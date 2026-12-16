@@ -8,6 +8,7 @@ import type { GameStatus } from './db'
 import Cover, { onCover } from './GameCover'
 import AddOrInList from './AddOrInList'
 import GamePreview from './GamePreview'
+import { preloadOnRest } from './gameExtras'
 import MonthGrid, { byDay, dayKey, sameMonth } from './MonthGrid'
 import { useNarrow } from './useNarrow'
 
@@ -178,7 +179,7 @@ function CalendarGroup(props: { title: string; games: UpcomingGame[]; statusOf: 
 
 function CalendarRows({ games, statusOf, onShow, onMenu }: { games: UpcomingGame[]; statusOf: StatusOf; onShow: ShowGame; onMenu: MenuGame }) {
   return games.map((game) => (
-    <div key={game.igdbId} className="game-row calendar-row" onClick={() => onShow(game)} onContextMenu={(e) => onMenu(game, e)}>
+    <div key={game.igdbId} className="game-row calendar-row" onClick={() => onShow(game)} onContextMenu={(e) => onMenu(game, e)} {...(!statusOf(game) && preloadOnRest(game.igdbId))}>
       <Cover coverId={game.coverId} />
       <div className="game-text">
         <div className="game-name" title={game.name}>{game.name}</div>
@@ -221,6 +222,7 @@ function CalendarGrid({ games, statusOf, onShow, onMenu }: { games: UpcomingGame
               className="calendar-game"
               onClick={() => onShow(game)}
               onContextMenu={(e) => onMenu(game, e)}
+              {...(!status && preloadOnRest(game.igdbId))}
               title={[
                 game.name,
                 game.earlyAccess && t('Leaves early access'),

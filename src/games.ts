@@ -10,6 +10,7 @@ import { loadListEditions } from './editions'
 import { startWatchChecks } from './priceWatch'
 import { followSteam, refreshPlaying, refreshSteamStats } from './steam'
 import { refreshPlaytimes } from './playtimes'
+import { refreshGameExtras } from './gameExtras'
 import { shortDate, untilText } from './dates'
 import { read, write } from './localState'
 import { refreshEvents, removeReleaseEvent, saveReleaseEvent } from './calendarEvents'
@@ -129,6 +130,7 @@ export async function addGame(found: FoundGame, status?: GameStatus, completed?:
   if (before?.priority) await updateGame(id, { priority: false })
   changed()
   void refreshPlaytimes() // its HowLongToBeat times, next
+  void refreshGameExtras() // its details saved on the device
 }
 
 // "Remove game?" (Games, Board, Reminders): the game leaves your list with its note and review;
@@ -446,6 +448,7 @@ export function startGameChecks() {
       console.warn('Game refresh failed', e)
     }
     void refreshPlaytimes() // in the background: slow on purpose (one game every 1.5 s)
+    void refreshGameExtras() // developer, publisher, modes, trailer: missing or week-old ones
     // To buy (and watched Upcoming) prices, once per start, after the first sync brought the list up to date
     // and the price alert checks (every hour, see startWatchChecks); a minute later the editions (game windows)
     if (!pricesLoaded) {

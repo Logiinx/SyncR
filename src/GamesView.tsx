@@ -29,6 +29,7 @@ import { FillSwitch, TabLines, useTabLines } from './tabLines'
 import { useListItem, usePage } from './animations'
 import { exactHeight } from './appearance'
 import GamePreview from './GamePreview'
+import { preloadOnRest } from './gameExtras'
 
 // The Games tab: your games in groups by status, and a search (IGDB) to add more.
 // Click a game for its details (GameDialog.tsx); right-click / long press for a quick menu.
@@ -868,6 +869,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
                 key={found.igdbId}
                 className={`game-row game-result${same ? ' same-as' : ''}`}
                 onClick={() => (status ? onOpen(id) : setPreview(found))}
+                {...(!status && preloadOnRest(found.igdbId))}
                 onContextMenu={(e) => {
                   if (!status) return
                   e.preventDefault()
