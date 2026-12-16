@@ -14,7 +14,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Disposition des fenêtres affichait ✓ sur les applications lancées en administrateur (PC uniquement)
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** aperçus du direct préparés à l’avance pour les survols rapides (lecteur ⚙️ → Divers)
 - **Amélioré :** bien plus léger pour le PC quand un live est dans la liste
+- **Amélioré :** la bande blanche aussi sur les aperçus d’un live
 - **Changé :** Vue de retour à gauche dans la barre du lecteur (Paramètres → Vidéo)
 
 ## [2.7.0] - 2026-12-15

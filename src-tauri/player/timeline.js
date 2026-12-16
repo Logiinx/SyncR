@@ -312,6 +312,7 @@ function timelineMenu({ panel }) {
       drawMarks()
     }, labels.gameChangesDetail)
     row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail)
+    row(labels.livePreviews, ownAhead, toggleOwnAhead, labels.livePreviewsDetail)
   }, 'misc')
 }
 
@@ -319,21 +320,26 @@ function timelineMenu({ panel }) {
 async function askDetails(tries) {
   try {
     const details = await askTwitch(DETAILS_QUERY) // a removed field is left out (player.js)
-    if (!details) return void (previewsKnown = true)
+    if (!details) return knowPreviews()
     noteStart(details.recordedAt)
     noteGames(details.moments?.edges || [], details.game)
     noteHeader(details)
     setTimeout(askLiveDetails, LIVE_AGAIN)
     const url = await previewsAddressOf(details)
     if (url) await askPreviews(url)
-    previewsKnown = true
+    knowPreviews()
   } catch (error) {
     console.error(error)
     if (tries > 1) setTimeout(() => askDetails(tries - 1), DETAILS_AGAIN)
-    else previewsKnown = true
+    else knowPreviews()
   }
 }
 askDetails(DETAILS_TRIES)
+// Twitch's list is there or not: without it, previews.js's pictures ahead may start
+function knowPreviews() {
+  previewsKnown = true
+  ownNext()
+}
 
 // The header (controls.js): Twitch's title (a stream still live can change it), and its channel
 // when the app didn't know it (a pasted link of a channel not followed)

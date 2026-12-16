@@ -351,6 +351,8 @@ export const video = {
   'Most replayed': 'Moments les plus revus',
   'Preview stretch': 'Passage de l’aperçu',
   'White band: the part of the video the preview covers': 'Bande blanche : la partie couverte par l’aperçu',
+  'Live previews ahead': 'Aperçus du direct à l’avance',
+  'While live: all made in the background (~3 MB)': 'En direct : tous préparés en arrière-plan (~3 Mo)',
   'Curve above the bar: the most watched parts': 'Courbe des parties les plus revues',
   'Go to a time': 'Aller à un moment',
   'LIVE': 'EN DIRECT',

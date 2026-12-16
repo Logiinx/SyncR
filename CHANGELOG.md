@@ -14,7 +14,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Window Layout said ✓ on windows of apps run as administrator (PC only)
 
 **Video** (PC only)
+- **New:** live previews made ahead for quick sweeps (player ⚙️ → Miscellaneous)
 - **Better:** much lighter on the PC while a live stream is in the list
+- **Better:** the white band also on a live stream's previews
 - **Changed:** Watched back on the left of the player bar (Settings → Video)
 
 ## [2.7.0] - 2026-12-15

@@ -1,17 +1,24 @@
-// Own preview pictures for the bar's tip, while Twitch has none (uses player.js's hls and
-// controls.js's $ and showPicture). Twitch makes its own list only once a stream is over, so a
-// stream still live has none; timeline.js asks for it again then, and drops these (dropOwnPictures).
-// Light on Twitch: only while the bar is hovered, one small download at a time, never in the
-// background. A piece starts with a whole picture: the first ~6 KB of a 160p piece is enough.
+// Own preview pictures for the bar's tip, while Twitch has none (uses player.js's hls and video,
+// timeline.js's previewsKnown, controls.js's $ and showPicture). Twitch makes its own list only once
+// a stream is over, so a stream still live has none; timeline.js asks for it again then, and drops
+// these (dropOwnPictures). Light on Twitch: one small download at a time, OWN.gap apart. By default
+// only while the bar is hovered; with "Live previews ahead" on (⚙️ → Miscellaneous, off by default:
+// a slow connection or little room) every spot is made in the background once the video opens,
+// nearest the playing time first, then new spots as a live grows. A piece starts with a whole
+// picture: the first ~6 KB of a 160p piece is enough.
 const OWN = {
-  spots: 200, // close spots share a picture: about as many as Twitch's own list
+  spots: 200, // about as many as Twitch's own list: close pieces share a spot (a power of two of them)
   gap: 250, // ms between two downloads at least
   keep: 300, // pictures kept at most (the oldest go)
   widest: 440, // px kept (shown 220 wide, sharp on a scaled screen)
   most: 262144, // bytes asked for one picture at most
   fails: 5, // pieces failing in a row: no more pictures for this video
   idle: 5000, // ms after the last picture: the decoder is closed
+  again: 30000, // ms, pictures ahead: next look for new spots (a live grows), or after going offline
 }
+const AHEAD_KEY = 'syncr-live-previews'
+let ownAhead = false
+try { ownAhead = localStorage.getItem(AHEAD_KEY) === '1' } catch {}
 const ownPictures = new Map() // piece index → picture for showPicture, the oldest used first
 const ownFailed = new Set() // piece indexes that gave no picture (not asked again)
 const ownInits = new Map() // .mp4 pieces' setup file address → its video track (or a promise of it)
@@ -19,6 +26,8 @@ let ownWanted = null // { index, piece, init } hovered last, waiting for its tur
 let ownBusy = false
 let ownLastAt = 0
 let ownTimer
+let ownAheadTimer
+let ownAheadRest = 0 // pictures ahead wait until then (offline)
 let ownFailsInRow = 0
 let ownStopped = false // Twitch's own list came, Twitch refused, or this video can't be decoded
 let ownRefused = false // Twitch refused, or this video can't be decoded: no refining either
@@ -50,13 +59,42 @@ function ownPieceAt(seconds) {
     if (pieces[middle].start <= seconds) low = middle
     else high = middle - 1
   }
-  return { index: low, piece: pieces[low], count: pieces.length }
+  return { index: low, piece: pieces[low], pieces }
+}
+
+// Pieces per spot: a power of two, so when a growing live doubles it, every picture made still
+// starts a spot or half of one
+function ownStep(count) {
+  let step = 1
+  while (count / step > OWN.spots) step *= 2
+  return step
 }
 
 // The same file in the smallest quality's folder
 const ownAddress = (folderOf, url) => `${folderOf.slice(0, folderOf.lastIndexOf('/'))}/${url.slice(url.lastIndexOf('/') + 1)}`
 
-// What the tip shows at a moment: the closest picture made (right away), and the right one asked for
+// What to download for a piece
+function ownRequest(index, pieces, level) {
+  const piece = pieces[index]
+  return { index, piece: ownAddress(level.address, piece.url), init: piece.initSegment?.url ? ownAddress(level.address, piece.initSegment.url) : null, height: level.height || 0 }
+}
+
+// The first piece from..to that didn't fail (-1: none)
+function ownFirstFree(from, to) {
+  for (let at = from; at <= to; at++) if (!ownFailed.has(at)) return at
+  return -1
+}
+
+// The stretch a picture stands for (controls.js, drawStretch): from its piece to the next picture
+// or the spot's end (the live's end for the last one)
+function ownStretch(at, pieces, step) {
+  let end = at - (at % step) + step
+  for (let next = at + 1; next < end; next++) if (ownPictures.has(next)) { end = next; break }
+  return { from: pieces[at].start, to: end >= pieces.length ? Infinity : pieces[end].start }
+}
+
+// What the tip shows at a moment: the latest picture at or before it in its spot, with its stretch
+// (right away), or else the closest one made, without a stretch, while this spot's is asked for
 function ownPictureAt(seconds) {
   // A small player shows no pictures: none downloaded
   if (ownStopped || typeof VideoDecoder === 'undefined' || !pictureRoom()) return null
@@ -64,21 +102,24 @@ function ownPictureAt(seconds) {
   const level = ownLevel()
   if (!found || !level) return null
   ownHovered = seconds
-  const { index, piece, count } = found
-  const near = Math.max(1, Math.round(count / OWN.spots / 2)) // pieces either side that count as here
+  const { index, pieces } = found
+  const step = ownStep(pieces.length)
+  const start = index - (index % step)
+  for (let at = index; at >= start; at--) {
+    if (!ownPictures.has(at)) continue
+    ownWanted = null
+    return { ...ownUse(at), ...ownStretch(at, pieces, step) }
+  }
+  const wanted = ownFirstFree(start, index)
+  if (wanted >= 0) {
+    ownWanted = ownRequest(wanted, pieces, level)
+    ownNext()
+  }
   let closest = null
   let closestGap = Infinity
   for (const at of ownPictures.keys()) {
     const gap = Math.abs(at - index)
     if (gap < closestGap) [closest, closestGap] = [at, gap]
-  }
-  if (closest !== null && closestGap <= near) {
-    ownWanted = null
-    return ownUse(closest)
-  }
-  if (!ownFailed.has(index)) {
-    ownWanted = { index, piece: ownAddress(level.address, piece.url), init: piece.initSegment?.url ? ownAddress(level.address, piece.initSegment.url) : null, height: level.height || 0 }
-    ownNext()
   }
   return closest === null ? null : ownUse(closest)
 }
@@ -91,39 +132,81 @@ function ownUse(index) {
   return picture
 }
 
-// The spot hovered last gets its picture, when its turn comes
+// Pictures ahead: the next spot without its picture, nearest the playing time (null: none now)
+function ownAheadNext() {
+  if (!ownAhead || !previewsKnown || performance.now() < ownAheadRest) return ownAheadLater(OWN.again)
+  const found = ownPieceAt(video.currentTime)
+  const level = ownLevel()
+  // The pieces' list comes with the video's first load
+  if (!found || !level) return ownAheadLater(2000)
+  if (!pictureRoom()) return ownAheadLater(OWN.again)
+  const { index: playing, pieces } = found
+  const step = ownStep(pieces.length)
+  let best = -1
+  let bestAway = Infinity
+  for (let start = 0; start < pieces.length; start += step) {
+    const away = Math.abs(start - playing)
+    if (away >= bestAway) continue
+    const first = ownFirstFree(start, Math.min(start + step, pieces.length) - 1)
+    if (first >= 0 && !ownPictures.has(first)) [best, bestAway] = [first, away]
+  }
+  // All made: a live grows, a finished video doesn't
+  if (best < 0) return live ? ownAheadLater(OWN.again) : null
+  return ownRequest(best, pieces, level)
+}
+function ownAheadLater(ms) {
+  clearTimeout(ownAheadTimer)
+  if (ownAhead && !ownStopped) ownAheadTimer = setTimeout(ownNext, ms)
+  return null
+}
+
+// Its switch, in ⚙️ → Miscellaneous (timeline.js, timelineMenu)
+function toggleOwnAhead() {
+  ownAhead = !ownAhead
+  try { localStorage.setItem(AHEAD_KEY, ownAhead ? '1' : '0') } catch {}
+  clearTimeout(ownAheadTimer)
+  ownAheadRest = 0
+  if (ownAhead) ownNext()
+}
+
+// The spot hovered last gets its picture when its turn comes, else the next one ahead (if on)
 function ownNext() {
-  if (ownBusy || !ownWanted || ownStopped) return
+  if (ownBusy || ownStopped) return
+  // The mouse left the bar meanwhile, or that spot was just tried: not needed now
+  if (ownWanted && ($('tip').hidden || ownFailed.has(ownWanted.index) || ownPictures.has(ownWanted.index))) ownWanted = null
+  const wanted = ownWanted ?? ownAheadNext()
+  if (!wanted) return
   const wait = ownLastAt + OWN.gap - performance.now()
   if (wait > 0) {
     clearTimeout(ownTimer)
     ownTimer = setTimeout(ownNext, wait)
     return
   }
-  const wanted = ownWanted
-  ownWanted = null
-  // The mouse left the bar meanwhile, or that spot was just tried: nothing to download
-  if ($('tip').hidden || ownFailed.has(wanted.index) || ownPictures.has(wanted.index)) return
+  if (wanted === ownWanted) ownWanted = null
   ownBusy = true
   ownLastAt = performance.now()
   ownMake(wanted).then((picture) => {
     ownFailsInRow = 0
     if (ownStopped) return void URL.revokeObjectURL(picture.address)
     ownPictures.set(wanted.index, picture)
+    // The oldest used go, those not starting a spot first
+    const step = ownStep(ownPieceAt(0)?.pieces.length ?? 1)
     while (ownPictures.size > OWN.keep) {
-      const [oldest, old] = ownPictures.entries().next().value
+      let oldest = ownPictures.keys().next().value
+      for (const at of ownPictures.keys()) if (at % step) { oldest = at; break }
+      URL.revokeObjectURL(ownPictures.get(oldest).address)
       ownPictures.delete(oldest)
-      URL.revokeObjectURL(old.address)
     }
     if (!$('tip').hidden) showPicture(ownPictureAt(ownHovered))
   }).catch((error) => {
     console.error(error)
     // Not tried again: refused by Twitch (429, 403) stops them all; offline, the next hover tries
+    // (pictures ahead a bit later)
     if (error.stopAll) {
       ownRefused = true
       return dropOwnPictures()
     }
-    if (navigator.onLine === false) return
+    if (navigator.onLine === false) return void (ownAheadRest = performance.now() + OWN.again)
     ownFailed.add(wanted.index)
     if (++ownFailsInRow >= OWN.fails) dropOwnPictures()
   }).finally(() => {
@@ -137,6 +220,7 @@ function dropOwnPictures() {
   ownStopped = true
   ownWanted = null
   clearTimeout(ownTimer)
+  clearTimeout(ownAheadTimer)
   for (const picture of ownPictures.values()) URL.revokeObjectURL(picture.address)
   ownPictures.clear()
   ownInits.clear()

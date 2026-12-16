@@ -384,13 +384,15 @@ function controlsData() {
       jumpTenths: t('Jump to 0%–90% of the video'),
       closeMenu: t('Close the menu'),
       // ⚙️ → Miscellaneous: Twitch's Game changes (timeline.js), YouTube's Most replayed (video-watch.js),
-      // both players' Preview stretch (controls.js, drawStretch)
+      // both players' Preview stretch (controls.js, drawStretch), Twitch's Live previews ahead (previews.js)
       miscTitle: t('Miscellaneous'),
       barTitle: t('Progress bar'),
       mostReplayed: t('Most replayed'),
       mostReplayedDetail: t('Curve above the bar: the most watched parts'),
       previewStretch: t('Preview stretch'),
       previewStretchDetail: t('White band: the part of the video the preview covers'),
+      livePreviews: t('Live previews ahead'),
+      livePreviewsDetail: t('While live: all made in the background (~3 MB)'),
       // SponsorBlock's categories, named in the tip over the bar
       sponsorParts: {
         sponsor: t('Sponsor'),
