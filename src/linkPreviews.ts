@@ -123,6 +123,8 @@ async function saveSyncedSites(value: SyncedSites, updatedAt: number) {
 // Once the database is open: follows the synced row, also when sync brings it from another device
 export function followLinkSites() {
   // Nothing of its own to join: an untouched list
+  // Once a run, a while after start-up (the notes shown first have marked their cards as used)
+  setTimeout(() => void removeUnusedPreviews().catch((e) => console.warn('Removing old link cards failed', e)), 30_000)
   const start = loadLinkPreviewSettings()
   if (!read(JOINED_KEY, false) && sameList(start.sites, DEFAULT_SITES) && !start.allSites && !start.plain.length) write(JOINED_KEY, true)
   liveQuery(() => db.settings.get(SYNCED_SETTING)).subscribe((row) => {
@@ -189,6 +191,8 @@ function forChosenSite(href: string, settings: LinkPreviewSettings) {
 
 const FRESH_FOR = 14 * 24 * 3600_000 // then read again (a repo's description or stars change)
 const RETRY_AFTER = 24 * 3600_000 // a page that couldn't be read
+const DAY = 24 * 3600_000
+const UNUSED_FOR = 60 * DAY // a card not shown for that long is removed (shown again: read again)
 // Raised when the proxy's answers change: older cards are read again (shown meanwhile)
 const CACHE_VERSION = 3
 
@@ -244,14 +248,25 @@ function waitForProxy(url: string) {
   })
 }
 
+// Removes the cards not shown for UNUSED_FOR (links removed, old notes): they'd pile up forever.
+// By when it was last shown, not read: a proxy down for weeks mustn't lose the cards still in use.
+export async function removeUnusedPreviews() {
+  const old = Date.now() - UNUSED_FOR
+  const rows = await db.linkPreviews.toArray()
+  const unused = rows.filter((row) => (row.usedAt ?? row.fetchedAt) < old).map((row) => row.url)
+  if (unused.length) await db.linkPreviews.bulkDelete(unused)
+}
+
 async function ask(url: string) {
   if (asking.has(url)) return
   asking.add(url)
   try {
-    const row = await db.linkPreviews.get(await previewKey(url))
+    const key = await previewKey(url)
+    const row = await db.linkPreviews.get(key)
     if (row) {
       previews.set(url, row.preview)
       redrawSoon()
+      if (Date.now() - (row.usedAt ?? 0) > DAY) void db.linkPreviews.update(key, { usedAt: Date.now() })
       // A card without a title (e.g. YouTube's empty pages, before the proxy asked YouTube itself)
       // is asked again like a failed one
       const fresh = Date.now() - row.fetchedAt < (row.preview?.title ? FRESH_FOR : RETRY_AFTER)
@@ -269,7 +284,7 @@ async function ask(url: string) {
     const preview: LinkPreview | null = answer.error ? null : answer
     // Keep an older card rather than replacing it with nothing (unless the proxy changed since)
     if (!preview && row?.preview && row.version === CACHE_VERSION) return
-    await db.linkPreviews.put({ url: await previewKey(url), preview, fetchedAt: Date.now(), version: CACHE_VERSION })
+    await db.linkPreviews.put({ url: key, preview, fetchedAt: Date.now(), usedAt: Date.now(), version: CACHE_VERSION })
     previews.set(url, preview)
     redrawSoon()
   } catch {

@@ -275,6 +275,7 @@ export interface LinkPreviewRow {
   url: string
   preview: LinkPreview | null // null: the page couldn't be read
   fetchedAt: number
+  usedAt?: number // last shown (saved at most once a day): unused for 60 days, removed
   version?: number // CACHE_VERSION in linkPreviews.ts when it was read
 }
 
