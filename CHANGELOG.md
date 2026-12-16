@@ -15,6 +15,7 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Better:** much lighter on the PC while a live stream is in the list
+- **Changed:** Watched back on the left of the player bar (Settings → Video)
 
 ## [2.7.0] - 2026-12-15
 

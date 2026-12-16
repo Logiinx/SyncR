@@ -121,6 +121,12 @@
   // The rarely used ones (another way, open in browser, extensions) are in this menu
   $('menu').title = labels.more
   $('watched').lastElementChild.textContent = labels.watched
+  // Watched on the left by default, after ⋯ with a line before the title (Settings → Video)
+  if (data.watchedSide !== 'right') {
+    const line = document.createElement('div')
+    line.className = 'line video'
+    $('menu').after($('watched'), line)
+  }
   $('on-top').title = labels.onTop
   $('minimize').title = labels.minimize
   $('close').title = labels.close

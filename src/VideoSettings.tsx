@@ -235,6 +235,16 @@ export default function VideoSection() {
         </SettingRow>
         <h4 className="settings-card-sub">{t('Look')}</h4>
         <SettingRow
+          label={t('Watched button')}
+          desc={t('Where it sits in the player’s bar.')}
+          about={t('Left: after the menu. Right: after the title. Applies from the next video you open.')}
+        >
+          <select value={player.watchedSide} onChange={(e) => updatePlayer({ watchedSide: e.target.value as PlayerSettings['watchedSide'] })}>
+            <option value="left">{t('Left')}</option>
+            <option value="right">{t('Right')}</option>
+          </select>
+        </SettingRow>
+        <SettingRow
           label={t('Black player')}
           desc={appBlack ? t('Always on with a black background (Appearance).') : t('Pure black bar and menus, kind to OLED screens.')}
           about={appBlack ? undefined : t('Its error screen too, which turns OLED pixels off. Applies from the next video you open.')}

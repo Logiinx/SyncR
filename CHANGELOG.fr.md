@@ -15,6 +15,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** bien plus léger pour le PC quand un live est dans la liste
+- **Changé :** Vue de retour à gauche dans la barre du lecteur (Paramètres → Vidéo)
 
 ## [2.7.0] - 2026-12-15
 

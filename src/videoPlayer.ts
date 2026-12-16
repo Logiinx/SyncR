@@ -75,6 +75,7 @@ export interface PlayerSettings {
   black: boolean // the window's bar, its menu and the "can't play" screen in black (OLED screens)
   dimBar: boolean // the bar fades dark when the mouse is away (OLED screens' burn-in): video_window.rs, watch_mouse
   fitWindow: boolean // the window takes the video's shape, so no black bars (⋯ menu): video_window.rs, fit_video_window
+  watchedSide: 'left' | 'right' // the bar's Watched button: after ⋯ (as it first was) or after the title
 }
 const KEY = 'syncr.videoPlayer'
 export const loadPlayerSettings = (): PlayerSettings => ({
@@ -87,6 +88,7 @@ export const loadPlayerSettings = (): PlayerSettings => ({
   black: false,
   dimBar: false,
   fitWindow: true,
+  watchedSide: 'left',
   quality: 'hd1440',
   subtitleLanguage: locale().startsWith('fr') ? 'fr' : 'en',
   ...read<Partial<PlayerSettings>>(KEY, {}),
@@ -573,6 +575,7 @@ function barData(video: PlayableVideo, way: Way) {
     allBlack: loadAppearance().background === 'all-black', // i18n-ok
     dim: loadPlayerSettings().dimBar,
     fit: loadPlayerSettings().fitWindow,
+    watchedSide: loadPlayerSettings().watchedSide,
     animations: animationsOn(),
     labels: {
       watched: t('Watched'),
