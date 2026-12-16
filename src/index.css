@@ -1054,8 +1054,8 @@ button {
    The same space above (margin) and below (padding), so the title stays centered. */
 .tab-title {
   position: relative;
-  margin-top: 5px;
-  padding-bottom: 5px;
+  margin-top: 4px;
+  padding-bottom: 4px;
 }
 
 /* Tab rows' lines (tabLines.tsx; note tabs, Games' status tabs): the open tab's in blue, a faint
@@ -8563,7 +8563,7 @@ h3.games-group-title {
   flex: 1 0 auto;
   padding: 9px 8px;
   font-size: 1.05em;
-  border-bottom: 3px solid transparent;
+  border-bottom: 2px solid transparent;
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -8578,7 +8578,7 @@ h3.games-group-title {
 
 /* The lines (.tab-line) on the row's line, over the button's empty bottom border */
 .games-status-list .tab-line {
-  bottom: -3px;
+  bottom: -2px;
 }
 
 .games-status-tabs .games-count {
