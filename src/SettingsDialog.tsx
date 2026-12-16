@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, Cpu, Gamepad2, Keyboard, LayoutPanelLeft, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, Command, Cpu, Gamepad2, Keyboard, LayoutPanelLeft, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -47,6 +47,7 @@ import { useKeyboardLanguage } from './keyboardLanguage'
 import KeyboardLanguageSection from './KeyboardLanguageSettings'
 import BadgeSection from './BadgeSettings'
 import WindowLayoutSection from './WindowLayoutSettings'
+import ShortcutsSection from './ShortcutsSettings'
 import { useWindowLayout } from './windowLayout'
 import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
@@ -768,6 +769,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   // The sidebar's sections, in the user's order (Window, Phone, Mail and Hardware: PC only; PC:
   // the Android app only; Video where the Worker allows it), the modules under their heading;
   // Phone (or PC) and Accounts at the bottom under "Connections". off: a module turned off, grayed.
+  // Shortcuts last, alone under a line (apart: it's a list, not settings; user 2026-12-16).
   const sections = [
     { id: 'notes', icon: NotebookPen, name: t('Notes'), content: notesCard },
     { id: 'links', icon: Link, name: t('Links'), content: linksCard },
@@ -787,6 +789,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
     { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} />, connection: true },
     { id: 'accounts', icon: Plug, name: t('Accounts'), content: accountsCard, connection: true },
+    { id: 'shortcuts', icon: Command, name: t('Shortcuts'), content: <ShortcutsSection />, apart: true },
   ].filter((s) => s.content)
   const firstModule = sections.find((s) => s.module)?.id
   const firstConnection = sections.find((s) => s.connection)?.id
@@ -832,8 +835,9 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           {narrow && showList && searchBox}
           {showNav && (
             <nav className="settings-nav" aria-label={t('Settings sections')}>
-              {sections.map(({ id, icon: Icon, name, off }) => (
+              {sections.map(({ id, icon: Icon, name, off, apart }) => (
                 <Fragment key={id}>
+                  {apart && <div className="settings-nav-line" />}
                   {id === firstModule && <h3 className="settings-nav-heading">{t('Modules')}</h3>}
                   {id === firstConnection && (
                     <>

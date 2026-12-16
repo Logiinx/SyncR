@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** every keyboard shortcut in Settings → Shortcuts (Ctrl+/ on the PC)
 - **New:** right-click an empty spot of the top bar: Settings, New note… (PC only)
 - **New:** Ctrl+, opens Settings from anywhere (PC only)
 - **New:** Window Layout shows a shortcut another app already uses (PC only)

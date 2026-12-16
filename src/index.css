@@ -6300,6 +6300,13 @@ button {
 
 /* "Connections" (Phone or PC, Accounts): pushed to the bottom of the sidebar, the version line
    under it; its heading keeps its gap when the list fills the sidebar */
+/* Above Shortcuts: it sits apart from the settings (a list, not settings) */
+.settings-nav-line {
+  height: 1px;
+  margin: 6px 10px;
+  background: var(--border);
+}
+
 .settings-nav-spacer {
   flex: 1;
   margin-top: -2px; /* the list's gap, taken twice around it */
@@ -7355,6 +7362,15 @@ button {
 }
 
 /* Window Layout's corner keys, placed like the corners they send the window to */
+/* Settings → Shortcuts (ShortcutsSettings.tsx): a row's other keys for the same thing side by side,
+   wrapping right-aligned when there are many (a window's corners) */
+.settings-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
 .settings-keys-corners {
   display: grid;
   grid-template-columns: auto auto;

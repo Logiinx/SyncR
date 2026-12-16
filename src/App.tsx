@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t, useLanguage } from './i18n'
-import { ChevronLeft, Menu, Pencil, Pin, PinOff, Plus, RefreshCw, Settings, Trash2, X } from 'lucide-react'
+import { ChevronLeft, Command, Menu, Pencil, Pin, PinOff, Plus, RefreshCw, Settings, Trash2, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -20,7 +20,7 @@ import { useBack } from './backStack'
 import { useNarrow } from './useNarrow'
 import { setPendingSearch } from './noteSearch'
 import SettingsDialog from './SettingsDialog'
-import { listenOpenSettings, type SettingsStart } from './openSettings'
+import { listenOpenSettings, openSettings, type SettingsStart } from './openSettings'
 import TabBar, { type Tab } from './TabBar'
 import GamesView from './GamesView'
 import RemindersView from './RemindersView'
@@ -118,13 +118,16 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [setBoardOpen, setSidebarOpen])
 
-  // Ctrl+, (PC): open Settings from anywhere
+  // Ctrl+, (PC): open Settings from anywhere. Ctrl+/: Settings on its Shortcuts page ("/" needs
+  // Shift on a French keyboard, so Shift is allowed there)
   useEffect(() => {
-    if (!isPcApp()) return
+    if (!(isPcApp() || import.meta.env.DEV)) return
     const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.shiftKey || e.altKey || e.key !== ',') return
+      if (!e.ctrlKey || e.altKey) return
+      if (e.key === ',' && !e.shiftKey) setSettingsOpen(true)
+      else if (e.key === '/') openSettings('shortcuts')
+      else return
       e.preventDefault()
-      setSettingsOpen(true)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -358,7 +361,7 @@ function App() {
         data-tauri-drag-region
         onContextMenu={(e) => {
           // Only the empty spots (they're the ones that move the window): tabs and buttons have their own
-          if (!isPcApp() || !(e.target as HTMLElement).hasAttribute('data-tauri-drag-region')) return
+          if (!(isPcApp() || import.meta.env.DEV) || !(e.target as HTMLElement).hasAttribute('data-tauri-drag-region')) return
           e.preventDefault()
           setBarMenu({ x: e.clientX, y: e.clientY })
         }}
@@ -496,6 +499,7 @@ function App() {
           onClose={() => setBarMenu(null)}
           items={[
             { label: t('Settings'), icon: Settings, detail: 'Ctrl+,', onClick: () => setSettingsOpen(true) }, // i18n-ok
+            { label: t('Keyboard shortcuts'), icon: Command, detail: 'Ctrl+/', onClick: () => openSettings('shortcuts') }, // i18n-ok
             { label: t('New note'), icon: Plus, onClick: newNote },
             { label: t('Check for updates'), icon: RefreshCw, divider: true, onClick: () => void checkForUpdates() },
           ]}
