@@ -26,6 +26,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Jeux**
 - **Amélioré :** un jeu rouvert affiche ses prix tout de suite, mis à jour en silence
 - **Amélioré :** les jeux À venir affichent leurs prix tout de suite, comme ceux À acheter
+- **Amélioré :** les jeux À acheter et À venir affichent courbe des prix et soldes tout de suite
 - **Amélioré :** la fenêtre d’un jeu affiche développeur, éditeur, modes et bande-annonce tout de suite
 - **Changé :** Terminé, En pause et Abandonné s’affichent sous la jaquette
 

@@ -145,6 +145,23 @@ function loadSales(appId: number) {
   return asked.answer
 }
 
+// The answers for these prices asked ahead (To buy and Upcoming games, with their prices at start:
+// prices.ts), so their game windows open with the chart and the sale lines (user, 2026-12-16).
+// One at a time with a pause (each costs IsThereAnyDeal two requests), in the background; games
+// already asked are skipped. A second call waits for the first to end.
+const AHEAD_GAP = 500
+let ahead = Promise.resolve()
+export function loadSalesAhead(prices: GamePrices[]) {
+  ahead = ahead.then(async () => {
+    for (const appId of new Set(prices.map(steamAppOf))) {
+      if (!appId || keptSales(appId)) continue
+      await loadSales(appId)
+      await new Promise((resolve) => setTimeout(resolve, AHEAD_GAP))
+    }
+  })
+  return ahead
+}
+
 // The proxy's answer for a game's prices, asked once active: undefined while loading (or not
 // active yet), null when there's none (not a Steam app, or the ask failed)
 function useSalesAnswer(prices: GamePrices | null | undefined, active: boolean): SalesAnswer | null | undefined {

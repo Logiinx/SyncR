@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { t } from './i18n'
 import { db, isWatched, type Game } from './db'
 import { findSteam, igdb, igdbProxyFetch, isComplete, loadConnection, steamFields, type IgdbExternal, type SteamRef } from './igdb'
+import { loadSalesAhead } from './saleGuess'
 
 export interface GamePrices {
   name?: string | null // the product the prices are for (GG.deals, else Steam's package name)
@@ -199,7 +200,11 @@ export async function loadListPrices() {
   try {
     if (!isComplete(await loadConnection())) return
     const games = await db.games.filter((g) => pricesAhead(g) && !g.deleted).toArray()
-    if (games.length > 0) await gamePrices(games.map((g) => g.igdbId))
+    if (games.length > 0) {
+      const found = await gamePrices(games.map((g) => g.igdbId))
+      // Then their price charts and sale lines, in the background (saleGuess.ts)
+      void loadSalesAhead([...found.values()].filter((prices) => prices !== null))
+    }
   } catch (e) {
     console.warn('Price lookup failed', e)
   } finally {
