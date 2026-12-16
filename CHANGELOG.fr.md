@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.8.2] - 2026-12-16
+
 **Application**
 - **Nouveau :** glissez de côté les cartes vidéo et batterie de la souris dans la pop-up pour les fermer (PC uniquement)
 - **Changé :** carte batterie et cartes du téléphone sans boutons : un ✕ dans le coin au survol (PC uniquement)
