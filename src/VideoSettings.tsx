@@ -13,11 +13,14 @@ import { loadAppearance } from './appearance'
 import { type QueuePlace, setAutoRewatch, setColumnRight, setFolderButton, setQueuePlace, useAutoRewatch, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
+import { KEEP_WATCHED, saveKeepWatched, useKeepWatched } from './videoTidy'
 import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSize } from './videoAlerts'
 import { deleteMutedSound, mutedSoundSpace } from './mutedSound'
 import { fileSize } from './mailFiles'
 import { saveSectionColors, sectionColor, useSectionColors, type SectionName } from './videoSections'
 import { isPcApp } from './platform'
+
+const FOREVER = 'forever' // i18n-ok: the dropdown's value for "Forever"
 
 // As video_extensions.rs sends them
 type ExtensionRow = {
@@ -49,6 +52,9 @@ export default function VideoSection() {
   const queuePlace = useQueuePlace()
   const folderButton = useFolderButton()
   const deArrow = useDeArrow()
+  const keepWatched = useKeepWatched()
+  const keepText = (days: number | null) =>
+    days === 7 ? t('1 week') : days === 30 ? t('1 month') : days === 91 ? t('3 months') : days === 365 ? t('1 year') : t('Forever')
   const autoRewatch = useAutoRewatch()
   const shows = useCardPieces()
   const popupCards = usePopupCardSize()
@@ -186,6 +192,25 @@ export default function VideoSection() {
           about={t('The hover card still shows YouTube’s own title under it.')}
         >
           <input type="checkbox" checked={deArrow} onChange={(e) => setDeArrow(e.target.checked)} />
+        </SettingRow>
+        <SettingRow
+          label={t('Watched videos')}
+          synced
+          desc={t('How long they stay once watched.')}
+          about={t('Then they’re removed, with those you removed from Watched. Videos in one of your folders or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.')}
+        >
+          {keepWatched !== undefined && (
+            <select
+              value={keepWatched === null ? FOREVER : String(keepWatched)}
+              onChange={(e) => void saveKeepWatched(e.target.value === FOREVER ? null : Number(e.target.value))}
+            >
+              {KEEP_WATCHED.map((days) => (
+                <option key={String(days)} value={days === null ? FOREVER : String(days)}>
+                  {keepText(days)}
+                </option>
+              ))}
+            </select>
+          )}
         </SettingRow>
         <h4 className="settings-card-sub">{t('Hover cards: videos')}</h4>
         {pieceRow('videoPicture', t('Bigger picture'))}

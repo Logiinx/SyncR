@@ -16,6 +16,7 @@ import { clockTime, yearDate } from './dates'
 import { deviceName } from './device'
 import { hasVideo } from './platform'
 import { syncHistory } from './historySync'
+import { removedFiles, removeVideosOf } from './videoTidy'
 import { blobFromBytes } from './sealing'
 import { markGlow, startGlows, unmarkGlow } from './syncGlow'
 import {
@@ -32,11 +33,11 @@ import {
 //   /games/<id>        one file per game in the Games tab (same as cards)
 //   /alerts/<id>       one file per calendar alert marked Done or snoozed (eventAlerts.ts)
 //   /videofollows/<id> one file per channel followed in the Video tab (same as cards)
-//   /videomarks/<id>   one file per video opened or watched (never removed)
-//   /addedvideos/<id>  one file per video added by its link (never removed)
+//   /videomarks/<id>   one file per video opened or watched (removed a while after watched: videoTidy.ts)
+//   /addedvideos/<id>  one file per video added by its link (same)
 //   /videofolders/<id> one file per folder in the Video tab (same as cards)
 //   /videoplaylists/<id> one file per playlist in the Video tab (same as cards; its videos stay local)
-//   /videoplaces/<id>  one file per video moved to a folder (never removed)
+//   /videoplaces/<id>  one file per video moved to a folder (same, unless in a folder)
 //   /history/<note id>/<details>  older versions of notes (noteHistory.ts, historySync.ts)
 // (/reminders/ held SyncR's own reminders, replaced by Google Calendar events in v0.16; syncs up to
 // v0.38 removed it.)
@@ -84,7 +85,8 @@ function records<T extends SyncedRecord, TInsert>(
   options: {
     idOf?: (record: T) => string // its file name (default: its id)
     removeWhenGone?: boolean // see syncRecords
-    removeOld?: () => Promise<string[]> // removes old deleted ones here, returns their ids
+    removeOld?: (inDropbox: ReadonlyMap<string, string>) => Promise<string[]> // removes old deleted ones here, returns their ids
+    whenGone?: (ids: string[]) => Promise<void> // after removing those another device removed
     glows?: boolean // new and deleted ones are tinted on screen (syncGlow.ts)
   } = {},
 ): RecordFolder {
@@ -92,11 +94,12 @@ function records<T extends SyncedRecord, TInsert>(
     folder,
     async sync(remoteRevs, key, result) {
       // Old deleted ones disappear here (removeOld) and from Dropbox
-      for (const id of (await options.removeOld?.()) ?? []) {
+      for (const id of (await options.removeOld?.(remoteRevs)) ?? []) {
         if (remoteRevs.delete(id)) await deleteFile(`/${folder}/${id}`)
       }
       const idOf = options.idOf ?? (byId as unknown as (record: T) => string) // records without idOf have an id
-      await syncRecords(table, folder, remoteRevs, key, result, idOf, options.removeWhenGone, options.glows)
+      const gone = await syncRecords(table, folder, remoteRevs, key, result, idOf, options.removeWhenGone, options.glows)
+      if (gone.length) await options.whenGone?.(gone)
     },
   }
 }
@@ -118,10 +121,12 @@ const recordFolders = (): RecordFolder[] => [
   ...(hasVideo()
     ? [
         records('videofollows', db.videoFollows, { removeOld: removeOldDeletedFollows }),
-        records('videomarks', db.videoMarks),
-        records('addedvideos', db.addedVideos),
+        // Old watched videos (videoTidy.ts): their files go, and a mark another device removed
+        // takes its video here with it
+        records('videomarks', db.videoMarks, { removeOld: removedFiles('videomarks', db.videoMarks), whenGone: removeVideosOf }),
+        records('addedvideos', db.addedVideos, { removeOld: removedFiles('addedvideos', db.addedVideos) }),
         records('videofolders', db.videoFolders, { removeOld: removeOldDeletedFolders }),
-        records('videoplaces', db.videoPlaces),
+        records('videoplaces', db.videoPlaces, { removeOld: removedFiles('videoplaces', db.videoPlaces) }),
         records('videoplaylists', db.videoPlaylists, { removeOld: removeOldDeletedPlaylists }),
       ]
     : []),
@@ -771,6 +776,7 @@ const byId = (record: { id: string }) => record.id
 
 // Syncs one table with its Dropbox folder (one encrypted file per record, named by idOf).
 // Changed on both sides: the newest wins, so "deleted here, edited there" also goes to the newest.
+// Gives back the ids removed here because another device removed them.
 async function syncRecords<T extends SyncedRecord, TInsert>(
   table: Table<T, string, TInsert>,
   folder: string,
@@ -785,6 +791,7 @@ async function syncRecords<T extends SyncedRecord, TInsert>(
   const locals = new Map((await table.toArray()).map((record) => [idOf(record), record]))
   const ids = new Set([...remoteRevs.keys(), ...locals.keys()])
   const outgoing: { id: string; local: T; remoteRev: string | undefined }[] = [] // sent together below
+  const gone: string[] = []
   // A few records at a time (each record is handled on its own)
   await forEachAtOnce(ids, async (id) => {
     const local = locals.get(id)
@@ -795,9 +802,12 @@ async function syncRecords<T extends SyncedRecord, TInsert>(
     // Not in Dropbox, and deleted here, or synced before and unchanged (another device removed
     // an old deleted one): remove it here too. Otherwise it's new (or edited): uploaded below.
     if (removeWhenGone && local && !remoteRev && (local.deleted || (local.syncedRev && !changedHere))) {
-      await db.transaction('rw', table, async () => {
-        if ((await table.get(id))?.updatedAt === local.updatedAt) await table.delete(id)
+      const removed = await db.transaction('rw', table, async () => {
+        if ((await table.get(id))?.updatedAt !== local.updatedAt) return false
+        await table.delete(id)
+        return true
       })
+      if (removed) gone.push(id)
       return
     }
     if (!changedHere && !changedThere) return
@@ -836,4 +846,5 @@ async function syncRecords<T extends SyncedRecord, TInsert>(
     },
     () => t('Something in /{folder} changed in Dropbox during sync', { folder }),
   )
+  return gone
 }

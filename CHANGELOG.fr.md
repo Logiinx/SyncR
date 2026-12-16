@@ -20,6 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** bien plus léger pour le PC quand un live est dans la liste
 - **Amélioré :** la bande blanche aussi sur les aperçus d’un live
 - **Amélioré :** aperçu de la barre plus clair : heure près d’une horloge, sans heure de fin
+- **Changé :** vidéos vues retirées après un mois (Paramètres → Vidéo → Vidéos vues)
 - **Changé :** Vue de retour à gauche dans la barre du lecteur (Paramètres → Vidéo)
 - **Changé :** ligne « Chargé jusqu’à » de l’aperçu masquée par défaut (⚙️ → Divers)
 

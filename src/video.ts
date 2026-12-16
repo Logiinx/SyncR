@@ -16,6 +16,7 @@ import { addTwitchGames } from './videoTwitch'
 import { saveMutedAhead } from './mutedSound'
 import { betterTitles, checkTitles, tidyTitles, useDeArrow, withBetterTitle } from './videoTitles'
 import { hasVideo } from './platform'
+import { removeOldVideos } from './videoTidy'
 
 // The Video tab: a feed of new videos from followed YouTube and Twitch channels. For the owner's
 // own use for now: it only exists when their Worker says so (their password + YOUTUBE_KEY, see
@@ -315,6 +316,11 @@ const notStarted = (video: Pick<ListedVideo, 'live' | 'upcoming'>) => video.upco
 // its end takes the live mark off. All of them, also those the word lists leave out: changing the lists then shows them at once, without
 // asking the site again. Gives back the videos seen for the first time (none on its first check),
 // and those whose live just ended (their games are read one last time).
+// Each followed channel's latest list, as its last full answer this run gave it (an unchanged
+// answer keeps it): a video in it is never removed as old (videoTidy.ts), the next check would
+// bring it back as new. Not known yet: kept too.
+const lastListed = new Map<string, Set<string>>() // channelKey → video ids
+
 async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck: boolean) {
   const rows: VideoRow[] = listed
     // i18n-ok
@@ -334,6 +340,7 @@ async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck
       ...(video.live && { live: true }),
       ...(video.keep && { keep: video.keep }),
     }))
+  lastListed.set(channelKey(follow), new Set(rows.map((row) => row.id)))
   const saved = await db.videos.bulkGet(rows.map((row) => row.id))
   // Only what's new or different: every save redraws the list
   const changes = rows
@@ -541,6 +548,12 @@ export async function checkVideos(only?: string[]) {
     if (!stoppedOffline) await checkGone().catch((e) => console.warn('Video check failed', e))
     // In the background: downloads can take minutes, the list doesn't wait for them
     if (!stoppedOffline) void saveMutedAhead(videoKept)
+    if (!stoppedOffline && !only) {
+      const followed = new Set(follows.map(channelKey))
+      // A channel no longer followed lists nothing any more
+      const listed = (row: VideoRow) => followed.has(channelKey(row)) && (lastListed.get(channelKey(row))?.has(row.id) ?? true)
+      await removeOldVideos(listed).catch((e) => console.warn('Removing old videos failed', e))
+    }
     if (!stoppedOffline) void tidyTitles().catch((e) => console.warn('Tidying video titles failed', e))
     // Also what failed earlier and is waiting for its retry
     const playlists = await db.videoPlaylists.filter((playlist) => !playlist.deleted).toArray()

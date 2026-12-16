@@ -25,6 +25,15 @@ export const video = {
   'Off: right-click the video instead.': 'Désactivé : clic droit sur la vidéo.',
   'Clearer YouTube titles (DeArrow)': 'Titres YouTube plus clairs (DeArrow)',
   'Less clickbait titles, picked by DeArrow’s users.': 'Des titres moins racoleurs, choisis par ceux de DeArrow.',
+  'Watched videos': 'Vidéos vues',
+  'How long they stay once watched.': 'Combien de temps elles restent une fois vues.',
+  'Then they’re removed, with those you removed from Watched. Videos in one of your folders or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.':
+    'Ensuite elles sont retirées, avec celles que vous avez retirées des vues. Les vidéos dans un de vos dossiers ou une playlist restent, ainsi que les dernières vidéos de vos chaînes. Toujours : aucune n’est retirée.',
+  '1 week': '1 semaine',
+  '1 month': '1 mois',
+  '3 months': '3 mois',
+  '1 year': '1 an',
+  Forever: 'Toujours',
   'The hover card still shows YouTube’s own title under it.':
     'La carte au survol montre toujours le titre de YouTube en dessous.',
   'Music channel': 'Chaîne musicale',
