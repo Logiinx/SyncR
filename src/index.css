@@ -1066,8 +1066,8 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 3px;
-  border-radius: 2px; /* round ends (user 2026-12-15, mockup left-stripe.html 1A) */
+  height: 2px; /* user 2026-12-16, mockup mark-lengths.html */
+  border-radius: 1px; /* round ends (user 2026-12-15, mockup left-stripe.html 1A) */
   background: var(--link);
   opacity: 0;
   pointer-events: none;
@@ -2318,11 +2318,11 @@ button {
    The list holding them is position: relative, for the copy. */
 .list-mark {
   position: absolute;
-  top: calc(50% - 8px);
+  top: 8px; /* almost the row's height, so tall note rows get a long one too (user 2026-12-16, L4) */
+  bottom: 8px;
   left: 4px;
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
+  width: 2px;
+  border-radius: 1px;
   background: var(--link);
   opacity: 0;
   pointer-events: none;
