@@ -30,17 +30,23 @@ export type MailboxError = { email: string; text: string; details: string; retry
 const MAX_PARALLEL = 10
 
 // A mail's sender, subject… never change: fetched once. The request itself is kept, so
-// overlapping loads share it; a failed one is dropped (asked again next time).
-const cache = new Map<string, Promise<MailAlert>>()
+// overlapping loads share it; a failed one is dropped (asked again next time). Only the KEEP
+// most recently listed are kept (the PC app runs for weeks): every load lists its mails again,
+// so only mails that left the list go; one back later is asked again.
+const KEEP = 500
+const cache = new Map<string, Promise<MailAlert>>() // the most recently listed last
 
 function cachedAlert(email: string, id: string) {
   const key = `mail:${email}:${id}`
   let alert = cache.get(key)
-  if (!alert) {
-    alert = fetchAlert(email, id)
-    cache.set(key, alert)
-    alert.catch(() => cache.get(key) === alert && cache.delete(key))
+  if (alert) cache.delete(key) // set again below: now the most recent
+  else {
+    const loading = fetchAlert(email, id)
+    loading.catch(() => cache.get(key) === loading && cache.delete(key))
+    alert = loading
   }
+  cache.set(key, alert)
+  if (cache.size > KEEP) cache.delete(cache.keys().next().value!)
   return alert
 }
 
