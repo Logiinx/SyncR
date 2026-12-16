@@ -2,6 +2,7 @@ import { useEffect, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, List, ListPlus, ListVideo, Play, X } from 'lucide-react'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
+import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { useCardPieces, VIDEO_PIECES } from './videoCards'
 import { VideoCardContent } from './VideoHoverCard'
 import { db, type VideoRow } from './db'
@@ -21,7 +22,8 @@ import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoT
 // player); a bar at the bottom (CardBar, like the emails'): ▶ Watch · Add to queue · ✕ (the card
 // goes, the video stays in To watch). Like the emails (mockup A + B, video-popup-cards.html), only
 // the newest video gets the card; older ones are one-line rows below it (VideoRow), under a
-// "N new videos · Show in the Video tab" head. They fade like emails (ReminderPopup.tsx).
+// "N new videos · Show in the Video tab" head. They fade like emails (ReminderPopup.tsx); dragged
+// aside (cards and rows, and "Added to queue") = Dismiss, like the emails' drag (MailDrag.tsx).
 
 // A card's key among the pop-up's fading cards (ReminderPopup.tsx)
 export const videoFadeKey = (id: string) => `video:${id}` // i18n-ok
@@ -61,27 +63,29 @@ function VideoCard({ shown: { alert, video, channel }, large, fading, onAction }
 }) {
   const shows = useCardPieces()
   return (
-    <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
-      {large ? (
-        <button className="reminder-alert-body video-card video-alert-large" onClick={() => onAction('video-play')} title={t('Watch')}>
-          <VideoCardContent video={{ ...video, channel }} opened={null} shows={shows} />
-        </button>
-      ) : (
-        <button className="reminder-alert-body" onClick={() => onAction('video-play')} title={t('Watch')}>
-          <span className="reminder-alert-due">
-            <VideoLogo platform={video.platform} /> {formatDue(alert.at)} · <span className="mail-alert-account">{channel}</span>
-          </span>
-          <span className="video-alert-main">
-            {video.thumbnail && <img className="video-alert-thumb" src={video.thumbnail} alt="" />}
-            <span className="video-alert-text">
-              <span className="reminder-alert-text">{video.title}</span>
-              {video.duration > 0 && <span className="reminder-alert-note">{videoClock(video.duration)}</span>}
+    <DragRow className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
+      <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
+        {large ? (
+          <button className="reminder-alert-body video-card video-alert-large" onClick={() => onAction('video-play')} title={t('Watch')}>
+            <VideoCardContent video={{ ...video, channel }} opened={null} shows={shows} />
+          </button>
+        ) : (
+          <button className="reminder-alert-body" onClick={() => onAction('video-play')} title={t('Watch')}>
+            <span className="reminder-alert-due">
+              <VideoLogo platform={video.platform} /> {formatDue(alert.at)} · <span className="mail-alert-account">{channel}</span>
             </span>
-          </span>
-        </button>
-      )}
-      <CardBar buttons={videoButtons(onAction)} />
-    </div>
+            <span className="video-alert-main">
+              {video.thumbnail && <img className="video-alert-thumb" src={video.thumbnail} alt="" />}
+              <span className="video-alert-text">
+                <span className="reminder-alert-text">{video.title}</span>
+                {video.duration > 0 && <span className="reminder-alert-note">{videoClock(video.duration)}</span>}
+              </span>
+            </span>
+          </button>
+        )}
+        <CardBar buttons={videoButtons(onAction)} />
+      </div>
+    </DragRow>
   )
 }
 
@@ -101,14 +105,16 @@ function VideoRow({ shown: { video, channel }, fading, onAction }: {
   onAction: (action: VideoAlertAction) => void
 }) {
   return (
-    <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
-      <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
-        {video.thumbnail ? <img className="video-line-thumb" src={video.thumbnail} alt="" /> : <span className="video-line-thumb" />}
-        <span className="card-line-name">{channel}</span>
-        <span className="card-line-text">{video.title}</span>
-      </button>
-      <LineButtons buttons={videoButtons(onAction)} />
-    </div>
+    <DragRow className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
+      <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
+        <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
+          {video.thumbnail ? <img className="video-line-thumb" src={video.thumbnail} alt="" /> : <span className="video-line-thumb" />}
+          <span className="card-line-name">{channel}</span>
+          <span className="card-line-text">{video.title}</span>
+        </button>
+        <LineButtons buttons={videoButtons(onAction)} />
+      </div>
+    </DragRow>
   )
 }
 
@@ -155,36 +161,38 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
   const { video } = note
   const color = note.already ? 'var(--text-blue)' : 'var(--text-green)'
   return (
-    <div
-      className={`reminder-alert bar-card queued-card${fading ? ' fading' : ''}`}
-      style={{ '--card-edge': color, '--queued-color': color, '--countdown': `${QUEUED_FADE_SECONDS}s` } as CSSProperties}
-    >
-      <button className="reminder-alert-body" onClick={onOpen} title={t('Show the queue')}>
-        <span className="video-alert-main">
-          <span className="queued-thumb">
-            {video.thumbnail ? <img className="video-alert-thumb" src={video.thumbnail} alt="" /> : <span className="video-alert-thumb" />}
-            <span className="queued-badge">{note.already ? <List size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3.5} />}</span>
-          </span>
-          <span className="video-alert-text">
-            <span className="reminder-alert-text queued-heading">{note.already ? t('Already in the queue') : t('Added to queue')}</span>
-            <span className="queued-title">{video.title}</span>
-            <span className="queued-meta">
-              <VideoLogo platform={video.platform} size={12} />
-              <span className="mail-alert-account">{note.channel}</span>
-              {video.duration > 0 && <span className="queued-length">· {videoClock(video.duration)}</span>}
+    <DragRow className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onClose()}>
+      <div
+        className={`reminder-alert bar-card queued-card${fading ? ' fading' : ''}`}
+        style={{ '--card-edge': color, '--queued-color': color, '--countdown': `${QUEUED_FADE_SECONDS}s` } as CSSProperties}
+      >
+        <button className="reminder-alert-body" onClick={onOpen} title={t('Show the queue')}>
+          <span className="video-alert-main">
+            <span className="queued-thumb">
+              {video.thumbnail ? <img className="video-alert-thumb" src={video.thumbnail} alt="" /> : <span className="video-alert-thumb" />}
+              <span className="queued-badge">{note.already ? <List size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3.5} />}</span>
+            </span>
+            <span className="video-alert-text">
+              <span className="reminder-alert-text queued-heading">{note.already ? t('Already in the queue') : t('Added to queue')}</span>
+              <span className="queued-title">{video.title}</span>
+              <span className="queued-meta">
+                <VideoLogo platform={video.platform} size={12} />
+                <span className="mail-alert-account">{note.channel}</span>
+                {video.duration > 0 && <span className="queued-length">· {videoClock(video.duration)}</span>}
+              </span>
             </span>
           </span>
-        </span>
-      </button>
-      <CardBar
-        buttons={[
-          { label: t('Watch now'), icon: <Play size={15} />, primary: true, onClick: onWatch },
-          { label: t('Show queue'), icon: <ListVideo size={15} />, onClick: onOpen },
-          { label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onClose },
-        ]}
-      />
-      {/* A new card or the end of a pause starts the count again */}
-      <span key={`${note.at}${paused}`} className={`queued-countdown${paused ? ' paused' : ''}`} />
-    </div>
+        </button>
+        <CardBar
+          buttons={[
+            { label: t('Watch now'), icon: <Play size={15} />, primary: true, onClick: onWatch },
+            { label: t('Show queue'), icon: <ListVideo size={15} />, onClick: onOpen },
+            { label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onClose },
+          ]}
+        />
+        {/* A new card or the end of a pause starts the count again */}
+        <span key={`${note.at}${paused}`} className={`queued-countdown${paused ? ' paused' : ''}`} />
+      </div>
+    </DragRow>
   )
 }

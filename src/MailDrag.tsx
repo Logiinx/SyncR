@@ -12,16 +12,23 @@ import { t } from './i18n'
 // takes the mail away (leaves) slides it out first, the others slide back as it runs.
 // Only a sideways drag counts (a few px, more sideways than up or down); the click after it is
 // dropped, so a normal click still opens the mail. Not from a text box (a phone card's Reply).
-// The phone's notifications use it too, with Dismiss on both sides (PhoneCards.tsx: sides).
+// Other pop-up cards use it too, with one action on both sides (sides): Dismiss for the phone's
+// notifications (PhoneCards.tsx), the new videos and "Added to queue" (VideoAlertCards.tsx), Close
+// for the mouse battery card (BatteryCard.tsx, like its ✕). Not reminders: one swiped away by
+// mistake would be a missed appointment (user 2026-12-16).
 export type DragAction = Exclude<MailDrag, 'none'> // an email's
-type RowAction = DragAction | 'dismiss'
+type RowAction = DragAction | 'dismiss' | 'close'
 type RowDrag = RowAction | 'none'
+
+export const DISMISS_SIDES = { right: 'dismiss', left: 'dismiss' } as const
+export const CLOSE_SIDES = { right: 'close', left: 'close' } as const
 
 const START = 8 // px sideways before it's a drag
 const FAR = 150 // px to let go past to run the action (at most 40% of the row's width)
 
 export const dragActionName = (action: RowDrag, unread: boolean) =>
   action === 'dismiss' ? t('Dismiss')
+  : action === 'close' ? t('Close')
   : action === 'read' ? (unread ? t('Mark as read') : t('Mark as unread'))
   : action === 'archive' ? t('Archive')
   : action === 'trash' ? t('Delete')
@@ -124,7 +131,7 @@ export function DragRow<A extends RowAction = DragAction>({ item, className = ''
   }
 
   const Icon = !shown ? null
-    : shown.action === 'dismiss' ? X
+    : shown.action === 'dismiss' || shown.action === 'close' ? X
     : shown.action === 'archive' ? Archive
     : shown.action === 'trash' ? Trash2
     : shown.unread ? MailOpen : Mail

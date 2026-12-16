@@ -4,6 +4,10 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **New:** drag video and mouse battery cards aside in the pop-up to close them (PC only)
+- **Changed:** battery card and phone cards without buttons: a ✕ in the corner on hover (PC only)
+
 ## [2.8.1] - 2026-12-16
 
 **App**

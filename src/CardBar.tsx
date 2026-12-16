@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 // icon + word, dim until hovered, the main one in blue, each as wide as its words; the last one
 // can be a narrow icon at the right end (`end`): the email's trash (red under the mouse) or a
 // video's ✕. Email cards and reader (MailCards.tsx, MailReader.tsx), video cards (VideoAlertCards.tsx).
-// Reminder and battery cards (and the phone pop-up's Move by hand frame) keep a solid blue Done
+// Reminder cards (and the phone pop-up's Move by hand frame) keep a solid blue Done
 // (`filled`, user 2026-11-22); a narrow icon can also start the bar (`end: 'back'`: the Postpone
 // choices' way back), or be a plain action at the end (`end: 'icon'`: a key price alert's Wrong key,
 // its words in the tooltip).
@@ -47,6 +47,17 @@ export default function CardBar({ buttons }: { buttons: BarButton[] }) {
         ),
       )}
     </div>
+  )
+}
+
+// A card whose only button would close it (the mouse battery card, a phone notification without
+// buttons of its own): no bar, a small ✕ in its top-right corner, shown while the mouse is on the
+// card (user 2026-12-16, mockup popup-lone-done.html C). The card gets `corner-card` (room for it).
+export function CornerClose({ button }: { button: BarButton }) {
+  return (
+    <button className="card-corner-close" onClick={button.onClick} title={button.title ?? button.label} aria-label={button.label}>
+      {button.icon}
+    </button>
   )
 }
 

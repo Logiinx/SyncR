@@ -894,13 +894,6 @@ button {
   border-top: 1px solid var(--border);
 }
 
-/* Only ✕ in the bar (a notification without buttons): at the right end, with its line */
-.phone-card .card-bar-end:only-child {
-  margin-left: auto;
-  border-left: 1px solid var(--border);
-  border-bottom-left-radius: 0;
-}
-
 /* Hover info under the cloud button: status + last sync, then a dim hint (SyncButton.tsx) */
 .sync-info {
   position: fixed;
@@ -2953,6 +2946,50 @@ button {
 .card-bar .card-bar-delete:hover {
   background: color-mix(in srgb, var(--error) 15%, transparent);
   color: var(--error);
+}
+
+/* A card with only ✕ (CornerClose in CardBar.tsx: the mouse battery card, a phone notification
+   without buttons): no bar, the ✕ in its top-right corner, there only while the mouse is on the
+   card (user 2026-12-16, mockup popup-lone-done.html C). The text keeps room for it. */
+.corner-card > .reminder-alert-body {
+  padding-right: 36px;
+  padding-bottom: 12px;
+}
+
+.card-corner-close {
+  position: absolute;
+  /* Centered on the card's first line, the icon's right edge on the text's (14 px in) */
+  top: 8px;
+  right: 10px;
+  display: flex;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  visibility: hidden;
+}
+
+.corner-card:hover > .card-corner-close,
+.card-corner-close:focus-visible {
+  visibility: visible;
+}
+
+.card-corner-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* A phone card keeps no room for it (its time stays lined up with other cards'): while the ✕
+   shows, it takes the time's place (user 2026-12-16) */
+.phone-card.corner-card > .reminder-alert-body {
+  padding-right: 14px;
+}
+
+.phone-card .card-corner-close {
+  top: 11px;
+}
+
+.phone-card.corner-card:is(:hover, :has(.card-corner-close:focus-visible)) .mail-card-time {
+  visibility: hidden;
 }
 
 /* An older email or video as one line below the newest one's card (MailRow in MailCards.tsx,
@@ -8273,7 +8310,8 @@ button {
 }
 
 .drag-row-under.archive,
-.drag-row-under.dismiss {
+.drag-row-under.dismiss,
+.drag-row-under.close {
   --drag: var(--text-gray);
 }
 

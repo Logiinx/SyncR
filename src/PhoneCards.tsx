@@ -4,8 +4,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
 import { firstLetter, lineTime } from './MailCards'
-import CardBar, { LineButtons, type BarButton } from './CardBar'
-import { DragRow } from './MailDrag'
+import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
+import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { sendFromPopup } from './popupWindow'
 import { chatId, pressPhoneButton, type ChatMessage, type NoticeButton, type NoticeChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
@@ -283,8 +283,10 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
     ...notice.buttons.filter((button) => !button.reply).map((button) => ({ label: button.title, onClick: () => void press(button) })),
     close,
   ]
+  // Nothing but ✕: no bar, the ✕ in the corner (CornerClose)
+  const lone = bar.length === 1
   return (
-    <div className={`reminder-alert bar-card phone-card${fading ? ' fading' : ''}`} style={style}>
+    <div className={`reminder-alert bar-card phone-card${lone ? ' corner-card' : ''}${fading ? ' fading' : ''}`} style={style}>
       {onClick ? (
         <button className="reminder-alert-body" onClick={onClick}>
           {top}
@@ -294,6 +296,8 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
       )}
       {replying && reply ? (
         <ReplyBox onSend={(text) => pressPhoneButton(notice.key, reply.index, text)} onClose={() => onReply(false)} />
+      ) : lone ? (
+        <CornerClose button={close} />
       ) : (
         <>
           <CardBar buttons={bar} />
@@ -313,7 +317,6 @@ const flip = (keys: Set<string>, key: string, on: boolean) => {
 
 // Dragged left or right: dismissed, like ✕ (the emails' drag, MailDrag.tsx; whatever the
 // emails' sides are set to in Settings → Alerts: those name email actions)
-const DISMISS = { right: 'dismiss', left: 'dismiss' } as const
 
 // The newest as a card, the others as rows (newest first); `open` = rows opened as cards,
 // `replying` = cards with the reply box open (told to the pop-up: those don't fade). Each one can
@@ -345,7 +348,7 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
     const chat = onChat && notice.chat?.messages.length && (!chats || chats.has(notice.key))
     const click = chat ? () => onChat(notice) : newest ? undefined : () => toggle(notice.key)
     return (
-      <DragRow key={notice.key} className="drag-card" sides={DISMISS} unread={false} leaves={() => true} onDrag={() => onDismiss(notice)}>
+      <DragRow key={notice.key} className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onDismiss(notice)}>
         <PhoneItem
           notice={notice}
           app={apps[notice.app]}
