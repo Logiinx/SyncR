@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Amélioré :** la ligne des onglets glisse sans à-coups, même quand l’onglet est lourd à ouvrir
+
 ## [2.8.0] - 2026-12-16
 
 **Application**

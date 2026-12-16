@@ -1094,10 +1094,29 @@ button {
   visibility: hidden;
 }
 
+/* As wide as the row (left and width set by tabLines.tsx), so it's cut at the row's sides */
 .tab-line-copy {
   position: fixed;
+  top: 0;
+  bottom: 0;
   z-index: 30;
+  overflow: hidden;
   pointer-events: none;
+}
+
+/* The moving copy of a tab line or list mark (tabLines.tsx): two boxes that only move. The outer
+   one's left side is where the line starts, the bar inside it ends where the line ends. */
+.slide-ends {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+}
+
+.slide-bar {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
 
 /* A rounded line down a box's left side, inside it (user 2026-12-15, mockup left-stripe.html; never
@@ -2350,6 +2369,8 @@ button {
 
 .list-mark-copy {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 1;
   pointer-events: none;
 }

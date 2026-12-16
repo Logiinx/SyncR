@@ -126,14 +126,27 @@ interface Box {
   height: number
 }
 
+// A place in the copy's own CSS pixels (from its top left corner)
+interface Spot {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 interface Slide {
   copy: HTMLElement
   target: HTMLElement | null // null: fading out where it was (the mouse left the row)
   from: Box
-  now: Box
+  now: Box // a fill: where it is drawn now (frame by frame)
   start: number
   frame: number
-  played?: Animation // a list's mark: the move the graphics card plays (see useSlidingLine)
+  // A line or a mark: the moves the graphics card plays (see play())
+  ends?: HTMLElement
+  bar?: HTMLElement
+  origin?: Spot // where it started, in the copy's pixels
+  to?: Spot
+  played?: Animation[]
 }
 
 function box(el: HTMLElement): Box {
@@ -153,7 +166,6 @@ function useSlidingLine(
   line: (key: string) => HTMLElement | null | undefined,
   kind: LineKind,
 ) {
-  const inside = kind !== 'line' // the copy moves inside the row (see above)
   const last = useRef(key)
   const slide = useRef<Slide | null>(null)
 
@@ -161,31 +173,25 @@ function useSlidingLine(
     const s = slide.current
     if (!s) return
     cancelAnimationFrame(s.frame)
-    s.played?.cancel()
+    s.played?.forEach((move) => move.cancel())
     s.copy.remove()
     s.target?.classList.remove('sliding')
     slide.current = null
   }
 
-  // Screen pixels → the zoomed page's pixels (Settings → App → App scaling). A line: on the page,
-  // never outside the row. A fill or a mark: inside the row (from its top left corner, plus how
-  // far a list is scrolled).
+  // A fill, frame by frame: screen pixels → the zoomed page's pixels (Settings → App → App
+  // scaling), inside the row (from its top left corner)
   function draw(s: Slide) {
     const zoom = currentZoom()
-    const bounds = row.current?.getBoundingClientRect()
-    let { left, top, width } = s.now
-    if (inside && bounds) {
-      left -= bounds.left
-      top -= bounds.top
-    } else if (bounds) {
-      const right = Math.min(left + width, bounds.right)
-      left = Math.max(left, bounds.left)
-      width = right - left
-    }
-    // Placed from inside the row's frame (a switch's track has one), not its outer edge
     const el = row.current
-    const frameLeft = inside && el ? el.clientLeft - el.scrollLeft : 0
-    const frameTop = inside && el ? el.clientTop - el.scrollTop : 0
+    if (!el) return
+    const bounds = el.getBoundingClientRect()
+    const left = s.now.left - bounds.left
+    const top = s.now.top - bounds.top
+    const width = s.now.width
+    // Placed from inside the row's frame (a switch's track has one), not its outer edge
+    const frameLeft = el.clientLeft - el.scrollLeft
+    const frameTop = el.clientTop - el.scrollTop
     const style = s.copy.style
     style.display = width > 0 ? '' : 'none'
     style.left = `${left / zoom - frameLeft}px`
@@ -206,23 +212,84 @@ function useSlidingLine(
     else stop()
   }
 
-  // A list's mark keeps its size and the list doesn't move under it (the copy scrolls with it),
-  // so the copy is placed once where it ends and the move there is handed to the graphics card
-  // (a transform). It keeps playing while the page is busy: opening a note used to make the
-  // frame-by-frame slide skip ~70 px. No text in it, so nothing to blur.
-  function play(s: Slide) {
+  // Lines and marks: the move is handed to the graphics card, so it keeps playing while the page
+  // is busy (opening a heavy note or Games made the frame-by-frame slide freeze, then skip ahead).
+  // The copy holds two boxes that only move, never resize: the outer one's left side is where the
+  // line starts (it hides what's left of it), the bar inside it ends where the line ends. So a
+  // tab line can change width without the page drawing a frame. No text in them, nothing to blur.
+  // Fills stay frame by frame: moving a layer under the buttons' text would blur that text.
+  function play(s: Slide, color: string, radius: string) {
+    const ends = document.createElement('div')
+    const bar = document.createElement('div')
+    ends.className = 'slide-ends'
+    ends.style.borderRadius = radius
+    bar.className = 'slide-bar'
+    bar.style.backgroundColor = color
+    ends.append(bar)
+    s.copy.append(ends)
+    Object.assign(s, { ends, bar })
+    if (s.target) {
+      aim(s, spot(s, box(s.target)))
+      follow(s)
+    } else {
+      aim(s, spot(s, s.from)) // stays where it was, fades
+      s.copy.style.opacity = '0' // how it ends, even if the page is too busy to remove it at once
+      s.played = [s.copy.animate([{ opacity: 1 }, { opacity: 0 }], FADE_MS)]
+    }
+    s.played![0].onfinish = () => slide.current === s && stop()
+  }
+
+  // From the screen's pixels to the copy's own (it scrolls with a list, see above)
+  function spot(s: Slide, b: Box): Spot {
     const zoom = currentZoom()
-    const to = s.target ? box(s.target) : s.from
-    s.now = to
-    draw(s)
-    const dx = (s.from.left - to.left) / zoom
-    const dy = (s.from.top - to.top) / zoom
-    s.played = s.copy.animate(
-      s.target ? [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }] : [{ opacity: 1 }, { opacity: 0 }],
-      // Same easing as step(): fast, then slowing down
-      { duration: s.target ? SLIDE_MS : FADE_MS, easing: s.target ? 'cubic-bezier(0.33, 1, 0.68, 1)' : 'linear' },
-    )
-    s.played.onfinish = () => slide.current === s && stop()
+    const origin = s.copy.getBoundingClientRect()
+    return { x: (b.left - origin.left) / zoom, y: (b.top - origin.top) / zoom, w: b.width / zoom, h: b.height / zoom }
+  }
+
+  // Sends the line to `to`. Mid-slide (the tab moved), the move keeps its timing: it bends
+  // toward the new place, as the frame-by-frame slide did.
+  function aim(s: Slide, to: Spot) {
+    const ends = s.ends!
+    const bar = s.bar!
+    const from = (s.origin ??= spot(s, s.from))
+    const wide = Math.max(from.w, to.w)
+    const move = (p: Spot) => ({ transform: `translate(${p.x}px, ${p.y}px)` })
+    const cut = (p: Spot) => ({ transform: `translateX(${p.w - wide}px)` })
+    s.to = to
+    ends.style.width = `${wide}px`
+    ends.style.height = `${to.h}px`
+    // How it ends, even if the page is too busy to remove the copy right away
+    ends.style.transform = move(to).transform
+    bar.style.transform = cut(to).transform
+    if (!s.target) return
+    const moves = [
+      [move(from), move(to)],
+      [cut(from), cut(to)],
+    ]
+    if (s.played) moves.forEach((frames, i) => (s.played![i].effect as KeyframeEffect).setKeyframes(frames))
+    // Same easing as step(): fast, then slowing down
+    else s.played = moves.map((frames, i) => [ends, bar][i].animate(frames, { duration: SLIDE_MS, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' }))
+  }
+
+  // Tabs widen or narrow while their ✕ shows, the row may scroll: follows the new tab. Only
+  // checks, the graphics card does the moving (a busy page just checks less often).
+  function follow(s: Slide) {
+    s.frame = requestAnimationFrame(() => {
+      if (!s.target?.isConnected) return stop()
+      const to = spot(s, box(s.target))
+      const was = s.to!
+      const moved = Math.max(Math.abs(to.x - was.x), Math.abs(to.y - was.y), Math.abs(to.w - was.w), Math.abs(to.h - was.h))
+      if (moved > 0.5) aim(s, to)
+      follow(s)
+    })
+  }
+
+  // Where a line or mark is drawn now, in screen pixels (mid-move)
+  function drawnAt(s: Slide): Box {
+    if (!s.target || !s.ends || !s.bar) return s.from
+    const ends = s.ends.getBoundingClientRect()
+    const bar = s.bar.getBoundingClientRect()
+    return { left: ends.left, top: ends.top, width: bar.right - ends.left, height: ends.height }
   }
 
   useLayoutEffect(() => {
@@ -233,7 +300,7 @@ function useSlidingLine(
     const old = (prevKey && line(prevKey)) || null // gone if that tab was closed
     // From where the line is now: mid-slide, or on the old tab
     const running = slide.current
-    const from = running ? (running.played ? box(running.copy) : running.now) : old && box(old)
+    const from = running ? (kind === 'fill' ? running.now : drawnAt(running)) : old && box(old)
     const look = target ?? old
     stop()
     if (!from || !look || !row.current || !animationsOn()) return
@@ -241,15 +308,22 @@ function useSlidingLine(
     const copy = document.createElement('div')
     const { backgroundColor, borderRadius } = getComputedStyle(look)
     copy.className = `${CLASS[kind]}-copy`
-    copy.style.backgroundColor = backgroundColor
-    copy.style.borderRadius = borderRadius
     if (kind === 'fill') row.current.prepend(copy) // first: the buttons cover it
     else if (kind === 'mark') row.current.append(copy) // last: over the items' backgrounds
-    else document.body.append(copy)
+    else {
+      // A line: on the page, cut at the row's sides (tabs scrolled out of view)
+      const zoom = currentZoom()
+      const bounds = row.current.getBoundingClientRect()
+      copy.style.left = `${bounds.left / zoom}px`
+      copy.style.width = `${bounds.width / zoom}px`
+      document.body.append(copy)
+    }
     target?.classList.add('sliding')
     const s: Slide = { copy, target, from, now: from, start: performance.now(), frame: 0 }
     slide.current = s
-    if (kind === 'mark') return play(s)
+    if (kind !== 'fill') return play(s, backgroundColor, borderRadius)
+    copy.style.backgroundColor = backgroundColor
+    copy.style.borderRadius = borderRadius
     draw(s)
     s.frame = requestAnimationFrame((time) => step(s, time))
   }, [key])

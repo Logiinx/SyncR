@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Better:** tab lines slide smoothly, even while a heavy tab opens
+
 ## [2.8.0] - 2026-12-16
 
 **App**
