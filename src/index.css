@@ -8915,9 +8915,17 @@ h3.games-group-title {
   font-size: 0.8em;
 }
 
+/* The mark, then the year, countdown or rating */
+.game-tile-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
 /* The line sets the size (0.8em, as before), so they don't shrink again */
-.game-tile-line > .game-details,
-.game-tile-line > .game-rated {
+.game-tile-left > .game-details,
+.game-tile-left > .game-rated {
   font-size: 1em;
 }
 
@@ -9550,14 +9558,15 @@ img[data-fade] {
   fill: currentColor;
 }
 
-/* Completed check, Paused or Dropped in the cover's top right corner (GameBadge; 100%: a gold ring instead): a dark badge
-   with small rounded corners, so it reads on any cover */
+/* Covers of list rows and Playing cards: the bell / Pre-ordered badge sits on their corner */
 .game-row-cover {
   position: relative;
   display: flex;
   flex-shrink: 0;
 }
 
+/* A cover's badge (price watch, Pre-ordered): dark, small rounded corners, so it reads on any
+   cover */
 .game-badge {
   position: absolute;
   top: 6px;
@@ -9587,16 +9596,36 @@ img[data-fade] {
   height: 11px;
 }
 
-.game-badge.done {
+/* Completed check, Paused or Dropped under the cover (GameBadge): a plain colored icon before the
+   stars or year (tiles), after the name (list rows), before the stars (Playing cards) */
+.game-mark {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.game-mark svg {
+  width: 13px;
+  height: 13px;
+}
+
+.game-mark.done {
   color: var(--text-green);
 }
 
-.game-badge.paused {
+.game-mark.paused {
   color: var(--text-blue);
 }
 
-.game-badge.dropped {
+.game-mark.dropped {
   color: var(--text-red);
+}
+
+/* List rows: the name, then the mark right after it */
+.game-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 /* Price watched (WatchBell): the left corner, white; green and ringing once reached */

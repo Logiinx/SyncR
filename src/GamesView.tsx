@@ -411,11 +411,11 @@ function PlayingCard({ game, onOpen, onMenu }: { game: Game; onOpen: () => void;
     >
       <span className="game-row-cover">
         <Cover coverId={game.coverId} big />
-        <GameBadge game={game} />
       </span>
       <div className="playing-text">
         <div className="playing-top">
           <div className="game-name" title={game.name}>{game.name}</div>
+          <GameBadge game={game} />
           {showsRated(game) && <GameRated game={game} />}
         </div>
         {details.length > 0 && <div className="game-details">{details}</div>}
@@ -559,7 +559,7 @@ function ComingSoon({ games, wide, onOpen }: { games: Game[]; wide: boolean; onO
 }
 
 // One game in the grid: big cover, name (2 lines max), and one short line: the countdown while
-// waiting (or the vague date), "★ 4.5" once rated, else the release year. Badge: GameBadge
+// waiting (or the vague date), "★ 4.5" once rated, else the release year, after GameBadge's mark
 function GameTile({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number, cover: boolean) => void }) {
   const when = releaseText(game, 'short')
   const time = useShortTime(game.id)
@@ -570,7 +570,10 @@ function GameTile({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; on
   // The year, countdown or rating, and the HowLongToBeat time at the right
   const line = (
     <div className="game-tile-line">
-      {showsRated(game) ? <GameRated game={game} /> : <div className="game-details">{when}</div>}
+      <span className="game-tile-left">
+        <GameBadge game={game} />
+        {showsRated(game) ? <GameRated game={game} /> : <div className="game-details">{when}</div>}
+      </span>
       {time > 0 && <PlaytimeShort seconds={time} />}
     </div>
   )
@@ -588,7 +591,6 @@ function GameTile({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; on
     >
       <div className="game-tile-cover">
         <Cover coverId={game.coverId} big />
-        <GameBadge game={game} />
         {isWatched(game) && <WatchBell game={game} />}
         {game.preordered && <PreorderBadge />}
       </div>
@@ -649,7 +651,7 @@ function PricesRight({ children }: { children: ReactNode }) {
 }
 
 // One game: cover, name, release (full date + countdown while waiting, else the year) and a preview of the
-// review (Playing and Library games) or the note. "★ 4.5" on the right (badge on the cover), only for
+// review (Playing and Library games) or the note. "★ 4.5" on the right (GameBadge's mark after the name), only for
 // Playing and Library games (like in the details; the rating stays saved if the status changes back).
 // Platforms only show in the details (and in search results).
 function GameRow({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onMenu: (x: number, y: number, cover: boolean) => void }) {
@@ -673,12 +675,14 @@ function GameRow({ game, onOpen, onMenu }: { game: Game; onOpen: () => void; onM
     >
       <span className="game-row-cover">
         <Cover coverId={game.coverId} />
-        <GameBadge game={game} />
         {isWatched(game) && <WatchBell game={game} />}
         {game.preordered && <PreorderBadge />}
       </span>
       <div className="game-text">
-        <div className="game-name" title={game.name}>{game.name}</div>
+        <div className="game-row-top">
+          <div className="game-name" title={game.name}>{game.name}</div>
+          <GameBadge game={game} />
+        </div>
         <div className="game-details" title={details}>
           {dotted([releaseText(game, 'year'), time > 0 && <PlaytimeShort seconds={time} />, preview])}
         </div>

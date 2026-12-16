@@ -19,6 +19,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** la bande blanche aussi sur les aperçus d’un live
 - **Changé :** Vue de retour à gauche dans la barre du lecteur (Paramètres → Vidéo)
 
+**Jeux**
+- **Changé :** Terminé, En pause et Abandonné s’affichent sous la jaquette
+
 ## [2.7.0] - 2026-12-15
 
 **Application**

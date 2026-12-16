@@ -19,6 +19,9 @@ All notable changes to SyncR. Newest version first.
 - **Better:** the white band also on a live stream's previews
 - **Changed:** Watched back on the left of the player bar (Settings → Video)
 
+**Games**
+- **Changed:** Completed, Paused and Dropped marks now sit under the cover
+
 ## [2.7.0] - 2026-12-15
 
 **App**

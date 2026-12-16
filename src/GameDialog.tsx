@@ -352,8 +352,10 @@ export function GameRated({ game }: { game: Game }) {
   )
 }
 
-// A played game's badge in the cover's corner (grid and list): Paused (blue) or Dropped (red) in
-// the Library, else a green check when Completed. Favorites need none: the frame shows them.
+// A played game's mark under the cover, a plain colored icon (its word on hover): Paused (blue) or
+// Dropped (red) in the Library, else a green check when Completed. Grid: before "★ 4.5" (or the
+// year); list rows: after the name; Playing cards: before the stars. Favorites need none: the
+// frame shows them.
 // 100% Steam achievements, Library: also a gold ring around the cover (the check still shows, so
 // Completed stays visible). The ring wins over the favorite mark, which then only puts the game
 // first (user's choice). Playing: neither ring nor badge, its gold achievements bar says it.
@@ -364,10 +366,10 @@ export const gameClass = (base: string, game: Game) =>
 
 export function GameBadge({ game }: { game: Game }) {
   if (!isPlayed(game)) return null
-  if (game.ending === 'paused') return <span className="game-badge paused" title={t('Paused')}><CirclePause /></span>
-  if (game.ending === 'dropped') return <span className="game-badge dropped" title={t('Dropped')}><CircleX /></span>
+  if (game.ending === 'paused') return <span className="game-mark paused" title={t('Paused')}><CirclePause aria-label={t('Paused')} /></span>
+  if (game.ending === 'dropped') return <span className="game-mark dropped" title={t('Dropped')}><CircleX aria-label={t('Dropped')} /></span>
   if (game.status === 'playing' && isHundred(game.steamStats)) return null // the gold bar says it
-  if (game.completed) return <span className="game-badge done" title={t('Completed')}><CircleCheck /></span>
+  if (game.completed) return <span className="game-mark done" title={t('Completed')}><CircleCheck aria-label={t('Completed')} /></span>
   return null
 }
 
