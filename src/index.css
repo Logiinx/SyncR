@@ -6073,8 +6073,8 @@ button {
 
 /* Every window (Window.tsx): 92px from the top (user, 2026-11-21: game windows first, about
    centered once loaded, then all windows), growing downward (a game window as its prices arrive).
-   The space above gives way first when the window wouldn't fit (then it sits higher, down to the
-   16px edge). */
+   A tall window that leaves less room than that gets equal gaps above and below (user,
+   2026-12-16: Settings sat low, 16px under it), down to the 16px edge. */
 .dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -6086,9 +6086,16 @@ button {
   z-index: 30; /* its dark color: with its opening animation (--shade) */
 }
 
-.dialog-backdrop::before {
+/* The free room is split in two: the top half stops at 76px (+ the backdrop's 16px padding =
+   92px), the bottom takes the rest */
+.dialog-backdrop::before,
+.dialog-backdrop::after {
   content: '';
-  flex: 0 1 76px; /* + the backdrop's 16px padding = 92px */
+  flex: 1 1 0;
+}
+
+.dialog-backdrop::before {
+  max-height: 76px;
 }
 
 .dialog-backdrop > * {
