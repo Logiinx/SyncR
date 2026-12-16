@@ -47,17 +47,52 @@ async function addAttachment(file: Blob) {
   return { id, width, height }
 }
 
-// Shown images, by attachment id. Kept for the whole session so switching notes doesn't
-// reload them (a few MB at most).
+// Shown images, by attachment id, the most recently used last. Kept so switching notes doesn't
+// reload them, but only the latest KEEP_URLS that aren't on screen: the PC app runs for weeks,
+// every picture ever shown would pile up in memory. A dropped one reloads from the device.
+const KEEP_URLS = 30
 const urls = new Map<string, string>()
+const loading = new Map<string, Promise<string | undefined>>() // one load per picture at a time
+const onScreen = new Map<string, number>() // how many pictures on screen show each id
 
-async function attachmentUrl(id: string): Promise<string | undefined> {
-  if (!urls.has(id)) {
-    const attachment = await db.attachments.get(id)
-    if (!attachment) return undefined
-    urls.set(id, URL.createObjectURL(attachment.blob))
+function attachmentUrl(id: string): Promise<string | undefined> {
+  const url = urls.get(id)
+  if (url) {
+    urls.delete(id)
+    urls.set(id, url) // now the most recently used
+    return Promise.resolve(url)
   }
-  return urls.get(id)
+  let pending = loading.get(id)
+  if (!pending) {
+    pending = (async () => {
+      const attachment = await db.attachments.get(id)
+      if (!attachment) return undefined
+      const url = URL.createObjectURL(attachment.blob)
+      urls.set(id, url)
+      dropOldUrls()
+      return url
+    })().finally(() => loading.delete(id))
+    loading.set(id, pending)
+  }
+  return pending
+}
+
+// Frees the oldest pictures past KEEP_URLS, skipping the ones on screen
+function dropOldUrls() {
+  let extra = urls.size - KEEP_URLS
+  for (const [id, url] of urls) {
+    if (extra <= 0) break
+    if (onScreen.has(id)) continue
+    URL.revokeObjectURL(url)
+    urls.delete(id)
+    extra--
+  }
+}
+
+function showing(id: string, change: 1 | -1) {
+  const count = (onScreen.get(id) ?? 0) + change
+  if (count > 0) onScreen.set(id, count)
+  else onScreen.delete(id)
 }
 
 // After inserting an image, the image is selected, so typing or pasting would replace it.
@@ -126,6 +161,7 @@ export const Image = Node.create<{ resizable: boolean }>({
       showSize(node.attrs)
       const img = document.createElement('img')
       box.append(img)
+      showing(id, 1)
 
       const load = async () => {
         const url = await attachmentUrl(id)
@@ -157,7 +193,10 @@ export const Image = Node.create<{ resizable: boolean }>({
         },
         // The handle's presses are its own: the editor doesn't select or drag the picture with them
         stopEvent: (e) => e.target instanceof Element && !!e.target.closest('.note-image-handle'),
-        destroy: () => window.removeEventListener('attachments-changed', load),
+        destroy: () => {
+          window.removeEventListener('attachments-changed', load)
+          showing(id, -1)
+        },
       }
     }
   },
