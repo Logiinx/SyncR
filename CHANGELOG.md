@@ -13,6 +13,9 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** What's new on the phone hides PC changes, a link shows them
 - **Fixed:** Window Layout said ✓ on windows of apps run as administrator (PC only)
 
+**Video** (PC only)
+- **Better:** much lighter on the PC while a live stream is in the list
+
 ## [2.7.0] - 2026-12-15
 
 **App**

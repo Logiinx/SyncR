@@ -12833,19 +12833,10 @@ button.history-row.selected {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  animation: live-dot 1.6s ease-in-out infinite;
 }
 
-/* Animations off: a still dot (1ms rounds would make it flicker) */
-.no-animations .video-live-dot {
-  animation: none !important;
-}
-
-@keyframes live-dot {
-  50% {
-    opacity: 0.3;
-  }
-}
+/* A still dot on purpose: any endless animation makes WebView2 redraw the whole window at the
+   screen's rate (240 a second), ~40 % of a core while idle. */
 
 .video-row-action {
   display: flex;

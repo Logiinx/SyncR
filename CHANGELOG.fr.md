@@ -13,6 +13,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** Nouveautés sur le téléphone masque les changements du PC, un lien les affiche
 - **Corrigé :** Disposition des fenêtres affichait ✓ sur les applications lancées en administrateur (PC uniquement)
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** bien plus léger pour le PC quand un live est dans la liste
+
 ## [2.7.0] - 2026-12-15
 
 **Application**
