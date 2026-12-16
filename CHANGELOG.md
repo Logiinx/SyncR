@@ -17,7 +17,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** live previews made ahead for quick sweeps (player ⚙️ → Miscellaneous)
 - **Better:** much lighter on the PC while a live stream is in the list
 - **Better:** the white band also on a live stream's previews
+- **Better:** tidier bar preview: time of day by a clock, no end time
 - **Changed:** Watched back on the left of the player bar (Settings → Video)
+- **Changed:** bar preview's “Loaded until” line off by default (⚙️ → Miscellaneous)
 
 **Games**
 - **Changed:** Completed, Paused and Dropped marks now sit under the cover

@@ -17,7 +17,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** aperçus du direct préparés à l’avance pour les survols rapides (lecteur ⚙️ → Divers)
 - **Amélioré :** bien plus léger pour le PC quand un live est dans la liste
 - **Amélioré :** la bande blanche aussi sur les aperçus d’un live
+- **Amélioré :** aperçu de la barre plus clair : heure près d’une horloge, sans heure de fin
 - **Changé :** Vue de retour à gauche dans la barre du lecteur (Paramètres → Vidéo)
+- **Changé :** ligne « Chargé jusqu’à » de l’aperçu masquée par défaut (⚙️ → Divers)
 
 **Jeux**
 - **Changé :** Terminé, En pause et Abandonné s’affichent sous la jaquette

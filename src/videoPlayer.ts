@@ -346,7 +346,7 @@ function controlsData() {
       goToWrong: t("That time isn't in this video"),
       copyLink: t('Copy link'),
       copyLinkAt: t('Copy link at {time}'),
-      loadedAhead: t('{time} loaded ahead (until {end})'),
+      loadedUntil: t('Loaded until {end}'),
       linkCopied: t('Link copied'),
       linkNotCopied: t("Couldn't copy the link"),
       dragSubtitles: t('Drag the subtitles to move them'),
@@ -391,6 +391,8 @@ function controlsData() {
       mostReplayedDetail: t('Curve above the bar: the most watched parts'),
       previewStretch: t('Preview stretch'),
       previewStretchDetail: t('White band: the part of the video the preview covers'),
+      tipLoaded: t('Loaded until'),
+      tipLoadedDetail: t('Over the loaded part: where loading ends'),
       livePreviews: t('Live previews ahead'),
       livePreviewsDetail: t('While live: all made in the background (~3 MB)'),
       // SponsorBlock's categories, named in the tip over the bar

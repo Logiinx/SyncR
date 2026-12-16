@@ -83,7 +83,7 @@ function playerControls(env, media) {
         <svg id="heat" viewBox="0 0 1000 100" preserveAspectRatio="none" hidden><path></path><path vector-effect="non-scaling-stroke"></path></svg>
         <div id="track"><div id="buffer"></div><div id="played"></div><div id="marked"></div><div id="marked-played"></div><div id="stretch" hidden></div></div>
         <div id="knob"></div>
-        <div id="tip" hidden><div id="tip-picture" hidden></div><div id="tip-time"></div><div id="tip-game" hidden></div><div id="tip-part" hidden><i></i><span></span></div><div id="tip-loaded" hidden></div></div>
+        <div id="tip" hidden><div id="tip-picture" hidden></div><div id="tip-time"></div><div id="tip-info" hidden><span id="tip-day" hidden>${icon('clock')}<span></span></span><span id="tip-game" hidden></span></div><div id="tip-part" hidden><i></i><span></span></div><div id="tip-loaded" hidden></div></div>
       </div>
       <div id="upnext" hidden><div id="upnext-picture"></div><div id="upnext-label"></div><div id="upnext-title"></div></div>
       <div id="goto" hidden><div class="menu-title" id="goto-title"></div><input id="goto-text" type="text" spellcheck="false" autocomplete="off"><div id="goto-note"></div></div>
@@ -436,6 +436,7 @@ function playerControls(env, media) {
   function tipLines(name, part) {
     $('tip-game').textContent = name || ''
     $('tip-game').hidden = !name
+    $('tip-info').hidden = !name && $('tip-day').hidden
     $('tip-part').hidden = !part
     if (!part) return
     $('tip-part').querySelector('i').style.background = part.color
@@ -444,8 +445,8 @@ function playerControls(env, media) {
 
   // The tip's time: the hovered one with its time of day (each player's fillTip calls it before
   // showPicture). A shown picture that tells its stretch (picture.from / .to, seconds) turns it into
-  // "start → end" and draws that stretch on the bar as a white band, so it's clear the picture is
-  // the start of it and how long it lasts. Twitch's own pictures while live have no stretch.
+  // the stretch's start and draws that stretch on the bar as a white band, so it's clear the picture
+  // is the start of it and how long it lasts. Twitch's own pictures while live have no stretch.
   // Its switch in ⚙️ → Miscellaneous, in each player's own part of the menu (on by default; off:
   // the hovered time only, as before). Each player keeps its own (Twitch's page and YouTube's).
   const STRETCH_KEY = 'syncr-preview-stretch'
@@ -465,14 +466,12 @@ function playerControls(env, media) {
     const stretch = stretchOn && bar?.length > 0 && picture?.from >= 0 && picture.to > picture.from ? picture : null
     const at = stretch ? stretch.from : tipSeconds
     const day = dayAt(at)
-    const time = $('tip-time')
-    time.textContent = clock(at)
-    if (stretch) {
-      const end = document.createElement('span')
-      end.textContent = ` → ${clock(Math.min(stretch.to, bar.length))}`
-      time.append(end)
-    }
-    if (day) time.append(` · ${day}`)
+    // Only the place in the video on top; the time of day under it, with a clock so it doesn't read
+    // as a length (the stretch's end is the white band's edge: user 2026-12-16, option B)
+    $('tip-time').textContent = clock(at)
+    $('tip-day').querySelector('span').textContent = day
+    $('tip-day').hidden = !day
+    $('tip-info').hidden = !day && $('tip-game').hidden
     $('stretch').hidden = !stretch
     if (!stretch) return
     // Both edges on whole screen pixels (as the marked parts), 2 px wide at least
@@ -488,7 +487,15 @@ function playerControls(env, media) {
   }
   // Over the loaded part ahead: how much is there, so it's clear how far it plays without internet,
   // and where it ends (the drawn part and its hover zone are at least 12 px wide, minutes past the
-  // real end on a long video: user 2026-12-15)
+  // real end on a long video: user 2026-12-15). Behind a switch in ⚙️ → Miscellaneous, off by
+  // default (user 2026-12-16), kept per player like Preview stretch.
+  const LOADED_KEY = 'syncr-tip-loaded'
+  let loadedOn = false
+  try { loadedOn = localStorage.getItem(LOADED_KEY) === '1' } catch {}
+  function toggleTipLoaded() {
+    loadedOn = !loadedOn
+    try { localStorage.setItem(LOADED_KEY, loadedOn ? '1' : '0') } catch {}
+  }
   let hovered = 0
   // At least 12 px wide from the knob (in seconds): on a long video a few minutes are only a sliver
   function loadedLeast() { return (12 / ($('progress').clientWidth || 1)) * media.duration() }
@@ -496,9 +503,9 @@ function playerControls(env, media) {
     const now = media.time()
     const ahead = media.bufferedEnd() - now
     const least = loadedLeast()
-    const over = dragging === null && ahead >= 1 && hovered >= now - least / 4 && hovered <= now + Math.max(ahead, least)
+    const over = loadedOn && dragging === null && ahead >= 1 && hovered >= now - least / 4 && hovered <= now + Math.max(ahead, least)
     $('tip-loaded').hidden = !over
-    if (over) $('tip-loaded').textContent = (labels.loadedAhead || '{time} ({end})').replace('{time}', clock(ahead)).replace('{end}', clock(now + ahead))
+    if (over) $('tip-loaded').textContent = (labels.loadedUntil || '{end}').replace('{end}', clock(now + ahead))
   }
   const partAt = (event) => {
     const area = $('progress').getBoundingClientRect()
@@ -2190,7 +2197,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
@@ -2276,10 +2283,15 @@ const CONTROLS_CSS = `
     text-align: center;
   }
   #tip-picture { margin: 2px -5px 4px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.08); background-repeat: no-repeat; }
-  #tip-time span { color: var(--text-dim, #9a9a9a); }
-  #tip-game { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim, #9a9a9a); }
+  #tip-info { display: flex; align-items: center; justify-content: center; max-width: 220px; margin: 0 auto; color: var(--text-dim, #9a9a9a); }
+  #tip-day { display: flex; align-items: center; gap: 4px; flex: none; }
+  #tip-day svg { width: 12px; height: 12px; flex: none; }
+  #tip-game { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #tip-day:not([hidden]) + #tip-game { margin-left: 0.3em; }
+  #tip-day:not([hidden]) + #tip-game::before { content: '· '; }
   #tip-part { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-dim, #9a9a9a); }
-  #tip-loaded { color: var(--text-dim, #9a9a9a); }
+  /* Apart from what the picture shows: under a thin line, a bit smaller */
+  #tip-loaded { margin: 3px -4px 0; padding-top: 1px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 11px; color: var(--text-dim, #9a9a9a); }
   #tip-part i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
   /* The next video's card over ⏭ (playNext): like the tip, its picture 16:9 */
   #upnext {

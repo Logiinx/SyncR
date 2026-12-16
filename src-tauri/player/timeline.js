@@ -312,6 +312,7 @@ function timelineMenu({ panel }) {
       drawMarks()
     }, labels.gameChangesDetail)
     row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail)
+    row(labels.tipLoaded, controls.tipLoadedOn(), controls.toggleTipLoaded, labels.tipLoadedDetail)
     row(labels.livePreviews, ownAhead, toggleOwnAhead, labels.livePreviewsDetail)
   }, 'misc')
 }
