@@ -2486,7 +2486,7 @@ button {
   z-index: 25;
 }
 
-/* One alert card: a strip on the left (the event's Google color, else the accent), the text
+/* One alert card: a line on the left (the event's Google color, else the accent; see below), the text
    (a click opens the event), then the card bar (CardBar.tsx): Done, Postpone (which unfolds its choices) */
 .reminder-alert {
   position: relative;
@@ -2878,10 +2878,10 @@ button {
   flex: 0 0 48px;
 }
 
-/* The bar's outer buttons follow the card's rounded bottom corners (inside its 4 px strip and 1 px
-   frame), so a fill or hover never pokes out */
+/* The bar's outer buttons follow the card's rounded bottom corners (inside its 1 px frame), so a
+   fill or hover never pokes out */
 .bar-card > .card-bar > :first-child {
-  border-bottom-left-radius: 4px 7px;
+  border-bottom-left-radius: 7px;
 }
 
 .bar-card > .card-bar > :last-child {
@@ -3038,8 +3038,7 @@ button {
 }
 
 /* The card's bar (MailBar) across the reader's bottom, edge to edge like on a card: out to the
-   reader's sides past its padding, its bottom corners rounded like the reader's (inside the
-   4 px strip on the left, so 4 px wide there) */
+   reader's sides past its padding, its bottom corners rounded like the reader's (inside its frame) */
 .mail-reader .card-bar {
   flex-shrink: 0;
   margin: 12px -14px -12px -15px;
@@ -9551,8 +9550,8 @@ img[data-fade] {
   fill: currentColor;
 }
 
-/* Completed check, Paused or Dropped in the cover's top right corner (GameBadge; 100%: a gold ring instead): a dark round
-   badge so it reads on any cover */
+/* Completed check, Paused or Dropped in the cover's top right corner (GameBadge; 100%: a gold ring instead): a dark badge
+   with small rounded corners, so it reads on any cover */
 .game-row-cover {
   position: relative;
   display: flex;
