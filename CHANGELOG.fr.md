@@ -5,12 +5,15 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** clic droit sur un espace vide de la barre du haut : Paramètres, Nouvelle note… (PC uniquement)
+- **Nouveau :** Ctrl+, ouvre les Paramètres de partout (PC uniquement)
 - **Nouveau :** Disposition des fenêtres signale un raccourci déjà pris par une autre application (PC uniquement)
 - **Amélioré :** repères de couleur plus doux : fines lignes arrondies sur onglets, listes, notifications, cartes
 - **Amélioré :** le repère des listes glisse vers le nouvel élément, un plus pâle suit la souris
 - **Amélioré :** les images des écrans dans les Paramètres montrent bien la barre des tâches (PC uniquement)
 - **Amélioré :** les derniers boutons et étiquettes ronds ont des coins arrondis comme le reste
 - **Amélioré :** les vieilles données dont SyncR n’a plus besoin sont effacées, il reste léger
+- **Changé :** les Paramètres rouvrent sur leur première page après un redémarrage (PC uniquement)
 - **Changé :** Nouveautés sur le téléphone masque les changements du PC, un lien les affiche
 - **Corrigé :** Disposition des fenêtres affichait ✓ sur les applications lancées en administrateur (PC uniquement)
 - **Corrigé :** les grandes fenêtres comme les Paramètres placées trop bas

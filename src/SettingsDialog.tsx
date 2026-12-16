@@ -126,11 +126,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     setQuery(text)
     pageRef.current?.scrollTo({ top: 0 })
   }
-  // The section shown on the right of the sidebar: the last one looked at on this device (PC).
+  // The section shown on the right of the sidebar: the last one looked at (savedSection).
   // On a phone the list shows first and a section opens in its place (phoneOpen).
   const [section, setSection] = useState(() => {
-    if (start) write(SECTION_KEY, start)
-    return start ?? read(SECTION_KEY, 'notes')
+    if (start) saveSection(start)
+    return start ?? savedSection()
   })
   const [phoneOpen, setPhoneOpen] = useState(!!start)
   const pageRef = useRef<HTMLDivElement>(null)
@@ -139,7 +139,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   function openSection(id: string, part?: string) {
     setQuery('')
     setSection(id)
-    write(SECTION_KEY, id)
+    saveSection(id)
     setPhoneOpen(true)
     pageRef.current?.scrollTo({ top: 0 })
     partToShow.current = part ?? null
@@ -873,8 +873,17 @@ function tabColorItems(kind: ColorIcon, current: string, pick: (color: string) =
   return [white, ...colors.map((item, index) => (index === 0 ? { ...item, divider: true } : item))]
 }
 
-// The section Settings opens on (the last one looked at, this device only)
+// The section Settings opens on: the last one looked at. PC: only until the app closes, then
+// the first one again (user 2026-12-16); phone: kept on the device.
 const SECTION_KEY = 'syncr.settingsSection'
+let pcSection: string | null = null
+function savedSection(): string {
+  return isPcApp() ? (pcSection ?? 'notes') : read(SECTION_KEY, 'notes')
+}
+function saveSection(id: string) {
+  if (isPcApp()) pcSection = id
+  else write(SECTION_KEY, id)
+}
 
 // Google Calendar's state when signed in
 const connectedText = () => {

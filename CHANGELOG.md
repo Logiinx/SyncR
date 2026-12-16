@@ -5,12 +5,15 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** right-click an empty spot of the top bar: Settings, New note… (PC only)
+- **New:** Ctrl+, opens Settings from anywhere (PC only)
 - **New:** Window Layout shows a shortcut another app already uses (PC only)
 - **Better:** softer color marks: thin rounded lines on tabs, lists, notifications, cards
 - **Better:** the mark in lists slides to the new item, a faint one follows the mouse
 - **Better:** screen pictures in Settings show the taskbar clearly (PC only)
 - **Better:** the last round buttons and tags now have rounded corners like the rest
 - **Better:** old data SyncR no longer needs is cleared, so it stays light
+- **Changed:** Settings opens on its first page again after a restart (PC only)
 - **Changed:** What's new on the phone hides PC changes, a link shows them
 - **Fixed:** Window Layout said ✓ on windows of apps run as administrator (PC only)
 - **Fixed:** tall windows like Settings sitting low, with a thin gap below

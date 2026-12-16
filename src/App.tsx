@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t, useLanguage } from './i18n'
-import { ChevronLeft, Menu, Pencil, Pin, PinOff, Plus, Trash2, X } from 'lucide-react'
+import { ChevronLeft, Menu, Pencil, Pin, PinOff, Plus, RefreshCw, Settings, Trash2, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -39,7 +39,7 @@ import { useMissed } from './mailAlerts'
 import MailView from './MailView'
 import { startCalendarChecks } from './calendarEvents'
 import { startNoteHistory } from './noteHistory'
-import UpdateBanner from './UpdateBanner'
+import UpdateBanner, { checkForUpdates } from './UpdateBanner'
 import WhatsNew from './WhatsNew'
 import SyncButton from './SyncButton'
 import PhoneButton from './PhoneButton'
@@ -118,6 +118,18 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [setBoardOpen, setSidebarOpen])
 
+  // Ctrl+, (PC): open Settings from anywhere
+  useEffect(() => {
+    if (!isPcApp()) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.shiftKey || e.altKey || e.key !== ',') return
+      e.preventDefault()
+      setSettingsOpen(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // "Pin" in the toolbar: show the Board so the new card is visible
   useEffect(() => {
     const open = () => {
@@ -133,6 +145,8 @@ function App() {
   const [menu, setMenu] = useState<{ noteId: string; x: number; y: number; tab?: boolean } | null>(null)
   const [dialog, setDialog] = useState<DialogRequest | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Right-click on an empty spot of the top bar (PC): Settings, New note, Check for updates
+  const [barMenu, setBarMenu] = useState<{ x: number; y: number } | null>(null)
   // A module's ⚙️, a click on the mouse battery's taskbar strip, or "Hardware settings…" in the
   // Hardware widget's menu opens Settings on that section (a new key starts it there again when
   // Settings was already open)
@@ -339,7 +353,16 @@ function App() {
   return (
     <div className="app">
       {/* Also the window title bar: empty areas marked data-tauri-drag-region move the window */}
-      <header className="topbar" data-tauri-drag-region>
+      <header
+        className="topbar"
+        data-tauri-drag-region
+        onContextMenu={(e) => {
+          // Only the empty spots (they're the ones that move the window): tabs and buttons have their own
+          if (!isPcApp() || !(e.target as HTMLElement).hasAttribute('data-tauri-drag-region')) return
+          e.preventDefault()
+          setBarMenu({ x: e.clientX, y: e.clientY })
+        }}
+      >
         <button
           className="menu-button"
           onClick={() => {
@@ -463,6 +486,18 @@ function App() {
                   { label: t('Rename'), icon: Pencil, divider: menu.tab, onClick: () => askRename(menu.noteId) },
                   { label: t('Delete'), icon: Trash2, danger: true, onClick: () => askDelete(menu.noteId) },
                 ]),
+          ]}
+        />
+      )}
+      {barMenu && (
+        <ContextMenu
+          x={barMenu.x}
+          y={barMenu.y}
+          onClose={() => setBarMenu(null)}
+          items={[
+            { label: t('Settings'), icon: Settings, detail: 'Ctrl+,', onClick: () => setSettingsOpen(true) }, // i18n-ok
+            { label: t('New note'), icon: Plus, onClick: newNote },
+            { label: t('Check for updates'), icon: RefreshCw, divider: true, onClick: () => void checkForUpdates() },
           ]}
         />
       )}
