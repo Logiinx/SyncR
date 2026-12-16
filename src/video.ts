@@ -14,7 +14,7 @@ import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
 import { joinedAlone, leaveQueue, replaceInQueue, useQueue } from './videoQueue'
 import { addTwitchGames } from './videoTwitch'
 import { saveMutedAhead } from './mutedSound'
-import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
+import { betterTitles, checkTitles, tidyTitles, useDeArrow, withBetterTitle } from './videoTitles'
 import { hasVideo } from './platform'
 
 // The Video tab: a feed of new videos from followed YouTube and Twitch channels. For the owner's
@@ -541,6 +541,7 @@ export async function checkVideos(only?: string[]) {
     if (!stoppedOffline) await checkGone().catch((e) => console.warn('Video check failed', e))
     // In the background: downloads can take minutes, the list doesn't wait for them
     if (!stoppedOffline) void saveMutedAhead(videoKept)
+    if (!stoppedOffline) void tidyTitles().catch((e) => console.warn('Tidying video titles failed', e))
     // Also what failed earlier and is waiting for its retry
     const playlists = await db.videoPlaylists.filter((playlist) => !playlist.deleted).toArray()
     const waiting = [...follows.flatMap((item) => failureMessage(failures.get(item.id))), ...playlists.flatMap((item) => failureMessage(playlistFailures.get(item.id)))]

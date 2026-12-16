@@ -114,6 +114,15 @@ export async function betterTitles(): Promise<Map<string, string>> {
   return new Map(rows.flatMap((row) => (row.title ? [[row.id, row.title] as const] : [])))
 }
 
+// Removes the titles of videos this device no longer has (a follow removed, an added video or a
+// playlist gone, an old watched one removed): they'd pile up forever. Asked again if it comes back.
+export async function tidyTitles() {
+  const [rows, videos, added, playlists] = await Promise.all([db.videoTitles.toArray(), db.videos.toArray(), db.addedVideos.toArray(), db.playlistVideos.toArray()])
+  const kept = new Set([...videos.map((video) => video.id), ...added.map((video) => video.videoId), ...playlists.flatMap((list) => list.videos.map((video) => video.id))])
+  const gone = rows.filter((row) => !kept.has(row.id)).map((row) => row.id)
+  if (gone.length) await db.videoTitles.bulkDelete(gone)
+}
+
 // A video with its better title, the original kept for the hover card
 export function withBetterTitle<V extends { id: string; title: string }>(video: V, better: Map<string, string>): V & { originalTitle?: string } {
   const title = better.get(video.id)
