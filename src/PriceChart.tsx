@@ -74,9 +74,11 @@ function PriceChart({ history, className }: { history: PriceChange[]; className:
   // (a change without its normal price counts only its price, so the scale never breaks)
   const top = Math.max(1, ...history.map((change) => Math.max(change.price, Number.isFinite(change.regular) ? change.regular : 0)))
 
-  // Its width in CSS pixels (the drawing's own units, so lines and text stay sharp)
-  useEffect(() => {
+  // Its width in CSS pixels (the drawing's own units, so lines and text stay sharp). Measured
+  // before the first frame, so the line shows with the window instead of a frame later.
+  useLayoutEffect(() => {
     const element = box.current!
+    setWidth(element.clientWidth)
     const observer = new ResizeObserver(() => setWidth(element.clientWidth))
     observer.observe(element)
     return () => observer.disconnect()
