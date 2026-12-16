@@ -14,6 +14,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** What's new on the phone hides PC changes, a link shows them
 - **Fixed:** Window Layout said ✓ on windows of apps run as administrator (PC only)
 - **Fixed:** tall windows like Settings sitting low, with a thin gap below
+- **Fixed:** stacked windows in Window Layout showing each other's names (PC only)
 
 **Video** (PC only)
 - **New:** live previews made ahead for quick sweeps (player ⚙️ → Miscellaneous)

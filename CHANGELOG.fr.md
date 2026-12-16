@@ -14,6 +14,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** Nouveautés sur le téléphone masque les changements du PC, un lien les affiche
 - **Corrigé :** Disposition des fenêtres affichait ✓ sur les applications lancées en administrateur (PC uniquement)
 - **Corrigé :** les grandes fenêtres comme les Paramètres placées trop bas
+- **Corrigé :** fenêtres empilées dans Disposition des fenêtres mêlant leurs noms (PC uniquement)
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** aperçus du direct préparés à l’avance pour les survols rapides (lecteur ⚙️ → Divers)

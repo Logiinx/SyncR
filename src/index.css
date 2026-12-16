@@ -7387,6 +7387,11 @@ button {
   overflow: hidden;
 }
 
+/* The screen's name stays readable over the (solid) windows */
+.window-layout-picture .screen-picture-name {
+  z-index: 2;
+}
+
 .window-layout-window {
   position: absolute;
   min-width: 6px;
@@ -7396,7 +7401,8 @@ button {
   overflow: hidden;
   border: 1px solid var(--app-color);
   border-radius: 3px;
-  background: color-mix(in srgb, var(--app-color) 12%, transparent);
+  /* Solid, so windows stacked under it don't show their names through it */
+  background: color-mix(in srgb, var(--app-color) 12%, var(--bg));
   color: var(--app-color);
   font: inherit;
   font-size: 10px;
