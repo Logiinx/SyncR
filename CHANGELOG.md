@@ -24,6 +24,7 @@ All notable changes to SyncR. Newest version first.
 
 **Games**
 - **Better:** a game opened again shows its prices at once, updated quietly
+- **Better:** Upcoming games show their prices at once, like To buy ones
 - **Better:** a game window shows developer, publisher, modes and trailer at once
 - **Changed:** Completed, Paused and Dropped marks now sit under the cover
 

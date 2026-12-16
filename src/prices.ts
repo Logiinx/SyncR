@@ -181,6 +181,10 @@ export const knownDiscount = (igdbId: number) => cache.get(igdbId)?.prices?.stea
 // The games that show prices in the lists: To buy, and watched Upcoming games (pre-orders)
 export const hasPriceLine = (game: Game) => game.status === 'tobuy' || (game.status === 'waiting' && isWatched(game))
 
+// Prices loaded ahead, so their game windows open with them (user, 2026-12-16): the lines above,
+// plus every Upcoming game (pre-ordered or not, watched or not)
+const pricesAhead = (game: Game) => hasPriceLine(game) || game.status === 'waiting'
+
 // Prices of all those games at once: at start (games.ts) and when the To buy or Upcoming list
 // opens. Only those older than CACHE_MS are asked again. Quietly does nothing when it can't.
 // While it runs, a price line not known yet shows a placeholder (listPricesLoading).
@@ -194,7 +198,7 @@ export async function loadListPrices() {
   loadsChanged(1)
   try {
     if (!isComplete(await loadConnection())) return
-    const games = await db.games.filter((g) => hasPriceLine(g) && !g.deleted).toArray()
+    const games = await db.games.filter((g) => pricesAhead(g) && !g.deleted).toArray()
     if (games.length > 0) await gamePrices(games.map((g) => g.igdbId))
   } catch (e) {
     console.warn('Price lookup failed', e)

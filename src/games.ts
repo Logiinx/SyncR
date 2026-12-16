@@ -449,7 +449,7 @@ export function startGameChecks() {
     }
     void refreshPlaytimes() // in the background: slow on purpose (one game every 1.5 s)
     void refreshGameExtras() // developer, publisher, modes, trailer: missing or week-old ones
-    // To buy (and watched Upcoming) prices, once per start, after the first sync brought the list up to date
+    // To buy and Upcoming prices, once per start, after the first sync brought the list up to date
     // and the price alert checks (every hour, see startWatchChecks); a minute later the editions (game windows)
     if (!pricesLoaded) {
       pricesLoaded = true
