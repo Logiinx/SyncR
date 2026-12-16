@@ -67,6 +67,11 @@ export const app = {
   'Update failed: {error}': 'Échec de la mise à jour : {error}',
   '**{version}** is ready.': '**{version}** est prête.',
   "What's new in v{version}": 'Nouveautés de la v{version}',
+  'Phone changes only': 'Changements du téléphone seulement',
+  'Phone and PC changes': 'Changements du téléphone et du PC',
+  'show PC ones ({n})': 'afficher ceux du PC ({n})',
+  'hide PC ones': 'masquer ceux du PC',
+  'Only PC changes in this version.': 'Seulement des changements pour le PC dans cette version.',
   // The Android app's updates (updater.ts)
   'GitHub answered {status}': 'GitHub a répondu {status}',
   'The download failed ({status})': 'Le téléchargement a échoué ({status})',

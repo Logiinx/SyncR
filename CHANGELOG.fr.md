@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** le repère des listes glisse vers le nouvel élément, un plus pâle suit la souris
 - **Amélioré :** les images des écrans dans les Paramètres montrent bien la barre des tâches (PC uniquement)
 - **Amélioré :** les derniers boutons et étiquettes ronds ont des coins arrondis comme le reste
+- **Changé :** Nouveautés sur le téléphone masque les changements du PC, un lien les affiche
 - **Corrigé :** Disposition des fenêtres affichait ✓ sur les applications lancées en administrateur (PC uniquement)
 
 ## [2.7.0] - 2026-12-15

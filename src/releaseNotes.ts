@@ -1,0 +1,42 @@
+// The changelog's notes, read for "What's new" (WhatsNew.tsx). Here without any window code, so
+// the tests can use it.
+
+export interface Release {
+  version: string
+  date?: number // from the heading's "- 2026-11-12"; an update's notes have none
+  body: string[] // the lines under the version heading
+}
+
+// "**Video**": an area's name, on a line of its own
+export const AREA = /^\*\*([^*]+)\*\*$/
+// " (PC only)" at the end of an area's name or a line: shown as a small dim tag (like Settings'
+// "synced"), in the changelog's own language (i18n-ok: changelog text, not shown texts)
+export const PC_ONLY = / \((PC only|PC uniquement)\)$/
+
+// On a phone (user, 2026-12-16): the release without its PC-only changes (lines tagged " (PC only)",
+// and every line of an area tagged so), and how many were left out. An area left empty goes too.
+export function phoneRelease(release: Release): [Release, number] {
+  const body: string[] = []
+  let heading: string | null = null // the area's name, kept once one of its lines is
+  let pcArea = false
+  let hidden = 0
+  for (const line of release.body) {
+    const text = line.replace(PC_ONLY, '')
+    if (/^###\s/.test(text) || AREA.test(text)) {
+      heading = line
+      pcArea = PC_ONLY.test(line)
+    }
+    else if (pcArea || (line.startsWith('- ') && PC_ONLY.test(line))) hidden += line.startsWith('- ') ? 1 : 0
+    else {
+      if (heading) body.push(heading)
+      heading = null
+      body.push(line)
+    }
+  }
+  return [{ ...release, body }, hidden]
+}
+
+// Something in these releases for the phone (else the window doesn't open there)
+export function hasPhoneChanges(releases: Release[]) {
+  return releases.some((release) => phoneRelease(release)[0].body.length > 0)
+}

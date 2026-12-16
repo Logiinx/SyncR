@@ -7,6 +7,8 @@ import Window from './Window'
 import CloseButton from './CloseButton'
 import { richText } from './richText'
 import { shortDate } from './dates'
+import { isPcApp } from './platform'
+import { AREA, PC_ONLY, hasPhoneChanges, phoneRelease, type Release } from './releaseNotes'
 import { AppWindow, Bell, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
 
 // After an update, shows once what changed since the version last used on this device.
@@ -19,17 +21,6 @@ const SEEN_KEY = 'syncr.lastVersion'
 const FRENCH_NOTES = '<!-- fr -->'
 const ENGLISH_END = /^---\s*$/m
 
-interface Release {
-  version: string
-  date?: number // from the heading's "- 2026-11-12"; an update's notes have none
-  body: string[] // the lines under the version heading
-}
-
-// "**Video**": an area's name, on a line of its own
-const AREA = /^\*\*([^*]+)\*\*$/
-// " (PC only)" at the end of an area's name or a line: shown as a small dim tag (like Settings'
-// "synced"), in the changelog's own language (i18n-ok: changelog text, not shown texts)
-const PC_ONLY = / \((PC only|PC uniquement)\)$/
 
 // The line without its " (PC only)", and the tag to put after it
 function pcOnly(line: string): [string, ReactNode] {
@@ -111,6 +102,7 @@ function ReleaseNotes({ release, showVersion }: { release: Release; showVersion:
     }
   }
   flushList()
+  if (!blocks.length) blocks.push(<p key={0} className="whats-new-empty">{t('Only PC changes in this version.')}</p>)
   return (
     <section>
       {showVersion && (
@@ -145,7 +137,13 @@ export function WhatsNewDialog(props: {
   onUpdate?: () => void
   onClose: () => void
 }) {
-  const { releases, onUpdate, onClose } = props
+  const { onUpdate, onClose } = props
+  // On a phone the PC-only changes are hidden, a link under the title shows them (not remembered)
+  const [showPc, setShowPc] = useState(false)
+  const phone = !isPcApp()
+  const filtered = props.releases.map(phoneRelease)
+  const hidden = phone ? filtered.reduce((sum, [, count]) => sum + count, 0) : 0
+  const releases = hidden && !showPc ? filtered.map(([release]) => release) : props.releases
 
   return (
     <Window className="dialog whats-new" label={t("What's new")} onClose={onClose}>
@@ -153,6 +151,15 @@ export function WhatsNewDialog(props: {
         <h2>{t("What's new in v{version}", { version: props.version ?? __APP_VERSION__ })}</h2>
         <CloseButton onClick={onClose} />
       </div>
+      {hidden > 0 && (
+        <p className="whats-new-filter">
+          {showPc ? t('Phone and PC changes') : t('Phone changes only')}
+          {' · '}
+          <button className="text-link" onClick={() => setShowPc(!showPc)}>
+            {showPc ? t('hide PC ones') : t('show PC ones ({n})', { n: hidden })}
+          </button>
+        </p>
+      )}
       <div className="whats-new-body">
         {releases.map((r) => (
           <ReleaseNotes key={r.version} release={r} showVersion={releases.length > 1} />
@@ -180,7 +187,9 @@ function WhatsNew() {
   useEffect(() => write(SEEN_KEY, __APP_VERSION__), [])
 
   const releases = since ? releasesSince(since) : []
-  if (!releases.length) return null
+  // On a phone, versions with only PC changes don't open it
+  const forPhone = isPcApp() || hasPhoneChanges(releases)
+  if (!releases.length || !forPhone) return null
   return <WhatsNewDialog releases={releases} onClose={() => setSince(null)} />
 }
 

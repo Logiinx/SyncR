@@ -5574,6 +5574,20 @@ button {
   color: var(--text);
 }
 
+/* Phone: "Phone changes only · show PC ones (17)", a small dim line under the title (user,
+   2026-12-16, mockup whats-new-phone.html W2) */
+.whats-new-filter {
+  margin: 0 0 8px;
+  font-size: 0.85em;
+  color: var(--text-dim);
+}
+
+/* Phone: a version with only PC changes */
+.whats-new-body .whats-new-empty {
+  color: var(--text-dim);
+  font-style: italic;
+}
+
 .whats-new-date {
   font-size: 0.8em;
   font-weight: normal;
