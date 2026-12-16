@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-16
+
 **Application**
 - **Nouveau :** tous les raccourcis clavier dans Paramètres → Raccourcis (Ctrl+/ sur le PC)
 - **Nouveau :** clic droit sur un espace vide de la barre du haut : Paramètres, Nouvelle note… (PC uniquement)

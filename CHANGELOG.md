@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-16
+
 **App**
 - **New:** every keyboard shortcut in Settings → Shortcuts (Ctrl+/ on the PC)
 - **New:** right-click an empty spot of the top bar: Settings, New note… (PC only)
