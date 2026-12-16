@@ -23,6 +23,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** bar preview's “Loaded until” line off by default (⚙️ → Miscellaneous)
 
 **Games**
+- **Better:** a game opened again shows its prices at once, updated quietly
 - **Changed:** Completed, Paused and Dropped marks now sit under the cover
 
 ## [2.7.0] - 2026-12-15

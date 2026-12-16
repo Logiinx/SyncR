@@ -23,6 +23,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** ligne « Chargé jusqu’à » de l’aperçu masquée par défaut (⚙️ → Divers)
 
 **Jeux**
+- **Amélioré :** un jeu rouvert affiche ses prix tout de suite, mis à jour en silence
 - **Changé :** Terminé, En pause et Abandonné s’affichent sous la jaquette
 
 ## [2.7.0] - 2026-12-15

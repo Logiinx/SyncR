@@ -211,24 +211,21 @@ export function formatEuros(value: number | string): string {
 
 // Prices still fresh in the cache: a game window shows them from its first frame, with no
 // loading moment (a window drawn short, then growing at once, jumped)
-function knownPrices(igdbId: number) {
-  const cached = cache.get(igdbId)
-  return cached && Date.now() - cached.time < CACHE_MS ? cached.prices : undefined
-}
-
 // One game's prices for the game windows: undefined while loading, null when there's nothing
-// to show (not on Steam, game search not set up, offline)
+// to show (not on Steam, game search not set up, offline). A price older than CACHE_MS shows at
+// once and is asked again quietly (user, 2026-12-16: no gray lines for a game already seen); a
+// failed refresh keeps it.
 export function useGamePrices(igdbId: number): GamePrices | null | undefined {
-  const [prices, setPrices] = useState<GamePrices | null | undefined>(() => knownPrices(igdbId))
+  const [prices, setPrices] = useState<GamePrices | null | undefined>(() => cache.get(igdbId)?.prices)
   useEffect(() => {
     let current = true
-    const known = knownPrices(igdbId)
-    setPrices(known)
-    if (known !== undefined) return
+    const cached = cache.get(igdbId)
+    setPrices(cached?.prices)
+    if (cached && Date.now() - cached.time < CACHE_MS) return
     loadConnection()
       .then((connection) => (isComplete(connection) ? gamePrices([igdbId]) : null))
-      .then((result) => current && setPrices(result?.get(igdbId) ?? null))
-      .catch(() => current && setPrices(null))
+      .then((result) => current && setPrices(result?.get(igdbId) ?? cached?.prices ?? null))
+      .catch(() => current && setPrices(cached?.prices ?? null))
     return () => {
       current = false
     }
