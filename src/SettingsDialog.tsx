@@ -11,12 +11,10 @@ import { WhatsNewDialog, recentReleases } from './WhatsNew'
 import { loadEditing, saveEditing, type Editing } from './editing'
 import {
   CARD_STYLES,
-  DEFAULT_SITES,
   GROUP_STYLES,
   CARD_ORDERS,
   HOVER_SIZES,
   loadLinkPreviewSettings,
-  parseSites,
   saveLinkPreviewSettings,
   type CardStyle,
   type GroupStyle,
@@ -93,6 +91,7 @@ import { pinLockOn } from './secrets'
 import { getKey } from './crypto'
 import { ALL_DAY_ALERTS, allDayAlertText, saveAllDayAlert, useAllDayAlert } from './eventAlerts'
 import PostponeSetting from './PostponeSetting'
+import SitesSetting from './SitesSetting'
 import { percentText, plural, t, useLanguage, validChoice } from './i18n'
 import SecretField from './SecretField'
 import { useNarrow } from './useNarrow'
@@ -434,21 +433,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           <option value="all">{t('All links')}</option>
         </select>
       </SettingRow>
-      <SettingRow
-        className="settings-row-sites"
-        label={t('Sites')}
-        synced
-        sub
-        off={(links.style === 'off' && links.hover === 'off') || links.allSites}
-        desc={t('Separated by commas.')}
-        about={t('A site’s subdomains count too (x.com covers m.x.com).')}
-      >
-        <SitesInput
-          sites={links.sites}
-          disabled={(links.style === 'off' && links.hover === 'off') || links.allSites}
-          onChange={(sites) => updateLinks({ sites })}
-        />
-      </SettingRow>
+      <SitesSetting
+        sites={links.sites}
+        disabled={(links.style === 'off' && links.hover === 'off') || links.allSites}
+        onChange={(sites) => updateLinks({ sites })}
+      />
     </>
   )
   const alertsCard = (
@@ -1109,40 +1098,6 @@ const FADE_CHOICES = [
   { seconds: 30, name: '30 s' },
   { seconds: 60, name: '1 min' },
 ]
-
-// The sites whose links get a card: typed as "github.com, x.com", saved when leaving the field.
-// Emptied: back to the default sites (as the placeholder shows). A text area that wraps and grows
-// with its text: scrolling a single line sideways kept the cursor out of view at the end (PC) or
-// when the keyboard moved it (Chrome on Android).
-function SitesInput({ sites, disabled, onChange }: { sites: string[]; disabled: boolean; onChange: (sites: string[]) => void }) {
-  const [text, setText] = useState(sites.join(', '))
-  const save = () => {
-    // Untouched: nothing saved (the list syncs: an old copy here mustn't replace a newer one)
-    if (text === sites.join(', ')) return
-    const parsed = parseSites(text)
-    const chosen = parsed.length ? parsed : DEFAULT_SITES
-    setText(chosen.join(', '))
-    onChange(chosen)
-  }
-  return (
-    <textarea
-      className="settings-sites"
-      rows={1}
-      value={text}
-      disabled={disabled}
-      placeholder={DEFAULT_SITES.join(', ')}
-      spellCheck={false}
-      aria-label={t('Sites')}
-      onChange={(e) => setText(e.target.value.replace(/\s*[\r\n]+\s*/g, ', '))} // pasted lines
-      onBlur={save}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter') return
-        e.preventDefault() // no new line: Enter is done
-        e.currentTarget.blur()
-      }}
-    />
-  )
-}
 
 // A choice of sounds (sounds.ts): a dropdown, and ▶ to hear it again (picking one plays it)
 function SoundChoice({ value, onChange }: { value: SoundId; onChange: (id: SoundId) => void }) {

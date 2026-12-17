@@ -5,7 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Notes**
-- **Nouveau :** clic droit sur un lien pour activer ou couper les cartes de tout son site
+- **Nouveau :** sites des cartes en un clic : clic droit sur un lien, ou + Ajouter dans les Paramètres
 
 **Vidéo** (PC uniquement)
 - **Petites corrections :** aide du décalage du chat dans l’ordre des boutons

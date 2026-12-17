@@ -39,14 +39,14 @@ export default function PostponeSetting() {
   }
   return (
     <SettingRow
-      className="postpone-row"
+      className="tags-row"
       label={t('Postpone choices')}
       synced
       desc={t('The buttons under Postpone on a reminder, up to 5.')}
       about={t('Type them like in the card’s box: 45, 2h, 18:30, tomorrow 9… All-day events keep Tomorrow, In 3 days and Next week.')}
     >
       {choices && (
-        <span className="postpone-setting">
+        <span className="tags-setting">
           <span className="pick-tags">
             {choices.map((choice) => {
               const name = postponeLabel(choice)
@@ -88,7 +88,7 @@ export default function PostponeSetting() {
             )}
           </span>
           {text.trim() && (
-            <span className={problem ? 'postpone-setting-hint bad' : 'postpone-setting-hint'}>
+            <span className={problem ? 'tags-setting-hint bad' : 'tags-setting-hint'}>
               {problem ?? t('Enter adds “{name}”', { name: postponeLabel(rule!) })}
             </span>
           )}

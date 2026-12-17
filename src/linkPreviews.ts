@@ -1,4 +1,4 @@
-import { Extension, type Editor } from '@tiptap/react'
+import { Extension, type Editor, type JSONContent } from '@tiptap/react'
 import { compactNumber, plural, t, textKey, type TextKey } from './i18n'
 import { Copy, ExternalLink, GlobeOff, Link2Off, Pencil, RectangleHorizontal } from 'lucide-react'
 import type { MenuItem } from './ContextMenu'
@@ -194,6 +194,22 @@ function webHost(href: string) {
 
 // The listed sites a host belongs to (x.com for m.x.com)
 const sitesFor = (host: string, sites: string[]) => sites.filter((site) => host === site || host.endsWith(`.${site}`))
+
+// Settings → Links → Sites, "+ Add": the sites your notes and Board cards link to that aren't
+// listed yet, by main domain, most links first. Only links that would get a card count (their
+// text is their address).
+export async function siteSuggestions(sites: string[]) {
+  const [notes, cards] = await Promise.all([db.notes.toArray(), db.cards.toArray()])
+  const counts = new Map<string, number>()
+  const walk = (node: JSONContent) => {
+    const href = node.marks?.find((mark) => mark.type === 'link')?.attrs?.href as string | undefined
+    const host = href && node.text && simplify(href) === simplify(node.text) ? webHost(href) : null
+    if (host && !sitesFor(host, sites).length) counts.set(mainDomain(host), (counts.get(mainDomain(host)) ?? 0) + 1)
+    node.content?.forEach(walk)
+  }
+  for (const item of [...notes, ...cards.filter((card) => !card.deleted)]) if (item.content) walk(item.content)
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([site, links]) => ({ site, links }))
+}
 
 // ---------- Cache ----------
 
