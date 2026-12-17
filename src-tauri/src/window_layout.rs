@@ -21,10 +21,10 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, SetLastError, ERROR_ACCESS_DENIED, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+use windows_sys::Win32::Graphics::Dwm::{DwmFlush, DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows_sys::Win32::Graphics::Gdi::{
-  ClientToScreen, DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromWindow, ReleaseDC, BITMAP, BITMAPINFO,
-  BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY,
+  BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromRect, MonitorFromWindow, ReleaseDC, SelectObject, BITMAP, BITMAPINFO, SRCCOPY,
+  BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::Shell::{SHDefExtractIconW, SHGetStockIconInfo, SHGSI_ICONLOCATION, SHSTOCKICONINFO, SIID_APPLICATION};
@@ -621,7 +621,32 @@ fn to_corner(corner: Corner) {
   let free = info.rcWork;
   let hide = lock(&CONFIG).as_ref().is_some_and(|config| config.hide_borders);
   let b = if hide { borders(window, &now) } else { RECT { left: 0, top: 0, right: 0, bottom: 0 } };
-  // The borders past the edges: the content fits the free area, not the frame
+  let spot = corner_spot(corner, &now, &free, &b);
+  // Past an edge that another screen touches, a border may show on that screen: tested
+  let next = [
+    neighbor(monitor, RECT { left: free.left - b.left, right: free.left, ..spot }),
+    neighbor(monitor, RECT { left: free.right, right: free.right + b.right, ..spot }),
+    neighbor(monitor, RECT { top: free.top - b.top, bottom: free.top, ..spot }),
+    neighbor(monitor, RECT { top: free.bottom, bottom: free.bottom + b.bottom, ..spot }),
+  ];
+  let target = if next.iter().all(Option::is_none) { spot } else { tested_spot(window, corner, &now, &free, &b, &next) };
+  // Twice, as in put_back: the app may resize itself and its invisible borders change
+  for _ in 0..2 {
+    move_frame(window, &target);
+  }
+  let words = words();
+  let text = match corner {
+    Corner::BottomLeft => words.bottom_left,
+    Corner::BottomRight => words.bottom_right,
+    Corner::TopLeft => words.top_left,
+    Corner::TopRight => words.top_right,
+  };
+  badge(true, &text, &name_of(window));
+}
+
+// Where the frame goes in that corner of the free area, its borders b past the edges:
+// the content fits the free area, not the frame
+fn corner_spot(corner: Corner, now: &RECT, free: &RECT, b: &RECT) -> RECT {
   let width = (now.right - now.left).min(free.right - free.left + b.left + b.right);
   let height = (now.bottom - now.top).min(free.bottom - free.top + b.top + b.bottom);
   let left = match corner {
@@ -632,18 +657,132 @@ fn to_corner(corner: Corner) {
     Corner::TopLeft | Corner::TopRight => free.top - b.top,
     Corner::BottomLeft | Corner::BottomRight => free.bottom + b.bottom - height,
   };
-  // Twice, as in put_back: the app may resize itself and its invisible borders change
-  for _ in 0..2 {
-    move_frame(window, &RECT { left, top, right: left + width, bottom: top + height });
+  RECT { left, top, right: left + width, bottom: top + height }
+}
+
+// The part of strip (past the free area's edge) that lies on another screen, if any
+fn neighbor(monitor: HMONITOR, strip: RECT) -> Option<RECT> {
+  if strip.right <= strip.left || strip.bottom <= strip.top {
+    return None;
   }
-  let words = words();
-  let text = match corner {
-    Corner::BottomLeft => words.bottom_left,
-    Corner::BottomRight => words.bottom_right,
-    Corner::TopLeft => words.top_left,
-    Corner::TopRight => words.top_right,
+  let other = unsafe { MonitorFromRect(&strip, MONITOR_DEFAULTTONULL) };
+  if other.is_null() || other == monitor {
+    return None;
+  }
+  let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..unsafe { std::mem::zeroed() } };
+  // info has its size set, as Windows asks
+  if unsafe { GetMonitorInfoW(other, &mut info) } == 0 {
+    return None;
+  }
+  let screen = info.rcMonitor;
+  let part = RECT {
+    left: strip.left.max(screen.left),
+    top: strip.top.max(screen.top),
+    right: strip.right.min(screen.right),
+    bottom: strip.bottom.min(screen.bottom),
   };
-  badge(true, &text, &name_of(window));
+  (part.right > part.left && part.bottom > part.top).then_some(part)
+}
+
+// Borders that would go onto another screen (next, per side: left, right, top, bottom) are
+// tested: the window sits inside, then pushed over, and SyncR looks at that screen. A border the
+// app paints itself (Claude) shows there: it stays inside, where it looks like the window's own
+// edge. A see-through one (hidden by a tool) shows nothing: past the edge, it leaves no gap.
+fn tested_spot(window: HWND, corner: Corner, now: &RECT, free: &RECT, b: &RECT, next: &[Option<RECT>; 4]) -> RECT {
+  let sizes = [b.left, b.right, b.top, b.bottom];
+  let with = |kept: [bool; 4]| {
+    let size = |side: usize| if kept[side] { sizes[side] } else { 0 };
+    RECT { left: size(0), right: size(1), top: size(2), bottom: size(3) }
+  };
+  let outside = next.map(|strip| strip.is_none());
+  let inner = corner_spot(corner, now, free, &with(outside));
+  // Each strip, where the window is both inside and pushed over; and the border's own pixels
+  // when inside (the strip moved in by the border's size)
+  let strips: Vec<Option<(RECT, RECT)>> = next
+    .iter()
+    .enumerate()
+    .map(|(side, strip)| {
+      let s = (*strip)?;
+      let s = if side < 2 { RECT { top: s.top.max(inner.top), bottom: s.bottom.min(inner.bottom), ..s } } else { RECT { left: s.left.max(inner.left), right: s.right.min(inner.right), ..s } };
+      let n = sizes[side];
+      let own = match side {
+        0 => RECT { left: s.left + n, right: s.right + n, ..s },
+        1 => RECT { left: s.left - n, right: s.right - n, ..s },
+        2 => RECT { top: s.top + n, bottom: s.bottom + n, ..s },
+        _ => RECT { top: s.top - n, bottom: s.bottom - n, ..s },
+      };
+      (s.right > s.left && s.bottom > s.top).then_some((s, own))
+    })
+    .collect();
+  for _ in 0..2 {
+    move_frame(window, &inner);
+  }
+  settle();
+  let before: Vec<Option<(Vec<u32>, Vec<u32>)>> =
+    strips.iter().map(|pair| pair.and_then(|(strip, own)| Some((screen_pixels(&strip)?, screen_pixels(&own)?)))).collect();
+  for _ in 0..2 {
+    move_frame(window, &corner_spot(corner, now, free, b));
+  }
+  settle();
+  let mut kept = [true; 4];
+  for side in 0..4 {
+    if next[side].is_none() {
+      continue;
+    }
+    // Can't tell (no pixels): inside, nothing spills
+    let shows = match (strips[side], &before[side]) {
+      (Some((strip, _)), Some((there, own))) => screen_pixels(&strip).is_none_or(|after| alike(&after, own) >= 0.9 && alike(&after, there) < 0.9),
+      _ => true,
+    };
+    kept[side] = !shows;
+  }
+  corner_spot(corner, now, free, &with(kept))
+}
+
+// Waits until the screen shows the window where it was just moved
+fn settle() {
+  std::thread::sleep(Duration::from_millis(60));
+  unsafe { DwmFlush() };
+}
+
+// What the screen shows in rect, one number per pixel (top row first)
+fn screen_pixels(rect: &RECT) -> Option<Vec<u32>> {
+  let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
+  if width <= 0 || height <= 0 {
+    return None;
+  }
+  let mut header: BITMAPINFO = unsafe { std::mem::zeroed() };
+  header.bmiHeader = BITMAPINFOHEADER {
+    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+    biWidth: width,
+    biHeight: -height, // top row first
+    biPlanes: 1,
+    biBitCount: 32,
+    biCompression: BI_RGB,
+    ..unsafe { std::mem::zeroed() }
+  };
+  let mut pixels = vec![0u32; (width * height) as usize];
+  unsafe {
+    let screen = GetDC(null_mut());
+    let copy = CreateCompatibleDC(screen);
+    let bitmap = CreateCompatibleBitmap(screen, width, height);
+    let old = SelectObject(copy, bitmap);
+    let copied = BitBlt(copy, 0, 0, width, height, screen, rect.left, rect.top, SRCCOPY) != 0;
+    SelectObject(copy, old);
+    // pixels has room for height rows of width 32-bit pixels, as header asks
+    let rows = if copied { GetDIBits(copy, bitmap, 0, height as u32, pixels.as_mut_ptr() as *mut _, &mut header, DIB_RGB_COLORS) } else { 0 };
+    DeleteObject(bitmap);
+    DeleteDC(copy);
+    ReleaseDC(null_mut(), screen);
+    (rows == height).then_some(pixels)
+  }
+}
+
+// The share of pixels that look the same in a and b (a tiny difference allowed)
+fn alike(a: &[u32], b: &[u32]) -> f32 {
+  let close = |x: u32, y: u32| (0..3).all(|i| (((x >> (8 * i)) & 255) as i32 - ((y >> (8 * i)) & 255) as i32).abs() <= 8);
+  let same = a.iter().zip(b).filter(|(x, y)| close(**x, **y)).count();
+  same as f32 / a.len().max(1) as f32
 }
 
 // The visible border on each side: from the frame to the app's content (1–2 px on Windows 11).

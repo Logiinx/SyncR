@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** hidden window borders showing on the screen next door (PC only)
+
 ## [2.8.4] - 2026-12-17
 
 **App**

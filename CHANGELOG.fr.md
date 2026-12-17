@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** bordures cachées visibles sur l’écran voisin (PC uniquement)
+
 ## [2.8.4] - 2026-12-17
 
 **Application**
