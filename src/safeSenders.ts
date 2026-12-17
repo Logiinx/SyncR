@@ -1,4 +1,5 @@
 import { read, write } from './localState'
+import { mainDomain } from './mainDomain'
 
 // Safe senders: their emails open with web images shown (MailReader.tsx). Kept on this PC only
 // (Mail is PC only, nothing of it goes to Dropbox). A company is trusted by its main domain
@@ -10,9 +11,6 @@ export const SAFE_SENDERS_KEY = 'mail-safe-senders'
 // Free mail services: anyone can have an address there
 const FREE_MAIL = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|aol|icloud|me|mac|proton|protonmail|pm|gmx|web|mail|yandex|zoho|laposte|orange|free|sfr|wanadoo|libero|t-online)\./
 
-// Endings that take two parts (example.co.uk → main domain example.co.uk, not co.uk)
-const TWO_PART_END = /\.(co|com|org|net|gov|ac|edu|ne|or|go)\.[a-z]{2}$/
-
 // "Jane <jane@example.com>" or a bare address → jane@example.com (lower case), else ''. The
 // address is the last <…> outside quotes: a name like "<news@amazon.com>" can't pose as it.
 export function senderAddress(from: string) {
@@ -23,9 +21,7 @@ export function senderAddress(from: string) {
 
 // What "Always" trusts for this address: its main domain, or the address on a free mail service
 export function trustFor(address: string) {
-  const domain = address.split('@')[1] ?? ''
-  const parts = domain.split('.')
-  const main = parts.slice(TWO_PART_END.test(domain) ? -3 : -2).join('.')
+  const main = mainDomain(address.split('@')[1] ?? '')
   return FREE_MAIL.test(main) ? address : main
 }
 

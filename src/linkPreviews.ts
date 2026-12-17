@@ -1,6 +1,6 @@
 import { Extension, type Editor } from '@tiptap/react'
 import { compactNumber, plural, t, textKey, type TextKey } from './i18n'
-import { Copy, ExternalLink, Link2Off, Pencil, RectangleHorizontal } from 'lucide-react'
+import { Copy, ExternalLink, GlobeOff, Link2Off, Pencil, RectangleHorizontal } from 'lucide-react'
 import type { MenuItem } from './ContextMenu'
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { liveQuery } from 'dexie'
@@ -16,6 +16,7 @@ import { shortDate } from './dates'
 import { svgIcon, type SvgIconName } from './svgIcons'
 import { siteLogo } from './siteLogos'
 import { animationsOn, growOpen, shrinkThen } from './animations'
+import { mainDomain } from './mainDomain'
 
 // Link cards: a website link in a note is shown as a small card (title, description, picture),
 // so you know what it is without opening it. The page is read by our proxy (/preview in
@@ -176,16 +177,23 @@ function wantsCard(href: string, text: string, settings: LinkPreviewSettings) {
 
 // A web link to one of the chosen sites (or any, with "All links")
 function forChosenSite(href: string, settings: LinkPreviewSettings) {
-  let host: string
+  const host = webHost(href)
+  return host !== null && (settings.allSites || sitesFor(host, settings.sites).length > 0)
+}
+
+// A web link's host without "www." (lower case), null for other links
+function webHost(href: string) {
   try {
     const url = new URL(href)
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false
-    host = url.hostname.toLowerCase().replace(/^www\./, '')
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+    return url.hostname.toLowerCase().replace(/^www\./, '')
   } catch {
-    return false
+    return null
   }
-  return settings.allSites || settings.sites.some((site) => host === site || host.endsWith(`.${site}`))
 }
+
+// The listed sites a host belongs to (x.com for m.x.com)
+const sitesFor = (host: string, sites: string[]) => sites.filter((site) => host === site || host.endsWith(`.${site}`))
 
 // ---------- Cache ----------
 
@@ -557,7 +565,8 @@ export function linkMenu(editor: Editor, target: HTMLElement, canEdit: boolean) 
   // on a plain link in the text (which otherwise keeps the normal menu)
   const plays = playsHere(href)
   const shownPlain = !card && settings.plain.includes(href)
-  if (!card && !shownPlain && !plays) return null
+  const site = siteItem(href, card ? null : (link?.textContent ?? ''), settings)
+  if (!card && !shownPlain && !plays && !site) return null
   const items: MenuItem[] = [{ label: t('Copy link'), icon: Copy, onClick: () => void navigator.clipboard.writeText(href) }]
   if (card) {
     const end = editor.view.posAtDOM(card, 0) // the card sits at its link's end
@@ -574,10 +583,39 @@ export function linkMenu(editor: Editor, target: HTMLElement, canEdit: boolean) 
       ? { label: t('Show as plain link'), icon: Link2Off, divider: true, onClick: () => saveLinkPreviewSettings({ plain: [...settings.plain, href] }) }
       : { label: t('Show as card'), icon: RectangleHorizontal, divider: true, onClick: () => saveLinkPreviewSettings({ plain: settings.plain.filter((h) => h !== href) }) },
   )
+  if (site) items.push({ ...site, divider: !card && !shownPlain })
   // Opening elsewhere last, after its own actions, like every menu's "Open in …" (no line of its own)
   if (plays) items.push({ label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(href) })
   const preview = previews.get(href)
   return { items, header: { title: (preview && parts(href, preview).title) || href, subtitle: preview ? href : undefined } }
+}
+
+// The site's own item, while cards are only for the listed sites: on a plain link that would be a card if
+// its site were listed (its text is its address), "Show cards for youtube.com" adds the main site; on a card,
+// "No cards for x.com" takes its site off the list (not the last one: an empty list means the default
+// sites). text: the plain link's text, null on a card.
+function siteItem(href: string, text: string | null, settings: LinkPreviewSettings): MenuItem | null {
+  const host = webHost(href)
+  if (!host || settings.allSites || (settings.style === 'off' && settings.hover === 'off')) return null
+  const listed = sitesFor(host, settings.sites)
+  if (text === null) {
+    if (!listed.length) return null
+    const last = listed.length === settings.sites.length
+    return {
+      label: t('No cards for {site}', { site: listed[0] }),
+      icon: GlobeOff,
+      disabled: last,
+      hint: last ? t('The only site in the list') : undefined,
+      onClick: () => saveLinkPreviewSettings({ sites: settings.sites.filter((s) => !listed.includes(s)) }),
+    }
+  }
+  if (listed.length || simplify(href) !== simplify(text) || settings.plain.includes(href)) return null
+  const site = mainDomain(host)
+  return {
+    label: t('Show cards for {site}', { site }),
+    icon: RectangleHorizontal,
+    onClick: () => saveLinkPreviewSettings({ sites: [...settings.sites, site] }),
+  }
 }
 
 // The cursor at the end of the link: its address shows instead of the card, ready to edit

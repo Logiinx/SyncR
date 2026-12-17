@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Notes**
+- **New:** right-click a link to turn cards on or off for its whole site
+
 **Video** (PC only)
 - **Small fixes:** chat timing hint reads in button order
 
