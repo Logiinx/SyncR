@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.8.6] - 2026-12-17
+
 **Vidéo** (PC uniquement)
 - **Changé :** la file d’attente passe en haut de la liste quand le Board est ouvert
 
