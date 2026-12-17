@@ -435,7 +435,7 @@ function App() {
         ) : activeId === MAIL_TAB && mailOn && openTabs.includes(MAIL_TAB) ? (
           <MailView />
         ) : activeId === VIDEO_TAB && videoOn && openTabs.includes(VIDEO_TAB) ? (
-          <VideoView />
+          <VideoView boardOpen={boardOpen} />
         ) : showNote ? (
           // key: a fresh view and editor for each note
           <NoteView key={activeNote.id} note={activeNote} autoFocus={activeNote.id === newNoteId} />

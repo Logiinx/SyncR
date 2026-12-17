@@ -139,7 +139,7 @@ export default function VideoSection() {
         <SettingRow
           label={t('Queue')}
           desc={t('Where the Queue stays in view.')}
-          about={t('On top, it stays above the list while it scrolls; a narrow window puts it there too.')}
+          about={t('On top, it stays above the list while it scrolls; the Board open or a narrow window puts it there too.')}
         >
           <select value={queuePlace} onChange={(e) => setQueuePlace(e.target.value as QueuePlace)}>
             <option value="right">{t('On the right')}</option>

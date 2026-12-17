@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Changed:** the Queue moves on top of the list while the Board is open
+
 ## [2.8.5] - 2026-12-17
 
 **App**

@@ -92,8 +92,8 @@ export const video = {
   'Your folders, months and channels: which side.': 'Vos dossiers, les mois et les chaînes : de quel côté.',
   'It stays at the window’s edge.': 'Elle reste au bord de la fenêtre.',
   'Where the Queue stays in view.': 'Où la file d’attente reste visible.',
-  'On top, it stays above the list while it scrolls; a narrow window puts it there too.':
-    'En haut, elle reste au-dessus de la liste quand celle-ci défile ; une fenêtre étroite la met aussi là.',
+  'On top, it stays above the list while it scrolls; the Board open or a narrow window puts it there too.':
+    'En haut, elle reste au-dessus de la liste quand celle-ci défile ; le Board ouvert ou une fenêtre étroite la met aussi là.',
   'On the right': 'À droite',
   'On the left': 'À gauche',
   'On top of the list': 'En haut de la liste',

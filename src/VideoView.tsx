@@ -535,7 +535,7 @@ function useTocSpy(pageRef: RefObject<HTMLElement | null>, listRef: RefObject<HT
 }
 
 // The Video tab (video.ts). Uses the Games tab's page layout (.games).
-function VideoView() {
+function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const pageRef = useRef<HTMLElement>(null)
   usePage(pageRef)
   const columnRef = useRef<HTMLDivElement>(null)
@@ -635,11 +635,12 @@ function VideoView() {
   const listRef = useRef<HTMLElement>(null) // the list, or all its columns (the Queue on the right, To watch's names)
   const toc = list === 'towatch' // the column layout (columnLines, filteredRows)
   // The Queue as a small list on a side, in view while the list scrolls (user, 2026-12-08), unless
-  // set to show on top (Settings → Video) or the window is too narrow for it. queueRight: on a side,
+  // set to show on top (Settings → Video), the Board is open (user, 2026-12-17: its cards were too big
+  // on top with it closed) or the window is too narrow for it. queueRight: on a side,
   // queueLeft: that side is the left. The column of names: at the window's edge, left or right.
   const queuePlace = useQueuePlace()
   const columnRight = useColumnRight()
-  const queueRight = showQueue && queuePlace !== 'top' && toc && room >= 3
+  const queueRight = showQueue && queuePlace !== 'top' && !boardOpen && toc && room >= 3
   const queueLeft = queueRight && toc && queuePlace === 'left'
   const columnWidths = useColumnWidths(queueRight ? (queueLeft ? 'left' : 'right') : null, columnRight ? 'right' : 'left') // dragged on their line
   // The list loading counts as a change all at once too: its rows don't grow in when the tab opens
