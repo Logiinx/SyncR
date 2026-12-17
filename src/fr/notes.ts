@@ -132,6 +132,8 @@ export const notes = {
   'Show cards for {site}': 'Afficher des cartes pour {site}',
   'No cards for {site}': 'Plus de cartes pour {site}',
   'The only site in the list': 'Le seul site de la liste',
+  "No card: its page can't be read": 'Pas de carte : sa page ne peut pas être lue',
+  'A file download, for example': 'Un téléchargement de fichier, par exemple',
   '{count} star': '{count} étoile',
   '{count} stars': '{count} étoiles',
   '{count} like': '{count} j’aime',

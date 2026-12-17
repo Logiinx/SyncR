@@ -581,9 +581,13 @@ export function linkMenu(editor: Editor, target: HTMLElement, canEdit: boolean) 
   // on a plain link in the text (which otherwise keeps the normal menu)
   const plays = playsHere(href)
   const shownPlain = !card && settings.plain.includes(href)
-  const site = siteItem(href, card ? null : (link?.textContent ?? ''), settings)
-  if (!card && !shownPlain && !plays && !site) return null
+  // A link that should be a card but whose page couldn't be read (a file download, a page that
+  // refuses the proxy, offline): its menu says why, rather than the browser's menu
+  const unread = !card && wantsCard(href, link?.textContent ?? '', settings) && previews.has(href) && !previews.get(href)
+  const site = siteItem(href, card || unread ? null : (link?.textContent ?? ''), settings)
+  if (!card && !shownPlain && !plays && !site && !unread) return null
   const items: MenuItem[] = [{ label: t('Copy link'), icon: Copy, onClick: () => void navigator.clipboard.writeText(href) }]
+  if (unread) items.push({ label: t("No card: its page can't be read"), icon: RectangleHorizontal, disabled: true, divider: true, hint: t('A file download, for example') })
   if (card) {
     const end = editor.view.posAtDOM(card, 0) // the card sits at its link's end
     items.push({
@@ -599,7 +603,7 @@ export function linkMenu(editor: Editor, target: HTMLElement, canEdit: boolean) 
       ? { label: t('Show as plain link'), icon: Link2Off, divider: true, onClick: () => saveLinkPreviewSettings({ plain: [...settings.plain, href] }) }
       : { label: t('Show as card'), icon: RectangleHorizontal, divider: true, onClick: () => saveLinkPreviewSettings({ plain: settings.plain.filter((h) => h !== href) }) },
   )
-  if (site) items.push({ ...site, divider: !card && !shownPlain })
+  if (site) items.push({ ...site, divider: !card && !shownPlain && !unread })
   // Opening elsewhere last, after its own actions, like every menu's "Open in …" (no line of its own)
   if (plays) items.push({ label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(href) })
   const preview = previews.get(href)
@@ -609,7 +613,7 @@ export function linkMenu(editor: Editor, target: HTMLElement, canEdit: boolean) 
 // The site's own item, while cards are only for the listed sites: on a plain link that would be a card if
 // its site were listed (its text is its address), "Show cards for youtube.com" adds the main site; on a card,
 // "No cards for x.com" takes its site off the list (not the last one: an empty list means the default
-// sites). text: the plain link's text, null on a card.
+// sites). text: the plain link's text, null on a card (or a link that should be one but can't be read).
 function siteItem(href: string, text: string | null, settings: LinkPreviewSettings): MenuItem | null {
   const host = webHost(href)
   if (!host || settings.allSites || (settings.style === 'off' && settings.hover === 'off')) return null

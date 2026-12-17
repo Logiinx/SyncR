@@ -7,6 +7,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Nouveau :** les raccourcis de coin peuvent cacher la bordure hors de l’écran (PC uniquement)
 
+**Notes**
+- **Corrigé :** clic droit sur un lien qui ne peut pas devenir une carte : le menu de SyncR
+
 ## [2.8.3] - 2026-12-17
 
 **Notes**
