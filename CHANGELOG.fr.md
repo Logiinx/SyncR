@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.8.3] - 2026-12-17
+
 **Notes**
 - **Nouveau :** sites des cartes en un clic : clic droit sur un lien, ou + Ajouter dans les Paramètres
 

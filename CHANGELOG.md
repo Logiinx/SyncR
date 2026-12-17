@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.8.3] - 2026-12-17
+
 **Notes**
 - **New:** link card sites in one click: right-click a link, or + Add in Settings
 
