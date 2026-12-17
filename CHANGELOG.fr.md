@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.8.7] - 2026-12-17
+
 **Vidéo** (PC uniquement)
 - **Amélioré :** la file d’attente sur le côté s’affiche aussi en vignettes en vue Grille
 
