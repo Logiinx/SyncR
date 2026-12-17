@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.8.4] - 2026-12-17
+
 **Application**
 - **Nouveau :** les raccourcis de coin peuvent cacher la bordure hors de l’écran (PC uniquement)
 

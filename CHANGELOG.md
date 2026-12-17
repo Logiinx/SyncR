@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.8.4] - 2026-12-17
+
 **App**
 - **New:** corner shortcuts can hide the window border off-screen, no gap (PC only)
 
