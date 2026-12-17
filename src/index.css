@@ -11825,6 +11825,29 @@ button.history-row.selected {
   width: clamp(100px, 40cqw, 224px);
 }
 
+/* In Grid, tiles like the list's (user, 2026-12-17, mockup video-queue-side-grid.html A): at least
+   192 px, so one per line at its usual width, two once dragged wider; the list's text sizes. Its
+   lines stay at the top while it grows to the page's height during a drag (.dragging). */
+.video-queue-column.grid {
+  align-content: start;
+}
+
+.video-queue-column.grid > .video-queue-head {
+  grid-column: 1 / -1;
+}
+
+.video-queue-column.grid .video-thumb {
+  width: 100%;
+}
+
+.video-queue-column.grid .video-row .video-title {
+  font-size: 1em;
+}
+
+.video-queue-column.grid .video-row .video-meta {
+  font-size: 0.85em;
+}
+
 /* Its times: smaller only when the picture is too narrow for the longest one at 12 px (under 116 px):
    the picture's width less the badge's padding and margin (16 px), shared by its 8.4 × size */
 .video-queue-column .video-duration {

@@ -390,7 +390,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   // No row it can go to on screen (or one channel chosen), and not for the Queue: nowhere to go
   if (!list || !page || (!queue && ![...list.querySelectorAll<HTMLElement>('[data-drop-folder]')].some(accepts) && !sideLines.some(lineTakes))) return
 
-  // The Queue on the right (its own list, never a grid): its gap opens there, and the row follows the
+  // The Queue on the right (its own list, a grid in Grid): its gap opens there, and the row follows the
   // mouse sideways to reach it
   const queueList = queue ? page.querySelector<HTMLElement>(`.${QUEUE_COLUMN}`) : null
   const across = !!queueList && queueList !== list

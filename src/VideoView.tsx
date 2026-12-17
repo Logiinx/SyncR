@@ -1115,13 +1115,14 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     ))
   }
   // On the right (queueRight, mockup video-column-variants.html "Chosen"): its header, its videos as
-  // small rows. Never folds. Its own scrolling list (videoDrag.ts QUEUE_COLUMN). Its dashed "drag a
+  // small rows, or tiles like the list's in Grid (user, 2026-12-17, mockup video-queue-side-grid.html
+  // A). Never folds. Its own scrolling list (videoDrag.ts QUEUE_COLUMN). Its dashed "drag a
   // video here" box at the bottom went (user, 2026-12-09: space for nothing).
   // On top (onTop, mockup video-topics-8.html): pinned above the list, its videos as small cards side
-  // by side (useQueueTopFit). Its "Drag a video here" hint in the header went (user, 2026-12-09).
+  // by side (useQueueTopFit), in Grid too. Its "Drag a video here" hint in the header went (user, 2026-12-09).
   function queueColumn(onTop = false) {
     return (
-      <ul ref={onTop ? queueTopRef : undefined} className={`video-list video-queue-column${onTop ? ' video-queue-top' : ''}`}>
+      <ul ref={onTop ? queueTopRef : undefined} className={`video-list video-queue-column${onTop ? ' video-queue-top' : layout === 'grid' ? ' grid' : ''}`}>
         <li className="video-queue-head" data-queue-head="">
           <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
           <span className="video-text">

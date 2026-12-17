@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Better:** the Queue on the side shows tiles in Grid view too
+
 ## [2.8.6] - 2026-12-17
 
 **Video** (PC only)
