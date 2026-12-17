@@ -20,10 +20,10 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::core::BOOL;
-use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, SetLastError, ERROR_ACCESS_DENIED, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, SetLastError, ERROR_ACCESS_DENIED, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows_sys::Win32::Graphics::Gdi::{
-  DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromWindow, ReleaseDC, BITMAP, BITMAPINFO,
+  ClientToScreen, DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromWindow, ReleaseDC, BITMAP, BITMAPINFO,
   BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -34,7 +34,7 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, Qu
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, VK_END, VK_HOME, VK_NEXT, VK_PRIOR};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
+  CreateWindowExW, DefWindowProcW, GetClientRect, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPlacement, SetWindowPos, ShowWindow, TranslateMessage, CHILDID_SELF,
   EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOREDRAW, SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE,
@@ -123,6 +123,10 @@ pub struct Place {
 #[serde(rename_all = "camelCase")]
 pub struct Config {
   on: bool,
+  // Corner shortcuts: the strip between the visible frame and the app's content (its border,
+  // hidden by a tool such as a Windhawk mod) goes past the screen edge, so no gap shows
+  #[serde(default)]
+  hide_borders: bool,
   #[serde(default)]
   apps: Vec<App>,
   #[serde(default)]
@@ -615,15 +619,18 @@ fn to_corner(corner: Corner) {
   // info has its size set, as Windows asks
   let (Some(now), true) = (frame(window), unsafe { GetMonitorInfoW(monitor, &mut info) } != 0) else { return };
   let free = info.rcWork;
-  let width = (now.right - now.left).min(free.right - free.left);
-  let height = (now.bottom - now.top).min(free.bottom - free.top);
+  let hide = lock(&CONFIG).as_ref().is_some_and(|config| config.hide_borders);
+  let b = if hide { borders(window, &now) } else { RECT { left: 0, top: 0, right: 0, bottom: 0 } };
+  // The borders past the edges: the content fits the free area, not the frame
+  let width = (now.right - now.left).min(free.right - free.left + b.left + b.right);
+  let height = (now.bottom - now.top).min(free.bottom - free.top + b.top + b.bottom);
   let left = match corner {
-    Corner::BottomLeft | Corner::TopLeft => free.left,
-    Corner::BottomRight | Corner::TopRight => free.right - width,
+    Corner::BottomLeft | Corner::TopLeft => free.left - b.left,
+    Corner::BottomRight | Corner::TopRight => free.right + b.right - width,
   };
   let top = match corner {
-    Corner::TopLeft | Corner::TopRight => free.top,
-    Corner::BottomLeft | Corner::BottomRight => free.bottom - height,
+    Corner::TopLeft | Corner::TopRight => free.top - b.top,
+    Corner::BottomLeft | Corner::BottomRight => free.bottom + b.bottom - height,
   };
   // Twice, as in put_back: the app may resize itself and its invisible borders change
   for _ in 0..2 {
@@ -637,6 +644,25 @@ fn to_corner(corner: Corner) {
     Corner::TopRight => words.top_right,
   };
   badge(true, &text, &name_of(window));
+}
+
+// The visible border on each side: from the frame to the app's content (1–2 px on Windows 11).
+// More is no border: on top it's a title bar, whose border is as thick as the sides'.
+fn borders(window: HWND, frame: &RECT) -> RECT {
+  const MOST: i32 = 6;
+  let mut client = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+  let mut origin = POINT { x: 0, y: 0 }; // the content's top left on screen
+  // client and origin are as big as Windows writes
+  let got = unsafe { GetClientRect(window, &mut client) != 0 && ClientToScreen(window, &mut origin) != 0 };
+  if !got || client.right <= 0 || client.bottom <= 0 {
+    return RECT { left: 0, top: 0, right: 0, bottom: 0 };
+  }
+  let side = |gap: i32| if (0..=MOST).contains(&gap) { gap } else { 0 };
+  let left = side(origin.x - frame.left);
+  let right = side(frame.right - (origin.x + client.right));
+  let bottom = side(frame.bottom - (origin.y + client.bottom));
+  let top = if (0..=MOST).contains(&(origin.y - frame.top)) { origin.y - frame.top } else { left.min(right) };
+  RECT { left, top, right, bottom }
 }
 
 // ---------- A window shows ----------

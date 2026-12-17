@@ -6,7 +6,7 @@ import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { t } from './i18n'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 import { FillSwitch } from './tabLines'
-import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, retryTakenKeys, setWindowLayoutOn, useTakenKeys, useWindowLayout, type WindowApp } from './windowLayout'
+import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, retryTakenKeys, setHideBorders, setWindowLayoutOn, useTakenKeys, useWindowLayout, type WindowApp } from './windowLayout'
 
 // Settings → Window Layout (PC; mockup .claude/mockups/window-layout.html, option C): on or off,
 // the three shortcuts, then the saved windows (windowLayout.ts): the picture of the screens with
@@ -65,6 +65,10 @@ export default function WindowLayoutSection() {
               <kbd key={name} className={key(name)}>{label}</kbd>
             ))}
           </span>
+        </SettingRow>
+        <SettingRow label={t('Hide the border off-screen')} desc={t('No gap when a tool hides window borders.')} sub
+          about={t('Windows keeps a thin border around each window. If a tool hides it, a 1–2 px gap shows at the screen edge: this moves the border just past it. Off: the border touches the edge, as Windows does.')}>
+          <input type="checkbox" checked={settings.hideBorders} onChange={(e) => setHideBorders(e.target.checked)} />
         </SettingRow>
         <h4 className="settings-card-sub">{t('Saved windows')}</h4>
         {settings.apps.length ? (

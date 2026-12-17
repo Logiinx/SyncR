@@ -301,6 +301,10 @@ export const settings = {
   'Ctrl+Alt and the key at that corner.': 'Ctrl+Alt et la touche de ce coin.',
   'Of the screen it’s on, just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.':
     'Sur l’écran où elle se trouve, juste au-dessus de la barre des tâches. Elle garde sa taille, réduite seulement si elle ne tient pas.',
+  'Hide the border off-screen': 'Cacher la bordure hors de l’écran',
+  'No gap when a tool hides window borders.': 'Pas d’espace quand un outil cache les bordures.',
+  'Windows keeps a thin border around each window. If a tool hides it, a 1–2 px gap shows at the screen edge: this moves the border just past it. Off: the border touches the edge, as Windows does.':
+    'Windows garde une fine bordure autour de chaque fenêtre. Si un outil la cache, un espace de 1 à 2 px apparaît au bord de l’écran : la bordure passe alors juste au-delà. Désactivé : la bordure touche le bord, comme le fait Windows.',
   // Keys as printed on French keyboards
   'Home|key': 'Début',
   'PgUp|key': 'Pg préc',

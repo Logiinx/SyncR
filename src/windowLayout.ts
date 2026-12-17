@@ -42,13 +42,15 @@ export const ICON_SIZES = { list: 20, picture: 12 }
 
 interface Settings {
   on: boolean
+  hideBorders: boolean // corner shortcuts: the window’s invisible border goes past the screen edge
   apps: WindowApp[]
 }
 
-const KEY = 'syncr.windowLayout' // on or off, this device
+const KEY = 'syncr.windowLayout' // on or off and hideBorders, this device
 const SETTING = 'windowlayout' // the list (lower case: Dropbox lists file names in lower case)
 
-let current: Settings = { on: read<{ on?: boolean }>(KEY, {}).on === true, apps: [] }
+const device = read<{ on?: boolean; hideBorders?: boolean }>(KEY, {})
+let current: Settings = { on: device.on === true, hideBorders: device.hideBorders === true, apps: [] }
 let loaded = false // the list read from the database (until then, nothing is sent)
 const listeners = new Set<() => void>()
 
@@ -70,9 +72,16 @@ export function useWindowLayout() {
 }
 
 export function setWindowLayoutOn(on: boolean) {
-  write(KEY, { on })
+  write(KEY, { on, hideBorders: current.hideBorders })
   if (!on) setTaken([])
   update({ on })
+}
+
+// A tool (a Windhawk mod) may hide window borders: the 1–2 px a window keeps around it then look
+// like a gap at the screen edge, so the corner shortcuts push them past it (window_layout.rs to_corner)
+export function setHideBorders(hideBorders: boolean) {
+  write(KEY, { on: current.on, hideBorders })
+  update({ hideBorders })
 }
 
 // The shortcuts another app already has (window_layout.rs register_keys), by name: "save",
@@ -116,7 +125,7 @@ function send() {
   sentZoom = currentZoom()
   const apps = current.apps.map(({ icons, ...app }) => ({ ...app, iconSizes: Object.keys(icons).map(Number) }))
   const iconSizes = Object.values(ICON_SIZES).map((size) => size * sentZoom)
-  invoke('window_layout_config', { config: { on: current.on, apps, words: badgeWords(), iconSizes } }).catch(console.error)
+  invoke('window_layout_config', { config: { on: current.on, hideBorders: current.hideBorders, apps, words: badgeWords(), iconSizes } }).catch(console.error)
 }
 
 // Settings opened: SyncR's scale may have changed since, so the icons wanted are other sizes
