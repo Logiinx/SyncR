@@ -926,16 +926,26 @@ function drawChatPanel({ title, row, choices, element: menu }) {
   })
 }
 
-// Timing: −5 −1 value +1 +5 (the look of YouTube's subtitle size, controls.js), changed in place
+// Timing: −5 −1 value +1 +5 (the look of YouTube's subtitle size, controls.js), "Later" / "Earlier"
+// over each pair, the value in words ("35 s earlier"), "Back in sync" while not 0. Changed in place.
 function drawTiming(title, menu) {
   title(labels.chatTiming)
   const line = document.createElement('div')
   line.className = 'menu-size chat-steps'
   const value = document.createElement('span')
   value.className = 'menu-size-value'
+  const reset = document.createElement('button')
+  reset.className = 'chat-reset'
+  reset.textContent = labels.chatBackInSync
+  reset.onclick = () => {
+    setChatShift(0)
+    draw()
+  }
   const draw = () => {
-    const sign = chatShift > 0 ? '+' : chatShift < 0 ? '−' : '' // i18n-ok
-    value.textContent = sign + labels.chatSeconds.replace('{n}', Math.abs(chatShift))
+    const words = chatShift > 0 ? labels.chatSecondsEarlier : labels.chatSecondsLater
+    value.textContent = chatShift ? words.replace('{n}', Math.abs(chatShift)) : labels.chatInSync
+    value.classList.toggle('zero', !chatShift)
+    reset.style.visibility = chatShift ? '' : 'hidden' // keeps its room: the menu doesn't change width
     buttons.forEach((button, index) => { button.disabled = index < 2 ? chatShift <= -SHIFT_MAX : chatShift >= SHIFT_MAX })
   }
   const buttons = [-5, -1, 1, 5].map((by) => {
@@ -947,11 +957,21 @@ function drawTiming(title, menu) {
     }
     return button
   })
+  const side = (name, pair) => {
+    const box = document.createElement('div')
+    box.className = 'chat-side'
+    const label = document.createElement('small')
+    label.textContent = name
+    const row = document.createElement('div')
+    row.append(...pair)
+    box.append(label, row)
+    return box
+  }
   draw()
-  line.append(buttons[0], buttons[1], value, buttons[2], buttons[3])
+  line.append(side(labels.chatLaterSide, buttons.slice(0, 2)), value, side(labels.chatEarlierSide, buttons.slice(2)))
   const hint = document.createElement('div')
   hint.className = 'menu-note'
-  hint.textContent = labels.chatTimingHint
+  hint.append(labels.chatTimingHint + ' ', reset)
   menu.append(line, hint)
 }
 

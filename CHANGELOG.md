@@ -8,7 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** link card sites in one click: right-click a link, or + Add in Settings
 
 **Video** (PC only)
-- **Small fixes:** chat timing hint reads in button order
+- **Better:** chat Timing is clearer: Later / Earlier labels, Back in sync
 
 ## [2.8.2] - 2026-12-16
 

@@ -8,7 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** sites des cartes en un clic : clic droit sur un lien, ou + Ajouter dans les Paramètres
 
 **Vidéo** (PC uniquement)
-- **Petites corrections :** aide du décalage du chat dans l’ordre des boutons
+- **Amélioré :** Décalage du chat plus clair : Plus tard / Plus tôt, Resynchroniser
 
 ## [2.8.2] - 2026-12-16
 

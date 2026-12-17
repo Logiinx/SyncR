@@ -136,8 +136,16 @@
   #chat.over #chat-list { scrollbar-width: none; }
   #chat-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 20px; text-align: center; color: var(--text-dim, #9a9a9a); pointer-events: none; }
   /* Timing in the menu: the buttons centered, no name before them (its title is above) */
-  .menu-size.chat-steps { justify-content: center; padding: 0 12px; }
+  .menu-size.chat-steps { justify-content: center; align-items: flex-end; padding: 0 12px; }
   .menu-size.chat-steps button { font-size: 13px; font-variant-numeric: tabular-nums; }
+  /* "Later" over −5 −1, "Earlier" over +1 +5; the value in words between them, as tall as the buttons */
+  .chat-side { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .chat-side small { font-size: 11px; line-height: 14px; color: var(--text-dim, #9a9a9a); }
+  .chat-side div { display: flex; gap: 4px; }
+  .chat-steps .menu-size-value { min-width: 104px; height: 28px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .chat-steps .menu-size-value.zero { color: var(--text-dim, #9a9a9a); }
+  .chat-reset { padding: 0; font-size: 12px; color: var(--link, #7aa7e0); }
+  .chat-reset:hover { text-decoration: underline; }
   /* A timing set: said at the top right while the mouse is over the chat (below the grip over the video) */
   #chat-shift { position: absolute; z-index: 2; top: 6px; right: 8px; height: 22px; padding: 0 8px; display: flex; align-items: center; border-radius: 6px; background: var(--bg, #161616); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text-dim, #9a9a9a); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
   #chat.over #chat-shift { top: 18px; }
