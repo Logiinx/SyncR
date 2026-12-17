@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Changé :** le clic droit sur la barre du haut ne montre plus que Paramètres (PC uniquement)
 - **Corrigé :** bordures cachées visibles sur l’écran voisin (PC uniquement)
 
 ## [2.8.4] - 2026-12-17

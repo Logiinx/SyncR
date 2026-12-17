@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t, useLanguage } from './i18n'
-import { ChevronLeft, Command, Menu, Pencil, Pin, PinOff, Plus, RefreshCw, Settings, Trash2, X } from 'lucide-react'
+import { ChevronLeft, Menu, Pencil, Pin, PinOff, Plus, Settings, Trash2, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -39,7 +39,7 @@ import { useMissed } from './mailAlerts'
 import MailView from './MailView'
 import { startCalendarChecks } from './calendarEvents'
 import { startNoteHistory } from './noteHistory'
-import UpdateBanner, { checkForUpdates } from './UpdateBanner'
+import UpdateBanner from './UpdateBanner'
 import WhatsNew from './WhatsNew'
 import SyncButton from './SyncButton'
 import PhoneButton from './PhoneButton'
@@ -148,7 +148,7 @@ function App() {
   const [menu, setMenu] = useState<{ noteId: string; x: number; y: number; tab?: boolean } | null>(null)
   const [dialog, setDialog] = useState<DialogRequest | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  // Right-click on an empty spot of the top bar (PC): Settings, New note, Check for updates
+  // Right-click on an empty spot of the top bar (PC): Settings
   const [barMenu, setBarMenu] = useState<{ x: number; y: number } | null>(null)
   // A module's ⚙️, a click on the mouse battery's taskbar strip, or "Hardware settings…" in the
   // Hardware widget's menu opens Settings on that section (a new key starts it there again when
@@ -499,9 +499,6 @@ function App() {
           onClose={() => setBarMenu(null)}
           items={[
             { label: t('Settings'), icon: Settings, detail: 'Ctrl+,', onClick: () => setSettingsOpen(true) }, // i18n-ok
-            { label: t('Keyboard shortcuts'), icon: Command, detail: 'Ctrl+/', onClick: () => openSettings('shortcuts') }, // i18n-ok
-            { label: t('New note'), icon: Plus, onClick: newNote },
-            { label: t('Check for updates'), icon: RefreshCw, divider: true, onClick: () => void checkForUpdates() },
           ]}
         />
       )}

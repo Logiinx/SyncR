@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **Changed:** right-clicking the top bar now shows only Settings (PC only)
 - **Fixed:** hidden window borders showing on the screen next door (PC only)
 
 ## [2.8.4] - 2026-12-17
