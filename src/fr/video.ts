@@ -383,7 +383,7 @@ export const video = {
   'Pure black behind the messages, not dark gray': 'Noir pur derrière les messages, pas gris foncé',
   'Grayer text, easier on the eyes': 'Texte plus gris, plus doux pour les yeux',
   'Timing|chat': 'Décalage',
-  '+ shows the chat earlier, − later. Kept for this channel.': '+ affiche le chat plus tôt, − plus tard. Gardé pour cette chaîne.',
+  '− shows the chat later, + earlier. Kept for this channel.': '− affiche le chat plus tard, + plus tôt. Gardé pour cette chaîne.',
   '{n} s|chat timing': '{n} s',
   'Chat {n} s earlier': 'Chat {n} s plus tôt',
   'Chat {n} s later': 'Chat {n} s plus tard',

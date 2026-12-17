@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Petites corrections :** aide du décalage du chat dans l’ordre des boutons
+
 ## [2.8.2] - 2026-12-16
 
 **Application**

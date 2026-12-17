@@ -477,7 +477,7 @@ function twitchPlayerAddress(video: PlayableVideo) {
       chatSoft: t('Softer text|chat'),
       chatSoftDetail: t('Grayer text, easier on the eyes'),
       chatTiming: t('Timing|chat'),
-      chatTimingHint: t('+ shows the chat earlier, − later. Kept for this channel.'),
+      chatTimingHint: t('− shows the chat later, + earlier. Kept for this channel.'),
       chatSeconds: t('{n} s|chat timing'),
       chatEarlier: t('Chat {n} s earlier'),
       chatLater: t('Chat {n} s later'),

@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Small fixes:** chat timing hint reads in button order
+
 ## [2.8.2] - 2026-12-16
 
 **App**
