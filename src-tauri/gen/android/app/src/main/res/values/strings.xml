@@ -1,4 +1,13 @@
 <resources>
     <string name="app_name">"SyncR"</string>
     <string name="main_activity_title">"SyncR"</string>
+    <!-- The air purifier's quick settings tile (PurifierTile.kt); French in values-fr -->
+    <string name="purifier_tile">Purifier</string>
+    <string name="purifier_auto">Auto</string>
+    <string name="purifier_sleep">Sleep</string>
+    <string name="purifier_speed">Speed %1$d</string>
+    <string name="purifier_off">Off</string>
+    <string name="purifier_pm25">%1$s · PM2.5 %2$d</string>
+    <string name="purifier_sign_in">Sign in to VeSync</string>
+    <string name="purifier_unreachable">Not reachable</string>
 </resources>

@@ -1,8 +1,10 @@
 package com.logiinx.syncr
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.service.quicksettings.TileService
 import android.view.View
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +30,7 @@ class MainActivity : TauriActivity() {
     // The link with the PC, before the page starts (its keeper may be running already: the
     // notification reader starts it too)
     PhoneLink.start(applicationContext)
+    fromTile(intent)
     super.onCreate(savedInstanceState)
     // Android draws the app under its bars (time, battery; the gesture bar) and the keyboard,
     // so the page is kept between them (folded and open screens alike), on SyncR's background
@@ -39,5 +42,19 @@ class MainActivity : TauriActivity() {
       view.setPadding(room.left, room.top, room.right, room.bottom)
       WindowInsetsCompat.CONSUMED
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    fromTile(intent)
+    super.onNewIntent(intent)
+  }
+
+  // A long-press on the purifier's quick settings tile (PurifierTile.kt) opens SyncR this way:
+  // turned into the tile's link, which the page reads (purifierTile.ts): the purifier page, or
+  // Settings → Air purifier when the tile has no sign-in copy
+  private fun fromTile(intent: Intent?) {
+    if (intent?.action != TileService.ACTION_QS_TILE_PREFERENCES) return
+    intent.action = Intent.ACTION_VIEW
+    intent.data = PurifierTile.linkTo(if (Vesync.link(this) != null) PurifierTile.PAGE else PurifierTile.SETTINGS)
   }
 }

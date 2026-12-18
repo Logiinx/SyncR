@@ -9,6 +9,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** air quality in the taskbar, colored like the purifier's ring (PC only)
 - **New:** click it for a remote: mode, speed, timer, display, child lock (PC only)
 - **New:** Android app: the same remote as a page, "Air purifier" in the sidebar
+- **New:** Android app: "Purifier" tile in the quick settings, air quality at a glance
 - **New:** pop-up when the purifier's filter runs low, level in Settings (PC only)
 - **Small fixes:** clicks between choice buttons
 

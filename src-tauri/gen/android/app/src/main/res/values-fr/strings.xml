@@ -1,0 +1,11 @@
+<resources>
+    <!-- French of values/strings.xml (the purifier's tile) -->
+    <string name="purifier_tile">Purificateur</string>
+    <string name="purifier_auto">Auto</string>
+    <string name="purifier_sleep">Veille</string>
+    <string name="purifier_speed">Vitesse %1$d</string>
+    <string name="purifier_off">Éteint</string>
+    <string name="purifier_pm25">%1$s · PM2.5 %2$d</string>
+    <string name="purifier_sign_in">Se connecter à VeSync</string>
+    <string name="purifier_unreachable">Injoignable</string>
+</resources>

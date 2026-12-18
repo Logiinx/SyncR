@@ -35,6 +35,7 @@ import { startLinkShortcut } from './videoPaste'
 import { useModuleOn } from './modules'
 import { listenMouseBatteryOpen } from './mouseBattery'
 import { listenAirPurifierOpen } from './purifierStrip'
+import { onTileOpen, type TileTarget } from './purifierTile'
 import { listenHardwareOpen } from './hardware'
 import { listenSpotifyOpen } from './spotify'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -286,6 +287,14 @@ function App() {
     window.addEventListener('show-video-tab', onShow)
     return () => window.removeEventListener('show-video-tab', onShow)
   })
+
+  // The purifier's quick settings tile opened the app (purifierTile.ts): its page, or Settings →
+  // Air purifier (also when the page is off)
+  const openFromTile = useRef<(to: TileTarget) => void>(() => {})
+  useEffect(() => {
+    openFromTile.current = (to) => (to === 'purifier' && purifierOn ? openNote(PURIFIER_TAB) : openSettings('air-purifier'))
+  })
+  useEffect(() => onTileOpen((to) => openFromTile.current(to)), [])
 
   // A module's tab can't open while it's off (a pop-up card, the link shortcut…)
   function tabAllowed(id: string) {

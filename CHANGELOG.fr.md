@@ -9,6 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** qualité de l’air dans la barre des tâches, aux couleurs du purificateur (PC uniquement)
 - **Nouveau :** un clic dessus ouvre une télécommande : mode, vitesse, minuterie, écran, verrouillage (PC uniquement)
 - **Nouveau :** app Android : la même télécommande en page, « Purificateur d’air » dans le menu
+- **Nouveau :** app Android : tuile « Purificateur » dans les réglages rapides, qualité de l’air d’un coup d’œil
 - **Nouveau :** pop-up quand le filtre du purificateur s’use, niveau dans les Paramètres (PC uniquement)
 - **Petites corrections :** clics entre les boutons de choix
 

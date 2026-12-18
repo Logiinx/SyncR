@@ -55,6 +55,10 @@
                 
             </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
+            <!-- Long-press on the purifier's quick settings tile (MainActivity.fromTile) -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
         </activity>
 
         <!-- The notification reader: keeps the link with the PC up with SyncR closed, once the
@@ -66,6 +70,18 @@
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- The air purifier's quick settings tile (PurifierTile.kt). Only Android may bind it. -->
+        <service
+            android:name=".PurifierTile"
+            android:label="@string/purifier_tile"
+            android:icon="@drawable/ic_purifier"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
 
