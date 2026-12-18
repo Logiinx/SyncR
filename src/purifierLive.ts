@@ -42,6 +42,10 @@ export type PurifierCommand =
 
 const BUSY_WAIT = 60 // s: VeSync said "too many requests"
 const AFTER_CHANGE = 2000 // ms: read again after the last change, the purifier has settled
+// ms: VeSync's server can still answer with the state from before a change for a few seconds (seen
+// with "Turn off"): a read that doesn't show the changes yet is asked again after these waits, the
+// changes kept on screen meanwhile; after the last one, VeSync's answer wins (the change didn't take)
+const CONFIRM_WAITS = [3000, 5000, 10000]
 
 let live: PurifierLive = loadLive()
 const listeners = new Set<() => void>()
@@ -80,6 +84,8 @@ let reading: Promise<void> | null = null
 let queue: Promise<void> = Promise.resolve()
 let pending = 0 // changes waiting or being sent: no check meanwhile, one after the last
 let afterChange: ReturnType<typeof setTimeout> | undefined
+let unconfirmed: PurifierCommand[] = [] // changes VeSync took, not seen in a read yet
+let confirmTries = 0
 
 // Main window only (main.tsx), once the sign-ins are decrypted
 export function startAirPurifier() {
@@ -91,7 +97,10 @@ export function startAirPurifier() {
     const now = active()
     if (now && !was) void checkNow() // turned on, or signed in
     else plan()
-    if (!now) clearTimeout(afterChange)
+    if (!now) {
+      clearTimeout(afterChange)
+      unconfirmed = []
+    }
     was = now
   }
   subscribeAirPurifier(follow)
@@ -105,7 +114,7 @@ const active = () => getAirPurifier().on && vesyncReady()
 function plan() {
   clearTimeout(timer)
   const every = getAirPurifier().refresh
-  if (!active() || every <= 0) return
+  if (!active() || every <= 0 || unconfirmed.length > 0) return // confirming: its own reads, then plan()
   const wait = (live.problem === 'busy' ? Math.max(every, BUSY_WAIT) : every) * 1000
   timer = setTimeout(() => void checkNow(), Math.max(0, live.at + wait - Date.now()))
 }
@@ -118,8 +127,19 @@ export function checkNow(): Promise<void> {
   clearTimeout(timer)
   update({ checking: true })
   reading = readStatus()
-    .then((status) => update({ status, at: Date.now(), problem: null, checking: false }))
-    .catch((error) => update({ problem: problemOf(error), at: Date.now(), checking: false }))
+    .then((status) => {
+      if (unconfirmed.length > 0 && !unconfirmed.every((command) => shows(status, command)) && confirmTries < CONFIRM_WAITS.length) {
+        clearTimeout(afterChange)
+        afterChange = setTimeout(() => void checkNow(), CONFIRM_WAITS[confirmTries++])
+        return update({ checking: false }) // the changes stay on screen
+      }
+      unconfirmed = []
+      update({ status, at: Date.now(), problem: null, checking: false })
+    })
+    .catch((error) => {
+      unconfirmed = [] // no answer: the regular checks take over
+      update({ problem: problemOf(error), at: Date.now(), checking: false })
+    })
     .finally(() => {
       reading = null
       plan()
@@ -138,8 +158,13 @@ export function send(command: PurifierCommand) {
   update({ status: applied(before, command), failed: null })
   pending++
   clearTimeout(afterChange)
+  confirmTries = 0
   queue = queue
     .then(() => run(command, before))
+    .then(() => {
+      unconfirmed.push(command)
+      if (live.problem) update({ problem: null }) // VeSync took it: it answers again
+    })
     .catch((error) => {
       // Others queued after it were shown on top of this one: the next read puts everything right
       update({ status: before, failed: { text: problemText(problemOf(error)), at: Date.now() } })
@@ -177,6 +202,13 @@ async function run(command: PurifierCommand, before: PurifierStatus) {
     case 'resetFilter':
       return void (await resetFilter())
   }
+}
+
+// A read already shows this change (a timer: only whether there is one, its time runs)
+function shows(status: PurifierStatus, command: PurifierCommand) {
+  const after = applied(status, command)
+  if (command.kind === 'timer') return after.on === status.on && (after.timer === null) === (status.timer === null)
+  return JSON.stringify(after) === JSON.stringify(status)
 }
 
 // How the purifier will be once the change is made
