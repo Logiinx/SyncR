@@ -12239,6 +12239,10 @@ button.history-row.selected {
   border-left: none;
   border-bottom: 1px solid var(--border-strong);
   background: var(--bg);
+  /* Room for its scrollbar even when it doesn't scroll: else at some window sizes the scrollbar
+     narrows the cards, so their pictures and lines get shorter, so all lines fit, so the scrollbar
+     goes, and useQueueTopFit flips between the two forever (user's recording, 2026-12-18) */
+  scrollbar-gutter: stable;
 }
 
 /* Its header on one line: Queue, its count */
