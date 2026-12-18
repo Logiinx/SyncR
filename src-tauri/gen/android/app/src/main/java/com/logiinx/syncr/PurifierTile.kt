@@ -16,8 +16,9 @@ import java.util.concurrent.Executors
 // and the PM2.5 number ("Auto · PM2.5 8", "Off · PM2.5 8"). Read when the panel is pulled down,
 // with SyncR closed too (Vesync.kt, with the sign-in copy of PurifierStore.kt). Dim with "Sign in
 // to VeSync" (no copy: module off, signed out, no purifier; or VeSync refused the token) or "Not
-// reachable"; a tap then opens Settings → Air purifier. Long-press: SyncR's purifier page
-// (MainActivity, fromTile). The last reading is kept, so the tile shows it at once.
+// reachable"; a tap then opens Settings → Air purifier, else the mini remote (PurifierRemote.kt).
+// Long-press: SyncR's purifier page (MainActivity, fromTile). The last reading is kept, so the
+// tile and the remote show it at once.
 class PurifierTile : TileService() {
   private val main = Handler(Looper.getMainLooper())
   @Volatile private var listening = false
@@ -32,10 +33,15 @@ class PurifierTile : TileService() {
     listening = false
   }
 
-  // Step 5b: a tap opens the purifier page; the mini remote comes in 5c
   override fun onClick() {
-    val ready = Vesync.link(this) != null && lastReading(this).kind.let { it != SIGN_IN && it != UNREACHABLE }
-    open(this, if (ready) PAGE else SETTINGS)
+    val link = Vesync.link(this)
+    val ready = link != null && lastReading(this).kind.let { it != SIGN_IN && it != UNREACHABLE }
+    if (link != null && ready) showDialog(PurifierRemote(this, link)) else open(this, SETTINGS)
+  }
+
+  // The remote changed or read the purifier: shown on the tile if the panel is open
+  fun showLast() {
+    if (listening) show(lastReading(this))
   }
 
   // Asks VeSync (not again within a few seconds: pulling the panel twice in a row)
@@ -49,8 +55,7 @@ class PurifierTile : TileService() {
     if (System.currentTimeMillis() - lastAt(this) < AGAIN_AFTER) return
     reader.execute {
       val reading = try {
-        val status = Vesync.readStatus(link)
-        Reading(if (status.on) ON else OFF, status.mode, status.level, status.pm25)
+        readingOf(Vesync.readStatus(link))
       } catch (error: Vesync.VesyncException) {
         android.util.Log.w("SyncR", "Purifier tile: ${error.problem} ${error.message}")
         // Signed out: only grayed here; the page clears the copy the next time it reads
@@ -76,8 +81,16 @@ class PurifierTile : TileService() {
     tile.updateTile()
   }
 
-  // What the tile last saw (nothing private: on/off, mode, speed, PM2.5)
-  data class Reading(val kind: String, val mode: String = "", val level: Int = 0, val pm25: Int? = null)
+  // What the tile last saw (nothing private: on/off, mode, speed, PM2.5, the ring's color, timer)
+  data class Reading(
+    val kind: String,
+    val mode: String = "",
+    val level: Int = 0,
+    val pm25: Int? = null,
+    val airLevel: Int? = null,
+    val timerTotal: Int = 0, // seconds; 0: no timer
+    val timerRemain: Int = 0,
+  )
 
   companion object {
     private const val ON = "on"
@@ -110,12 +123,36 @@ class PurifierTile : TileService() {
       return if (reading.pm25 == null) state else context.getString(R.string.purifier_pm25, state, reading.pm25)
     }
 
+    private fun readingOf(status: Vesync.Status) = Reading(if (status.on) ON else OFF, status.mode, status.level,
+      status.pm25, status.airLevel, status.timer?.total ?: 0, status.timer?.remain ?: 0)
+
+    // The remote's first look: the last reading and when it was made (null: none to show)
+    fun lastStatus(context: Context): Pair<Vesync.Status, Long>? {
+      val r = lastReading(context)
+      if (r.kind != ON && r.kind != OFF) return null
+      val timer = if (r.timerTotal > 0) Vesync.Timer(-1, r.timerTotal, r.timerRemain) else null
+      return Vesync.Status(r.kind == ON, r.mode, r.level, r.airLevel, r.pm25, timer) to lastAt(context)
+    }
+
+    // What the remote read or changed, kept for the tile (a read problem grays it, as its own)
+    fun remember(context: Context, status: Vesync.Status?, problem: String?) {
+      val pm25 = status?.pm25 ?: lastReading(context).pm25
+      save(context, when {
+        problem == "signed-out" || problem == "wrong-login" -> Reading(SIGN_IN, pm25 = pm25)
+        problem != null -> Reading(UNREACHABLE, pm25 = pm25)
+        status != null -> readingOf(status)
+        else -> return
+      })
+    }
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun lastReading(context: Context): Reading {
       val prefs = prefs(context)
       val pm25 = prefs.getInt("pm25", -1)
-      return Reading(prefs.getString("kind", NONE) ?: NONE, prefs.getString("mode", "") ?: "", prefs.getInt("level", 0), if (pm25 >= 0) pm25 else null)
+      val air = prefs.getInt("air", -1)
+      return Reading(prefs.getString("kind", NONE) ?: NONE, prefs.getString("mode", "") ?: "", prefs.getInt("level", 0),
+        if (pm25 >= 0) pm25 else null, if (air >= 0) air else null, prefs.getInt("timerTotal", 0), prefs.getInt("timerRemain", 0))
     }
 
     private fun lastAt(context: Context) = prefs(context).getLong("at", 0)
@@ -126,6 +163,9 @@ class PurifierTile : TileService() {
         .putString("mode", reading.mode)
         .putInt("level", reading.level)
         .putInt("pm25", reading.pm25 ?: -1)
+        .putInt("air", reading.airLevel ?: -1)
+        .putInt("timerTotal", reading.timerTotal)
+        .putInt("timerRemain", reading.timerRemain)
         .putLong("at", if (reading.kind == ON || reading.kind == OFF) System.currentTimeMillis() else 0)
         .apply()
     }
@@ -135,7 +175,7 @@ class PurifierTile : TileService() {
     fun linkTo(to: String): Uri = Uri.parse("syncr-tile://$to?at=${System.currentTimeMillis()}")
 
     // Opens SyncR on the page or on Settings → Air purifier, closing the panel (unlocks first)
-    private fun open(tile: TileService, to: String) {
+    fun open(tile: TileService, to: String) {
       val intent = Intent(Intent.ACTION_VIEW, linkTo(to), tile, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       val go = {

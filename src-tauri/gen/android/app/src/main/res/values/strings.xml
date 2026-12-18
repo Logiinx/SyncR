@@ -10,4 +10,36 @@
     <string name="purifier_pm25">%1$s · PM2.5 %2$d</string>
     <string name="purifier_sign_in">Sign in to VeSync</string>
     <string name="purifier_unreachable">Not reachable</string>
+    <!-- The mini remote (PurifierRemote.kt) -->
+    <string name="purifier_air">Air: %1$s</string>
+    <string name="purifier_air_1">Very good</string>
+    <string name="purifier_air_2">Good</string>
+    <string name="purifier_air_3">Moderate</string>
+    <string name="purifier_air_4">Poor</string>
+    <string name="purifier_air_quality">Air quality</string>
+    <string name="purifier_fan_speed">Fan speed</string>
+    <string name="purifier_timer">Timer</string>
+    <string name="purifier_timer_left">Timer · off in %1$s</string>
+    <string name="purifier_timer_off">Off</string>
+    <string name="purifier_unit_min">min</string>
+    <string name="purifier_unit_h">h</string>
+    <string name="purifier_minutes">%1$d min</string>
+    <string name="purifier_hours">%1$d h</string>
+    <string name="purifier_just_now">Just now</string>
+    <string name="purifier_minutes_ago">%1$d min ago</string>
+    <string name="purifier_hours_ago">%1$d h ago</string>
+    <string name="purifier_checking">Checking…</string>
+    <string name="purifier_open">Open SyncR</string>
+    <string name="purifier_turn_on">Turn on</string>
+    <string name="purifier_turn_off">Turn off</string>
+    <string name="purifier_not_made">Last change not made · %1$s</string>
+    <string name="purifier_signed_out">Signed out by VeSync: sign in again</string>
+    <string name="purifier_wrong_login">Wrong email or password</string>
+    <string name="purifier_cant_reach">Can’t reach the purifier: is it plugged in and online?</string>
+    <string name="purifier_offline">Can’t reach VeSync: check the internet connection</string>
+    <string name="purifier_busy">VeSync is busy: try again in a minute</string>
+    <string name="purifier_timeout">The purifier didn’t answer in time: try again</string>
+    <string name="purifier_device_off">The purifier is off: turn it on first</string>
+    <string name="purifier_error">VeSync answered with an error</string>
+    <string name="purifier_error_code">VeSync answered with an error (%1$d)</string>
 </resources>
