@@ -439,7 +439,7 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
   // the text colors. The slash menu and the note picker: COPY_EXITS.
   ['.menu-backdrop', (el) => [play(el.firstElementChild, FOLD, TIMING.closeSmall)]],
   ['.color-popover', (el) => [play(el, FOLD, TIMING.closeSmall)]],
-  ['.battery-popup-backdrop', (el) => [play(el.firstElementChild, FOLD_DOWN, TIMING.closeSmall)]],
+  ['.strip-popup-backdrop', (el) => [play(el.firstElementChild, FOLD_DOWN, TIMING.closeSmall)]],
   // Side panels (index.css): the Board glides out to the right, the sidebar to the left. PC: it
   // keeps its room meanwhile, the page takes it back at the end. Phone: over the page, the shade
   // fades.

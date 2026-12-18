@@ -5115,17 +5115,17 @@ button {
   background: var(--border);
 }
 
-/* ---------- Mouse battery pop-up (MouseBatteryPopup.tsx, PC): over the taskbar strip ----------
-   In the widget menu's see-through window; a raised box like the menus. Mockup:
+/* ---------- Taskbar strip pop-ups (StripPopup.tsx, PC): the mouse battery's, the air purifier's
+   remote. In the widget menu's see-through window; a raised box like the menus. Mockup:
    .claude/mockups/mouse-battery-flyout.html, part 3. */
 
-.battery-popup-backdrop {
+.strip-popup-backdrop {
   position: fixed;
   inset: 0;
   z-index: 20;
 }
 
-.battery-popup {
+.strip-popup {
   position: fixed;
   width: 300px;
   box-sizing: border-box;
@@ -5138,14 +5138,14 @@ button {
   cursor: default;
 }
 
-.battery-popup-head {
+.strip-popup-head {
   display: flex;
   align-items: center;
   gap: 8px;
   font-weight: 600;
 }
 
-.battery-popup-head .icon-button {
+.strip-popup-head .icon-button {
   margin: -4px -6px -4px auto;
   font-weight: normal;
 }
@@ -5349,6 +5349,196 @@ button {
 
 .battery-popup-empty {
   font-size: 12px;
+}
+
+/* ---------- Air purifier remote (PurifierRemote.tsx, PC): over its taskbar strip ----------
+   Mockup: .claude/mockups/air-purifier.html, section 3. Off: everything grayed by color (never an
+   opacity: the text stays sharp), still clickable (a mode, speed or timer turns it on). */
+
+.purifier-remote .strip-popup-head .icon-button {
+  margin-right: 0;
+}
+
+.purifier-power {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px -4px 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.purifier-power:hover {
+  border-color: var(--text-dim);
+  color: var(--text);
+}
+
+.purifier-power.on {
+  border-color: var(--accent-edge);
+  background: var(--accent);
+  color: #fff;
+}
+
+.purifier-remote-air {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 4px;
+  --level: var(--border-strong);
+}
+
+.purifier-remote-air.level-1 { --level: var(--text-blue); }
+.purifier-remote-air.level-2 { --level: var(--text-green); }
+.purifier-remote-air.level-3 { --level: var(--text-orange); }
+.purifier-remote-air.level-4 { --level: var(--text-red); }
+
+.purifier-ring {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border: 5px solid var(--level);
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.purifier-remote-air b {
+  display: block;
+  color: var(--level);
+  font-weight: 600;
+}
+
+.purifier-remote-air small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.purifier-remote.off .purifier-ring,
+.purifier-remote.off .purifier-remote-air b {
+  color: var(--text-dim);
+}
+
+.purifier-remote-problem {
+  margin: 8px 0 0;
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.purifier-remote-label {
+  margin: 10px 0 4px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.purifier-remote .fill-switch {
+  width: auto;
+  background: var(--bg);
+}
+
+.purifier-remote-switch.fill-switch > button {
+  flex: 1;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* Off: the chosen button gray instead of blue, the others fainter */
+.purifier-remote.off .purifier-remote-switch.fill-switch > button {
+  color: var(--text-faint);
+}
+
+.purifier-remote.off .purifier-remote-switch.fill-switch > button.active,
+.purifier-remote.off .purifier-remote-switch.fill-switch > button:hover {
+  color: var(--text-dim);
+}
+
+.purifier-remote.off .purifier-remote-switch .tab-fill:not(.ghost) {
+  background: var(--border);
+}
+
+.purifier-remote-toggles {
+  margin-top: 6px;
+}
+
+.purifier-remote-toggles label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0;
+  cursor: pointer;
+}
+
+.purifier-remote-toggles label:hover input[type='checkbox']:not(:checked) {
+  border-color: var(--text-dim);
+}
+
+.purifier-remote.off .purifier-remote-toggles span {
+  color: var(--text-dim);
+}
+
+.purifier-remote-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.purifier-remote-filter,
+.purifier-remote-age,
+.purifier-remote-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.purifier-remote-foot .text-link {
+  font-size: 12px;
+}
+
+.purifier-remote-links {
+  gap: 10px;
+}
+
+.purifier-remote-bar {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+
+.purifier-remote-bar i {
+  display: block;
+  height: 100%;
+  background: var(--text-green);
+}
+
+.purifier-remote-empty {
+  margin-top: 8px;
+}
+
+.purifier-remote-empty p {
+  margin: 0 0 10px;
+  color: var(--text-dim);
+}
+
+.purifier-remote-empty p.purifier-remote-problem {
+  color: var(--warn);
+  font-size: 13px;
 }
 
 /* ---------- "/" menu (slashMenu.tsx), placed under the cursor by the Suggestion plugin ---------- */
@@ -5994,8 +6184,8 @@ button {
   animation: menu-in var(--open-small) var(--ease-open);
 }
 
-/* The mouse battery pop-up, over the taskbar: unfolds upward from it */
-.battery-popup {
+/* The taskbar strips' pop-ups (StripPopup.tsx): unfold upward from the strip */
+.strip-popup {
   animation: popup-up-in var(--open-small) var(--ease-open);
 }
 
@@ -6689,8 +6879,10 @@ button {
 }
 
 /* Every on/off in Settings is a switch (user's pick 5.3, 2026-11-23): a dark box with square-ish
-   corners like the toolbar buttons, its knob a small square sliding right, the box blue when on */
-.dialog .settings-row input[type='checkbox'] {
+   corners like the toolbar buttons, its knob a small square sliding right, the box blue when on.
+   The air purifier's remote (PurifierRemote.tsx) uses the same switches */
+.dialog .settings-row input[type='checkbox'],
+.purifier-remote-toggles input[type='checkbox'] {
   appearance: none;
   position: relative;
   flex-shrink: 0;
@@ -6719,7 +6911,8 @@ button {
   border-color: var(--text-dim);
 }
 
-.dialog .settings-row input[type='checkbox']::after {
+.dialog .settings-row input[type='checkbox']::after,
+.purifier-remote-toggles input[type='checkbox']::after {
   content: '';
   position: absolute;
   top: 2px;
@@ -6731,22 +6924,26 @@ button {
   transition: translate 0.15s, background-color 0.15s;
 }
 
-.dialog .settings-row input[type='checkbox']:checked {
+.dialog .settings-row input[type='checkbox']:checked,
+.purifier-remote-toggles input[type='checkbox']:checked {
   border-color: var(--accent-edge);
   background: var(--accent);
 }
 
-.dialog .settings-row input[type='checkbox']:checked::after {
+.dialog .settings-row input[type='checkbox']:checked::after,
+.purifier-remote-toggles input[type='checkbox']:checked::after {
   translate: 16px 0;
   background: #fff;
 }
 
-.dialog .settings-row input[type='checkbox']:focus-visible {
+.dialog .settings-row input[type='checkbox']:focus-visible,
+.purifier-remote-toggles input[type='checkbox']:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
 }
 
-.dialog .settings-row input[type='checkbox']:disabled {
+.dialog .settings-row input[type='checkbox']:disabled,
+.purifier-remote-toggles input[type='checkbox']:disabled {
   opacity: 0.3;
   cursor: default;
 }

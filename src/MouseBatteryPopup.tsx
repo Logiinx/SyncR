@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Mouse, Settings, Zap } from 'lucide-react'
 import { decimal, percentText, plural, t } from './i18n'
 import { ageText, clockTime, dayMonth, nearDay } from './dates'
 import { read, write } from './localState'
-import { placeMenu } from './menuPlace'
+import StripPopup, { type Anchor } from './StripPopup'
 import { FillSwitch } from './tabLines'
 import { lowerFirst, readingTime, savedLow, timeLeftText, type MouseBatteryStatus } from './mouseBattery'
 import {
@@ -26,28 +26,19 @@ import {
 
 // The mouse battery strip's pop-up (PC; mockup .claude/mockups/mouse-battery-flyout.html, part 3):
 // opened by a left click on the strip, in the widget menu's window (widgetMenu.tsx, widget_menu.rs),
-// just above the strip, right edges lined up. Name and ⚙ (Settings → Mouse battery), the percent
+// just above the strip (StripPopup). Name and ⚙ (Settings → Mouse battery), the percent
 // and its bar, time left and drain, then a remembered switch: the last 7 days, the last 24 h with
-// a guess ahead, or one row per charge. A click elsewhere (the strip too), Esc or another window
-// taking the focus closes it. The history comes from localStorage (the main window writes it).
+// a guess ahead, or one row per charge. The history comes from localStorage (the main window writes it).
 
 type View = 'week' | 'day' | 'charges'
 const VIEW_KEY = 'syncr.mouseBattery.view' // this PC only
 const HOUR = 3600 * 1000
 const DAY = 24 * HOUR
-const GAP = 8 // between the strip's top and the pop-up (CSS pixels)
 const W = 268 // the graph, as wide as the pop-up's inside
 const H = 70
 const PAD = 5 // above 100 % and below 0 %, so the line and its dot aren't cut
 const BREAK = 30 * 60 * 1000 // no reading for this long (PC off, mouse asleep): the line stops
 const ROWS = 6 // charges shown
-
-interface Anchor {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
 
 interface Props {
   anchor: Anchor | null // the strip, screen pixels from the window's corner (null: by the mouse)
@@ -81,20 +72,6 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
       removeEventListener('storage', onStorage)
     }
   }, [])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  // Above the strip, right edges lined up (kept inside the screen); without the strip, by the mouse
-  const box = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (!box.current) return
-    if (anchor) placeMenu(box.current, anchor.right / devicePixelRatio, anchor.top / devicePixelRatio - GAP, true, true)
-    else placeMenu(box.current, x, y, true, true)
-  })
 
   function choose(next: View) {
     setView(next)
@@ -136,61 +113,55 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   const title = view === 'week' ? t('Last 7 days') : view === 'charges' ? t('Last charges') : guess != null ? t('Last 24 h and guess') : t('Last 24 h')
 
   return (
-    <div className="battery-popup-backdrop" onMouseDown={onClose} onContextMenu={(e) => e.preventDefault()}>
-      <div
-        ref={box}
-        className={['battery-popup', isLow && 'low', asleep && 'asleep'].filter(Boolean).join(' ')}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div className="battery-popup-head">
-          <Mouse size={16} />
-          <span>{t('Teevolution Terra Pro')}</span>
-          <button className="icon-button" title={t('Mouse battery settings')} onClick={onSettings}>
-            <Settings size={15} />
-          </button>
-        </div>
-        <div className="battery-popup-big">
-          <span className="battery-popup-percent">{last ? `${corrected != null ? '~' : ''}${percentText(shown)}` : '—'}</span>
-          {corrected != null && last && <span className="battery-popup-reads">{t('(reads {percent})', { percent: percentText(last.percent) })}</span>}
-          {/* The word is in the line below ("Charging since…"): here only the bolt, so "(reads …)" fits */}
-          {charging && (
-            <span className="battery-popup-state charging" title={t('Charging')}>
-              <Zap size={18} />
-            </span>
-          )}
-          {asleep && <span className="battery-popup-state">{t('Asleep or out of reach')}</span>}
-        </div>
-        <div className="battery-popup-bar">
-          <i style={{ width: `${Math.max(0, Math.min(100, shown))}%` }} />
-        </div>
-        <div className="battery-popup-lines">
-          {lines.map((line, index) => (
-            <div key={index} className={line.dim ? 'dim' : undefined}>
-              {line.text}
-            </div>
-          ))}
-        </div>
-        <div className="battery-popup-view">
-          <span title={title}>{title}</span>
-          <FillSwitch
-            className="battery-popup-switch"
-            label={t('Shown')}
-            value={view}
-            onChange={choose}
-            options={[
-              { value: 'week', label: t('7 days') },
-              { value: 'day', label: t('24 h') },
-              { value: 'charges', label: t('Charges') },
-            ]}
-          />
-        </div>
-        {view === 'charges' ? (
-          <Charges history={history} />
-        ) : (
-          <Graph readings={history.readings} shown={shownHistory} span={view === 'week' ? 7 * DAY : DAY} guess={guess} />
-        )}
+    <StripPopup anchor={anchor} x={x} y={y} className={['battery-popup', isLow && 'low', asleep && 'asleep'].filter(Boolean).join(' ')} onClose={onClose}>
+      <div className="strip-popup-head">
+        <Mouse size={16} />
+        <span>{t('Teevolution Terra Pro')}</span>
+        <button className="icon-button" title={t('Mouse battery settings')} onClick={onSettings}>
+          <Settings size={15} />
+        </button>
       </div>
-    </div>
+      <div className="battery-popup-big">
+        <span className="battery-popup-percent">{last ? `${corrected != null ? '~' : ''}${percentText(shown)}` : '—'}</span>
+        {corrected != null && last && <span className="battery-popup-reads">{t('(reads {percent})', { percent: percentText(last.percent) })}</span>}
+        {/* The word is in the line below ("Charging since…"): here only the bolt, so "(reads …)" fits */}
+        {charging && (
+          <span className="battery-popup-state charging" title={t('Charging')}>
+            <Zap size={18} />
+          </span>
+        )}
+        {asleep && <span className="battery-popup-state">{t('Asleep or out of reach')}</span>}
+      </div>
+      <div className="battery-popup-bar">
+        <i style={{ width: `${Math.max(0, Math.min(100, shown))}%` }} />
+      </div>
+      <div className="battery-popup-lines">
+        {lines.map((line, index) => (
+          <div key={index} className={line.dim ? 'dim' : undefined}>
+            {line.text}
+          </div>
+        ))}
+      </div>
+      <div className="battery-popup-view">
+        <span title={title}>{title}</span>
+        <FillSwitch
+          className="battery-popup-switch"
+          label={t('Shown')}
+          value={view}
+          onChange={choose}
+          options={[
+            { value: 'week', label: t('7 days') },
+            { value: 'day', label: t('24 h') },
+            { value: 'charges', label: t('Charges') },
+          ]}
+        />
+      </div>
+      {view === 'charges' ? (
+        <Charges history={history} />
+      ) : (
+        <Graph readings={history.readings} shown={shownHistory} span={view === 'week' ? 7 * DAY : DAY} guess={guess} />
+      )}
+    </StripPopup>
   )
 }
 

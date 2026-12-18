@@ -1,0 +1,238 @@
+import { useEffect, useState } from 'react'
+import { Fan, Power, Settings } from 'lucide-react'
+import { airLevelName, problemText, useSavedLive } from './airPurifier'
+import { ageText } from './dates'
+import { capitalize, decimal, percentText, t } from './i18n'
+import Spinner from './Spinner'
+import StripPopup, { type Anchor } from './StripPopup'
+import { FillSwitch } from './tabLines'
+import { lowerFirst } from './mouseBattery'
+import type { PurifierCommand } from './purifierLive'
+import type { PurifierStatus } from './vesync'
+
+// The air purifier's remote (PC; mockup .claude/mockups/air-purifier.html, section 3): opened by a
+// left click on its taskbar strip, in the widget menu's window (widgetMenu.tsx), just above the
+// strip (StripPopup). Name, ⚙ (Settings → Air purifier) and the power button; the air quality in
+// a ring colored like the purifier's; mode, then the auto preference (Auto) or the fan speed
+// (Manual, Sleep); timer; display and child lock; the filter with its Reset, and when it was read.
+// Off: everything stays, grayed; picking a mode, a speed or a timer turns it on (purifierLive.ts).
+// It shows the main window's latest state (localStorage) and sends its changes there (they show
+// at once, through the same state); opening it asks the main window to check right away.
+
+const HOUR = 3600
+const TIMERS = [0, HOUR, 2 * HOUR, 4 * HOUR, 8 * HOUR] // seconds; 0: no timer
+const NAME = 'Levoit Core 300S' // i18n-ok
+const FAILED_SHOWN = 2 * 60_000 // ms: as long as the strip's tooltip says it (purifierStrip.ts)
+
+interface Props {
+  anchor: Anchor | null
+  x: number
+  y: number
+  send: (action: 'choice' | 'settings', choice?: unknown) => Promise<void>
+  onSettings: () => void
+  onClose: () => void
+}
+
+export default function PurifierRemote({ anchor, x, y, send, onSettings, onClose }: Props) {
+  const live = useSavedLive()
+  const [now, setNow] = useState(Date.now)
+  const [confirmReset, setConfirmReset] = useState(false)
+
+  // Read right away (the main window), then "Updated …" and the timer's time left follow the clock
+  useEffect(() => {
+    void send('choice', { check: true })
+    const tick = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(tick)
+  }, [send])
+
+  const change = (command: PurifierCommand) => void send('choice', { command })
+  const status = live.status
+  const age = (live.at && ageText(live.at)) || capitalize(t('just now'))
+  const refused = live.failed && now - live.failed.at < FAILED_SHOWN ? live.failed.text : null
+
+  return (
+    <StripPopup anchor={anchor} x={x} y={y} className={`purifier-remote${status && !status.on ? ' off' : ''}`} onClose={onClose}>
+      <div className="strip-popup-head">
+        <Fan size={16} />
+        <span>{NAME}</span>
+        <button className="icon-button" title={t('Air purifier settings')} onClick={onSettings}>
+          <Settings size={15} />
+        </button>
+        {status && (
+          <button
+            className={`purifier-power${status.on ? ' on' : ''}`}
+            title={status.on ? t('Turn off|purifier') : t('Turn on|purifier')}
+            onClick={() => change({ kind: 'power', on: !status.on })}
+          >
+            <Power size={16} />
+          </button>
+        )}
+      </div>
+      {!status ? (
+        <NoReading
+          text={live.problem ? problemText(live.problem) : live.checking ? t('Checking…') : t('No reading yet')}
+          problem={!!live.problem}
+          signedOut={live.problem === 'signed-out'}
+          onSettings={onSettings}
+        />
+      ) : (
+        <>
+          <Air status={status} />
+          {live.problem && <p className="purifier-remote-problem">{problemText(live.problem)}</p>}
+          {refused && <p className="purifier-remote-problem">{t('Last change not made · {reason}', { reason: refused })}</p>}
+          <Controls status={status} timerLeft={timerLeft(status, live.at, now)} change={change} />
+          {confirmReset ? (
+            <div className="purifier-remote-foot">
+              <span>{t('Reset the filter to {percent}?', { percent: percentText(100) })}</span>
+              <span className="purifier-remote-links">
+                <button
+                  className="text-link"
+                  onClick={() => {
+                    setConfirmReset(false)
+                    change({ kind: 'resetFilter' })
+                  }}
+                >
+                  {t('Reset|filter')}
+                </button>
+                <button className="text-link" onClick={() => setConfirmReset(false)}>
+                  {t('Cancel')}
+                </button>
+              </span>
+            </div>
+          ) : (
+            <div className="purifier-remote-foot">
+              <span className="purifier-remote-filter">
+                {t('Filter {percent}', { percent: percentText(status.filter) })}
+                <span className="purifier-remote-bar">
+                  <i style={{ width: `${Math.max(0, Math.min(100, status.filter))}%` }} />
+                </span>
+                <button className="text-link" title={t('After putting in a new filter')} onClick={() => setConfirmReset(true)}>
+                  {t('Reset|filter')}
+                </button>
+              </span>
+              {/* Only the age: "Updated …" doesn't fit beside the filter in French */}
+              <span className="purifier-remote-age" title={t('Updated {when}', { when: lowerFirst(age) })}>
+                {live.checking && <Spinner size={12} />}
+                {live.checking ? t('Checking…') : age}
+              </span>
+            </div>
+          )}
+        </>
+      )}
+    </StripPopup>
+  )
+}
+
+// Never read yet: why (or that it's reading), and a way to sign in again when VeSync signed out
+function NoReading({ text, problem, signedOut, onSettings }: { text: string; problem: boolean; signedOut: boolean; onSettings: () => void }) {
+  return (
+    <div className="purifier-remote-empty">
+      <p className={problem ? 'purifier-remote-problem' : undefined}>{text}</p>
+      {signedOut && (
+        <button className="setting-button" onClick={onSettings}>
+          {t('Sign in…')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// The ring with the PM2.5 number, colored like the purifier's; off: the last reading, gray
+function Air({ status }: { status: PurifierStatus }) {
+  const value = status.pm25 === null ? '–' : decimal(status.pm25, 0) // i18n-ok
+  const level = status.on ? status.airLevel : null
+  return (
+    <div className={`purifier-remote-air${level ? ` level-${level}` : ''}`}>
+      <span className="purifier-ring">{value}</span>
+      <span>
+        <b>{status.on ? airLevelName(status.airLevel) || t('Air quality') : t('Off|purifier')}</b>
+        <small>
+          {status.pm25 === null
+            ? t('No air reading yet')
+            : status.on
+              ? `PM2.5 · ${value} µg/m³` // i18n-ok
+              : t('Last reading · {value} µg/m³', { value })}
+        </small>
+      </span>
+    </div>
+  )
+}
+
+function Controls({ status, timerLeft, change }: { status: PurifierStatus; timerLeft: number | null; change: (command: PurifierCommand) => void }) {
+  return (
+    <>
+      <div className="purifier-remote-label">{t('Mode')}</div>
+      <FillSwitch
+        className="purifier-remote-switch"
+        label={t('Mode')}
+        value={status.mode}
+        onChange={(mode) => (mode !== status.mode || !status.on) && change({ kind: 'mode', mode })}
+        options={[
+          { value: 'auto', label: t('Auto|purifier') },
+          { value: 'manual', label: t('Manual|purifier') },
+          { value: 'sleep', label: t('Sleep|purifier') },
+        ]}
+      />
+      {status.mode === 'auto' ? (
+        <>
+          <div className="purifier-remote-label">{t('Auto preference')}</div>
+          <FillSwitch
+            className="purifier-remote-switch"
+            label={t('Auto preference')}
+            value={status.preference ?? ''}
+            onChange={(preference) => preference && preference !== status.preference && change({ kind: 'preference', preference })}
+            options={[
+              { value: 'default', label: t('Default|preference') },
+              { value: 'efficient', label: t('Efficient|preference') },
+              { value: 'quiet', label: t('Quiet|preference') },
+            ]}
+          />
+        </>
+      ) : (
+        <>
+          <div className="purifier-remote-label">{t('Fan speed')}</div>
+          <FillSwitch
+            className="purifier-remote-switch"
+            label={t('Fan speed')}
+            value={status.mode === 'manual' ? status.level : 0}
+            onChange={(level) => (level !== status.level || status.mode !== 'manual' || !status.on) && change({ kind: 'level', level })}
+            options={[1, 2, 3].map((level) => ({ value: level, label: decimal(level, 0) }))}
+          />
+        </>
+      )}
+      <div className="purifier-remote-label">{timerLeft ? t('Timer · off in {time}', { time: durationText(timerLeft) }) : t('Timer')}</div>
+      <FillSwitch
+        className="purifier-remote-switch"
+        label={t('Timer')}
+        value={status.timer && status.on ? status.timer.total : 0}
+        onChange={(seconds) => change({ kind: 'timer', seconds })}
+        options={TIMERS.map((seconds) => ({ value: seconds, label: seconds ? t('{n} h', { n: seconds / HOUR }) : t('Off|timer') }))}
+      />
+      <div className="purifier-remote-toggles">
+        <label>
+          <span>{t('Display')}</span>
+          <input type="checkbox" checked={status.display} onChange={(e) => change({ kind: 'display', on: e.target.checked })} />
+        </label>
+        <label>
+          <span>{t('Child lock')}</span>
+          <input type="checkbox" checked={status.childLock} onChange={(e) => change({ kind: 'childLock', on: e.target.checked })} />
+        </label>
+      </div>
+    </>
+  )
+}
+
+// Seconds the timer has left now: VeSync's count at the reading, minus the time since
+function timerLeft(status: PurifierStatus, at: number, now: number) {
+  if (!status.on || !status.timer) return null
+  return Math.max(0, status.timer.remain - Math.max(0, now - at) / 1000)
+}
+
+// "2 h 14 min", "45 min" (under a minute: "1 min")
+function durationText(seconds: number) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  const hours = Math.floor(minutes / 60)
+  const rest = t('{n} min', { n: minutes % 60 })
+  if (!hours) return rest
+  return minutes % 60 ? `${t('{n} h', { n: hours })} ${rest}` : t('{n} h', { n: hours })
+}

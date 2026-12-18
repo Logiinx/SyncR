@@ -5,8 +5,9 @@
 // answering: the last number at half strength with a "Zz" (like the mouse battery).
 // The main window does all VeSync talk (purifierLive.ts) and sends what to show, tooltip included,
 // in its language (purifierStrip.ts): this only draws it. Nothing sent (None): no strip, no thread.
-// Hover: a soft highlight like the taskbar's own icons and the tooltip. A right-click opens its menu
-// (widget_menu.rs, made ready while the mouse is over it, so it shows at once).
+// Hover: a soft highlight like the taskbar's own icons and the tooltip. A click opens the remote, a
+// right-click its menu (both in widget_menu.rs's window, made ready while the mouse is over it, so
+// they show at once).
 // Its own thread, like the battery's: once inside the taskbar it shares Windows' input with it, so
 // it never waits on anything slow. Placed again every second (the strips on its right change width,
 // an Explorer restart takes it along). Taskbar on a side of the screen or not found: no strip.
@@ -208,7 +209,11 @@ unsafe extern "system" fn strip_proc(window: HWND, message: u32, wparam: WPARAM,
   match message {
     // A click never takes the focus from the app in front
     WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
-    WM_LBUTTONUP => 0, // the remote comes next (step 2c)
+    // Click: the remote, just above it, in the menus' window (PurifierRemote.tsx)
+    WM_LBUTTONUP => {
+      widget_menu::open_popup(Owner::AirPurifier, window);
+      0
+    }
     // Right-click: its small menu (Turn off / Turn on, Air purifier settings…)
     WM_RBUTTONUP => {
       widget_menu::open(Owner::AirPurifier, window);

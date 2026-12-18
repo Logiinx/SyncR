@@ -4,12 +4,13 @@ import { airLevelName, getAirPurifier, problemText, subscribeAirPurifier, type P
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { getMouseBattery, subscribeMouseBattery } from './mouseBattery'
 import { isPcApp } from './platform'
-import { getLive, send, subscribeLive } from './purifierLive'
+import { checkNow, getLive, send, subscribeLive, type PurifierCommand } from './purifierLive'
 import { subscribeVesync, vesyncReady } from './vesync'
 
 // The air purifier's taskbar strip (PC; drawn by air_purifier.rs): what it shows and its tooltip,
 // sent whenever they change, from the main window's latest state (purifierLive.ts). Module off or
-// signed out: no strip. Its right-click menu's choices come back here (widget_menu.rs).
+// signed out: no strip. Its right-click menu's choices and its remote's changes (PurifierRemote.tsx)
+// come back here (widget_menu.rs).
 
 // As air_purifier.rs reads it
 interface Shown {
@@ -46,14 +47,18 @@ export function startPurifierStrip() {
   subscribeMouseBattery(update)
   onLanguageChange(update)
   update()
-  // Its menu's "Turn off" / "Turn on" (other messages on this channel carry no choice)
-  void listen<{ power?: unknown } | null>('air-purifier-menu', (event) => {
-    const power = event.payload?.power
+  // Its menu's "Turn off" / "Turn on", the remote's changes and its "check now" (it just opened);
+  // other messages on this channel carry none of them
+  void listen<{ power?: unknown; command?: PurifierCommand; check?: unknown } | null>('air-purifier-menu', (event) => {
+    const { power, command, check } = event.payload ?? {}
     if (typeof power === 'boolean') send({ kind: 'power', on: power })
+    if (command && typeof command === 'object' && COMMANDS.includes(command.kind)) send(command)
+    if (check === true) void checkNow()
   })
 }
 
 const active = () => getAirPurifier().on && vesyncReady()
+const COMMANDS: PurifierCommand['kind'][] = ['power', 'mode', 'level', 'preference', 'display', 'childLock', 'timer', 'resetFilter']
 
 function shownNow({ status, problem, failed }: PurifierLive): Shown {
   const on = status?.on ?? false

@@ -10,6 +10,7 @@ import { t, useLanguage } from './i18n'
 import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
 import MouseBatteryPopup from './MouseBatteryPopup'
+import PurifierRemote from './PurifierRemote'
 import { isPcApp } from './platform'
 import { loadLive } from './airPurifier'
 
@@ -21,12 +22,13 @@ import { loadLive } from './airPurifier'
 // is comes with each right-click: one window serves them all.
 // The mouse battery strip's left click shows its pop-up here too (MouseBatteryPopup), above the strip.
 // Its right-click shows a one-item menu (its settings…). The air purifier strip's right-click:
-// Turn off / Turn on (grayed before any reading) and its settings….
+// Turn off / Turn on (grayed before any reading) and its settings…; its left click, its remote
+// (PurifierRemote).
 
 // Whose menu, where to open: the mouse, and the window's size, in screen pixels
 interface OpenAt {
   for: 'hardware' | 'spotify-strip' | 'spotify-widget' | 'mouse-battery' | 'air-purifier'
-  popup?: boolean // the mouse battery's pop-up, not a menu
+  popup?: boolean // the strip's pop-up (mouse battery, air purifier's remote), not a menu
   anchor?: { left: number; top: number; right: number; bottom: number } | null // the pop-up's owner, screen pixels
   x: number
   y: number
@@ -116,6 +118,12 @@ function WidgetMenu() {
 
   if (!at || !ready || closing) return null
   const props = { x: at.x / devicePixelRatio, y: at.y / devicePixelRatio, send, onClose: () => setClosing(true) }
+  const settings = () => {
+    void send('settings')
+    setClosing(true)
+  }
+  if (at.for === 'air-purifier' && at.popup)
+    return <PurifierRemote anchor={at.anchor ?? null} {...props} onSettings={settings} />
   if (at.for === 'air-purifier') {
     // Its state as the main window last saved it (it may have changed while the menu waited)
     const status = loadLive().status
@@ -134,10 +142,6 @@ function WidgetMenu() {
     if (!at.popup) {
       const items: MenuItem[] = [{ label: t('Mouse battery settings…'), icon: Settings, onClick: () => void send('settings') }]
       return <ContextMenu x={props.x} y={props.y} items={items} onClose={props.onClose} />
-    }
-    const settings = () => {
-      void send('settings')
-      setClosing(true)
     }
     return <MouseBatteryPopup anchor={at.anchor ?? null} x={props.x} y={props.y} onSettings={settings} onClose={props.onClose} />
   }

@@ -147,7 +147,7 @@ pub fn open(owner: Owner, window: HWND) {
   open_as(owner, window, false);
 }
 
-// Left click on the mouse battery strip: its pop-up just above it, in the same window as the menus
+// Left click on the mouse battery or air purifier strip: its pop-up just above it, in the same window as the menus
 // (ready as soon as the mouse is over the strip; a click anywhere else, the strip too, lands on
 // the window and closes it)
 pub fn open_popup(owner: Owner, window: HWND) {

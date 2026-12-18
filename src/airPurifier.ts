@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { read, write } from './localState'
 import { decimal, t } from './i18n'
 import type { PurifierStatus, VesyncProblem } from './vesync'
@@ -78,6 +78,17 @@ export interface PurifierLive {
 export const LIVE_KEY = 'syncr.airPurifier.live'
 const EMPTY_LIVE: PurifierLive = { status: null, at: 0, problem: null, checking: false, failed: null }
 export const loadLive = (): PurifierLive => ({ ...EMPTY_LIVE, ...read<Partial<PurifierLive>>(LIVE_KEY, {}) })
+
+// The latest state in another window than the main one (the remote): followed through "storage" events
+export function useSavedLive() {
+  const [now, setNow] = useState(loadLive)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => e.key === LIVE_KEY && setNow(loadLive())
+    addEventListener('storage', onStorage)
+    return () => removeEventListener('storage', onStorage)
+  }, [])
+  return now
+}
 
 // The air quality's level, as the purifier's ring shows it (1 very good … 4 poor)
 export function airLevelName(level: number | null) {

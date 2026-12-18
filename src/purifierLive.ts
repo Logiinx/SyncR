@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { write } from './localState'
 import { isTauri } from '@tauri-apps/api/core'
-import { LIVE_KEY, getAirPurifier, loadLive, problemText, subscribeAirPurifier, type PurifierLive } from './airPurifier'
+import { LIVE_KEY, getAirPurifier, loadLive, problemText, subscribeAirPurifier, useSavedLive, type PurifierLive } from './airPurifier'
 import {
   VesyncError,
   clearTimer,
@@ -70,14 +70,9 @@ export const getLive = () => live
 
 // The latest state, kept current: in the main window from here, in the pop-up from localStorage
 export function useLive() {
-  const [now, setNow] = useState(() => (started ? live : loadLive()))
-  useEffect(() => {
-    if (started) return subscribeLive(() => setNow(live))
-    const onStorage = (e: StorageEvent) => e.key === LIVE_KEY && setNow(loadLive())
-    addEventListener('storage', onStorage)
-    return () => removeEventListener('storage', onStorage)
-  }, [])
-  return now
+  const mine = useSyncExternalStore(subscribeLive, getLive)
+  const saved = useSavedLive()
+  return started ? mine : saved
 }
 
 // ── Checks ──
