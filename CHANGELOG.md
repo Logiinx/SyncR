@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-18
+
 **App**
 - **Fixed:** Android app closing when signing in to VeSync
 

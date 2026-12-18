@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-18
+
 **Application**
 - **Corrigé :** l’app Android se fermait à la connexion à VeSync
 
