@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-18
+
 **App**
 - **New:** Air purifier module: link a Levoit Core 300S to SyncR via VeSync (apps)
 - **New:** air quality in the taskbar, colored like the purifier's ring (PC only)
