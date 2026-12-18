@@ -42,10 +42,14 @@ export type PurifierCommand =
 
 const BUSY_WAIT = 60 // s: VeSync said "too many requests"
 const AFTER_CHANGE = 2000 // ms: read again after the last change, the purifier has settled
-// ms: VeSync's server can still answer with the state from before a change for a few seconds (seen
-// with "Turn off"): a read that doesn't show the changes yet is asked again after these waits, the
-// changes kept on screen meanwhile; after the last one, VeSync's answer wins (the change didn't take)
+// ms: VeSync's device list can still show the state from before a change for a few seconds: a read
+// that doesn't show the changes yet is asked again after these waits, the changes kept on screen
+// meanwhile; after the last one, VeSync's answer wins (the change didn't take)
 const CONFIRM_WAITS = [3000, 5000, 10000]
+// Changes only the purifier's full report shows (it comes about every 3 min, readStatus in
+// vesync.ts): kept on screen until a read shows them, or for this long (then VeSync's answer wins)
+const REPORT_ONLY: PurifierCommand['kind'][] = ['preference', 'display', 'childLock', 'resetFilter']
+const REPORT_HOLD = 5 * 60_000
 
 let live: PurifierLive = loadLive()
 const listeners = new Set<() => void>()
@@ -86,6 +90,7 @@ let pending = 0 // changes waiting or being sent: no check meanwhile, one after 
 let afterChange: ReturnType<typeof setTimeout> | undefined
 let unconfirmed: PurifierCommand[] = [] // changes VeSync took, not seen in a read yet
 let confirmTries = 0
+let held: { command: PurifierCommand; until: number }[] = [] // REPORT_ONLY changes VeSync took
 
 // Main window only (main.tsx), once the sign-ins are decrypted
 export function startAirPurifier() {
@@ -100,6 +105,7 @@ export function startAirPurifier() {
     if (!now) {
       clearTimeout(afterChange)
       unconfirmed = []
+      held = []
     }
     was = now
   }
@@ -127,7 +133,9 @@ export function checkNow(): Promise<void> {
   clearTimeout(timer)
   update({ checking: true })
   reading = readStatus()
-    .then((status) => {
+    .then((read) => {
+      held = held.filter((change) => !shows(read, change.command) && Date.now() < change.until)
+      const status = held.reduce((shown, change) => applied(shown, change.command), read)
       if (unconfirmed.length > 0 && !unconfirmed.every((command) => shows(status, command)) && confirmTries < CONFIRM_WAITS.length) {
         clearTimeout(afterChange)
         afterChange = setTimeout(() => void checkNow(), CONFIRM_WAITS[confirmTries++])
@@ -162,7 +170,8 @@ export function send(command: PurifierCommand) {
   queue = queue
     .then(() => run(command, before))
     .then(() => {
-      unconfirmed.push(command)
+      if (REPORT_ONLY.includes(command.kind)) held.push({ command, until: Date.now() + REPORT_HOLD })
+      else unconfirmed.push(command)
       if (live.problem) update({ problem: null }) // VeSync took it: it answers again
     })
     .catch((error) => {

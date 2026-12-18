@@ -244,8 +244,21 @@ export function signOut() {
   save(null)
 }
 
-// The account's devices; the first supported purifier
+// The account's first supported purifier
 async function findPurifier(signedIn: Account): Promise<Purifier | null> {
+  const list = await listDevices(signedIn)
+  const found = list.find((device) => MODELS.some((model) => model.types.includes(String(device.deviceType))))
+  if (!found) return null
+  return {
+    cid: String(found.cid ?? found.uuid ?? found.macID ?? ''),
+    configModule: String(found.configModule ?? ''),
+    type: String(found.deviceType),
+    name: String(found.deviceName ?? ''),
+  }
+}
+
+// The account's devices, as VeSync's app lists them (with each one's on/off, mode, speed)
+async function listDevices(signedIn: Account): Promise<Record<string, unknown>[]> {
   const answer = await post(signedIn.region, '/cloud/v1/deviceManaged/devices', {
     token: signedIn.token,
     accountID: signedIn.accountID,
@@ -260,15 +273,7 @@ async function findPurifier(signedIn: Account): Promise<Purifier | null> {
     traceId: traceId(signedIn.terminalId),
   })
   check(answer)
-  const list = (answer.result?.list ?? []) as Record<string, unknown>[]
-  const found = list.find((device) => MODELS.some((model) => model.types.includes(String(device.deviceType))))
-  if (!found) return null
-  return {
-    cid: String(found.cid ?? found.uuid ?? found.macID ?? ''),
-    configModule: String(found.configModule ?? ''),
-    type: String(found.deviceType),
-    name: String(found.deviceName ?? ''),
-  }
+  return (answer.result?.list ?? []) as Record<string, unknown>[]
 }
 
 // Looks for the purifier again (e.g. added to the account after signing in)
@@ -346,8 +351,13 @@ export interface PurifierStatus {
   timer: { id: number; total: number; remain: number } | null // seconds; it turns the purifier off
 }
 
+// The status request answers with the purifier's last full report, which it sends about every
+// 3 min: it missed changes for minutes, even ones made with its own buttons. The device list
+// follows them within seconds (checked 2026-12-18), so on/off, mode, speed and the ring's color
+// come from it; PM2.5, filter, display, lock and preference from the report (a few minutes old).
 export async function readStatus(): Promise<PurifierStatus> {
-  const result = await command('getPurifierStatus')
+  const signedIn = ready()
+  const [result, listed] = await Promise.all([command('getPurifierStatus'), listedPurifier(signedIn)])
   const config = (result.configuration ?? {}) as Record<string, unknown>
   const auto = (config.auto_preference ?? null) as Record<string, unknown> | null
   const number = (value: unknown) => (typeof value === 'number' ? value : null)
@@ -357,18 +367,32 @@ export async function readStatus(): Promise<PurifierStatus> {
   } catch (error) {
     if (!(error instanceof VesyncError) || error.problem === 'signed-out') throw error // else: shown without its timer
   }
+  const fresh = (listed?.extension ?? {}) as Record<string, unknown>
+  const mode = ['auto', 'manual', 'sleep'].find((known) => known === fresh.mode) ?? result.mode
+  const speed = Number(fresh.fanSpeedLevel) // "255" while off
+  const ring = Number(fresh.airQualityLevel)
   return {
-    on: result.enabled === true,
-    mode: (['auto', 'manual', 'sleep'].includes(String(result.mode)) ? result.mode : 'manual') as PurifierMode,
-    level: number(result.level) ?? 1,
+    on: listed?.deviceStatus === 'on' || listed?.deviceStatus === 'off' ? listed.deviceStatus === 'on' : result.enabled === true,
+    mode: (['auto', 'manual', 'sleep'].includes(String(mode)) ? mode : 'manual') as PurifierMode,
+    level: speed >= 1 && speed <= 9 ? speed : (number(result.level) ?? 1),
     filter: number(result.filter_life) ?? 0,
-    airLevel: number(result.air_quality),
+    airLevel: ring >= 1 && ring <= 4 ? ring : number(result.air_quality),
     pm25: number(result.air_quality_value),
     display: result.display === true || config.display === true,
     childLock: result.child_lock === true,
     preference: (auto?.type as AutoPreference | undefined) ?? null,
     roomSize: number(auto?.room_size),
     timer,
+  }
+}
+
+// The purifier as the device list shows it (null: not there, or the list didn't answer: the report alone)
+async function listedPurifier(signedIn: Account): Promise<Record<string, unknown> | null> {
+  try {
+    return (await listDevices(signedIn)).find((device) => device.cid === signedIn.purifier?.cid) ?? null
+  } catch (error) {
+    if (error instanceof VesyncError && error.problem === 'signed-out') throw signedOutOn(error)
+    return null
   }
 }
 
