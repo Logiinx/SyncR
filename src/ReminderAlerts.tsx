@@ -12,6 +12,7 @@ import { startMailbox } from './mailbox'
 import { useModuleOn } from './modules'
 import { popupMonitor, useReminderPopup } from './popupWindow'
 import { useLowAlert } from './mouseBattery'
+import { useFilterAlert } from './filterAlert'
 import { useQueuedNote } from './queuedNote'
 import { usePhonePopped } from './phoneNotices'
 import { formatDue } from './reminders'
@@ -191,10 +192,11 @@ function ReminderAlerts() {
   useInstantMail(mailOn) // PC: and within seconds, once set up (Settings → Mail)
   const mails = useMailAlerts()
   const battery = useLowAlert() // PC: the mouse battery's low warning too
+  const filter = useFilterAlert() // PC: and the air purifier filter's
   const videos = useShownVideoAlerts(useVideoAlerts()) // PC: new videos of bell channels
   const queued = useQueuedNote() // PC: "Added to queue" (the link shortcut, videoPaste.ts)
   const phone = usePhonePopped().notices.length // PC: the phone's notifications (phase 3)
-  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0), phone)
+  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0) + (filter ? 1 : 0), phone)
   const showCards = !isPcApp() || popupFailed
   useChime(showCards ? due : undefined)
 

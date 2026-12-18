@@ -22,6 +22,7 @@ import {
 import { openAlertEvent, runAction, type DueItem, type ReminderAction } from './dueReminders'
 import { runMailAction, type MailAction, type MailAlert } from './mailAlerts'
 import { closeLowAlert, type LowAlert } from './mouseBattery'
+import { closeFilterAlert } from './filterAlert'
 import { db } from './db'
 import { markOpened, VIDEO_TAB } from './video'
 import { removeVideoAlerts } from './videoAlerts'
@@ -35,7 +36,7 @@ import { read, write } from './localState'
 
 // The desktop reminder pop-up: a small always-on-top window in a corner of the screen (both
 // chosen in Settings), shown while reminders are due, new emails came (mailAlerts.ts) or the
-// mouse battery is low (mouseBattery.ts), even when SyncR's window is hidden in the tray.
+// mouse battery or the air purifier's filter is low (mouseBattery.ts, filterAlert.ts), even when SyncR's window is hidden in the tray.
 // The main window opens and closes it; the pop-up (ReminderPopup.tsx) shows the reminders
 // itself (same database) and sends its button clicks back here, so all changes and syncing
 // happen in the main window.
@@ -55,6 +56,8 @@ const MARGIN = 12 // from the screen edges
 // The battery card: battery-open = a click on its text (the Mouse battery window), battery-done =
 // Done or faded
 export type BatteryAction = 'battery-open' | 'battery-done'
+// The air purifier filter's card: the same, its text opens Settings → Air purifier
+export type FilterAction = 'filter-open' | 'filter-done'
 // The "Added to queue" card (queuedNote.ts): open = a click on its text (the Queue in the Video
 // tab), watch = Watch, done = ✕ or faded
 export type QueuedAction = 'queued-open' | 'queued-watch' | 'queued-done'
@@ -62,8 +65,8 @@ export type QueuedAction = 'queued-open' | 'queued-watch' | 'queued-done'
 // opens on that chat (PhoneButton.tsx, OPEN_PHONE_CHAT)
 export type PhoneAction = 'phone-chat'
 export interface PopupMessage {
-  id: string // an event alert's key (DueItem.key), an email's (MailAlert.key, "mail:…"), LOW_ALERT_ID, a video's id, the queued card's time or a chat's (chatId)
-  action: ReminderAction | MailAction | BatteryAction | VideoAlertAction | QueuedAction | PhoneAction
+  id: string // an event alert's key (DueItem.key), an email's (MailAlert.key, "mail:…"), LOW_ALERT_ID, FILTER_ALERT_ID, a video's id, the queued card's time or a chat's (chatId)
+  action: ReminderAction | MailAction | BatteryAction | FilterAction | VideoAlertAction | QueuedAction | PhoneAction
 }
 export const OPEN_PHONE_CHAT = 'open-phone-chat' // i18n-ok
 const EVENT = 'reminder-popup-action'
@@ -313,7 +316,7 @@ async function showMainWindow() {
 // pop-up couldn't open (then the main window shows the reminders' cards; the others then wait
 // for the pop-up, PC only anyway).
 // others: how many other cards there are: new videos (VideoAlertCards.tsx), "Added to queue"
-// (1 or 0). phone: the phone's (phoneNotices.ts), in their own window when chosen in Settings (if
+// (1 or 0), the filter alert (1 or 0). phone: the phone's (phoneNotices.ts), in their own window when chosen in Settings (if
 // that one can't open, they're still in the 📱 list).
 export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, others: number, phone: number) {
   const [failed, setFailed] = useState(false)
@@ -339,6 +342,11 @@ export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[],
         emit('mouse-battery-open') // App opens Settings on the Mouse battery window
       }
       else if (action === 'battery-done') closeLowAlert()
+      else if (action === 'filter-open') {
+        showMainWindow()
+        emit('air-purifier-open') // App opens Settings → Air purifier (as the strip's menu does)
+      }
+      else if (action === 'filter-done') closeFilterAlert()
       else if (action.startsWith('queued-')) runQueuedAction(Number(id), action as QueuedAction)
       else if (action.startsWith('video-')) {
         runVideoAlertAction(id, action as VideoAlertAction).catch((error) => console.error(error))

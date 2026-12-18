@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import SecretField from './SecretField'
-import { REFRESH_CHOICES, problemText, refreshText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'
+import { FILTER_ALERT_LEVELS, REFRESH_CHOICES, problemText, refreshText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'
 import { checkNow, useLive } from './purifierLive'
-import { t } from './i18n'
-import { isAndroidApp } from './platform'
+import { percentText, t } from './i18n'
+import { isAndroidApp, isPcApp } from './platform'
 import { VesyncError, refreshPurifier, signIn, signOut, useVesyncAccount } from './vesync'
 
 // Settings → Air purifier (airPurifier.ts): on or off, the VeSync sign-in and the purifier's state.
@@ -150,6 +150,21 @@ function SignedIn({ email, on }: { email: string; on: boolean }) {
           ))}
         </select>
       </SettingRow>
+      {isPcApp() && (
+        <SettingRow
+          label={t('Filter alert')}
+          desc={t('The pop-up warns you when the filter gets this low.')}
+          about={t('At or below this level, once. It warns again only after the filter is reset.')}
+        >
+          <select value={settings.filterAlert} onChange={(e) => saveAirPurifier({ filterAlert: Number(e.target.value) })}>
+            {FILTER_ALERT_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {level ? percentText(level) : t('Off|alert')}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      )}
     </>
   )
 }

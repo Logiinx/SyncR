@@ -74,7 +74,7 @@ function shownNow({ status, problem, failed }: PurifierLive): Shown {
 }
 
 // Windows' tooltip, one line each: "Levoit Core 300S: Auto", "Air: Very good · PM2.5 8 µg/m³",
-// "Filter: 87%", then what went wrong when the last check failed, and a change VeSync just refused
+// "Filter: 87%" (", time to replace it" at the filter alert's level), then what went wrong when the last check failed, and a change VeSync just refused
 function tipText(status: PurifierLive['status'], problem: PurifierLive['problem'], refused: string | null) {
   const name = 'Levoit Core 300S' // i18n-ok
   const lines: string[] = []
@@ -93,7 +93,9 @@ function tipText(status: PurifierLive['status'], problem: PurifierLive['problem'
       const value = `PM2.5 ${decimal(status.pm25, 0)} µg/m³` // i18n-ok
       lines.push(level ? `${t('Air: {level}', { level })} · ${value}` : value)
     }
-    lines.push(t('Filter: {percent}', { percent: percentText(status.filter) }))
+    const alertAt = getAirPurifier().filterAlert
+    const filter = percentText(status.filter)
+    lines.push(alertAt && status.filter <= alertAt ? t('Filter: {percent} · time to replace it', { percent: filter }) : t('Filter: {percent}', { percent: filter }))
     if (problem) lines.push(problemText(problem))
   }
   if (refused) lines.push(t('Last change not made · {reason}', { reason: refused }))

@@ -25,7 +25,8 @@ import {
   usePhoneOwnWindow,
 } from './popupWindow'
 import { LOW_ALERT_ID, useLowAlert, type LowAlert } from './mouseBattery'
-import { BatteryCard } from './BatteryCard'
+import { BatteryCard, FilterCard } from './BatteryCard'
+import { FILTER_ALERT_ID, useFilterAlert, type FilterAlert } from './filterAlert'
 import { useVideoAlerts } from './videoAlerts'
 import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './VideoAlertCards'
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
@@ -34,7 +35,8 @@ import { closePhonePopped, dismissPhoneNotices, usePhonePopped, type PhonePopped
 import { phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
-// ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's low warning,
+// ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's and the air
+// purifier filter's low warnings,
 // new emails, the phone's notifications (phase 3) and new videos of bell channels, plays a sound
 // for new ones, sizes the window to fit them, and sends button clicks to the main window.
 function ReminderPopup() {
@@ -42,12 +44,13 @@ function ReminderPopup() {
   const due = useDueReminders()
   const mails = useMailAlerts()
   const battery = useLowAlert()
+  const filter = useFilterAlert()
   const queued = useQueuedNote()
   const videos = useShownVideoAlerts(useVideoAlerts()) ?? []
   const popped = usePhonePopped()
   const phone = usePhoneOwnWindow() ? NO_PHONE : popped // in their own window (PhonePopup below)
   useGmailAccounts() // redraws the cards when an account's color changes
-  usePopupSounds(due, mails, battery, videos.map(({ alert }) => alert.id))
+  usePopupSounds(due, mails, battery, filter, videos.map(({ alert }) => alert.id))
   const listRef = useRef<HTMLDivElement>(null) // SyncR's own box (the reader opens in it)
   const stackRef = useRef<HTMLDivElement>(null) // both boxes: the window's size
 
@@ -189,12 +192,13 @@ function ReminderPopup() {
   const fadeCards = useMemo(
     () => [
       ...(battery ? [{ key: LOW_ALERT_ID }] : []),
+      ...(filter ? [{ key: FILTER_ALERT_ID }] : []),
       ...mails,
       ...(videoKeys ? videoKeys.split(' ').map((key) => ({ key })) : []),
       ...phoneFadeCards(phoneList, replying),
       ...(queuedKey ? [{ key: queuedKey, fadeAfter: QUEUED_FADE_SECONDS }] : []),
     ],
-    [battery, mails, videoKeys, phoneList, replying, queuedKey],
+    [battery, filter, mails, videoKeys, phoneList, replying, queuedKey],
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
@@ -216,6 +220,14 @@ function ReminderPopup() {
           fading={fading.has(LOW_ALERT_ID)}
           onOpen={() => sendFromPopup({ id: LOW_ALERT_ID, action: 'battery-open' })}
           onDone={() => sendFromPopup({ id: LOW_ALERT_ID, action: 'battery-done' })}
+        />
+      )}
+      {filter && (
+        <FilterCard
+          alert={filter}
+          fading={fading.has(FILTER_ALERT_ID)}
+          onOpen={() => sendFromPopup({ id: FILTER_ALERT_ID, action: 'filter-open' })}
+          onDone={() => sendFromPopup({ id: FILTER_ALERT_ID, action: 'filter-done' })}
         />
       )}
       {!reading && (
@@ -344,25 +356,25 @@ export function PhonePopup() {
 }
 
 // One sound for what's new since the last change: the reminder sound if a reminder is among
-// it (also when an email came at the same time), else the email sound (emails, low battery,
-// videos). None for the phone's notifications: the phone plays its own.
-function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, videos: string[]) {
+// it (also when an email came at the same time), else the email sound (emails, low battery or
+// filter, videos). None for the phone's notifications: the phone plays its own.
+function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, filter: FilterAlert | null, videos: string[]) {
   const heard = useRef(new Set<string>())
   useEffect(() => {
     if (!due) return
     const reminders = due.map((item) => `${item.key}@${item.dueAt}`)
-    const keys = [...reminders, ...mails.map((mail) => mail.key), ...(battery ? [LOW_ALERT_ID] : []), ...videos.map(videoFadeKey)]
+    const keys = [...reminders, ...mails.map((mail) => mail.key), ...(battery ? [LOW_ALERT_ID] : []), ...(filter ? [FILTER_ALERT_ID] : []), ...videos.map(videoFadeKey)]
     if (reminders.some((key) => !heard.current.has(key))) playReminderSound()
     else if (keys.some((key) => !heard.current.has(key))) playEmailSound()
     heard.current = new Set(keys)
-  }, [due, mails, battery, videos.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [due, mails, battery, filter, videos.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-// Emails and the low battery card fade by themselves after the delay chosen in Settings → Alerts →
+// Emails and the low battery and filter cards fade by themselves after the delay chosen in Settings → Alerts →
 // Emails (never by default), counted from when each card appeared. Not while the mouse is over
 // the pop-up or a mail is open to read: then every card starts its delay again afterwards.
 // Opened (read) cards don't fade. A faded email goes as "missed" (mailAlerts.ts); its mail
-// stays unread. A faded battery card goes like Done, a faded video card like ✕, a faded phone
+// stays unread. A faded battery or filter card goes like ✕, a faded video card like ✕, a faded phone
 // card only from the pop-up (still on the phone). The "Added to queue" card has its own few
 // seconds (fadeAfter), whatever the setting.
 const FADE_OUT_MS = 400 // the fade itself (index.css, .reminder-alert.fading)
@@ -423,6 +435,7 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number; ver
           return
         }
         const message = mail.key === LOW_ALERT_ID ? { id: mail.key, action: 'battery-done' as const }
+          : mail.key === FILTER_ALERT_ID ? { id: mail.key, action: 'filter-done' as const }
           : queuedAtOf(mail.key) ? { id: queuedAtOf(mail.key)!, action: 'queued-done' as const }
           : mail.key.startsWith(videoFadeKey('')) ? { id: mail.key.slice(videoFadeKey('').length), action: 'video-close' as const }
           : { id: mail.key, action: 'mail-fade' as const }

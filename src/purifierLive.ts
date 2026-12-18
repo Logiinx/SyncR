@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { write } from './localState'
+import { read, write } from './localState'
 import { isTauri } from '@tauri-apps/api/core'
 import { t } from './i18n'
-import { isAndroidApp } from './platform'
+import { isAndroidApp, isPcApp } from './platform'
+import { FILTER_ARMED_KEY, loadFilterAlert, saveFilterAlert } from './filterAlert'
 import { LIVE_KEY, getAirPurifier, loadLive, problemText, subscribeAirPurifier, useSavedLive, type PurifierLive } from './airPurifier'
 import {
   VesyncError,
@@ -118,6 +119,31 @@ export function startAirPurifier() {
       if (Date.now() - live.at >= every * 1000) void checkNow()
       else plan()
     })
+  // PC: the filter alert's card follows the readings and its setting
+  if (isPcApp()) {
+    subscribeLive(checkFilter)
+    subscribeAirPurifier(checkFilter)
+    subscribeVesync(checkFilter)
+    checkFilter()
+  }
+}
+
+// The filter alert (filterAlert.ts): shown once when the filter gets to the level, again only
+// after it went above it (a reset, which shows at once: it's held on screen, see REPORT_ONLY)
+function checkFilter() {
+  const { filterAlert: level } = getAirPurifier()
+  if (!level || !active()) return saveFilterAlert(null)
+  if (!live.status) return // no reading yet: nothing to go by
+  const alert = loadFilterAlert()
+  if (live.status.filter > level) {
+    write(FILTER_ARMED_KEY, true)
+    saveFilterAlert(null)
+  } else if (alert) {
+    saveFilterAlert({ ...alert, percent: live.status.filter }) // still showing: its percent follows
+  } else if (read(FILTER_ARMED_KEY, true)) {
+    write(FILTER_ARMED_KEY, false)
+    saveFilterAlert({ percent: live.status.filter, at: Date.now() })
+  }
 }
 
 const active = () => getAirPurifier().on && vesyncReady()

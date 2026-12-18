@@ -721,6 +721,13 @@ export const settings = {
   'No reading yet': 'Aucune mesure pour l’instant',
   'Air: {level}': 'Air : {level}',
   'Filter: {percent}': 'Filtre : {percent}',
+  'Filter: {percent} · time to replace it': 'Filtre : {percent} · à remplacer',
+  'Filter alert': 'Alerte filtre',
+  'The pop-up warns you when the filter gets this low.': 'Le pop-up vous prévient quand le filtre descend à ce niveau.',
+  'At or below this level, once. It warns again only after the filter is reset.':
+    'À ce niveau ou en dessous, une fois. Il ne prévient à nouveau qu’après la réinitialisation du filtre.',
+  'Off|alert': 'Désactivée',
+  'Purifier filter low: {percent} · time to replace it': 'Filtre du purificateur faible : {percent} · à remplacer',
   'Last change not made · {reason}': 'Dernière modification non faite · {reason}',
   'Turn on|purifier': 'Allumer',
   'Turn off|purifier': 'Éteindre',
