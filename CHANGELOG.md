@@ -4,12 +4,14 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
-**App**
-- **Fixed:** Android app: purifier tile sometimes doing nothing when tapped
+## [2.9.2] - 2026-12-18
 
 **Video** (PC only)
 - **Better:** chapter names and times easier to read over bright videos
 - **Fixed:** the Queue on top jumping endlessly at some window sizes
+
+**App**
+- **Fixed:** Android app: purifier tile sometimes doing nothing when tapped
 
 ## [2.9.1] - 2026-12-18
 
