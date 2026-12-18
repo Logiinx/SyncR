@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { read, write } from './localState'
 import { decimal, t } from './i18n'
 import type { PurifierStatus, VesyncProblem } from './vesync'
+import { isAndroidApp } from './platform'
 
 // Air purifier module (PC and Android apps, Settings → Air purifier): a Levoit Core 300S through
 // VeSync (vesync.ts). Its settings are kept on this device, never synced; the VeSync sign-in is a
@@ -35,6 +36,11 @@ export function subscribeAirPurifier(listener: () => void) {
 
 export const getAirPurifier = () => current
 export const useAirPurifier = () => useSyncExternalStore(subscribeAirPurifier, () => current)
+
+// The phone's Air purifier page (PurifierView.tsx) among the open tabs (like GAMES_TAB): the
+// Android app (and the browser while developing), module on. The PC has its taskbar strip instead.
+export const PURIFIER_TAB = 'air-purifier'
+export const usePurifierPage = () => useAirPurifier().on && (isAndroidApp() || import.meta.env.DEV)
 
 // "5 s", "15 min", "Only when opened" (the remote)
 export function refreshText(seconds: number) {

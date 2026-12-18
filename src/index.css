@@ -5558,6 +5558,31 @@ button {
   font-size: 13px;
 }
 
+/* The phone's Air purifier page (PurifierView.tsx, mockup P1): the same remote on the page,
+   at most 420 px wide and centered (unfolded Fold) */
+.purifier-page .purifier-remote {
+  box-sizing: border-box;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 16px;
+  font-size: 14px;
+}
+
+.purifier-page .purifier-remote .fill-switch {
+  background: var(--bg-sunken);
+}
+
+/* The sidebar entry's PM2.5 number (Sidebar.tsx), colored like the purifier's ring; right after
+   the name, like Mail's and Video's counts (the entries are only as wide as their text) */
+.sidebar-purifier-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-purifier-value.level-1 { color: var(--text-blue); }
+.sidebar-purifier-value.level-2 { color: var(--text-green); }
+.sidebar-purifier-value.level-3 { color: var(--text-orange); }
+.sidebar-purifier-value.level-4 { color: var(--text-red); }
+
 /* ---------- "/" menu (slashMenu.tsx), placed under the cursor by the Suggestion plugin ---------- */
 
 .slash-menu-popup {

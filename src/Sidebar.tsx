@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { t } from './i18n'
+import { decimal, t } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useListItems, useSlideIn } from './animations'
-import { RefreshCw, Search, Settings, TriangleAlert, X } from 'lucide-react'
+import { Fan, RefreshCw, Search, Settings, TriangleAlert, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
 import { useGmailAccounts } from './gmail'
@@ -18,6 +18,8 @@ import { searchNotes, type Snippet } from './noteSearch'
 import { dayTime } from './dates'
 import { isPcApp } from './platform'
 import { TabLines, useTabLines } from './tabLines'
+import { PURIFIER_TAB } from './airPurifier'
+import { useLive } from './purifierLive'
 
 interface Props {
   peek: boolean // opened by hovering ☰ (App.tsx): over the note, closes when the mouse leaves
@@ -31,6 +33,7 @@ interface Props {
   onReminders: () => void
   onMail: (() => void) | null // null: Mail turned off
   onVideo: (() => void) | null // null: no Video tab (turned off, or not allowed: video.ts)
+  onPurifier: (() => void) | null // null: no Air purifier page (off, or not the phone: airPurifier.ts)
   query: string // search across all notes; kept in App so it survives closing the sidebar
   onQuery: (query: string) => void
   focusSearch: boolean // Ctrl+Shift+F (App.tsx): the box should get the cursor
@@ -54,7 +57,7 @@ function notePreview(note: Note) {
 
 // The note list. Pushes the note aside; on narrow screens it slides over it
 // instead, and the dark backdrop (only shown there) closes it.
-function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings, onGames, onReminders, onMail, onVideo, query, onQuery, focusSearch, onSearchFocused }: Props) {
+function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings, onGames, onReminders, onMail, onVideo, onPurifier, query, onQuery, focusSearch, onSearchFocused }: Props) {
   const slideIn = useSlideIn()
   const accounts = useGmailAccounts()
   const missed = useMissed()
@@ -70,9 +73,9 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
   const listRef = useRef<HTMLUListElement>(null)
   useListItems(listRef, query.trim(), true)
   // The selected item's mark and the faint one under the mouse slide (tabLines.tsx): one set for
-  // Games / Reminders / Mail / Video, one for the notes
+  // Games / Reminders / Mail / Video / Air purifier, one for the notes
   const specialsRef = useRef<HTMLDivElement>(null)
-  const specialIds = [GAMES_TAB, REMINDERS_TAB, MAIL_TAB, VIDEO_TAB]
+  const specialIds = [GAMES_TAB, REMINDERS_TAB, MAIL_TAB, VIDEO_TAB, PURIFIER_TAB]
   const specialMarks = useTabLines(specialsRef, activeId && specialIds.includes(activeId) ? activeId : null, 'mark')
   const noteMarks = useTabLines(listRef, activeId && !specialIds.includes(activeId) ? activeId : null, 'mark')
   // One of Games / Reminders / Mail / Video: its classes, the marks' props
@@ -119,6 +122,13 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
               <TabLines mark />
               <SpecialIcon kind="video" size={15} /> {t('Video')}
               <CountBadge pill count={newVideos} title={t('New videos')} />
+            </button>
+          )}
+          {onPurifier && (
+            <button {...special(PURIFIER_TAB)} onClick={onPurifier}>
+              <TabLines mark />
+              <Fan size={15} className="special-icon" /> {t('Air purifier')}
+              <PurifierValue />
             </button>
           )}
         </div>
@@ -193,3 +203,11 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
 }
 
 export default Sidebar
+
+// The air purifier's last PM2.5 number, colored like its ring (gray while it's off)
+function PurifierValue() {
+  const status = useLive().status
+  if (status?.pm25 == null) return null
+  const level = status.on && status.airLevel ? ` level-${status.airLevel}` : ''
+  return <span className={`sidebar-purifier-value${level}`}>{decimal(status.pm25, 0)}</span>
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Fan, Power, Settings } from 'lucide-react'
-import { airLevelName, problemText, useSavedLive } from './airPurifier'
+import { airLevelName, problemText, useSavedLive, type PurifierLive } from './airPurifier'
 import { ageText } from './dates'
 import { capitalize, decimal, percentText, t } from './i18n'
 import Spinner from './Spinner'
@@ -18,6 +18,7 @@ import type { PurifierStatus } from './vesync'
 // Off: everything stays, grayed; picking a mode, a speed or a timer turns it on (purifierLive.ts).
 // It shows the main window's latest state (localStorage) and sends its changes there (they show
 // at once, through the same state); opening it asks the main window to check right away.
+// Its content (PurifierPanel) is also the phone's Air purifier page (PurifierView.tsx).
 
 const HOUR = 3600
 const TIMERS = [0, HOUR, 2 * HOUR, 4 * HOUR, 8 * HOUR] // seconds; 0: no timer
@@ -35,23 +36,39 @@ interface Props {
 
 export default function PurifierRemote({ anchor, x, y, send, onSettings, onClose }: Props) {
   const live = useSavedLive()
+
+  // Read right away (the main window)
+  useEffect(() => {
+    void send('choice', { check: true })
+  }, [send])
+
+  return (
+    <StripPopup anchor={anchor} x={x} y={y} className={purifierClass(live)} onClose={onClose}>
+      <PurifierPanel live={live} change={(command) => void send('choice', { command })} onSettings={onSettings} />
+    </StripPopup>
+  )
+}
+
+// The remote's classes: grayed while the purifier is off
+export const purifierClass = (live: PurifierLive) => `purifier-remote${live.status && !live.status.on ? ' off' : ''}`
+
+// The remote's content: head, air, controls, filter line
+export function PurifierPanel({ live, change, onSettings }: { live: PurifierLive; change: (command: PurifierCommand) => void; onSettings: () => void }) {
   const [now, setNow] = useState(Date.now)
   const [confirmReset, setConfirmReset] = useState(false)
 
-  // Read right away (the main window), then "Updated …" and the timer's time left follow the clock
+  // "Updated …" and the timer's time left follow the clock
   useEffect(() => {
-    void send('choice', { check: true })
     const tick = setInterval(() => setNow(Date.now()), 15_000)
     return () => clearInterval(tick)
-  }, [send])
+  }, [])
 
-  const change = (command: PurifierCommand) => void send('choice', { command })
   const status = live.status
   const age = (live.at && ageText(live.at)) || capitalize(t('just now'))
   const refused = live.failed && now - live.failed.at < FAILED_SHOWN ? live.failed.text : null
 
   return (
-    <StripPopup anchor={anchor} x={x} y={y} className={`purifier-remote${status && !status.on ? ' off' : ''}`} onClose={onClose}>
+    <>
       <div className="strip-popup-head">
         <Fan size={16} />
         <span>{NAME}</span>
@@ -119,7 +136,7 @@ export default function PurifierRemote({ anchor, x, y, send, onSettings, onClose
           )}
         </>
       )}
-    </StripPopup>
+    </>
   )
 }
 

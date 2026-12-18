@@ -727,6 +727,8 @@ export const settings = {
   'Air purifier settings…': 'Paramètres Purificateur d’air…',
   'Only when opened|refresh': 'Seulement à l’ouverture',
   'SyncR also asks VeSync each time the remote opens.': 'SyncR interroge aussi VeSync à chaque ouverture de la télécommande.',
+  'Only while the Air purifier page is open; also when you open it or come back to SyncR.':
+    'Seulement quand la page Purificateur d’air est ouverte ; aussi à son ouverture ou au retour dans SyncR.',
   'Very often (5 s) means many requests to VeSync, which might slow your account down.':
     'Très souvent (5 s), cela fait beaucoup de requêtes à VeSync, qui pourrait ralentir votre compte.',
   // The remote (PurifierRemote.tsx)

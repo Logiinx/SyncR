@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { write } from './localState'
 import { isTauri } from '@tauri-apps/api/core'
 import { t } from './i18n'
+import { isAndroidApp } from './platform'
 import { LIVE_KEY, getAirPurifier, loadLive, problemText, subscribeAirPurifier, useSavedLive, type PurifierLive } from './airPurifier'
 import {
   VesyncError,
@@ -25,7 +26,8 @@ import {
 } from './vesync'
 
 // The air purifier's latest state (PC and Android apps, main window only): read from VeSync every
-// Settings → Air purifier → Refresh readings, and right away when the remote opens (checkNow). The
+// Settings → Air purifier → Refresh readings (the phone: only while its page is open, watchPurifier),
+// and right away when the remote or that page opens (checkNow). The
 // remote's changes go through here too (send): shown at once, undone with a short message if
 // VeSync refuses. Kept in localStorage so the PC's pop-up window (the remote) can read it and
 // follow it through "storage" events (LIVE_KEY, airPurifier.ts); nothing private in it (readings,
@@ -108,15 +110,33 @@ export function startAirPurifier() {
   subscribeAirPurifier(follow)
   subscribeVesync(follow)
   if (was) void checkNow()
+  // Phone: back in the app, one reading if the last one is older than the refresh time
+  if (isAndroidApp())
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') return clearTimeout(timer)
+      const every = getAirPurifier().refresh || 60 // "Only when opened": at most once a minute
+      if (Date.now() - live.at >= every * 1000) void checkNow()
+      else plan()
+    })
 }
 
 const active = () => getAirPurifier().on && vesyncReady()
+
+// Phone: the regular checks only run while its Air purifier page is open (PurifierView.tsx), to
+// spare the battery and data; otherwise once when the app opens or comes back
+let watched = false
+export function watchPurifier(open: boolean) {
+  watched = open
+  if (open) void checkNow()
+  else plan()
+}
 
 // The next check, from the last one (none: "Only when the remote is open", or not active)
 function plan() {
   clearTimeout(timer)
   const every = getAirPurifier().refresh
   if (!active() || every <= 0 || unconfirmed.length > 0) return // confirming: its own reads, then plan()
+  if (isAndroidApp() && (!watched || document.visibilityState === 'hidden')) return
   const wait = (live.problem === 'busy' ? Math.max(every, BUSY_WAIT) : every) * 1000
   timer = setTimeout(() => void checkNow(), Math.max(0, live.at + wait - Date.now()))
 }

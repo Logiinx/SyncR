@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Air purifier module: link a Levoit Core 300S to SyncR via VeSync (apps)
 - **New:** air quality in the taskbar, colored like the purifier's ring (PC only)
 - **New:** click it for a remote: mode, speed, timer, display, child lock (PC only)
+- **New:** Android app: the same remote as a page, "Air purifier" in the sidebar
 - **Small fixes:** clicks between choice buttons
 
 ## [2.8.7] - 2026-12-17

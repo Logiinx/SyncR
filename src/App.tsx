@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t, useLanguage } from './i18n'
-import { ChevronLeft, Menu, Pencil, Pin, PinOff, Plus, Settings, Trash2, X } from 'lucide-react'
+import { ChevronLeft, Fan, Menu, Pencil, Pin, PinOff, Plus, Settings, Trash2, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -24,6 +24,8 @@ import { listenOpenSettings, openSettings, type SettingsStart } from './openSett
 import TabBar, { type Tab } from './TabBar'
 import GamesView from './GamesView'
 import RemindersView from './RemindersView'
+import PurifierView from './PurifierView'
+import { PURIFIER_TAB, usePurifierPage } from './airPurifier'
 import { REMINDERS_TAB } from './reminders'
 import { GAMES_TAB, startGameChecks } from './games'
 import { MAIL_TAB } from './mailbox'
@@ -51,7 +53,7 @@ import { isPcApp } from './platform'
 const isNarrowScreen = () => window.matchMedia('(max-width: 699px)').matches
 
 // Tabs that show a page instead of a note (their ids never look like a note id)
-const isPageTab = (id: string) => id === GAMES_TAB || id === REMINDERS_TAB || id === MAIL_TAB || id === VIDEO_TAB
+const isPageTab = (id: string) => id === GAMES_TAB || id === REMINDERS_TAB || id === MAIL_TAB || id === VIDEO_TAB || id === PURIFIER_TAB
 
 function App() {
   useLanguage()
@@ -62,6 +64,7 @@ function App() {
   const videoOn = videoAllowed && videoModule
   const mailOn = useModuleOn('mail')
   const gamesOn = useModuleOn('games')
+  const purifierOn = usePurifierPage()
   useEffect(() => (videoOn ? startVideoChecks() : undefined), [videoOn])
   // Ctrl+Alt+Shift+V opens a copied video link (videoPaste.ts)
   useEffect(() => (videoOn ? startLinkShortcut() : undefined), [videoOn])
@@ -223,12 +226,13 @@ function App() {
     async () => ({ ids: openTabs, notes: await db.notes.bulkGet(openTabs) }),
     [openTabs],
   )
-  // The tabs that exist: notes found in the database, and the Games, Reminders, Mail and Video tabs
+  // The tabs that exist: notes found in the database, and the Games, Reminders, Mail, Video and Air purifier tabs
   const openTabsList: Tab[] = (tabsResult?.ids ?? []).flatMap((id, i): Tab[] => {
     if (id === GAMES_TAB) return gamesOn ? [{ id, title: t('Games'), icon: <SpecialIcon kind="games" size={14} className="tab-icon" /> }] : []
     if (id === REMINDERS_TAB) return [{ id, title: t('Reminders'), icon: <SpecialIcon kind="reminders" size={14} className="tab-icon" /> }]
     if (id === MAIL_TAB) return mailOn ? [{ id, title: t('Mail'), icon: <MailTabIcon /> }] : []
     if (id === VIDEO_TAB) return videoOn ? [{ id, title: t('Video'), icon: <VideoTabIcon /> }] : []
+    if (id === PURIFIER_TAB) return purifierOn ? [{ id, title: t('Air purifier'), icon: <Fan size={14} className="tab-icon" /> }] : []
     const note = tabsResult?.notes[i]
     return note ? [{ id, title: noteTitle(note) }] : []
   })
@@ -252,7 +256,7 @@ function App() {
     const remaining = openTabs.filter((id) => !missing.includes(id))
     setOpenTabs(remaining)
     if (activeId && missing.includes(activeId)) setActiveId(remaining.at(-1) ?? null)
-  }, [tabsResult, openTabs, activeId, videoOn, mailOn, gamesOn, setOpenTabs, setActiveId])
+  }, [tabsResult, openTabs, activeId, videoOn, mailOn, gamesOn, purifierOn, setOpenTabs, setActiveId])
 
   // A pinned tab that was closed some other way (its note deleted…) is no longer pinned
   useEffect(() => {
@@ -285,7 +289,7 @@ function App() {
 
   // A module's tab can't open while it's off (a pop-up card, the link shortcut…)
   function tabAllowed(id: string) {
-    return id === VIDEO_TAB ? videoOn : id === MAIL_TAB ? mailOn : id === GAMES_TAB ? gamesOn : true
+    return id === VIDEO_TAB ? videoOn : id === MAIL_TAB ? mailOn : id === GAMES_TAB ? gamesOn : id === PURIFIER_TAB ? purifierOn : true
   }
 
   function openNote(id: string) {
@@ -424,6 +428,7 @@ function App() {
             onReminders={() => openNote(REMINDERS_TAB)}
             onMail={mailOn ? () => openNote(MAIL_TAB) : null}
             onVideo={videoOn ? () => openNote(VIDEO_TAB) : null}
+            onPurifier={purifierOn ? () => openNote(PURIFIER_TAB) : null}
             query={searchQuery}
             onQuery={setSearchQuery}
             focusSearch={focusSearch}
@@ -438,6 +443,8 @@ function App() {
           <MailView />
         ) : activeId === VIDEO_TAB && videoOn && openTabs.includes(VIDEO_TAB) ? (
           <VideoView boardOpen={boardOpen} />
+        ) : activeId === PURIFIER_TAB && purifierOn && openTabs.includes(PURIFIER_TAB) ? (
+          <PurifierView />
         ) : showNote ? (
           // key: a fresh view and editor for each note
           <NoteView key={activeNote.id} note={activeNote} autoFocus={activeNote.id === newNoteId} />

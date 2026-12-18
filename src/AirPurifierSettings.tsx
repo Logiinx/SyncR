@@ -4,6 +4,7 @@ import SecretField from './SecretField'
 import { REFRESH_CHOICES, problemText, refreshText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'
 import { checkNow, useLive } from './purifierLive'
 import { t } from './i18n'
+import { isAndroidApp } from './platform'
 import { VesyncError, refreshPurifier, signIn, signOut, useVesyncAccount } from './vesync'
 
 // Settings → Air purifier (airPurifier.ts): on or off, the VeSync sign-in and the purifier's state.
@@ -133,7 +134,12 @@ function SignedIn({ email, on }: { email: string; on: boolean }) {
       </SettingRow>
       <SettingRow
         label={t('Refresh every')}
-        desc={t('SyncR also asks VeSync each time the remote opens.')}
+        desc={
+          // The phone reads only while its page is open (purifierLive.ts)
+          isAndroidApp()
+            ? t('Only while the Air purifier page is open; also when you open it or come back to SyncR.')
+            : t('SyncR also asks VeSync each time the remote opens.')
+        }
         about={t('Very often (5 s) means many requests to VeSync, which might slow your account down.')}
       >
         <select value={settings.refresh} onChange={(e) => saveAirPurifier({ refresh: Number(e.target.value) })}>
