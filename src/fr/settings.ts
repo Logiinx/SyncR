@@ -718,6 +718,7 @@ export const settings = {
   'No reading yet': 'Aucune mesure pour l’instant',
   'Air: {level}': 'Air : {level}',
   'Filter: {percent}': 'Filtre : {percent}',
+  'Last change not made · {reason}': 'Dernière modification non faite · {reason}',
   'Turn on|purifier': 'Allumer',
   'Turn off|purifier': 'Éteindre',
   'Air purifier settings…': 'Paramètres Purificateur d’air…',
