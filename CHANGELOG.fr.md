@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** module Purificateur d’air : reliez un Levoit Core 300S via VeSync (apps)
+- **Nouveau :** qualité de l’air dans la barre des tâches, aux couleurs du purificateur (PC uniquement)
 
 ## [2.8.7] - 2026-12-17
 

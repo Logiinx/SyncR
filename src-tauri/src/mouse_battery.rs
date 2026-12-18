@@ -13,7 +13,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
-mod strip;
+pub(crate) mod strip;
 
 const CHECK_EVERY: Duration = Duration::from_secs(60);
 // After a plug-in or wake-up with no answer: the mouse may still be finding its receiver (a few

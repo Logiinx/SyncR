@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
-import { Settings } from 'lucide-react'
+import { Power, Settings } from 'lucide-react'
 import './index.css'
 import { animationsOn, startClosingAnimations, TIMING } from './animations'
 import { applyAppearance, loadAppearance } from './appearance'
@@ -11,6 +11,7 @@ import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
 import MouseBatteryPopup from './MouseBatteryPopup'
 import { isPcApp } from './platform'
+import { loadLive } from './airPurifier'
 
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify
 // strip and widget): a page of its own in a see-through window over the whole monitor (widget_menu.rs). The
@@ -19,11 +20,12 @@ import { isPcApp } from './platform'
 // right-click. The app's own menu (ContextMenu), so it looks and behaves the same. Whose menu it
 // is comes with each right-click: one window serves them all.
 // The mouse battery strip's left click shows its pop-up here too (MouseBatteryPopup), above the strip.
-// Its right-click shows a one-item menu (its settings…).
+// Its right-click shows a one-item menu (its settings…). The air purifier strip's right-click:
+// Turn off / Turn on (grayed before any reading) and its settings….
 
 // Whose menu, where to open: the mouse, and the window's size, in screen pixels
 interface OpenAt {
-  for: 'hardware' | 'spotify-strip' | 'spotify-widget' | 'mouse-battery'
+  for: 'hardware' | 'spotify-strip' | 'spotify-widget' | 'mouse-battery' | 'air-purifier'
   popup?: boolean // the mouse battery's pop-up, not a menu
   anchor?: { left: number; top: number; right: number; bottom: number } | null // the pop-up's owner, screen pixels
   x: number
@@ -114,6 +116,20 @@ function WidgetMenu() {
 
   if (!at || !ready || closing) return null
   const props = { x: at.x / devicePixelRatio, y: at.y / devicePixelRatio, send, onClose: () => setClosing(true) }
+  if (at.for === 'air-purifier') {
+    // Its state as the main window last saved it (it may have changed while the menu waited)
+    const status = loadLive().status
+    const items: MenuItem[] = [
+      {
+        label: status?.on ? t('Turn off|purifier') : t('Turn on|purifier'),
+        icon: Power,
+        disabled: !status,
+        onClick: () => void send('choice', { power: !status?.on }),
+      },
+      { label: t('Air purifier settings…'), icon: Settings, onClick: () => void send('settings') },
+    ]
+    return <ContextMenu x={props.x} y={props.y} items={items} onClose={props.onClose} />
+  }
   if (at.for === 'mouse-battery') {
     if (!at.popup) {
       const items: MenuItem[] = [{ label: t('Mouse battery settings…'), icon: Settings, onClick: () => void send('settings') }]

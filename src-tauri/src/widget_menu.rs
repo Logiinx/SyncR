@@ -1,5 +1,5 @@
-// The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify strip
-// and the Spotify widget), and the mouse battery strip's pop-up: a page of its own (widget-menu.html) in a see-through window over (all but one
+// The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify strip,
+// the Spotify widget and the air purifier strip), and the mouse battery strip's pop-up: a page of its own (widget-menu.html) in a see-through window over (all but one
 // column of) the monitor, so the menu and its side lists can open anywhere on it, and a click elsewhere
 // lands on it and closes the menu, like the app's own menus. Making that window and loading its
 // page takes ~0.1 s (measured), which showed as a pause before the menu, so it's made hidden as
@@ -21,13 +21,14 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 pub const MENU: &str = "widget-menu";
 
 // Whose menu it is: its page shows that one's items, and its choices go to that one's part of the
-// main window (hardware.ts, spotify.ts)
+// main window (hardware.ts, spotify.ts, purifierLive.ts)
 #[derive(Clone, Copy, PartialEq)]
 pub enum Owner {
   Hardware,
   SpotifyStrip,
   SpotifyWidget,
   MouseBattery,
+  AirPurifier,
 }
 
 impl Owner {
@@ -38,6 +39,7 @@ impl Owner {
       Owner::SpotifyStrip => "spotify-strip",
       Owner::SpotifyWidget => "spotify-widget",
       Owner::MouseBattery => "mouse-battery",
+      Owner::AirPurifier => "air-purifier",
     }
   }
   // For the main window: "<module>-menu" (a choice) and "<module>-open" (its settings…)
@@ -46,6 +48,7 @@ impl Owner {
       Owner::Hardware => "hardware",
       Owner::SpotifyStrip | Owner::SpotifyWidget => "spotify",
       Owner::MouseBattery => "mouse-battery",
+      Owner::AirPurifier => "air-purifier",
     }
   }
 }

@@ -1,7 +1,8 @@
 // What the strips inside the taskbar share (the mouse battery's: mouse_battery/strip.rs, Spotify's:
-// spotify/strip.rs): where they go, their window class, Windows' tooltip, sizes, the hover
-// highlight's shape. Each strip has its own thread; they only meet in BATTERY_LEFT.
-// Order from the right: the notification area, the battery, then Spotify, 4 px apart.
+// the air purifier's: air_purifier.rs, Spotify's: spotify/strip.rs): where they go, their window
+// class, Windows' tooltip, sizes, the hover highlight's shape. Each strip has its own thread; they
+// only meet in BATTERY_LEFT and PURIFIER_LEFT.
+// Order from the right: the notification area, the battery, the air purifier, then Spotify, 4 px apart.
 
 use crate::mouse_battery::wide;
 use std::ptr::{null, null_mut};
@@ -24,23 +25,35 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 pub const GAP: i32 = 4; // between two strips, and between the battery and the notification area (at 100%)
 
-// The battery strip's left edge (taskbar pixels) and its taskbar while it's shown
-static BATTERY_LEFT: Mutex<Option<(isize, i32)>> = Mutex::new(None);
+// The battery's and the air purifier's strips: left edge (taskbar pixels) and taskbar while shown
+type Left = Mutex<Option<(isize, i32)>>;
+static BATTERY_LEFT: Left = Mutex::new(None);
+static PURIFIER_LEFT: Left = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
   mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-// The battery strip moved, changed width, came or went (None): Spotify's goes along at once
-pub fn set_battery_left(left: Option<(HWND, i32)>) {
+// true: it moved, changed width, came or went
+fn set_left(strip: &Left, left: Option<(HWND, i32)>) -> bool {
   let left = left.map(|(taskbar, x)| (taskbar as isize, x));
-  let changed = {
-    let mut now = lock(&BATTERY_LEFT);
-    let changed = *now != left;
-    *now = left;
-    changed
-  };
-  if changed {
+  let mut now = lock(strip);
+  let changed = *now != left;
+  *now = left;
+  changed
+}
+
+// The battery strip moved, changed width, came or went (None): the strips on its left go along at once
+pub fn set_battery_left(left: Option<(HWND, i32)>) {
+  if set_left(&BATTERY_LEFT, left) {
+    crate::air_purifier::refresh();
+    crate::spotify::strip_refresh();
+  }
+}
+
+// The same for the air purifier's strip: Spotify's goes along
+pub fn set_purifier_left(left: Option<(HWND, i32)>) {
+  if set_left(&PURIFIER_LEFT, left) {
     crate::spotify::strip_refresh();
   }
 }
@@ -55,12 +68,22 @@ pub struct Spot {
 }
 
 impl Spot {
-  // The right edge for Spotify's strip: left of the battery's when it's shown, else in its place
+  // The right edge for the air purifier's strip: left of the battery's when it's shown, else in its place
   pub fn left_of_battery(&self) -> i32 {
-    match *lock(&BATTERY_LEFT) {
-      Some((taskbar, left)) if taskbar == self.taskbar as isize => left - scaled(GAP, self.dpi),
-      _ => self.right - scaled(GAP, self.dpi),
-    }
+    self.left_of(&[&BATTERY_LEFT])
+  }
+
+  // Spotify's: left of the air purifier's, else of the battery's, else in their place
+  pub fn left_of_strips(&self) -> i32 {
+    self.left_of(&[&PURIFIER_LEFT, &BATTERY_LEFT])
+  }
+
+  fn left_of(&self, strips: &[&Left]) -> i32 {
+    let shown = strips.iter().find_map(|strip| match *lock(strip) {
+      Some((taskbar, left)) if taskbar == self.taskbar as isize => Some(left),
+      _ => None,
+    });
+    shown.unwrap_or(self.right) - scaled(GAP, self.dpi)
   }
 }
 

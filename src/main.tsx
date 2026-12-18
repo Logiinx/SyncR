@@ -27,6 +27,7 @@ import { followWindowLayout } from './windowLayout'
 import { startHardware } from './hardware'
 import { startSpotify } from './spotify'
 import { startAirPurifier } from './purifierLive'
+import { startPurifierStrip } from './purifierStrip'
 import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
 import { startPhoneLink } from './phoneLink'
@@ -87,6 +88,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followWindowLayout()
     void startPhoneLink()
     startAirPurifier() // needs the VeSync sign-in, decrypted above
+    startPurifierStrip()
     root.render(<StrictMode><App /></StrictMode>)
     ready()
   }

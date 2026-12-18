@@ -52,6 +52,7 @@
     "allow-mouse-battery-config",
     "allow-mouse-battery-status",
     "allow-mouse-battery-tip",
+    "allow-air-purifier-strip",
     "allow-spotify-config",
     "allow-spotify-status",
     "allow-spotify-words",

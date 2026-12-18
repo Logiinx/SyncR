@@ -1,0 +1,95 @@
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { airLevelName, getAirPurifier, problemText, subscribeAirPurifier, type PurifierLive } from './airPurifier'
+import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
+import { getMouseBattery, subscribeMouseBattery } from './mouseBattery'
+import { isPcApp } from './platform'
+import { getLive, send, subscribeLive } from './purifierLive'
+import { subscribeVesync, vesyncReady } from './vesync'
+
+// The air purifier's taskbar strip (PC; drawn by air_purifier.rs): what it shows and its tooltip,
+// sent whenever they change, from the main window's latest state (purifierLive.ts). Module off or
+// signed out: no strip. Its right-click menu's choices come back here (widget_menu.rs).
+
+// As air_purifier.rs reads it
+interface Shown {
+  text: string // the PM2.5 number, or "–"
+  level: number | null // the purifier's ring: 1 very good … 4 poor (null: the taskbar's color)
+  dim: boolean // half strength: off, or VeSync not answering
+  asleep: boolean // the "Zz": VeSync not answering
+  size: string // the mouse battery strip's size, so the two match
+  tip: string
+}
+
+let sent: string | undefined // the last one sent (JSON), so only changes go
+
+// Main window only (main.tsx), once at start
+export function startPurifierStrip() {
+  if (!isPcApp()) return
+  const update = () => {
+    const shown = active() ? shownNow(getLive()) : null
+    const json = JSON.stringify(shown)
+    if (json === sent) return
+    sent = json
+    invoke('air_purifier_strip', { shown }).catch(console.error)
+  }
+  subscribeLive(update)
+  subscribeAirPurifier(update)
+  subscribeVesync(update)
+  subscribeMouseBattery(update)
+  onLanguageChange(update)
+  update()
+  // Its menu's "Turn off" / "Turn on" (other messages on this channel carry no choice)
+  void listen<{ power?: unknown } | null>('air-purifier-menu', (event) => {
+    const power = event.payload?.power
+    if (typeof power === 'boolean') send({ kind: 'power', on: power })
+  })
+}
+
+const active = () => getAirPurifier().on && vesyncReady()
+
+function shownNow({ status, problem }: PurifierLive): Shown {
+  const on = status?.on ?? false
+  const number = on && status?.pm25 != null ? decimal(status.pm25, 0) : '–' // i18n-ok
+  return {
+    text: number,
+    level: on ? (status?.airLevel ?? null) : null,
+    dim: (status !== null && !on) || problem !== null,
+    asleep: problem !== null,
+    size: getMouseBattery().size,
+    tip: tipText(status, problem),
+  }
+}
+
+// Windows' tooltip, one line each: "Levoit Core 300S: Auto", "Air: Very good · PM2.5 8 µg/m³",
+// "Filter: 87%", then what went wrong when the last check failed
+function tipText(status: PurifierLive['status'], problem: PurifierLive['problem']) {
+  const name = 'Levoit Core 300S' // i18n-ok
+  const lines: string[] = []
+  if (!status) lines.push(name, problem ? problemText(problem) : t('No reading yet'))
+  else {
+    const mode = !status.on
+      ? t('Off|purifier')
+      : status.mode === 'auto'
+        ? t('Auto|purifier')
+        : status.mode === 'sleep'
+          ? t('Sleep|purifier')
+          : t('Fan speed {n}', { n: decimal(status.level, 0) })
+    lines.push(t('{name}: {state}', { name, state: mode }))
+    if (status.on && status.pm25 !== null) {
+      const level = airLevelName(status.airLevel)
+      const value = `PM2.5 ${decimal(status.pm25, 0)} µg/m³` // i18n-ok
+      lines.push(level ? `${t('Air: {level}', { level })} · ${value}` : value)
+    }
+    lines.push(t('Filter: {percent}', { percent: percentText(status.filter) }))
+    if (problem) lines.push(problemText(problem))
+  }
+  return lines.join('\n')
+}
+
+// The menu's "Air purifier settings…" (widget_menu.rs, "settings"): App opens Settings there
+export function listenAirPurifierOpen(open: () => void) {
+  if (!isPcApp()) return () => {}
+  const stop = listen('air-purifier-open', open)
+  return () => void stop.then((unlisten) => unlisten())
+}

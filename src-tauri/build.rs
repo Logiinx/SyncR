@@ -57,6 +57,7 @@ fn main() {
     "mouse_battery_config",
     "mouse_battery_status",
     "mouse_battery_tip",
+    "air_purifier_strip",
     "spotify_config",
     "spotify_status",
     "spotify_words",

@@ -714,6 +714,13 @@ export const settings = {
   'Auto|purifier': 'Auto',
   'Sleep|purifier': 'Veille',
   'Fan speed {n}': 'Vitesse {n}',
+  '{name}: {state}': '{name} : {state}',
+  'No reading yet': 'Aucune mesure pour l’instant',
+  'Air: {level}': 'Air : {level}',
+  'Filter: {percent}': 'Filtre : {percent}',
+  'Turn on|purifier': 'Allumer',
+  'Turn off|purifier': 'Éteindre',
+  'Air purifier settings…': 'Paramètres Purificateur d’air…',
   'Only when opened|refresh': 'Seulement à l’ouverture',
   'SyncR also asks VeSync each time the remote opens.': 'SyncR interroge aussi VeSync à chaque ouverture de la télécommande.',
   'Very often (5 s) means many requests to VeSync, which might slow your account down.':

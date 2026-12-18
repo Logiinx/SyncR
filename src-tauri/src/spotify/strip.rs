@@ -1,5 +1,5 @@
 // What Spotify plays, inside the taskbar (main screen): a see-through child window of the taskbar,
-// left of the mouse battery's strip (or in its place when that one is off), 4 px apart. The cover,
+// left of the air purifier's and mouse battery's strips (or in their place when off), 4 px apart. The cover,
 // then the title (semibold) over the artist (a little dimmer), cut with "…" past 150 px. Paused:
 // cover and text at half strength. Spotify closed, or shown as the widget: no strip. Spotify
 // opening or closing: it fades in or out over a quarter second, like the widget.
@@ -643,7 +643,7 @@ fn show(local: &mut Local, spot: &Spot) -> bool {
     layout.line_top = spot.height - scaled(INSET + LINE_BOTTOM + LINE_REACH, spot.dpi);
   }
   let width = layout.width;
-  let x = spot.left_of_battery() - width;
+  let x = spot.left_of_strips() - width;
   // The part under the mouse, where the strip is now (it may have just grown under it)
   let part = mouse.and_then(|(mouse_x, mouse_y)| layout.part(mouse_x - x, mouse_y));
   // The progress line: where the song is (or would land, dragging), in pixels from its start

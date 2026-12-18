@@ -16,6 +16,9 @@ mod keyboard_language;
 mod link_shortcut;
 #[cfg(windows)]
 mod mouse_battery;
+// The air purifier's taskbar strip (PC); its VeSync talk is vesync.rs
+#[cfg(windows)]
+mod air_purifier;
 #[cfg(windows)]
 mod muted_sound;
 #[cfg(windows)]
@@ -632,6 +635,7 @@ pub fn run() {
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,
       mouse_battery::mouse_battery_tip,
+      air_purifier::air_purifier_strip,
       spotify::spotify_config,
       spotify::spotify_status,
       spotify::spotify_words,

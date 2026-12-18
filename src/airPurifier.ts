@@ -65,6 +65,20 @@ export function problemText(problem: VesyncProblem) {
   }
 }
 
+// The purifier's latest state, kept by the main window (purifierLive.ts) and read from here by the
+// other windows (the remote, the strip's menu) without loading the VeSync code
+export interface PurifierLive {
+  status: PurifierStatus | null // the last reading (kept when a check fails: shown dimmed)
+  at: number // when it was read (ms), 0: never
+  problem: VesyncProblem | null // the last check failed
+  checking: boolean
+  failed: { text: string; at: number } | null // the last change VeSync refused (the remote shows it)
+}
+
+export const LIVE_KEY = 'syncr.airPurifier.live'
+const EMPTY_LIVE: PurifierLive = { status: null, at: 0, problem: null, checking: false, failed: null }
+export const loadLive = (): PurifierLive => ({ ...EMPTY_LIVE, ...read<Partial<PurifierLive>>(LIVE_KEY, {}) })
+
 // The air quality's level, as the purifier's ring shows it (1 very good … 4 poor)
 export function airLevelName(level: number | null) {
   return level === 1 ? t('Very good|air') : level === 2 ? t('Good|air') : level === 3 ? t('Moderate|air') : level === 4 ? t('Poor|air') : ''

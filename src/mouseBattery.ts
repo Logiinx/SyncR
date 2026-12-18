@@ -51,6 +51,10 @@ function subscribe(listener: () => void) {
 // The low level as saved now: the pop-up's page may have waited a while, the setting changed meanwhile
 export const savedLow = () => ({ ...DEFAULTS, ...read<Partial<MouseBatterySettings>>(KEY, {}) }).low
 
+// The air purifier's strip follows the size picked here, so the two strips match (purifierStrip.ts)
+export const getMouseBattery = () => current
+export const subscribeMouseBattery = subscribe
+
 export function useMouseBattery() {
   return useSyncExternalStore(subscribe, () => current)
 }

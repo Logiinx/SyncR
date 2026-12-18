@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { read, write } from './localState'
+import { write } from './localState'
 import { isTauri } from '@tauri-apps/api/core'
-import { getAirPurifier, problemText, subscribeAirPurifier } from './airPurifier'
+import { LIVE_KEY, getAirPurifier, loadLive, problemText, subscribeAirPurifier, type PurifierLive } from './airPurifier'
 import {
   VesyncError,
   clearTimer,
@@ -27,15 +27,8 @@ import {
 // Settings → Air purifier → Refresh readings, and right away when the remote opens (checkNow). The
 // remote's changes go through here too (send): shown at once, undone with a short message if
 // VeSync refuses. Kept in localStorage so the PC's pop-up window (the remote) can read it and
-// follow it through "storage" events; nothing private in it (readings, the purifier's settings).
-
-export interface PurifierLive {
-  status: PurifierStatus | null // the last reading (kept when a check fails: shown dimmed)
-  at: number // when it was read (ms), 0: never
-  problem: VesyncProblem | null // the last check failed
-  checking: boolean
-  failed: { text: string; at: number } | null // the last change VeSync refused (the remote shows it)
-}
+// follow it through "storage" events (LIVE_KEY, airPurifier.ts); nothing private in it (readings,
+// the purifier's settings). The PC's taskbar strip follows it too (purifierStrip.ts).
 
 export type PurifierCommand =
   | { kind: 'power'; on: boolean }
@@ -47,14 +40,10 @@ export type PurifierCommand =
   | { kind: 'timer'; seconds: number } // 0: no timer
   | { kind: 'resetFilter' }
 
-export const LIVE_KEY = 'syncr.airPurifier.live'
-const EMPTY: PurifierLive = { status: null, at: 0, problem: null, checking: false, failed: null }
 const BUSY_WAIT = 60 // s: VeSync said "too many requests"
 const AFTER_CHANGE = 2000 // ms: read again after the last change, the purifier has settled
 
-export const loadLive = () => ({ ...EMPTY, ...read<Partial<PurifierLive>>(LIVE_KEY, {}) })
-
-let live: PurifierLive = EMPTY
+let live: PurifierLive = loadLive()
 const listeners = new Set<() => void>()
 
 function update(change: Partial<PurifierLive>) {

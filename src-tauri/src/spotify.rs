@@ -454,7 +454,7 @@ fn volume_line(volume: u8) -> String {
   lock(&VOLUME_LINE).replace("{percent}", &volume.to_string())
 }
 
-// The battery strip moved (taskbar.rs): Spotify's goes along
+// The battery or air purifier strip moved (taskbar.rs): Spotify's goes along
 pub fn strip_refresh() {
   strip::refresh();
 }

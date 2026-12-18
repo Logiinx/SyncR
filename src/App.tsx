@@ -32,6 +32,7 @@ import VideoView from './VideoView'
 import { startLinkShortcut } from './videoPaste'
 import { useModuleOn } from './modules'
 import { listenMouseBatteryOpen } from './mouseBattery'
+import { listenAirPurifierOpen } from './purifierStrip'
 import { listenHardwareOpen } from './hardware'
 import { listenSpotifyOpen } from './spotify'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -210,6 +211,7 @@ function App() {
     const stops = [
       listenOpenSettings(openOn),
       listenMouseBatteryOpen(() => openOn('mouse-battery')),
+      listenAirPurifierOpen(() => openOn('air-purifier')),
       listenHardwareOpen(() => openOn('hardware')),
       listenSpotifyOpen(() => openOn('spotify')),
     ]

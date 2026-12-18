@@ -509,7 +509,7 @@ enum Badge {
 
 // "Zz" (Z 9 px, z 7 px at 100%, the clock's font, semibold) drawn on a small sheet of its own, its
 // ink centered on the badge's spot; then read as how much of each strip pixel it covers
-struct Sleep {
+pub(crate) struct Sleep {
   cover: Vec<f32>,
   side: i32,
   left: i32,
@@ -517,7 +517,7 @@ struct Sleep {
 }
 
 impl Sleep {
-  fn draw(dpi: u32, x: f32, y: f32) -> Option<Sleep> {
+  pub(crate) fn draw(dpi: u32, x: f32, y: f32) -> Option<Sleep> {
     let size = |px: i32| scaled(px, dpi);
     let side = size(20);
     let mut sheet = Canvas::new(side as usize, side as usize)?;
@@ -550,7 +550,7 @@ impl Sleep {
   }
 
   // How much of the strip's pixel (x, y) the letters cover: 0 to 1
-  fn cover(&self, x: i32, y: i32) -> f32 {
+  pub(crate) fn cover(&self, x: i32, y: i32) -> f32 {
     let (sx, sy) = (x - self.left, y - self.top);
     if sx < 0 || sy < 0 || sx >= self.side || sy >= self.side {
       return 0.0;
@@ -559,7 +559,7 @@ impl Sleep {
   }
 
   // The gap around the letters: how much of the pixel lies within `gap` of them, soft at its edge
-  fn near(&self, x: i32, y: i32, gap: f32) -> f32 {
+  pub(crate) fn near(&self, x: i32, y: i32, gap: f32) -> f32 {
     let reach = (gap + 0.5).ceil() as i32;
     let mut most: f32 = 0.0;
     for dy in -reach..=reach {
@@ -584,7 +584,7 @@ fn bolt_points(x: f32, y: f32, tall: f32) -> Vec<(f32, f32)> {
 }
 
 // How far a point is from a shape's edge, in pixels: below 0 inside, above 0 outside
-fn from_shape(x: f32, y: f32, points: &[(f32, f32)]) -> f32 {
+pub(crate) fn from_shape(x: f32, y: f32, points: &[(f32, f32)]) -> f32 {
   let squared = |a: f32, b: f32| a * a + b * b;
   let mut nearest = squared(x - points[0].0, y - points[0].1);
   let mut inside = false;
