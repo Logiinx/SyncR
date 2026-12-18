@@ -2277,26 +2277,29 @@ const CONTROLS_CSS = `
     position: absolute; top: 50%; left: 0; width: 2px; height: 14px; margin: -7px 0 0 -1px;
     border-radius: 1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); pointer-events: none;
   }
+  /* The tip and the cards over the video (⏭'s, the end card, the waiting screen's): 96% black, as
+     big white text in a video showed through 85% as gray as the dim lines (user 2026-12-18, option C);
+     the tip's lines under the time a lighter gray than --text-dim, still dimmer than the time */
   #tip {
     position: absolute; bottom: 22px; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px;
-    background: rgba(0, 0, 0, 0.85); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+    background: rgba(0, 0, 0, 0.96); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
     text-align: center;
   }
   #tip-picture { margin: 2px -5px 4px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.08); background-repeat: no-repeat; }
-  #tip-info { display: flex; align-items: center; justify-content: center; max-width: 220px; margin: 0 auto; color: var(--text-dim, #9a9a9a); }
+  #tip-info { display: flex; align-items: center; justify-content: center; max-width: 220px; margin: 0 auto; color: #c8c8c8; }
   #tip-day { display: flex; align-items: center; gap: 4px; flex: none; }
   #tip-day svg { width: 12px; height: 12px; flex: none; }
   #tip-game { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #tip-day:not([hidden]) + #tip-game { margin-left: 0.3em; }
   #tip-day:not([hidden]) + #tip-game::before { content: '· '; }
-  #tip-part { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-dim, #9a9a9a); }
+  #tip-part { display: flex; align-items: center; justify-content: center; gap: 6px; color: #c8c8c8; }
   /* Apart from what the picture shows: under a thin line, a bit smaller */
   #tip-loaded { margin: 3px -4px 0; padding-top: 1px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 11px; color: var(--text-dim, #9a9a9a); }
   #tip-part i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
   /* The next video's card over ⏭ (playNext): like the tip, its picture 16:9 */
   #upnext {
     position: absolute; bottom: 76px; width: 176px; padding: 6px 8px 7px; border-radius: 6px;
-    background: rgba(0, 0, 0, 0.85); font-size: 12px; line-height: 1.35; pointer-events: none;
+    background: rgba(0, 0, 0, 0.96); font-size: 12px; line-height: 1.35; pointer-events: none;
   }
   #upnext-picture { margin: 0 -2px 5px; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
   #upnext-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -2307,10 +2310,10 @@ const CONTROLS_CSS = `
   #endcard {
     position: absolute; z-index: 5; right: 12px; bottom: 80px; display: flex; align-items: center; gap: 10px;
     width: 320px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 6px 30px 6px 6px; border-radius: 6px;
-    background: rgba(0, 0, 0, 0.85); font-size: 12px; line-height: 1.35; cursor: pointer; animation: endcard-in 0.2s ease;
+    background: rgba(0, 0, 0, 0.96); font-size: 12px; line-height: 1.35; cursor: pointer; animation: endcard-in 0.2s ease;
   }
   #endcard[hidden] { display: none; }
-  #endcard:hover { background: rgba(0, 0, 0, 0.92); }
+  #endcard:hover { background: #000; }
   #endcard-picture { flex: none; width: 120px; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
   #endcard-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
   #endcard-text { min-width: 0; }
@@ -2336,7 +2339,7 @@ const CONTROLS_CSS = `
   #start-skip svg, #start-back svg { width: 16px; height: 16px; }
   #start-skip-card {
     position: absolute; z-index: 5; left: 12px; bottom: 114px; width: 176px; padding: 6px 8px 7px;
-    border-radius: 6px; background: rgba(0, 0, 0, 0.85); font-size: 12px; line-height: 1.35; pointer-events: none;
+    border-radius: 6px; background: rgba(0, 0, 0, 0.96); font-size: 12px; line-height: 1.35; pointer-events: none;
   }
   #start-skip-picture { margin: 0 0 5px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.08); background-repeat: no-repeat; }
   #start-skip-label { color: var(--text-dim, #9a9a9a); }
