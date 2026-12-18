@@ -23,13 +23,21 @@ fn client() -> &'static reqwest::Client {
     }
     // Named like VeSync's Android app, as pyvesync does. VeSync answers a purifier that's out of
     // reach after 7 s, so 10 s leaves time for that answer.
-    reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
       .user_agent("okhttp/3.12.1")
       .connect_timeout(Duration::from_secs(10))
       .timeout(Duration::from_secs(10))
-      .redirect(reqwest::redirect::Policy::none())
-      .build()
-      .unwrap_or_default()
+      .redirect(reqwest::redirect::Policy::none());
+    // On Android, reqwest asks the system to check certificates, which must first be set up
+    // from the Kotlin side, or the app crashes on the first request. Mozilla's list of trusted
+    // authorities, built in, instead.
+    #[cfg(target_os = "android")]
+    let builder = builder.tls_certs_only(
+      webpki_root_certs::TLS_SERVER_ROOT_CERTS
+        .iter()
+        .filter_map(|cert| reqwest::Certificate::from_der(cert).ok()),
+    );
+    builder.build().unwrap_or_default()
   })
 }
 

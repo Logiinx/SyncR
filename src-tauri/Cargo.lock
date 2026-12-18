@@ -4256,6 +4256,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "webpki-root-certs",
  "webview2-com",
  "windows",
  "windows-numerics",
