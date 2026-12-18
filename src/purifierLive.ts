@@ -165,8 +165,11 @@ export function send(command: PurifierCommand) {
   queue = queue
     .then(() => run(command, before))
     .then(() => {
-      if (REPORT_ONLY.includes(command.kind)) held.push({ command, until: Date.now() + REPORT_HOLD })
-      else unconfirmed.push(command)
+      // It replaces an earlier change to the same setting: kept, that one (on, before this off)
+      // stayed on screen once a late read showed this one, and flipped it back
+      const other = (earlier: PurifierCommand) => setting(earlier) !== setting(command)
+      if (REPORT_ONLY.includes(command.kind)) held = [...held.filter((change) => other(change.command)), { command, until: Date.now() + REPORT_HOLD }]
+      else unconfirmed = [...unconfirmed.filter(other), command]
       if (live.problem) update({ problem: null }) // VeSync took it: it answers again
     })
     .catch((error) => {
@@ -178,6 +181,9 @@ export function send(command: PurifierCommand) {
       if (pending === 0) afterChange = setTimeout(() => void checkNow(), AFTER_CHANGE)
     })
 }
+
+// Which setting a change is about (a fan speed sets the mode too: Manual)
+const setting = (command: PurifierCommand) => (command.kind === 'level' ? 'mode' : command.kind)
 
 async function run(command: PurifierCommand, before: PurifierStatus) {
   // Off: picking a mode, a speed or a timer turns it on first (as the remote shows it)
