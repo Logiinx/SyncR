@@ -16,7 +16,8 @@ import java.util.concurrent.Executors
 // and the PM2.5 number ("Auto · PM2.5 8", "Off · PM2.5 8"). Read when the panel is pulled down,
 // with SyncR closed too (Vesync.kt, with the sign-in copy of PurifierStore.kt). Dim with "Sign in
 // to VeSync" (no copy: module off, signed out, no purifier; or VeSync refused the token) or "Not
-// reachable"; a tap then opens Settings → Air purifier, else the mini remote (PurifierRemote.kt).
+// reachable". A tap opens the mini remote (PurifierRemote.kt), or Settings → Air purifier when
+// there's no copy.
 // Long-press: SyncR's purifier page (MainActivity, fromTile). The last reading is kept, so the
 // tile and the remote show it at once.
 class PurifierTile : TileService() {
@@ -33,10 +34,11 @@ class PurifierTile : TileService() {
     listening = false
   }
 
+  // The remote whenever there's a sign-in copy, even after a failed reading: it reads again at
+  // once and says what went wrong. No copy: Settings → Air purifier.
   override fun onClick() {
     val link = Vesync.link(this)
-    val ready = link != null && lastReading(this).kind.let { it != SIGN_IN && it != UNREACHABLE }
-    if (link != null && ready) showDialog(PurifierRemote(this, link)) else open(this, SETTINGS)
+    if (link != null) showDialog(PurifierRemote(this, link)) else open(this, SETTINGS)
   }
 
   // The remote changed or read the purifier: shown on the tile if the panel is open

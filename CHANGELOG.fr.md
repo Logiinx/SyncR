@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** app Android : la tuile Purificateur ne réagissait parfois pas
+
 ## [2.9.1] - 2026-12-18
 
 **Application**
