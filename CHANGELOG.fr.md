@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** module Purificateur d’air : reliez un Levoit Core 300S via VeSync (apps)
+
 ## [2.8.7] - 2026-12-17
 
 **Vidéo** (PC uniquement)

@@ -53,6 +53,8 @@ mod link_session;
 mod phone_link;
 mod phone_notifications;
 mod phone_service;
+// The air purifier module (vesync.ts): PC and Android
+mod vesync;
 
 // Brings the main window back (from the tray, minimized, or behind other windows)
 #[cfg(desktop)]
@@ -549,6 +551,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       keystore::protect_secret,
       keystore::unprotect_secret,
+      vesync::vesync_request,
       apk_updater::update_permission,
       apk_updater::update_progress,
       apk_updater::install_update,
@@ -591,6 +594,7 @@ pub fn run() {
       open_attachment,
       save_attachment,
       download_image,
+      vesync::vesync_request,
       messages_window::open_messages_window,
       messages_window::messages_bar,
       video_window::open_video_player,

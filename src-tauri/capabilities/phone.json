@@ -19,6 +19,7 @@
     "deep-link:default",
     "allow-protect-secret",
     "allow-unprotect-secret",
+    "allow-vesync-request",
     "allow-update-permission",
     "allow-update-progress",
     "allow-install-update",

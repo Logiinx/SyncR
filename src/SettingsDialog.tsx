@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, Command, Cpu, Gamepad2, Keyboard, LayoutPanelLeft, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, Command, Cpu, Fan, Gamepad2, Keyboard, LayoutPanelLeft, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -35,6 +35,7 @@ import VideoSection from './VideoSettings'
 import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
 import SpotifySection from './SpotifySettings'
+import AirPurifierSection from './AirPurifierSettings'
 import MouseBatterySection from './MouseBatterySettings'
 import BlackScreenSection from './BlackScreenSettings'
 import MailSection from './MailSettings'
@@ -49,6 +50,8 @@ import ShortcutsSection from './ShortcutsSettings'
 import { useWindowLayout } from './windowLayout'
 import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
+import { useAirPurifier } from './airPurifier'
+import { useVesyncAccount } from './vesync'
 import type { SettingsStart } from './openSettings'
 import { useGmailAccounts } from './gmail'
 import { useInstantStatus } from './instantMail'
@@ -98,6 +101,7 @@ import { useNarrow } from './useNarrow'
 import { read, write } from './localState'
 import { saveLanguageChoice, useLanguageChoice } from './language'
 import { isAndroidApp, isPcApp } from './platform'
+import { isTauri } from '@tauri-apps/api/core'
 import { PcPairWindow, PcSection, PhoneSection } from './PhoneSettings'
 
 // Settings: a sidebar of sections, one shown at a time on its right (on a phone the list fills
@@ -228,6 +232,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const windowLayout = useWindowLayout()
   const hardware = useHardware()
   const spotify = useSpotify()
+  const airPurifier = useAirPurifier()
+  const vesync = useVesyncAccount()
   const [rulesSummary, setRulesSummary] = useState('')
   const language = useLanguage()
   useEffect(() => {
@@ -538,6 +544,14 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onClick={() => openSection('mail')}
         />
       )}
+      {(isTauri() || import.meta.env.DEV) && (
+        <JumpRow
+          label="VeSync"
+          ok={!!vesync?.signedIn}
+          text={vesync?.signedIn ? vesync.email : vesync ? t('Signed out') : t('Not set up')}
+          onClick={() => openSection('air-purifier')}
+        />
+      )}
     </>
   )
   const lookCard = (
@@ -771,6 +785,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection />, module: true, off: !hardware.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: Music, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
+    // PC and Android apps (VeSync's servers refuse the phone's web version)
+    { id: 'air-purifier', icon: Fan, name: t('Air purifier'), content: (isTauri() || import.meta.env.DEV) && <AirPurifierSection />, module: true, off: !airPurifier.on },
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
     { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on },
     { id: 'window-layout', icon: LayoutPanelLeft, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection />, module: true, off: !windowLayout.on },

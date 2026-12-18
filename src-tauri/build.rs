@@ -19,6 +19,7 @@ fn main() {
     "open_attachment",
     "save_attachment",
     "download_image",
+    "vesync_request",
     "open_messages_window",
     "messages_bar",
     "open_video_player",
