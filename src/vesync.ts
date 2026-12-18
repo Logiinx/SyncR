@@ -63,20 +63,25 @@ export type VesyncProblem =
   | 'wrong-login' // wrong email or password
   | 'unreachable' // the purifier is unplugged or offline
   | 'offline' // no internet, or VeSync's server didn't answer
-  | 'busy' // too many requests: wait a bit
+  | 'busy' // too many requests, or VeSync's server overloaded: wait a bit
+  | 'timeout' // VeSync reached the purifier, but it didn't answer in time: try again
+  | 'device-off' // the purifier refused because it's off
   | 'no-purifier' // the account has no supported purifier
   | 'not-app' // the phone's web version or the dev server: needs the PC or Android app
   | 'server' // anything else VeSync answered
 
 export class VesyncError extends Error {
   problem: VesyncProblem
-  constructor(problem: VesyncProblem, detail = '') {
+  code: number | null // VeSync's error code, when it answered with one (shown for 'server': unknown codes)
+  constructor(problem: VesyncProblem, detail = '', code: number | null = null) {
     super(detail || problem)
     this.problem = problem
+    this.code = code
   }
 }
 
 // Error codes, as VeSync's app reads them: the exact code, else the code rounded to thousands
+// (pyvesync's list, src/pyvesync/utils/errors.py, checked 2026-12-18)
 function problemOf(code: number): VesyncProblem {
   if (code === -11260022) return 'server' // another region: handled by signIn
   const base = Math.sign(code) * Math.floor(Math.abs(code) / 1000) * 1000
@@ -84,6 +89,9 @@ function problemOf(code: number): VesyncProblem {
   if (base === -11201000 || base === -11202000) return 'wrong-login'
   if ([11, 4041004, -11300027].includes(code) || base === -11300000) return 'unreachable'
   if (base === -16906000 || base === -11003000) return 'busy'
+  if (base === -11103000 || base === -11104000) return 'busy' // server busy, server timeout
+  if (base === -11302000) return 'timeout'
+  if (base === 11005000) return 'device-off'
   return 'server'
 }
 
@@ -155,7 +163,7 @@ async function post(region: Account['region'], path: string, body: object): Prom
 
 function check(answer: Answer) {
   const code = answer.code ?? 0
-  if (code !== 0) throw new VesyncError(problemOf(code), `${code} ${answer.msg ?? ''}`.trim())
+  if (code !== 0) throw new VesyncError(problemOf(code), `${code} ${answer.msg ?? ''}`.trim(), code)
 }
 
 // The country VeSync files the account under, from the system's language ("fr-FR" → FR): it

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { write } from './localState'
 import { isTauri } from '@tauri-apps/api/core'
+import { t } from './i18n'
 import { LIVE_KEY, getAirPurifier, loadLive, problemText, subscribeAirPurifier, useSavedLive, type PurifierLive } from './airPurifier'
 import {
   VesyncError,
@@ -152,6 +153,25 @@ export function checkNow(): Promise<void> {
 
 const problemOf = (error: unknown): VesyncProblem => (error instanceof VesyncError ? error.problem : 'server')
 
+// A refused change, for the user: an unknown VeSync answer with its code, so it can be looked up
+function refusedText(error: unknown) {
+  const problem = problemOf(error)
+  const code = error instanceof VesyncError ? error.code : null
+  return problem === 'server' && code !== null ? t('VeSync answered with an error ({code})', { code }) : problemText(problem)
+}
+
+// The purifier didn't answer VeSync in time: tried once more after a short wait
+const TIMEOUT_RETRY = 1500 // ms
+async function runOnce(command: PurifierCommand, before: PurifierStatus) {
+  try {
+    await run(command, before)
+  } catch (error) {
+    if (problemOf(error) !== 'timeout') throw error
+    await new Promise((resolve) => setTimeout(resolve, TIMEOUT_RETRY))
+    await run(command, before)
+  }
+}
+
 // ── Changes ──
 
 // A change from the remote: shown at once, sent in order; refused: back as before, with a message
@@ -163,7 +183,7 @@ export function send(command: PurifierCommand) {
   clearTimeout(afterChange)
   confirmTries = 0
   queue = queue
-    .then(() => run(command, before))
+    .then(() => runOnce(command, before))
     .then(() => {
       // It replaces an earlier change to the same setting: kept, that one (on, before this off)
       // stayed on screen once a late read showed this one, and flipped it back
@@ -173,8 +193,9 @@ export function send(command: PurifierCommand) {
       if (live.problem) update({ problem: null }) // VeSync took it: it answers again
     })
     .catch((error) => {
+      console.error('Purifier change refused', command, error)
       // Others queued after it were shown on top of this one: the next read puts everything right
-      update({ status: before, failed: { text: problemText(problemOf(error)), at: Date.now() } })
+      update({ status: before, failed: { text: refusedText(error), at: Date.now() } })
     })
     .finally(() => {
       pending--

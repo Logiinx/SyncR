@@ -56,6 +56,10 @@ export function problemText(problem: VesyncProblem) {
       return t('Can’t reach VeSync: check the internet connection')
     case 'busy':
       return t('VeSync is busy: try again in a minute')
+    case 'timeout':
+      return t('The purifier didn’t answer in time: try again')
+    case 'device-off':
+      return t('The purifier is off: turn it on first')
     case 'no-purifier':
       return t('No Core 300S in this VeSync account')
     case 'not-app':

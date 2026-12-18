@@ -9,13 +9,23 @@ import { beforeEach, expect, test, vi } from 'vitest'
 const env = vi.hoisted(() => ({
   device: { display: false, childLock: false, on: true, mode: 'auto', level: 1, preference: 'default' },
   report: { display: false, childLock: false, preference: 'default' }, // the late full report
+  powerFails: [] as { problem: string; code: number | null }[], // the next "turn on/off" answers, in order
 }))
 
-vi.mock('../src/i18n', () => ({ t: (text: string) => text, decimal: String }))
+vi.mock('../src/i18n', () => ({
+  t: (text: string, values?: Record<string, unknown>) => text.replace(/\{(\w+)\}/g, (_, key) => String(values?.[key])),
+  decimal: String,
+}))
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true }))
 vi.mock('../src/vesync', () => {
   class VesyncError extends Error {
-    problem = 'server'
+    constructor(
+      public problem: string,
+      detail = '',
+      public code: number | null = null,
+    ) {
+      super(detail || problem)
+    }
   }
   const ok = async () => {}
   return {
@@ -38,7 +48,11 @@ vi.mock('../src/vesync', () => {
     setDisplay: async (on: boolean) => void (env.device.display = on),
     setChildLock: async (on: boolean) => void (env.device.childLock = on),
     setPreference: async (preference: string) => void (env.device.preference = preference),
-    setPower: async (on: boolean) => void (env.device.on = on),
+    setPower: async (on: boolean) => {
+      const fail = env.powerFails.shift()
+      if (fail) throw new VesyncError(fail.problem, '', fail.code)
+      env.device.on = on
+    },
     setMode: async (mode: string) => void (env.device.mode = mode),
     setLevel: async (level: number) => void ((env.device.level = level), (env.device.mode = 'manual')),
     readTimer: async () => null,
@@ -62,6 +76,7 @@ const settle = () => vi.advanceTimersByTimeAsync(30_000)
 beforeEach(async () => {
   env.device = { display: false, childLock: false, on: true, mode: 'auto', level: 1, preference: 'default' }
   env.report = { display: false, childLock: false, preference: 'default' }
+  env.powerFails = []
   await settle()
   await checkNow()
 })
@@ -116,4 +131,24 @@ test('mode and fan speed changed back and forth show the last one', async () => 
   send({ kind: 'power', on: true })
   await settle()
   expect(getLive().status?.on).toBe(true)
+})
+
+test('the purifier not answering in time: tried once more, then it works', async () => {
+  env.device.on = false
+  await checkNow()
+  env.powerFails = [{ problem: 'timeout', code: -11302000 }]
+  send({ kind: 'power', on: true })
+  await settle()
+  expect(env.device.on).toBe(true)
+  expect(getLive().status?.on).toBe(true)
+  expect(getLive().failed).toBe(null)
+})
+
+test('refused with an unknown code: back as before, the code shown', async () => {
+  env.powerFails = [{ problem: 'server', code: 11000000 }]
+  send({ kind: 'power', on: false })
+  await settle()
+  expect(env.device.on).toBe(true)
+  expect(getLive().status?.on).toBe(true)
+  expect(getLive().failed?.text).toBe('VeSync answered with an error (11000000)')
 })
