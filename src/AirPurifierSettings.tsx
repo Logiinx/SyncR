@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import SecretField from './SecretField'
-import { problemText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'
+import { REFRESH_CHOICES, problemText, refreshText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'
+import { checkNow, useLive } from './purifierLive'
 import { t } from './i18n'
-import { VesyncError, readStatus, refreshPurifier, signIn, signOut, useVesyncAccount } from './vesync'
+import { VesyncError, refreshPurifier, signIn, signOut, useVesyncAccount } from './vesync'
 
 // Settings → Air purifier (airPurifier.ts): on or off, the VeSync sign-in and the purifier's state.
 // Signed out: email + password + Sign in. Signed in: the account (Sign out) and the purifier's
@@ -88,18 +89,19 @@ function SignInRows({ email: savedEmail }: { email: string }) {
 }
 
 function SignedIn({ email, on }: { email: string; on: boolean }) {
+  const settings = useAirPurifier()
   const account = useVesyncAccount()
   const purifier = account?.purifier ?? null
-  const [state, setState] = useState<{ ok: boolean; text: string; busy?: boolean }>({ ok: false, text: '' })
+  const live = useLive()
+  const [problem, setProblem] = useState<string | null>(null) // looking for the purifier failed
 
   const check = useCallback(async () => {
-    setState({ ok: false, text: t('Checking…'), busy: true })
+    setProblem(null)
     try {
       if (!purifier) await refreshPurifier()
-      const status = await readStatus()
-      setState({ ok: true, text: statusLine(status) })
+      await checkNow()
     } catch (error) {
-      setState({ ok: false, text: describe(error) })
+      setProblem(describe(error))
     }
   }, [purifier])
 
@@ -108,6 +110,15 @@ function SignedIn({ email, on }: { email: string; on: boolean }) {
     if (on) void check()
   }, [on]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const state = live.checking
+    ? { ok: false, text: t('Checking…'), busy: true }
+    : problem
+      ? { ok: false, text: problem }
+      : live.problem
+        ? { ok: false, text: problemText(live.problem) }
+        : live.status
+          ? { ok: true, text: statusLine(live.status) }
+          : null
   return (
     <>
       <SettingRow label={t('Account')} desc={email}>
@@ -115,10 +126,23 @@ function SignedIn({ email, on }: { email: string; on: boolean }) {
           {t('Sign out')}
         </button>
       </SettingRow>
-      <SettingRow label={purifier?.name || t('Purifier')} status={state.text ? state : null}>
-        <button className="setting-button" disabled={state.busy} onClick={() => void check()}>
+      <SettingRow label={purifier?.name || t('Purifier')} status={state}>
+        <button className="setting-button" disabled={live.checking} onClick={() => void check()}>
           {t('Check again')}
         </button>
+      </SettingRow>
+      <SettingRow
+        label={t('Refresh every')}
+        desc={t('SyncR also asks VeSync each time the remote opens.')}
+        about={t('Very often (5 s) means many requests to VeSync, which might slow your account down.')}
+      >
+        <select value={settings.refresh} onChange={(e) => saveAirPurifier({ refresh: Number(e.target.value) })}>
+          {REFRESH_CHOICES.map((seconds) => (
+            <option key={seconds} value={seconds}>
+              {refreshText(seconds)}
+            </option>
+          ))}
+        </select>
       </SettingRow>
     </>
   )

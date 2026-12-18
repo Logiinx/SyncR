@@ -1,0 +1,214 @@
+import { useEffect, useState } from 'react'
+import { read, write } from './localState'
+import { isTauri } from '@tauri-apps/api/core'
+import { getAirPurifier, problemText, subscribeAirPurifier } from './airPurifier'
+import {
+  VesyncError,
+  clearTimer,
+  readStatus,
+  readTimer,
+  resetFilter,
+  setChildLock,
+  setDisplay,
+  setLevel,
+  setPower,
+  setPreference,
+  setMode,
+  setTimer,
+  subscribeVesync,
+  vesyncReady,
+  type AutoPreference,
+  type PurifierMode,
+  type PurifierStatus,
+  type VesyncProblem,
+} from './vesync'
+
+// The air purifier's latest state (PC and Android apps, main window only): read from VeSync every
+// Settings → Air purifier → Refresh readings, and right away when the remote opens (checkNow). The
+// remote's changes go through here too (send): shown at once, undone with a short message if
+// VeSync refuses. Kept in localStorage so the PC's pop-up window (the remote) can read it and
+// follow it through "storage" events; nothing private in it (readings, the purifier's settings).
+
+export interface PurifierLive {
+  status: PurifierStatus | null // the last reading (kept when a check fails: shown dimmed)
+  at: number // when it was read (ms), 0: never
+  problem: VesyncProblem | null // the last check failed
+  checking: boolean
+  failed: { text: string; at: number } | null // the last change VeSync refused (the remote shows it)
+}
+
+export type PurifierCommand =
+  | { kind: 'power'; on: boolean }
+  | { kind: 'mode'; mode: PurifierMode }
+  | { kind: 'level'; level: number }
+  | { kind: 'preference'; preference: AutoPreference }
+  | { kind: 'display'; on: boolean }
+  | { kind: 'childLock'; on: boolean }
+  | { kind: 'timer'; seconds: number } // 0: no timer
+  | { kind: 'resetFilter' }
+
+export const LIVE_KEY = 'syncr.airPurifier.live'
+const EMPTY: PurifierLive = { status: null, at: 0, problem: null, checking: false, failed: null }
+const BUSY_WAIT = 60 // s: VeSync said "too many requests"
+const AFTER_CHANGE = 2000 // ms: read again after the last change, the purifier has settled
+
+export const loadLive = () => ({ ...EMPTY, ...read<Partial<PurifierLive>>(LIVE_KEY, {}) })
+
+let live: PurifierLive = EMPTY
+const listeners = new Set<() => void>()
+
+function update(change: Partial<PurifierLive>) {
+  live = { ...live, ...change }
+  write(LIVE_KEY, live)
+  listeners.forEach((listener) => listener())
+}
+
+export function subscribeLive(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+export const getLive = () => live
+
+// The latest state, kept current: in the main window from here, in the pop-up from localStorage
+export function useLive() {
+  const [now, setNow] = useState(() => (started ? live : loadLive()))
+  useEffect(() => {
+    if (started) return subscribeLive(() => setNow(live))
+    const onStorage = (e: StorageEvent) => e.key === LIVE_KEY && setNow(loadLive())
+    addEventListener('storage', onStorage)
+    return () => removeEventListener('storage', onStorage)
+  }, [])
+  return now
+}
+
+// ── Checks ──
+
+let started = false
+let timer: ReturnType<typeof setTimeout> | undefined
+let reading: Promise<void> | null = null
+let queue: Promise<void> = Promise.resolve()
+let pending = 0 // changes waiting or being sent: no check meanwhile, one after the last
+let afterChange: ReturnType<typeof setTimeout> | undefined
+
+// Main window only (main.tsx), once the sign-ins are decrypted
+export function startAirPurifier() {
+  if (started || !isTauri()) return
+  started = true
+  live = { ...loadLive(), checking: false, failed: null }
+  let was = active()
+  const follow = () => {
+    const now = active()
+    if (now && !was) void checkNow() // turned on, or signed in
+    else plan()
+    if (!now) clearTimeout(afterChange)
+    was = now
+  }
+  subscribeAirPurifier(follow)
+  subscribeVesync(follow)
+  if (was) void checkNow()
+}
+
+const active = () => getAirPurifier().on && vesyncReady()
+
+// The next check, from the last one (none: "Only when the remote is open", or not active)
+function plan() {
+  clearTimeout(timer)
+  const every = getAirPurifier().refresh
+  if (!active() || every <= 0) return
+  const wait = (live.problem === 'busy' ? Math.max(every, BUSY_WAIT) : every) * 1000
+  timer = setTimeout(() => void checkNow(), Math.max(0, live.at + wait - Date.now()))
+}
+
+// Read the purifier now (the remote opened, "Check again"); one at a time
+export function checkNow(): Promise<void> {
+  if (!active()) return Promise.resolve()
+  if (reading) return reading
+  if (pending > 0) return queue // the read after the last change comes soon
+  clearTimeout(timer)
+  update({ checking: true })
+  reading = readStatus()
+    .then((status) => update({ status, at: Date.now(), problem: null, checking: false }))
+    .catch((error) => update({ problem: problemOf(error), at: Date.now(), checking: false }))
+    .finally(() => {
+      reading = null
+      plan()
+    })
+  return reading
+}
+
+const problemOf = (error: unknown): VesyncProblem => (error instanceof VesyncError ? error.problem : 'server')
+
+// ── Changes ──
+
+// A change from the remote: shown at once, sent in order; refused: back as before, with a message
+export function send(command: PurifierCommand) {
+  if (!active() || !live.status) return
+  const before = live.status
+  update({ status: applied(before, command), failed: null })
+  pending++
+  clearTimeout(afterChange)
+  queue = queue
+    .then(() => run(command, before))
+    .catch((error) => {
+      // Others queued after it were shown on top of this one: the next read puts everything right
+      update({ status: before, failed: { text: problemText(problemOf(error)), at: Date.now() } })
+    })
+    .finally(() => {
+      pending--
+      if (pending === 0) afterChange = setTimeout(() => void checkNow(), AFTER_CHANGE)
+    })
+}
+
+async function run(command: PurifierCommand, before: PurifierStatus) {
+  // Off: picking a mode, a speed or a timer turns it on first (as the remote shows it)
+  const wakes = command.kind === 'mode' || command.kind === 'level' || command.kind === 'timer'
+  if (wakes && !before.on && !(command.kind === 'timer' && command.seconds === 0)) await setPower(true)
+  switch (command.kind) {
+    case 'power':
+      return void (await setPower(command.on))
+    case 'mode':
+      return void (await setMode(command.mode, before.level))
+    case 'level':
+      return void (await setLevel(command.level))
+    case 'preference':
+      return void (await setPreference(command.preference, before.roomSize ?? undefined))
+    case 'display':
+      return void (await setDisplay(command.on))
+    case 'childLock':
+      return void (await setChildLock(command.on))
+    case 'timer': {
+      // Asked first: the one shown may be a change not read back yet (no id)
+      const timer = await readTimer()
+      if (timer) await clearTimer(timer.id)
+      if (command.seconds > 0) await setTimer(command.seconds)
+      return
+    }
+    case 'resetFilter':
+      return void (await resetFilter())
+  }
+}
+
+// How the purifier will be once the change is made
+export function applied(status: PurifierStatus, command: PurifierCommand): PurifierStatus {
+  switch (command.kind) {
+    case 'power':
+      return { ...status, on: command.on }
+    case 'mode':
+      return { ...status, on: true, mode: command.mode }
+    case 'level':
+      return { ...status, on: true, mode: 'manual', level: command.level }
+    case 'preference':
+      return { ...status, preference: command.preference }
+    case 'display':
+      return { ...status, display: command.on }
+    case 'childLock':
+      return { ...status, childLock: command.on }
+    case 'timer':
+      if (command.seconds <= 0) return { ...status, timer: null }
+      return { ...status, on: true, timer: { id: -1, total: command.seconds, remain: command.seconds } }
+    case 'resetFilter':
+      return { ...status, filter: 100 }
+  }
+}

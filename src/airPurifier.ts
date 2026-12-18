@@ -9,10 +9,13 @@ import type { PurifierStatus, VesyncProblem } from './vesync'
 
 export interface AirPurifierSettings {
   on: boolean
+  refresh: number // seconds between readings (purifierLive.ts); 0: only when the remote is open
 }
 
 const KEY = 'syncr.airPurifier'
-const DEFAULTS: AirPurifierSettings = { on: false }
+const DEFAULTS: AirPurifierSettings = { on: false, refresh: 60 }
+// Settings → Air purifier → Refresh readings (5 s: many requests to VeSync, it may slow the account down)
+export const REFRESH_CHOICES = [5, 15, 30, 60, 300, 900, 1800, 0]
 
 let current: AirPurifierSettings = { ...DEFAULTS, ...read<Partial<AirPurifierSettings>>(KEY, {}) }
 const listeners = new Set<() => void>()
@@ -23,14 +26,22 @@ export function saveAirPurifier(change: Partial<AirPurifierSettings>) {
   listeners.forEach((listener) => listener())
 }
 
-function subscribe(listener: () => void) {
+export function subscribeAirPurifier(listener: () => void) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
   }
 }
 
-export const useAirPurifier = () => useSyncExternalStore(subscribe, () => current)
+export const getAirPurifier = () => current
+export const useAirPurifier = () => useSyncExternalStore(subscribeAirPurifier, () => current)
+
+// "5 s", "15 min", "Only when opened" (the remote)
+export function refreshText(seconds: number) {
+  if (seconds <= 0) return t('Only when opened|refresh') // the remote
+  if (seconds < 60) return t('{n} s', { n: seconds })
+  return t('{n} min', { n: seconds / 60 })
+}
 
 // What went wrong, for the user
 export function problemText(problem: VesyncProblem) {

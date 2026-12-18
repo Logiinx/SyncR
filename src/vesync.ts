@@ -105,12 +105,16 @@ function save(next: Account | null) {
   listeners.forEach((listener) => listener())
 }
 
-function subscribe(listener: () => void) {
+export function subscribeVesync(listener: () => void) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
   }
 }
+const subscribe = subscribeVesync
+
+// Signed in, with a purifier, in the app: it can be read and controlled
+export const vesyncReady = () => isTauri() && !!load()?.token && !!load()?.purifier
 
 export interface VesyncAccount {
   email: string
@@ -349,8 +353,7 @@ export async function readStatus(): Promise<PurifierStatus> {
   const number = (value: unknown) => (typeof value === 'number' ? value : null)
   let timer: PurifierStatus['timer'] = null
   try {
-    const timers = ((await command('getTimer')).timers ?? []) as Record<string, unknown>[]
-    if (timers[0]) timer = { id: Number(timers[0].id), total: Number(timers[0].total), remain: Number(timers[0].remain) }
+    timer = await readTimer()
   } catch (error) {
     if (!(error instanceof VesyncError) || error.problem === 'signed-out') throw error // else: shown without its timer
   }
@@ -367,6 +370,12 @@ export async function readStatus(): Promise<PurifierStatus> {
     roomSize: number(auto?.room_size),
     timer,
   }
+}
+
+// The purifier's timer (null: none)
+export async function readTimer(): Promise<PurifierStatus['timer']> {
+  const timers = ((await command('getTimer')).timers ?? []) as Record<string, unknown>[]
+  return timers[0] ? { id: Number(timers[0].id), total: Number(timers[0].total), remain: Number(timers[0].remain) } : null
 }
 
 export const setPower = (on: boolean) => command('setSwitch', { enabled: on, id: 0 })
