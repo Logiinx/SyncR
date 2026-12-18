@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { read, write } from './localState'
-import { isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { t } from './i18n'
 import { isAndroidApp, isPcApp } from './platform'
 import { FILTER_ARMED_KEY, loadFilterAlert, saveFilterAlert } from './filterAlert'
@@ -19,6 +19,7 @@ import {
   setMode,
   setTimer,
   subscribeVesync,
+  tileLink,
   vesyncReady,
   type AutoPreference,
   type PurifierMode,
@@ -119,6 +120,12 @@ export function startAirPurifier() {
       if (Date.now() - live.at >= every * 1000) void checkNow()
       else plan()
     })
+  // Phone: the quick settings tile's copy of the sign-in, only while the module is on
+  if (isAndroidApp()) {
+    subscribeAirPurifier(copyForTile)
+    subscribeVesync(copyForTile)
+    copyForTile()
+  }
   // PC: the filter alert's card follows the readings and its setting
   if (isPcApp()) {
     subscribeLive(checkFilter)
@@ -147,6 +154,20 @@ function checkFilter() {
 }
 
 const active = () => getAirPurifier().on && vesyncReady()
+
+// The tile (PurifierStore.kt) reads the purifier with SyncR closed: it gets the sign-in while the
+// module is on and signed in with a purifier, removed otherwise (no copy = the tile is grayed).
+// Written once at start too (none yet after an update), then only when it changes.
+let copied: string | null | undefined
+function copyForTile() {
+  const link = getAirPurifier().on ? tileLink() : null
+  if (link === copied) return
+  copied = link
+  invoke('phone_purifier_link', { link }).catch((error) => {
+    copied = undefined // tried again on the next change
+    console.error('Purifier tile:', error)
+  })
+}
 
 // Phone: the regular checks only run while its Air purifier page is open (PurifierView.tsx), to
 // spare the battery and data; otherwise once when the app opens or comes back

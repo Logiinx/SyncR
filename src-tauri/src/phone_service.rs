@@ -499,6 +499,13 @@ pub mod phone {
     run(&plugin, command).await.map(|_| ())
   }
 
+  /// The air purifier's sign-in copy for the quick settings tile (JSON, vesync.ts tileLink), or
+  /// null to remove it (PurifierStore.kt)
+  #[tauri::command]
+  pub async fn phone_purifier_link(plugin: State<'_, PhonePlugin>, link: Option<String>) -> Result<(), String> {
+    run_with(&plugin, "purifierLink", json!({ "link": link })).await.map(|_| ())
+  }
+
   /// The page's background (--bg, e.g. "#000"), painted behind the phone's bars (appearance.ts)
   #[tauri::command]
   pub async fn phone_background(plugin: State<'_, PhonePlugin>, color: String) -> Result<(), String> {

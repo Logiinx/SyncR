@@ -31,6 +31,11 @@ private const val LOCAL_NETWORK = "localNetwork"
 private const val ANDROID_17 = 37
 
 @InvokeArg
+class PurifierLinkArgs {
+  var link: String? = null // JSON (vesync.ts tileLink), null removes it
+}
+
+@InvokeArg
 class BackgroundArgs {
   lateinit var color: String // "#rgb" or "#rrggbb"
 }
@@ -116,6 +121,17 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val answer = JSObject()
     answer.put("pairing", PairingStore.read(activity) ?: org.json.JSONObject.NULL)
     invoke.resolve(answer)
+  }
+
+  // The air purifier's sign-in copy for the quick settings tile (PurifierStore.kt)
+  @Command
+  fun purifierLink(invoke: Invoke) {
+    try {
+      PurifierStore.write(activity, invoke.parseArgs(PurifierLinkArgs::class.java).link)
+      invoke.resolve()
+    } catch (error: Exception) {
+      invoke.reject(error.message ?: "purifier")
+    }
   }
 
   // The page's background color, painted behind the phone's bars and kept (MainActivity.kt)

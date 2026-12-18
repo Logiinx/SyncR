@@ -296,6 +296,16 @@ export async function refreshPurifier() {
   }
 }
 
+// What the phone's quick settings tile needs to talk to VeSync with SyncR closed (Vesync.kt,
+// PurifierStore.kt): JSON, no email; null when signed out or without a purifier
+export function tileLink(): string | null {
+  const account = load()
+  if (!account?.token || !account.purifier) return null
+  const { token, accountID, countryCode, region, terminalId } = account
+  const { cid, configModule } = account.purifier
+  return JSON.stringify({ token, accountID, countryCode, region, terminalId, cid, configModule })
+}
+
 function ready(needPurifier = true): Account {
   if (!isTauri()) throw new VesyncError('not-app')
   const account = load()
