@@ -1189,6 +1189,23 @@ button {
   color: var(--text);
 }
 
+/* The track's frame and the 2 px gaps belong to the nearest choice: no dead ring with the arrow
+   around and between the fills, where a click did nothing (found by user, 2026-12-18) */
+.fill-switch > button::before {
+  content: '';
+  position: absolute;
+  inset: -3px -2px; /* frame 1 + padding 2 above and below; the gap on each side (they overlap: no
+                       dead line where a button's edge falls between two screen pixels) */
+}
+
+.fill-switch > button:first-child::before {
+  left: -3px;
+}
+
+.fill-switch > button:last-child::before {
+  right: -3px;
+}
+
 /* Grayed like the menus' and toolbar's unavailable buttons */
 .fill-switch.fill-switch > button:disabled {
   color: var(--text-dim);
