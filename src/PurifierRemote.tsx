@@ -20,8 +20,10 @@ import type { PurifierStatus } from './vesync'
 // at once, through the same state); opening it asks the main window to check right away.
 // Its content (PurifierPanel) is also the phone's Air purifier page (PurifierView.tsx).
 
+const MINUTE = 60
 const HOUR = 3600
-const TIMERS = [0, HOUR, 2 * HOUR, 4 * HOUR, 8 * HOUR] // seconds; 0: no timer
+// Seconds; 0: no timer. Shown as bare numbers, "min" / "h" under each group (TimerUnits).
+export const TIMERS = [0, 10 * MINUTE, 20 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 4 * HOUR]
 const NAME = 'Levoit Core 300S' // i18n-ok
 const FAILED_SHOWN = 2 * 60_000 // ms: as long as the strip's tooltip says it (purifierStrip.ts)
 
@@ -219,12 +221,21 @@ function Controls({ status, timerLeft, change }: { status: PurifierStatus; timer
       )}
       <div className="purifier-remote-label">{timerLeft ? t('Timer · off in {time}', { time: durationText(timerLeft) }) : t('Timer')}</div>
       <FillSwitch
-        className="purifier-remote-switch"
+        className="purifier-remote-switch purifier-remote-timer"
         label={t('Timer')}
         value={status.timer && status.on ? status.timer.total : 0}
         onChange={(seconds) => change({ kind: 'timer', seconds })}
-        options={TIMERS.map((seconds) => ({ value: seconds, label: seconds ? t('{n} h', { n: seconds / HOUR }) : t('Off|timer') }))}
+        options={TIMERS.map((seconds) => ({
+          value: seconds,
+          label: !seconds ? t('Off|timer') : decimal(seconds < HOUR ? seconds / MINUTE : seconds / HOUR, 0),
+          title: seconds ? durationText(seconds) : undefined,
+        }))}
       />
+      {/* Columns as the buttons above: Off, three in minutes, a wider gap, three in hours */}
+      <div className="purifier-timer-units" aria-hidden>
+        <span>{t('min|timer unit')}</span>
+        <span>{t('h|timer unit')}</span>
+      </div>
       <div className="purifier-remote-toggles">
         <label>
           <span>{t('Display')}</span>

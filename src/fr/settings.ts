@@ -752,6 +752,8 @@ export const settings = {
   Timer: 'Minuterie',
   'Timer · off in {time}': 'Minuterie · arrêt dans {time}',
   'Off|timer': 'Aucune',
+  'min|timer unit': 'min',
+  'h|timer unit': 'h',
   Display: 'Écran',
   'Child lock': 'Verrouillage enfant',
   'Filter {percent}': 'Filtre {percent}',

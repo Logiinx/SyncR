@@ -5467,6 +5467,52 @@ button {
   white-space: nowrap;
 }
 
+/* The timer (mockup air-purifier-tile.html, T1): "Off" at a set width (wider words in French),
+   then 10 20 30 | 1 2 4 with a wider gap between minutes and hours, "min" / "h" under each group.
+   The units row copies the track's sizes: frame + padding 3 px, Off's width, the gaps. */
+.purifier-remote-timer.fill-switch > button:first-child {
+  flex: 0 0 var(--timer-off);
+}
+
+.purifier-remote-timer.fill-switch > button:nth-child(5) {
+  margin-left: 6px;
+}
+
+.purifier-remote-timer.fill-switch > button:nth-child(5)::before {
+  left: -7px; /* the wider gap stays clickable: the 30 covers 2 px of it, these 7 the rest (overlapping) */
+}
+
+.purifier-remote-timer,
+.purifier-timer-units {
+  --timer-off: 4.5em;
+}
+
+.purifier-timer-units {
+  display: flex;
+  padding: 0 3px;
+}
+
+.purifier-timer-units::before {
+  content: '';
+  flex: 0 0 var(--timer-off);
+  margin-right: 2px;
+}
+
+.purifier-timer-units > span {
+  flex: 1 1 0;
+  margin-top: 3px;
+  padding-top: 1px;
+  border-top: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.purifier-timer-units > span + span {
+  margin-left: 8px;
+}
+
 /* Off: the chosen button gray instead of blue, the others fainter */
 .purifier-remote.off .purifier-remote-switch.fill-switch > button {
   color: var(--text-faint);
