@@ -15,6 +15,8 @@ mod keyboard_language;
 #[cfg(windows)]
 mod link_shortcut;
 #[cfg(windows)]
+mod win_clipboard;
+#[cfg(windows)]
 mod mouse_battery;
 // The air purifier's taskbar strip (PC); its VeSync talk is vesync.rs
 #[cfg(windows)]
@@ -89,13 +91,20 @@ fn quit_after_last_sync(app: &tauri::AppHandle) {
 // The tray menu's words, in the app's language: the page sends them at start and when it changes
 #[cfg(windows)]
 #[tauri::command]
-fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String) -> Result<(), String> {
+fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String, send: Option<String>) -> Result<(), String> {
   #[cfg(desktop)]
   {
-    use tauri::menu::{Menu, MenuItem};
+    use tauri::menu::{IsMenuItem, Menu, MenuItem};
     let open = MenuItem::with_id(&app, "open", open, true, None::<&str>).map_err(|e| e.to_string())?;
     let quit = MenuItem::with_id(&app, "quit", quit, true, None::<&str>).map_err(|e| e.to_string())?;
-    let menu = Menu::with_items(&app, &[&open, &quit]).map_err(|e| e.to_string())?;
+    // "Send clipboard to phone": only while a phone is paired (the page sends no text otherwise)
+    let send = send.map(|send| MenuItem::with_id(&app, "phone-clipboard", send, true, None::<&str>)).transpose().map_err(|e| e.to_string())?;
+    let mut items: Vec<&dyn IsMenuItem<tauri::Wry>> = vec![&open];
+    if let Some(send) = &send {
+      items.push(send);
+    }
+    items.push(&quit);
+    let menu = Menu::with_items(&app, &items).map_err(|e| e.to_string())?;
     if let Some(tray) = app.tray_by_id("main") {
       tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
     }
@@ -662,12 +671,16 @@ pub fn run() {
       phone_notifications::pc::phone_calendar_done,
       phone_notifications::pc::phone_apps,
       phone_notifications::pc::phone_notice_apps,
-      phone_notifications::pc::phone_mail_accounts
+      phone_notifications::pc::phone_mail_accounts,
+      phone_clipboard::pc::phone_clipboard_send,
+      phone_clipboard::pc::phone_clipboard_shortcut
     ])
     // The link with the phone: its port, the pairing code (phone_service.rs), the connection
-    // (link_session.rs), the phone's notifications on it (phone_notifications.rs)
+    // (link_session.rs), the phone's notifications and the clipboard on it (phone_notifications.rs,
+    // phone_clipboard.rs)
     .manage(phone_service::pc::PhoneLink::default())
     .manage(phone_notifications::PcSide::start(phone_links.clone()))
+    .manage(phone_clipboard::Clipboard::start(phone_links.clone()))
     .manage(phone_links);
 
   // Remembers the window's size, position (also on another monitor) and maximized state,
@@ -698,6 +711,7 @@ pub fn run() {
         app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
         widget_menu::init(app.handle().clone());
         phone_notifications::pc::tell_page(app.handle());
+        phone_clipboard::pc::init(app.handle());
 
         // Back to its saved size and place, still hidden (the page shows it)
         if let Some(window) = app.get_webview_window("main") {
@@ -731,6 +745,7 @@ pub fn run() {
           .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main(app),
             "quit" => quit_after_last_sync(app),
+            "phone-clipboard" => phone_clipboard::pc::send_copied(app),
             _ => {}
           })
           .on_tray_icon_event(|tray, event| {

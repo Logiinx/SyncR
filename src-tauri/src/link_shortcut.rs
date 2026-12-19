@@ -39,42 +39,11 @@ fn listen(app: tauri::AppHandle) {
   }
 }
 
-// The copied text, or None if there's none (or it's too long to be a link). Another app may hold
-// the clipboard for a moment, so it tries a few times.
+// The copied text, or None if there's none (or it's too long to be a link)
 #[cfg(windows)]
 fn clipboard_text() -> Option<String> {
-  use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
-  use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
-  use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
-  const MAX: usize = 4096;
-  unsafe {
-    let mut open = false;
-    for _ in 0..10 {
-      if OpenClipboard(std::ptr::null_mut()) != 0 {
-        open = true;
-        break;
-      }
-      std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    if !open {
-      return None;
-    }
-    let mut text = None;
-    let handle = GetClipboardData(u32::from(CF_UNICODETEXT));
-    if !handle.is_null() {
-      let data = GlobalLock(handle) as *const u16;
-      if !data.is_null() {
-        let mut length = 0;
-        while length < MAX && *data.add(length) != 0 {
-          length += 1;
-        }
-        if length < MAX {
-          text = Some(String::from_utf16_lossy(std::slice::from_raw_parts(data, length)));
-        }
-        GlobalUnlock(handle);
-      }
-    }
-    CloseClipboard();
-    text
+  match crate::win_clipboard::read_text(4095) {
+    crate::win_clipboard::Clip::Text(text) => Some(text),
+    _ => None,
   }
 }

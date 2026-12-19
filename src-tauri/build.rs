@@ -93,6 +93,8 @@ fn main() {
     "phone_notice_apps",
     "phone_mail_accounts",
     "phone_calendar_done",
+    "phone_clipboard_send",
+    "phone_clipboard_shortcut",
   ])))
   .expect("failed to build");
 }

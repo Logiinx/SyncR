@@ -150,6 +150,119 @@ pub fn is_link(text: &str) -> bool {
   rest.is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/') && !text.chars().any(char::is_whitespace))
 }
 
+/// The PC's side: Ctrl+Alt+C, the tray entry and the 📋 icon send what's copied; a text from the
+/// phone goes in the clipboard, a link opens in the browser. Each outcome goes to the page
+/// ("phone-clipboard"), which shows its short line in the pop-up corner.
+#[cfg(windows)]
+pub mod pc {
+  use super::*;
+  use crate::win_clipboard::{self, Clip};
+  use std::sync::OnceLock;
+  use tauri::{AppHandle, Emitter, Manager};
+  use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT};
+  use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, PeekMessageW, PostThreadMessageW, MSG, PM_NOREMOVE, WM_APP, WM_HOTKEY};
+
+  /// What the page shows: `what` = sent, not-sent (with `reason`), copied, not-copied, link,
+  /// link-failed
+  #[derive(serde::Serialize, Clone)]
+  struct Outcome {
+    what: &'static str,
+    reason: Option<&'static str>,
+  }
+
+  fn tell(app: &AppHandle, what: &'static str, reason: Option<&'static str>) {
+    let _ = app.emit_to("main", "phone-clipboard", Outcome { what, reason });
+  }
+
+  /// Set once at start: what to do with the phone's texts
+  pub fn init(app: &AppHandle) {
+    let page = app.clone();
+    app.state::<Arc<Clipboard>>().on_arrived(Arc::new(move |text, link| {
+      if link {
+        use tauri_plugin_opener::OpenerExt;
+        match page.opener().open_url(&text, None::<&str>) {
+          Ok(()) => tell(&page, "link", None),
+          Err(e) => {
+            log::warn!("Phone clipboard: link not opened: {e}");
+            tell(&page, "link-failed", None);
+          }
+        }
+      } else {
+        tell(&page, if win_clipboard::write_text(&text) { "copied" } else { "not-copied" }, None);
+      }
+    }));
+  }
+
+  /// Sends what's copied (on its own thread: it waits for the phone's answer)
+  pub fn send_copied(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+      // In UTF-16 units: never more than the UTF-8 bytes, so past this it's too long anyway
+      let result = match win_clipboard::read_text(MAX_TEXT) {
+        Clip::NoText => Err(NotSent::Empty),
+        Clip::TooLong => Err(NotSent::TooLong),
+        Clip::Text(text) => app.state::<Arc<Clipboard>>().send(&text),
+      };
+      match result {
+        Ok(()) => tell(&app, "sent", None),
+        Err(why) => tell(&app, "not-sent", Some(why.name())),
+      }
+    });
+  }
+
+  /// The 📋 icon in the 📱 list
+  #[tauri::command]
+  pub fn phone_clipboard_send(app: AppHandle) {
+    send_copied(&app);
+  }
+
+  // Ctrl+Alt+C anywhere in Windows, only while a phone is paired (the page says: at start and when
+  // pairing or forgetting), so the keys go back to other apps otherwise. Its own thread, which
+  // gets the key press and the page's on/off as messages.
+  const SHORTCUT: i32 = 1;
+  const WM_ON: u32 = WM_APP + 1;
+  const WM_OFF: u32 = WM_APP + 2;
+  static SHORTCUT_THREAD: OnceLock<u32> = OnceLock::new();
+
+  #[tauri::command]
+  pub fn phone_clipboard_shortcut(app: AppHandle, on: bool) {
+    let thread = *SHORTCUT_THREAD.get_or_init(|| {
+      let (started, id) = mpsc::channel();
+      std::thread::spawn(move || listen(app, started));
+      id.recv().unwrap_or(0)
+    });
+    if thread != 0 {
+      unsafe { PostThreadMessageW(thread, if on { WM_ON } else { WM_OFF }, 0, 0) };
+    }
+  }
+
+  fn listen(app: AppHandle, started: mpsc::Sender<u32>) {
+    unsafe {
+      let mut message: MSG = std::mem::zeroed();
+      // Makes the thread's message queue, so the on/off messages posted to it aren't lost
+      PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
+      let _ = started.send(windows_sys::Win32::System::Threading::GetCurrentThreadId());
+      let mut on = false;
+      while GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) > 0 {
+        match message.message {
+          WM_ON if !on => {
+            on = RegisterHotKey(std::ptr::null_mut(), SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'C')) != 0;
+            if !on {
+              log::warn!("Phone clipboard: Ctrl+Alt+C is already taken by another app");
+            }
+          }
+          WM_OFF if on => {
+            UnregisterHotKey(std::ptr::null_mut(), SHORTCUT);
+            on = false;
+          }
+          WM_HOTKEY => send_copied(&app),
+          _ => {}
+        }
+      }
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
