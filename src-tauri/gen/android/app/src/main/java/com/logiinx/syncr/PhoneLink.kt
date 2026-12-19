@@ -29,4 +29,12 @@ object PhoneLink {
   // for "it arrived". Blocks up to ~10 s: never on Android's main thread. "sent", or why not:
   // "empty", "too-long", "not-connected", "no-answer".
   @JvmStatic external fun sendText(text: String): String
+
+  // Sends files to the PC (FileTransfers.kt lists them as JSON, phone_files.rs) after the sends
+  // already going; quick: gives the send's id (0: the list didn't read), the rest comes through
+  // FileTransfers.event
+  @JvmStatic external fun sendFiles(json: String): Long
+
+  // Stops a transfer (Cancel in its notification)
+  @JvmStatic external fun cancelFiles(id: Long)
 }

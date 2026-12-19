@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- "Link from <PC>" when a link arrives with SyncR not on screen (PhoneClipboard.kt) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Files with the PC keep going in the background, screen off too (TransferService.kt) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The phone's app list for the PC's Settings (LinkReader.kt): apps with a launcher icon -->
     <queries>
         <intent>
@@ -76,7 +80,7 @@
             </intent-filter>
         </activity>
 
-        <!-- "Send to PC" in Android's Share menu, text only; turned on only while paired
+        <!-- "Send to PC" in Android's Share menu, text and files; turned on only while paired
              (ShareToPc.kt). Its own task, so SyncR doesn't come forward. -->
         <activity
             android:name=".ShareToPc"
@@ -90,9 +94,31 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!-- Files with the PC: the service that keeps a transfer going and shows its progress,
+             Cancel in that notification, and Open / Show on a received one (FileTransfers.kt) -->
+        <service
+            android:name=".TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".CancelTransfer"
+            android:exported="false" />
+        <activity
+            android:name=".OpenReceived"
+            android:theme="@style/Theme.syncr.Invisible"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="" />
 
         <!-- The notification reader: keeps the link with the PC up with SyncR closed, once the
              user allows "notification access" (LinkReader.kt). Only Android may bind it. -->

@@ -9,7 +9,9 @@ import android.os.PowerManager
 import android.graphics.Color
 import android.provider.Settings
 import android.view.View
+import androidx.activity.result.ActivityResult
 import app.tauri.PermissionState
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
@@ -26,7 +28,8 @@ import app.tauri.plugin.Plugin
 // kept by Android (PairingStore.kt) so the background parts can read it too (they save it too,
 // through link_android.rs). And the notifications on the PC: notification access and battery
 // (the first-time steps in Settings → PC). And notifications for links from the PC
-// (PhoneClipboard.kt), asked from the same place.
+// (PhoneClipboard.kt), asked from the same place. And Settings → PC's "Choose…" for files and a
+// folder to send (FileTransfers.kt).
 
 private const val LOCAL_NETWORK = "localNetwork"
 private const val ALERTS = "alerts"
@@ -138,6 +141,40 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     } catch (error: Exception) {
       activity.startActivity(otherwise)
     }
+  }
+
+  // Android's file picker (several files) / folder picker: what's picked goes to the PC like a
+  // Share (FileTransfers.kt). Answers once the picker closed (cancelled: nothing happens).
+  @Command
+  fun pickFiles(invoke: Invoke) {
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+      .addCategory(Intent.CATEGORY_OPENABLE)
+      .setType("*/*")
+      .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+    startActivityForResult(invoke, intent, "filesPicked")
+  }
+
+  @ActivityCallback
+  private fun filesPicked(invoke: Invoke, result: ActivityResult) {
+    val data = result.data
+    if (result.resultCode == Activity.RESULT_OK && data != null) {
+      val clip = data.clipData
+      val uris = if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+      if (uris.isNotEmpty()) FileTransfers.picked(activity, uris, null)
+    }
+    invoke.resolve()
+  }
+
+  @Command
+  fun pickFolder(invoke: Invoke) {
+    startActivityForResult(invoke, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "folderPicked")
+  }
+
+  @ActivityCallback
+  private fun folderPicked(invoke: Invoke, result: ActivityResult) {
+    val tree = result.data?.data
+    if (result.resultCode == Activity.RESULT_OK && tree != null) FileTransfers.picked(activity, emptyList(), tree)
+    invoke.resolve()
   }
 
   // { pairing }: the stored pairing (JSON), null if not paired

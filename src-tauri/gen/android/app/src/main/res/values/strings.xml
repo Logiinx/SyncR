@@ -54,4 +54,38 @@
     <string name="clip_sending">Sending to %1$s…</string>
     <string name="clip_unreachable_hint">Open SyncR on the PC, then try again</string>
     <string name="clip_not_paired">Not paired</string>
+    <!-- Files with the PC (FileTransfers.kt) -->
+    <string name="files_progress_channel">File transfers</string>
+    <string name="files_done_channel">Files sent and received</string>
+    <plurals name="files_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="files_preparing">Getting the files ready…</string>
+    <string name="files_sending">Sending to %1$s</string>
+    <string name="files_receiving">Receiving from %1$s</string>
+    <string name="files_of">%1$s of %2$s</string>
+    <string name="files_waiting">Waiting…</string>
+    <string name="files_cancel">Cancel</string>
+    <string name="files_sent">%1$s sent to %2$s</string>
+    <plurals name="files_sent_many">
+        <item quantity="one">%1$d file sent to %2$s</item>
+        <item quantity="other">%1$d files sent to %2$s</item>
+    </plurals>
+    <string name="files_received">Received in %1$s · %2$s</string>
+    <string name="files_open">Open</string>
+    <string name="files_show">Show</string>
+    <string name="files_not_opened">Couldn’t open it: moved or deleted?</string>
+    <string name="files_not_sent_cancelled">Not sent: cancelled on %1$s</string>
+    <string name="files_not_sent_unreadable">Not sent: couldn’t read %1$s</string>
+    <string name="files_not_sent_unreadable_one">Not sent: a file couldn’t be read</string>
+    <string name="files_not_sent_full">Not sent: %1$s’s storage is full</string>
+    <string name="files_not_sent_not_saved">Not sent: %1$s couldn’t save the files</string>
+    <string name="files_not_sent_not_connected">Not sent: %1$s isn’t connected</string>
+    <string name="files_not_sent_no_answer">Not sent: %1$s didn’t answer</string>
+    <string name="files_not_sent_lost">Not sent: the link was cut</string>
+    <string name="files_not_received_cancelled">Not received: cancelled on %1$s</string>
+    <string name="files_not_received_full">Not received: no space left on this phone</string>
+    <string name="files_not_received_not_saved">Not received: the save folder couldn’t be used</string>
+    <string name="files_not_received_lost">Not received: the link was cut</string>
 </resources>

@@ -51,4 +51,40 @@
     <string name="clip_sending">Envoi à %1$s…</string>
     <string name="clip_unreachable_hint">Ouvrez SyncR sur le PC, puis réessayez</string>
     <string name="clip_not_paired">Non associé</string>
+    <!-- Fichiers avec le PC (FileTransfers.kt) -->
+    <string name="files_progress_channel">Transferts de fichiers</string>
+    <string name="files_done_channel">Fichiers envoyés et reçus</string>
+    <plurals name="files_count">
+        <item quantity="one">%1$d fichier</item>
+        <item quantity="many">%1$d fichiers</item>
+        <item quantity="other">%1$d fichiers</item>
+    </plurals>
+    <string name="files_preparing">Préparation des fichiers…</string>
+    <string name="files_sending">Envoi à %1$s</string>
+    <string name="files_receiving">Réception de %1$s</string>
+    <string name="files_of">%1$s sur %2$s</string>
+    <string name="files_waiting">En attente…</string>
+    <string name="files_cancel">Annuler</string>
+    <string name="files_sent">%1$s envoyé à %2$s</string>
+    <plurals name="files_sent_many">
+        <item quantity="one">%1$d fichier envoyé à %2$s</item>
+        <item quantity="many">%1$d fichiers envoyés à %2$s</item>
+        <item quantity="other">%1$d fichiers envoyés à %2$s</item>
+    </plurals>
+    <string name="files_received">Reçu dans %1$s · %2$s</string>
+    <string name="files_open">Ouvrir</string>
+    <string name="files_show">Afficher</string>
+    <string name="files_not_opened">Impossible de l’ouvrir : déplacé ou supprimé ?</string>
+    <string name="files_not_sent_cancelled">Non envoyé : annulé sur %1$s</string>
+    <string name="files_not_sent_unreadable">Non envoyé : impossible de lire %1$s</string>
+    <string name="files_not_sent_unreadable_one">Non envoyé : un fichier n’a pas pu être lu</string>
+    <string name="files_not_sent_full">Non envoyé : le stockage de %1$s est plein</string>
+    <string name="files_not_sent_not_saved">Non envoyé : %1$s n’a pas pu enregistrer les fichiers</string>
+    <string name="files_not_sent_not_connected">Non envoyé : %1$s n’est pas connecté</string>
+    <string name="files_not_sent_no_answer">Non envoyé : %1$s n’a pas répondu</string>
+    <string name="files_not_sent_lost">Non envoyé : la liaison a été coupée</string>
+    <string name="files_not_received_cancelled">Non reçu : annulé sur %1$s</string>
+    <string name="files_not_received_full">Non reçu : plus de place sur ce téléphone</string>
+    <string name="files_not_received_not_saved">Non reçu : le dossier d’enregistrement est inutilisable</string>
+    <string name="files_not_received_lost">Non reçu : la liaison a été coupée</string>
 </resources>
