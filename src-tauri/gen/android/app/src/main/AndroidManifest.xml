@@ -63,6 +63,24 @@
             </intent-filter>
         </activity>
 
+        <!-- "Send to PC" in Android's Share menu, text only; turned on only while paired
+             (ShareToPc.kt). Its own task, so SyncR doesn't come forward. -->
+        <activity
+            android:name=".ShareToPc"
+            android:label="@string/share_to_pc"
+            android:theme="@style/Theme.syncr.Invisible"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- The notification reader: keeps the link with the PC up with SyncR closed, once the
              user allows "notification access" (LinkReader.kt). Only Android may bind it. -->
         <service

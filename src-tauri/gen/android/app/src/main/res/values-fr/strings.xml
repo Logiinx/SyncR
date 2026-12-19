@@ -42,4 +42,10 @@
     <!-- Texte copié avec le PC (PhoneClipboard.kt) -->
     <string name="clip_links">Liens du PC</string>
     <string name="clip_link_from">Lien de %1$s</string>
+    <string name="share_to_pc">Envoyer au PC</string>
+    <string name="clip_sent">Envoyé à %1$s</string>
+    <string name="clip_unreachable">PC injoignable</string>
+    <string name="clip_no_answer">Le PC n’a pas répondu</string>
+    <string name="clip_empty">Rien à envoyer</string>
+    <string name="clip_too_long">Texte trop long pour l’envoi</string>
 </resources>

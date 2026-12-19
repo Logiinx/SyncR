@@ -45,6 +45,8 @@ class MainActivity : TauriActivity() {
     // The link with the PC, before the page starts (its keeper may be running already: the
     // notification reader starts it too)
     PhoneLink.start(applicationContext)
+    // "Send to PC" in the Share menu only while paired (also right after an update)
+    ShareToPc.follow(applicationContext, PairingStore.paired(applicationContext))
     fromTile(intent)
     super.onCreate(savedInstanceState)
     // Android draws the app under its bars (time, battery; the gesture bar) and the keyboard,

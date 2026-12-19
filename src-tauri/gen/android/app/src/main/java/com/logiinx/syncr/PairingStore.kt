@@ -26,6 +26,15 @@ object PairingStore {
     }
   }
 
+  // The PC's name, for SyncR's own words ("PC" if not paired)
+  @JvmStatic
+  fun pcName(context: Context): String =
+    read(context)?.let { runCatching { org.json.JSONObject(it).optString("name") }.getOrNull() }?.ifBlank { null } ?: "PC"
+
+  // Paired? Without opening the file (at every start)
+  @JvmStatic
+  fun paired(context: Context) = file(context).exists()
+
   // null removes it. Written to a side file first, then swapped in, so a crash midway can't leave
   // half a pairing.
   @JvmStatic @Synchronized
@@ -33,10 +42,12 @@ object PairingStore {
     val file = file(context)
     if (pairing == null) {
       file.delete()
+      ShareToPc.follow(context, false)
       return
     }
     val next = File(file.parentFile, "$FILE.new")
     next.writeBytes(KeystoreBox.seal(pairing.toByteArray(Charsets.UTF_8)))
     if (!next.renameTo(file)) throw IllegalStateException("Pairing could not be saved")
+    ShareToPc.follow(context, true)
   }
 }

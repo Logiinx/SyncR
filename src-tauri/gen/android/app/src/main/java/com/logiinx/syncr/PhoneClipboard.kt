@@ -16,7 +16,6 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import org.json.JSONObject
 
 // Copied text from the PC (phone_clipboard.rs, through link_android.rs, which calls `arrived` by
 // name). Text goes straight into the clipboard (Android shows its own "copied" bubble). A link
@@ -69,24 +68,23 @@ object PhoneClipboard {
     return NotificationManagerCompat.from(context).areNotificationsEnabled()
   }
 
-  // The PC's name from the pairing ("PC" if none)
-  private fun pcName(context: Context): String =
-    PairingStore.read(context)?.let { runCatching { JSONObject(it).optString("name") }.getOrNull() }?.ifBlank { null } ?: "PC"
-
   @android.annotation.SuppressLint("MissingPermission") // checked by alertsAllowed
   private fun announce(context: Context, link: String) {
     val manager = context.getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.clip_links), NotificationManager.IMPORTANCE_HIGH))
+    if (Build.VERSION.SDK_INT >= 26) {
+      manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.clip_links), NotificationManager.IMPORTANCE_HIGH))
+    }
     // Each link its own notification and tap (the code tells their PendingIntents apart)
     val id = link.hashCode()
     val tap = PendingIntent.getActivity(context, id, browser(link), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val notification = NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_link)
-      .setContentTitle(context.getString(R.string.clip_link_from, pcName(context)))
+      .setContentTitle(context.getString(R.string.clip_link_from, PairingStore.pcName(context)))
       .setContentText(link)
       .setContentIntent(tap)
       .setAutoCancel(true)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+      .setPriority(NotificationCompat.PRIORITY_HIGH) // before Android 8 (no channels)
       .build()
     NotificationManagerCompat.from(context).notify(CHANNEL, id, notification)
   }

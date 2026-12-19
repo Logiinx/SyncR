@@ -3,4 +3,9 @@
     <style name="Theme.syncr" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/syncr_bg</item>
     </style>
+    <!-- Shows nothing: "Send to PC" in the Share menu (ShareToPc.kt) -->
+    <style name="Theme.syncr.Invisible" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowIsFloating">true</item>
+    </style>
 </resources>
