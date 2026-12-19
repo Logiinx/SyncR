@@ -54,6 +54,7 @@ mod link_keeper;
 mod link_session;
 #[allow(dead_code)]
 mod phone_link;
+mod phone_clipboard;
 mod phone_notifications;
 mod phone_service;
 // The air purifier module (vesync.ts): PC and Android

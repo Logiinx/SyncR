@@ -8,7 +8,8 @@
 // always wakes it (phase 3's background test). The connection itself is made by
 // phone_service.rs (the phone connects, the PC accepts) with phone_link.rs. The page hears about
 // it through events: "link-status" (true / false), "link-pinged", "link-forgotten". Other
-// messages (the phone's notifications, phone_notifications.rs) go to a `Listener`.
+// messages go to the `Listener`s (the phone's notifications, phone_notifications.rs; the
+// clipboard, phone_clipboard.rs), each skipping the kinds that aren't its own.
 
 use crate::phone_link::{Receiver, Sender};
 use std::collections::HashMap;
@@ -47,7 +48,7 @@ pub enum Event {
 pub type Tell = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// Hears the link's other messages (any first byte not used here), and when a connection starts
-/// or ends; set once per app with `Links::listen`. Called on the link's own threads.
+/// or ends; each added once per app with `Links::listen`. Called on the link's own threads.
 pub trait Listener: Send + Sync {
   fn connected(&self);
   fn message(&self, message: &[u8]);
@@ -147,7 +148,7 @@ impl Session {
 struct Inner {
   current: Mutex<Option<Arc<Session>>>,
   next: AtomicU64,
-  listener: Mutex<Option<Arc<dyn Listener>>>,
+  listeners: Mutex<Vec<Arc<dyn Listener>>>,
 }
 
 /// The link, kept by the app (one per app); cheap to clone for threads
@@ -155,14 +156,13 @@ struct Inner {
 pub struct Links(Arc<Inner>);
 
 impl Links {
-  /// Who hears the other messages (one per app)
-  #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // set by phone_notifications.rs
+  /// One more who hears the other messages (each part once per app)
   pub fn listen(&self, listener: Arc<dyn Listener>) {
-    *self.0.listener.lock().unwrap() = Some(listener);
+    self.0.listeners.lock().unwrap().push(listener);
   }
 
-  fn listener(&self) -> Option<Arc<dyn Listener>> {
-    self.0.listener.lock().unwrap().clone()
+  fn listeners(&self) -> Vec<Arc<dyn Listener>> {
+    self.0.listeners.lock().unwrap().clone()
   }
 
   /// Sends a message to the other side; false if not connected
@@ -190,7 +190,7 @@ impl Links {
       old.close();
     }
     tell(Event::Connected);
-    if let Some(listener) = self.listener() {
+    for listener in self.listeners() {
       listener.connected();
     }
 
@@ -243,8 +243,8 @@ impl Links {
           }
           Some(&ANSWER) => {}
           _ => {
-            // Not the link's own: the listener's (or a newer version's, skipped)
-            if let Some(listener) = links.listener() {
+            // Not the link's own: the listeners' (or a newer version's, skipped by all)
+            for listener in links.listeners() {
               listener.message(&message);
             }
           }
@@ -260,7 +260,7 @@ impl Links {
   }
 
   fn ended(&self) {
-    if let Some(listener) = self.listener() {
+    for listener in self.listeners() {
       listener.ended();
     }
   }
