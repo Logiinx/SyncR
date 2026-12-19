@@ -56,6 +56,19 @@
                 
                 
             </intent-filter>
+            <intent-filter >
+                <action android:name="android.intent.action.VIEW" />
+                <!-- ChromeOS ARC++ uses a different action for deep links -->
+                <action android:name="org.chromium.arc.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="syncr-tile" />
+                
+                
+                
+                
+                
+            </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
             <!-- Long-press on the purifier's quick settings tile (MainActivity.fromTile) -->
             <intent-filter>
@@ -104,6 +117,27 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- The "Send to PC" quick settings tile (ClipboardTile.kt) and its small box, which reads
+             the clipboard and sends it (ClipTileBox.kt). Its own task, so SyncR doesn't come
+             forward. -->
+        <service
+            android:name=".ClipboardTile"
+            android:label="@string/share_to_pc"
+            android:icon="@drawable/ic_clip_send"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name=".ClipTileBox"
+            android:theme="@style/Theme.syncr.Invisible"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="" />
 
         <provider
           android:name="androidx.core.content.FileProvider"

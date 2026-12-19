@@ -51,4 +51,7 @@
     <string name="clip_no_answer">The PC didn’t answer</string>
     <string name="clip_empty">Nothing to send</string>
     <string name="clip_too_long">Text too long to send</string>
+    <string name="clip_sending">Sending to %1$s…</string>
+    <string name="clip_unreachable_hint">Open SyncR on the PC, then try again</string>
+    <string name="clip_not_paired">Not paired</string>
 </resources>

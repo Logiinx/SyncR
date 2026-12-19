@@ -21,8 +21,10 @@ const args = process.argv.slice(2)
 const testBuild = args[0] === 'dev' || args.includes('--debug')
 const scheme = testBuild ? 'syncr-dev' : 'syncr'
 if (testBuild) {
-  // The app checks links against its settings too: the test build's get the test link
-  const link = { 'deep-link': { mobile: [{ scheme: [scheme], host: 'signin', appLink: false }] } }
+  // The app checks links against its settings too: the test build's get the test link (the
+  // quick settings tiles' link stays the same, as in tauri.conf.json)
+  const mobile = [{ scheme: [scheme], host: 'signin', appLink: false }, { scheme: ['syncr-tile'], appLink: false }]
+  const link = { 'deep-link': { mobile } }
   // Through a file: quotes in an inline JSON get lost on the way through the Windows shell
   const conf = resolve('src-tauri/target/test-build.conf.json')
   mkdirSync('src-tauri/target', { recursive: true })

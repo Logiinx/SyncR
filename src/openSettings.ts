@@ -1,6 +1,6 @@
 // Opening Settings on one section from elsewhere: a module's ⚙️ (Video, Games), the Hardware
-// widget's menu, the taskbar battery and air purifier. App.tsx listens.
-export type SettingsStart = 'video' | 'games' | 'hardware' | 'mouse-battery' | 'air-purifier' | 'spotify' | 'shortcuts'
+// widget's menu, the taskbar battery and air purifier, the phone's "Send to PC" tile. App.tsx listens.
+export type SettingsStart = 'video' | 'games' | 'hardware' | 'mouse-battery' | 'air-purifier' | 'spotify' | 'shortcuts' | 'pc'
 
 export function openSettings(start: SettingsStart) {
   window.dispatchEvent(new CustomEvent<SettingsStart>('open-settings', { detail: start }))

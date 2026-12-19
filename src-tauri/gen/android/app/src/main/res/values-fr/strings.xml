@@ -48,4 +48,7 @@
     <string name="clip_no_answer">Le PC n’a pas répondu</string>
     <string name="clip_empty">Rien à envoyer</string>
     <string name="clip_too_long">Texte trop long pour l’envoi</string>
+    <string name="clip_sending">Envoi à %1$s…</string>
+    <string name="clip_unreachable_hint">Ouvrez SyncR sur le PC, puis réessayez</string>
+    <string name="clip_not_paired">Non associé</string>
 </resources>

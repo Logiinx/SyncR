@@ -114,6 +114,7 @@ class PurifierTile : TileService() {
     // Where a tap or a long-press goes (purifierTile.ts on the page)
     const val PAGE = "purifier"
     const val SETTINGS = "settings"
+    const val PC = "pc" // Settings → PC (the "Send to PC" tile's long-press)
 
     private val reader = Executors.newSingleThreadExecutor()
 

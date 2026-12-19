@@ -288,11 +288,15 @@ function App() {
     return () => window.removeEventListener('show-video-tab', onShow)
   })
 
-  // The purifier's quick settings tile opened the app (purifierTile.ts): its page, or Settings →
-  // Air purifier (also when the page is off)
+  // A quick settings tile opened the app (purifierTile.ts): the purifier's page, or Settings → Air
+  // purifier (also when the page is off); "Send to PC": Settings → PC
   const openFromTile = useRef<(to: TileTarget) => void>(() => {})
   useEffect(() => {
-    openFromTile.current = (to) => (to === 'purifier' && purifierOn ? openNote(PURIFIER_TAB) : openSettings('air-purifier'))
+    openFromTile.current = (to) => {
+      if (to === 'pc') openSettings('pc')
+      else if (to === 'purifier' && purifierOn) openNote(PURIFIER_TAB)
+      else openSettings('air-purifier')
+    }
   })
   useEffect(() => onTileOpen((to) => openFromTile.current(to)), [])
 

@@ -1,5 +1,6 @@
 package com.logiinx.syncr
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -8,6 +9,7 @@ import android.service.quicksettings.TileService
 import android.view.View
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
@@ -66,12 +68,17 @@ class MainActivity : TauriActivity() {
     super.onNewIntent(intent)
   }
 
-  // A long-press on the purifier's quick settings tile (PurifierTile.kt) opens SyncR this way:
-  // turned into the tile's link, which the page reads (purifierTile.ts): the purifier page, or
-  // Settings → Air purifier when the tile has no sign-in copy
+  // A long-press on a quick settings tile opens SyncR this way: turned into a tile link, which the
+  // page reads (purifierTile.ts). "Send to PC" (ClipboardTile.kt): Settings → PC. The purifier's
+  // (PurifierTile.kt): its page, or Settings → Air purifier when the tile has no sign-in copy.
   private fun fromTile(intent: Intent?) {
     if (intent?.action != TileService.ACTION_QS_TILE_PREFERENCES) return
+    val tile = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_COMPONENT_NAME, ComponentName::class.java)
     intent.action = Intent.ACTION_VIEW
-    intent.data = PurifierTile.linkTo(if (Vesync.link(this) != null) PurifierTile.PAGE else PurifierTile.SETTINGS)
+    intent.data = when {
+      tile?.className == ClipboardTile::class.java.name -> PurifierTile.linkTo(PurifierTile.PC)
+      Vesync.link(this) != null -> PurifierTile.linkTo(PurifierTile.PAGE)
+      else -> PurifierTile.linkTo(PurifierTile.SETTINGS)
+    }
   }
 }
