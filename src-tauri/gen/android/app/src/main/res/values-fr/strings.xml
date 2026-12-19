@@ -39,4 +39,7 @@
     <string name="purifier_device_off">Le purificateur est éteint : allumez-le d’abord</string>
     <string name="purifier_error">VeSync a répondu par une erreur</string>
     <string name="purifier_error_code">VeSync a répondu par une erreur (%1$d)</string>
+    <!-- Texte copié avec le PC (PhoneClipboard.kt) -->
+    <string name="clip_links">Liens du PC</string>
+    <string name="clip_link_from">Lien de %1$s</string>
 </resources>

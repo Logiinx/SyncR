@@ -31,12 +31,15 @@ const REFUSED_RETRY: Duration = if cfg!(test) { Duration::from_millis(100) } els
 const BACKGROUND_RETRY: Duration = if cfg!(test) { Duration::from_millis(1500) } else { Duration::from_secs(120) };
 const NUDGE_GAP: Duration = if cfg!(test) { Duration::from_millis(200) } else { Duration::from_secs(10) };
 
-/// Who wants the link up: the page while it shows, the notification reader while Android runs it
+/// Who wants the link up: the page while it shows, the notification reader while Android runs it,
+/// a text being sent from Share or the tile (phone_clipboard.rs; counted: several can overlap)
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum By {
   Page,
   #[cfg_attr(not(target_os = "android"), allow(dead_code))] // Android's reader only
   Reader,
+  #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // the phone app only
+  Sender,
 }
 
 /// What the keeper needs from around it: Android's storage, the Wi-Fi, the page
@@ -83,6 +86,7 @@ struct State {
   pairing: Option<Paired>,
   page: bool,   // the page shows
   reader: bool, // the notification reader runs
+  senders: u32, // texts being sent
   due: Option<Instant>, // the next try (None: none planned)
   // The last try's start, by the clock (it goes on in deep sleep; Instant doesn't): the nudges' gap
   tried: Option<SystemTime>,
@@ -92,7 +96,7 @@ struct State {
 
 impl State {
   fn wanted(&self) -> bool {
-    self.page || self.reader
+    self.page || self.reader || self.senders > 0
   }
 
   // How long until the next try while not connected
@@ -150,10 +154,18 @@ impl Keeper {
     let _turn = self.turn.lock().unwrap();
     let mut state = self.state.lock().unwrap();
     let was = state.wanted();
-    let shown = by == By::Page && on && !state.page;
+    // The page showing again or a send starting: tries at once, even while the reader keeps the
+    // link wanted (it tries only every 2 min in the background)
+    let shown = on && match by {
+      By::Page => !state.page,
+      By::Reader => false,
+      By::Sender => true,
+    };
     match by {
       By::Page => state.page = on,
       By::Reader => state.reader = on,
+      By::Sender if on => state.senders += 1,
+      By::Sender => state.senders = state.senders.saturating_sub(1),
     }
     let wanted = state.wanted();
     if was == wanted {
@@ -685,6 +697,37 @@ mod tests {
     assert_eq!(next(&told), Told::Event(Event::Lost));
     assert_eq!(next(&told), Told::Event(Event::Connected));
     assert_eq!(tries.load(Ordering::SeqCst), 2);
+  }
+
+  #[test]
+  fn a_send_tries_at_once_and_ends_the_link_after() {
+    let pc = pc(KEY);
+    let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
+    keeper.want(By::Sender, true);
+    keeper.want(By::Sender, true); // a second one overlapping
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    keeper.want(By::Sender, false);
+    quiet(&told, RETRY);
+    assert!(keeper.links.connected());
+    keeper.want(By::Sender, false);
+    assert_eq!(next(&told), Told::Event(Event::Lost));
+  }
+
+  #[test]
+  fn a_send_doesnt_wait_for_the_background_pace() {
+    let pc = pc(KEY);
+    let (keeper, _, told) = keeper(Some(pairing(pc.address, "Desk")), vec![]);
+    keeper.want(By::Reader, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    pc.up().end(&(Arc::new(|_| {}) as Tell));
+    assert_eq!(next(&told), Told::Event(Event::Lost));
+    let lost = Instant::now();
+    keeper.want(By::Sender, true);
+    assert_eq!(next(&told), Told::Event(Event::Connected));
+    assert!(lost.elapsed() < BACKGROUND_RETRY / 2);
+    keeper.want(By::Sender, false);
+    quiet(&told, RETRY);
+    assert!(keeper.links.connected()); // the reader still wants it
   }
 
   #[test]

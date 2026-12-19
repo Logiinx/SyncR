@@ -4,10 +4,13 @@
 // PhoneLink.kt (start, reading, nudge, and the reader's notifications for phone_notifications.rs);
 // the pairing is read and saved by calling PairingStore.kt straight, and what the PC asks
 // (dismiss, the app list, pressing a button) by calling LinkReader.kt, so it works without the page. The page, when
-// there is one, hears the link's events. The PC's knocks are heard here too.
+// there is one, hears the link's events. The PC's knocks are heard here too. Copied text
+// (phone_clipboard.rs): Share and the tile send through PhoneLink.sendText, what the PC sends goes
+// to PhoneClipboard.kt.
 
 use crate::link_keeper::{By, Keeper, Outside};
 use crate::link_session::{Event, Links};
+use crate::phone_clipboard::Clipboard;
 use crate::phone_notifications::{Android, App, PhoneSide};
 use crate::phone_service;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
@@ -26,21 +29,40 @@ struct Java {
   context: GlobalRef,
   store: GlobalRef,  // PairingStore
   reader: GlobalRef, // LinkReader
+  clipboard: GlobalRef, // PhoneClipboard
 }
 
 static JAVA: OnceLock<Java> = OnceLock::new();
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
-static PARTS: OnceLock<(Arc<Keeper>, Arc<PhoneSide>)> = OnceLock::new();
+static PARTS: OnceLock<(Arc<Keeper>, Arc<PhoneSide>, Arc<Clipboard>)> = OnceLock::new();
 
-// The process's keeper and notifications part, on the same link (made the first time)
-fn parts() -> &'static (Arc<Keeper>, Arc<PhoneSide>) {
+// How long a send from Share or the tile waits for the link to connect
+const CONNECT_TIME: Duration = Duration::from_secs(5);
+
+// The process's keeper, notifications and clipboard parts, on the same link (made the first time)
+fn parts() -> &'static (Arc<Keeper>, Arc<PhoneSide>, Arc<Clipboard>) {
   PARTS.get_or_init(|| {
     let links = Links::default();
     let side = PhoneSide::start(links.clone(), OnAndroid);
+    let clipboard = Clipboard::start(links.clone());
+    clipboard.on_arrived(Arc::new(arrived));
     let keeper = Keeper::start(links, OnAndroid);
     hear_knocks(keeper.clone());
-    (keeper, side)
+    (keeper, side, clipboard)
   })
+}
+
+// A text from the PC: PhoneClipboard.arrived copies it, or opens / announces the link
+fn arrived(text: String, link: bool) {
+  let done = java(|env, java| {
+    let text = JObject::from(env.new_string(&text)?);
+    let args = [JValue::Object(java.context.as_obj()), JValue::Object(&text), JValue::Bool(link.into())];
+    env.call_static_method(&java.clipboard, "arrived", "(Landroid/content/Context;Ljava/lang/String;Z)V", &args)?;
+    Ok(())
+  });
+  if let Err(error) = done {
+    log::info!("phone clipboard: text from the PC not handled: {error}");
+  }
 }
 
 // The PC's knocks (start, unlock, wake) on the link's port, for the life of the process. The
@@ -199,7 +221,9 @@ pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_start(mut env: JNIEnv, _
       let store = env.new_global_ref(&store)?;
       let reader = env.find_class("com/logiinx/syncr/LinkReader")?;
       let reader = env.new_global_ref(&reader)?;
-      Ok(Java { vm: env.get_java_vm()?, context: env.new_global_ref(&context)?, store, reader })
+      let clipboard = env.find_class("com/logiinx/syncr/PhoneClipboard")?;
+      let clipboard = env.new_global_ref(&clipboard)?;
+      Ok(Java { vm: env.get_java_vm()?, context: env.new_global_ref(&context)?, store, reader, clipboard })
     })();
     match handed {
       Ok(java) => {
@@ -248,4 +272,25 @@ pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_removed(mut env: JNIEnv,
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_cleared(_: JNIEnv, _: JClass) {
   notifications().cleared();
+}
+
+/// PhoneLink.sendText(text): sends it to the PC (Share, the tile), connecting first if needed (5 s
+/// at most), then waits for "it arrived" (5 s). Blocks: never on Android's main thread. Answers
+/// "sent", or why not (phone_clipboard::NotSent's names).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_sendText<'a>(mut env: JNIEnv<'a>, _: JClass, text: JString) -> JString<'a> {
+  let result = match self::text(&mut env, &text) {
+    None => "empty",
+    Some(text) => {
+      let keeper = keeper();
+      keeper.want(By::Sender, true);
+      let result = parts().2.send_when_connected(&text, CONNECT_TIME);
+      keeper.want(By::Sender, false);
+      match result {
+        Ok(()) => "sent",
+        Err(why) => why.name(),
+      }
+    }
+  };
+  env.new_string(result).unwrap_or_default()
 }

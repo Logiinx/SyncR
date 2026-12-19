@@ -487,13 +487,15 @@ pub mod phone {
   }
 
   /// Opens one of Android's pages for SyncR: "access" (notification access), "battery" (Android's
-  /// "always run in the background?"), "app" (App info, for "Allow restricted settings")
+  /// "always run in the background?"), "app" (App info, for "Allow restricted settings"), "alerts"
+  /// (Android's "allow notifications?", or SyncR's notification settings once it no longer asks)
   #[tauri::command]
   pub async fn phone_open_page(plugin: State<'_, PhonePlugin>, page: String) -> Result<(), String> {
     let command = match page.as_str() {
       "access" => "openNotificationAccess",
       "battery" => "openBattery",
       "app" => "openSettings",
+      "alerts" => "allowAlerts",
       _ => return Err("page".into()),
     };
     run(&plugin, command).await.map(|_| ())

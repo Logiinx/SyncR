@@ -24,6 +24,21 @@ fun saveBackground(context: Context, color: Int) =
   context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).edit().putInt(BACKGROUND, color).apply()
 
 class MainActivity : TauriActivity() {
+  companion object {
+    // SyncR is on screen: a link from the PC may open the browser at once (PhoneClipboard.kt)
+    @Volatile var onScreen = false
+  }
+
+  override fun onResume() {
+    super.onResume()
+    onScreen = true
+  }
+
+  override fun onPause() {
+    onScreen = false
+    super.onPause()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Light icons on the status and gesture bars: the app is dark only
     enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))

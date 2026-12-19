@@ -42,4 +42,7 @@
     <string name="purifier_device_off">The purifier is off: turn it on first</string>
     <string name="purifier_error">VeSync answered with an error</string>
     <string name="purifier_error_code">VeSync answered with an error (%1$d)</string>
+    <!-- Copied text with the PC (PhoneClipboard.kt) -->
+    <string name="clip_links">Links from the PC</string>
+    <string name="clip_link_from">Link from %1$s</string>
 </resources>

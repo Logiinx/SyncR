@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** Ctrl+Alt+C envoie le texte copié au téléphone, aussi le 📋 de la liste 📱 (PC uniquement)
+- **Nouveau :** le texte du PC arrive dans le presse-papiers du téléphone, les liens s’ouvrent
 - **Corrigé :** l’app Android se fermait en touchant la tuile Purificateur
 
 ## [2.9.2] - 2026-12-18

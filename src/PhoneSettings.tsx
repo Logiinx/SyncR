@@ -152,35 +152,41 @@ export function PcSection({ onPair }: { onPair: () => void }) {
   )
 }
 
-type NoticeState = { access: boolean; battery: boolean }
+type NoticeState = { access: boolean; battery: boolean; alerts: boolean }
 
 // The phone's first-time steps for its notifications on the PC (mockup phone-notifications.html
 // 4): notification access off = Turn on + the steps (Android 13+ may gray the switch for an app
 // installed from a file: "Allow restricted settings" in App info first); on = Turn off (Android
 // lets only its own page remove the access) and, while Android may still stop SyncR in the
 // background, a note to set the battery to Unrestricted. Read again when SyncR shows again (back
-// from Android's settings). The apps are picked on the PC.
+// from Android's settings). The apps are picked on the PC. Notifications not allowed: a note that
+// links from the PC go into the clipboard (PhoneClipboard.kt), with Android's question.
 function PcNoticeRows() {
   const [state, setState] = useState<NoticeState | null>(null)
+  const live = useRef(true)
+
+  const read = () =>
+    void invoke<NoticeState>('phone_notification_state')
+      .then((read) => live.current && setState(read))
+      .catch((error) => console.error('Notification access unknown', error))
 
   useEffect(() => {
-    let live = true
-    const read = () =>
-      void invoke<NoticeState>('phone_notification_state')
-        .then((read) => live && setState(read))
-        .catch((error) => console.error('Notification access unknown', error))
+    live.current = true
     const back = () => document.visibilityState === 'visible' && read()
     read()
     document.addEventListener('visibilitychange', back)
     return () => {
-      live = false
+      live.current = false
       document.removeEventListener('visibilitychange', back)
     }
   }, [])
 
   if (!state) return null
-  const open = (page: 'access' | 'battery' | 'app') =>
-    void invoke('phone_open_page', { page }).catch((error) => console.error('Android settings not opened', error))
+  // Read again once done: Android's notification question doesn't hide the page
+  const open = (page: 'access' | 'battery' | 'app' | 'alerts') =>
+    void invoke('phone_open_page', { page })
+      .then(read)
+      .catch((error) => console.error('Android settings not opened', error))
   return (
     <>
       <SettingRow
@@ -219,6 +225,14 @@ function PcNoticeRows() {
           {t('Battery is optimized: Android may cut the connection while SyncR is closed.')}{' '}
           <button className="text-link" onClick={() => open('battery')}>
             {t('Set to Unrestricted')}
+          </button>
+        </p>
+      )}
+      {!state.alerts && (
+        <p className="pc-notice-warn">
+          {t('Notifications are off: links from the PC go into the clipboard while SyncR is closed.')}{' '}
+          <button className="text-link" onClick={() => open('alerts')}>
+            {t('Allow notifications')}
           </button>
         </p>
       )}

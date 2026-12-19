@@ -25,9 +25,11 @@ import app.tauri.plugin.Plugin
 // "Nearby devices" allowed for SyncR: asked once, the first time the user pairs. And the pairing,
 // kept by Android (PairingStore.kt) so the background parts can read it too (they save it too,
 // through link_android.rs). And the notifications on the PC: notification access and battery
-// (the first-time steps in Settings → PC).
+// (the first-time steps in Settings → PC). And notifications for links from the PC
+// (PhoneClipboard.kt), asked from the same place.
 
 private const val LOCAL_NETWORK = "localNetwork"
+private const val ALERTS = "alerts"
 private const val ANDROID_17 = 37
 
 @InvokeArg
@@ -40,7 +42,12 @@ class BackgroundArgs {
   lateinit var color: String // "#rgb" or "#rrggbb"
 }
 
-@TauriPlugin(permissions = [Permission(strings = ["android.permission.ACCESS_LOCAL_NETWORK"], alias = LOCAL_NETWORK)])
+@TauriPlugin(
+  permissions = [
+    Permission(strings = ["android.permission.ACCESS_LOCAL_NETWORK"], alias = LOCAL_NETWORK),
+    Permission(strings = ["android.permission.POST_NOTIFICATIONS"], alias = ALERTS),
+  ],
+)
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun deviceName(invoke: Invoke) {
@@ -77,12 +84,14 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
-  // { access, battery }: SyncR may read notifications (so the link holds with SyncR closed), and
-  // Android leaves it alone in the background (battery "Unrestricted")
+  // { access, battery, alerts }: SyncR may read notifications (so the link holds with SyncR
+  // closed), Android leaves it alone in the background (battery "Unrestricted"), and SyncR may
+  // show notifications (links from the PC)
   @Command
   fun notificationState(invoke: Invoke) {
     val answer = JSObject()
     answer.put("access", LinkReader.access(activity))
+    answer.put("alerts", PhoneClipboard.alertsAllowed(activity))
     val power = activity.getSystemService(PowerManager::class.java)
     answer.put("battery", power?.isIgnoringBatteryOptimizations(activity.packageName) == true)
     invoke.resolve(answer)
@@ -96,6 +105,22 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     open(own, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     invoke.resolve()
   }
+
+  // Android's question "Allow SyncR to send you notifications?" (Android 13+). Once Android no
+  // longer asks (refused twice) or before Android 13 (a switch only): SyncR's notification page.
+  // Answers when done; the page reads notificationState again.
+  @Command
+  fun allowAlerts(invoke: Invoke) {
+    if (PhoneClipboard.alertsAllowed(activity)) return invoke.resolve()
+    if (Build.VERSION.SDK_INT >= 33 && getPermissionState(ALERTS) != PermissionState.DENIED) {
+      return requestPermissionForAlias(ALERTS, invoke, "alertsAnswer")
+    }
+    activity.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
+    invoke.resolve()
+  }
+
+  @PermissionCallback
+  private fun alertsAnswer(invoke: Invoke) = invoke.resolve()
 
   // Android's question "Let SyncR always run in the background?" (yes = Unrestricted), else
   // SyncR's App info (Battery is there)

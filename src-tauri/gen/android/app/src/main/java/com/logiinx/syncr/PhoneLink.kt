@@ -24,4 +24,9 @@ object PhoneLink {
   @JvmStatic external fun posted(json: String)
   @JvmStatic external fun removed(key: String)
   @JvmStatic external fun cleared()
+
+  // Sends a text to the PC (Share, the tile; phone_clipboard.rs): connects first if needed, waits
+  // for "it arrived". Blocks up to ~10 s: never on Android's main thread. "sent", or why not:
+  // "empty", "too-long", "not-connected", "no-answer".
+  @JvmStatic external fun sendText(text: String): String
 }

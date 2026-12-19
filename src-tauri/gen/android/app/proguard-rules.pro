@@ -24,3 +24,4 @@
 -keep class com.logiinx.syncr.PhoneLink { native <methods>; }
 -keep class com.logiinx.syncr.PairingStore { public static *; }
 -keep class com.logiinx.syncr.LinkReader { public static *; }
+-keep class com.logiinx.syncr.PhoneClipboard { public static *; }

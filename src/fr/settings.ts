@@ -657,6 +657,9 @@ export const settings = {
   'Set it': 'Régler',
   'Battery is optimized: Android may cut the connection while SyncR is closed.': 'Batterie optimisée : Android peut couper la connexion quand SyncR est fermé.',
   'Set to Unrestricted': 'Passer en Sans restriction',
+  'Notifications are off: links from the PC go into the clipboard while SyncR is closed.':
+    'Notifications désactivées : les liens du PC vont dans le presse-papiers quand SyncR est fermé.',
+  'Allow notifications': 'Autoriser les notifications',
   'Proper signs as you type: “quotes”, —, →, …': 'De vrais signes en tapant : « guillemets », —, →, …',
   '"quotes" becomes “quotes”, -- becomes —, -> becomes →, ... becomes …':
     'Les guillemets droits deviennent typographiques, -- devient —, -> devient →, ... devient …',

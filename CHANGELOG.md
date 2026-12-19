@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** Ctrl+Alt+C sends copied text to the phone, also the 📋 in the 📱 list (PC only)
+- **New:** text from the PC lands in the phone's clipboard, links open
 - **Fixed:** Android app closing when tapping the purifier tile
 
 ## [2.9.2] - 2026-12-18
