@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-19
+
 **App**
 - **New:** Ctrl+Alt+C sends copied text to the phone, also the 📋 in the 📱 list (PC only)
 - **New:** Send to PC in the phone's Share menu and quick settings, for text
