@@ -164,6 +164,14 @@ pub mod pc {
           match phone_link::read_mode(&mut stream) {
             Ok(phone_link::PAIR) => pair(&app, &shared, &mut stream, &name),
             Ok(phone_link::LINK) => connected(&app, &shared, stream),
+            Ok(phone_link::FILES) => {
+              // Files: on their own thread, a transfer can take hours
+              let key = shared.lock().unwrap().key;
+              if let Some(key) = key {
+                let app = app.clone();
+                std::thread::spawn(move || crate::phone_files::pc::incoming(&app, stream, key));
+              }
+            }
             _ => {} // anything else: dropped
           }
         }

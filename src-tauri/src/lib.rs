@@ -59,6 +59,8 @@ mod phone_link;
 mod phone_clipboard;
 #[allow(dead_code)] // until the apps use it (phase 5, release 2, steps 2 and 3)
 mod file_transfer;
+#[allow(dead_code)] // the phone's half until phase 5, release 2, step 3
+mod phone_files;
 mod phone_notifications;
 mod phone_service;
 // The air purifier module (vesync.ts): PC and Android
@@ -675,14 +677,23 @@ pub fn run() {
       phone_notifications::pc::phone_notice_apps,
       phone_notifications::pc::phone_mail_accounts,
       phone_clipboard::pc::phone_clipboard_send,
-      phone_clipboard::pc::phone_clipboard_shortcut
+      phone_clipboard::pc::phone_clipboard_shortcut,
+      phone_files::pc::phone_files_send,
+      phone_files::pc::phone_files_cancel,
+      phone_files::pc::phone_files_pick,
+      phone_files::pc::phone_files_folder,
+      phone_files::pc::phone_files_pick_folder,
+      phone_files::pc::phone_files_open,
+      phone_files::pc::phone_files_show
     ])
     // The link with the phone: its port, the pairing code (phone_service.rs), the connection
-    // (link_session.rs), the phone's notifications and the clipboard on it (phone_notifications.rs,
-    // phone_clipboard.rs)
+    // (link_session.rs), the phone's notifications, the clipboard and files on it
+    // (phone_notifications.rs, phone_clipboard.rs, phone_files.rs)
     .manage(phone_service::pc::PhoneLink::default())
     .manage(phone_notifications::PcSide::start(phone_links.clone()))
     .manage(phone_clipboard::Clipboard::start(phone_links.clone()))
+    .manage(phone_files::Files::start(phone_links.clone()))
+    .manage(phone_files::pc::PcFiles::default())
     .manage(phone_links);
 
   // Remembers the window's size, position (also on another monitor) and maximized state,

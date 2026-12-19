@@ -16,6 +16,9 @@
     "allow-unprotect-secret",
     "allow-phone-popped",
     "allow-phone-popped-close",
+    "allow-phone-files-cancel",
+    "allow-phone-files-open",
+    "allow-phone-files-show",
     "allow-phone-notices-dismiss",
     "allow-phone-notice-act"
   ]

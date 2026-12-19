@@ -1,0 +1,446 @@
+// Files sent between the PC and the phone (phase 5, release 2): what happens around a transfer,
+// the transfer itself being file_transfer.rs. Phone → PC: the phone opens a file connection and
+// sends (PUSH). PC → phone: the PC tells the phone over the link that files wait (OFFER), the
+// phone fetches them on a file connection (PULL), which the PC hands to the waiting send
+// (`Files::fetched`). The PC's side (below, `pc`): one send at a time (a queue), any number of
+// receives, each told to the page as "phone-files" events.
+//
+// Link messages (first byte), next to the link's own (link_session.rs: A a P p F), the
+// notifications' (phone_notifications.rs: N X L R n D x i r l B b C) and the clipboard's
+// (phone_clipboard.rs: T t), never reuse those:
+// OFFER (8 bytes: the transfer's number, then the JSON `Batch`), PC → phone.
+
+use crate::file_transfer::{Batch, Cancel, Connection, Failure};
+use crate::link_session::{Links, Listener};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const OFFER: u8 = b'O';
+/// How long the PC waits for the phone to come for what it was told about
+const FETCH_TIME: Duration = if cfg!(test) { Duration::from_millis(500) } else { Duration::from_secs(15) };
+
+/// What the phone does when the PC has files for it: fetch transfer `number` (PULL). Called on
+/// the link's thread, so it must be quick.
+pub type Offered = Arc<dyn Fn(u64, Batch) + Send + Sync>;
+
+pub struct Files {
+  links: Links,
+  offered: Mutex<Option<Offered>>,
+  waiting: Mutex<HashMap<u64, mpsc::Sender<Connection>>>,
+  next: AtomicU64,
+}
+
+impl Files {
+  /// Made once per process, listening on the link
+  pub fn start(links: Links) -> Arc<Files> {
+    let files = Arc::new(Files { links: links.clone(), offered: Mutex::default(), waiting: Mutex::default(), next: AtomicU64::new(1) });
+    links.listen(files.clone());
+    files
+  }
+
+  /// The phone's side: what to do with the PC's offers (none until set: they're dropped, and the
+  /// PC's send ends with NoAnswer)
+  #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // the phone app only
+  pub fn on_offered(&self, offered: Offered) {
+    *self.offered.lock().unwrap() = Some(offered);
+  }
+
+  /// Waits up to `wait` for the link to connect (a send just after SyncR started, or from
+  /// Explorer's Send to); true once connected
+  pub fn wait_connected(&self, wait: Duration, cancel: &Cancel) -> bool {
+    let until = Instant::now() + wait;
+    while !self.links.connected() && Instant::now() < until && !cancel.asked() {
+      std::thread::sleep(Duration::from_millis(100));
+    }
+    self.links.connected()
+  }
+
+  /// The PC's side: tells the phone that `batch` waits, and gives the phone's connection to send
+  /// it on once it comes for it
+  pub fn offer(&self, batch: &Batch, cancel: &Cancel) -> Result<Connection, Failure> {
+    let number = self.next.fetch_add(1, Ordering::Relaxed);
+    let (fetched, connection) = mpsc::channel();
+    self.waiting.lock().unwrap().insert(number, fetched);
+    let mut message = vec![OFFER];
+    message.extend_from_slice(&number.to_be_bytes());
+    message.extend_from_slice(&serde_json::to_vec(batch).unwrap());
+    let result = if !self.links.send(&message) {
+      Err(Failure::NotConnected)
+    } else {
+      let until = Instant::now() + FETCH_TIME;
+      loop {
+        if cancel.asked() {
+          break Err(Failure::Cancelled);
+        }
+        match connection.recv_timeout(Duration::from_millis(100)) {
+          Ok(connection) => break Ok(connection),
+          Err(mpsc::RecvTimeoutError::Disconnected) => break Err(Failure::Lost), // the link ended
+          Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() >= until => break Err(Failure::NoAnswer),
+          Err(mpsc::RecvTimeoutError::Timeout) => {}
+        }
+      }
+    };
+    self.waiting.lock().unwrap().remove(&number);
+    result
+  }
+
+  /// The PC's side: the phone came for transfer `number`. False: nothing waits for it (too late,
+  /// cancelled, unknown), so the connection is dropped.
+  pub fn fetched(&self, number: u64, connection: Connection) -> bool {
+    let waiting = self.waiting.lock().unwrap().remove(&number);
+    waiting.is_some_and(|waiting| waiting.send(connection).is_ok())
+  }
+}
+
+impl Listener for Files {
+  fn connected(&self) {}
+
+  fn message(&self, message: &[u8]) {
+    let Some((&OFFER, rest)) = message.split_first() else { return };
+    if rest.len() < 8 {
+      return;
+    }
+    let (number, json) = rest.split_at(8);
+    let Ok(batch) = serde_json::from_slice::<Batch>(json) else { return };
+    let offered = self.offered.lock().unwrap().clone();
+    if let Some(offered) = offered {
+      offered(u64::from_be_bytes(number.try_into().unwrap()), batch);
+    }
+  }
+
+  // Offers waiting for the phone stop at once: it can't come for them any more
+  fn ended(&self) {
+    self.waiting.lock().unwrap().clear();
+  }
+}
+
+/// The PC's side: the page's sends (upload arrow, drop on 📱, Explorer's Send to) go one after
+/// another; the phone's files are saved in the folder chosen in Settings → Phone
+/// (Downloads\SyncR by default). Everything is told to the page as "phone-files" events, to every
+/// window (the receiving card shows in the phone's pop-up): `id`, `out` (sending or receiving),
+/// `what` = queued (with `batch`), progress (`done`, `total`), done (receiving: `items` saved,
+/// `folder`), failed (`reason`: a `Failure` name, `name` for "unreadable").
+#[cfg(desktop)]
+pub mod pc {
+  use super::*;
+  use crate::file_transfer::{self, Asked, Progress};
+  use crate::phone_link::Key;
+  use serde_json::json;
+  use std::net::TcpStream;
+  use std::path::PathBuf;
+  use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+  use tauri_plugin_dialog::DialogExt;
+  use tauri_plugin_opener::OpenerExt;
+
+  /// How long a send waits for the phone to connect before it fails
+  const CONNECT_TIME: Duration = Duration::from_secs(10);
+
+  struct Job {
+    id: u64,
+    outgoing: file_transfer::Outgoing,
+    cancel: Arc<Cancel>,
+  }
+
+  #[derive(Default)]
+  pub struct PcFiles {
+    queue: Mutex<Option<mpsc::Sender<Job>>>,
+    cancels: Mutex<HashMap<u64, Arc<Cancel>>>,
+    folder: Mutex<Option<PathBuf>>,
+    next: AtomicU64,
+  }
+
+  impl PcFiles {
+    fn id(&self) -> u64 {
+      self.next.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    fn cancel_for(&self, id: u64) -> Arc<Cancel> {
+      let cancel = Arc::new(Cancel::default());
+      self.cancels.lock().unwrap().insert(id, cancel.clone());
+      cancel
+    }
+  }
+
+  fn tell(app: &AppHandle, event: serde_json::Value) {
+    let _ = app.emit("phone-files", event);
+  }
+
+  fn failed(app: &AppHandle, id: u64, out: bool, failure: &Failure) {
+    let name = match failure {
+      Failure::Unreadable(name) => Some(name.clone()),
+      _ => None,
+    };
+    tell(app, json!({ "id": id, "out": out, "what": "failed", "reason": failure.name(), "name": name }));
+  }
+
+  fn progress(app: &AppHandle, id: u64, out: bool) -> impl FnMut(Progress) + '_ {
+    move |progress| tell(app, json!({ "id": id, "out": out, "what": "progress", "done": progress.done, "total": progress.total }))
+  }
+
+  fn default_folder(app: &AppHandle) -> PathBuf {
+    let downloads = app.path().download_dir().unwrap_or_else(|_| std::env::temp_dir());
+    downloads.join("SyncR")
+  }
+
+  fn folder(app: &AppHandle) -> PathBuf {
+    let chosen = app.state::<PcFiles>().folder.lock().unwrap().clone();
+    chosen.unwrap_or_else(|| default_folder(app))
+  }
+
+  // --- Sending ---------------------------------------------------------------------------------
+
+  /// Sends files and folders to the phone, after the ones already sending. Gives the send's id;
+  /// what happens next comes as events (a missing file: "failed" at once).
+  #[tauri::command]
+  pub async fn phone_files_send(app: AppHandle, paths: Vec<String>) -> Result<u64, String> {
+    crate::phone_service::off_main(move || send(&app, paths.into_iter().map(PathBuf::from).collect())).await
+  }
+
+  pub fn send(app: &AppHandle, paths: Vec<PathBuf>) -> u64 {
+    let state = app.state::<PcFiles>();
+    let id = state.id();
+    let outgoing = match file_transfer::prepare(&paths) {
+      Ok(outgoing) => outgoing,
+      Err(failure) => {
+        failed(app, id, true, &failure);
+        return id;
+      }
+    };
+    tell(app, json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch }));
+    let cancel = state.cancel_for(id);
+    let mut queue = state.queue.lock().unwrap();
+    let queue = queue.get_or_insert_with(|| {
+      let (queue, jobs) = mpsc::channel();
+      let app = app.clone();
+      std::thread::spawn(move || {
+        for job in jobs {
+          run(&app, job);
+        }
+      });
+      queue
+    });
+    let _ = queue.send(Job { id, outgoing, cancel });
+    id
+  }
+
+  fn run(app: &AppHandle, job: Job) {
+    let Job { id, outgoing, cancel } = job;
+    let files = app.state::<Arc<Files>>();
+    let result = if cancel.asked() {
+      Err(Failure::Cancelled)
+    } else if !files.wait_connected(CONNECT_TIME, &cancel) {
+      Err(if cancel.asked() { Failure::Cancelled } else { Failure::NotConnected })
+    } else {
+      files.offer(&outgoing.batch, &cancel).and_then(|connection| file_transfer::send(connection, &outgoing, &cancel, progress(app, id, true)))
+    };
+    app.state::<PcFiles>().cancels.lock().unwrap().remove(&id);
+    match result {
+      Ok(()) => tell(app, json!({ "id": id, "out": true, "what": "done" })),
+      Err(failure) => failed(app, id, true, &failure),
+    }
+  }
+
+  /// The ✕ on a send's row or a receiving card (waiting sends too)
+  #[tauri::command]
+  pub fn phone_files_cancel(app: AppHandle, id: u64) {
+    let cancel = app.state::<PcFiles>().cancels.lock().unwrap().get(&id).cloned();
+    if let Some(cancel) = cancel {
+      std::thread::spawn(move || cancel.cancel()); // may tell the phone: never on the main thread
+    }
+  }
+
+  /// Windows' file picker (several files; folders go by drop or Send to). None: cancelled.
+  #[tauri::command]
+  pub async fn phone_files_pick(app: AppHandle, window: WebviewWindow) -> Result<Option<Vec<String>>, String> {
+    crate::phone_service::off_main(move || {
+      let picked = app.dialog().file().set_parent(&window).blocking_pick_files()?;
+      Some(picked.into_iter().filter_map(|path| path.into_path().ok()).map(|path| path.to_string_lossy().into_owned()).collect())
+    })
+    .await
+  }
+
+  // --- Receiving -------------------------------------------------------------------------------
+
+  /// A file connection from the paired phone (phone_service.rs, on its own thread): files it
+  /// sends, or the files it comes for
+  pub fn incoming(app: &AppHandle, stream: TcpStream, key: Key) {
+    match file_transfer::answer(stream, &[key]) {
+      Ok((Asked::Pull(number), connection)) => {
+        if !app.state::<Arc<Files>>().fetched(number, connection) {
+          log::info!("phone files: transfer {number} isn't waiting any more");
+        }
+      }
+      Ok((Asked::Push, connection)) => receive(app, connection),
+      Err(error) => log::info!("phone files refused: {error}"),
+    }
+  }
+
+  fn receive(app: &AppHandle, connection: Connection) {
+    let state = app.state::<PcFiles>();
+    let id = state.id();
+    let cancel = state.cancel_for(id);
+    let folder = folder(app);
+    let result = file_transfer::receive(
+      connection,
+      &folder,
+      &cancel,
+      |batch| tell(app, json!({ "id": id, "out": false, "what": "queued", "batch": batch })),
+      progress(app, id, false),
+    );
+    state.cancels.lock().unwrap().remove(&id);
+    match result {
+      Ok(saved) => {
+        let items: Vec<String> = saved.items.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+        let folder = folder.to_string_lossy();
+        tell(app, json!({ "id": id, "out": false, "what": "done", "items": items, "folder": folder, "files": saved.files, "bytes": saved.bytes }));
+      }
+      Err(failure) => failed(app, id, false, &failure),
+    }
+  }
+
+  // --- The save folder, opening ----------------------------------------------------------------
+
+  /// Sets the folder the phone's files go in (None or empty: Downloads\SyncR); gives the one in
+  /// use, for Settings
+  #[tauri::command]
+  pub fn phone_files_folder(app: AppHandle, path: Option<String>) -> String {
+    let chosen = path.filter(|path| !path.trim().is_empty()).map(PathBuf::from);
+    *app.state::<PcFiles>().folder.lock().unwrap() = chosen;
+    folder(&app).to_string_lossy().into_owned()
+  }
+
+  /// Windows' folder picker for the save folder. None: cancelled.
+  #[tauri::command]
+  pub async fn phone_files_pick_folder(app: AppHandle, window: WebviewWindow) -> Result<Option<String>, String> {
+    crate::phone_service::off_main(move || {
+      let start = folder(&app);
+      let mut dialog = app.dialog().file().set_parent(&window);
+      if start.is_dir() {
+        dialog = dialog.set_directory(start);
+      }
+      dialog.blocking_pick_folder()?.into_path().ok().map(|path| path.to_string_lossy().into_owned())
+    })
+    .await
+  }
+
+  /// "Open" on a receiving card: the file, or the folder
+  #[tauri::command]
+  pub fn phone_files_open(app: AppHandle, path: String) -> Result<(), String> {
+    app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+  }
+
+  /// "Show in folder": Explorer with the item selected
+  #[tauri::command]
+  pub fn phone_files_show(app: AppHandle, path: String) -> Result<(), String> {
+    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::file_transfer::{self, Asked};
+  use crate::link_session::tests::halves;
+  use crate::link_session::{Event, Side};
+  use crate::phone_link::{self, Key};
+  use std::net::TcpListener;
+  use std::path::PathBuf;
+  use std::thread;
+
+  const KEY: Key = [5; 32];
+
+  // Two linked sides on this computer, each with its files part
+  fn pair() -> (Links, Arc<Files>, Links, Arc<Files>) {
+    let ((pc_out, pc_in), (phone_out, phone_in)) = halves();
+    let (pc_links, phone_links) = (Links::default(), Links::default());
+    let (pc, phone) = (Files::start(pc_links.clone()), Files::start(phone_links.clone()));
+    let quiet: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(|_| {});
+    pc_links.start(Side::Pc, pc_out, pc_in, quiet.clone()).unwrap();
+    phone_links.start(Side::Phone, phone_out, phone_in, quiet).unwrap();
+    (pc_links, pc, phone_links, phone)
+  }
+
+  fn temp(name: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("syncr-phone-files-test-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    path
+  }
+
+  #[test]
+  fn the_phone_fetches_what_the_pc_offers() {
+    let (_pc_links, pc, _phone_links, phone) = pair();
+    let from = temp("offer-from");
+    let to = temp("offer-to");
+    std::fs::write(from.join("a.txt"), b"hello").unwrap();
+
+    // The PC's port: hands the phone's PULL to the waiting offer
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let port_files = pc.clone();
+    thread::spawn(move || {
+      let mut stream = listener.accept().unwrap().0;
+      assert_eq!(phone_link::read_mode(&mut stream).unwrap(), phone_link::FILES);
+      let (asked, connection) = file_transfer::answer(stream, &[KEY]).unwrap();
+      let Asked::Pull(number) = asked else { panic!("not a pull") };
+      assert!(port_files.fetched(number, connection));
+    });
+
+    // The phone: fetches when told, saves into `to`
+    let (got, received) = mpsc::channel();
+    let got = Mutex::new(got);
+    let to_folder = to.clone();
+    phone.on_offered(Arc::new(move |number, batch| {
+      assert_eq!(batch.files, 1);
+      let got = got.lock().unwrap().clone();
+      let to_folder = to_folder.clone();
+      thread::spawn(move || {
+        let connection = file_transfer::open_pull(address, &KEY, number).unwrap();
+        let saved = file_transfer::receive(connection, &to_folder, &Cancel::default(), |_| {}, |_| {});
+        let _ = got.send(saved.map(|saved| saved.files));
+      });
+    }));
+
+    let outgoing = file_transfer::prepare(&[from.join("a.txt")]).unwrap();
+    let cancel = Cancel::default();
+    let connection = pc.offer(&outgoing.batch, &cancel).unwrap();
+    assert_eq!(file_transfer::send(connection, &outgoing, &cancel, |_| {}), Ok(()));
+    assert_eq!(received.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(1));
+    assert_eq!(std::fs::read(to.join("a.txt")).unwrap(), b"hello");
+    let _ = std::fs::remove_dir_all(from);
+    let _ = std::fs::remove_dir_all(to);
+  }
+
+  fn batch() -> Batch {
+    Batch { files: 1, bytes: 5, items: vec!["a.txt".into()], count: 1 }
+  }
+
+  #[test]
+  fn no_answer_when_the_phone_doesnt_come() {
+    let (_pc_links, pc, _phone_links, _phone) = pair();
+    let started = Instant::now();
+    assert!(matches!(pc.offer(&batch(), &Cancel::default()), Err(Failure::NoAnswer)));
+    assert!(started.elapsed() >= FETCH_TIME);
+    // Too late: the phone's connection isn't taken (nothing waits for number 1 any more)
+    assert!(pc.waiting.lock().unwrap().is_empty());
+  }
+
+  #[test]
+  fn not_connected_and_cancelled() {
+    let (pc_links, pc, _phone_links, _phone) = pair();
+    let cancel = Arc::new(Cancel::default());
+    let cancelling = cancel.clone();
+    thread::spawn(move || {
+      thread::sleep(Duration::from_millis(100));
+      cancelling.cancel();
+    });
+    assert!(matches!(pc.offer(&batch(), &cancel), Err(Failure::Cancelled)));
+    pc_links.end(&(Arc::new(|_| {}) as Arc<dyn Fn(Event) + Send + Sync>));
+    assert!(matches!(pc.offer(&batch(), &Cancel::default()), Err(Failure::NotConnected)));
+    let started = Instant::now();
+    assert!(!pc.wait_connected(Duration::from_millis(300), &Cancel::default()));
+    assert!(started.elapsed() >= Duration::from_millis(300));
+  }
+}

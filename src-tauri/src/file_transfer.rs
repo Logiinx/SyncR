@@ -67,6 +67,10 @@ pub enum Failure {
   Full,
   /// The receiver couldn't save the files (no permission, another error)
   NotSaved,
+  /// The phone isn't on the link (phone_files.rs, before a transfer starts)
+  NotConnected,
+  /// The phone didn't come for the files it was told about (phone_files.rs)
+  NoAnswer,
 }
 
 impl Failure {
@@ -80,6 +84,8 @@ impl Failure {
       Failure::NotSent => "not-sent",
       Failure::Full => "full",
       Failure::NotSaved => "not-saved",
+      Failure::NotConnected => "not-connected",
+      Failure::NoAnswer => "no-answer",
     }
   }
 }
@@ -177,7 +183,7 @@ impl Cancel {
     }
   }
 
-  fn asked(&self) -> bool {
+  pub(crate) fn asked(&self) -> bool {
     self.asked.load(Ordering::SeqCst)
   }
 }

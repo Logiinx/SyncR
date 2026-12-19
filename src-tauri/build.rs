@@ -95,6 +95,13 @@ fn main() {
     "phone_calendar_done",
     "phone_clipboard_send",
     "phone_clipboard_shortcut",
+    "phone_files_send",
+    "phone_files_cancel",
+    "phone_files_pick",
+    "phone_files_folder",
+    "phone_files_pick_folder",
+    "phone_files_open",
+    "phone_files_show",
   ])))
   .expect("failed to build");
 }
