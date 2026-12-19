@@ -8252,6 +8252,12 @@ button {
   font-size: 0.9em;
 }
 
+/* The phone's sends under its Choose… rows (PcFilesRows; the 📱 list's rows, PhoneSends.tsx) */
+.pc-sends > .phone-send {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* Settings → Phone's app list (PhoneAppsSettings.tsx): a line with the count and a search box,
    then one row per app: checkbox, icon, name + bell (sent apps), when it last notified */
 .phone-apps-head {

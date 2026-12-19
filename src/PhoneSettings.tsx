@@ -12,7 +12,8 @@ import { clockTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
 import { PhonePopupPlace } from './PopupPlaceSettings'
 import { PhoneAppsSettings } from './PhoneAppsSettings'
-import { pickSaveFolder, saveFolder, sendToOn, setSendTo } from './phoneFiles'
+import { pickOnPhone, pickSaveFolder, saveFolder, sendToOn, setSendTo, useSends } from './phoneFiles'
+import { PhoneSends } from './PhoneSends'
 import { shortFolder } from './phoneReceived'
 import type { Background } from './desktop'
 
@@ -194,7 +195,7 @@ function PhoneFilesRows({ phone }: { phone: string }) {
 }
 
 // The phone: Pair… opens PcPairWindow (onPair), in place of Settings. Once paired: the
-// notifications on the PC (PcNoticeRows).
+// notifications on the PC (PcNoticeRows) and sending files (PcFilesRows).
 export function PcSection({ onPair }: { onPair: () => void }) {
   const pairing = usePairing()
   return (
@@ -205,7 +206,40 @@ export function PcSection({ onPair }: { onPair: () => void }) {
         about={<InfoTip label={aboutLabel(t('PC'))}>{t('Connects this phone to SyncR on your PC, when both are on the same Wi-Fi.')}</InfoTip>}
         onPair={onPair}
       />
-      {pairing && <PcNoticeRows />}
+      {pairing && (
+        <>
+          <PcNoticeRows />
+          <h4 className="settings-card-sub">{t('Files')}</h4>
+          <PcFilesRows />
+        </>
+      )}
+    </>
+  )
+}
+
+// Settings → PC → Files (mockup phone-files-settings.html 1B + 2B): Android's file or folder
+// picker, grayed while not connected (like the PC's upload arrow), then a row per send, the PC's
+// look (PhoneSends.tsx). The PC saves them in the folder picked in its Settings → Phone.
+function PcFilesRows() {
+  const link = useLink()
+  const sends = useSends()
+  return (
+    <>
+      <SettingRow label={t('Send files to the PC')} desc={t('Saved in the folder chosen on the PC')}>
+        <button className="setting-button" disabled={!link.connected} onClick={() => pickOnPhone(false)}>
+          {t('Choose…')}
+        </button>
+      </SettingRow>
+      <SettingRow label={t('Send a folder to the PC')}>
+        <button className="setting-button" disabled={!link.connected} onClick={() => pickOnPhone(true)}>
+          {t('Choose…')}
+        </button>
+      </SettingRow>
+      {sends.length > 0 && (
+        <div className="pc-sends">
+          <PhoneSends rows={sends} />
+        </div>
+      )}
     </>
   )
 }
@@ -288,7 +322,7 @@ function PcNoticeRows() {
       )}
       {!state.alerts && (
         <p className="pc-notice-warn">
-          {t('Notifications are off: links from the PC go into the clipboard while SyncR is closed.')}{' '}
+          {t('Notifications are off: links from the PC go into the clipboard while SyncR is closed, and files come and go without a notice.')}{' '}
           <button className="text-link" onClick={() => open('alerts')}>
             {t('Allow notifications')}
           </button>

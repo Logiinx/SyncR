@@ -6,7 +6,7 @@ import { fileSize } from './mailFiles'
 import { read, write } from './localState'
 import { showFilesNote } from './phoneClipboard'
 import { currentPairing, onPairingChange, type Pairing } from './phoneLink'
-import { isPcApp } from './platform'
+import { isAndroidApp, isPcApp } from './platform'
 
 // Files sent to the phone (phase 5, release 2), the PC's page. Rust does the work
 // (phone_files.rs): one send at a time, each told here as "phone-files" events. Each send is a row
@@ -16,6 +16,9 @@ import { isPcApp } from './platform'
 // the 📱 button (1C), and Explorer's Send to (1D, a switch in Settings → Phone): its outcome also
 // shows as the corner line when SyncR isn't in front. Main window only; receiving is the pop-up's
 // card (phoneReceived.ts), saved in the folder chosen in Settings → Phone.
+// The phone (Android app) gets the same events for its sends (Share, the pickers in Settings →
+// PC): the same rows under the pickers (PcFilesRows in PhoneSettings.tsx, mockup
+// phone-files-settings.html 2B), no Try again (Android's access to the files ends with the send).
 
 export interface Batch {
   files: number
@@ -152,6 +155,11 @@ export async function pickAndSend() {
   } catch (error) {
     console.error('Phone files:', error)
   }
+}
+
+// The phone's "Choose…" rows: Android's picker; what's picked is sent by Android (FileTransfers.kt)
+export function pickOnPhone(folder: boolean) {
+  void invoke('phone_files_pick', { folder }).catch((error) => console.error('Phone files:', error))
 }
 
 // The row's ✕: cancels a send (also one still waiting), or takes a failed row away
@@ -338,8 +346,9 @@ async function takeFromExplorer() {
 
 // --- Start ---------------------------------------------------------------------------------------
 
-// Main window only (main.tsx), once unlocked
+// Main window only (main.tsx), once unlocked; on the phone only its sends' rows
 export async function startPhoneFiles() {
+  if (isAndroidApp()) return void (await listen<FilesEvent>('phone-files', ({ payload }) => onEvent(payload)))
   if (!isPcApp()) return
   watchFileDrags()
   void saveFolder().catch((error) => console.error('Phone files folder:', error))

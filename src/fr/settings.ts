@@ -702,8 +702,13 @@ export const settings = {
   'Set it': 'Régler',
   'Battery is optimized: Android may cut the connection while SyncR is closed.': 'Batterie optimisée : Android peut couper la connexion quand SyncR est fermé.',
   'Set to Unrestricted': 'Passer en Sans restriction',
-  'Notifications are off: links from the PC go into the clipboard while SyncR is closed.':
-    'Notifications désactivées : les liens du PC vont dans le presse-papiers quand SyncR est fermé.',
+  'Notifications are off: links from the PC go into the clipboard while SyncR is closed, and files come and go without a notice.':
+    'Notifications désactivées : les liens du PC vont dans le presse-papiers quand SyncR est fermé, et les fichiers vont et viennent sans avis.',
+  // Settings → PC → Files (PhoneSettings.tsx, PcFilesRows)
+  'Send files to the PC': 'Envoyer des fichiers au PC',
+  'Saved in the folder chosen on the PC': 'Enregistrés dans le dossier choisi sur le PC',
+  'Send a folder to the PC': 'Envoyer un dossier au PC',
+  'Choose…': 'Choisir…',
   'Allow notifications': 'Autoriser les notifications',
   'Proper signs as you type: “quotes”, —, →, …': 'De vrais signes en tapant : « guillemets », —, →, …',
   '"quotes" becomes “quotes”, -- becomes —, -> becomes →, ... becomes …':
