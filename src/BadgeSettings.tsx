@@ -1,8 +1,8 @@
 import { SettingRow } from './SettingsCard'
-import { t, textKey, type TextKey } from './i18n'
 import type { PopupCorner } from './desktop'
 import { STRIP_SIZES, type StripSize } from './hardware'
-import { saveBadge, useBadge } from './badge'
+import { decimal, t, textKey, type TextKey } from './i18n'
+import { BADGE_HOLDS, saveBadge, useBadge } from './badge'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 
 // Settings → Alerts → Badges (PC): where the badges of Keyboard language and Window Layout show:
@@ -85,6 +85,15 @@ export default function BadgeSection() {
           {STRIP_SIZES.map(([id, name]) => (
             <option key={id} value={id}>
               {name()}
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+      <SettingRow label={t('Duration')} desc={t('How long they stay before fading away.')} about={t('The mouse over a badge keeps it there.')}>
+        <select value={settings.hold} onChange={(e) => saveBadge({ hold: Number(e.target.value) })}>
+          {BADGE_HOLDS.map((ms) => (
+            <option key={ms} value={ms}>
+              {t('{n} s', { n: decimal(ms / 1000, 0) })}
             </option>
           ))}
         </select>

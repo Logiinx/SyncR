@@ -36,10 +36,14 @@ const CONTROLLER_CLASS: &str = "SyncRBadgeControl";
 const BADGE_CLASS: &str = "SyncRBadge";
 const TEXT_FONTS: &[&str] = &["Segoe UI Variable Text", "Segoe UI"]; // Windows 11, Windows 10
 
-// How long it shows: fades in, stays, fades out (the mockup's 0.1 s, 1.2 s, 0.4 s)
+// How long it shows: fades in, stays (Settings → Alerts → Badges → Duration, 2 s when not sent),
+// fades out
 const FADE_IN: Duration = Duration::from_millis(100);
-const HOLD: Duration = Duration::from_millis(1200);
 const FADE_OUT: Duration = Duration::from_millis(400);
+
+const fn default_hold() -> u64 {
+  2000
+}
 
 // Its sizes at 100% (Settings → Alerts → Badges → Size: the keyboard language mockup's three)
 struct Size {
@@ -94,6 +98,8 @@ pub struct Config {
   size: String, // "small" (also when missing), "medium", "large"
   #[serde(default)]
   colors: Option<Colors>,
+  #[serde(default = "default_hold")]
+  hold: u64, // ms at full strength, kept between 500 and 10000
 }
 
 // A mark before the text: ✓ (done, green) or ✕ (not done, dim)
@@ -151,10 +157,11 @@ struct Local {
   badge: HWND,
   click: Click,
   shown_at: Option<Instant>, // when the badge appeared (None: not shown)
+  hold: Duration,            // how long it stays at full strength (from Config, at show time)
 }
 
 thread_local! {
-  static LOCAL: RefCell<Local> = const { RefCell::new(Local { controller: null_mut(), badge: null_mut(), click: Click::Nothing, shown_at: None }) };
+  static LOCAL: RefCell<Local> = const { RefCell::new(Local { controller: null_mut(), badge: null_mut(), click: Click::Nothing, shown_at: None, hold: Duration::from_millis(default_hold()) }) };
   static HOVER: Cell<bool> = const { Cell::new(false) };
   // Where the mouse was when the badge appeared: Windows says the mouse "moved" onto a window that
   // appears under it, which mustn't keep it up (a mouse resting in that corner would hold it forever)
@@ -280,7 +287,7 @@ unsafe extern "system" fn match_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT,
 // Shown (again): placed in its corner, drawn, its time started over. Already up: it stays at full
 // strength (no new fade in).
 fn show_now(local: &mut Local, badge: &Badge) {
-  let config = lock(&CONFIG).clone().unwrap_or(Config { screen: None, corner: "bottom-right".into(), follow: false, size: String::new(), colors: None });
+  let config = lock(&CONFIG).clone().unwrap_or(Config { screen: None, corner: "bottom-right".into(), follow: false, size: String::new(), colors: None, hold: default_hold() });
   let monitor = screen(&config);
   let dpi = monitor_dpi(monitor);
   let Some(work) = work_area(monitor) else { return };
@@ -290,7 +297,8 @@ fn show_now(local: &mut Local, badge: &Badge) {
   let x = if config.corner.ends_with("left") { work.left + gap } else { work.right - gap - width };
   let y = if config.corner.starts_with("top") { work.top + gap } else { work.bottom - gap - height };
   let now = Instant::now();
-  let up = local.shown_at.is_some_and(|at| now.duration_since(at) < FADE_IN + HOLD + FADE_OUT);
+  let up = local.shown_at.is_some_and(|at| now.duration_since(at) < FADE_IN + local.hold + FADE_OUT);
+  local.hold = Duration::from_millis(config.hold.clamp(500, 10_000));
   unsafe {
     if local.badge.is_null() || IsWindow(local.badge) == 0 {
       let class = wide(BADGE_CLASS);
@@ -313,7 +321,7 @@ fn show_now(local: &mut Local, badge: &Badge) {
       }
     }
     let shown_at = if up { now.checked_sub(FADE_IN).unwrap_or(now) } else { now };
-    if !taskbar::paint_faded(local.badge, &picture, strength(now.duration_since(shown_at))) {
+    if !taskbar::paint_faded(local.badge, &picture, strength(now.duration_since(shown_at), local.hold)) {
       hide(local);
       return;
     }
@@ -327,13 +335,13 @@ fn show_now(local: &mut Local, badge: &Badge) {
 }
 
 // How solid it is this long after it appeared (0 to 255)
-fn strength(since: Duration) -> u8 {
+fn strength(since: Duration, hold: Duration) -> u8 {
   let part = if since < FADE_IN {
     since.as_secs_f32() / FADE_IN.as_secs_f32()
-  } else if since < FADE_IN + HOLD {
+  } else if since < FADE_IN + hold {
     1.0
   } else {
-    1.0 - (since - FADE_IN - HOLD).as_secs_f32() / FADE_OUT.as_secs_f32()
+    1.0 - (since - FADE_IN - hold).as_secs_f32() / FADE_OUT.as_secs_f32()
   };
   let part = part.clamp(0.0, 1.0);
   let eased = part * part * (3.0 - 2.0 * part);
@@ -354,7 +362,7 @@ fn frame() {
       local.shown_at = Some(shown_at);
     }
     let since = now.duration_since(shown_at);
-    if since >= FADE_IN + HOLD + FADE_OUT || !taskbar::strength(local.badge, strength(since)) {
+    if since >= FADE_IN + local.hold + FADE_OUT || !taskbar::strength(local.badge, strength(since, local.hold)) {
       hide(&mut local);
     }
   });

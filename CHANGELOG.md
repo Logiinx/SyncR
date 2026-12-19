@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Ctrl+Alt+C sends copied text to the phone, also the 📋 in the 📱 list (PC only)
 - **New:** Send to PC in the phone's Share menu and quick settings, for text
 - **New:** text from the PC lands in the phone's clipboard, links open
+- **New:** badge duration in Settings → Alerts → Badges, 2 s by default (PC only)
 - **Fixed:** Android app closing when tapping the purifier tile
 - **Fixed:** holding the purifier tile now opens its page in SyncR
 

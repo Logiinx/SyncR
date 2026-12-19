@@ -15,16 +15,19 @@ export interface BadgeSettings {
   corner: PopupCorner
   follow: boolean // on the screen of the window in front (the chosen corner), instead of the chosen screen
   size: StripSize // the keyboard language mockup's three sizes (badge.rs)
+  hold: number // ms it stays at full strength, one of BADGE_HOLDS (its fades not counted)
 }
+
+export const BADGE_HOLDS = [1000, 2000, 3000, 5000]
 
 const KEY = 'syncr.badge'
 const OLD_KEY = 'syncr.keyboardLanguage' // where these were kept before Window Layout shared the badge
-const DEFAULTS: BadgeSettings = { screen: null, corner: 'bottom-right', follow: false, size: 'small' }
+const DEFAULTS: BadgeSettings = { screen: null, corner: 'bottom-right', follow: false, size: 'small', hold: 2000 }
 
 function first(): BadgeSettings {
   const old = { ...DEFAULTS, ...read<Partial<BadgeSettings>>(OLD_KEY, {}) }
   const moved = { screen: old.screen, corner: old.corner, follow: old.follow, size: old.size }
-  return { ...moved, ...read<Partial<BadgeSettings>>(KEY, {}) }
+  return { ...DEFAULTS, ...moved, ...read<Partial<BadgeSettings>>(KEY, {}) }
 }
 
 let current: BadgeSettings = first()

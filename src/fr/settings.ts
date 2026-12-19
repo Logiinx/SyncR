@@ -284,6 +284,9 @@ export const settings = {
   'Active window': 'Fenêtre active',
   Corner: 'Coin',
   'A screen you choose, or the one with the window in front.': 'Un écran choisi, ou celui de la fenêtre au premier plan.',
+  Duration: 'Durée',
+  'How long they stay before fading away.': 'Combien de temps ils restent avant de disparaître.',
+  'The mouse over a badge keeps it there.': 'La souris sur un badge le garde affiché.',
   // Window Layout (WindowLayoutSettings.tsx)
   'Window Layout': 'Disposition des fenêtres',
   'Puts your windows back where you want them.': 'Remet vos fenêtres là où vous les voulez.',
