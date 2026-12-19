@@ -613,7 +613,7 @@ export const settings = {
   'Send the clipboard to the phone': 'Envoyer le presse-papiers au téléphone',
   'Send the copied text to the phone': 'Envoyer le texte copié au téléphone',
   'Sent to {name}': 'Envoyé à {name}',
-  'Copied from {name}': 'Copié depuis {name}',
+  'Text from {name} copied': 'Texte de {name} copié',
   'Link from {name} opened': 'Lien de {name} ouvert',
   "Link from {name} couldn't open": 'Le lien de {name} n’a pas pu s’ouvrir',
   "Text from {name} couldn't be copied": 'Le texte de {name} n’a pas pu être copié',

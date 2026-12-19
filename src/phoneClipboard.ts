@@ -63,7 +63,7 @@ export function clipNoteText({ what, reason, name }: ClipNote): { text: string; 
     case 'sent':
       return { text: t('Sent to {name}', { name }), failed: false }
     case 'copied':
-      return { text: t('Copied from {name}', { name }), failed: false }
+      return { text: t('Text from {name} copied', { name }), failed: false }
     case 'link':
       return { text: t('Link from {name} opened', { name }), failed: false }
     case 'link-failed':
