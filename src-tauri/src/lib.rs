@@ -587,6 +587,8 @@ pub fn run() {
       phone_service::phone::pc_find,
       phone_service::phone::pc_pair,
       phone_service::phone::link_wanted,
+      phone_service::phone::phone_files_pick,
+      phone_service::phone::phone_files_cancel,
       phone_service::link_connected,
       phone_service::link_ping,
       phone_service::link_forget

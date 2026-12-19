@@ -6,18 +6,26 @@
 // (dismiss, the app list, pressing a button) by calling LinkReader.kt, so it works without the page. The page, when
 // there is one, hears the link's events. The PC's knocks are heard here too. Copied text
 // (phone_clipboard.rs): Share and the tile send through PhoneLink.sendText, what the PC sends goes
-// to PhoneClipboard.kt.
+// to PhoneClipboard.kt. Files (phone_files.rs): Android lists what Share or a picker gave and hands
+// it over through PhoneLink.sendFiles; every transfer's events go to FileTransfers.kt (its
+// notifications) and to the page; Android opens the listed files for the sending.
 
 use crate::link_keeper::{By, Keeper, Outside};
 use crate::link_session::{Event, Links};
 use crate::phone_clipboard::Clipboard;
+use crate::phone_files::phone::{Around, PhoneFiles};
+use crate::phone_files::Files;
+use crate::file_transfer::{Listed, Opener};
 use crate::phone_notifications::{Android, App, PhoneSide};
 use crate::phone_service;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
-use jni::sys::jboolean;
+use jni::sys::{jboolean, jlong};
 use jni::{JNIEnv, JavaVM};
 use crate::phone_link;
+use std::fs::File;
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+use std::os::fd::FromRawFd;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
@@ -30,25 +38,36 @@ struct Java {
   store: GlobalRef,  // PairingStore
   reader: GlobalRef, // LinkReader
   clipboard: GlobalRef, // PhoneClipboard
+  transfers: GlobalRef, // FileTransfers
 }
 
 static JAVA: OnceLock<Java> = OnceLock::new();
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
-static PARTS: OnceLock<(Arc<Keeper>, Arc<PhoneSide>, Arc<Clipboard>)> = OnceLock::new();
+static PARTS: OnceLock<Parts> = OnceLock::new();
+
+struct Parts {
+  keeper: Arc<Keeper>,
+  side: Arc<PhoneSide>,
+  clipboard: Arc<Clipboard>,
+  files: Arc<PhoneFiles>,
+}
 
 // How long a send from Share or the tile waits for the link to connect
 const CONNECT_TIME: Duration = Duration::from_secs(5);
 
-// The process's keeper, notifications and clipboard parts, on the same link (made the first time)
-fn parts() -> &'static (Arc<Keeper>, Arc<PhoneSide>, Arc<Clipboard>) {
+// The process's keeper, notifications, clipboard and files parts, on the same link (made the
+// first time)
+fn parts() -> &'static Parts {
   PARTS.get_or_init(|| {
     let links = Links::default();
     let side = PhoneSide::start(links.clone(), OnAndroid);
     let clipboard = Clipboard::start(links.clone());
     clipboard.on_arrived(Arc::new(arrived));
+    let files = Files::start(links.clone());
     let keeper = Keeper::start(links, OnAndroid);
+    let files = PhoneFiles::start(files, keeper.clone(), OnAndroid);
     hear_knocks(keeper.clone());
-    (keeper, side, clipboard)
+    Parts { keeper, side, clipboard, files }
   })
 }
 
@@ -81,11 +100,16 @@ fn hear_knocks(keeper: Arc<Keeper>) {
 
 /// The process's keeper
 pub fn keeper() -> Arc<Keeper> {
-  parts().0.clone()
+  parts().keeper.clone()
 }
 
 fn notifications() -> &'static PhoneSide {
-  &parts().1
+  &parts().side
+}
+
+/// The ✕ on a send's row in Settings → PC
+pub fn cancel_files(id: u64) {
+  parts().files.cancel(id);
 }
 
 /// The page is there: it hears the link's events from now on
@@ -148,6 +172,61 @@ impl Outside for OnAndroid {
     if let Some(app) = APP.lock().unwrap().as_ref() {
       let _ = app.emit_to("main", "link-moved", pairing);
     }
+  }
+}
+
+// Where the PC's files go if Android can't say (never seen)
+const DOWNLOADS: &str = "/storage/emulated/0/Download";
+
+impl Around for OnAndroid {
+  fn tell(&self, event: serde_json::Value) {
+    if let Some(app) = APP.lock().unwrap().as_ref() {
+      let _ = app.emit("phone-files", &event);
+    }
+    let json = event.to_string();
+    let done = java(|env, java| {
+      let json = JObject::from(env.new_string(&json)?);
+      let args = [JValue::Object(java.context.as_obj()), JValue::Object(&json)];
+      env.call_static_method(&java.transfers, "event", "(Landroid/content/Context;Ljava/lang/String;)V", &args)?;
+      Ok(())
+    });
+    if let Err(error) = done {
+      log::info!("phone files: Android not told: {error}");
+    }
+  }
+
+  fn folder(&self) -> PathBuf {
+    let downloads = java(|env, java| {
+      let text = env.call_static_method(&java.transfers, "downloads", "()Ljava/lang/String;", &[])?.l()?;
+      let text: String = env.get_string(&JString::from(text))?.into();
+      Ok(text)
+    });
+    let downloads = downloads.unwrap_or_else(|error| {
+      log::info!("phone files: Download folder unknown: {error}");
+      DOWNLOADS.to_string()
+    });
+    Path::new(&downloads).join("SyncR")
+  }
+
+  // A content:// address is opened by Android (FileTransfers.open gives its file descriptor,
+  // which the File then owns); a plain path is a copy in the app's cache
+  fn opener(&self) -> Opener {
+    Box::new(|from: &Path| {
+      let from = from.to_string_lossy();
+      if !from.starts_with("content:") {
+        return File::open(from.as_ref());
+      }
+      let fd = java(|env, java| {
+        let address = JObject::from(env.new_string(from.as_ref())?);
+        let args = [JValue::Object(java.context.as_obj()), JValue::Object(&address)];
+        env.call_static_method(&java.transfers, "open", "(Landroid/content/Context;Ljava/lang/String;)I", &args)?.i()
+      });
+      match fd {
+        Ok(fd) if fd >= 0 => Ok(unsafe { File::from_raw_fd(fd) }),
+        Ok(_) => Err(std::io::Error::new(std::io::ErrorKind::NotFound, "Android couldn't open it")),
+        Err(error) => Err(std::io::Error::other(error)),
+      }
+    })
   }
 }
 
@@ -223,7 +302,9 @@ pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_start(mut env: JNIEnv, _
       let reader = env.new_global_ref(&reader)?;
       let clipboard = env.find_class("com/logiinx/syncr/PhoneClipboard")?;
       let clipboard = env.new_global_ref(&clipboard)?;
-      Ok(Java { vm: env.get_java_vm()?, context: env.new_global_ref(&context)?, store, reader, clipboard })
+      let transfers = env.find_class("com/logiinx/syncr/FileTransfers")?;
+      let transfers = env.new_global_ref(&transfers)?;
+      Ok(Java { vm: env.get_java_vm()?, context: env.new_global_ref(&context)?, store, reader, clipboard, transfers })
     })();
     match handed {
       Ok(java) => {
@@ -284,7 +365,7 @@ pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_sendText<'a>(mut env: JN
     Some(text) => {
       let keeper = keeper();
       keeper.want(By::Sender, true);
-      let result = parts().2.send_when_connected(&text, CONNECT_TIME);
+      let result = parts().clipboard.send_when_connected(&text, CONNECT_TIME);
       keeper.want(By::Sender, false);
       match result {
         Ok(()) => "sent",
@@ -293,4 +374,22 @@ pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_sendText<'a>(mut env: JN
     }
   };
   env.new_string(result).unwrap_or_default()
+}
+
+/// PhoneLink.sendFiles(json): sends what Android listed (`Listed`, as JSON) after the sends
+/// already going; gives the send's id (0: the list didn't read). Quick: the sending goes on on
+/// its own thread, told through FileTransfers.event.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_sendFiles(mut env: JNIEnv, _: JClass, json: JString) -> jlong {
+  let list = text(&mut env, &json).and_then(|json| serde_json::from_str::<Vec<Listed>>(&json).map_err(|error| log::info!("phone files: list unreadable: {error}")).ok());
+  match list {
+    Some(list) => parts().files.send(list) as jlong,
+    None => 0,
+  }
+}
+
+/// PhoneLink.cancelFiles(id): Cancel in a transfer's notification
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_cancelFiles(_: JNIEnv, _: JClass, id: jlong) {
+  parts().files.cancel(id as u64);
 }

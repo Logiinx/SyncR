@@ -208,10 +208,28 @@ enum Entry {
   File { path: String, from: PathBuf, size: u64 },
 }
 
+/// Opens a listed file for sending: `File::open` on the PC; on the phone, Android opens its
+/// content:// addresses (link_android.rs)
+pub type Opener = Box<dyn Fn(&Path) -> io::Result<File> + Send + Sync>;
+
 /// Files and folders ready to send, listed before connecting (so a missing one shows at once)
 pub struct Outgoing {
   entries: Vec<Entry>,
   pub batch: Batch,
+  open: Opener,
+}
+
+impl Outgoing {
+  fn new(entries: Vec<Entry>, names: Vec<String>, open: Opener) -> Outgoing {
+    let mut batch = Batch { files: 0, bytes: 0, items: names.iter().take(LISTED).cloned().collect(), count: names.len() as u64 };
+    for entry in &entries {
+      if let Entry::File { size, .. } = entry {
+        batch.files += 1;
+        batch.bytes += size;
+      }
+    }
+    Outgoing { entries, batch, open }
+  }
 }
 
 /// Lists what the chosen files and folders hold (folders with everything inside them; links
@@ -232,14 +250,41 @@ pub fn prepare(items: &[PathBuf]) -> Result<Outgoing, Failure> {
     }
     names.push(name);
   }
-  let mut batch = Batch { files: 0, bytes: 0, items: names.iter().take(LISTED).cloned().collect(), count: names.len() as u64 };
-  for entry in &entries {
-    if let Entry::File { size, .. } = entry {
-      batch.files += 1;
-      batch.bytes += size;
-    }
-  }
-  Ok(Outgoing { entries, batch })
+  Ok(Outgoing::new(entries, names, Box::new(|path: &Path| File::open(path))))
+}
+
+/// A file or folder as the phone lists it (Android hands over content:// addresses, not paths):
+/// `path` = where it goes, '/' between folders ("Trip/day 1/a.jpg"); `from` = the address to
+/// open, None for a folder; parents come before what they hold.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // the phone app only
+pub struct Listed {
+  pub path: String,
+  #[serde(default)]
+  pub from: Option<String>,
+  #[serde(default)]
+  pub size: u64,
+}
+
+/// What the phone listed, ready to send; each file opened by `open` when its turn comes
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))] // the phone app only
+pub fn listed(list: Vec<Listed>, open: Opener) -> Outgoing {
+  let mut names: Vec<String> = Vec::new();
+  let entries = list
+    .into_iter()
+    .filter(|item| !item.path.is_empty())
+    .map(|item| {
+      let top = item.path.split('/').next().unwrap_or_default().to_string();
+      if !names.contains(&top) {
+        names.push(top);
+      }
+      match item.from {
+        Some(from) => Entry::File { path: item.path, from: PathBuf::from(from), size: item.size },
+        None => Entry::Dir(item.path),
+      }
+    })
+    .collect();
+  Outgoing::new(entries, names, open)
 }
 
 fn walk(folder: &Path, path: &str, entries: &mut Vec<Entry>) -> Result<(), Failure> {
@@ -310,7 +355,7 @@ pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut pr
             let _ = sender.send(&[FAILED]);
             Failure::Unreadable(path.clone())
           };
-          let Ok(file) = File::open(from) else { return Err(unreadable(&mut sender)) };
+          let Ok(file) = (outgoing.open)(from) else { return Err(unreadable(&mut sender)) };
           message(&mut sender, &[&[FILE], &size.to_be_bytes()[..], path.as_bytes()].concat())?;
           let mut file = file.take(*size);
           let mut left = *size;
@@ -693,6 +738,44 @@ mod tests {
     assert_eq!((saved.files, saved.bytes), (4, 300_007));
     assert_eq!(tree(&to), tree(&from));
     assert_eq!(progress.last(), Some(&Progress { done: 300_007, total: 300_007 }));
+  }
+
+  #[test]
+  fn what_the_phone_lists_arrives_as_listed() {
+    // Android's addresses stand for files here: "content://n" opens the n-th one
+    let from = folder("listed-from");
+    fs::write(from.join("0"), b"aaa").unwrap();
+    fs::write(from.join("1"), b"bbbb").unwrap();
+    fs::write(from.join("2"), b"cc").unwrap();
+    let list: Vec<Listed> = serde_json::from_str(
+      r#"[{"path":"photo.jpg","from":"content://0","size":3},
+          {"path":"Trip"},{"path":"Trip/day 1"},{"path":"Trip/day 1/a.jpg","from":"content://1","size":4},
+          {"path":"Trip/empty"},{"path":"Trip/b.txt","from":"content://2","size":2}]"#,
+    )
+    .unwrap();
+    let root = from.to_path_buf();
+    let open: Opener = Box::new(move |address: &Path| {
+      let number = address.to_string_lossy().trim_start_matches("content://").to_string();
+      File::open(root.join(number))
+    });
+    let outgoing = listed(list, open);
+    assert_eq!(outgoing.batch, Batch { files: 3, bytes: 9, items: vec!["photo.jpg".into(), "Trip".into()], count: 2 });
+    let (phone, pc) = pair();
+    let to = folder("listed-to");
+    let into = to.to_path_buf();
+    let receiving = thread::spawn(move || receive(pc, &into, &Cancel::default(), |_| {}, |_| {}));
+    assert_eq!(send(phone, &outgoing, &Cancel::default(), |_| {}), Ok(()));
+    let saved = receiving.join().unwrap().unwrap();
+    assert_eq!(saved.items, vec![to.join("photo.jpg"), to.join("Trip")]);
+    let expected: Vec<(String, Vec<u8>)> = vec![
+      ("Trip/".into(), vec![]),
+      ("Trip/b.txt".into(), b"cc".to_vec()),
+      ("Trip/day 1/".into(), vec![]),
+      ("Trip/day 1/a.jpg".into(), b"bbbb".to_vec()),
+      ("Trip/empty/".into(), vec![]),
+      ("photo.jpg".into(), b"aaa".to_vec()),
+    ];
+    assert_eq!(tree(&to), expected);
   }
 
   #[test]

@@ -509,6 +509,20 @@ pub mod phone {
     run(&plugin, command).await.map(|_| ())
   }
 
+  /// Settings → PC's "Choose…": Android's file picker (several files), or its folder picker
+  /// (`folder`); what's picked goes to the PC like a Share (FileTransfers.kt), its rows coming as
+  /// "phone-files" events. Answers once the picker closed (cancelled: nothing happens).
+  #[tauri::command]
+  pub async fn phone_files_pick(plugin: State<'_, PhonePlugin>, folder: bool) -> Result<(), String> {
+    run(&plugin, if folder { "pickFolder" } else { "pickFiles" }).await.map(|_| ())
+  }
+
+  /// The ✕ on a send's row in Settings → PC
+  #[tauri::command]
+  pub fn phone_files_cancel(id: u64) {
+    link_android::cancel_files(id);
+  }
+
   /// The air purifier's sign-in copy for the quick settings tile (JSON, vesync.ts tileLink), or
   /// null to remove it (PurifierStore.kt)
   #[tauri::command]

@@ -13,7 +13,7 @@
 use crate::file_transfer::{Batch, Cancel, Connection, Failure};
 use crate::link_session::{Links, Listener};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -130,6 +130,7 @@ pub mod pc {
   use serde_json::json;
   use std::net::TcpStream;
   use std::path::PathBuf;
+  use std::sync::atomic::AtomicBool;
   use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
   use tauri_plugin_dialog::DialogExt;
   use tauri_plugin_opener::OpenerExt;
@@ -491,6 +492,170 @@ pub mod pc {
   #[cfg(not(windows))]
   fn make_shortcut(_link: &std::path::Path, _exe: &std::path::Path) -> Result<(), String> {
     Err("Windows only".into()) // i18n-ok
+  }
+}
+
+/// The phone's side (Android app): its sends (Share, the pickers in Settings → PC) go one after
+/// another, like the PC's; what the PC offers is fetched into Download/SyncR (any number at
+/// once). Everything is told as the PC's "phone-files" events (same fields, no `paths`), to the
+/// page if there is one and to Android for its notifications (link_android.rs).
+#[cfg(target_os = "android")]
+pub mod phone {
+  use super::*;
+  use crate::file_transfer::{self, Listed, Opener, Progress};
+  use crate::link_keeper::{By, Keeper};
+  use serde_json::{json, Value};
+  use std::path::PathBuf;
+
+  /// How long a send waits for the PC to connect before it fails (as on the PC)
+  const CONNECT_TIME: Duration = Duration::from_secs(10);
+
+  /// What this needs from Android (link_android.rs)
+  pub trait Around: Send + Sync + 'static {
+    /// An event, for the page and Android's notifications
+    fn tell(&self, event: Value);
+    /// Where the PC's files go: Download/SyncR
+    fn folder(&self) -> PathBuf;
+    /// Opens the files Android listed (content:// addresses, or a copy in the app's cache)
+    fn opener(&self) -> Opener;
+  }
+
+  struct Job {
+    id: u64,
+    outgoing: file_transfer::Outgoing,
+    cancel: Arc<Cancel>,
+  }
+
+  pub struct PhoneFiles {
+    files: Arc<Files>,
+    keeper: Arc<Keeper>,
+    around: Box<dyn Around>,
+    queue: Mutex<Option<mpsc::Sender<Job>>>,
+    cancels: Mutex<HashMap<u64, Arc<Cancel>>>,
+    next: AtomicU64,
+  }
+
+  impl PhoneFiles {
+    /// Made once per process; takes the PC's offers from now on
+    pub fn start(files: Arc<Files>, keeper: Arc<Keeper>, around: impl Around) -> Arc<PhoneFiles> {
+      let phone = Arc::new(PhoneFiles {
+        files: files.clone(),
+        keeper,
+        around: Box::new(around),
+        queue: Mutex::default(),
+        cancels: Mutex::default(),
+        next: AtomicU64::new(0),
+      });
+      let weak = Arc::downgrade(&phone);
+      files.on_offered(Arc::new(move |number, batch| {
+        if let Some(phone) = weak.upgrade() {
+          std::thread::spawn(move || phone.fetch(number, batch));
+        }
+      }));
+      phone
+    }
+
+    fn id(&self) -> u64 {
+      self.next.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    fn cancel_for(&self, id: u64) -> Arc<Cancel> {
+      let cancel = Arc::new(Cancel::default());
+      self.cancels.lock().unwrap().insert(id, cancel.clone());
+      cancel
+    }
+
+    fn progress(&self, id: u64, out: bool) -> impl FnMut(Progress) + '_ {
+      move |progress| self.around.tell(json!({ "id": id, "out": out, "what": "progress", "done": progress.done, "total": progress.total }))
+    }
+
+    fn ended(&self, id: u64, out: bool, result: Result<Value, Failure>) {
+      self.cancels.lock().unwrap().remove(&id);
+      let event = match result {
+        Ok(mut done) => {
+          done["id"] = json!(id);
+          done["out"] = json!(out);
+          done["what"] = json!("done");
+          done
+        }
+        Err(failure) => {
+          let name = match &failure {
+            Failure::Unreadable(name) => Some(name.clone()),
+            _ => None,
+          };
+          json!({ "id": id, "out": out, "what": "failed", "reason": failure.name(), "name": name })
+        }
+      };
+      self.around.tell(event);
+    }
+
+    /// Sends what Android listed, after the sends already going; gives its id (the rest comes as
+    /// events)
+    pub fn send(self: &Arc<Self>, list: Vec<Listed>) -> u64 {
+      let id = self.id();
+      let outgoing = file_transfer::listed(list, self.around.opener());
+      self.around.tell(json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch }));
+      let cancel = self.cancel_for(id);
+      let mut queue = self.queue.lock().unwrap();
+      let queue = queue.get_or_insert_with(|| {
+        let (queue, jobs) = mpsc::channel::<Job>();
+        let phone = self.clone();
+        std::thread::spawn(move || {
+          for job in jobs {
+            phone.run(job);
+          }
+        });
+        queue
+      });
+      let _ = queue.send(Job { id, outgoing, cancel });
+      id
+    }
+
+    fn run(&self, job: Job) {
+      let Job { id, outgoing, cancel } = job;
+      self.keeper.want(By::Sender, true); // connects at once if needed, and keeps the link meanwhile
+      let result = if cancel.asked() {
+        Err(Failure::Cancelled)
+      } else if !self.files.wait_connected(CONNECT_TIME, &cancel) {
+        Err(if cancel.asked() { Failure::Cancelled } else { Failure::NotConnected })
+      } else {
+        match self.keeper.target() {
+          None => Err(Failure::NotConnected),
+          Some((address, key)) => file_transfer::open_push(address, &key)
+            .map_err(|_| Failure::Lost)
+            .and_then(|connection| file_transfer::send(connection, &outgoing, &cancel, self.progress(id, true))),
+        }
+      };
+      self.keeper.want(By::Sender, false);
+      self.ended(id, true, result.map(|()| json!({})));
+    }
+
+    // The PC has files for the phone: fetches transfer `number` (on its own thread)
+    fn fetch(&self, number: u64, batch: Batch) {
+      let id = self.id();
+      let cancel = self.cancel_for(id);
+      self.around.tell(json!({ "id": id, "out": false, "what": "queued", "batch": batch }));
+      let folder = self.around.folder();
+      let result = match self.keeper.target() {
+        None => Err(Failure::Lost),
+        Some((address, key)) => file_transfer::open_pull(address, &key, number)
+          .map_err(|_| Failure::Lost)
+          .and_then(|connection| file_transfer::receive(connection, &folder, &cancel, |_| {}, self.progress(id, false))),
+      };
+      let result = result.map(|saved| {
+        let items: Vec<String> = saved.items.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+        json!({ "items": items, "folder": folder.to_string_lossy(), "files": saved.files, "bytes": saved.bytes })
+      });
+      self.ended(id, false, result);
+    }
+
+    /// The ✕ on a send's row, Cancel in Android's notification (waiting sends too)
+    pub fn cancel(&self, id: u64) {
+      let cancel = self.cancels.lock().unwrap().get(&id).cloned();
+      if let Some(cancel) = cancel {
+        std::thread::spawn(move || cancel.cancel()); // may tell the PC: never on Android's main thread
+      }
+    }
   }
 }
 

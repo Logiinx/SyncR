@@ -145,6 +145,15 @@ impl Keeper {
     self.links.clone()
   }
 
+  /// The PC's address and the pairing's key, for a file connection (phone_files.rs); None if not
+  /// paired
+  #[cfg_attr(not(target_os = "android"), allow(dead_code))] // the phone app only
+  pub fn target(&self) -> Option<(SocketAddr, Key)> {
+    self.load_once();
+    let state = self.state.lock().unwrap();
+    state.pairing.as_ref().map(|paired| (paired.address, paired.key))
+  }
+
   /// Should the link be up, for the page (it shows) or the reader (Android runs it)? Wanted by
   /// neither: the link ends, no more tries. The page showing again tries at once.
   pub fn want(&self, by: By, on: bool) {

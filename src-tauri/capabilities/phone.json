@@ -33,6 +33,8 @@
     "allow-pc-find",
     "allow-pc-pair",
     "allow-link-wanted",
+    "allow-phone-files-pick",
+    "allow-phone-files-cancel",
     "allow-link-connected",
     "allow-link-ping",
     "allow-link-forget"
