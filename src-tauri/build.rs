@@ -102,6 +102,9 @@ fn main() {
     "phone_files_pick_folder",
     "phone_files_open",
     "phone_files_show",
+    "phone_files_explorer_take",
+    "phone_files_send_to_on",
+    "phone_files_send_to",
   ])))
   .expect("failed to build");
 }

@@ -12,6 +12,8 @@ import { clockTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
 import { PhonePopupPlace } from './PopupPlaceSettings'
 import { PhoneAppsSettings } from './PhoneAppsSettings'
+import { pickSaveFolder, saveFolder, sendToOn, setSendTo } from './phoneFiles'
+import { shortFolder } from './phoneReceived'
 import type { Background } from './desktop'
 
 // Settings → Phone (PC) and Settings → PC (phone): pair the two apps with a 6-digit code, or
@@ -31,7 +33,8 @@ const minutes = (ms: number) => {
 
 // The PC: Pair… shows a code (the port opens) until the phone pairs, the code runs out, Cancel or
 // Settings closes. 3 wrong tries: a new code; 3 codes used up: pairing stops. Once paired: where
-// the phone's notifications (PhoneAppsSettings.tsx) and where its pop-up shows (PopupPlaceSettings.tsx).
+// the phone's notifications (PhoneAppsSettings.tsx), where its pop-up shows (PopupPlaceSettings.tsx)
+// and its files (PhoneFilesRows).
 export function PhoneSection({ background, onBackground }: {
   background: Background
   onBackground: (change: Partial<Background>) => void
@@ -126,11 +129,66 @@ export function PhoneSection({ background, onBackground }: {
         <>
           <h4 className="settings-card-sub">{t('Pop-up')}</h4>
           <PhonePopupPlace background={background} onChange={onBackground} />
+          <h4 className="settings-card-sub">{t('Files')}</h4>
+          <PhoneFilesRows phone={pairing.name} />
           {/* Last: the app list can be long */}
           <h4 className="settings-card-sub">{t('Notifications')}</h4>
           <PhoneAppsSettings />
         </>
       )}
+    </>
+  )
+}
+
+// Settings → Phone → Files (phoneFiles.ts): the folder the phone's files are saved in (Downloads\SyncR
+// by default, this PC only) and the switch for "<phone> (SyncR)" in Explorer's Send to menu (off
+// by default; it goes when the pairing is forgotten).
+function PhoneFilesRows({ phone }: { phone: string }) {
+  const [folder, setFolder] = useState<string | null>(null)
+  const [sendTo, setSendToShown] = useState<boolean | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    void saveFolder().then(setFolder).catch((e) => setError(String(e)))
+    void sendToOn().then(setSendToShown).catch(() => setSendToShown(false))
+  }, [])
+
+  async function change() {
+    setError(null)
+    try {
+      const used = await pickSaveFolder()
+      if (used) setFolder(used)
+    } catch (e) {
+      setError(String(e))
+    }
+  }
+
+  async function flip(on: boolean) {
+    setError(null)
+    setSendToShown(on)
+    try {
+      await setSendTo(on ? phone : null)
+    } catch (e) {
+      setSendToShown(!on)
+      setError(t("Couldn't change Explorer's Send to menu: {error}", { error: String(e) }))
+    }
+  }
+
+  return (
+    <>
+      <SettingRow label={t('Save received files in')} desc={<span title={folder ?? undefined}>{folder ? shortFolder(folder) : '…'}</span>}>
+        <button className="setting-button" onClick={() => void change()}>
+          {t('Change…')}
+        </button>
+      </SettingRow>
+      <SettingRow
+        label={t("Add to Explorer's Send to menu")}
+        desc={t('Right-click → Send to → {name}', { name: `${phone} (SyncR)` /* i18n-ok: the shortcut's name */ })}
+        about={t("Sends files and folders from Explorer to the phone. On Windows 11 it's under Show more options (or Shift + right-click). Works with SyncR in the tray, and opens it when it's closed.")}
+      >
+        <input type="checkbox" checked={sendTo ?? false} disabled={sendTo === null} onChange={(e) => void flip(e.target.checked)} />
+      </SettingRow>
+      {error && <p className="dialog-error settings-error">{error}</p>}
     </>
   )
 }

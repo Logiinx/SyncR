@@ -12,15 +12,19 @@ import { isPcApp } from './platform'
 // comes here and shows as a short line in the pop-up corner for 2 s, no buttons (mockup
 // phone-send.html 3B option 1): with the phone's cards, in their own window if they have one.
 // Kept in localStorage so the pop-up windows, which have their own page, see it (like the
-// "Added to queue" card, queuedNote.ts). One at a time, the latest.
+// "Added to queue" card, queuedNote.ts). One at a time, the latest. Also the outcome of files sent
+// from Explorer's Send to while SyncR isn't in front (phoneFiles.ts): `what` "files", its words
+// made there.
 
 type Outcome = {
-  what: 'sent' | 'not-sent' | 'copied' | 'not-copied' | 'link' | 'link-failed'
+  what: 'sent' | 'not-sent' | 'copied' | 'not-copied' | 'link' | 'link-failed' | 'files'
   reason: 'empty' | 'too-long' | 'not-connected' | 'no-answer' | null // not-sent only
 }
 export interface ClipNote extends Outcome {
   name: string // the phone's
   at: number // ms; also the line's key, so a newer one starts its own fade
+  text?: string // "files" only
+  failed?: boolean
 }
 const KEY = 'syncr.phoneClipNote'
 const CHANGED = 'phone-clip-note-change' // i18n-ok
@@ -58,8 +62,10 @@ export function useClipNote() {
 }
 
 // The line's words; failed = shown in red
-export function clipNoteText({ what, reason, name }: ClipNote): { text: string; failed: boolean } {
+export function clipNoteText({ what, reason, name, text, failed }: ClipNote): { text: string; failed: boolean } {
   switch (what) {
+    case 'files':
+      return { text: text ?? '', failed: failed ?? false }
     case 'sent':
       return { text: t('Sent to {name}', { name }), failed: false }
     case 'copied':
@@ -78,6 +84,10 @@ export function clipNoteText({ what, reason, name }: ClipNote): { text: string; 
     : t("Not sent: {name} didn't answer", { name })
   return { text: why, failed: true }
 }
+
+// Files sent from Explorer (phoneFiles.ts)
+export const showFilesNote = (text: string, failed: boolean) =>
+  saveClipNote({ what: 'files', reason: null, name: currentPairing()?.name ?? '', at: Date.now(), text, failed })
 
 // The 📋 icon in the 📱 list
 export const sendClipboardToPhone = () => void invoke('phone_clipboard_send').catch((error) => console.error('Phone clipboard:', error))

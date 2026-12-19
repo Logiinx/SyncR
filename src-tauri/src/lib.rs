@@ -544,7 +544,12 @@ pub fn run() {
   // the tray) shows the running one instead. Must be the first plugin.
   #[cfg(desktop)]
   let builder = builder
-    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+    // Started again: Explorer's Send to (the files go to the phone), else the window comes back
+    .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+      if !phone_files::pc::from_explorer(app, &args, false) {
+        show_main(app);
+      }
+    }))
     // "Start with Windows" setting (desktop.ts): starts with --hidden, see started_hidden()
     .plugin(tauri_plugin_autostart::init(
       tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -684,7 +689,10 @@ pub fn run() {
       phone_files::pc::phone_files_folder,
       phone_files::pc::phone_files_pick_folder,
       phone_files::pc::phone_files_open,
-      phone_files::pc::phone_files_show
+      phone_files::pc::phone_files_show,
+      phone_files::pc::phone_files_explorer_take,
+      phone_files::pc::phone_files_send_to_on,
+      phone_files::pc::phone_files_send_to
     ])
     // The link with the phone: its port, the pairing code (phone_service.rs), the connection
     // (link_session.rs), the phone's notifications, the clipboard and files on it
@@ -725,6 +733,8 @@ pub fn run() {
         widget_menu::init(app.handle().clone());
         phone_notifications::pc::tell_page(app.handle());
         phone_clipboard::pc::init(app.handle());
+        // Started by Explorer's Send to: the files wait for the page
+        phone_files::pc::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>(), true);
 
         // Back to its saved size and place, still hidden (the page shows it)
         if let Some(window) = app.get_webview_window("main") {

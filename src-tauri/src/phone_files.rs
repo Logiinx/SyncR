@@ -13,7 +13,7 @@
 use crate::file_transfer::{Batch, Cancel, Connection, Failure};
 use crate::link_session::{Links, Listener};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -149,6 +149,8 @@ pub mod pc {
     cancels: Mutex<HashMap<u64, Arc<Cancel>>>,
     folder: Mutex<Option<PathBuf>>,
     next: AtomicU64,
+    explorer: Mutex<Vec<Vec<PathBuf>>>, // Explorer's sends the page hasn't taken yet
+    page_ready: AtomicBool,
   }
 
   impl PcFiles {
@@ -194,12 +196,14 @@ pub mod pc {
   /// Sends files and folders to the phone, after the ones already sending. Gives the send's id;
   /// what happens next comes as events (a missing file: "failed" at once).
   #[tauri::command]
-  pub async fn phone_files_send(app: AppHandle, paths: Vec<String>) -> Result<u64, String> {
-    crate::phone_service::off_main(move || send(&app, paths.into_iter().map(PathBuf::from).collect())).await
+  pub async fn phone_files_send(app: AppHandle, paths: Vec<String>, explorer: Option<bool>) -> Result<u64, String> {
+    let explorer = explorer.unwrap_or(false);
+    crate::phone_service::off_main(move || send(&app, paths.into_iter().map(PathBuf::from).collect(), explorer)).await
   }
 
-  /// The page gets the `paths` with "queued" (or a failure before it), for its Try again
-  pub fn send(app: &AppHandle, paths: Vec<PathBuf>) -> u64 {
+  /// The page gets the `paths` with "queued" (or a failure before it), for its Try again, and
+  /// `explorer` (sent from Explorer's Send to: the outcome may show as the corner line)
+  pub fn send(app: &AppHandle, paths: Vec<PathBuf>, explorer: bool) -> u64 {
     let state = app.state::<PcFiles>();
     let id = state.id();
     let shown: Vec<String> = paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
@@ -210,11 +214,11 @@ pub mod pc {
           Failure::Unreadable(name) => Some(name.clone()),
           _ => None,
         };
-        tell(app, json!({ "id": id, "out": true, "what": "failed", "reason": failure.name(), "name": name, "paths": shown }));
+        tell(app, json!({ "id": id, "out": true, "what": "failed", "reason": failure.name(), "name": name, "paths": shown, "explorer": explorer }));
         return id;
       }
     };
-    tell(app, json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch, "paths": shown }));
+    tell(app, json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch, "paths": shown, "explorer": explorer }));
     let cancel = state.cancel_for(id);
     let mut queue = state.queue.lock().unwrap();
     let queue = queue.get_or_insert_with(|| {
@@ -306,7 +310,7 @@ pub mod pc {
         }
         if !paths.is_empty() {
           let app = app.clone();
-          std::thread::spawn(move || send(&app, paths)); // reads folders: not on the window's thread
+          std::thread::spawn(move || send(&app, paths, false)); // reads folders: not on the window's thread
         }
         Ok(())
       }));
@@ -391,6 +395,102 @@ pub mod pc {
   #[tauri::command]
   pub fn phone_files_show(app: AppHandle, path: String) -> Result<(), String> {
     app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+  }
+
+  // --- Explorer's Send to (mockup phone-send.html 1D) ------------------------------------------
+
+  /// What the shortcut adds before the paths Explorer gives
+  const SEND_TO_ARG: &str = "--send-to-phone";
+  /// The end of the shortcut's name: "<phone> (SyncR).lnk"
+  const SEND_TO_END: &str = " (SyncR).lnk";
+
+  /// SyncR started (`starting`) or started again (single instance) by Explorer's Send to: the
+  /// paths wait for the page, which sends them once ready (after the PIN unlock: the link needs
+  /// the pairing). False: not a Send to, the caller shows the window as usual. A running SyncR
+  /// still locked shows its window, for the unlock; a starting one shows it anyway.
+  pub fn from_explorer(app: &AppHandle, args: &[String], starting: bool) -> bool {
+    let Some(at) = args.iter().position(|arg| arg == SEND_TO_ARG) else { return false };
+    let paths: Vec<PathBuf> = args[at + 1..].iter().map(PathBuf::from).collect();
+    if paths.is_empty() {
+      return true;
+    }
+    let state = app.state::<PcFiles>();
+    state.explorer.lock().unwrap().push(paths);
+    let _ = app.emit("phone-files-explorer", ());
+    if !starting && !state.page_ready.load(Ordering::Relaxed) {
+      crate::show_main(app);
+    }
+    true
+  }
+
+  /// The page (main window, once unlocked) takes Explorer's waiting sends, at start and at each
+  /// "phone-files-explorer"
+  #[tauri::command]
+  pub fn phone_files_explorer_take(app: AppHandle) -> Vec<Vec<String>> {
+    let state = app.state::<PcFiles>();
+    state.page_ready.store(true, Ordering::Relaxed);
+    let taken = std::mem::take(&mut *state.explorer.lock().unwrap());
+    taken.into_iter().map(|paths| paths.into_iter().map(|path| path.to_string_lossy().into_owned()).collect()).collect()
+  }
+
+  fn send_to_folder(app: &AppHandle) -> Result<PathBuf, String> {
+    let roaming = app.path().data_dir().map_err(|e| e.to_string())?;
+    Ok(roaming.join("Microsoft").join("Windows").join("SendTo"))
+  }
+
+  fn send_to_links(app: &AppHandle) -> Vec<PathBuf> {
+    let Ok(folder) = send_to_folder(app) else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+    entries.flatten().map(|entry| entry.path()).filter(|path| path.to_string_lossy().ends_with(SEND_TO_END)).collect()
+  }
+
+  /// Settings → Phone's switch: on when a "<phone> (SyncR)" shortcut is in Send to
+  #[tauri::command]
+  pub fn phone_files_send_to_on(app: AppHandle) -> bool {
+    !send_to_links(&app).is_empty()
+  }
+
+  /// Puts "<phone> (SyncR)" in Explorer's Send to (pointing at this SyncR), or takes it away
+  /// (`phone` None: switched off, or the pairing forgotten). Any older one goes first (another
+  /// phone's name, or a SyncR somewhere else).
+  #[tauri::command]
+  pub async fn phone_files_send_to(app: AppHandle, phone: Option<String>) -> Result<(), String> {
+    crate::phone_service::off_main(move || {
+      for old in send_to_links(&app) {
+        std::fs::remove_file(&old).map_err(|e| e.to_string())?;
+      }
+      let Some(phone) = phone else { return Ok(()) };
+      let folder = send_to_folder(&app)?;
+      std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+      let name: String = phone.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c }).collect();
+      let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+      make_shortcut(&folder.join(format!("{}{SEND_TO_END}", name.trim())), &exe)
+    })
+    .await?
+  }
+
+  #[cfg(windows)]
+  fn make_shortcut(link: &std::path::Path, exe: &std::path::Path) -> Result<(), String> {
+    use windows::core::{Interface, HSTRING};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+
+    unsafe {
+      let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); // already done on this thread: fine
+      let made = (|| -> windows::core::Result<()> {
+        let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        shortcut.SetPath(&HSTRING::from(exe.as_os_str()))?;
+        shortcut.SetArguments(&HSTRING::from(SEND_TO_ARG))?;
+        shortcut.SetIconLocation(&HSTRING::from(exe.as_os_str()), 0)?;
+        shortcut.cast::<IPersistFile>()?.Save(&HSTRING::from(link.as_os_str()), true)
+      })();
+      made.map_err(|e| e.to_string())
+    }
+  }
+
+  #[cfg(not(windows))]
+  fn make_shortcut(_link: &std::path::Path, _exe: &std::path::Path) -> Result<(), String> {
+    Err("Windows only".into()) // i18n-ok
   }
 }
 

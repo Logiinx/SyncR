@@ -653,6 +653,19 @@ export const settings = {
   'Not received: the link was cut': 'Non reçu : la liaison a été coupée',
   'Show in folder': 'Afficher dans le dossier',
   'Couldn’t open it: moved or deleted?': 'Impossible de l’ouvrir : déplacé ou supprimé ?',
+  // Files sent from Explorer's Send to while SyncR isn't in front: the corner line (phoneFiles.ts)
+  '{file} sent to {name}': '{file} envoyé à {name}',
+  '{n} file sent to {name}': '{n} fichier envoyé à {name}',
+  '{n} files sent to {name}': '{n} fichiers envoyés à {name}',
+  // Settings → Phone → Files (PhoneSettings.tsx)
+  Files: 'Fichiers',
+  'Save received files in': 'Enregistrer les fichiers reçus dans',
+  'Change…': 'Changer…',
+  "Add to Explorer's Send to menu": 'Ajouter au menu Envoyer vers de l’Explorateur',
+  'Right-click → Send to → {name}': 'Clic droit → Envoyer vers → {name}',
+  "Sends files and folders from Explorer to the phone. On Windows 11 it's under Show more options (or Shift + right-click). Works with SyncR in the tray, and opens it when it's closed.":
+    'Envoie des fichiers et dossiers de l’Explorateur au téléphone. Sous Windows 11, c’est dans Afficher d’autres options (ou Maj + clic droit). Marche avec SyncR dans la zone de notification, et l’ouvre s’il est fermé.',
+  "Couldn't change Explorer's Send to menu: {error}": 'Impossible de modifier le menu Envoyer vers de l’Explorateur : {error}',
   "Paired for now, but Windows couldn't store the pairing: pair the phone again after the next start.":
     'Associé pour l’instant, mais Windows n’a pas pu enregistrer l’association : associez à nouveau le téléphone après le prochain démarrage.',
   "Android couldn't store the pairing. On the PC: Settings → Phone → Pair… for a new code.":

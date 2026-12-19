@@ -7,6 +7,8 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **New:** send files to the phone: the ⬆ in the 📱 list, or drop them on 📱 (PC only)
 - **New:** files from the phone pop up, with Open and Show in folder (PC only)
+- **New:** send to the phone from Explorer's Send to menu: Settings → Phone (PC only)
+- **New:** choose where files from the phone are saved: Settings → Phone (PC only)
 
 ## [2.10.0] - 2026-12-19
 

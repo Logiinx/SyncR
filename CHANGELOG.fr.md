@@ -7,6 +7,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Nouveau :** envoyer des fichiers au téléphone : le ⬆ de la liste 📱, ou les déposer sur 📱 (PC uniquement)
 - **Nouveau :** les fichiers du téléphone s’affichent en pop-up, avec Ouvrir et Afficher dans le dossier (PC uniquement)
+- **Nouveau :** envoyer au téléphone depuis le menu Envoyer vers de l’Explorateur : Paramètres → Téléphone (PC uniquement)
+- **Nouveau :** choisir où enregistrer les fichiers du téléphone : Paramètres → Téléphone (PC uniquement)
 
 ## [2.10.0] - 2026-12-19
 

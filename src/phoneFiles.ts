@@ -3,7 +3,9 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { plural, t } from './i18n'
 import { fileSize } from './mailFiles'
-import { currentPairing } from './phoneLink'
+import { read, write } from './localState'
+import { showFilesNote } from './phoneClipboard'
+import { currentPairing, onPairingChange, type Pairing } from './phoneLink'
 import { isPcApp } from './platform'
 
 // Files sent to the phone (phase 5, release 2), the PC's page. Rust does the work
@@ -11,7 +13,9 @@ import { isPcApp } from './platform'
 // at the top of the 📱 list (progress, speed, ✕; "Sent" for a few seconds then gone; failed = red
 // + Try again) and a thin bar under the 📱 button while one is on its way (mockup phone-send.html
 // 2A). Ways to send: the upload arrow in the list's head (Windows' picker) and files dropped on
-// the 📱 button (1C). Main window only; receiving is the pop-up's card (phoneReceived.ts).
+// the 📱 button (1C), and Explorer's Send to (1D, a switch in Settings → Phone): its outcome also
+// shows as the corner line when SyncR isn't in front. Main window only; receiving is the pop-up's
+// card (phoneReceived.ts), saved in the folder chosen in Settings → Phone.
 
 export interface Batch {
   files: number
@@ -36,6 +40,7 @@ export type FilesEvent = {
   folder?: string
   files?: number
   bytes?: number
+  explorer?: boolean
 }
 export interface SendRow {
   id: number
@@ -47,6 +52,7 @@ export interface SendRow {
   speed: number | null // bytes a second, once known
   reason: Reason | null
   name: string | null // the unreadable file's
+  explorer: boolean // sent from Explorer's Send to
 }
 
 // "Sent" shows this long, then the row goes
@@ -91,12 +97,25 @@ export function speedOf(id: number, done: number) {
   return seconds >= 1 ? (done - first.done) / seconds : null
 }
 
+// Explorer's send ended while SyncR isn't in front (hidden in the tray, minimized or behind
+// Explorer): the outcome as the corner line (the row stays in the 📱 list)
+function fromExplorer(row: SendRow | undefined) {
+  if (!row?.explorer || document.hasFocus()) return
+  const phone = currentPairing()?.name ?? ''
+  if (row.state === 'failed') return showFilesNote(sendLine(row), true)
+  const one = row.batch?.count === 1 && row.batch.items[0]
+  showFilesNote(one ? t('{file} sent to {name}', { file: one, name: phone }) : plural(row.batch?.files ?? 0, '{n} file sent to {name}', '{n} files sent to {name}', { name: phone }), false)
+}
+
+const rowOf = (id: number) => rows.find((row) => row.id === id)
+
 function onEvent(event: FilesEvent) {
   if (!event.out) return // receiving: the pop-up's card (phoneReceived.ts)
   const { id } = event
+  const explorer = event.explorer ?? false
   switch (event.what) {
     case 'queued':
-      change([...rows, { id, paths: event.paths ?? [], batch: event.batch ?? null, state: 'waiting', done: 0, total: event.batch?.bytes ?? 0, speed: null, reason: null, name: null }])
+      change([...rows, { id, paths: event.paths ?? [], batch: event.batch ?? null, state: 'waiting', done: 0, total: event.batch?.bytes ?? 0, speed: null, reason: null, name: null, explorer }])
       return
     case 'progress':
       update(id, { state: 'sending', done: event.done ?? 0, total: event.total ?? 0, speed: speedOf(id, event.done ?? 0) })
@@ -104,23 +123,25 @@ function onEvent(event: FilesEvent) {
     case 'done':
       samples.delete(id)
       update(id, { state: 'sent' })
+      fromExplorer(rowOf(id))
       setTimeout(() => remove(id), SENT_SECONDS * 1000)
       return
     case 'failed': {
       samples.delete(id)
       if (event.reason === 'cancelled') return remove(id) // the ✕: nothing more to say
       const failed = { state: 'failed' as const, reason: event.reason ?? 'lost', name: event.name ?? null, speed: null }
-      if (rows.some((row) => row.id === id)) return update(id, failed)
+      if (rows.some((row) => row.id === id)) update(id, failed)
       // Failed before it was queued (a file it couldn't read)
-      change([...rows, { id, paths: event.paths ?? [], batch: null, done: 0, total: 0, ...failed }])
+      else change([...rows, { id, paths: event.paths ?? [], batch: null, done: 0, total: 0, explorer, ...failed }])
+      fromExplorer(rowOf(id))
     }
   }
 }
 
 // --- Actions -------------------------------------------------------------------------------------
 
-export function sendFiles(paths: string[]) {
-  if (paths.length > 0) void invoke('phone_files_send', { paths }).catch((error) => console.error('Phone files:', error))
+export function sendFiles(paths: string[], explorer = false) {
+  if (paths.length > 0) void invoke('phone_files_send', { paths, explorer }).catch((error) => console.error('Phone files:', error))
 }
 
 // The upload arrow: Windows' picker (files only: it can't mix files and folders)
@@ -271,11 +292,59 @@ function watchFileDrags() {
   window.addEventListener('drop', end, true)
 }
 
+// --- Settings → Phone: the save folder, Explorer's Send to -------------------------------------
+
+// The folder chosen for the phone's files (this PC only); none: Downloads\SyncR
+const FOLDER_KEY = 'syncr.phoneFilesFolder'
+
+// Tells Rust the chosen folder; gives the one in use
+const applyFolder = (path: string | null) => invoke<string>('phone_files_folder', { path })
+export const saveFolder = () => applyFolder(read<string | null>(FOLDER_KEY, null))
+
+// "Change…": Windows' folder picker; the folder now in use, or null when cancelled
+export async function pickSaveFolder(): Promise<string | null> {
+  const path = await invoke<string | null>('phone_files_pick_folder')
+  if (!path) return null
+  write(FOLDER_KEY, path)
+  return applyFolder(path)
+}
+
+// The switch: on = "<phone> (SyncR)" is in Explorer's Send to
+export const sendToOn = () => invoke<boolean>('phone_files_send_to_on')
+export const setSendTo = (phone: string | null) => invoke('phone_files_send_to', { phone })
+
+// Paired (also when read at start): an existing shortcut is made again, so it points at this
+// SyncR with this phone's name. Forgotten (here or on the phone): the shortcut goes.
+function followSendTo() {
+  let was: Pairing | null = null
+  const follow = () => {
+    const now = currentPairing()
+    if (now && !was) void sendToOn().then((on) => on && setSendTo(now.name)).catch((error) => console.error('Send to:', error))
+    else if (!now && was) void setSendTo(null).catch((error) => console.error('Send to:', error))
+    was = now
+  }
+  onPairingChange(follow)
+  follow()
+}
+
+// Explorer's sends wait in Rust until this page is ready (after the PIN unlock)
+async function takeFromExplorer() {
+  try {
+    for (const paths of await invoke<string[][]>('phone_files_explorer_take')) sendFiles(paths, true)
+  } catch (error) {
+    console.error('Phone files:', error)
+  }
+}
+
 // --- Start ---------------------------------------------------------------------------------------
 
-// Main window only (main.tsx)
+// Main window only (main.tsx), once unlocked
 export async function startPhoneFiles() {
   if (!isPcApp()) return
   watchFileDrags()
+  void saveFolder().catch((error) => console.error('Phone files folder:', error))
+  followSendTo()
   await listen<FilesEvent>('phone-files', ({ payload }) => onEvent(payload))
+  await listen('phone-files-explorer', () => void takeFromExplorer())
+  void takeFromExplorer()
 }

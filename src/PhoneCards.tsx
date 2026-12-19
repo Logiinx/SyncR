@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
-import { Check, Clipboard, Reply, SendHorizontal, Smartphone, X } from 'lucide-react'
+import { Check, Clipboard, Reply, SendHorizontal, Smartphone, Upload, X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
@@ -454,13 +454,14 @@ export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCan
 }
 
 // The phone clipboard's short line (phoneClipboard.ts; mockup phone-send.html 3B option 1): with
-// the phone's cards in the pop-up, 2 s, no buttons. Its strip red when it didn't work.
+// the phone's cards in the pop-up, 2 s, no buttons. Its strip red when it didn't work. Also files
+// sent from Explorer (phoneFiles.ts), with the upload arrow of the 📱 list.
 export function ClipLine({ note, fading }: { note: ClipNote; fading: boolean }) {
   const { text, failed } = clipNoteText(note)
   const style = failed ? ({ '--card-edge': 'var(--error)' } as CSSProperties) : undefined
   return (
     <div className={`reminder-alert clip-line${fading ? ' fading' : ''}`} style={style}>
-      <Clipboard size={15} />
+      {note.what === 'files' ? <Upload size={15} /> : <Clipboard size={15} />}
       <span className="clip-line-text">{text}</span>
     </div>
   )
