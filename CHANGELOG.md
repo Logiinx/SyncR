@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** Android app closing when tapping the purifier tile
+
 ## [2.9.2] - 2026-12-18
 
 **Video** (PC only)

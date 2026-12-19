@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.view.WindowManager
 import java.util.concurrent.Executors
 
 // The air purifier's quick settings tile, "Purifier": lit while it runs, its line shows the mode
@@ -36,9 +37,16 @@ class PurifierTile : TileService() {
 
   // The remote whenever there's a sign-in copy, even after a failed reading: it reads again at
   // once and says what went wrong. No copy: Settings → Air purifier.
+  // Android sometimes refuses the remote (the panel closing, just after an update): SyncR's
+  // purifier page instead, rather than a crash.
   override fun onClick() {
-    val link = Vesync.link(this)
-    if (link != null) showDialog(PurifierRemote(this, link)) else open(this, SETTINGS)
+    val link = Vesync.link(this) ?: return open(this, SETTINGS)
+    try {
+      showDialog(PurifierRemote(this, link))
+    } catch (error: WindowManager.BadTokenException) {
+      android.util.Log.w("SyncR", "Purifier tile: remote refused, page instead", error)
+      open(this, PAGE)
+    }
   }
 
   // The remote changed or read the purifier: shown on the tile if the panel is open
