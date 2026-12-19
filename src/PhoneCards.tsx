@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
-import { Check, Reply, SendHorizontal, Smartphone, X } from 'lucide-react'
+import { Check, Clipboard, Reply, SendHorizontal, Smartphone, X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
@@ -7,6 +7,7 @@ import { firstLetter, lineTime } from './MailCards'
 import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
 import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { sendFromPopup } from './popupWindow'
+import { clipNoteText, type ClipNote } from './phoneClipboard'
 import { chatId, pressPhoneButton, type ChatMessage, type NoticeButton, type NoticeChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's notifications as cards and rows (mockup phone-notifications.html, 1A/1C and 2): the
@@ -448,6 +449,19 @@ export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCan
         </div>
         <CardBar buttons={[{ label: t('Cancel'), icon: <X size={15} />, onClick: onCancel }, { label: t('Done'), icon: <Check size={15} />, filled: true, onClick: onDone }]} />
       </div>
+    </div>
+  )
+}
+
+// The phone clipboard's short line (phoneClipboard.ts; mockup phone-send.html 3B option 1): with
+// the phone's cards in the pop-up, 2 s, no buttons. Its strip red when it didn't work.
+export function ClipLine({ note, fading }: { note: ClipNote; fading: boolean }) {
+  const { text, failed } = clipNoteText(note)
+  const style = failed ? ({ '--card-edge': 'var(--error)' } as CSSProperties) : undefined
+  return (
+    <div className={`reminder-alert clip-line${fading ? ' fading' : ''}`} style={style}>
+      <Clipboard size={15} />
+      <span className="clip-line-text">{text}</span>
     </div>
   )
 }

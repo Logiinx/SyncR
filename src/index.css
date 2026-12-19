@@ -584,6 +584,42 @@ button {
   color: var(--text-dim);
 }
 
+/* 📋 Send the clipboard (mockup phone-send.html 1A): an icon only, like the head's text buttons,
+   grayed while not connected */
+.reminder-alerts-head button.phone-drop-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 3px 6px;
+}
+
+.reminder-alerts-head button.phone-drop-icon:disabled {
+  background: none;
+  color: var(--text-dim);
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The phone clipboard's short line in the pop-up (ClipLine; mockup phone-send.html 3B option 1):
+   icon + one line of text, the cards' strip on its left */
+.reminder-alert.clip-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.clip-line svg {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+.clip-line-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* A chat read on the phone (no notification there now): no color strip, its name dim, not bold */
 .reminder-alert.card-line.phone-chat-read .card-line-name {
   color: var(--text-dim);

@@ -32,7 +32,8 @@ import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './Vid
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
 import { isPcApp } from './platform'
 import { closePhonePopped, dismissPhoneNotices, usePhonePopped, type PhonePopped } from './phoneNotices'
-import { phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
+import { ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
+import { CLIP_FADE_SECONDS, clipAtOf, clipFadeKey, closeClipNote, useClipNote } from './phoneClipboard'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's and the air
@@ -48,7 +49,10 @@ function ReminderPopup() {
   const queued = useQueuedNote()
   const videos = useShownVideoAlerts(useVideoAlerts()) ?? []
   const popped = usePhonePopped()
-  const phone = usePhoneOwnWindow() ? NO_PHONE : popped // in their own window (PhonePopup below)
+  const phoneOwn = usePhoneOwnWindow()
+  const phone = phoneOwn ? NO_PHONE : popped // in their own window (PhonePopup below)
+  const clipNote = useClipNote()
+  const clip = phoneOwn ? null : clipNote // with the phone's cards (phoneClipboard.ts)
   useGmailAccounts() // redraws the cards when an account's color changes
   usePopupSounds(due, mails, battery, filter, videos.map(({ alert }) => alert.id))
   const listRef = useRef<HTMLDivElement>(null) // SyncR's own box (the reader opens in it)
@@ -187,6 +191,7 @@ function ReminderPopup() {
   // The same list until the cards change (a new one each time would restart the fade timers)
   const videoKeys = videos.map(({ alert }) => videoFadeKey(alert.id)).join(' ')
   const queuedKey = queued && queuedFadeKey(queued.at)
+  const clipKey = clip && clipFadeKey(clip.at)
   const phoneList = phoneFadeList(phone.notices)
   const [replying, setReplying] = useState<Set<string>>(new Set()) // phone cards being answered: they don't fade
   const fadeCards = useMemo(
@@ -197,8 +202,9 @@ function ReminderPopup() {
       ...(videoKeys ? videoKeys.split(' ').map((key) => ({ key })) : []),
       ...phoneFadeCards(phoneList, replying),
       ...(queuedKey ? [{ key: queuedKey, fadeAfter: QUEUED_FADE_SECONDS }] : []),
+      ...clipFade(clipKey),
     ],
-    [battery, filter, mails, videoKeys, phoneList, replying, queuedKey],
+    [battery, filter, mails, videoKeys, phoneList, replying, queuedKey, clipKey],
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
@@ -275,6 +281,7 @@ function ReminderPopup() {
           onClose={closePhonePopped}
           onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
         />
+        {clip && <ClipLine note={clip} fading={fading.has(clipFadeKey(clip.at))} />}
       </div>
     )}
     </div>
@@ -285,6 +292,8 @@ function ReminderPopup() {
 }
 
 const NO_PHONE: PhonePopped = { notices: [], apps: {} }
+// The phone clipboard's line fades after its own 2 s, whatever the setting
+const clipFade = (key: string | null) => (key ? [{ key, fadeAfter: CLIP_FADE_SECONDS }] : [])
 
 // The phone's own pop-up window (Settings → Phone → Pop-up, a spot of its own: popupWindow.ts):
 // only the phone's cards, sized and placed like the other pop-up, fading the same way (paused
@@ -293,6 +302,7 @@ const NO_PHONE: PhonePopped = { notices: [], apps: {} }
 export function PhonePopup() {
   useLanguage()
   const phone = usePhonePopped()
+  const clip = useClipNote()
   const moving = usePhoneMoving()
   const listRef = useRef<HTMLDivElement>(null)
   const movingRef = useRef(moving)
@@ -335,7 +345,8 @@ export function PhonePopup() {
   }, [moving])
   const phoneList = phoneFadeList(phone.notices)
   const [replying, setReplying] = useState<Set<string>>(new Set())
-  const fadeCards = useMemo(() => phoneFadeCards(phoneList, replying), [phoneList, replying])
+  const clipKey = clip && clipFadeKey(clip.at)
+  const fadeCards = useMemo(() => [...phoneFadeCards(phoneList, replying), ...clipFade(clipKey)], [phoneList, replying, clipKey])
   const { fading } = useFade(fadeCards, moving)
   return (
     <div ref={listRef} className={`reminder-popup${moving ? ' moving' : ''}`} role="alert">
@@ -351,6 +362,7 @@ export function PhonePopup() {
           onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
         />
       )}
+      {!moving && clip && <ClipLine note={clip} fading={fading.has(clipFadeKey(clip.at))} />}
     </div>
   )
 }
@@ -375,8 +387,8 @@ function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery:
 // the pop-up or a mail is open to read: then every card starts its delay again afterwards.
 // Opened (read) cards don't fade. A faded email goes as "missed" (mailAlerts.ts); its mail
 // stays unread. A faded battery or filter card goes like ✕, a faded video card like ✕, a faded phone
-// card only from the pop-up (still on the phone). The "Added to queue" card has its own few
-// seconds (fadeAfter), whatever the setting.
+// card only from the pop-up (still on the phone). The "Added to queue" card and the phone
+// clipboard's line have their own few seconds (fadeAfter), whatever the setting.
 const FADE_OUT_MS = 400 // the fade itself (index.css, .reminder-alert.fading)
 
 // `version`: a card updated in place (a phone chat's new message) counts as new again.
@@ -430,6 +442,11 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number; ver
       timers.push(setTimeout(() => {
         setFading((keys) => new Set(keys).add(mail.key))
         const out = loadAppearance().animations ? FADE_OUT_MS : 0
+        const clipAt = clipAtOf(mail.key)
+        if (clipAt !== null) {
+          timers.push(setTimeout(() => closeClipNote(clipAt), out))
+          return
+        }
         if (mail.key.startsWith(phoneFadeKey(''))) {
           timers.push(setTimeout(() => closePhonePopped([mail.key.slice(phoneFadeKey('').length)]), out))
           return

@@ -31,6 +31,7 @@ import { startPurifierStrip } from './purifierStrip'
 import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
 import { startPhoneLink } from './phoneLink'
+import { startPhoneClipboard } from './phoneClipboard'
 import { renewTokenEarly, warmConnections } from './dropbox'
 
 // The desktop pop-up windows (reminders etc., the phone's own) load this same page (popupWindow.ts)
@@ -87,6 +88,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followLinkSites()
     followWindowLayout()
     void startPhoneLink()
+    void startPhoneClipboard() // follows the pairing once startPhoneLink has read it
     startAirPurifier() // needs the VeSync sign-in, decrypted above
     startPurifierStrip()
     root.render(<StrictMode><App /></StrictMode>)

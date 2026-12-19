@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { changed, db } from './db'
 import { setLanguageChoice, subscribe, t, validChoice, type LanguageChoice } from './i18n'
 import { isPcApp } from './platform'
+import { currentPairing, onPairingChange } from './phoneLink'
 
 // The language picked in Settings: synced, so every device follows it. "device" lets each one
 // follow its own system language. Nothing saved yet: same as "device".
@@ -29,10 +30,15 @@ export function followLanguageChoice() {
 }
 
 // The tray menu is drawn by Windows, not by the page, so it gets its words sent over: at start
-// (before the PIN lock, the language is known by then) and when the language changes.
+// (before the PIN lock, the language is known by then) and when the language changes. "Send
+// clipboard to phone" only while a phone is paired (phoneClipboard.ts): sent again when that changes.
 export function startTrayTexts() {
   if (!isPcApp()) return
-  const send = () => invoke('set_tray_texts', { open: t('Open SyncR'), quit: t('Quit SyncR') }).catch(console.error)
+  const send = () => {
+    const phone = currentPairing() ? t('Send clipboard to phone') : null
+    invoke('set_tray_texts', { open: t('Open SyncR'), quit: t('Quit SyncR'), send: phone }).catch(console.error)
+  }
   void send()
   subscribe(() => void send())
+  onPairingChange(() => void send())
 }

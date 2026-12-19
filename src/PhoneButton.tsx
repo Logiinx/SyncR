@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Smartphone } from 'lucide-react'
+import { Clipboard, Smartphone } from 'lucide-react'
 import { plural, t } from './i18n'
 import { currentZoom } from './appearance'
 import { CountBadge } from './CountBadge'
@@ -10,6 +10,7 @@ import { useLink, usePairing, type LinkState } from './phoneLink'
 import { OPEN_PHONE_CHAT } from './popupWindow'
 import { chatId, dismissPhoneNotices, usePhoneChats, usePhoneNotices, type PhoneApp, type PhoneNotice } from './phoneNotices'
 import { isPcApp } from './platform'
+import { sendClipboardToPhone } from './phoneClipboard'
 import { FillSwitch } from './tabLines'
 
 // The 📱 button in the title bar, before the sync cloud (PC only, once a phone is paired; mockup
@@ -162,6 +163,16 @@ function PhoneDrop({ name, link, notices, apps, start }: {
           </span>
         </span>
         {chats.length > 0 && <FillSwitch className="phone-drop-switch" options={sides} value={side} onChange={pick} label={t('Show')} />}
+        {/* What's copied, to the phone (phoneClipboard.ts; mockup phone-send.html 1A): grayed while not connected */}
+        <button
+          className="phone-drop-icon"
+          onClick={sendClipboardToPhone}
+          disabled={!link.connected}
+          title={t('Send the clipboard to the phone')}
+          aria-label={t('Send the clipboard to the phone')}
+        >
+          <Clipboard size={15} />
+        </button>
         {side === 'notices' && count > 1 && (
           <button onClick={() => dismissPhoneNotices(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>
         )}

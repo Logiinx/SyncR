@@ -15,6 +15,7 @@ import { useLowAlert } from './mouseBattery'
 import { useFilterAlert } from './filterAlert'
 import { useQueuedNote } from './queuedNote'
 import { usePhonePopped } from './phoneNotices'
+import { useClipNote } from './phoneClipboard'
 import { formatDue } from './reminders'
 import { eventColor } from './calendarEvents'
 import { isPcApp } from './platform'
@@ -195,7 +196,8 @@ function ReminderAlerts() {
   const filter = useFilterAlert() // PC: and the air purifier filter's
   const videos = useShownVideoAlerts(useVideoAlerts()) // PC: new videos of bell channels
   const queued = useQueuedNote() // PC: "Added to queue" (the link shortcut, videoPaste.ts)
-  const phone = usePhonePopped().notices.length // PC: the phone's notifications (phase 3)
+  const clip = useClipNote() // PC: the phone clipboard's short line, with the phone's cards
+  const phone = usePhonePopped().notices.length + (clip ? 1 : 0) // PC: the phone's notifications (phase 3)
   const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0) + (filter ? 1 : 0), phone)
   const showCards = !isPcApp() || popupFailed
   useChime(showCards ? due : undefined)

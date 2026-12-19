@@ -78,6 +78,9 @@ function subscribe(listener: () => void) {
 }
 
 export const usePairing = () => useSyncExternalStore(subscribe, () => current)
+// Outside React (the phone clipboard, the tray menu): the pairing now, and a call on each change
+export const currentPairing = () => current
+export const onPairingChange = subscribe
 
 // Both apps only (Settings shows the section only there)
 export const linkAvailable = () => isPcApp() || isAndroidApp()

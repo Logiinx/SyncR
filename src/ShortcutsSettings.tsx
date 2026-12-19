@@ -8,6 +8,7 @@ import { useWindowLayout } from './windowLayout'
 import { useBlackScreen } from './blackScreen'
 import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
+import { usePairing } from './phoneLink'
 
 // Settings → Shortcuts (user, 2026-12-16; mockup shortcuts-page.html 1A): every SyncR shortcut,
 // view only, in groups by where it works. Only what works here: a module turned off, or one this
@@ -27,6 +28,7 @@ export default function ShortcutsSection() {
   const blackScreen = useBlackScreen()
   const hardware = useHardware()
   const spotify = useSpotify()
+  const paired = usePairing() !== null // Ctrl+Alt+C exists only then (phoneClipboard.ts)
   const video = hasVideo() && videoAllowed && videoModule
   const widgets = pc && (hardware.on || spotify.on)
 
@@ -105,6 +107,7 @@ export default function ShortcutsSection() {
         },
         pc && blackScreen.on && { name: t('Black screen'), keys: [keys('Ctrl', 'Alt', shift, 'B')] }, // i18n-ok
         pc && video && { name: t('Add a copied video link'), keys: [keys('Ctrl', 'Alt', shift, 'V')] }, // i18n-ok
+        pc && paired && { name: t('Send the copied text to the phone'), keys: [keys('Ctrl', 'Alt', 'C')] }, // i18n-ok
         widgets && { name: t('Widget size'), desc: t('Over the Hardware or Spotify widget.'), keys: [keys('Ctrl', t('Wheel|mouse'))] }, // i18n-ok
       ],
     },

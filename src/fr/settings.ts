@@ -609,6 +609,18 @@ export const settings = {
   'Answered in {ms} ms': 'Réponse en {ms} ms',
   'No answer': 'Pas de réponse',
   'Ping from {name}': 'Ping de {name}',
+  // The phone clipboard (phoneClipboard.ts): the 📱 list's icon, Settings → Shortcuts, the pop-up's line
+  'Send the clipboard to the phone': 'Envoyer le presse-papiers au téléphone',
+  'Send the copied text to the phone': 'Envoyer le texte copié au téléphone',
+  'Sent to {name}': 'Envoyé à {name}',
+  'Copied from {name}': 'Copié depuis {name}',
+  'Link from {name} opened': 'Lien de {name} ouvert',
+  "Link from {name} couldn't open": 'Le lien de {name} n’a pas pu s’ouvrir',
+  "Text from {name} couldn't be copied": 'Le texte de {name} n’a pas pu être copié',
+  'Not sent: no text copied': 'Non envoyé : aucun texte copié',
+  'Not sent: the text is too long': 'Non envoyé : le texte est trop long',
+  "Not sent: {name} isn't connected": 'Non envoyé : {name} n’est pas connecté',
+  "Not sent: {name} didn't answer": 'Non envoyé : {name} n’a pas répondu',
   "Paired for now, but Windows couldn't store the pairing: pair the phone again after the next start.":
     'Associé pour l’instant, mais Windows n’a pas pu enregistrer l’association : associez à nouveau le téléphone après le prochain démarrage.',
   "Android couldn't store the pairing. On the PC: Settings → Phone → Pair… for a new code.":
