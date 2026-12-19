@@ -120,7 +120,7 @@ impl Listener for Files {
 /// another; the phone's files are saved in the folder chosen in Settings → Phone
 /// (Downloads\SyncR by default). Everything is told to the page as "phone-files" events, to every
 /// window (the receiving card shows in the phone's pop-up): `id`, `out` (sending or receiving),
-/// `what` = queued (with `batch`), progress (`done`, `total`), done (receiving: `items` saved,
+/// `what` = queued (with `batch`; sending: `paths`), progress (`done`, `total`), done (receiving: `items` saved,
 /// `folder`), failed (`reason`: a `Failure` name, `name` for "unreadable").
 #[cfg(desktop)]
 pub mod pc {
@@ -198,17 +198,23 @@ pub mod pc {
     crate::phone_service::off_main(move || send(&app, paths.into_iter().map(PathBuf::from).collect())).await
   }
 
+  /// The page gets the `paths` with "queued" (or a failure before it), for its Try again
   pub fn send(app: &AppHandle, paths: Vec<PathBuf>) -> u64 {
     let state = app.state::<PcFiles>();
     let id = state.id();
+    let shown: Vec<String> = paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
     let outgoing = match file_transfer::prepare(&paths) {
       Ok(outgoing) => outgoing,
       Err(failure) => {
-        failed(app, id, true, &failure);
+        let name = match &failure {
+          Failure::Unreadable(name) => Some(name.clone()),
+          _ => None,
+        };
+        tell(app, json!({ "id": id, "out": true, "what": "failed", "reason": failure.name(), "name": name, "paths": shown }));
         return id;
       }
     };
-    tell(app, json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch }));
+    tell(app, json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch, "paths": shown }));
     let cancel = state.cancel_for(id);
     let mut queue = state.queue.lock().unwrap();
     let queue = queue.get_or_insert_with(|| {
@@ -259,6 +265,56 @@ pub mod pc {
       Some(picked.into_iter().filter_map(|path| path.into_path().ok()).map(|path| path.to_string_lossy().into_owned()).collect())
     })
     .await
+  }
+
+  /// Files dropped on the 📱 button (mockup phone-send.html 1C). Windows' own drop stays off (so
+  /// images still drop into notes), and a page never sees a dropped file's path: the page hands
+  /// the dropped files to WebView2 (`postMessageWithAdditionalObjects`, phoneFiles.ts), which
+  /// gives their paths here. Tauri's own messages are text, this one isn't, so each side skips
+  /// the other's.
+  #[cfg(windows)]
+  pub fn watch_drops(window: &WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2};
+    use webview2_com::{take_pwstr, WebMessageReceivedEventHandler};
+    use windows::core::{Interface, PWSTR};
+
+    let app = window.app_handle().clone();
+    let _ = window.with_webview(move |webview| unsafe {
+      let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut source = PWSTR::null();
+        args.Source(&mut source)?;
+        // Only the app's own page (a link never opens inside the window, but just in case)
+        let own = tauri::Url::parse(&take_pwstr(source))
+          .is_ok_and(|url| url.host_str() == Some("tauri.localhost") || (cfg!(debug_assertions) && url.host_str() == Some("localhost")));
+        let mut json = PWSTR::null();
+        args.WebMessageAsJson(&mut json)?;
+        let ours = serde_json::from_str::<serde_json::Value>(&take_pwstr(json)).is_ok_and(|message| message["syncr"] == "phone-drop");
+        if !own || !ours {
+          return Ok(());
+        }
+        let objects = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?.AdditionalObjects()?;
+        let mut count = 0;
+        objects.Count(&mut count)?;
+        let mut paths = Vec::new();
+        for index in 0..count {
+          let Ok(file) = objects.GetValueAtIndex(index).and_then(|object| object.cast::<ICoreWebView2File>()) else { continue };
+          let mut path = PWSTR::null();
+          if file.Path(&mut path).is_ok() {
+            paths.push(PathBuf::from(take_pwstr(path)));
+          }
+        }
+        if !paths.is_empty() {
+          let app = app.clone();
+          std::thread::spawn(move || send(&app, paths)); // reads folders: not on the window's thread
+        }
+        Ok(())
+      }));
+      if let Ok(core) = webview.controller().CoreWebView2() {
+        let mut token = Default::default();
+        let _ = core.add_WebMessageReceived(&handler, &mut token);
+      }
+    });
   }
 
   // --- Receiving -------------------------------------------------------------------------------

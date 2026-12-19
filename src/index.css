@@ -599,6 +599,141 @@ button {
   cursor: default;
 }
 
+/* Files sent to the phone (phoneFiles.ts, mockup phone-send.html). 1C: files dragged over the
+   window light the 📱 button up (connected only), with a tip under it while over it; its open list
+   lets the drag through to it. */
+.phone-button.drop-target {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 0 0 2px var(--link);
+}
+
+.phone-drop-tip {
+  position: fixed;
+  z-index: 30;
+  padding: 5px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-overlay);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.menu-backdrop.file-drag {
+  pointer-events: none;
+}
+
+.menu-backdrop.file-drag > .phone-drop {
+  pointer-events: auto;
+}
+
+/* 2A: a thin bar under the 📱 button while a send is on its way (moves only then) */
+.phone-send-thin {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 1px; /* below the link dot's ring */
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+
+.phone-send-thin > i,
+.phone-send-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--link);
+  transition: width 0.2s var(--ease-open);
+}
+
+/* 2A: each send's row at the top of the 📱 list (PhoneSends.tsx) */
+.phone-send {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px 9px 12px;
+}
+
+.phone-send-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--text-dim);
+}
+
+.phone-send-mid {
+  flex: 1;
+  min-width: 0;
+}
+
+.phone-send-name,
+.phone-send-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phone-send-name {
+  font-size: 13px;
+}
+
+.phone-send-line {
+  margin-top: 1px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-send-line.ok {
+  color: var(--ok);
+}
+
+.phone-send-line.failed {
+  color: var(--error);
+}
+
+.phone-send-bar {
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+
+.phone-send-again,
+.phone-send-close {
+  flex-shrink: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.phone-send-again {
+  padding: 3px 6px;
+  color: var(--link);
+}
+
+.phone-send-close {
+  display: inline-flex;
+  padding: 3px 6px;
+  color: var(--text-dim);
+}
+
+.phone-send-again:hover,
+.phone-send-close:hover {
+  background: var(--hover);
+}
+
+.phone-send-close:hover {
+  color: var(--text);
+}
+
 /* The phone clipboard's short line in the pop-up (ClipLine; mockup phone-send.html 3B option 1):
    icon + one line of text, the cards' strip on its left */
 .reminder-alert.clip-line {

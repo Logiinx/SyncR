@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Clipboard, Smartphone } from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { Clipboard, Smartphone, Upload } from 'lucide-react'
 import { plural, t } from './i18n'
 import { currentZoom } from './appearance'
 import { CountBadge } from './CountBadge'
@@ -11,6 +11,8 @@ import { OPEN_PHONE_CHAT } from './popupWindow'
 import { chatId, dismissPhoneNotices, usePhoneChats, usePhoneNotices, type PhoneApp, type PhoneNotice } from './phoneNotices'
 import { isPcApp } from './platform'
 import { sendClipboardToPhone } from './phoneClipboard'
+import { barShare, pickAndSend, sendDropped, useFileDrag, useSends, type SendRow } from './phoneFiles'
+import { PhoneSends } from './PhoneSends'
 import { FillSwitch } from './tabLines'
 
 // The 📱 button in the title bar, before the sync cloud (PC only, once a phone is paired; mockup
@@ -29,6 +31,10 @@ export default function PhoneButton() {
   // The chat to open first (from the pop-up); `asked` counts the asks, so each opens it anew
   const [start, setStart] = useState<{ chat: string; asked: number } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const sends = useSends()
+  const fileDrag = useFileDrag()
+  // Files dragged over the button: the tip under it (mockup phone-send.html 1C)
+  const [dropTip, setDropTip] = useState<{ right: number; top: number } | null>(null)
 
   // Under the button, its right edge under the button's, moved right if a narrow window would cut
   // its left side (its width: index.css, .phone-drop)
@@ -39,6 +45,12 @@ export default function PhoneButton() {
     const page = window.innerWidth / zoom
     const width = Math.min(400, page - 24)
     return { right: Math.min((window.innerWidth - rect.right) / zoom, page - width - 12), top: rect.bottom / zoom + 4 }
+  }
+  const tipUnder = () => {
+    if (!button.current) return null
+    const rect = button.current.getBoundingClientRect()
+    const zoom = currentZoom()
+    return { right: (window.innerWidth - rect.right) / zoom, top: rect.bottom / zoom + 4 }
   }
   const close = () => {
     setStart(null)
@@ -70,29 +82,68 @@ export default function PhoneButton() {
   }
   const count = link.connected ? notices.length : 0
   const label = link.connected ? t('Phone notifications') : `${pairing.name} · ${notConnected(link)}`
+  const share = barShare(sends)
+
+  // Files from outside dropped on the button = sent (phoneFiles.ts); not connected: refused
+  const onDragOver = (e: DragEvent) => {
+    if (!fileDrag) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = link.connected ? 'copy' : 'none'
+    if (!dropTip) setDropTip(tipUnder())
+  }
+  const onDrop = (e: DragEvent) => {
+    setDropTip(null)
+    if (!fileDrag || !e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    if (link.connected) sendDropped(e.dataTransfer.files)
+  }
 
   return (
     <>
       <button
         ref={button}
-        className={`phone-button${link.connected ? ' connected' : ''}${place ? ' open' : ''}`}
+        className={`phone-button${link.connected ? ' connected' : ''}${place ? ' open' : ''}${fileDrag && link.connected ? ' drop-target' : ''}`}
         onClick={toggle}
+        onDragOver={onDragOver}
+        onDragLeave={() => setDropTip(null)}
+        onDrop={onDrop}
         title={label}
         aria-label={label}
       >
         <Smartphone size={18} />
         <span className="link-dot" />
         <CountBadge count={count} title={plural(count, '{n} notification on the phone', '{n} notifications on the phone')} />
+        {/* A send on its way, also with the list closed (mockup phone-send.html 2A) */}
+        {share !== null && (
+          <span className="phone-send-thin">
+            <i style={{ width: `${share * 100}%` }} />
+          </span>
+        )}
       </button>
+      {fileDrag && dropTip && (
+        <div className="phone-drop-tip" style={dropTip}>
+          {link.connected ? t('Drop to send to {name}', { name: pairing.name }) : t("{name} isn't connected", { name: pairing.name })}
+        </div>
+      )}
       {place && (
-        <div className="menu-backdrop" onMouseDown={close}>
-          <div className="phone-drop" style={place} onMouseDown={(e) => e.stopPropagation()}>
+        // While files are dragged, the drag goes through to the 📱 button (the list itself takes none)
+        <div className={`menu-backdrop${fileDrag ? ' file-drag' : ''}`} onMouseDown={close}>
+          <div
+            className="phone-drop"
+            style={place}
+            onMouseDown={(e) => e.stopPropagation()}
+            onDragOver={(e) => {
+              e.preventDefault()
+              e.dataTransfer.dropEffect = 'none'
+            }}
+          >
             <PhoneDrop
               key={start?.asked ?? 0}
               name={pairing.name}
               link={link}
               notices={count > 0 ? notices : []}
               apps={apps}
+              sends={sends}
               start={start?.chat ?? null}
             />
           </div>
@@ -109,11 +160,12 @@ let lastSide: Side = 'notices'
 // The list's inside, mounted only while it's open (the kept chats are read only then). The switch
 // shows once a chat is kept; a chat opened (from its row or its notification) fills the list.
 // `start`: the chat to open first (the pop-up's); not kept (any more): the list as usual.
-function PhoneDrop({ name, link, notices, apps, start }: {
+function PhoneDrop({ name, link, notices, apps, sends, start }: {
   name: string
   link: LinkState
   notices: PhoneNotice[] // empty while not connected
   apps: Record<string, PhoneApp>
+  sends: SendRow[]
   start: string | null // chatId
 }) {
   const { chats, apps: chatApps, read } = usePhoneChats()
@@ -163,7 +215,16 @@ function PhoneDrop({ name, link, notices, apps, start }: {
           </span>
         </span>
         {chats.length > 0 && <FillSwitch className="phone-drop-switch" options={sides} value={side} onChange={pick} label={t('Show')} />}
-        {/* What's copied, to the phone (phoneClipboard.ts; mockup phone-send.html 1A): grayed while not connected */}
+        {/* Files and what's copied, to the phone (phoneFiles.ts, phoneClipboard.ts; mockup phone-send.html 1A): grayed while not connected */}
+        <button
+          className="phone-drop-icon"
+          onClick={() => void pickAndSend()}
+          disabled={!link.connected}
+          title={t('Send files to the phone')}
+          aria-label={t('Send files to the phone')}
+        >
+          <Upload size={15} />
+        </button>
         <button
           className="phone-drop-icon"
           onClick={sendClipboardToPhone}
@@ -177,6 +238,7 @@ function PhoneDrop({ name, link, notices, apps, start }: {
           <button onClick={() => dismissPhoneNotices(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>
         )}
       </div>
+      <PhoneSends rows={sends} />
       {side === 'chats' ? (
         <ChatRows chats={chats} apps={{ ...apps, ...chatApps }} onOpen={(one) => setOpen(chatId(one))} />
       ) : !link.connected ? (

@@ -729,6 +729,8 @@ pub fn run() {
         // Back to its saved size and place, still hidden (the page shows it)
         if let Some(window) = app.get_webview_window("main") {
           window_place::restore(&window);
+          #[cfg(windows)]
+          phone_files::pc::watch_drops(&window); // files dropped on the 📱 button
         }
 
         // Safety net: if the page never shows the window (e.g. it failed to load),

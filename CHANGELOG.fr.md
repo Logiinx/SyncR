@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** envoyer des fichiers au téléphone : le ⬆ de la liste 📱, ou les déposer sur 📱 (PC uniquement)
+
 ## [2.10.0] - 2026-12-19
 
 **Application**
