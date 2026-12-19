@@ -643,6 +643,16 @@ export const settings = {
   "Not sent: {name}'s storage is full": 'Non envoyé : le stockage de {name} est plein',
   "Not sent: {name} couldn't save the files": 'Non envoyé : {name} n’a pas pu enregistrer les fichiers',
   'Not sent: the link was cut': 'Non envoyé : la liaison a été coupée',
+  // Files from the phone: the pop-up's card (phoneReceived.ts, ReceivedCards.tsx)
+  'Files from {name}': 'Fichiers de {name}',
+  'From {name}': 'De {name}',
+  'Received in {folder} · {size}': 'Reçu dans {folder} · {size}',
+  'Not received: cancelled on {name}': 'Non reçu : annulé sur {name}',
+  'Not received: no space left on this PC': 'Non reçu : plus de place sur ce PC',
+  'Not received: the save folder couldn’t be used': 'Non reçu : le dossier d’enregistrement est inutilisable',
+  'Not received: the link was cut': 'Non reçu : la liaison a été coupée',
+  'Show in folder': 'Afficher dans le dossier',
+  'Couldn’t open it: moved or deleted?': 'Impossible de l’ouvrir : déplacé ou supprimé ?',
   "Paired for now, but Windows couldn't store the pairing: pair the phone again after the next start.":
     'Associé pour l’instant, mais Windows n’a pas pu enregistrer l’association : associez à nouveau le téléphone après le prochain démarrage.',
   "Android couldn't store the pairing. On the PC: Settings → Phone → Pair… for a new code.":

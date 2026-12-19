@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "reminder-popup",
   "platforms": ["windows"],
-  "description": "the reminder pop-up (ReminderPopup.tsx): sizes and places itself, opens links from an email in the browser, shows and closes the phone's cards",
+  "description": "the reminder pop-up (ReminderPopup.tsx): sizes and places itself, opens links from an email in the browser, shows and closes the phone's cards, opens or cancels files from the phone",
   "windows": [
     "reminder-popup"
   ],
@@ -19,6 +19,9 @@
     "allow-download-image",
     "allow-phone-popped",
     "allow-phone-popped-close",
+    "allow-phone-files-cancel",
+    "allow-phone-files-open",
+    "allow-phone-files-show",
     "allow-phone-notices-dismiss",
     "allow-phone-notice-act"
   ]

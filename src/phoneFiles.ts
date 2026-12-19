@@ -11,7 +11,7 @@ import { isPcApp } from './platform'
 // at the top of the 📱 list (progress, speed, ✕; "Sent" for a few seconds then gone; failed = red
 // + Try again) and a thin bar under the 📱 button while one is on its way (mockup phone-send.html
 // 2A). Ways to send: the upload arrow in the list's head (Windows' picker) and files dropped on
-// the 📱 button (1C). Main window only; receiving is the pop-up's card (step 2c).
+// the 📱 button (1C). Main window only; receiving is the pop-up's card (phoneReceived.ts).
 
 export interface Batch {
   files: number
@@ -19,8 +19,10 @@ export interface Batch {
   items: string[] // the first top-level names
   count: number // top-level names in all
 }
-type Reason = 'cancelled' | 'cancelled-there' | 'lost' | 'unreadable' | 'not-sent' | 'full' | 'not-saved' | 'not-connected' | 'no-answer'
-type FilesEvent = {
+export type Reason = 'cancelled' | 'cancelled-there' | 'lost' | 'unreadable' | 'not-sent' | 'full' | 'not-saved' | 'not-connected' | 'no-answer'
+// Sends (`out`) and the phone's files coming in (phoneReceived.ts); `items`, `folder`, `files`,
+// `bytes`: what was saved, with "done" of a received batch
+export type FilesEvent = {
   id: number
   out: boolean
   what: 'queued' | 'progress' | 'done' | 'failed'
@@ -30,6 +32,10 @@ type FilesEvent = {
   total?: number
   reason?: Reason
   name?: string | null
+  items?: string[]
+  folder?: string
+  files?: number
+  bytes?: number
 }
 export interface SendRow {
   id: number
@@ -73,7 +79,9 @@ function remove(id: number) {
   change(rows.filter((row) => row.id !== id))
 }
 
-function speedOf(id: number, done: number) {
+// Bytes a second over the last few seconds, once 1 s is known (ids are shared by sends and
+// received batches: one counter in Rust)
+export function speedOf(id: number, done: number) {
   const now = Date.now()
   const kept = (samples.get(id) ?? []).filter((sample) => now - sample.at <= SPEED_SECONDS * 1000)
   kept.push({ at: now, done })
@@ -84,7 +92,7 @@ function speedOf(id: number, done: number) {
 }
 
 function onEvent(event: FilesEvent) {
-  if (!event.out) return // receiving: the pop-up's card (step 2c)
+  if (!event.out) return // receiving: the pop-up's card (phoneReceived.ts)
   const { id } = event
   switch (event.what) {
     case 'queued':
@@ -160,6 +168,16 @@ function timeLeft(seconds: number) {
   return t('about {n} h left', { n: Math.round(seconds / 3600) })
 }
 
+// "1.4 GB of 3.4 GB · 48 MB/s · about 40 s left": a send's row and a receiving card
+export function progressLine(done: number, total: number, speed: number | null) {
+  const parts = [t('{done} of {total}', { done: fileSize(done), total: fileSize(total) })]
+  if (speed && speed > 0) {
+    parts.push(t('{speed}/s', { speed: fileSize(speed) }))
+    if (total > done) parts.push(timeLeft((total - done) / speed))
+  }
+  return parts.join(' · ')
+}
+
 // The line under the name; failed = shown in red, sent in green
 export function sendLine(row: SendRow): string {
   const phone = currentPairing()?.name ?? ''
@@ -168,14 +186,8 @@ export function sendLine(row: SendRow): string {
       return t('Waiting…')
     case 'sent':
       return t('Sent')
-    case 'sending': {
-      const parts = [t('{done} of {total}', { done: fileSize(row.done), total: fileSize(row.total) })]
-      if (row.speed && row.speed > 0) {
-        parts.push(t('{speed}/s', { speed: fileSize(row.speed) }))
-        if (row.total > row.done) parts.push(timeLeft((row.total - row.done) / row.speed))
-      }
-      return parts.join(' · ')
-    }
+    case 'sending':
+      return progressLine(row.done, row.total, row.speed)
   }
   switch (row.reason) {
     case 'cancelled-there':

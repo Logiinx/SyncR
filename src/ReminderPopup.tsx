@@ -34,6 +34,8 @@ import { isPcApp } from './platform'
 import { closePhonePopped, dismissPhoneNotices, usePhonePopped, type PhonePopped } from './phoneNotices'
 import { ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
 import { CLIP_FADE_SECONDS, clipAtOf, clipFadeKey, closeClipNote, useClipNote } from './phoneClipboard'
+import { fadeReceived, receivedFadeCards, receivedIdOf, useReceived, type Received } from './phoneReceived'
+import { ReceivedCards } from './ReceivedCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's and the air
@@ -53,6 +55,8 @@ function ReminderPopup() {
   const phone = phoneOwn ? NO_PHONE : popped // in their own window (PhonePopup below)
   const clipNote = useClipNote()
   const clip = phoneOwn ? null : clipNote // with the phone's cards (phoneClipboard.ts)
+  const receivedCards = useReceived()
+  const received = phoneOwn ? NO_RECEIVED : receivedCards // files from the phone, with its cards (phoneReceived.ts)
   useGmailAccounts() // redraws the cards when an account's color changes
   usePopupSounds(due, mails, battery, filter, videos.map(({ alert }) => alert.id))
   const listRef = useRef<HTMLDivElement>(null) // SyncR's own box (the reader opens in it)
@@ -193,6 +197,7 @@ function ReminderPopup() {
   const queuedKey = queued && queuedFadeKey(queued.at)
   const clipKey = clip && clipFadeKey(clip.at)
   const phoneList = phoneFadeList(phone.notices)
+  const receivedFade = useReceivedFade(received)
   const [replying, setReplying] = useState<Set<string>>(new Set()) // phone cards being answered: they don't fade
   const fadeCards = useMemo(
     () => [
@@ -203,8 +208,9 @@ function ReminderPopup() {
       ...phoneFadeCards(phoneList, replying),
       ...(queuedKey ? [{ key: queuedKey, fadeAfter: QUEUED_FADE_SECONDS }] : []),
       ...clipFade(clipKey),
+      ...receivedFade,
     ],
-    [battery, filter, mails, videoKeys, phoneList, replying, queuedKey, clipKey],
+    [battery, filter, mails, videoKeys, phoneList, replying, queuedKey, clipKey, receivedFade],
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
@@ -281,6 +287,7 @@ function ReminderPopup() {
           onClose={closePhonePopped}
           onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
         />
+        <ReceivedCards cards={received} fading={fading} />
         {clip && <ClipLine note={clip} fading={fading.has(clipFadeKey(clip.at))} />}
       </div>
     )}
@@ -292,6 +299,13 @@ function ReminderPopup() {
 }
 
 const NO_PHONE: PhonePopped = { notices: [], apps: {} }
+const NO_RECEIVED: Received[] = []
+// The received files' cards for the fade: the same list until one comes, goes or ends (progress
+// alone changes nothing, or the fade timers would restart)
+function useReceivedFade(cards: Received[]) {
+  const list = JSON.stringify(receivedFadeCards(cards))
+  return useMemo(() => JSON.parse(list) as ReturnType<typeof receivedFadeCards>, [list])
+}
 // The phone clipboard's line fades after its own 2 s, whatever the setting
 const clipFade = (key: string | null) => (key ? [{ key, fadeAfter: CLIP_FADE_SECONDS }] : [])
 
@@ -303,6 +317,7 @@ export function PhonePopup() {
   useLanguage()
   const phone = usePhonePopped()
   const clip = useClipNote()
+  const received = useReceived()
   const moving = usePhoneMoving()
   const listRef = useRef<HTMLDivElement>(null)
   const movingRef = useRef(moving)
@@ -346,7 +361,11 @@ export function PhonePopup() {
   const phoneList = phoneFadeList(phone.notices)
   const [replying, setReplying] = useState<Set<string>>(new Set())
   const clipKey = clip && clipFadeKey(clip.at)
-  const fadeCards = useMemo(() => [...phoneFadeCards(phoneList, replying), ...clipFade(clipKey)], [phoneList, replying, clipKey])
+  const receivedFade = useReceivedFade(received)
+  const fadeCards = useMemo(
+    () => [...phoneFadeCards(phoneList, replying), ...receivedFade, ...clipFade(clipKey)],
+    [phoneList, replying, receivedFade, clipKey],
+  )
   const { fading } = useFade(fadeCards, moving)
   return (
     <div ref={listRef} className={`reminder-popup${moving ? ' moving' : ''}`} role="alert">
@@ -362,6 +381,7 @@ export function PhonePopup() {
           onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
         />
       )}
+      {!moving && <ReceivedCards cards={received} fading={fading} />}
       {!moving && clip && <ClipLine note={clip} fading={fading.has(clipFadeKey(clip.at))} />}
     </div>
   )
@@ -387,7 +407,8 @@ function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery:
 // the pop-up or a mail is open to read: then every card starts its delay again afterwards.
 // Opened (read) cards don't fade. A faded email goes as "missed" (mailAlerts.ts); its mail
 // stays unread. A faded battery or filter card goes like ✕, a faded video card like ✕, a faded phone
-// card only from the pop-up (still on the phone). The "Added to queue" card and the phone
+// card only from the pop-up (still on the phone), a received files' card once ended (coming in:
+// never). The "Added to queue" card and the phone
 // clipboard's line have their own few seconds (fadeAfter), whatever the setting.
 const FADE_OUT_MS = 400 // the fade itself (index.css, .reminder-alert.fading)
 
@@ -445,6 +466,11 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number; ver
         const clipAt = clipAtOf(mail.key)
         if (clipAt !== null) {
           timers.push(setTimeout(() => closeClipNote(clipAt), out))
+          return
+        }
+        const receivedId = receivedIdOf(mail.key)
+        if (receivedId !== null) {
+          timers.push(setTimeout(() => fadeReceived(receivedId), out))
           return
         }
         if (mail.key.startsWith(phoneFadeKey(''))) {

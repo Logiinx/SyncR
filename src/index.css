@@ -755,6 +755,36 @@ button {
   text-overflow: ellipsis;
 }
 
+/* Files from the phone in the pop-up (ReceivedCards.tsx; mockup phone-send.html 2B): under the
+   phone card's top, how far it is (+ the send rows' bar) or where it went; failed = red */
+.received-line {
+  display: block;
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.received-line.failed {
+  color: var(--error);
+  white-space: normal;
+}
+
+.received-card .phone-send-bar {
+  display: block;
+  margin-top: 8px;
+}
+
+/* Coming in: the bar holds only ✕ (cancel), at its right end */
+.received-card > .card-bar > .card-bar-end:only-child {
+  margin-left: auto;
+  border-left: 1px solid var(--border);
+  border-bottom-left-radius: 0;
+}
+
 /* A chat read on the phone (no notification there now): no color strip, its name dim, not bold */
 .reminder-alert.card-line.phone-chat-read .card-line-name {
   color: var(--text-dim);
