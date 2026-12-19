@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 // Shorter in tests, so they don't wait 45 s
@@ -66,6 +66,8 @@ struct Session {
   id: u64,
   sender: Mutex<Sender>,
   closed: AtomicBool,
+  // Wakes the watch thread at once when the connection closes (`closed` is set under its lock)
+  stop: (Mutex<()>, Condvar),
   pings: Mutex<HashMap<u64, mpsc::Sender<()>>>,
   heard: Mutex<Heard>,
 }
@@ -87,7 +89,11 @@ impl Session {
 
   // Ends the connection (both threads stop) and any Ping waiting for an answer
   fn close(&self) {
-    self.closed.store(true, Ordering::Relaxed);
+    {
+      let _gate = self.stop.0.lock().unwrap();
+      self.closed.store(true, Ordering::Relaxed);
+    }
+    self.stop.1.notify_all();
     self.sender.lock().unwrap().close();
     self.pings.lock().unwrap().clear();
   }
@@ -113,6 +119,27 @@ impl Session {
 
   fn quiet(&self) -> bool {
     self.heard.lock().unwrap().quiet
+  }
+
+  // When Quiet may be due: QUIET after the last message (once quiet, simply QUIET from now: a
+  // message meanwhile starts the count again)
+  fn quiet_due(&self) -> Instant {
+    let heard = self.heard.lock().unwrap();
+    if heard.quiet { Instant::now() + QUIET } else { heard.at + QUIET }
+  }
+
+  // Sleeps until `until`, or less if the connection closes; false once closed. Like the
+  // phone's other timers, the wait doesn't count while the phone is in deep sleep.
+  fn wait(&self, until: Instant) -> bool {
+    let mut gate = self.stop.0.lock().unwrap();
+    while !self.closed.load(Ordering::Relaxed) {
+      let now = Instant::now();
+      if now >= until {
+        return true;
+      }
+      gate = self.stop.1.wait_timeout(gate, until - now).unwrap().0;
+    }
+    false
   }
 }
 
@@ -155,6 +182,7 @@ impl Links {
       id,
       sender: Mutex::new(sender),
       closed: AtomicBool::new(false),
+      stop: Default::default(),
       pings: Mutex::default(),
       heard: Mutex::new(Heard { at: Instant::now(), quiet: false }),
     });
@@ -166,15 +194,16 @@ impl Links {
       listener.connected();
     }
 
-    // The PC's checks, and on both sides Quiet
+    // The PC's checks, and on both sides Quiet: sleeps until the next one is due (or the
+    // connection closes), instead of looking several times a second
     let alive = session.clone();
     let checks = side == Side::Pc;
     let watch_tell = tell.clone();
     std::thread::spawn(move || {
-      let step = Duration::from_millis(if cfg!(test) { 50 } else { 250 });
       let mut checked = Instant::now();
       loop {
-        if alive.closed.load(Ordering::Relaxed) {
+        let due = if checks { alive.quiet_due().min(checked + CHECK) } else { alive.quiet_due() };
+        if !alive.wait(due) {
           return;
         }
         if checks && checked.elapsed() >= CHECK {
@@ -184,7 +213,6 @@ impl Links {
           checked = Instant::now();
         }
         alive.check_quiet(&watch_tell);
-        std::thread::sleep(step);
       }
     });
 
