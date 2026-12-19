@@ -32,6 +32,12 @@ const KNOCK: &[u8] = b"SyncR knock 1";
 // The first byte of each connection says what it's for
 pub const LINK: u8 = b'L';
 pub const PAIR: u8 = b'P';
+/// A connection for one file transfer (file_transfer.rs), checked with the link's key
+pub const FILES: u8 = b'S';
+const FILES_PROLOGUE: &[u8] = b"SyncR files 1";
+// A file connection waits this long for the other side (a phone writing to its storage, a busy
+// Wi-Fi) before it counts as lost
+const FILES_WAIT: Duration = Duration::from_secs(30);
 // Pairing: its own prologue (a key from a code is never taken for a pairing key), the two sides'
 // names in SPAKE2 (fixed: the phone's and the PC's halves can't be swapped), and the PC's two
 // plain answers, as frames shorter than any real message
@@ -215,8 +221,19 @@ fn open(address: SocketAddr, mode: u8) -> io::Result<TcpStream> {
 /// another); any other: the PC couldn't be reached (or was too slow: never a refusal, since two
 /// refusals make the phone forget the pairing).
 pub fn connect(address: SocketAddr, key: &Key) -> io::Result<(Sender, Receiver)> {
-  let mut stream = open(address, LINK)?;
-  let mut handshake = builder(key, PROLOGUE)?.build_initiator().map_err(noise_error)?;
+  let (stream, noise) = call(address, key, LINK, PROLOGUE)?;
+  halves(stream, noise, None, HANDSHAKE_TIME)
+}
+
+/// The phone's side of a `FILES` connection (same errors as `connect`)
+pub fn connect_files(address: SocketAddr, key: &Key) -> io::Result<(Sender, Receiver)> {
+  let (stream, noise) = call(address, key, FILES, FILES_PROLOGUE)?;
+  halves(stream, noise, Some(FILES_WAIT), FILES_WAIT)
+}
+
+fn call(address: SocketAddr, key: &Key, mode: u8, prologue: &[u8]) -> io::Result<(TcpStream, snow::StatelessTransportState)> {
+  let mut stream = open(address, mode)?;
+  let mut handshake = builder(key, prologue)?.build_initiator().map_err(noise_error)?;
   let mut buffer = [0u8; 256];
   let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
   write_frame(&mut stream, &buffer[..length])?;
@@ -228,10 +245,11 @@ pub fn connect(address: SocketAddr, key: &Key) -> io::Result<(Sender, Receiver)>
   })?;
   handshake.read_message(&answer, &mut buffer).map_err(noise_error)?;
   let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
-  halves(stream, noise)
+  Ok((stream, noise))
 }
 
-/// The PC's side, first: what a new connection is for (`LINK`, `PAIR`, or anything else: drop it)
+/// The PC's side, first: what a new connection is for (`LINK`, `PAIR`, `FILES`, or anything
+/// else: drop it)
 pub fn read_mode(stream: &mut TcpStream) -> io::Result<u8> {
   stream.set_read_timeout(Some(HANDSHAKE_TIME))?;
   stream.set_write_timeout(Some(HANDSHAKE_TIME))?;
@@ -243,19 +261,30 @@ pub fn read_mode(stream: &mut TcpStream) -> io::Result<u8> {
 /// The PC's side of a `LINK` connection: checks that the phone has one of `keys` and gives which.
 /// Fails (and the connection should be dropped) for anything else: another key, another
 /// program, silence.
-pub fn accept(mut stream: TcpStream, keys: &[Key]) -> io::Result<(Key, Sender, Receiver)> {
+pub fn accept(stream: TcpStream, keys: &[Key]) -> io::Result<(Key, Sender, Receiver)> {
+  let (key, stream, noise) = answer(stream, keys, PROLOGUE)?;
+  let (sender, receiver) = halves(stream, noise, None, HANDSHAKE_TIME)?;
+  Ok((key, sender, receiver))
+}
+
+/// The PC's side of a `FILES` connection, like `accept`
+pub fn accept_files(stream: TcpStream, keys: &[Key]) -> io::Result<(Sender, Receiver)> {
+  let (_, stream, noise) = answer(stream, keys, FILES_PROLOGUE)?;
+  halves(stream, noise, Some(FILES_WAIT), FILES_WAIT)
+}
+
+fn answer(mut stream: TcpStream, keys: &[Key], prologue: &[u8]) -> io::Result<(Key, TcpStream, snow::StatelessTransportState)> {
   let call = read_frame(&mut stream)?;
   let mut buffer = [0u8; 256];
   for key in keys {
-    let mut handshake = builder(key, PROLOGUE)?.build_responder().map_err(noise_error)?;
+    let mut handshake = builder(key, prologue)?.build_responder().map_err(noise_error)?;
     if handshake.read_message(&call, &mut buffer).is_err() {
       continue;
     }
     let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
     write_frame(&mut stream, &buffer[..length])?;
     let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
-    let (sender, receiver) = halves(stream, noise)?;
-    return Ok((*key, sender, receiver));
+    return Ok((*key, stream, noise));
   }
   Err(bad("link: key refused"))
 }
@@ -356,8 +385,7 @@ fn take_key(address: SocketAddr, code: &str, name: &str) -> Result<(Paired, Send
   }
   handshake.read_message(&answer, &mut buffer).map_err(noise_error)?;
   let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
-  let (mut sender, mut receiver) = halves(stream, noise)?;
-  receiver.stream.set_read_timeout(Some(HANDSHAKE_TIME))?;
+  let (mut sender, mut receiver) = halves(stream, noise, Some(HANDSHAKE_TIME), HANDSHAKE_TIME)?;
   sender.send(short_name(name).as_bytes())?;
   let reply = receiver.receive()?;
   if reply.len() < 32 {
@@ -402,8 +430,7 @@ pub fn pair_accept(
   let length = handshake.write_message(&[], &mut buffer).map_err(noise_error)?;
   write_frame(stream, &buffer[..length])?;
   let noise = handshake.into_stateless_transport_mode().map_err(noise_error)?;
-  let (mut sender, mut receiver) = halves(stream.try_clone()?, noise)?;
-  receiver.stream.set_read_timeout(Some(HANDSHAKE_TIME))?;
+  let (mut sender, mut receiver) = halves(stream.try_clone()?, noise, Some(HANDSHAKE_TIME), HANDSHAKE_TIME)?;
   let phone = text(&receiver.receive()?)?;
   let mut reply = key.to_vec();
   reply.extend_from_slice(short_name(name).as_bytes());
@@ -414,9 +441,10 @@ pub fn pair_accept(
 
 // Two halves, so one thread can wait for messages while another sends. Each keeps its own
 // counter (the Noise nonce): messages arrive in order over TCP, so both sides count alike.
-fn halves(stream: TcpStream, noise: snow::StatelessTransportState) -> io::Result<(Sender, Receiver)> {
-  stream.set_read_timeout(None)?;
-  stream.set_write_timeout(Some(HANDSHAKE_TIME))?;
+// `read`: how long `receive` waits (None: for ever, until set_timeout), `write`: how long a send may block.
+fn halves(stream: TcpStream, noise: snow::StatelessTransportState, read: Option<Duration>, write: Duration) -> io::Result<(Sender, Receiver)> {
+  stream.set_read_timeout(read)?;
+  stream.set_write_timeout(Some(write))?;
   stream.set_nodelay(true)?;
   let noise = Arc::new(noise);
   let sender = Sender { stream: stream.try_clone()?, noise: noise.clone(), nonce: 0 };
@@ -443,6 +471,27 @@ impl Sender {
   /// Ends the connection: the other side's `receive` fails, and so does this side's
   pub fn close(&self) {
     let _ = self.stream.shutdown(std::net::Shutdown::Both);
+  }
+
+  /// Says this side won't send any more (the other side's `receive` ends once it read
+  /// everything), while this side can still receive: a close with unread messages may make them
+  /// lost on the way
+  pub fn finish(&self) {
+    let _ = self.stream.shutdown(std::net::Shutdown::Write);
+  }
+
+  /// Something that can end the connection from another thread (a send or receive waiting there
+  /// fails at once)
+  pub fn closer(&self) -> io::Result<Closer> {
+    Ok(Closer(self.stream.try_clone()?))
+  }
+}
+
+pub struct Closer(TcpStream);
+
+impl Closer {
+  pub fn close(&self) {
+    let _ = self.0.shutdown(std::net::Shutdown::Both);
   }
 }
 

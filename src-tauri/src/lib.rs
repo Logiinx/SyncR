@@ -57,6 +57,8 @@ mod link_session;
 #[allow(dead_code)]
 mod phone_link;
 mod phone_clipboard;
+#[allow(dead_code)] // until the apps use it (phase 5, release 2, steps 2 and 3)
+mod file_transfer;
 mod phone_notifications;
 mod phone_service;
 // The air purifier module (vesync.ts): PC and Android
