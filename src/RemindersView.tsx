@@ -217,9 +217,9 @@ function RemindersView() {
 
   return (
     <main className="page games-page" ref={pageRef}>
-      <div className={grid ? 'games wide' : 'games'} ref={listRef}>
+      <div className="games" ref={listRef}>
         {/* One row: New event on the left; refresh and grid / list on the right */}
-        <div className="games-views reminders-toolbar calendar-head">
+        <div className="games-views reminders-toolbar">
           <button className="reminders-new" onClick={() => newEvent()}>
             <Plus size={15} /> {t('New event')}
           </button>

@@ -272,6 +272,8 @@ function frameDocument(body: MailBody, images: boolean, dark: boolean) {
   const [bg, text, link] = ['--bg-raised', '--text', '--link'].map((name) => app.getPropertyValue(name))
   const colors = body.plain || dark ? `background: ${bg}; color: ${text};` : 'background: #fff; color: #222;'
   const links = body.plain ? `a { color: ${link}; }` : ''
+  // Plain text: lines stay short enough to read in a wide window (Mail tab)
+  const lines = body.plain ? 'max-width: 800px;' : ''
   const doc = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <style>
@@ -281,7 +283,7 @@ function frameDocument(body: MailBody, images: boolean, dark: boolean) {
   img { max-width: 100%; height: auto; }
   img[src^="cid:"] { display: none; }
   img.viewable { cursor: zoom-in; }
-  pre { margin: 0; font: inherit; white-space: pre-wrap; }
+  pre { margin: 0; font: inherit; white-space: pre-wrap; ${lines} }
   ${links}
 </style>
 ${html}`

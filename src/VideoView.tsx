@@ -1903,8 +1903,8 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   return (
     <main className="page games-page" ref={pageRef}>
       {/* As wide as Reminders' month grid in both layouts (the list too, unlike the calendars' lists) */}
-      <div className="games wide video-column" ref={columnRef}>
-        <div className={`games-views reminders-toolbar video-toolbar calendar-head pinned-bar${videoLifted ? ' over-list' : ''}`}>
+      <div className="games video-column" ref={columnRef}>
+        <div className={`games-views reminders-toolbar video-toolbar pinned-bar${videoLifted ? ' over-list' : ''}`}>
           <FillSwitch
             className="video-list-switch"
             options={[

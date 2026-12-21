@@ -8843,23 +8843,26 @@ button {
   color: var(--drag);
 }
 
-/* A mail read in the Mail tab: the pop-up's reader, filling the page (no card shadow) */
+/* A mail read in the Mail tab: the pop-up's reader, filling the page (no card shadow). Its box is
+   as wide as the list, so nothing jumps on opening (user, 2026-12-21, mockup page-width.html R3);
+   a plain-text mail's lines stop earlier (frameDocument, MailReader.tsx). 64px = the padding */
 .mail-view-reader {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  max-width: 900px;
+  max-width: calc(var(--page-width) + 64px);
   height: 100%;
   margin: 0 auto;
-  padding: 16px 24px 24px;
+  padding: 16px 32px 24px;
 }
 
 .mail-view-reader .mail-reader {
   box-shadow: none;
 }
 
+/* Every page's column (Games, Reminders, Mail): --page-width, set on .games-page */
 .games {
-  max-width: 760px;
+  max-width: var(--page-width);
   margin: 0 auto;
   padding: 24px 32px;
 }
@@ -9003,7 +9006,7 @@ h3.games-group-title {
 }
 
 /* "My games" | "Calendar" at the top of the Games tab: centered, so they stay in place
-   when the calendar grid makes the page wider. The calendar controls sit on the right. */
+   from one to the other. The calendar controls sit on the right. */
 .games-views {
   position: relative;
   container-type: inline-size;
@@ -9063,13 +9066,6 @@ h3.games-group-title {
 
 .games-views-switch {
   margin-inline: auto;
-}
-
-/* Calendars (Reminders, Games): the top row is as wide as the month grid in both layouts, so the
-   grid / list switch stays in place; only the list under it is narrower. 1200px = .games.wide,
-   64px = its padding. Nothing changes when the window is narrower (or on a phone). */
-.games-views.calendar-head {
-  margin-inline: min(0px, (100% - min(100cqw - 64px, 1200px)) / 2);
 }
 
 .calendar-controls {
@@ -9447,16 +9443,20 @@ h3.games-group-title {
   margin-inline: min(0px, (100% - var(--shelf-width)) / 2); /* lined up with the wide grid */
 }
 
-/* Big covers. The grid uses the page's free width (up to 2200 px), not just the 760 px of the
-   search and tabs above it: each cover gets about 1/7 of it (so ~6 per row) and grows with the
-   window up to 170 px; wider still, more per row. A phone: 3 per row (100 px at least).
+/* Big covers. The grid fills the window, wider than the search above it (--page-width): each
+   cover gets about 1/7 of it (so ~6 per row) and grows with the window up to 170 px; wider
+   still, more per row. A phone: 3 per row (100 px at least).
    100cqw = the page's width (.games-page is the container) */
 .games-page {
   container-type: inline-size;
   /* Room for the scrollbar even when there's none: a list growing past the window (the month
      grid, a longer status) doesn't shift the centered column by half the scrollbar */
   scrollbar-gutter: stable;
-  --shelf-width: min(100cqw - 64px, 2200px); /* also the status tabs' width (Covers layout) */
+  --shelf-width: calc(100cqw - 64px); /* also the status tabs' width (Covers layout) */
+  /* One rule for every page (user, 2026-12-21, mockup page-width.html): 150 px empty at most on
+     each side. A smaller window (or the Board open) shrinks the sides first: the page keeps
+     1200 px while there's room. Pictures fill the window instead (Video, Games' covers). */
+  --page-width: max(1200px, 100cqw - 300px);
 }
 
 .games-grid {
@@ -9578,13 +9578,9 @@ h3.games-group-title {
 }
 
 /* ---------- Calendar month grid (GameCalendar.tsx) ---------- */
-.games.wide {
-  max-width: 1200px;
-}
-
 /* The Video tab fills the window, Board hidden or not (user, 2026-12-09, mockup
    video-space-queue.html A2): the 1200 px cap left ~150 px empty on each side */
-.games.wide.video-column {
+.games.video-column {
   max-width: none;
 }
 
