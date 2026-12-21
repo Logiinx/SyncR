@@ -11,7 +11,7 @@ import VideoLogo, { ChannelPicture } from './VideoLogo'
 import Window from './Window'
 import { type VideoFollow } from './db'
 import { plural, t } from './i18n'
-import { addFollow, findChannel, looksLikeYouTube, minuteCount, removeFollow, sameGame, setFollowNotify, tidyChannelLink, updateFollow, useFollows, wordList, type PastChoice } from './video'
+import { addFollow, findChannel, looksLikeYouTube, minuteCount, removeFollow, sameGame, setFollowNotify, tidyChannelLink, updateFollow, useFollows, wordList, type PastChoice, type VideoChannel } from './video'
 import { addVideos, linksIn, type SkippedLink } from './videoPaste'
 import { addPlaylist } from './videoPlaylists'
 import { channelGames, searchTwitchGames } from './videoTwitch'
@@ -20,7 +20,8 @@ import { channelGames, searchTwitchGames } from './videoTwitch'
 // (only when adding) how far back to start. Grouped like a Settings page (FormParts.tsx): which
 // videos get into the list, then what happens while watching.
 // startLink: a pasted channel link, already in the field
-export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFollow; startLink?: string; onClose: () => void }) {
+// channel: a new follow of a channel already known (its latest videos are showing), no link to type
+export function FollowDialog({ follow, startLink, channel, onClose }: { follow?: VideoFollow; startLink?: string; channel?: VideoChannel; onClose: () => void }) {
   // Each label names its input: without that it takes the first thing it can inside it, the ⓘ
   // button, which then lights up when the mouse is anywhere on the field and opens on its click
   const fieldId = useId()
@@ -37,12 +38,13 @@ export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFol
   const [past, setPast] = useState<PastChoice>('today')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const youtube = follow ? follow.platform === 'youtube' : looksLikeYouTube(link)
+  const known = follow ?? channel
+  const youtube = known ? known.platform === 'youtube' : looksLikeYouTube(link)
   const title = follow ? t('Edit follow') : t('Add a follow')
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (busy || (!follow && !link.trim())) return
+    if (busy || (!known && !link.trim())) return
     setBusy(true)
     setError('')
     // A game typed but not added yet counts, as with Enter: it isn't dropped without a word
@@ -51,7 +53,7 @@ export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFol
     const settings = { onlyWords: wordList(only), exceptWords: wordList(except), onlyGames: youtube ? [] : allGames, minMinutes: minuteCount(minutes), hideShorts, music: youtube && music, autoSkip, saveMuted: !youtube && saveMuted }
     try {
       if (follow) await updateFollow(follow.id, settings)
-      else await addFollow(await findChannel(link), settings, past)
+      else await addFollow(channel ?? (await findChannel(link)), settings, past)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -62,8 +64,8 @@ export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFol
   return (
     <Window className="dialog video-follow-dialog" label={title} onClose={onClose} onSubmit={save}>
       <h2>{title}</h2>
-      {follow ? (
-        <p className="video-follow-channel" title={follow.name}>{follow.name}</p>
+      {known ? (
+        <p className="video-follow-channel" title={known.name}>{known.name}</p>
       ) : (
         <label className="video-field">
           {t('Channel link')}
@@ -87,7 +89,7 @@ export function FollowDialog({ follow, startLink, onClose }: { follow?: VideoFol
           {t('Only titles with')}
           <InfoTip label={t('Only titles with')}>{t('Separate them with commas. Capitals and accents don’t matter.')}</InfoTip>
         </span>
-        <input id={`${fieldId}-only`} autoFocus={!!follow} value={only} placeholder={t('hotline, talk show')} onChange={(e) => setOnly(e.target.value)} />
+        <input id={`${fieldId}-only`} autoFocus={!!known} value={only} placeholder={t('hotline, talk show')} onChange={(e) => setOnly(e.target.value)} />
         <span className="form-desc">{t('Keeps a video if its title has one. Empty: all titles.')}</span>
       </label>
       <label className="video-field" htmlFor={`${fieldId}-except`}>

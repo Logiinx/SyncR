@@ -12756,8 +12756,9 @@ button.history-row.selected {
 /* A channel picked in the column: its name above the list, with the way back to All */
 .video-filter-head {
   display: flex;
+  flex-wrap: wrap; /* a narrow list: the buttons on a second line */
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   margin-bottom: 8px;
   padding: 4px 0 10px;
   border-bottom: 1px solid var(--border);
@@ -12769,6 +12770,8 @@ button.history-row.selected {
 }
 
 .video-filter-name {
+  flex: 1 1 110px; /* a long name shrinks to this before anything wraps */
+  max-width: max-content;
   overflow: hidden;
   font-size: 1.07em;
   font-weight: 600;
@@ -12781,7 +12784,6 @@ button.history-row.selected {
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
   padding: 4px 8px;
   border-radius: 6px;
   color: var(--text-dim);
@@ -12791,6 +12793,78 @@ button.history-row.selected {
 .video-filter-back:hover {
   background: var(--hover);
   color: var(--text);
+}
+
+.video-filter-end {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  margin-left: auto;
+}
+
+/* A channel's latest videos (user, 2026-12-21, mockup video-channel-list.html A): the switch
+   between yours and the latest, where a video of yours is, the button that adds it to the Queue
+   (always shown), and older videos */
+.video-latest-switch.fill-switch {
+  flex-shrink: 0;
+  font-size: 0.9em;
+}
+
+.video-latest-count {
+  margin-left: 5px;
+  opacity: 0.7;
+}
+
+.video-place {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.video-place::before {
+  content: '·';
+}
+
+.video-place > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.video-place-queue {
+  color: var(--text-blue);
+}
+
+.video-row:not(.video-group) > .video-row-action.video-latest-add {
+  align-self: center;
+  opacity: 1;
+}
+
+.video-row-action.video-latest-add.on,
+.video-row-action.video-latest-add.on:hover {
+  color: var(--text-green);
+}
+
+.video-latest-more {
+  margin: 14px 0;
+  text-align: center;
+}
+
+.video-latest-more button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.video-latest-more button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 /* Icons without a picture: a dark circle, like the mockup's (the Queue in blue, Rewatch in green) */
@@ -13380,13 +13454,23 @@ button.history-row.selected {
   height: 30px;
 }
 
-.video-row:has(.video-who) .video-title {
+.video-row:has(.video-who, > .video-latest-add) .video-title {
   font-weight: 400;
 }
 
 .video-who .video-by {
   color: var(--text);
   font-weight: 600;
+}
+
+/* The channel's picture and name: a link to its latest videos (user, 2026-12-21) */
+.video-channel-link {
+  cursor: pointer;
+}
+
+.video-who:has(.video-channel-link:hover) .video-channel {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Gone, or watched in a playlist: its name grayed like its title */

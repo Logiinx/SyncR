@@ -15,6 +15,10 @@ interface Spot {
 const pagePx = (screen: number) => screen / currentZoom()
 const KEY = 'syncr.video.scroll'
 const SAVE_AFTER = 300 // ms after the last scroll
+// The list name of a channel's latest videos (videoChannel.ts): opens at the top, its spot kept in
+// memory only, while it's open (another tab of SyncR and back)
+export const CHANNEL_LIST = 'channel' // i18n-ok
+let channelSpot: Spot | undefined
 
 // Not the pinned ones (the Queue's, the months' headings): they don't move with the page, so they
 // don't tell how far it scrolled
@@ -42,9 +46,8 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
     clearTimeout(saveTimer.current)
     saveTimer.current = 0
     if (!latest.current) return
-    const all = read<Record<string, Spot>>(KEY, {})
-    all[latest.current.list] = latest.current.spot
-    write(KEY, all)
+    if (latest.current.list === CHANNEL_LIST) channelSpot = latest.current.spot
+    else write(KEY, { ...read<Record<string, Spot>>(KEY, {}), [latest.current.list]: latest.current.spot })
     latest.current = null
   }
 
@@ -77,6 +80,7 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
     if (!page) return
     if (shown.current !== list) {
       save()
+      channelSpot = undefined
       shown.current = list
       restoring.current = true
     } else if (lastFilter.current !== filter && !restoring.current) {
@@ -85,7 +89,7 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
     lastFilter.current = filter
     if (!restoring.current || !ready) return
     restoring.current = false
-    const spot = read<Record<string, Spot>>(KEY, {})[list]
+    const spot = list === CHANNEL_LIST ? channelSpot : read<Record<string, Spot>>(KEY, {})[list]
     const row = spot?.item ? [...rowsIn(page)].find((one) => one.dataset.item === spot.item) : undefined
     if (row) page.scrollTop += pagePx(row.getBoundingClientRect().top - page.getBoundingClientRect().top) - spot!.offset
     else page.scrollTop = spot?.top ?? 0

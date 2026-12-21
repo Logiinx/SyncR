@@ -9,6 +9,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** phone: tapping a section no longer opens the keyboard
 
 **Video** (PC only)
+- **New:** click a channel's name to see its latest videos and add them to the Queue
 - **New:** Live badge in the player's bar and full screen while a stream goes on
 - **New:** each channel keeps its own volume
 - **New:** Normal volume for the other channels: Settings → Video

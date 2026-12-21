@@ -308,7 +308,7 @@ export function useChecking() {
 
 // An announced YouTube stream or premiere waits until it starts (user, 2026-11-30). An older Worker
 // doesn't say "upcoming" and calls those live too: then every live one waits, as before.
-const notStarted = (video: Pick<ListedVideo, 'live' | 'upcoming'>) => video.upcoming ?? video.live
+export const notStarted = (video: Pick<ListedVideo, 'live' | 'upcoming'>) => video.upcoming ?? video.live
 
 // Saves what can be shown: no older than the follow's start; on YouTube no announced videos, on
 // Twitch only streams (no highlights or clips). Also those still live (user: catch up on a
@@ -626,7 +626,7 @@ export const sameGame = (a: string, b: string) => titleKey(a) === titleKey(b)
 
 // A mark's id, and so its file name in Dropbox, which lists names in lower case: YouTube's ids
 // have capitals. A hash also keeps which videos out of the file names.
-const videoMarkId = (videoId: string) => alertMarkId(videoId)
+export const videoMarkId = (videoId: string) => alertMarkId(videoId)
 
 // A playlist's video that joined the Queue by being started: once watched, the playlist's next one
 // not watched yet takes its place (user: a series goes on without adding each episode)
@@ -717,7 +717,7 @@ const ADD_VIDEO_ERRORS: Record<string, () => string> = {
   'video-not-found': () => t('No video found at this link. It may be private or deleted.'),
 }
 
-const addedFollowId = (follow: VideoFollow | undefined, platform: string, channelId: string) =>
+export const addedFollowId = (follow: VideoFollow | undefined, platform: string, channelId: string) =>
   follow?.id ?? `added-${platform}-${channelId}` // i18n-ok
 
 // Puts one video in To watch, whatever its channel's rules say: you asked for this one. Gives back
@@ -762,9 +762,16 @@ export async function addOrFindVideo(link: string, add = true) {
     return { followId, channel: channelName, video: playable, already: mark?.watched ? ('watched' as const) : ('towatch' as const) }
   }
   if (!add) return { followId, channel: channelName, video: playable, already: null }
+  await putAdded(platform, channel, video, added, mark)
+  return { followId, channel: channelName, video: { ...playable, watched: false }, already: null }
+}
+
+// Saves a video among the added ones: it shows in To watch
+async function putAdded(platform: VideoFollow['platform'], channel: VideoChannel, video: ListedVideo, added: AddedVideo | undefined, mark: VideoMark | undefined) {
+  const videoId = `${platform}-${video.id}`
   const fields: AddedVideo = {
     ...added,
-    id,
+    id: videoMarkId(videoId),
     videoId,
     platform,
     channelId: channel.id,
@@ -786,7 +793,22 @@ export async function addOrFindVideo(link: string, add = true) {
   // Seen before: it goes back to To watch, also if it was cleared
   if (mark) await saveMarks([videoId], { cleared: false, watched: false })
   changed()
-  return { followId, channel: channelName, video: { ...playable, watched: false }, already: null }
+}
+
+// A video of a channel's latest ones (videoChannel.ts) put in the lists, or back in To watch when
+// it was watched (inLists). Gives back how to undo it: its mark as it was, or out of the lists.
+export async function addLatest(channel: VideoChannel, video: ListedVideo, inLists: boolean) {
+  const videoId = `${channel.platform}-${video.id}`
+  const id = videoMarkId(videoId)
+  const [added, mark] = await Promise.all([db.addedVideos.get(id), db.videoMarks.get(id)])
+  if (inLists) await saveMarks([videoId], { watched: false })
+  else await putAdded(channel.platform, channel, video, added, mark)
+  return async () => {
+    leaveQueue([videoId])
+    const now = await db.videoMarks.get(id)
+    await db.videoMarks.put({ opened: false, watched: false, ...mark, ...(!inLists && { cleared: true }), id, updatedAt: Date.now(), syncedRev: now?.syncedRev, syncedUpdatedAt: now?.syncedUpdatedAt })
+    changed()
+  }
 }
 
 // A video added by its link, dragged out of the Queue back loose: it shows first among them, as if

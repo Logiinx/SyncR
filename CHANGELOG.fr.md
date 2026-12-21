@@ -9,6 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** téléphone : toucher une section n’ouvre plus le clavier
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** clic sur le nom d’une chaîne : ses dernières vidéos, à ajouter à la file
 - **Nouveau :** badge En direct dans la barre du lecteur et en plein écran pendant un live
 - **Nouveau :** chaque chaîne garde son propre volume
 - **Nouveau :** Volume normal pour les autres chaînes : Paramètres → Vidéo
