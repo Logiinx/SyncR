@@ -23,6 +23,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** les appels du téléphone s’affichent en pop-up, avec Refuser (PC uniquement)
 - **Amélioré :** le nom complet du téléphone tient dans la liste 📱 (PC uniquement)
 
+**Jeux**
+- **Corrigé :** téléphone : la page ne glisse plus un peu sur le côté
+
 ## [2.11.0] - 2026-12-21
 
 **Application**

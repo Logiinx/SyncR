@@ -9054,6 +9054,13 @@ h3.games-group-title {
   inset-inline: min(-16px, (100% - var(--shelf-width)) / 2 - 16px);
 }
 
+/* A phone's page has 12 px at the sides: any wider and the page could slide sideways */
+@media (max-width: 699px) {
+  .pinned-bar.pinned-bar::before {
+    inset-inline: -12px;
+  }
+}
+
 .games-views-switch {
   margin-inline: auto;
 }

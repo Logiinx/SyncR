@@ -23,6 +23,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** phone calls show in the pop-up, with a Decline button (PC only)
 - **Better:** the phone's full name fits in the 📱 list (PC only)
 
+**Games**
+- **Fixed:** phone: the page no longer slides sideways a little
+
 ## [2.11.0] - 2026-12-21
 
 **App**
