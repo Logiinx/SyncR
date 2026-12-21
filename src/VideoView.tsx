@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import { animationsOn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
 import { useColumnWidths } from './videoColumnWidths'
@@ -16,7 +16,7 @@ import { CHANNEL_LIST, useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
 import { LIST_PIECES, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
-import { addLatest, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
+import { addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import { openSettings } from './openSettings'
 import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
@@ -645,6 +645,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // A video's right-click menu (a playlist's video: only the Queue's item, it can't be moved)
   const [moving, setMoving] = useState<{ video: FeedVideo; x: number; y: number; episode?: boolean; latest?: LatestVideo } | null>(null) // latest: a row of a channel's latest videos
   const [followingShown, setFollowingShown] = useState<ShownChannel | null>(null) // Add a follow open for the channel shown
+  const [editingFollow, setEditingFollow] = useState<VideoFollow | null>(null) // from a channel's right-click menu
   const [folderMenu, setFolderMenu] = useState<{ folder: VideoFolder; x: number; y: number } | null>(null)
   const [folderPick, setFolderPick] = useState<{ video: FeedVideo; x: number; y: number } | null>(null) // the folder button's list
   const folderButtonOn = useFolderButton()
@@ -898,10 +899,12 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // ---------- A channel's latest videos (videoChannel.ts) ----------
   // A click on a channel's name. "All videos" then goes back to what shows now, unless this is
   // already a channel's list (then where that one was opened from).
-  function openChannel(video: FeedVideo) {
-    if (shownLatest && channelKey(shownLatest) === channelKey(video)) return
-    const ofChannel = !!shownLatest || (list === 'towatch' && storedFilter === `c:${channelKey(video)}`)
-    showChannel({ platform: video.platform, channelId: video.channelId, name: video.channel, icon: video.channelIcon ?? channelOf(channelKey(video)).icon }, ofChannel ? null : { list, filter: storedFilter })
+  const openChannel = (video: FeedVideo) =>
+    openLatest({ platform: video.platform, channelId: video.channelId, name: video.channel, icon: video.channelIcon ?? channelOf(channelKey(video)).icon })
+  function openLatest(channel: ShownChannel) {
+    if (shownLatest && channelKey(shownLatest) === channelKey(channel)) return
+    const ofChannel = !!shownLatest || (list === 'towatch' && storedFilter === `c:${channelKey(channel)}`)
+    showChannel(channel, ofChannel ? null : { list, filter: storedFilter })
   }
   function closeChannel() {
     const filter = cameFrom?.filter ?? (storedFilter.startsWith('c:') ? 'all' : storedFilter)
@@ -1262,6 +1265,13 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     const why = video.watched ? t('Already watched') : video.gone ? t('No longer available') : undefined
     return { label: t('Add to queue'), icon: ListPlus, disabled: !!why, hint: why, onClick: () => addToQueue(video.id) }
   }
+  // The row's ✓ or ↩ (none once it's gone from the site)
+  function watchVideoItem(video: FeedVideo): MenuItem[] {
+    if (video.gone) return []
+    if (video.watched) return [{ label: t('Back to To watch'), icon: Undo2, onClick: () => void setWatched(video.id, false) }]
+    if (video.music) return [{ label: t('Done'), icon: Check, hint: t('Done: remove from Music'), onClick: () => void clearWatched([video.id]) }]
+    return [{ label: t('Mark as watched'), icon: Check, onClick: () => void setWatched(video.id, true) }]
+  }
   // A video's "Open in browser", only here since its row's ↗ went (user, 2026-11-30); none once it's gone from the site
   function openVideoItem(video: FeedVideo): MenuItem[] {
     if (video.gone) return []
@@ -1285,25 +1295,39 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     onClick: () => setQueueRewatch(!queueRewatch),
   }
   // A channel's waiting screen at its videos' start (the player's ⏩, DECISIONS.md "VOD start skip"):
-  // the same switch as in its follow window, and forgetting what it learned. Followed channels only.
-  const startSkipItems = (follow: VideoFollow | undefined): MenuItem[] => [
+  // the same switch as in its follow window, and forgetting what it learned
+  const startSkipItems = (follow: VideoFollow): MenuItem[] => [
     {
       label: t('Skip the waiting screen by itself'),
       icon: ChevronsRight,
       divider: true,
-      checked: !!follow?.autoSkip,
-      disabled: !follow || !!follow.music,
-      hint: !follow ? t('Only for followed channels') : follow.music ? t('Not for music videos') : !follow.startLooks?.length ? t('Once it has learned the waiting screen: until then the skip button shows') : undefined,
-      onClick: () => follow && void setFollowStartSkip(follow.id, { autoSkip: !follow.autoSkip }),
+      checked: !!follow.autoSkip,
+      disabled: !!follow.music,
+      hint: follow.music ? t('Not for music videos') : !follow.startLooks?.length ? t('Once it has learned the waiting screen: until then the skip button shows') : undefined,
+      onClick: () => void setFollowStartSkip(follow.id, { autoSkip: !follow.autoSkip }),
     },
     {
       label: t('Forget waiting screen'),
       icon: Eraser,
-      disabled: !follow?.startLooks?.length,
-      hint: !follow ? t('Only for followed channels') : !follow.startLooks?.length ? t('Nothing learned yet') : undefined,
-      onClick: () => follow && void setFollowStartSkip(follow.id, { startLooks: [] }),
+      disabled: !follow.startLooks?.length,
+      hint: !follow.startLooks?.length ? t('Nothing learned yet') : undefined,
+      onClick: () => void setFollowStartSkip(follow.id, { startLooks: [] }),
     },
   ]
+  // A channel of the column: its own actions, then its waiting screen (followed ones only)
+  function channelItems(key: string, follow: VideoFollow | undefined): MenuItem[] {
+    const [platform, channelId] = key.split(' ')
+    const channel: ShownChannel = { platform: platform as ShownChannel['platform'], channelId, ...channelOf(key) }
+    const address = channelAddress(channel)
+    return [
+      { label: t('Latest videos'), icon: SquarePlay, onClick: () => openLatest(channel) },
+      follow
+        ? { label: t('Edit follow…'), icon: Pencil, onClick: () => setEditingFollow(follow) }
+        : { label: t('Follow…'), icon: UserPlus, onClick: () => setFollowingShown(channel) },
+      { label: t('Open in browser'), icon: ExternalLink, disabled: !address, hint: address ? undefined : t('Its address isn’t known'), onClick: () => address && openLink(address) },
+      ...(follow ? startSkipItems(follow) : []),
+    ]
+  }
   const startOverItem = (ids: string[]): MenuItem => ({
     label: t('Start over'),
     icon: RotateCcw,
@@ -1839,9 +1863,11 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // Right-click on one of several picked: the bar's actions for all of them (mockup
   // video-selection-bar-2 part 2). Grayed when none can take it, like the other menus.
   const pickMenuItems = (): MenuItem[] => [
+    { label: t('Move to folder'), icon: FolderInput, disabled: !!pickedFolders, hint: pickedFolders, submenu: { title: t('Move to folder'), items: pickFolderItems() } },
     {
       label: allSongs ? t('Done') : t('Mark as watched'),
       icon: Check,
+      divider: true,
       disabled: !pickedUnwatched.length,
       hint: pickedUnwatched.length ? undefined : t('Already watched'),
       onClick: watchPicked,
@@ -1850,7 +1876,6 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       ? [{ label: t('Add to queue'), icon: ListPlus, disabled: !pickedToQueue.length, hint: pickedToQueue.length ? undefined : t('Already watched'), onClick: queuePicked }]
       : []),
     ...(pickedInQueue.length ? [{ label: t('Remove from queue'), icon: ListX, onClick: unqueuePicked }] : []),
-    { label: t('Move to folder'), icon: FolderInput, disabled: !!pickedFolders, hint: pickedFolders, submenu: { title: t('Move to folder'), items: pickFolderItems() } },
     { label: t('Select all'), icon: ListChecks, detail: 'Ctrl+A', disabled: picked.length >= pickable, onClick: selectAll }, // i18n-ok
     {
       label: t('Delete'),
@@ -2092,6 +2117,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       )}
       {adding !== null && <FollowDialog startLink={adding} onClose={() => setAdding(null)} />}
       {followingShown && <FollowDialog channel={{ platform: followingShown.platform, id: followingShown.channelId, name: followingShown.name, icon: followingShown.icon }} onClose={() => setFollowingShown(null)} />}
+      {editingFollow && <FollowDialog follow={editingFollow} onClose={() => setEditingFollow(null)} />}
       {addingVideos && <AddVideosDialog places={addPlaces()} start={addStart()} text={addingVideos.text} onAdded={showAddedVideos} onClose={() => setAddingVideos(null)} />}
       {addingPlaylist && <AddPlaylistDialog onAdded={showAdded} onClose={() => setAddingPlaylist(false)} />}
       {listOpen && <FollowsWindow onClose={() => setListOpen(false)} />}
@@ -2146,21 +2172,21 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             { label: t('Move to folder'), icon: FolderInput, submenu: { title: t('Move to folder'), items: playlistFolderItems(playlistMenu.playlist) } },
             { label: t('YouTube’s order'), icon: ListOrdered, divider: true, checked: !!playlistMenu.playlist.youtubeOrder, onClick: () => void changePlaylist(playlistMenu.playlist.id, { youtubeOrder: !playlistMenu.playlist.youtubeOrder }) },
             { label: playlistMenu.playlist.youtubeOrder ? t('Reverse the order') : t('Newest first'), icon: ArrowDownUp, checked: !!playlistMenu.playlist.newestFirst, onClick: () => void changePlaylist(playlistMenu.playlist.id, { newestFirst: !playlistMenu.playlist.newestFirst }) },
-            { label: t('Check for new videos once a day'), icon: CalendarClock, divider: true, checked: playlistMenu.playlist.keepChecking, onClick: () => void changePlaylist(playlistMenu.playlist.id, { keepChecking: !playlistMenu.playlist.keepChecking }) },
+            { label: t('Check for new videos once a day'), icon: CalendarClock, checked: playlistMenu.playlist.keepChecking, onClick: () => void changePlaylist(playlistMenu.playlist.id, { keepChecking: !playlistMenu.playlist.keepChecking }) },
             ...(playlistMenu.playlist.folderId && rewatchIds.has(playlistMenu.playlist.folderId)
-              ? [{ ...startOverItem(startOverIds(playlists.find(({ playlist }) => playlist.id === playlistMenu.playlist.id)?.videos ?? [])), divider: true }]
+              ? [startOverItem(startOverIds(playlists.find(({ playlist }) => playlist.id === playlistMenu.playlist.id)?.videos ?? []))]
               : []),
             { label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(playlistAddress(playlistMenu.playlist)) },
-            { label: t('Remove'), icon: Trash2, danger: true, onClick: () => setRemovingPlaylist(playlistMenu.playlist) },
+            { label: t('Delete'), icon: Trash2, danger: true, onClick: () => setRemovingPlaylist(playlistMenu.playlist) },
           ]}
         />
       )}
       {removingPlaylist && (
         <Dialog
           request={{
-            title: t('Remove {name}?', { name: removingPlaylist.name }),
+            title: t('Delete {name}?', { name: removingPlaylist.name }),
             message: t('Its videos leave the list. What you watched stays marked.'),
-            confirmLabel: t('Remove'),
+            confirmLabel: t('Delete'),
             danger: true,
             onConfirm: () => void removePlaylist(removingPlaylist.id),
           }}
@@ -2209,7 +2235,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
           x={channelMenu.x}
           y={channelMenu.y}
           onClose={() => setChannelMenu(null)}
-          items={startSkipItems(channelMenu.follow).map((item, index) => (index === 0 ? { ...item, divider: false } : item))}
+          items={channelItems(channelMenu.key, channelMenu.follow)}
         />
       )}
       {moving && (
@@ -2218,21 +2244,16 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
           y={moving.y}
           onClose={() => setMoving(null)}
           header={{ title: moving.video.title, subtitle: moving.video.channel }} // what was right-clicked, like Mail's
-          // Queue, the move to a folder as a side list (like a playlist's and the Board's), then
-          // "Open in …" just above the red one, like every menu
+          // Its folder first (the suggested one, then the side list), then what to do with it, with
+          // "Open in …" just above the red one, like every menu (mockup video-right-click-menus.html A)
           items={moving.latest && !moving.latest.inLists ? [
             latestQueueItem(moving.latest),
-            { label: t('Open in browser'), icon: ExternalLink, divider: true, onClick: () => openLink(moving.video.url) },
-          ] : moving.episode ? [moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video), ...openVideoItem(moving.video)] : [
+            { label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(moving.video.url) },
+          ] : moving.episode ? [...watchVideoItem(moving.video), moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video), ...openVideoItem(moving.video)] : [
             ...suggestedItem(moving.video),
-            { ...(moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video)), divider: true },
-            {
-              label: t('Move to folder'),
-              icon: FolderInput,
-              divider: true,
-              submenu: { title: t('Move to folder'), items: moveToItems(moving.video) },
-            },
-            ...openVideoItem(moving.video),
+            { label: t('Move to folder'), icon: FolderInput, submenu: { title: t('Move to folder'), items: moveToItems(moving.video) } },
+            ...[...watchVideoItem(moving.video), moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video), ...openVideoItem(moving.video)]
+              .map((item, index) => (index === 0 ? { ...item, divider: true } : item)),
             // Gone for good, on every device, like Clear (adding it again by link brings it back)
             { label: t('Delete'), icon: Trash2, danger: true, onClick: () => void clearWatched([moving.video.id]) },
           ]}

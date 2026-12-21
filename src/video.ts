@@ -204,6 +204,13 @@ export async function setFollowStartSkip(id: string, changes: Pick<VideoFollow, 
   changed()
 }
 
+// A channel's page on its site. Twitch's is made of its login, which only its shown name tells (the
+// same letters, except for names in Japanese, Korean…: null then).
+export function channelAddress({ platform, channelId, name }: { platform: string; channelId: string; name: string }) {
+  if (platform === 'youtube') return `https://www.youtube.com/channel/${channelId}`
+  return /^\w{1,25}$/.test(name) ? `https://www.twitch.tv/${name.toLowerCase()}` : null
+}
+
 // The follow of a channel (channelKey), if it's followed
 export const followOf = async (key: string) => db.videoFollows.filter((follow) => !follow.deleted && channelKey(follow) === key).first()
 
