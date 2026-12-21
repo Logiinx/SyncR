@@ -53,7 +53,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 ;(globalThis as Record<string, unknown>).document = { documentElement: {} }
 ;(globalThis as Record<string, unknown>).getComputedStyle = () => ({ getPropertyValue: () => '' })
 
-const { playVideo } = await import('../src/videoPlayer')
+const { playVideo, trailerAddress } = await import('../src/videoPlayer')
 const { resumePosition } = await import('../src/videoPositions')
 
 const video = (watched = false) => ({ id: 'youtube-abcdefghijk', platform: 'youtube' as const, title: 'A video', channelId: 'c', url: 'https://youtu.be/abcdefghijk', watched, duration: 3600 })
@@ -229,6 +229,45 @@ test('the compressor: Light for a new channel, then what was picked for that cha
   playVideo({ ...video(), id: 'youtube-otherchannel', channelId: 'd', url: 'https://youtu.be/otherchannel' })
   await settle()
   expect(compressorGiven()).toEqual({ on: true, strength: 'light' })
+})
+
+// The volume given to the player (controls.js): the channel's own, else the normal one
+const volumeGiven = () => {
+  const address = calls.filter((call) => call.command === 'open_video_player').at(-1)!.args.address as string
+  return JSON.parse(new URLSearchParams(address.split('?')[1]).get('data')!).volume
+}
+const other = { ...video(), id: 'youtube-otherchannel', channelId: 'd', url: 'https://youtu.be/otherchannel' }
+
+test('the volume: kept for its channel only, the others start at the normal one', async () => {
+  playVideo(video())
+  await settle()
+  expect(volumeGiven()).toEqual({ level: null, kept: true }) // no normal volume yet: the player tells its own
+  send('video-volume', { level: 43, normal: true, video: 'youtube-abcdefghijk' })
+  send('video-volume', { level: 90, normal: true, video: 'youtube-abcdefghijk' }) // already there: ignored
+  send('video-volume', { level: 20, normal: false, video: 'youtube-abcdefghijk' })
+  send('video-volume', { level: 70, normal: false, video: 'youtube-another' }) // not the open video: ignored
+  send('video-volume', { level: 101, normal: false, video: 'youtube-abcdefghijk' }) // not a volume: ignored
+  playVideo(other)
+  await settle()
+  expect(volumeGiven()).toEqual({ level: 45, kept: true })
+  send('video-volume', { level: 0, normal: false, video: 'youtube-otherchannel' })
+  playVideo(video())
+  await settle()
+  expect(volumeGiven()).toEqual({ level: 20, kept: true })
+  playVideo(other)
+  await settle()
+  expect(volumeGiven()).toEqual({ level: 0, kept: true })
+})
+
+test('the volume: a video without a channel and a trailer start at the normal one, nothing is kept', async () => {
+  store.set('syncr.videoPlayer', { normalVolume: 60 })
+  playVideo({ ...video(), channelId: '' })
+  await settle()
+  expect(volumeGiven()).toEqual({ level: 60, kept: false })
+  send('video-volume', { level: 10, normal: false, video: 'youtube-abcdefghijk' })
+  expect(store.has('syncr.videoVolumes')).toBe(false)
+  const data = new URLSearchParams(trailerAddress('abcdefghijk').split('?')[1]).get('data')!
+  expect(JSON.parse(data).volume).toEqual({ level: 60, kept: false })
 })
 
 test('the compressor: Clearer voices is kept with the strength', async () => {

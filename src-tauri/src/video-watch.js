@@ -221,6 +221,7 @@
   try { data = JSON.parse(wanted.get('syncr-data') || '{}') } catch {}
   let setNextShown = () => {} // what ⏭ plays, once our controls are there (syncrNextVideo)
   let setCompressor = (choice) => { data.compressor = choice } // the same for the channel's compressor
+  let setVolume = (choice) => { data.volume = choice } // and its volume
   // The waiting screen's search for this video (startSkip.js, below): { off: a music video, looks: the
   // channel's learned ones } (videoPlayer.ts), and where it was opened (?start=, seconds)
   let startSkip = data.startSkip || {}
@@ -777,6 +778,7 @@
       next: data.next,
       header: data.header,
       compressor: data.compressor,
+      volume: data.volume,
       labels: data.labels,
       locale: data.locale,
       stopKeys: true,
@@ -793,6 +795,8 @@
         startedAt: () => startedAt,
         // The app keeps it for the channel (video_window.rs /compressor)
         compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
+        // The same for its volume (video_window.rs /volume); normal: the normal volume's start
+        volumeChosen: (level, normal) => fetch(`https://syncr-video.localhost/volume?level=${Math.round(level * 100)}&normal=${normal ? 1 : 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
         rememberStart: () => rememberStart(),
         // Like the Twitch player's Miscellaneous panel (timeline.js)
         menu: ({ panel }) => panel('misc', labels.miscTitle, '', ({ row, title }) => {
@@ -806,6 +810,7 @@
     root.getElementById('chat-button').hidden = true
     setNextShown = controls.setNext
     setCompressor = controls.setChannelCompressor
+    setVolume = controls.setChannelVolume
     // The chapters button (after the time and its "● LIVE"): an icon and the current chapter's name; a
     // click lists them, like the Twitch player's games button. Hidden without chapters.
     const chaptersButton = document.createElement('button')
@@ -1006,13 +1011,14 @@
   // plays it, as a new page would leave full screen. The address changes too, as extensions read
   // the video from it. Says whether it could.
   // upcoming: what its ⏭ plays in turn (controls.js); skip: its waiting screen's search (startSkip
-  // above); compressor: its channel's choice (controls.js)
-  window.syncrNextVideo = (id, start, subtitles, upcoming, skip, compressor) => {
+  // above); compressor and volume: its channel's (controls.js)
+  window.syncrNextVideo = (id, start, subtitles, upcoming, skip, compressor, volume) => {
     const player = document.querySelector('#movie_player')
     if (!document.fullscreenElement || !player?.loadVideoById || !/^[\w-]{6,20}$/.test(id)) return false
     history.replaceState(history.state, '', `/embed/${id}${location.search}${location.hash}`)
     startSkip = skip || {}
     openedAt = start || 0
+    setVolume(volume || null) // first: a volume just picked is still the last video's channel's
     player.loadVideoById({ videoId: id, startSeconds: start })
     setNextShown(upcoming)
     setCompressor(compressor || null)

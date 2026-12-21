@@ -8,6 +8,10 @@ All notable changes to SyncR. Newest version first.
 - **Better:** opening a section scrolls the note so you can read it
 - **Fixed:** phone: tapping a section no longer opens the keyboard
 
+**Video** (PC only)
+- **New:** each channel keeps its own volume
+- **New:** Normal volume for the other channels: Settings → Video
+
 ## [2.11.0] - 2026-12-21
 
 **App**

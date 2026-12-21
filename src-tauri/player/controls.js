@@ -911,12 +911,44 @@ function playerControls(env, media) {
     if (media.volume() === 0) {
       media.setVolume(0.5)
       media.setMuted(false)
+      volumePicked(0.5)
     } else media.setMuted(!media.muted())
   }
   $('level').addEventListener('input', () => {
     media.setVolume(Number($('level').value))
     media.setMuted(false)
+    volumePicked(Number($('level').value))
   })
+  // The channel's volume, remembered by the app on this PC (videoPlayer.ts): env.volume = { level:
+  // 0 to 100, kept: false for a video without a channel (a trailer: nothing remembered) }. Level
+  // null: the app has no normal volume yet, so the one this player already had becomes it. Muting
+  // isn't part of it. Told once the slider or wheel rests, or before anything else plays.
+  const VOLUME_RESTS = 300 // ms
+  let volumeTimer = null
+  let volumeWaiting = null // picked, not told yet
+  function volumePicked(level) {
+    if (!env.volume?.kept) return
+    volumeWaiting = level
+    clearTimeout(volumeTimer)
+    volumeTimer = setTimeout(tellVolume, VOLUME_RESTS)
+  }
+  function tellVolume() {
+    clearTimeout(volumeTimer)
+    if (volumeWaiting !== null) hooks.volumeChosen?.(volumeWaiting, false)
+    volumeWaiting = null
+  }
+  addEventListener('pagehide', tellVolume)
+  // A video's start (and the next one playing in the same page: video-watch.js)
+  function setChannelVolume(choice) {
+    tellVolume()
+    env.volume = choice || null
+    if (!choice) return
+    if (choice.level === null) return video.addEventListener('timeupdate', () => hooks.volumeChosen?.(media.volume(), true), { once: true })
+    const muted = media.muted()
+    media.setVolume(choice.level / 100)
+    if (muted) media.setMuted(true)
+  }
+  setChannelVolume(env.volume)
 
   // ---- ⚙️ → Sound: evens out loud and quiet sound, removes background noise ---------------------
   // The compressor: loud parts are turned down, then the whole is raised (the browser's compressor
@@ -2067,6 +2099,7 @@ function playerControls(env, media) {
     media.setMuted(false)
     const level = Math.round(Math.min(Math.max(media.volume() + by, 0), 1) * 20) / 20
     media.setVolume(level)
+    volumePicked(level)
     flash(percentText(level))
   }
   // The mouse wheel over the time bar: WHEEL_JUMP a notch (up = forward), the same quick jumps as
@@ -2197,7 +2230,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each

@@ -4,11 +4,11 @@ import { Ellipsis, ListStart, Puzzle, Repeat, RefreshCw, Settings, Trash2 } from
 import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'
 import { colorMenuItems } from './cardColors'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
 import { setModuleOn, useModuleOn } from './modules'
 import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
-import { t } from './i18n'
+import { percentText, t } from './i18n'
 import { loadAppearance } from './appearance'
 import { type QueuePlace, setAutoRewatch, setColumnRight, setFolderButton, setQueuePlace, useAutoRewatch, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
@@ -256,6 +256,22 @@ export default function VideoSection() {
               updatePlayer({ fitWindow: e.target.checked })
               invoke('video_player_fit', { on: e.target.checked }).catch(() => {}) // the window open now follows
             }}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t('Normal volume')}
+          value={percentText(player.normalVolume ?? 100)}
+          desc={t('Where a channel starts until you change it.')}
+          about={t('Change the volume in the player and that channel keeps it. Applies from the next video you open.')}
+        >
+          <RulerSlider
+            min={5}
+            max={100}
+            step={5}
+            mark={100}
+            value={player.normalVolume ?? 100}
+            aria-label={t('Normal volume')}
+            onChange={(e) => updatePlayer({ normalVolume: Number(e.target.value) })}
           />
         </SettingRow>
         <h4 className="settings-card-sub">{t('Look')}</h4>

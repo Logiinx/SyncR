@@ -71,6 +71,7 @@ export interface PlayerSettings {
   watchedNearEnd: boolean // near its end, a video moves to Watched by itself
   quality: (typeof YOUTUBE_QUALITIES)[number][0]
   subtitleLanguage: (typeof SUBTITLE_LANGUAGES)[number][0]
+  normalVolume: number | null // where a channel never changed starts (5 to 100); null until the first video played
   copiedLink: 'queue' | 'play' // a copied video (Ctrl+V in the tab, the global shortcut): added to the Queue or played at once
   black: boolean // the window's bar, its menu and the "can't play" screen in black (OLED screens)
   dimBar: boolean // the bar fades dark when the mouse is away (OLED screens' burn-in): video_window.rs, watch_mouse
@@ -90,6 +91,7 @@ export const loadPlayerSettings = (): PlayerSettings => ({
   fitWindow: true,
   watchedSide: 'left',
   quality: 'hd1440',
+  normalVolume: null,
   subtitleLanguage: locale().startsWith('fr') ? 'fr' : 'en',
   ...read<Partial<PlayerSettings>>(KEY, {}),
 })
@@ -185,6 +187,23 @@ function saveCompressor(video: PlayableVideo, on: boolean, strength: string, eve
   if (every) return write(COMPRESSOR_EVERY_KEY, choice)
   write(COMPRESSOR_EVERY_KEY, null)
   write(COMPRESSOR_KEY, { ...all, [key]: choice })
+}
+
+// The volume per channel (Twitch and YouTube), on this PC, 0 to 100: kept once changed in the player
+// (controls.js). A channel never changed, or a video without one (a trailer), starts at the normal
+// volume (Settings → Video), whatever played before it. Until there is one, the player's own volume
+// becomes it, so nothing is suddenly louder than it was with one volume for all.
+const VOLUMES_KEY = 'syncr.videoVolumes'
+function volumeData(video: PlayableVideo | null) {
+  const own = video?.channelId ? read<Record<string, number>>(VOLUMES_KEY, {})[channelKey(video)] : undefined
+  return { level: own ?? loadPlayerSettings().normalVolume, kept: !!video?.channelId }
+}
+function saveVolume(video: PlayableVideo, level: number, normal: boolean) {
+  if (!Number.isInteger(level) || level < 0 || level > 100) return
+  if (normal) {
+    // On the setting's own steps
+    if (loadPlayerSettings().normalVolume === null) savePlayerSettings({ normalVolume: Math.max(Math.round(level / 5) * 5, 5) })
+  } else if (video.channelId) write(VOLUMES_KEY, { ...read<Record<string, number>>(VOLUMES_KEY, {}), [channelKey(video)]: level })
 }
 
 const BAR_HEIGHT = 36
@@ -431,6 +450,7 @@ function twitchPlayerAddress(video: PlayableVideo) {
     startSkip: startSkipData(video),
     header: headerData(video),
     compressor: compressorData(video),
+    volume: volumeData(video),
     labels: {
       ...shared.labels,
       skipMuted: t('Skip muted part'),
@@ -524,7 +544,7 @@ function playerAddress(video: PlayableVideo, way: Way) {
   if (way === 'muitube.com') return `https://www.muitube.com/watch?v=${id}` // ignores any start time
   if (way === 'own') {
     const { quality, subtitleLanguage } = loadPlayerSettings()
-    return `video-forward.html?v=${id}${start ? `&start=${start}` : ''}&quality=${quality}&subtitles=${subtitlesOn(video) ? 1 : 0}&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify({ ...controlsData(), startSkip: startSkipData(video), header: headerData(video), compressor: compressorData(video) }))}`
+    return `video-forward.html?v=${id}${start ? `&start=${start}` : ''}&quality=${quality}&subtitles=${subtitlesOn(video) ? 1 : 0}&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify({ ...controlsData(), startSkip: startSkipData(video), header: headerData(video), compressor: compressorData(video), volume: volumeData(video) }))}`
   }
   const data = {
     message: t("This video can't play in the player window"),
@@ -536,10 +556,10 @@ function playerAddress(video: PlayableVideo, way: Way) {
 }
 
 // A game's trailer in our player (TrailerPlayer.tsx): the same page, from the start, no ⏭, no
-// waiting screen, subtitles off (they're one click away)
+// waiting screen, subtitles off (they're one click away), at the normal volume
 export function trailerAddress(youtubeId: string) {
   const { quality, subtitleLanguage } = loadPlayerSettings()
-  const data = { ...controlsData(), next: null, startSkip: { off: true, followed: false, auto: false, looks: [] } }
+  const data = { ...controlsData(), next: null, startSkip: { off: true, followed: false, auto: false, looks: [] }, volume: volumeData(null) }
   return `video-forward.html?v=${encodeURIComponent(youtubeId)}&quality=${quality}&subtitles=0&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify(data))}`
 }
 
@@ -821,6 +841,10 @@ function listenToBar() {
   void listen<{ on: boolean; strength: string; every: boolean; voice: boolean; noise: number; video: string }>('video-compressor', ({ payload: { on, strength, every, voice, noise, video } }) => {
     if (current?.id === video) saveCompressor(current, on, strength, every, voice === true, noise)
   })
+  // The volume picked by hand (video_window.rs /volume), the same
+  void listen<{ level: number; normal: boolean; video: string }>('video-volume', ({ payload: { level, normal, video } }) => {
+    if (current?.id === video) saveVolume(current, level, normal === true)
+  })
   // Our own Twitch player found something worth saying (player.js). A site could fake this
   // signal, so it only counts for our player's current video.
   // The channel's waiting screen, learned in the player (startSkip.js, video_window.rs /looks). A
@@ -1026,6 +1050,7 @@ async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId:
     upcoming: shownNext, // for a page that plays it in place
     startSkip: startSkipData(next), // the same
     compressor: compressorData(next), // the same
+    volume: volumeData(next), // the same
     site: next.platform, // the taskbar button's icon
     title: next.title,
     back,

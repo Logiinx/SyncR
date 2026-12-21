@@ -415,6 +415,10 @@ export const video = {
   'In the Video tab. Ctrl+Alt+Shift+V does the same anywhere in Windows.': 'Dans l’onglet Vidéo. Ctrl+Alt+Maj+V fait de même n’importe où dans Windows.',
   'The window takes the video’s shape: no black bars.': 'Elle prend la forme de la vidéo : sans bandes noires.',
   'Off: it keeps the size you give it. Also in the player’s {more} menu.': 'Désactivé : elle garde la taille que vous lui donnez. Aussi dans le menu {more} du lecteur.',
+  'Normal volume': 'Volume normal',
+  'Where a channel starts until you change it.': 'Celui d’une chaîne tant que vous ne le changez pas.',
+  'Change the volume in the player and that channel keeps it. Applies from the next video you open.':
+    'Changez le volume dans le lecteur et cette chaîne le garde. S’applique à partir de la prochaine vidéo ouverte.',
   Look: 'Apparence',
   'Always on with a black background (Appearance).': 'Toujours activé avec un fond noir (Apparence).',
   'Pure black bar and menus, kind to OLED screens.': 'Barre et menus noir pur, bon pour les écrans OLED.',

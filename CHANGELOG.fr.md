@@ -8,6 +8,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** ouvrir une section fait défiler la note pour pouvoir la lire
 - **Corrigé :** téléphone : toucher une section n’ouvre plus le clavier
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** chaque chaîne garde son propre volume
+- **Nouveau :** Volume normal pour les autres chaînes : Paramètres → Vidéo
+
 ## [2.11.0] - 2026-12-21
 
 **Application**

@@ -1,7 +1,7 @@
 // The own Twitch player: a past stream in our own page, its video fetched by Rust (video_window.rs,
 // player_answer; /v/<host>/<path>), because Twitch's video servers don't let a page read their
 // answers. This page can't call the app. Its text and colors come in its address, like the
-// bar's (videoPlayer.ts). What it remembers (volume) stays in the player window's own storage.
+// bar's (videoPlayer.ts). What it remembers (quality, muted) stays in the player window's own storage.
 // Its buttons, bar, menu and keys are the shared ones (controls.js); this file gives them the video.
 const CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko' // the one Twitch's own website uses
 const RETRY_AFTER = [1000, 3000, 8000] // ms
@@ -85,11 +85,11 @@ function stillSwitching() {
 }
 
 // ---- What the shared controls act on --------------------------------------------------------
-// Volume, remembered in the player's own storage
+// Muted or not is remembered in the player's own storage; the volume by the app, for each channel
+// (controls.js, setChannelVolume). player.volume: from before that, the normal volume's start.
 video.volume = Math.min(Math.max(stored('player.volume', 1), 0), 1)
 video.muted = stored('player.muted', 0) === 1
 video.addEventListener('volumechange', () => {
-  localStorage.setItem('player.volume', video.volume)
   localStorage.setItem('player.muted', video.muted ? 1 : 0)
 })
 
@@ -163,6 +163,7 @@ const controls = playerControls({
   next: data.next,
   header: data.header,
   compressor: data.compressor,
+  volume: data.volume,
   labels,
   locale: data.locale,
   hooks: {
@@ -171,6 +172,8 @@ const controls = playerControls({
     noiseFrom: location.origin,
     // The app keeps it for the channel (video_window.rs /compressor)
     compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
+    // The same for its volume (video_window.rs /volume); normal: the normal volume's start
+    volumeChosen: (level, normal) => fetch(`https://syncr-video.localhost/volume?level=${Math.round(level * 100)}&normal=${normal ? 1 : 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
     startedAt: () => streamStart,
     skimming: (seconds, forward) => skimTo(seconds, forward),
     smoothJumps: true, // the sound fades around each jump (controls.js, FADE)
