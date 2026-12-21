@@ -79,6 +79,19 @@ jni = "0.21"
 # The trusted certificate authorities for the VeSync requests (vesync.rs); already in the build
 webpki-root-certs = "1"
 
+# Debug builds (the phone's test app) optimize the link's encryption anyway: unoptimized, it
+# limited a file transfer to ~3 MB/s (159 MB/s optimized), so test apps showed no real speeds
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+[profile.dev.package.chacha20]
+opt-level = 3
+[profile.dev.package.poly1305]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.snow]
+opt-level = 3
+
 # A smaller app (installer and updates): optimized for size, no debug symbols, stop at once on a
 # crash. No LTO (one optimization pass over the whole program): it saved only ~60 KB of the
 # 3.3 MB installer but cost ~1.5 min per GitHub build, as it can't be cached.
