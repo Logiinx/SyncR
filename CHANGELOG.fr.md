@@ -13,6 +13,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** chaque chaîne garde son propre volume
 - **Nouveau :** Volume normal pour les autres chaînes : Paramètres → Vidéo
 - **Amélioré :** chaînes plus faciles à repérer : leur image, et le nom en gras
+- **Amélioré :** file d’attente en haut : plus de vidéos quand la liste dessous est courte
+- **Amélioré :** À trier : un ✓ vert une fois tout trié
 - **Amélioré :** badge En direct plus doux sur les images
 
 ## [2.11.0] - 2026-12-21

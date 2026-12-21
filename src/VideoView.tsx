@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import { animationsOn, useListItems, usePage } from './animations'
-import { exactHeight } from './appearance'
+import { currentZoom, exactHeight } from './appearance'
 import { useColumnWidths } from './videoColumnWidths'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { FillSwitch, TabLines, useTabLines } from './tabLines'
@@ -449,7 +449,9 @@ function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
 // The Queue on top (Settings → Video, mockup video-topics-8.html): always open, its videos on as many
 // lines as needed up to the lines that hold ~10 at this width (12 with 3 per line), then it scrolls
 // (user, 2026-12-08), and no taller than about a third of the page (user, 2026-12-09: short windows),
-// always whole lines, at least one. Measured where the first line that doesn't fit starts. Its
+// always whole lines, at least one. With a short or empty list under it: as many more lines as the
+// page has room for, that list staying whole (user, 2026-12-21, mockup video-sort-empty.html E).
+// Measured where the first line that doesn't fit starts. Its
 // height goes to CSS (--queue-top-height), so the list's headings pin under it.
 const QUEUE_TOP_MAX = 10
 function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: string) {
@@ -466,17 +468,23 @@ function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: strin
       // Where each line after the first starts, up to the one past ~10 videos (0 = no limit)
       const lines = Math.ceil(QUEUE_TOP_MAX / columns)
       const third = page.clientHeight / 3
+      // What the rest of the page leaves it: what's above, the list under it, the page's end
+      const above = (main.getBoundingClientRect().top - page.getBoundingClientRect().top) / currentZoom() + page.scrollTop
+      const end = parseFloat(getComputedStyle(main.closest('.video-column')!).paddingBottom)
+      const edges = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth)
+      const free = page.clientHeight - above - (main.offsetHeight - box.offsetHeight) - end - edges - 1 // 1: rounding
+      const fits = (height: number, line: number) => height <= free || (line <= lines && height <= third)
       let cut = 0
-      for (let line = 1; line <= lines; line++) {
+      for (let line = 1; ; line++) {
         const next = tiles[line * columns]
         if (!next) {
-          // All of them fit in these lines: the whole box, unless it's taller than a third
-          const end = Math.max(...[...tiles].map((tile) => tile.offsetTop + tile.offsetHeight)) - parseFloat(style.paddingTop)
-          if (line === 1 || end <= third) cut = 0
+          // All of them are in these lines: the whole box, unless it's too tall
+          const height = Math.max(...[...tiles].map((tile) => tile.offsetTop + tile.offsetHeight)) - parseFloat(style.paddingTop)
+          if (line === 1 || fits(height, line)) cut = 0
           break
         }
         const at = cutAt(next)
-        if (line > 1 && at > third) break
+        if (line > 1 && !fits(at, line)) break
         cut = at
       }
       box.style.maxHeight = cut ? `${cut}px` : ''
@@ -1308,8 +1316,9 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // The Queue on top of the list, when it isn't on a side (set so, or the window too narrow)
   const queueTop = toc && showQueue && !queueRight && (!searching || queuedShown.length > 0)
   const queueTopRef = useRef<HTMLUListElement>(null)
-  useQueueTopFit(queueTopRef, queueTop ? `${layout} ${queuedShown.length}` : '')
   const tocRows = toc ? filteredRows() : []
+  // The list's rows too: another line picked in the column fits it at once, before it's drawn
+  useQueueTopFit(queueTopRef, queueTop ? `${layout} ${queuedShown.length} ${filter} ${tocRows.length}` : '')
   // One line of the column: a click shows what it holds
   function columnLine(key: string, icon: ReactNode, label: string, videos: FeedVideo[], more: {
     depth?: number
@@ -1710,8 +1719,6 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     ? t('No videos match')
     : toc && filter === 'rewatch'
     ? t('Nothing in Rewatch yet. Right-click a playlist, folder or video to move it here.')
-    : toc && filter === 'sort'
-      ? t('Everything is sorted')
     : toc && filter === 'music'
       ? t('No new songs. New videos of music channels show here.')
     : toc && filter !== 'all'
@@ -1719,7 +1726,13 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       : !follows?.length && !anyVideos ? t('No follows yet') : list === 'towatch' ? t('Nothing to watch') : t('No watched videos yet')
 
   // Nothing to show: placeholder rows while the first check runs, else why it's empty
-  const emptyNote = !feed || !nothingShown ? null : checking && list === 'towatch' && follows?.length ? (
+  const emptyNote = !feed || !nothingShown ? null : toc && filter === 'sort' && !searching ? (
+    <div className="video-sorted">
+      <span className="video-sorted-icon"><Check size={24} /></span>
+      <span className="video-sorted-title">{t('Everything is sorted')}</span>
+      <span>{t('New videos will show here.')}</span>
+    </div>
+  ) : checking && list === 'towatch' && follows?.length && !anyVideos ? (
     <ul className={listClass}>
       {[0, 1, 2].map((row) => (
         <li key={row} className="video-row">

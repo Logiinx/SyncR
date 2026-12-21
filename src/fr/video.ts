@@ -577,6 +577,7 @@ export const video = {
   'in {n} folders': 'dans {n} dossiers',
   'Nothing here': 'Rien ici',
   'Everything is sorted': 'Tout est trié',
+  'New videos will show here.': 'Les nouvelles vidéos s’afficheront ici.',
   '“{word}”': '« {word} »',
   'same channel': 'même chaîne',
   'in {name}': 'dans {name}',

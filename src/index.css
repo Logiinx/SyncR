@@ -12262,6 +12262,39 @@ button.history-row.selected {
   min-width: 0;
 }
 
+/* To sort when it's empty (user, 2026-12-21, mockup video-sort-empty.html E, S1): a green ✓ and two
+   lines, centered in the list's place; closer to the Queue when it's on top, which takes the room */
+.video-sorted {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 74px 0;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.video-toc.queue-top .video-sorted {
+  padding: 24px 0 0;
+}
+
+.video-sorted-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-green) 16%, var(--bg));
+  color: var(--text-green);
+}
+
+.video-sorted-title {
+  color: var(--text);
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
 /* The Queue on a side (VideoView's queueRight, user 2026-12-08, mockup video-column-variants.html
    "Chosen"): a small list beside the list. It stays in view under the pinned bar, like To watch's
    column of names, and scrolls on its own when taller than the page; 24 px free under it, like the

@@ -13,6 +13,8 @@ All notable changes to SyncR. Newest version first.
 - **New:** each channel keeps its own volume
 - **New:** Normal volume for the other channels: Settings → Video
 - **Better:** channels easier to spot: their picture, and the name in bold
+- **Better:** Queue on top: more videos when the list under it is short
+- **Better:** To sort: a green ✓ once everything is sorted
 - **Better:** softer Live badge on the pictures
 
 ## [2.11.0] - 2026-12-21
