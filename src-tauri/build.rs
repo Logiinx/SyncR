@@ -28,6 +28,7 @@ fn main() {
     "video_menu_pov",
     "video_player_way",
     "video_player_note",
+    "video_player_live",
     "video_player_next",
     "video_player_watched",
     "video_player_fit",

@@ -9,8 +9,10 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** phone: tapping a section no longer opens the keyboard
 
 **Video** (PC only)
+- **New:** Live badge in the player's bar and full screen while a stream goes on
 - **New:** each channel keeps its own volume
 - **New:** Normal volume for the other channels: Settings → Video
+- **Better:** softer Live badge on the pictures
 
 ## [2.11.0] - 2026-12-21
 

@@ -24,7 +24,7 @@ export function VideoThumb({ video, opened }: { video: CardVideo; opened: VideoP
           onError={(e) => (e.currentTarget.style.visibility = 'hidden')}
         />
       )}
-      {/* A Twitch stream still being streamed: red badge on the picture, like the sites' own */}
+      {/* A Twitch stream still being streamed: a red badge on the picture */}
       {video.live && !video.gone && (
         <span className="video-live">
           <span className="video-live-dot" />

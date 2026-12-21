@@ -383,6 +383,7 @@ function controlsData() {
       // "● LIVE" after the time while a stream is still live; its tooltip when behind (controls.js)
       live: t('LIVE'),
       backToLive: t('Back to live'),
+      liveBadge: t('Live'), // on the full-screen header's picture
       rememberLate: t('Only in the first 30 minutes'),
       rememberNoPicturesYet: t('No preview pictures from YouTube yet'), // a past live, for some hours (video-watch.js)
       rememberNoPictures: t('No preview pictures for this video'),
@@ -591,9 +592,10 @@ function noteFor(video: PlayableVideo, way: Way) {
 // What the bar shows (public/video-bar.html): it has its own storage and no access to the app's
 // translations or colors, so it gets them in its address.
 function barData(video: PlayableVideo, way: Way) {
-  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-green', '--text-blue', '--accent'])
+  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-red', '--text-green', '--text-blue', '--accent'])
   const data = {
     title: video.title,
+    live: !!video.live, // the badge before the title
     via: viaText(way),
     ...noteFor(video, way),
     watched: video.watched,
@@ -607,6 +609,7 @@ function barData(video: PlayableVideo, way: Way) {
     watchedSide: loadPlayerSettings().watchedSide,
     animations: animationsOn(),
     labels: {
+      live: t('Live'),
       watched: t('Watched'),
       watch: t('Mark as watched'),
       unwatch: t('Back to To watch'),
@@ -856,6 +859,10 @@ function listenToBar() {
     if (follow) void setFollowStartSkip(follow.id, { startLooks: looks.map((look) => look.replaceAll('-', '+').replaceAll('_', '/')) })
   })
   void listen<{ code: string; video: string }>('video-note', ({ payload: { code, video } }) => {
+    // The bar's Live badge: the players know better than the list, which is only checked now and then
+    if ((code === 'live' || code === 'finished') && (current?.id === `twitch-${video}` || current?.id === `youtube-${video}`)) {
+      void invoke('video_player_live', { live: code === 'live' }).catch((error) => console.error('Video player failed', error))
+    }
     if (!current || current.id !== `twitch-${video}` || currentWay !== 'own') return
     // Over (or never live): its next part may be there already, or come after a restart
     if (code === 'finished') {
@@ -1053,6 +1060,7 @@ async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId:
     volume: volumeData(next), // the same
     site: next.platform, // the taskbar button's icon
     title: next.title,
+    live: !!next.live,
     back,
     via: viaText(way),
     ...(note ?? noteFor(next, way)),

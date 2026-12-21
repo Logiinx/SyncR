@@ -76,7 +76,7 @@ function playerControls(env, media) {
   box.insertAdjacentHTML('beforeend', html(`
   <div id="ui">
     <div id="shade"></div>
-    <div id="header" hidden><img id="header-picture" alt="" referrerpolicy="no-referrer" hidden><div id="header-text"><div id="header-channel"></div><div id="header-line"></div></div></div>
+    <div id="header" hidden><div id="header-face"><img id="header-picture" alt="" referrerpolicy="no-referrer" hidden><div id="header-live"><i></i><span></span></div></div><div id="header-text"><div id="header-channel"></div><div id="header-line"></div></div></div>
     <button id="big">${icon('play')}</button>
     <div id="bottom">
       <div id="progress">
@@ -174,10 +174,13 @@ function playerControls(env, media) {
   // gathered: one of the quick jumps above; otherwise at once (the bar, a chapter)
   // A stream still live: "● LIVE" after the time (YouTube's way, user 2026-12-06), the dot red at
   // the live point, gray behind it, where a click goes back to the latest point the player can reach
+  // While it's live, also behind it, the full-screen header has a badge on the channel's picture
   $('live-text').textContent = labels.live || 'LIVE'
+  $('header-live').lastElementChild.textContent = labels.liveBadge || 'Live'
   function drawLive() {
     const on = !!media.live?.()
     $('live').hidden = !on
+    $('header').classList.toggle('live', on)
     if (!on) return
     const behind = !media.atLive()
     $('live').classList.toggle('behind', behind)
@@ -2269,6 +2272,20 @@ const CONTROLS_CSS = `
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   }
   #header-picture { width: 44px; height: 44px; flex: none; border-radius: 50%; object-fit: cover; background: rgba(255, 255, 255, 0.08); }
+  /* Still live: a red ring and the app's Live badge (index.css, .video-live) over the picture's bottom.
+     In one grid cell, so a word wider than the picture moves the text instead of covering it. No
+     picture: the badge takes its place. */
+  #header-face { flex: none; display: grid; justify-items: center; align-items: center; }
+  #header:not(.live) :is(#header-live, #header-face:has(#header-picture[hidden])) { display: none; }
+  #header-face > * { grid-area: 1 / 1; }
+  #header.live #header-picture { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-red, #f0716b) 80%, black); }
+  #header-live {
+    display: flex; align-items: center; gap: 4px; padding: 0 5px; border-radius: 3px; white-space: nowrap;
+    background: color-mix(in srgb, var(--text-red, #f0716b) 18%, var(--bg, #161616)); color: var(--text-red, #f0716b);
+    font-size: 11px; font-weight: 600; line-height: 14px; text-shadow: none;
+  }
+  #header-live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  #header-picture:not([hidden]) + #header-live { align-self: end; margin-bottom: -5px; }
   #header-text { min-width: 0; max-width: min(760px, 70%); pointer-events: auto; }
   #header-channel { font-size: 15px; font-weight: 600; line-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #header-line {

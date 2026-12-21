@@ -31,6 +31,7 @@ const stored = (name, fallback) => {
 // it; at its end the video waits for more instead of ending (no end card, never "frozen").
 let live = false
 let liveTold = false // the app was told it's over (or never was live)
+let liveShown = false // the app was told it's live (the bar's badge)
 const LIVE_NEAR = 15 // seconds from its end that still count as live (controls.js's "● LIVE")
 
 // ---- Quality --------------------------------------------------------------------------------
@@ -1369,6 +1370,10 @@ async function load() {
     const wasLive = live
     live = loaded.details.live
     if (wasLive && !live) streamOver() // timeline.js: Twitch's preview pictures come now
+    if (live && !liveShown) {
+      liveShown = true
+      tellBar('live')
+    }
     // Over (or never live): the app may move it to Watched near its end and play on after it
     if (!live && !liveTold) {
       liveTold = true

@@ -376,11 +376,11 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
       hide_pointer(&app, VIDEO_WINDOW, VIDEO_SITE);
       return answer(204, "text/plain", Vec::new());
     }
-    // Something the bar should say, or "finished": a live stream is over (player.js). Also open to
-    // any site in the window: only these words pass, and the app only takes them while our own
-    // Twitch player shows that video.
+    // Something the bar should say, or whether the stream is "live" or "finished" (player.js,
+    // video-watch.js). Also open to any site in the window: only these words pass, and the app only
+    // takes them for the open video (all but the Live badge: while our own Twitch player shows it).
     "/note" => {
-      if let (Some(code @ ("subscriber" | "sound" | "finished")), Some(video)) = (query_value(&uri, "code"), query_value(&uri, "video")) {
+      if let (Some(code @ ("subscriber" | "sound" | "live" | "finished")), Some(video)) = (query_value(&uri, "code"), query_value(&uri, "video")) {
         let _ = app.emit_to("main", "video-note", serde_json::json!({ "code": code, "video": video }));
       }
       return answer(204, "text/plain", Vec::new());
@@ -1114,6 +1114,15 @@ pub fn video_player_note(app: tauri::AppHandle, via: String, note: String) -> Re
   show_video_way(&bar, &via, &note, false)
 }
 
+// The bar's Live badge: the stream turned out to be live, or is over (videoPlayer.ts)
+#[tauri::command]
+pub fn video_player_live(app: tauri::AppHandle, live: bool) -> Result<(), String> {
+  match app.get_webview(VIDEO_BAR) {
+    Some(bar) => bar.eval(format!("window.setLive?.({live})")).map_err(|e| e.to_string()),
+    None => Ok(()),
+  }
+}
+
 // The next video of a playlist (videoPlayer.ts): in the same window, which stays where it is. A new
 // page would leave full screen, so while in it YouTube's page plays the video itself (video-watch.js);
 // where it can't, as on another site, a new page it is. in_place: the next video opens the same way
@@ -1124,7 +1133,7 @@ pub fn video_player_note(app: tauri::AppHandle, via: String, note: String) -> Re
 // (video-watch.js) compressor and volume its channel's, for a page that plays it in place. site: the new video's, for the taskbar
 // button's icon (a next video can be from the other site). back: the bar's chip back to the first
 // streamer while another one's POV plays ({ text, tip }), null otherwise.
-pub fn video_player_next(app: tauri::AppHandle, address: String, video: String, start: u64, subtitles: bool, in_place: bool, upcoming: serde_json::Value, start_skip: serde_json::Value, compressor: serde_json::Value, volume: serde_json::Value, site: String, title: String, back: serde_json::Value, via: String, note: String, note_stays: bool) -> Result<(), String> {
+pub fn video_player_next(app: tauri::AppHandle, address: String, video: String, start: u64, subtitles: bool, in_place: bool, upcoming: serde_json::Value, start_skip: serde_json::Value, compressor: serde_json::Value, volume: serde_json::Value, site: String, title: String, live: bool, back: serde_json::Value, via: String, note: String, note_stays: bool) -> Result<(), String> {
   let (Some(window), Some(page), Some(bar)) = (app.get_window(VIDEO_WINDOW), app.get_webview(VIDEO_SITE), app.get_webview(VIDEO_BAR)) else {
     return Ok(()); // closed in the meantime
   };
@@ -1135,6 +1144,7 @@ pub fn video_player_next(app: tauri::AppHandle, address: String, video: String, 
   *VIDEO_SHAPE.lock().unwrap() = None;
   let title = serde_json::to_string(&title).map_err(|e| e.to_string())?;
   bar.eval(format!("window.setTitle?.({title})")).map_err(|e| e.to_string())?;
+  bar.eval(format!("window.setLive?.({live})")).map_err(|e| e.to_string())?;
   bar.eval(format!("window.setBack?.({back})")).map_err(|e| e.to_string())?;
   if in_place && window.is_fullscreen().unwrap_or(false) {
     let video = serde_json::to_string(&video).map_err(|e| e.to_string())?;

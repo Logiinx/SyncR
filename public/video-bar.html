@@ -11,6 +11,14 @@
     descent-override: 32.5%;
     line-gap-override: 0%;
   }
+  @font-face {
+    font-family: 'SyncR UI';
+    font-weight: 600;
+    src: local('Segoe UI Semibold'), local('SegoeUI-Semibold');
+    ascent-override: 101%;
+    descent-override: 32.5%;
+    line-gap-override: 0%;
+  }
   html, body { height: 100%; margin: 0; overflow: hidden; }
   body {
     display: flex;
@@ -33,6 +41,24 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  /* The stream is still going: the same badge as in the app's list (index.css, .video-live) */
+  #live {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 8px;
+    padding: 0 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text-red) 18%, var(--bg, #161616));
+    color: var(--text-red);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  #live[hidden] { display: none; }
+  #live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   button {
     width: 40px;
     flex-shrink: 0;
@@ -84,7 +110,7 @@
 </style>
 <button id="menu" class="video"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
 <button id="back" class="video" hidden><span class="chip"><svg viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span class="name"></span></span></button>
-<div id="title"><svg id="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span></span><div id="via"></div></div>
+<div id="title"><svg id="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div id="live" hidden><i></i><b></b></div><span></span><div id="via"></div></div>
 <button id="watched" class="video"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span></span></button>
 <button id="on-top" class="video"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
 <button id="next-screen" class="video" hidden><svg viewBox="0 0 24 24"><path d="M13 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m17 8 5-5"/><path d="M17 3h5v5"/></svg></button>
@@ -118,6 +144,9 @@
     title.title = text
   }
   window.setTitle(data.title || '')
+  $('live').lastElementChild.textContent = labels.live
+  window.setLive = (on) => { $('live').hidden = !on }
+  window.setLive(data.live)
   // The rarely used ones (another way, open in browser, extensions) are in this menu
   $('menu').title = labels.more
   $('watched').lastElementChild.textContent = labels.watched

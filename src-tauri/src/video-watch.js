@@ -727,11 +727,22 @@
         controls.drawTime()
       } catch {}
     }
+    // The bar's Live badge (videoPlayer.ts), told at the start and when it changes. Only while playing
+    // or paused: before that YouTube doesn't know yet whether it's live
+    let liveTold = ''
+    const tellLive = (id) => {
+      if (![1, 2].includes(player.getPlayerState())) return
+      const code = liveNow() ? 'live' : 'finished'
+      if (liveTold === id + code) return
+      liveTold = id + code
+      fetch(`https://syncr-video.localhost/note?code=${code}&video=${encodeURIComponent(id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
+    }
     let chaptersRead = false
     let previewsRead = false
     setInterval(() => {
       const id = player.getVideoData?.()?.video_id
       if (!id) return
+      tellLive(id)
       if (id !== shownFor) {
         // The full-screen header (controls.js): what the app sent, or YouTube's own channel and title
         // when it sent none (a trailer) or another video plays now (its picture then only for the same channel)
