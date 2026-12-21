@@ -484,7 +484,7 @@ button {
   position: fixed;
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100vw / var(--zoom, 1) - 24px));
+  width: min(490px, calc(100vw / var(--zoom, 1) - 24px));
   max-height: calc(100vh / var(--zoom, 1) - 60px);
   overflow-y: auto;
   border: 1px solid var(--border-strong);

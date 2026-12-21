@@ -19,6 +19,9 @@ All notable changes to SyncR. Newest version first.
 - **Better:** softer Live badge on the pictures
 - **Fixed:** a long list reopens where you left it, no longer at the top
 
+**App**
+- **Better:** the phone's full name fits in the 📱 list (PC only)
+
 ## [2.11.0] - 2026-12-21
 
 **App**

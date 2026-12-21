@@ -45,7 +45,7 @@ export default function PhoneButton() {
     const rect = button.current.getBoundingClientRect()
     const zoom = currentZoom()
     const page = window.innerWidth / zoom
-    const width = Math.min(400, page - 24)
+    const width = Math.min(490, page - 24)
     return { right: Math.min((window.innerWidth - rect.right) / zoom, page - width - 12), top: rect.bottom / zoom + 4 }
   }
   const close = () => {

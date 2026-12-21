@@ -19,6 +19,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** badge En direct plus doux sur les images
 - **Corrigé :** une longue liste se rouvre là où vous l’aviez laissée, plus en haut
 
+**Application**
+- **Amélioré :** le nom complet du téléphone tient dans la liste 📱 (PC uniquement)
+
 ## [2.11.0] - 2026-12-21
 
 **Application**
