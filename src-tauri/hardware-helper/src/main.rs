@@ -301,6 +301,9 @@ fn may_move(asked: &Move) -> bool {
   use windows_sys::Win32::Foundation::RECT;
   use windows_sys::Win32::Graphics::Gdi::{MonitorFromRect, MONITOR_DEFAULTTONULL};
   use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, IsHungAppWindow, IsWindow, IsWindowVisible, GA_ROOT};
+  if asked.action == Action::Hello {
+    return true;
+  }
   let window = asked.window as windows_sys::Win32::Foundation::HWND;
   // Questions about a window; Windows checks the handle itself
   let fine = unsafe { IsWindow(window) != 0 && GetAncestor(window, GA_ROOT) == window && IsWindowVisible(window) != 0 && IsHungAppWindow(window) == 0 };

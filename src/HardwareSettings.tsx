@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useAdminHelper, type HelperState } from './adminHelper'
+import { HelperButton, fixName } from './AdminHelperSettings'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
@@ -7,7 +9,6 @@ import {
   FRAMES,
   HOT_MARGIN,
   type HardwareSettings as HardwareSettingsType,
-  type HelperState,
   type HotSensor,
   type Sensor,
   LOOKS,
@@ -20,10 +21,8 @@ import {
   hasMemTemp,
   isPeakSensor,
   peakText,
-  removeHelper,
   resetPeaks,
   saveHardware,
-  setUpHelper,
   toggleHardware,
   useHardware,
   useHardwareReadings,
@@ -37,22 +36,10 @@ import {
 export default function HardwareSection() {
   const settings = useHardware()
   const readings = useHardwareReadings(settings.on)
-  const [asking, setAsking] = useState(false) // an admin prompt is open
-  const [failed, setFailed] = useState(false) // the last set-up didn't work (a failed removal: Remove stays)
+  const { failed } = useAdminHelper()
   const helper = readings?.cpuTempState ?? null
   const memTemp = hasMemTemp()
   const peaks = usePeaks()
-
-  // One admin prompt; the readings then show the new state
-  const askAdmin = (setUp: boolean) => {
-    setAsking(true)
-    setFailed(false)
-    void (setUp ? setUpHelper() : removeHelper()).then((result) => {
-      setAsking(false)
-      setFailed(setUp && result === 'failed')
-    })
-  }
-  const setUp = helperButton(helper)
 
   // One reading: its name, its value now, and whether the widget shows it. The CPU temperature
   // needs the admin helper: why it's missing, next to its name, and the button that fixes it.
@@ -62,10 +49,8 @@ export default function HardwareSection() {
       label={sensorLabel(sensor)}
       value={(sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperText(helper, failed) : undefined) ?? (isPeakSensor(sensor) ? peakText(sensor, peaks) : undefined)}
     >
-      {sensor === 'cpuTemp' && setUp ? (
-        <button className="setting-button" title={helperAbout()} disabled={asking} onClick={() => askAdmin(true)}>
-          {setUp}
-        </button>
+      {sensor === 'cpuTemp' && fixName(helper) ? (
+        <HelperButton state={helper} />
       ) : (
         <span className={`settings-status${HEAT_CLASS[heatLevel(sensor)] ?? ''}`}>{readings ? (valueText(sensor, readings) ?? '—') : '…'}</span>
       )}
@@ -194,17 +179,6 @@ export default function HardwareSection() {
         {row('cpuLoad')}
         {helper !== 'unsupported' && row('cpuPower')}
         {row('cpuClock')}
-        {(helper === 'ok' || helper === 'notRunning' || helper === 'outdated' || helper === 'failed') && (
-          <SettingRow
-            label={t('Admin helper')}
-            desc={t('Reads the CPU temperature and power for SyncR.')}
-            about={t('They need admin rights, which SyncR doesn’t have. It starts with Windows and reads them only when SyncR asks. With the module off, it stays idle.')}
-          >
-            <button className="setting-button" disabled={asking} onClick={() => askAdmin(false)}>
-              {t('Remove')}
-            </button>
-          </SettingRow>
-        )}
         <h4 className="settings-card-sub">{groupName('gpu', readings)}</h4>
         {row('gpuTemp')}
         {memTemp && row('gpuMemTemp')}
@@ -292,17 +266,6 @@ function LimitField(props: { saved: string; className: string; label: string; un
       <span className="settings-limit-unit">{props.unit}</span>
     </span>
   )
-}
-
-const helperAbout = () =>
-  t('Reading the CPU temperature and power, and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.')
-
-// The button the CPU temperature needs, if any
-function helperButton(state: HelperState | null) {
-  if (state === 'noHelper') return t('Set up')
-  if (state === 'notRunning') return t('Start')
-  if (state === 'outdated') return t('Update')
-  return null
 }
 
 // Why the CPU temperature is missing (dim, next to its name)

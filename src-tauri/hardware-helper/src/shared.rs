@@ -2,7 +2,7 @@
 
 // Raise it on every change to the helper: SyncR then offers to update the installed one (one admin
 // prompt). The same number means the same helper, so an unchanged helper never asks again.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 // The local pipe SyncR asks through: one byte asks for one reading, the answer is one line
 // "<VERSION> ok <°C> <W>" ("-" for a number it couldn't read) or "<VERSION> <problem>" (problems below).
@@ -30,6 +30,7 @@ pub const REFUSED: u8 = 0;
 // Everything that can be asked: nothing here closes, hides, reads or types into a window
 #[derive(Clone, Copy, PartialEq)]
 pub enum Action {
+  Hello,      // about no window: does the helper answer this SyncR, in this version?
   Check,      // changes nothing: may it be moved?
   Place,      // to the rectangle (invisible borders included)
   Restore,    // from minimized or maximized to its normal size
@@ -38,7 +39,7 @@ pub enum Action {
   MaximizeAt, // with the rectangle as its normal place (as Windows counts it: from the work area)
 }
 
-const ACTIONS: [Action; 6] = [Action::Check, Action::Place, Action::Restore, Action::Normal, Action::Maximize, Action::MaximizeAt];
+const ACTIONS: [Action; 7] = [Action::Hello, Action::Check, Action::Place, Action::Restore, Action::Normal, Action::Maximize, Action::MaximizeAt];
 
 pub struct Move {
   pub window: isize,
@@ -87,6 +88,7 @@ impl Move {
     // Windows checks the window's handle itself; placement has its size set, as it asks
     unsafe {
       match self.action {
+        Action::Hello => true,
         Action::Check => {
           SetLastError(0);
           let nothing = still | SWP_NOMOVE | SWP_NOSIZE | SWP_NOSENDCHANGING | SWP_NOREDRAW;

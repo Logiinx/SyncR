@@ -168,9 +168,41 @@ pub struct Client {
 // Asks the helper to move a window Windows won't let SyncR move (window_layout.rs). False when it
 // can't: no helper, one of another version, or Windows refuses it too.
 pub fn move_window(asked: &shared::Move) -> bool {
-  let Some(client) = Client::connect(shared::MOVE_PIPE) else { return false };
-  let (mut question, mut answer) = (asked.to_bytes(), [shared::REFUSED]);
-  client.transfer(true, &mut question) == Some(question.len()) && client.transfer(false, &mut answer) == Some(1) && answer[0] == shared::MOVED
+  Client::connect(shared::MOVE_PIPE).is_some_and(|client| client.ask_move(asked))
+}
+
+// The helper as Settings → App shows it, also while Hardware is off. Asked on the window pipe, which
+// only answers the SyncR that set it up: refused there counts as outdated, as Update fixes both.
+fn state() -> &'static str {
+  if !installed() {
+    return if !ryzen() {
+      UNSUPPORTED
+    } else if !pawnio_installed() {
+      NO_PAWNIO
+    } else {
+      NO_HELPER
+    };
+  }
+  let hello = shared::Move { window: 0, action: shared::Action::Hello, x: 0, y: 0, width: 0, height: 0 };
+  match Client::connect(shared::MOVE_PIPE) {
+    Some(client) if client.ask_move(&hello) => OK,
+    Some(_) => OUTDATED,
+    None if pipe_exists(shared::PIPE) => OUTDATED, // before version 5: no window pipe
+    None => NOT_RUNNING,
+  }
+}
+
+fn pipe_exists(name: &str) -> bool {
+  use windows_sys::Win32::Foundation::{GetLastError, ERROR_FILE_NOT_FOUND};
+  use windows_sys::Win32::System::Pipes::WaitNamedPipeW;
+  let name = wide(name);
+  // name ends in 0; a busy pipe gives another error than a missing one
+  unsafe { WaitNamedPipeW(name.as_ptr(), 1) != 0 || GetLastError() != ERROR_FILE_NOT_FOUND }
+}
+
+#[tauri::command]
+pub async fn hardware_helper_state() -> &'static str {
+  tauri::async_runtime::spawn_blocking(state).await.unwrap_or(NOT_RUNNING)
 }
 
 // Used by one thread at a time
@@ -229,6 +261,12 @@ impl Client {
     }
     let line = answer.split(|&byte| byte == b'\n').next()?;
     String::from_utf8(line.to_vec()).ok()
+  }
+
+  // One question about a window: done?
+  fn ask_move(&self, asked: &shared::Move) -> bool {
+    let (mut question, mut answer) = (asked.to_bytes(), [shared::REFUSED]);
+    self.transfer(true, &mut question) == Some(question.len()) && self.transfer(false, &mut answer) == Some(1) && answer[0] == shared::MOVED
   }
 
   // Writes or reads buffer, waiting at most WAIT_MS; the bytes moved

@@ -66,6 +66,7 @@ fn main() {
     "hardware_readings",
     "hardware_helper_setup",
     "hardware_helper_remove",
+    "hardware_helper_state",
     "hardware_widget",
     "widget_menu",
     "phone_pair_start",

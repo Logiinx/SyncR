@@ -1,0 +1,62 @@
+import { useSyncExternalStore } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { isPcApp } from './platform'
+
+// The admin helper (PC, hardware_helper.rs): a small program with the admin rights SyncR doesn't
+// have. Hardware (CPU temperature and power) and Window Layout (windows of apps run as
+// administrator) use it. Its place is Settings → App; those two pages only offer the button that
+// fixes it (AdminHelperSettings.tsx).
+
+// ok · unsupported (not a Ryzen: not offered) · noPawnio · noHelper (not set up) · notRunning ·
+// outdated (set up by an older SyncR) · failed (Hardware only: this reading)
+export type HelperState = 'ok' | 'unsupported' | 'noPawnio' | 'noHelper' | 'notRunning' | 'outdated' | 'failed'
+
+interface Helper {
+  state: HelperState | null // null: not asked yet
+  asking: boolean // an admin prompt is open
+  failed: boolean // the last set-up didn't work (a failed removal: Remove stays)
+}
+
+let current: Helper = { state: null, asking: false, failed: false }
+const watchers = new Set<() => void>()
+let timer = 0
+const CHECK_MS = 2000 // only while Settings shows it
+
+function update(change: Partial<Helper>) {
+  if (Object.entries(change).every(([key, value]) => current[key as keyof Helper] === value)) return
+  current = { ...current, ...change }
+  watchers.forEach((tell) => tell())
+}
+
+async function check() {
+  const state = await invoke<HelperState>('hardware_helper_state').catch(() => null)
+  if (state && !current.asking) update(state === 'ok' ? { state, failed: false } : { state })
+}
+
+function watch(tell: () => void) {
+  watchers.add(tell)
+  if (watchers.size === 1 && isPcApp()) {
+    void check()
+    timer = window.setInterval(() => void check(), CHECK_MS)
+  }
+  return () => {
+    watchers.delete(tell)
+    if (!watchers.size) clearInterval(timer)
+  }
+}
+
+export const useAdminHelper = () => useSyncExternalStore(watch, () => current)
+
+// One admin prompt each: set up (also updates and starts it), or remove
+export async function askAdmin(setUp: boolean) {
+  update({ asking: true, failed: false })
+  const result = await (setUp ? setUpHelper() : invoke<string>('hardware_helper_remove').catch(() => 'failed'))
+  update({ asking: false, failed: setUp && result === 'failed' })
+  void check()
+}
+
+// ifMissing: only if it isn't set up yet. Answers "ok", "declined" (the user said No), "failed", or
+// a HelperState that prevents it.
+export function setUpHelper(ifMissing = false) {
+  return invoke<string>('hardware_helper_setup', { ifMissing }).catch(() => 'failed')
+}

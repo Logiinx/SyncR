@@ -34,6 +34,7 @@ import { useVideoEnabled } from './video'
 import VideoSection from './VideoSettings'
 import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
+import { AdminHelperGroup } from './AdminHelperSettings'
 import SpotifySection from './SpotifySettings'
 import AirPurifierSection from './AirPurifierSettings'
 import MouseBatterySection from './MouseBatterySettings'
@@ -767,6 +768,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onChange={(e) => setPinDialog(e.target.checked ? 'on' : 'off')}
         />
       </SettingRow>
+      <AdminHelperGroup />
     </>
   )
   // The sidebar's sections, in the user's order (Window, Phone, Mail and Hardware: PC only; PC:

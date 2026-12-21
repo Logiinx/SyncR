@@ -666,6 +666,7 @@ pub fn run() {
       hardware::hardware_readings,
       hardware::helper::hardware_helper_setup,
       hardware::helper::hardware_helper_remove,
+      hardware::helper::hardware_helper_state,
       hardware::widget::hardware_widget,
       widget_menu::widget_menu,
       phone_service::pc::phone_pair_start,

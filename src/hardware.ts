@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { setUpHelper, type HelperState } from './adminHelper'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
@@ -237,21 +238,6 @@ export function toggleHardware(on: boolean) {
   if (on && (current.shown.includes('cpuTemp') || current.shown.includes('cpuPower'))) void setUpHelper(true)
 }
 
-// The CPU temperature comes from an admin helper (hardware_helper.rs); why it's missing:
-// ok · unsupported (not a Ryzen: not offered) · noPawnio · noHelper (not set up) · notRunning ·
-// outdated (set up by an older SyncR) · failed (this reading)
-export type HelperState = 'ok' | 'unsupported' | 'noPawnio' | 'noHelper' | 'notRunning' | 'outdated' | 'failed'
-
-// One admin prompt each. ifMissing: only if it isn't set up yet. Answers "ok", "declined" (the
-// user said No), "failed", or a HelperState that prevents it.
-export function setUpHelper(ifMissing = false) {
-  return invoke<string>('hardware_helper_setup', { ifMissing }).catch(() => 'failed')
-}
-
-export function removeHelper() {
-  return invoke<string>('hardware_helper_remove').catch(() => 'failed')
-}
-
 // As hardware.rs sends it (null: not asked for, or this PC can't give it)
 export interface HardwareReadings {
   cpuName: string | null
@@ -260,7 +246,7 @@ export interface HardwareReadings {
   cpuClock: number | null
   cpuTemp: number | null
   cpuPower: number | null // W, from the admin helper too
-  cpuTempState: HelperState | null // why there's no CPU temperature or power (null: not asked for)
+  cpuTempState: HelperState | null // from the admin helper (adminHelper.ts): why there's no CPU temperature or power (null: not asked for)
   gpuTemp: number | null
   gpuMemTemp: number | null // null also on cards without that sensor
   gpuLoad: number | null

@@ -72,6 +72,7 @@
     "allow-hardware-readings",
     "allow-hardware-helper-setup",
     "allow-hardware-helper-remove",
+    "allow-hardware-helper-state",
     "allow-hardware-widget",
     "allow-google-sign-in",
     "allow-protect-secret",

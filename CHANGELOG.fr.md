@@ -23,9 +23,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** les appels du téléphone s’affichent en pop-up, avec Refuser (PC uniquement)
-- **Nouveau :** Disposition des fenêtres : aussi les applis administrateur, après Mettre à jour dans Matériel (PC uniquement)
+- **Nouveau :** Disposition des fenêtres : aussi les applis administrateur, après Mettre à jour dans Paramètres → Application (PC uniquement)
 - **Amélioré :** Jeux, Rappels et Mail utilisent mieux une fenêtre large
 - **Amélioré :** le nom complet du téléphone tient dans la liste 📱 (PC uniquement)
+- **Changé :** l’assistant administrateur est dans Paramètres → Application, plus dans Matériel (PC uniquement)
 
 **Jeux**
 - **Corrigé :** téléphone : la page ne glisse plus un peu sur le côté
