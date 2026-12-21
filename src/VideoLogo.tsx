@@ -24,4 +24,15 @@ export function ChannelPicture({ src }: { src: string | null | undefined }) {
   return src ? <img className="video-follow-icon" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="video-follow-icon" />
 }
 
+// A video's channel beside its name and date (list, grid, Queue, hover cards): its picture with the
+// site's logo on the corner (user, 2026-12-21, mockup video-channel-names.html C)
+export function ChannelBadge({ src, platform }: { src: string; platform: 'twitch' | 'youtube' }) {
+  return (
+    <span className="video-channel-badge">
+      <ChannelPicture src={src} />
+      <VideoLogo platform={platform} />
+    </span>
+  )
+}
+
 export default VideoLogo

@@ -35,6 +35,7 @@ interface Shown {
   alert: VideoAlert
   video: VideoRow & { originalTitle?: string }
   channel: string
+  channelIcon: string | null
 }
 
 // The cards' videos, read from the database (the alerts only hold ids); one that's gone isn't shown
@@ -46,7 +47,7 @@ export function useShownVideoAlerts(alerts: VideoAlert[]) {
     return alerts.flatMap((alert, i): Shown[] => {
       const video = videos[i]
       const follow = video && follows.find((other) => !other.deleted && other.platform === video.platform && other.channelId === video.channelId)
-      return video && follow ? [{ alert, video: withBetterTitle(video, better), channel: follow.name }] : []
+      return video && follow ? [{ alert, video: withBetterTitle(video, better), channel: follow.name, channelIcon: follow.icon }] : []
     })
   }, [alerts, deArrow])
   useEffect(() => {
@@ -55,7 +56,7 @@ export function useShownVideoAlerts(alerts: VideoAlert[]) {
   return shown
 }
 
-function VideoCard({ shown: { alert, video, channel }, large, fading, onAction }: {
+function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fading, onAction }: {
   shown: Shown
   large: boolean
   fading: boolean
@@ -67,7 +68,7 @@ function VideoCard({ shown: { alert, video, channel }, large, fading, onAction }
       <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
         {large ? (
           <button className="reminder-alert-body video-card video-alert-large" onClick={() => onAction('video-play')} title={t('Watch')}>
-            <VideoCardContent video={{ ...video, channel }} opened={null} shows={shows} />
+            <VideoCardContent video={{ ...video, channel, channelIcon }} opened={null} shows={shows} />
           </button>
         ) : (
           <button className="reminder-alert-body" onClick={() => onAction('video-play')} title={t('Watch')}>

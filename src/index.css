@@ -12490,8 +12490,7 @@ button.history-row.selected {
 }
 
 /* Its cards (user, 2026-12-09, mockup video-queue-top-cards.html B, then D): at least 360 px, the
-   picture 40 % of the card like the side Queue's (112 to 224 px), the text in 3 lines centered beside
-   it. The channel and the date share a line, the channel cut with "…" first. */
+   picture 40 % of the card like the side Queue's (112 to 224 px), the text centered beside it. */
 .video-queue-top > .video-row {
   container-type: inline-size;
 }
@@ -12502,26 +12501,6 @@ button.history-row.selected {
 
 .video-queue-top .video-thumb {
   width: clamp(112px, 40cqw, 224px);
-}
-
-/* The title takes the text's whole width (not just the channel and date's line under it) */
-.video-queue-top > .video-row .video-text {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr);
-  gap: 4px 6px;
-}
-
-.video-queue-top > .video-row .video-title {
-  grid-column: 1 / -1;
-  contain: inline-size; /* its width doesn't widen the date's column */
-}
-
-.video-queue-top > .video-row .video-by {
-  min-width: 0;
-}
-
-.video-queue-top > .video-row .video-by + .video-meta::before {
-  content: '·';
 }
 
 /* The list's headings pin under it */
@@ -13316,10 +13295,74 @@ button.history-row.selected {
   flex-shrink: 1;
 }
 
-/* A video's second line: its channel, brighter than the date line under it (user: title, then
-   picture, then channel) */
+/* A playlist's second line, brighter than the one under it */
 .video-by {
   color: color-mix(in srgb, var(--text) 75%, var(--bg));
+}
+
+/* Who a video is from (user, 2026-12-21, mockup video-channel-names.html C): the channel's picture
+   with the site's logo on its corner, beside its name (bold, so the title isn't) and the date. No
+   picture: the logo before the name. Also on the hover cards and the pop-up's Large cards. */
+.video-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.video-who-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.video-channel-badge {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.video-channel-badge .video-follow-icon {
+  width: 36px;
+  height: 36px;
+  background: var(--bg-raised);
+}
+
+.video-channel-badge .video-logo {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.video-queue-column .video-channel-badge .video-follow-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.video-row:has(.video-who) .video-title {
+  font-weight: 400;
+}
+
+.video-who .video-by {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Gone, or watched in a playlist: its name grayed like its title */
+.video-row:is(.gone, .seen) .video-by {
+  color: var(--text-dim);
+}
+
+.video-row:is(.gone, .seen) .video-channel-badge img {
+  opacity: 0.5;
 }
 
 /* A video's date in full text color, the rest of its line dim: older and newer videos told apart

@@ -3,12 +3,12 @@ import { ageText, clockTime, fullDate } from './dates'
 import { compactNumber, plural, t, type TextKey } from './i18n'
 import type { FeedVideo } from './video'
 import type { CardPiece } from './videoCards'
-import VideoLogo from './VideoLogo'
+import VideoLogo, { ChannelBadge } from './VideoLogo'
 import { videoClock, type VideoPosition } from './videoPositions'
 import { useVideoStats } from './videoStats'
 
 // What a video's picture and card need (a list's video, or a new one in the pop-up)
-export type CardVideo = Pick<FeedVideo, 'id' | 'platform' | 'title' | 'channel' | 'thumbnail' | 'published' | 'duration' | 'gone' | 'live' | 'originalTitle'>
+export type CardVideo = Pick<FeedVideo, 'id' | 'platform' | 'title' | 'channel' | 'thumbnail' | 'published' | 'duration' | 'gone' | 'live' | 'originalTitle'> & { channelIcon?: string | null }
 
 // A video's picture with its length, and how far it was watched when it was stopped partway (on
 // the row: the time shows it on hover; on its card: always)
@@ -68,6 +68,7 @@ function StatCount({ icon: Icon, n, one, other }: { icon: LucideIcon; n: number;
 export function VideoCardContent({ video, opened, from, shows }: { video: CardVideo; opened: VideoPosition | null; from?: string; shows: (piece: CardPiece) => boolean }) {
   const stats = useVideoStats(video, shows('videoStats'))
   const age = ageText(video.published)
+  const day = `${fullDate(video.published)}, ${clockTime(video.published)}`
   const counts = stats && [
     stats.views !== null && <StatCount key="views" icon={Eye} n={stats.views} one="{count} view" other="{count} views" />,
     stats.likes !== null && <StatCount key="likes" icon={ThumbsUp} n={stats.likes} one="{count} like" other="{count} likes" />,
@@ -80,22 +81,35 @@ export function VideoCardContent({ video, opened, from, shows }: { video: CardVi
           <span className="video-card-title">{video.title}</span>
           {/* DeArrow's title above (videoTitles.ts): YouTube's own under it, dim */}
           {video.originalTitle && <span className="video-card-original">{video.originalTitle}</span>}
-          <span className="video-card-line">
-            <VideoLogo platform={video.platform} />
-            <span className="card-author">{video.channel}</span>
-          </span>
+          {video.channelIcon ? (
+            <span className="video-who">
+              <ChannelBadge src={video.channelIcon} platform={video.platform} />
+              <span className="video-who-lines">
+                <span className="card-author">{video.channel}</span>
+                <span className={age ? 'card-bright' : 'video-card-line'}>{age ?? day}</span>
+              </span>
+            </span>
+          ) : (
+            <span className="video-card-line">
+              <VideoLogo platform={video.platform} />
+              <span className="card-author">{video.channel}</span>
+            </span>
+          )}
           {from && (
             <span className="video-card-line">
               <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} />
               <span>{from}</span>
             </span>
           )}
-          <span className="video-card-line">
-            <span>
-              {age && <span className="card-bright">{age}</span>}
-              {`${age ? ' · ' : ''}${fullDate(video.published)}, ${clockTime(video.published)}`}
+          {/* The age is beside the channel's picture, when there's one */}
+          {video.channelIcon ? age && <span className="video-card-line">{day}</span> : (
+            <span className="video-card-line">
+              <span>
+                {age && <span className="card-bright">{age}</span>}
+                {`${age ? ' · ' : ''}${day}`}
+              </span>
             </span>
-          </span>
+          )}
         </>
       )}
       {shows('videoStats') && stats === undefined ? (

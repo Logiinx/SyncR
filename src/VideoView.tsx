@@ -27,7 +27,7 @@ import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, useSectionOrder, withLevelOrder } from './videoSections'
-import VideoLogo, { ChannelPicture } from './VideoLogo'
+import VideoLogo, { ChannelBadge, ChannelPicture } from './VideoLogo'
 import { playVideo, type UpNext } from './videoPlayer'
 import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
 import { changePlaylist, playlistAddress, removePlaylist } from './videoPlaylists'
@@ -252,8 +252,8 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
 // until it's ticked. A video that's gone can't be opened, only removed from the list. In a playlist
 // (playlistId): the next one follows at its end and it can't be moved to a folder. In a playlist or
 // in Rewatch (kept), it stays there grayed once watched. In Rewatch: when it was last watched.
-// Three lines beside the picture: title (2 lines), channel, then date and extras; the row is as
-// high as its picture. New: a blue dot after the date, not once started (its bar shows it). In the
+// Beside the picture: title (2 lines), then the channel's picture beside its name and the line with
+// the date and extras; the row is as high as its picture. New: a blue dot after the date, not once started (its bar shows it). In the
 // Queue group (queued: that group's id): a second copy of the row, dragged only to change its place
 // in the Queue; a playlist's video shows its playlist (from) instead of its channel; one of
 // Rewatch's in To watch's group (ofRewatch) gets a ↻ icon, Music's a music note. after: the videos after it in its list, for ⏭.
@@ -305,6 +305,8 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   // The card shows the whole title and channel: no browser tooltip then
   const tooltips = !withCard || !shows('videoDetails')
   const key = rowKey(video.id, playlistId, queued)
+  // A playlist's name takes the channel's place (from): no channel picture then
+  const channelIcon = from ? null : video.channelIcon
   function open(e: React.MouseEvent) {
     if (pick && (e.ctrlKey || e.metaKey || e.shiftKey)) {
       pick.click(e, key)
@@ -347,21 +349,26 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
         <VideoThumb video={video} opened={opened} />
         <span className="video-text">
           <span className="video-title" title={tooltips ? video.title : undefined}>{video.title}</span>
-          <span className="video-meta video-by">
-            {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
-            {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
-            {queued && video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
-            {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : <VideoLogo platform={video.platform} />}
-            <span className="video-channel" title={tooltips ? from ?? video.channel : undefined}>{from ?? video.channel}</span>
-          </span>
-          <span className="video-meta">
-            <span className="video-date">{videoDay(video)}</span>
-            {video.gone && <span className="video-extra">{t('No longer available')}</span>}
-            {showLastWatched && <span className="video-extra">{lastWatchedText(video.watchedAt!)}</span>}
-            {deletion && <span className="video-extra">{deletion}</span>}
-            {/* A blue dot after the date (user, 2026-12-08), blue like the column's. Started: its bar
-                on the picture says so; a stream still live says so on its picture. */}
-            {isNew && !opened && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
+          <span className="video-who">
+            {channelIcon && <ChannelBadge src={channelIcon} platform={video.platform} />}
+            <span className="video-who-lines">
+              <span className="video-meta video-by">
+                {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
+                {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
+                {queued && video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
+                {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
+                <span className="video-channel" title={tooltips ? from ?? video.channel : undefined}>{from ?? video.channel}</span>
+              </span>
+              <span className="video-meta">
+                <span className="video-date">{videoDay(video)}</span>
+                {video.gone && <span className="video-extra">{t('No longer available')}</span>}
+                {showLastWatched && <span className="video-extra">{lastWatchedText(video.watchedAt!)}</span>}
+                {deletion && <span className="video-extra">{deletion}</span>}
+                {/* A blue dot after the date (user, 2026-12-08), blue like the column's. Started: its bar
+                    on the picture says so; a stream still live says so on its picture. */}
+                {isNew && !opened && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
+              </span>
+            </span>
           </span>
         </span>
       </button>

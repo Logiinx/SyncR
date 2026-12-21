@@ -12,6 +12,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** badge En direct dans la barre du lecteur et en plein écran pendant un live
 - **Nouveau :** chaque chaîne garde son propre volume
 - **Nouveau :** Volume normal pour les autres chaînes : Paramètres → Vidéo
+- **Amélioré :** chaînes plus faciles à repérer : leur image, et le nom en gras
 - **Amélioré :** badge En direct plus doux sur les images
 
 ## [2.11.0] - 2026-12-21

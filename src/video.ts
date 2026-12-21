@@ -896,7 +896,7 @@ export function useVideoFeed() {
         playlist,
         videos: playOrder(listOf.get(playlist.id) ?? [], playlist).map(({ later: _later, ...video }): FeedVideo => {
           const mark = markOf.get(videoMarkId(video.id))
-          return { ...withBetterTitle(video, better), addedAt: video.published, gone: false, followId: playlist.id, channelIcon: null, music: false, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId: null }
+          return { ...withBetterTitle(video, better), addedAt: video.published, gone: false, followId: playlist.id, channelIcon: followOf.get(channelKey(video))?.icon ?? null, music: false, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId: null }
         }),
       })),
       newToWatchIds,
