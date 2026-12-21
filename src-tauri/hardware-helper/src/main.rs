@@ -1,7 +1,10 @@
-// SyncR's admin helper for the Hardware module (PC). The CPU temperature and power need the PawnIO
-// driver, which only answers admin programs; SyncR itself stays a normal program, so this small one
-// does that single job and nothing else. It reads only the CPU temperature and power, only when SyncR
-// asks, and takes no commands: one byte from SyncR asks for one reading, it answers with one line.
+// SyncR's admin helper (PC). SyncR itself stays a normal program, so this small one does the two
+// things that need admin rights, only when SyncR asks, each through its own local pipe:
+// - Hardware: the CPU temperature and power need the PawnIO driver, which only answers admin
+//   programs. One byte from SyncR asks for one reading, it answers with one line.
+// - Window Layout: moves, sizes, restores or maximizes the window of an app run as administrator,
+//   nothing else (shared.rs Action). Only for SyncR's own program, checked at each question. That
+//   makes misuse harder, not impossible: SyncR's file is in a folder the user's programs can change.
 //
 // Three ways it's started (SyncR, src/hardware_helper.rs, starts the first two through an admin
 // prompt, from a copy it writes in a fresh temp folder):
@@ -17,6 +20,7 @@
 
 #![windows_subsystem = "windows"]
 
+#[allow(dead_code)] // SyncR uses some of these that the helper doesn't
 mod shared;
 
 use shared::*;
@@ -117,7 +121,7 @@ fn task_xml(user: &str, exe: &Path, syncr: &OsStr) -> String {
     r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Reads the CPU temperature for SyncR's Hardware module, only when SyncR asks. Removes itself when SyncR is uninstalled.</Description>
+    <Description>Reads the CPU temperature and moves the windows of apps run as administrator, only when SyncR asks. Removes itself when SyncR is uninstalled.</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -177,8 +181,7 @@ fn stop_running(exe: &Path) {
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
   };
   use windows_sys::Win32::System::Threading::{
-    GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
-    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, PROCESS_SYNCHRONIZE,
+    GetCurrentProcessId, OpenProcess, TerminateProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, PROCESS_SYNCHRONIZE,
   };
   let wanted = exe.to_string_lossy().to_lowercase();
   // A list of the running programs, closed below
@@ -199,11 +202,7 @@ fn stop_running(exe: &Path) {
         OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, 0, entry.th32ProcessID)
       };
       if !process.is_null() {
-        let mut path = [0u16; 1024];
-        let mut size = path.len() as u32;
-        // path has room for size characters
-        let named = unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &mut size) } != 0;
-        if named && String::from_utf16_lossy(&path[..size as usize]).to_lowercase() == wanted {
+        if program_path(process).is_some_and(|path| path.to_string_lossy().to_lowercase() == wanted) {
           // process is open with the right to end it and wait for it
           unsafe {
             TerminateProcess(process, 0);
@@ -219,6 +218,17 @@ fn stop_running(exe: &Path) {
   unsafe { CloseHandle(snapshot) };
 }
 
+// The file a running program was started from; process: a handle that may ask for it
+fn program_path(process: HANDLE) -> Option<PathBuf> {
+  use std::os::windows::ffi::OsStringExt;
+  use windows_sys::Win32::System::Threading::{QueryFullProcessImageNameW, PROCESS_NAME_WIN32};
+  let mut path = [0u16; 1024];
+  let mut size = path.len() as u32;
+  // path has room for size characters
+  let named = unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &mut size) } != 0;
+  named.then(|| PathBuf::from(OsString::from_wide(&path[..size as usize])))
+}
+
 // --- Answering SyncR ---
 
 fn run(syncr: &OsStr) -> i32 {
@@ -226,7 +236,10 @@ fn run(syncr: &OsStr) -> i32 {
     remove_self();
     return 0;
   }
-  let Some(pipe) = Pipe::create() else { return 8 }; // already running
+  let Some(pipe) = Pipe::create(PIPE) else { return 8 }; // already running
+  let syncr = PathBuf::from(syncr);
+  // Its own thread, so a slow window never holds up the temperature. Couldn't start: no moves.
+  let _ = std::thread::Builder::new().spawn(move || answer_moves(&syncr));
   loop {
     if !pipe.connect() {
       // SyncR opened and closed the pipe before this waited for it (module off and on quickly):
@@ -258,12 +271,52 @@ fn run(syncr: &OsStr) -> i32 {
   }
 }
 
-// The local pipe: one at a time, never from another PC, and only this Windows account (besides
+// Window Layout's questions, on their own pipe
+fn answer_moves(syncr: &Path) {
+  use windows_sys::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+  // Real screen pixels, as SyncR counts: without it Windows would scale the places it's given
+  unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+  let Some(pipe) = Pipe::create(MOVE_PIPE) else { return };
+  loop {
+    if !pipe.connect() {
+      pipe.disconnect(); // as in run
+      pause(200);
+      continue;
+    }
+    if pipe.asked_by(syncr) {
+      while let Some(bytes) = pipe.read_move() {
+        let done = Move::from_bytes(&bytes).is_some_and(|asked| may_move(&asked) && asked.perform());
+        if !pipe.write(&[if done { MOVED } else { REFUSED }]) {
+          break;
+        }
+      }
+    }
+    pipe.disconnect();
+  }
+}
+
+// Only an app's own window that is already shown, never a part of one or a hidden one; it must
+// answer (a stuck one would hold up the next questions), and stay at least partly on a screen
+fn may_move(asked: &Move) -> bool {
+  use windows_sys::Win32::Foundation::RECT;
+  use windows_sys::Win32::Graphics::Gdi::{MonitorFromRect, MONITOR_DEFAULTTONULL};
+  use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, IsHungAppWindow, IsWindow, IsWindowVisible, GA_ROOT};
+  let window = asked.window as windows_sys::Win32::Foundation::HWND;
+  // Questions about a window; Windows checks the handle itself
+  let fine = unsafe { IsWindow(window) != 0 && GetAncestor(window, GA_ROOT) == window && IsWindowVisible(window) != 0 && IsHungAppWindow(window) == 0 };
+  if !fine || !matches!(asked.action, Action::Place | Action::MaximizeAt) {
+    return fine;
+  }
+  let place = RECT { left: asked.x, top: asked.y, right: asked.x.saturating_add(asked.width), bottom: asked.y.saturating_add(asked.height) };
+  asked.width > 0 && asked.height > 0 && !unsafe { MonitorFromRect(&place, MONITOR_DEFAULTTONULL) }.is_null()
+}
+
+// A local pipe: one at a time, never from another PC, and only this Windows account (besides
 // Windows itself and admins) may open it, to read and to ask (nothing else).
 struct Pipe(HANDLE);
 
 impl Pipe {
-  fn create() -> Option<Pipe> {
+  fn create(name: &str) -> Option<Pipe> {
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
     use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
@@ -287,7 +340,7 @@ impl Pipe {
       lpSecurityDescriptor: descriptor,
       bInheritHandle: 0,
     };
-    let name = wide(PIPE.as_ref());
+    let name = wide(name.as_ref());
     // name ends in 0; attributes holds a valid descriptor
     let pipe = unsafe {
       CreateNamedPipeW(
@@ -321,6 +374,47 @@ impl Pipe {
     let mut read = 0u32;
     // the pipe is open; byte has room for 1 byte
     unsafe { ReadFile(self.0, &mut byte, 1, &mut read, null_mut()) != 0 && read == 1 }
+  }
+
+  // Waits for one whole Move; None once SyncR is gone
+  fn read_move(&self) -> Option<[u8; MOVE_BYTES]> {
+    use windows_sys::Win32::Storage::FileSystem::ReadFile;
+    let mut bytes = [0u8; MOVE_BYTES];
+    let mut got = 0;
+    while got < MOVE_BYTES {
+      let rest = &mut bytes[got..];
+      let mut read = 0u32;
+      // the pipe is open; rest has room for its length
+      if unsafe { ReadFile(self.0, rest.as_mut_ptr(), rest.len() as u32, &mut read, null_mut()) } == 0 || read == 0 {
+        return None;
+      }
+      got += read as usize;
+    }
+    Some(bytes)
+  }
+
+  // The program at the other end is SyncR's (the one that set this helper up)
+  fn asked_by(&self, syncr: &Path) -> bool {
+    use windows_sys::Win32::System::Pipes::GetNamedPipeClientProcessId;
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    let mut id = 0u32;
+    // the pipe is open and connected; id receives its client's process id
+    if unsafe { GetNamedPipeClientProcessId(self.0, &mut id) } == 0 {
+      return false;
+    }
+    // A handle that may only ask for the program's name, closed below
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id) };
+    if process.is_null() {
+      return false;
+    }
+    let asking = program_path(process);
+    unsafe { CloseHandle(process) };
+    // Both in their full form: the same file can be written several ways
+    let full = |path: &Path| std::fs::canonicalize(path).ok();
+    match (asking.and_then(|path| full(&path)), full(syncr)) {
+      (Some(asking), Some(syncr)) => asking == syncr,
+      _ => false,
+    }
   }
 
   fn write(&self, bytes: &[u8]) -> bool {

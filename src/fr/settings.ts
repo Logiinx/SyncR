@@ -536,8 +536,8 @@ export const settings = {
   'Admin helper': 'Assistant administrateur',
   'Reads the CPU temperature and power for SyncR.': 'Lit la température et la consommation du processeur pour SyncR.',
   'They need admin rights, which SyncR doesn’t have. It starts with Windows and reads them only when SyncR asks. With the module off, it stays idle.': 'Elles demandent des droits administrateur, que SyncR n’a pas. Il démarre avec Windows et ne les lit que quand SyncR le demande. Module désactivé, il reste inactif.',
-  'Reading the CPU temperature and power needs admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and reads them only when SyncR asks. With the module off, it stays idle.':
-    'Lire la température et la consommation du processeur demande des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne les lit que quand SyncR le demande. Module désactivé, il reste inactif.',
+  'Reading the CPU temperature and power, and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.':
+    'Lire la température et la consommation du processeur, et déplacer les fenêtres des applications lancées en administrateur (Disposition des fenêtres), demande des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne le fait que quand SyncR le demande.',
   'Set up': 'Installer',
   Start: 'Démarrer',
   Update: 'Mettre à jour',

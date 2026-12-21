@@ -13,6 +13,7 @@
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use crate::badge::{Badge, Click, Mark};
+use crate::hardware::helper::shared::{Action, Move};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
@@ -20,7 +21,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::core::BOOL;
-use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, SetLastError, ERROR_ACCESS_DENIED, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmFlush, DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows_sys::Win32::Graphics::Gdi::{
   BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromRect, MonitorFromWindow, ReleaseDC, SelectObject, BITMAP, BITMAPINFO, SRCCOPY,
@@ -36,9 +37,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, Unregister
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, GetClientRect, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
-  IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SetWindowPlacement, SetWindowPos, ShowWindow, TranslateMessage, CHILDID_SELF,
-  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOREDRAW, SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE,
-  SW_RESTORE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+  IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, TranslateMessage, CHILDID_SELF,
+  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW,
+  WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const CONTROLLER_CLASS: &str = "SyncRWindowLayoutControl";
@@ -440,13 +441,20 @@ fn app_window(window: HWND) -> bool {
   frame.right - frame.left >= MIN_SIZE && frame.bottom - frame.top >= MIN_SIZE
 }
 
-// False for a window SyncR may not move: an app run as administrator (Windows refuses a normal
-// app). Asked with a move that changes nothing, so nothing happens to a window that may be moved.
+// False for a window that can't be moved: an app run as administrator (Windows refuses a normal
+// app), without the admin helper. Asked with a move that changes nothing.
 fn movable(window: HWND) -> bool {
-  let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_NOREDRAW;
-  unsafe {
-    SetLastError(0);
-    SetWindowPos(window, null_mut(), 0, 0, 0, 0, keep) != 0 || GetLastError() != ERROR_ACCESS_DENIED
+  change(window, Action::Check, [0; 4])
+}
+
+// Every change to a window goes through here: by SyncR itself, or by the admin helper
+// (hardware_helper.rs) when the app runs as administrator. The numbers: x, y, width, height.
+fn change(window: HWND, action: Action, [x, y, width, height]: [i32; 4]) -> bool {
+  let asked = |action| Move { window: window as isize, action, x, y, width, height };
+  if asked(Action::Check).perform() {
+    asked(action).perform()
+  } else {
+    crate::hardware::helper::move_window(&asked(action))
   }
 }
 
@@ -609,10 +617,8 @@ fn to_corner(corner: Corner) {
     badge(false, &words().admin, &name_of(window));
     return;
   }
-  unsafe {
-    if IsZoomed(window) != 0 {
-      ShowWindow(window, SW_RESTORE);
-    }
+  if unsafe { IsZoomed(window) } != 0 {
+    change(window, Action::Restore, [0; 4]);
   }
   let monitor = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
   let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..unsafe { std::mem::zeroed() } };
@@ -813,8 +819,8 @@ unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window
   let apps = apps();
   let Some(app) = app_of(window, &apps) else { return };
   fill_icons(window, &app); // also turned off: it's still in the list
-  // Run as administrator: Windows won't let SyncR move it, so it's left alone (no badge: nothing
-  // was pressed)
+  // Run as administrator, without the admin helper: Windows won't let SyncR move it, so it's left
+  // alone (no badge: nothing was pressed)
   if !app.on() || !movable(window) {
     return;
   }
@@ -1161,22 +1167,18 @@ fn put_back(window: HWND, app: &App, by_hand: bool) -> bool {
   if app.position && monitor.is_none() {
     return false;
   }
-  unsafe {
-    if IsIconic(window) != 0 {
-      if !by_hand {
-        return true;
-      }
-      ShowWindow(window, SW_RESTORE);
+  if unsafe { IsIconic(window) } != 0 {
+    if !by_hand {
+      return true;
     }
+    change(window, Action::Restore, [0; 4]);
   }
   if place.maximized {
     maximize(window, app, monitor.as_ref());
     return true;
   }
-  unsafe {
-    if IsZoomed(window) != 0 {
-      ShowWindow(window, SW_SHOWNOACTIVATE); // back to its normal size first
-    }
+  if unsafe { IsZoomed(window) } != 0 {
+    change(window, Action::Normal, [0; 4]); // back to its normal size first
   }
   let Some(now) = frame(window) else { return true };
   let (x, y) = match &monitor {
@@ -1200,7 +1202,7 @@ fn maximize(window: HWND, app: &App, monitor: Option<&Monitor>) {
     return;
   }
   let Some(monitor) = monitor else {
-    unsafe { ShowWindow(window, SW_MAXIMIZE) };
+    change(window, Action::Maximize, [0; 4]);
     return;
   };
   let place = &app.place;
@@ -1214,10 +1216,7 @@ fn maximize(window: HWND, app: &App, monitor: Option<&Monitor>) {
   let (x, y) = (monitor.rect.left + place.x - dx, monitor.rect.top + place.y - dy);
   let normal = placement.rcNormalPosition; // Size off: it keeps its own normal size
   let (width, height) = if app.size { (place.width, place.height) } else { (normal.right - normal.left, normal.bottom - normal.top) };
-  placement.rcNormalPosition = RECT { left: x, top: y, right: x + width, bottom: y + height };
-  placement.showCmd = SW_MAXIMIZE as u32;
-  placement.flags = 0;
-  unsafe { SetWindowPlacement(window, &placement) };
+  change(window, Action::MaximizeAt, [x, y, width, height]);
 }
 
 // Moves a window so its visible frame covers target, counting its invisible borders
@@ -1225,17 +1224,8 @@ fn move_frame(window: HWND, target: &RECT) {
   let (Some(frame), Some(outer)) = (frame(window), window_rect(window)) else { return };
   let (left, top) = (frame.left - outer.left, frame.top - outer.top);
   let (right, bottom) = (outer.right - frame.right, outer.bottom - frame.bottom);
-  unsafe {
-    SetWindowPos(
-      window,
-      null_mut(),
-      target.left - left,
-      target.top - top,
-      target.right - target.left + left + right,
-      target.bottom - target.top + top + bottom,
-      SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
-    )
-  };
+  let (width, height) = (target.right - target.left + left + right, target.bottom - target.top + top + bottom);
+  change(window, Action::Place, [target.left - left, target.top - top, width, height]);
 }
 
 // The visible frame, without the invisible borders

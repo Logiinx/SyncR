@@ -295,7 +295,7 @@ function LimitField(props: { saved: string; className: string; label: string; un
 }
 
 const helperAbout = () =>
-  t('Reading the CPU temperature and power needs admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and reads them only when SyncR asks. With the module off, it stays idle.')
+  t('Reading the CPU temperature and power, and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.')
 
 // The button the CPU temperature needs, if any
 function helperButton(state: HelperState | null) {

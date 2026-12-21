@@ -1,7 +1,8 @@
 // The Hardware module's admin helper, seen from SyncR (the helper itself: hardware-helper/, built
 // by build.rs and carried in SyncR). The CPU temperature and power need admin rights SyncR doesn't have:
 // the helper, set up once through an admin prompt, answers one reading per question over a local
-// pipe. Here: asking it, knowing why it can't answer, and setting it up or removing it.
+// pipe. Here: asking it, knowing why it can't answer, and setting it up or removing it. It also
+// moves the windows of apps run as administrator for Window Layout (move_window).
 // Nothing here may panic (panic = "abort").
 
 use super::{registry, wide};
@@ -13,7 +14,7 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
 
 #[allow(dead_code)] // the helper uses some of these that SyncR doesn't
-mod shared {
+pub mod shared {
   include!("../hardware-helper/src/shared.rs");
 }
 
@@ -60,7 +61,7 @@ impl Reader {
       let state = if !pawnio_installed() {
         NO_PAWNIO
       } else {
-        self.client = Client::connect();
+        self.client = Client::connect(shared::PIPE);
         if self.client.is_some() {
           OK
         } else if installed() {
@@ -164,18 +165,26 @@ pub struct Client {
   event: HANDLE,
 }
 
-// Used by the reading thread alone
+// Asks the helper to move a window Windows won't let SyncR move (window_layout.rs). False when it
+// can't: no helper, one of another version, or Windows refuses it too.
+pub fn move_window(asked: &shared::Move) -> bool {
+  let Some(client) = Client::connect(shared::MOVE_PIPE) else { return false };
+  let (mut question, mut answer) = (asked.to_bytes(), [shared::REFUSED]);
+  client.transfer(true, &mut question) == Some(question.len()) && client.transfer(false, &mut answer) == Some(1) && answer[0] == shared::MOVED
+}
+
+// Used by one thread at a time
 unsafe impl Send for Client {}
 
 const WAIT_MS: u32 = 1000;
 
 impl Client {
-  fn connect() -> Option<Client> {
+  fn connect(name: &str) -> Option<Client> {
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_PIPE_BUSY, GENERIC_READ};
     use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAG_OVERLAPPED, FILE_WRITE_DATA, OPEN_EXISTING};
     use windows_sys::Win32::System::Pipes::WaitNamedPipeW;
     use windows_sys::Win32::System::Threading::CreateEventW;
-    let name = wide(shared::PIPE);
+    let name = wide(name);
     // name ends in 0. Read, and write data (the question): exactly what the helper allows.
     let open = || unsafe { CreateFileW(name.as_ptr(), GENERIC_READ | FILE_WRITE_DATA, 0, null(), OPEN_EXISTING, FILE_FLAG_OVERLAPPED, null_mut()) };
     let mut pipe = open();
