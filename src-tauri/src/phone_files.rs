@@ -275,8 +275,9 @@ pub mod pc {
   /// Files dropped on the 📱 button (mockup phone-send.html 1C). Windows' own drop stays off (so
   /// images still drop into notes), and a page never sees a dropped file's path: the page hands
   /// the dropped files to WebView2 (`postMessageWithAdditionalObjects`, phoneFiles.ts), which
-  /// gives their paths here. Tauri's own messages are text, this one isn't, so each side skips
-  /// the other's.
+  /// gives their paths here. The message is text, like Tauri's own: Tauri's handler runs first and
+  /// fails on anything else, and WebView2 then calls no other handler. Tauri only logs ours in the
+  /// page's console.
   #[cfg(windows)]
   pub fn watch_drops(window: &WebviewWindow) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2};
@@ -292,9 +293,8 @@ pub mod pc {
         // Only the app's own page (a link never opens inside the window, but just in case)
         let own = tauri::Url::parse(&take_pwstr(source))
           .is_ok_and(|url| url.host_str() == Some("tauri.localhost") || (cfg!(debug_assertions) && url.host_str() == Some("localhost")));
-        let mut json = PWSTR::null();
-        args.WebMessageAsJson(&mut json)?;
-        let ours = serde_json::from_str::<serde_json::Value>(&take_pwstr(json)).is_ok_and(|message| message["syncr"] == "phone-drop");
+        let mut text = PWSTR::null();
+        let ours = args.TryGetWebMessageAsString(&mut text).is_ok() && take_pwstr(text) == "syncr-phone-drop";
         if !own || !ours {
           return Ok(());
         }

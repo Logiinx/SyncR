@@ -174,11 +174,11 @@ export function tryAgain(row: SendRow) {
 }
 
 // Files dropped on the 📱 button: a page never sees their paths, so they go to WebView2, which
-// gives Rust the paths (phone_files.rs, watch_drops)
-type WebView = { postMessageWithAdditionalObjects?: (message: unknown, objects: FileList) => void }
+// gives Rust the paths (phone_files.rs, watch_drops). Text, not an object: see there
+type WebView = { postMessageWithAdditionalObjects?: (message: string, objects: FileList) => void }
 export function sendDropped(files: FileList) {
   const webview = (window as unknown as { chrome?: { webview?: WebView } }).chrome?.webview
-  if (files.length > 0) webview?.postMessageWithAdditionalObjects?.({ syncr: 'phone-drop' }, files) // i18n-ok
+  if (files.length > 0) webview?.postMessageWithAdditionalObjects?.('syncr-phone-drop', files) // i18n-ok
 }
 
 // --- The row's words -----------------------------------------------------------------------------
@@ -297,7 +297,9 @@ function watchFileDrags() {
     },
     true,
   )
-  window.addEventListener('drop', end, true)
+  // Later, not now: a real drop lets the page update between listeners, and the 📱 button's
+  // onDrop would then find no file drag and skip the files
+  window.addEventListener('drop', () => setTimeout(end), true)
 }
 
 // --- Settings → Phone: the save folder, Explorer's Send to -------------------------------------
