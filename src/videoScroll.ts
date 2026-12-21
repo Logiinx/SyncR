@@ -16,8 +16,9 @@ const pagePx = (screen: number) => screen / currentZoom()
 const KEY = 'syncr.video.scroll'
 const SAVE_AFTER = 300 // ms after the last scroll
 
-// Not the pinned Queue's (on the right): it doesn't move with the page
-const rowsIn = (page: HTMLElement) => page.querySelectorAll<HTMLElement>('.video-list:not(.video-queue-column) [data-item]')
+// Not the pinned ones (the Queue's, the months' headings): they don't move with the page, so they
+// don't tell how far it scrolled
+const rowsIn = (page: HTMLElement) => page.querySelectorAll<HTMLElement>('.video-list:not(.video-queue-column) [data-item]:not(.video-toc-head)')
 
 function spotOf(page: HTMLElement): Spot {
   const pageTop = page.getBoundingClientRect().top

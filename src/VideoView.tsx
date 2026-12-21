@@ -645,7 +645,6 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // A follow that was just removed: back to all of them. Only Watched has the follow list now
   // (To watch has its column).
   const shownChannel = list === 'watched' && listFollows?.some((follow) => follow.id === channel) ? channel : 'all'
-  useListScroll(pageRef, list, !!feed, list === 'towatch' ? storedFilter : shownChannel)
   const videos = (list === 'towatch' ? feed?.toWatch : feed?.watched)?.filter((video) => shownChannel === 'all' || video.followId === shownChannel)
   const listRef = useRef<HTMLElement>(null) // the list, or all its columns (the Queue on the right, To watch's names)
   const toc = list === 'towatch' // the column layout (columnLines, filteredRows)
@@ -1319,6 +1318,8 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const tocRows = toc ? filteredRows() : []
   // The list's rows too: another line picked in the column fits it at once, before it's drawn
   useQueueTopFit(queueTopRef, queueTop ? `${layout} ${queuedShown.length} ${filter} ${tocRows.length}` : '')
+  // After it: the Queue on top has its height when the list's scroll is put back
+  useListScroll(pageRef, list, !!feed, list === 'towatch' ? storedFilter : shownChannel)
   // One line of the column: a click shows what it holds
   function columnLine(key: string, icon: ReactNode, label: string, videos: FeedVideo[], more: {
     depth?: number

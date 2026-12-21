@@ -16,6 +16,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** file d’attente en haut : plus de vidéos quand la liste dessous est courte
 - **Amélioré :** À trier : un ✓ vert une fois tout trié
 - **Amélioré :** badge En direct plus doux sur les images
+- **Corrigé :** une longue liste se rouvre là où vous l’aviez laissée, plus en haut
 
 ## [2.11.0] - 2026-12-21
 

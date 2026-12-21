@@ -16,6 +16,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** Queue on top: more videos when the list under it is short
 - **Better:** To sort: a green ✓ once everything is sorted
 - **Better:** softer Live badge on the pictures
+- **Fixed:** a long list reopens where you left it, no longer at the top
 
 ## [2.11.0] - 2026-12-21
 
