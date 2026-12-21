@@ -25,6 +25,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** phone calls show in the pop-up, with a Decline button (PC only)
 - **New:** Window Layout moves administrator apps: Update in Settings → App (PC only)
 - **Better:** Games, Reminders and Mail use more of a wide window
+- **Better:** clearer icons in Settings: Spotify, Window Layout, Accounts
 - **Better:** the phone's full name fits in the 📱 list (PC only)
 - **Changed:** the admin helper is in Settings → App, no longer in Hardware (PC only)
 

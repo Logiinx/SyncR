@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, Command, Cpu, Fan, Gamepad2, Keyboard, LayoutPanelLeft, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, Music, NotebookPen, Palette, Play, Plug, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Command, Cpu, Fan, Gamepad2, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, NotebookPen, Palette, Play, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -35,6 +35,7 @@ import VideoSection from './VideoSettings'
 import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
 import { AdminHelperGroup } from './AdminHelperSettings'
+import { ScreenWindowsIcon, SpotifyIcon } from './settingsIcons'
 import SpotifySection from './SpotifySettings'
 import AirPurifierSection from './AirPurifierSettings'
 import MouseBatterySection from './MouseBatterySettings'
@@ -786,16 +787,16 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
     { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection />, module: true, off: !hardware.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
-    { id: 'spotify', icon: Music, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
+    { id: 'spotify', icon: SpotifyIcon, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
     // PC and Android apps (VeSync's servers refuse the phone's web version)
     { id: 'air-purifier', icon: Fan, name: t('Air purifier'), content: (isTauri() || import.meta.env.DEV) && <AirPurifierSection />, module: true, off: !airPurifier.on },
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
     { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on },
-    { id: 'window-layout', icon: LayoutPanelLeft, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection />, module: true, off: !windowLayout.on },
+    { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection />, module: true, off: !windowLayout.on },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
     { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} />, connection: true },
-    { id: 'accounts', icon: Plug, name: t('Accounts'), content: accountsCard, connection: true },
+    { id: 'accounts', icon: CircleUserRound, name: t('Accounts'), content: accountsCard, connection: true },
     { id: 'shortcuts', icon: Command, name: t('Shortcuts'), content: <ShortcutsSection />, apart: true },
   ].filter((s) => s.content)
   const firstModule = sections.find((s) => s.module)?.id
