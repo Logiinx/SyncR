@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Notes**
+- **Fixed:** phone: tapping a section no longer opens the keyboard
+
 ## [2.11.0] - 2026-12-21
 
 **App**

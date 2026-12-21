@@ -217,13 +217,23 @@ class SectionDragger {
     const arrow = sectionArrow(e.target)
     if (!arrow || !e.isTrusted) return
     e.stopPropagation()
+    if ((e as PointerEvent).pointerType === 'touch') this.leaveNote()
     toggleSection(arrow.parentElement!)
+  }
+
+  // Touch: folding a section ends the editing. Android opens the keyboard at any tap while the
+  // note has the focus, which it can keep after its keyboard was closed (user, 2026-12-21)
+  leaveNote() {
+    if (this.view.hasFocus()) this.view.dom.blur()
   }
 
   // ---------- Framing the section under the mouse ----------
 
-  // Is the cursor already in this title? Then it's being edited: plain text behaviour.
+  // Is the cursor already in this title? Then it's being edited: plain text behaviour. Only with
+  // the focus: a note just opened has its cursor at its start, so in the title when it begins with
+  // a section (a tap there opened the phone's keyboard and never folded it: user, 2026-12-21).
   editingTitle(summary: HTMLElement) {
+    if (!this.view.hasFocus()) return false
     const { $from } = this.view.state.selection
     return $from.parent.type.name === 'detailsSummary' && $from.start() === this.view.posAtDOM(summary, 0)
   }
@@ -321,8 +331,10 @@ class SectionDragger {
     if (editTitle) this.editTitle(press.summary)
   }
 
-  // A click (or tap) on a title: only open/close the section (the cursor and focus stay)
+  // A click (or tap) on a title: only open/close the section (the cursor stays; so does the focus
+  // with a mouse)
   clickTitle(press: Press) {
+    if (press.touch) this.leaveNote()
     toggleSection(press.section)
   }
 
