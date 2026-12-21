@@ -311,9 +311,12 @@ pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut pr
   let Connection { mut sender, mut receiver } = connection;
   *cancel.closer.lock().unwrap() = Some(sender.closer().map_err(|_| Failure::Lost)?);
 
-  // The receiver only speaks to stop the transfer or to answer DONE: heard on its own thread
+  // The receiver only speaks to stop the transfer or to answer DONE: heard on its own thread,
+  // waiting for ever (the connection's 30 s would end any send longer than that as "lost"; a
+  // receiver gone is seen by the sends timing out, and `sender.close()` below ends this wait)
   let (answered, answers) = mpsc::channel();
   std::thread::spawn(move || {
+    let _ = receiver.set_timeout(None);
     let _ = answered.send(receiver.receive().ok());
   });
   let there = |answer: Option<Vec<u8>>| match answer.as_deref() {
@@ -908,6 +911,29 @@ mod tests {
     assert_eq!(receiving.join().unwrap(), Err(Failure::Cancelled));
     assert_eq!(sent, Err(Failure::CancelledThere));
     assert!(tree(&to).is_empty(), "{:?}", tree(&to));
+  }
+
+  // A send lasting longer than the connection's wait for a message (30 s; 1 s here): the receiver
+  // says nothing until DONE, which isn't a lost connection (1.5 GB to the phone failed at 30 s)
+  #[test]
+  fn a_send_longer_than_the_wait_still_arrives() {
+    let (phone, pc, outgoing, from) = slow_send("long");
+    let to = folder("long-to");
+    phone.receiver.set_timeout(Some(Duration::from_secs(1))).unwrap();
+    let receiving = {
+      let to = to.to_path_buf();
+      thread::spawn(move || receive(pc, &to, &Cancel::default(), |_| {}, |_| {}))
+    };
+    let mut once = true;
+    let sent = send(phone, &outgoing, &Cancel::default(), |_| {
+      if once {
+        once = false;
+        thread::sleep(Duration::from_millis(1500));
+      }
+    });
+    assert_eq!(sent, Ok(()));
+    assert!(receiving.join().unwrap().is_ok());
+    assert_eq!(tree(&to), tree(&from));
   }
 
   #[test]
