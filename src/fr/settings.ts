@@ -624,10 +624,11 @@ export const settings = {
   'Not sent: the text is too long': 'Non envoyé : le texte est trop long',
   "Not sent: {name} isn't connected": 'Non envoyé : {name} n’est pas connecté',
   "Not sent: {name} didn't answer": 'Non envoyé : {name} n’a pas répondu',
-  // Files sent to the phone (phoneFiles.ts): the 📱 list's upload arrow and rows, the drop on 📱
+  // Files sent to the phone (phoneFiles.ts): the 📱 list's upload arrow and rows, its drop area
   'Send files to the phone': 'Envoyer des fichiers au téléphone',
   'Drop to send to {name}': 'Déposer pour envoyer à {name}',
   "{name} isn't connected": '{name} n’est pas connecté',
+  'Files can’t be sent now': 'Impossible d’envoyer des fichiers pour l’instant',
   '{n} file': '{n} fichier',
   '{n} files': '{n} fichiers',
   'Waiting…': 'En attente…',

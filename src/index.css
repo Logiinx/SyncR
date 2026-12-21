@@ -599,25 +599,43 @@ button {
   cursor: default;
 }
 
-/* Files sent to the phone (phoneFiles.ts, mockup phone-send.html). 1C: files dragged over the
-   window light the 📱 button up (connected only), with a tip under it while over it; its open list
-   lets the drag through to it. */
+/* Files sent to the phone (phoneFiles.ts, mockups phone-send.html, phone-drop.html). Files dragged
+   over the window light the 📱 button up (connected only); reaching it opens the list, edged in
+   --link, with a dashed area at its top; the drag goes through the backdrop. */
 .phone-button.drop-target {
   background: color-mix(in srgb, var(--accent) 55%, transparent);
   box-shadow: inset 0 0 0 2px var(--link);
 }
 
-.phone-drop-tip {
-  position: fixed;
-  z-index: 30;
-  padding: 5px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--bg-overlay);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+.phone-drop.drop-target {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 50%), 0 0 0 2px var(--link);
+}
+
+.phone-drop-area-box {
+  padding: 8px;
+}
+
+.phone-drop-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 92px;
+  border: 2px dashed var(--link);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: 13px;
+}
+
+.phone-drop-area.off {
+  border-color: var(--border-strong);
+  background: none;
+  color: var(--text-dim);
+}
+
+.phone-drop-area small {
   font-size: 12px;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 .menu-backdrop.file-drag {

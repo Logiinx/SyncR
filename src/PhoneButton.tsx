@@ -31,10 +31,12 @@ export default function PhoneButton() {
   // The chat to open first (from the pop-up); `asked` counts the asks, so each opens it anew
   const [start, setStart] = useState<{ chat: string; asked: number } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const sends = useSends()
   const fileDrag = useFileDrag()
-  // Files dragged over the button: the tip under it (mockup phone-send.html 1C)
-  const [dropTip, setDropTip] = useState<{ right: number; top: number } | null>(null)
+  // The list was opened by files dragged onto the button (mockup phone-drop.html 1B): it closes
+  // again when the drag ends elsewhere or stays away from it and the button
+  const byDrag = useRef(false)
 
   // Under the button, its right edge under the button's, moved right if a narrow window would cut
   // its left side (its width: index.css, .phone-drop)
@@ -46,16 +48,34 @@ export default function PhoneButton() {
     const width = Math.min(400, page - 24)
     return { right: Math.min((window.innerWidth - rect.right) / zoom, page - width - 12), top: rect.bottom / zoom + 4 }
   }
-  const tipUnder = () => {
-    if (!button.current) return null
-    const rect = button.current.getBoundingClientRect()
-    const zoom = currentZoom()
-    return { right: (window.innerWidth - rect.right) / zoom, top: rect.bottom / zoom + 4 }
-  }
   const close = () => {
+    byDrag.current = false
     setStart(null)
     setPlace(null)
   }
+
+  // A drag opened it: away from the list and the button ~0.3 s (the gap between them is crossed
+  // quicker), or ended without sending (Esc, out of the window, dropped on a note) = closed again
+  useEffect(() => {
+    if (!fileDrag) {
+      if (byDrag.current) close()
+      return
+    }
+    if (!place || !byDrag.current) return
+    let away: number | undefined
+    const onOver = (e: Event) => {
+      const target = e.target as Node
+      if (button.current?.contains(target) || list.current?.contains(target)) {
+        clearTimeout(away)
+        away = undefined
+      } else if (away === undefined) away = window.setTimeout(close, 300)
+    }
+    window.addEventListener('dragover', onOver, true)
+    return () => {
+      window.removeEventListener('dragover', onOver, true)
+      clearTimeout(away)
+    }
+  }, [fileDrag, place])
 
   useEffect(() => {
     const onOpenChat = (e: Event) => {
@@ -84,18 +104,25 @@ export default function PhoneButton() {
   const label = link.connected ? t('Phone notifications') : `${pairing.name} · ${notConnected(link)}`
   const share = barShare(sends)
 
-  // Files from outside dropped on the button = sent (phoneFiles.ts); not connected: refused
+  // Files from outside: reaching the button opens the list (mockup phone-drop.html 1B); dropped on
+  // the button or anywhere in the list = sent (phoneFiles.ts), and the list stays open on the new
+  // row (3A); not connected: refused
   const onDragOver = (e: DragEvent) => {
     if (!fileDrag) return
     e.preventDefault()
     e.dataTransfer.dropEffect = link.connected ? 'copy' : 'none'
-    if (!dropTip) setDropTip(tipUnder())
+    if (!place) {
+      byDrag.current = true
+      setStart(null)
+      setPlace(placeUnder())
+    }
   }
   const onDrop = (e: DragEvent) => {
-    setDropTip(null)
     if (!fileDrag || !e.dataTransfer.types.includes('Files')) return
     e.preventDefault()
-    if (link.connected) sendDropped(e.dataTransfer.files)
+    if (!link.connected) return
+    sendDropped(e.dataTransfer.files)
+    byDrag.current = false
   }
 
   return (
@@ -105,7 +132,6 @@ export default function PhoneButton() {
         className={`phone-button${link.connected ? ' connected' : ''}${place ? ' open' : ''}${fileDrag && link.connected ? ' drop-target' : ''}`}
         onClick={toggle}
         onDragOver={onDragOver}
-        onDragLeave={() => setDropTip(null)}
         onDrop={onDrop}
         title={label}
         aria-label={label}
@@ -120,27 +146,22 @@ export default function PhoneButton() {
           </span>
         )}
       </button>
-      {fileDrag && dropTip && (
-        <div className="phone-drop-tip" style={dropTip}>
-          {link.connected ? t('Drop to send to {name}', { name: pairing.name }) : t("{name} isn't connected", { name: pairing.name })}
-        </div>
-      )}
       {place && (
-        // While files are dragged, the drag goes through to the 📱 button (the list itself takes none)
+        // While files are dragged, the drag goes through the backdrop (to the button, the list)
         <div className={`menu-backdrop${fileDrag ? ' file-drag' : ''}`} onMouseDown={close}>
           <div
-            className="phone-drop"
+            ref={list}
+            className={`phone-drop${fileDrag && link.connected ? ' drop-target' : ''}`}
             style={place}
             onMouseDown={(e) => e.stopPropagation()}
-            onDragOver={(e) => {
-              e.preventDefault()
-              e.dataTransfer.dropEffect = 'none'
-            }}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
           >
             <PhoneDrop
               key={start?.asked ?? 0}
               name={pairing.name}
               link={link}
+              dropping={fileDrag}
               notices={count > 0 ? notices : []}
               apps={apps}
               sends={sends}
@@ -160,9 +181,10 @@ let lastSide: Side = 'notices'
 // The list's inside, mounted only while it's open (the kept chats are read only then). The switch
 // shows once a chat is kept; a chat opened (from its row or its notification) fills the list.
 // `start`: the chat to open first (the pop-up's); not kept (any more): the list as usual.
-function PhoneDrop({ name, link, notices, apps, sends, start }: {
+function PhoneDrop({ name, link, dropping, notices, apps, sends, start }: {
   name: string
   link: LinkState
+  dropping: boolean // files from outside dragged over the window
   notices: PhoneNotice[] // empty while not connected
   apps: Record<string, PhoneApp>
   sends: SendRow[]
@@ -238,6 +260,24 @@ function PhoneDrop({ name, link, notices, apps, sends, start }: {
           <button onClick={() => dismissPhoneNotices(notices.map((notice) => notice.key))}>{t('Dismiss all')}</button>
         )}
       </div>
+      {/* Where to drop (mockup phone-drop.html 2A; dropping anywhere in the list counts) */}
+      {dropping && (
+        <div className="phone-drop-area-box">
+          <div className={`phone-drop-area${link.connected ? '' : ' off'}`}>
+            {link.connected ? (
+              <>
+                <Upload size={18} />
+                <span>{t('Drop to send to {name}', { name })}</span>
+              </>
+            ) : (
+              <>
+                <span>{t("{name} isn't connected", { name })}</span>
+                <small>{t('Files can’t be sent now')}</small>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <PhoneSends rows={sends} />
       {side === 'chats' ? (
         <ChatRows chats={chats} apps={{ ...apps, ...chatApps }} onOpen={(one) => setOpen(chatId(one))} />
