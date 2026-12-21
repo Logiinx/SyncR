@@ -28,6 +28,7 @@ const HOLD_MS = 300 // touch: hold this long before the section can be dragged
 const TOUCH_SLOP = 8 // px a finger may move during the hold; more = it's a swipe (scroll)
 const SCROLL_EDGE = 40 // px from the top/bottom of the page where dragging scrolls it
 const SCROLL_STEP = 12 // px scrolled per pointer move near an edge
+const REVEAL_SPACE = 12 // px kept free around a section just opened
 
 // Where sections can be: in the note itself or inside another section
 const CONTAINERS = new Set(['doc', 'detailsContent'])
@@ -85,7 +86,7 @@ function enterInTitle(view: EditorView): boolean {
   const { $head } = view.state.selection
   if ($head.parent.type.name !== 'detailsSummary') return false
   const section = view.nodeDOM($head.before($head.depth - 1))
-  if (section instanceof HTMLElement) toggleSection(section, true)
+  if (section instanceof HTMLElement && !section.classList.contains('is-open')) toggleByHand(section)
   // Read the state again: opening may have changed it
   const tr = view.state.tr
   tr.setSelection(Selection.near(tr.doc.resolve($head.after() + 1)))
@@ -117,6 +118,51 @@ export function toggleSection(section: HTMLElement, open = !section.classList.co
   section.querySelector(':scope > button')?.setAttribute('aria-label', open ? t('Close section') : t('Open section'))
   // The content switches its "hidden" at each event
   section.querySelector(':scope > div > [data-type="detailsContent"]')?.dispatchEvent(new Event('toggleDetailsContent'))
+}
+
+// The same, by the user's own hand: a section that opens is scrolled into view
+function toggleByHand(section: HTMLElement) {
+  toggleSection(section)
+  if (section.classList.contains('is-open')) reveal(section)
+}
+
+// Pages following a section that opens: NoteView doesn't keep them at their end meanwhile
+const revealing = new WeakMap<HTMLElement, HTMLElement>()
+export const isRevealing = (page: HTMLElement) => revealing.has(page)
+
+// A section just opened: scroll just enough to read it all (user, 2026-12-21). One taller than the
+// page stops with its title at the top. It grows open (animations.ts), so the page follows its
+// bottom edge at each frame: a scroll set once at the start could aim past the note's end.
+function reveal(section: HTMLElement) {
+  const page = scrollerOf(section)
+  if (!page) return
+  revealing.set(page, section)
+  const content = section.querySelector<HTMLElement>(':scope > div > [data-type="detailsContent"]')
+  const follow = () => {
+    if (revealing.get(page) !== section) return // another one was opened since
+    if (section.isConnected && section.classList.contains('is-open')) {
+      const zoom = currentZoom()
+      const box = section.getBoundingClientRect()
+      const view = page.getBoundingClientRect()
+      const top = page.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? view.top
+      const hidden = (box.bottom - view.bottom) / zoom + REVEAL_SPACE
+      const room = (box.top - top) / zoom - REVEAL_SPACE
+      const by = Math.min(hidden, room)
+      if (by > 0) page.scrollTop += by
+      if (content?.getAnimations().length) return void requestAnimationFrame(follow)
+    }
+    revealing.delete(page)
+    // NoteView notes where the page is now that the section has its full height
+    page.dispatchEvent(new Event('scroll'))
+  }
+  requestAnimationFrame(follow)
+}
+
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  for (let el = element.parentElement; el; el = el.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el
+  }
+  return null
 }
 
 // The arrow button of a section, if the event happened on it
@@ -218,7 +264,7 @@ class SectionDragger {
     if (!arrow || !e.isTrusted) return
     e.stopPropagation()
     if ((e as PointerEvent).pointerType === 'touch') this.leaveNote()
-    toggleSection(arrow.parentElement!)
+    toggleByHand(arrow.parentElement!)
   }
 
   // Touch: folding a section ends the editing. Android opens the keyboard at any tap while the
@@ -335,7 +381,7 @@ class SectionDragger {
   // with a mouse)
   clickTitle(press: Press) {
     if (press.touch) this.leaveNote()
-    toggleSection(press.section)
+    toggleByHand(press.section)
   }
 
   // Right-click on a title: edit it. (A phone's long press never gets here: blockMenu stops it

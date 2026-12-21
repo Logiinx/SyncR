@@ -5,6 +5,7 @@ import NoteEditor from './NoteEditor'
 import { ConflictBanner } from './ConflictCompare'
 import HistoryView from './HistoryView'
 import JumpToEnd from './JumpToEnd'
+import { isRevealing } from './dragSections'
 import { usePage } from './animations'
 
 const SAVE_SCROLL_MS = 200
@@ -46,12 +47,13 @@ function NoteView({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
   // At the bottom of the note: stay there when the note changes size. E.g. opening the sidebar
   // makes the note narrower, its lines wrap and it gets taller, which would push the end of
   // the note out of view. (Elsewhere the browser keeps the top line in place by itself.)
+  // Not while a section opens there: the page follows it, its title in view (dragSections.ts).
   useEffect(() => {
     const page = pageRef.current
     const content = page?.querySelector('.editor')
     if (!page || !content) return
     const observer = new ResizeObserver(() => {
-      if (atBottom.current) page.scrollTop = page.scrollHeight
+      if (atBottom.current && !isRevealing(page)) page.scrollTop = page.scrollHeight
     })
     observer.observe(page)
     observer.observe(content)

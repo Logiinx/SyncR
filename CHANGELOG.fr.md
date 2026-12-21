@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Notes**
+- **Amélioré :** ouvrir une section fait défiler la note pour pouvoir la lire
 - **Corrigé :** téléphone : toucher une section n’ouvre plus le clavier
 
 ## [2.11.0] - 2026-12-21
