@@ -94,7 +94,7 @@ export function PhoneAppsSettings() {
           <>
             {t('Phone notifications')}
             <InfoTip label={aboutLabel(t('Phone notifications'))}>
-              {withIcon(t('Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent. First turn on notification access on the phone: SyncR → Settings → PC.'), 'phone', <Smartphone size={13} className="icon-phone" />)}
+              {withIcon(t('Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent, plus incoming phone calls. First turn on notification access on the phone: SyncR → Settings → PC.'), 'phone', <Smartphone size={13} className="icon-phone" />)}
             </InfoTip>
           </>
         }

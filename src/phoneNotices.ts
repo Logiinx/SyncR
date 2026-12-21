@@ -19,7 +19,14 @@ export type PhoneNotice = {
   silent: boolean
   buttons: NoticeButton[] // its own buttons the PC can press (none opening an app on the phone)
   chat?: NoticeChat // a chat app's notification (phase 4): the messages it holds now
+  call?: { own: boolean } // a call ringing now (own: the phone's, not another app's); its only button = Decline
 }
+
+// Ringing calls apart from the other notifications: their own cards (CallCards in PhoneCards.tsx)
+export const splitCalls = (notices: PhoneNotice[]) => ({
+  calls: notices.filter((notice) => notice.call),
+  others: notices.filter((notice) => !notice.call),
+})
 
 // A chat notification's messages (usually the unread ones and your replies since), oldest first
 export type NoticeChat = { id: string; group: boolean; messages: ChatMessage[] }
@@ -206,7 +213,10 @@ export function savePhoneAppPicks(next: PhoneAppPicks) {
 export const appSent = (picks: PhoneAppPicks, app: string) => picks.on && (app in picks.picked) !== picks.except
 
 function sendPicks(picks: PhoneAppPicks) {
-  const filter = picks.on ? { except: picks.except, apps: Object.keys(picks.picked) } : { except: false, apps: [] }
+  // calls: the phone's own always (the app showing them isn't in the list), other apps' if sent
+  const filter = picks.on
+    ? { except: picks.except, apps: Object.keys(picks.picked), calls: true }
+    : { except: false, apps: [], calls: false }
   return invoke('phone_notice_apps', { filter, quiet: picks.quiet }).catch((error) => console.error('Phone apps not set', error))
 }
 

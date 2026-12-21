@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
-import { Check, Clipboard, Reply, SendHorizontal, Smartphone, Upload, X } from 'lucide-react'
+import { Check, Clipboard, PhoneIncoming, PhoneOff, Reply, SendHorizontal, Smartphone, Upload, X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
@@ -216,6 +216,71 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
       {failed && <div className="phone-card-problem">{t('Not sent')}</div>}
     </div>
   )
+}
+
+// The phone is ringing (mockup phone-calls.html, A): who, "Incoming call" in green (another app's
+// call: its icon and name too), a red Decline. Gone once answered, declined or missed (D), never
+// fades. ✕ (pop-up only) hides the card, the phone keeps ringing. Can't be dragged aside: that
+// would look like declining. No Decline when the phone couldn't find it: only who's calling.
+function CallCard({ notice, app, onClose }: { notice: PhoneNotice; app: PhoneApp | undefined; onClose?: () => void }) {
+  const pressing = useRef(false) // at once, so a double click presses only once
+  const [failed, setFailed] = useState(false)
+  const decline = notice.buttons[0]
+  const press = async () => {
+    if (pressing.current) return
+    pressing.current = true
+    setFailed(false)
+    const done = await pressPhoneButton(notice.key, decline.index)
+    pressing.current = false
+    setFailed(!done)
+  }
+  const bar: BarButton[] = [
+    ...(decline ? [{ label: t('Decline'), icon: <PhoneOff size={15} />, danger: true, onClick: () => void press() }] : []),
+    ...(onClose ? [closeButton(onClose)] : []),
+  ]
+  const lone = !decline && !!onClose // nothing but ✕: in the corner
+  const name = notice.title || t('Unknown number')
+  const named = /\p{L}/u.test(notice.title) // a contact, not a number
+  const style = { '--card-edge': 'var(--text-green)', '--account': senderColor(notice.title) } as CSSProperties
+  return (
+    <div className={`reminder-alert bar-card phone-card call-card${lone ? ' corner-card' : ''}`} style={style}>
+      <div className="reminder-alert-body">
+        <span className="mail-card-top">
+          {notice.picture ? (
+            <img className="phone-picture" src={png(notice.picture)} alt="" />
+          ) : (
+            <span className={`mail-letter${named ? '' : ' call-card-number'}`}>{named ? firstLetter(notice.title) : <PhoneIncoming size={16} />}</span>
+          )}
+          <span className="mail-card-who">
+            <span className="mail-card-line">
+              <span className="mail-card-from">{name}</span>
+            </span>
+            <span className="mail-card-account">
+              <span className="call-card-state">
+                <PhoneIncoming size={13} />
+                {t('Incoming call')}
+              </span>
+              {!notice.call?.own && (
+                <>
+                  ·{app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
+                  <span className="mail-alert-account">{app?.name ?? notice.app}</span>
+                </>
+              )}
+            </span>
+          </span>
+        </span>
+      </div>
+      {lone ? <CornerClose button={closeButton(onClose)} /> : bar.length > 0 && <CardBar buttons={bar} />}
+      {failed && <div className="phone-card-problem">{t('Not done on the phone')}</div>}
+    </div>
+  )
+}
+
+// The ringing calls, above everything else in the pop-up and the 📱 list (there without ✕)
+export function CallCards({ calls, apps, onClose }: { calls: PhoneNotice[]; apps: Record<string, PhoneApp>; onClose?: (keys: string[]) => void }) {
+  return calls.map((notice) => (
+    <CallCard key={notice.key} notice={notice} app={apps[notice.app]} onClose={onClose && (() => onClose([notice.key]))} />
+  ))
 }
 
 // One notification, as a card or a row. The same outer box either way: a row opening into a card

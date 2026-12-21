@@ -31,8 +31,8 @@ import { useVideoAlerts } from './videoAlerts'
 import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './VideoAlertCards'
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
 import { isPcApp } from './platform'
-import { closePhonePopped, dismissPhoneNotices, usePhonePopped, type PhonePopped } from './phoneNotices'
-import { ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
+import { closePhonePopped, dismissPhoneNotices, splitCalls, usePhonePopped, type PhonePopped } from './phoneNotices'
+import { CallCards, ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
 import { CLIP_FADE_SECONDS, clipAtOf, clipFadeKey, closeClipNote, useClipNote } from './phoneClipboard'
 import { fadeReceived, receivedFadeCards, receivedIdOf, useReceived, type Received } from './phoneReceived'
 import { ReceivedCards } from './ReceivedCards'
@@ -53,6 +53,7 @@ function ReminderPopup() {
   const popped = usePhonePopped()
   const phoneOwn = usePhoneOwnWindow()
   const phone = phoneOwn ? NO_PHONE : popped // in their own window (PhonePopup below)
+  const { calls, others } = splitCalls(phone.notices)
   const clipNote = useClipNote()
   const clip = phoneOwn ? null : clipNote // with the phone's cards (phoneClipboard.ts)
   const receivedCards = useReceived()
@@ -196,7 +197,7 @@ function ReminderPopup() {
   const videoKeys = videos.map(({ alert }) => videoFadeKey(alert.id)).join(' ')
   const queuedKey = queued && queuedFadeKey(queued.at)
   const clipKey = clip && clipFadeKey(clip.at)
-  const phoneList = phoneFadeList(phone.notices)
+  const phoneList = phoneFadeList(others)
   const receivedFade = useReceivedFade(received)
   const [replying, setReplying] = useState<Set<string>>(new Set()) // phone cards being answered: they don't fade
   const fadeCards = useMemo(
@@ -225,6 +226,8 @@ function ReminderPopup() {
       style={reading && readerSize ? readerStyle(readerSize) : undefined}
       role="alert"
     >
+      {/* The phone is ringing: above everything, also while an email is read */}
+      <CallCards calls={calls} apps={phone.apps} onClose={closePhonePopped} />
       {due && <ReminderCards due={due} onAction={(item, action) => sendFromPopup({ id: item.key, action })} />}
       {battery && (
         <BatteryCard
@@ -280,7 +283,7 @@ function ReminderPopup() {
     {!reading && (
       <div className="reminder-popup" role="alert">
         <PhonePopupCards
-          notices={phone.notices}
+          notices={others}
           apps={phone.apps}
           fading={fading}
           onDismiss={dismissPhoneNotices}
@@ -358,7 +361,8 @@ export function PhonePopup() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [moving])
-  const phoneList = phoneFadeList(phone.notices)
+  const { calls, others } = splitCalls(phone.notices)
+  const phoneList = phoneFadeList(others)
   const [replying, setReplying] = useState<Set<string>>(new Set())
   const clipKey = clip && clipFadeKey(clip.at)
   const receivedFade = useReceivedFade(received)
@@ -369,11 +373,12 @@ export function PhonePopup() {
   const { fading } = useFade(fadeCards, moving)
   return (
     <div ref={listRef} className={`reminder-popup${moving ? ' moving' : ''}`} role="alert">
+      {!moving && <CallCards calls={calls} apps={phone.apps} onClose={closePhonePopped} />}
       {moving ? (
         <PhoneMoveFrame onDone={() => void saveMovedPhonePopup()} onCancel={() => setPhoneMoving(false)} />
       ) : (
         <PhonePopupCards
-          notices={phone.notices}
+          notices={others}
           apps={phone.apps}
           fading={fading}
           onDismiss={dismissPhoneNotices}

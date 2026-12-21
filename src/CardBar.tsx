@@ -15,6 +15,7 @@ export interface BarButton {
   title?: string
   onClick: () => void
   primary?: boolean
+  danger?: boolean // red words: a phone call's Decline
   filled?: boolean
   end?: 'delete' | 'close' | 'back' | 'icon'
 }
@@ -36,7 +37,7 @@ export default function CardBar({ buttons }: { buttons: BarButton[] }) {
         ) : (
           <button
             key={button.label}
-            className={button.filled ? 'filled' : button.primary ? 'primary' : undefined}
+            className={button.filled ? 'filled' : button.primary ? 'primary' : button.danger ? 'danger' : undefined}
             onClick={button.onClick}
             title={button.title}
           >

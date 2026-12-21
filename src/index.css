@@ -996,6 +996,29 @@ button {
   box-sizing: border-box;
 }
 
+/* A ringing call (CallCard in PhoneCards.tsx). Only ✕, in the corner: a long name stops before it. */
+.call-card-state {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-green);
+}
+
+.phone-drop > * + .call-card {
+  border-top: 1px solid var(--border);
+}
+
+/* No photo, no name: a plain circle instead of a colored letter */
+.mail-letter.call-card-number {
+  background: var(--border-strong);
+  color: var(--text);
+}
+
+.phone-card.call-card.corner-card > .reminder-alert-body {
+  padding-right: 36px;
+}
+
 /* A chat app's card: its last 4 messages as the chat view's bubbles, each 4 lines at most */
 .phone-card-chat {
   display: flex;
@@ -3122,6 +3145,16 @@ button {
 
 .card-bar .primary:hover {
   color: var(--link);
+}
+
+.card-bar .danger {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.card-bar .danger:hover {
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+  color: var(--error);
 }
 
 .card-bar .card-bar-end {

@@ -2,6 +2,8 @@ package com.logiinx.syncr
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
 import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -10,6 +12,7 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -18,6 +21,7 @@ import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.telecom.TelecomManager
 import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -73,6 +77,10 @@ class LinkReader : NotificationListenerService() {
       val reader = running ?: return false
       return try {
         val found = reader.getActiveNotifications(arrayOf(key))?.firstOrNull() ?: return false
+        if (index == DECLINE) {
+          (decline(found.notification) ?: return false).send()
+          return true
+        }
         val action = found.notification.actions?.getOrNull(index) ?: return false
         val intent = action.actionIntent ?: return false
         if (text == null) {
@@ -92,6 +100,35 @@ class LinkReader : NotificationListenerService() {
         android.util.Log.e("SyncR", "Button not pressed", error)
         false
       }
+    }
+
+    // A ringing call's Decline, as a button number of its own: found again when pressed, by the
+    // call's own field or its words (its place among the buttons may change)
+    private const val DECLINE = 1000
+
+    // Android's call notifications (12 and later, their fields' names from Notification.CallStyle)
+    private const val CALL_TYPE = "android.callType" // 1 ringing, 2 answered, 3 screened (ringing too)
+    private const val CALL_DECLINE = "android.declineIntent"
+    private const val CALL_PERSON = "android.callPerson"
+
+    // Decline's words, for a call notification without those fields (the phone's language)
+    private val DECLINE_WORDS = setOf("decline", "reject", "refuser", "rejeter", "décliner")
+
+    // The apps showing the phone's own calls (they aren't in the phone's app list), next to the
+    // default phone app
+    private val PHONE_APPS = setOf(
+      "com.samsung.android.incallui", "com.samsung.android.dialer", "com.google.android.dialer",
+      "com.android.incallui", "com.android.dialer", "com.android.server.telecom", "com.android.phone",
+    )
+
+    // What declines this call; none if it isn't found, or if it opens an app (Android blocks that
+    // from the background)
+    private fun decline(n: Notification): PendingIntent? {
+      @Suppress("DEPRECATION")
+      val own = n.extras.getParcelable<android.os.Parcelable>(CALL_DECLINE) as? PendingIntent
+      val found = own ?: n.actions?.firstOrNull { it.title?.toString()?.trim()?.lowercase() in DECLINE_WORDS }?.actionIntent
+      if (found != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && found.isActivity) return null
+      return found
     }
 
     // The app list's icons, drawn once per process (by package)
@@ -211,7 +248,9 @@ class LinkReader : NotificationListenerService() {
   // group summaries ("5 new messages": the messages come one by one), empty ones
   private fun describe(notification: StatusBarNotification, rank: Rank): String? {
     val n = notification.notification
-    if (notification.packageName == packageName || notification.isOngoing || !notification.isClearable) return null
+    if (notification.packageName == packageName) return null
+    ringing(notification)?.let { own -> return call(notification, rank, own) }
+    if (notification.isOngoing || !notification.isClearable) return null
     if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
 
     val extras = n.extras
@@ -254,12 +293,7 @@ class LinkReader : NotificationListenerService() {
     if (title.isBlank() && lines.all { it.isBlank() }) return null
 
     val app = notification.packageName
-    val (name, icon) = apps.getOrPut(app) {
-      val manager = packageManager
-      val info = try { manager.getApplicationInfo(app, 0) } catch (error: Exception) { null }
-      val name = info?.let { manager.getApplicationLabel(it).toString() } ?: app
-      name to info?.let { png(manager.getApplicationIcon(it)) }
-    }
+    val (name, icon) = nameAndIcon(app)
     val picture = try { png(n.getLargeIcon()?.loadDrawable(this)) } catch (error: Exception) { null }
 
     // Its own buttons the PC can press (at most 3, like Android): not the ones opening an app,
@@ -289,6 +323,79 @@ class LinkReader : NotificationListenerService() {
       .put("held", rank.held)
       .put("buttons", buttons)
       .put("chat", chatJson ?: JSONObject.NULL)
+      .put("appName", name)
+      .put("icon", icon ?: JSONObject.NULL)
+      .toString()
+  }
+
+  private fun nameAndIcon(app: String) = apps.getOrPut(app) {
+    val manager = packageManager
+    val info = try { manager.getApplicationInfo(app, 0) } catch (error: Exception) { null }
+    val name = info?.let { manager.getApplicationLabel(it).toString() } ?: app
+    name to info?.let { png(manager.getApplicationIcon(it)) }
+  }
+
+  // Is this a call ringing now: true = the phone's own, false = another app's (WhatsApp…), null =
+  // not a ringing call (answered, one you're making, missed: sent like any other, or not at all).
+  // An answered call's notification stays with the same key: it's then "not sent", so `hand` says
+  // it's gone and the PC's card goes.
+  private fun ringing(notification: StatusBarNotification): Boolean? {
+    val n = notification.notification
+    if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+    val own = notification.packageName in PHONE_APPS || notification.packageName == phoneApp
+    val type = n.extras.getInt(CALL_TYPE, 0)
+    val maybe = type != 0 || n.category == Notification.CATEGORY_CALL || (own && notification.isOngoing)
+    if (!maybe) return null
+    val rings = when (type) {
+      1, 3 -> true
+      2 -> false
+      // Without Android's fields: it has a Decline, or it opens over the screen with no call on
+      else -> decline(n) != null || (n.fullScreenIntent != null && !talking())
+    }
+    // For checking a phone or app that shows its calls another way: no name or number
+    android.util.Log.i("SyncR", "Call notification: ${notification.packageName} type=$type category=${n.category} " +
+      "ongoing=${notification.isOngoing} fullScreen=${n.fullScreenIntent != null} buttons=${n.actions?.map { it.title }} " +
+      "decline=${decline(n) != null} person=${n.extras.containsKey(CALL_PERSON)} -> rings=$rings")
+    return if (rings) own else null
+  }
+
+  // The default phone app
+  private val phoneApp by lazy {
+    try { getSystemService(TelecomManager::class.java)?.defaultDialerPackage } catch (error: Exception) { null }
+  }
+
+  private fun talking(): Boolean {
+    val mode = getSystemService(AudioManager::class.java)?.mode
+    return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+  }
+
+  // A ringing call as Rust reads it: who (the contact's name, else the number), their photo, and
+  // Decline as its only button (none if it wasn't found: the PC then only shows who's calling)
+  private fun call(notification: StatusBarNotification, rank: Rank, own: Boolean): String {
+    val n = notification.notification
+    @Suppress("DEPRECATION")
+    val person = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) n.extras.getParcelable<android.os.Parcelable>(CALL_PERSON) as? Person else null
+    val personName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) person?.name?.toString() else null
+    val title = personName?.takeIf { it.isNotBlank() } ?: n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+    val picture = try {
+      val photo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) person?.icon else null
+      png((photo ?: n.getLargeIcon())?.loadDrawable(this))
+    } catch (error: Exception) { null }
+    val buttons = JSONArray()
+    if (decline(n) != null) buttons.put(JSONObject().put("index", DECLINE).put("title", "Decline").put("reply", false))
+    val (name, icon) = nameAndIcon(notification.packageName)
+    return JSONObject()
+      .put("key", notification.key)
+      .put("app", notification.packageName)
+      .put("title", title)
+      .put("lines", JSONArray())
+      .put("time", notification.postTime)
+      .put("posted", notification.postTime)
+      .put("picture", picture ?: JSONObject.NULL)
+      .put("silent", rank.silent)
+      .put("held", rank.held)
+      .put("buttons", buttons)
+      .put("call", JSONObject().put("own", own))
       .put("appName", name)
       .put("icon", icon ?: JSONObject.NULL)
       .toString()

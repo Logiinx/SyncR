@@ -3,12 +3,12 @@ import { Clipboard, Smartphone, Upload } from 'lucide-react'
 import { plural, t } from './i18n'
 import { currentZoom } from './appearance'
 import { CountBadge } from './CountBadge'
-import { PhoneCards } from './PhoneCards'
+import { CallCards, PhoneCards } from './PhoneCards'
 import { ChatRows, ChatView } from './PhoneChats'
 import { notConnected } from './PhoneSettings'
 import { useLink, usePairing, type LinkState } from './phoneLink'
 import { OPEN_PHONE_CHAT } from './popupWindow'
-import { chatId, dismissPhoneNotices, usePhoneChats, usePhoneNotices, type PhoneApp, type PhoneNotice } from './phoneNotices'
+import { chatId, dismissPhoneNotices, splitCalls, usePhoneChats, usePhoneNotices, type PhoneApp, type PhoneNotice } from './phoneNotices'
 import { isPcApp } from './platform'
 import { sendClipboardToPhone } from './phoneClipboard'
 import { barShare, pickAndSend, sendDropped, useFileDrag, useSends, type SendRow } from './phoneFiles'
@@ -100,7 +100,8 @@ export default function PhoneButton() {
     setStart(null)
     setPlace(place ? null : placeUnder())
   }
-  const count = link.connected ? notices.length : 0
+  const { calls, others } = splitCalls(link.connected ? notices : [])
+  const count = others.length
   const label = link.connected ? t('Phone notifications') : `${pairing.name} · ${notConnected(link)}`
   const share = barShare(sends)
 
@@ -162,7 +163,8 @@ export default function PhoneButton() {
               name={pairing.name}
               link={link}
               dropping={fileDrag}
-              notices={count > 0 ? notices : []}
+              notices={others}
+              calls={calls}
               apps={apps}
               sends={sends}
               start={start?.chat ?? null}
@@ -181,11 +183,12 @@ let lastSide: Side = 'notices'
 // The list's inside, mounted only while it's open (the kept chats are read only then). The switch
 // shows once a chat is kept; a chat opened (from its row or its notification) fills the list.
 // `start`: the chat to open first (the pop-up's); not kept (any more): the list as usual.
-function PhoneDrop({ name, link, dropping, notices, apps, sends, start }: {
+function PhoneDrop({ name, link, dropping, notices, calls, apps, sends, start }: {
   name: string
   link: LinkState
   dropping: boolean // files from outside dragged over the window
   notices: PhoneNotice[] // empty while not connected
+  calls: PhoneNotice[] // ringing now: on top, on both sides of the switch, not counted
   apps: Record<string, PhoneApp>
   sends: SendRow[]
   start: string | null // chatId
@@ -278,12 +281,13 @@ function PhoneDrop({ name, link, dropping, notices, apps, sends, start }: {
           </div>
         </div>
       )}
+      <CallCards calls={calls} apps={apps} />
       <PhoneSends rows={sends} />
       {side === 'chats' ? (
         <ChatRows chats={chats} apps={{ ...apps, ...chatApps }} onOpen={(one) => setOpen(chatId(one))} />
       ) : !link.connected ? (
         <div className="phone-drop-empty">{notConnected(link)}</div>
-      ) : count === 0 ? (
+      ) : count === 0 ? calls.length > 0 ? null : (
         <div className="phone-drop-empty">{t('No notifications on the phone')}</div>
       ) : (
         <PhoneCards

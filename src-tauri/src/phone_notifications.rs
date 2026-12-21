@@ -86,11 +86,23 @@ const ROWS_ROOM: usize = crate::phone_link::MAX_MESSAGE - 1024;
 pub struct Filter {
   pub except: bool,
   pub apps: Vec<String>,
+  /// Ringing calls too: the phone's own whatever `apps` says (the app showing them isn't in the
+  /// phone's app list), another app's (WhatsApp…) if it's let through. Off for a PC before calls.
+  #[serde(default)]
+  pub calls: bool,
 }
 
 impl Filter {
   fn lets(&self, app: &str) -> bool {
     self.apps.iter().any(|picked| picked == app) != self.except
+  }
+
+  #[cfg(any(target_os = "android", test))]
+  fn passes(&self, notice: &Notice) -> bool {
+    match &notice.call {
+      Some(call) => self.calls && (call.own || self.lets(&notice.app)),
+      None => self.lets(&notice.app),
+    }
   }
 }
 
@@ -117,6 +129,15 @@ pub struct Notice {
   pub buttons: Vec<Button>, // its own buttons the PC can press (none opening an app on the phone)
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub chat: Option<Chat>, // a chat notification's messages (`lines` stays for older PCs)
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub call: Option<Call>, // a call ringing now; its only button, if any, is Decline
+}
+
+/// A call ringing on the phone. Answered, declined or missed: the phone says it's gone.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Call {
+  #[serde(default)]
+  pub own: bool, // the phone's own call, not another app's (WhatsApp…)
 }
 
 /// A chat notification (Android's messaging kind: Google Messages, WhatsApp…): what it holds
@@ -384,7 +405,7 @@ impl PhoneSide {
       state.apps.insert(app.app.clone(), app);
       state.all.insert(notice.key.clone(), notice.clone());
       let done = state.calendar_done(&notice);
-      if !done && state.filter.as_ref().is_some_and(|filter| filter.lets(&notice.app)) {
+      if !done && state.filter.as_ref().is_some_and(|filter| filter.passes(&notice)) {
         self.send(&mut state, &notice);
       }
       done
@@ -434,7 +455,7 @@ impl PhoneSide {
     state.filter = Some(filter.clone());
     state.sent.clear();
     self.links.send(&[START]);
-    let shown: Vec<Notice> = state.all.values().filter(|notice| filter.lets(&notice.app)).cloned().collect();
+    let shown: Vec<Notice> = state.all.values().filter(|notice| filter.passes(notice)).cloned().collect();
     for notice in shown {
       self.send(&mut state, &notice);
     }
@@ -746,10 +767,11 @@ impl PcSide {
   }
 
   /// Dismissed on the PC (the 📱 list or the pop-up): gone from both at once, and from the phone
-  /// (not connected: from the PC only)
-  pub fn dismiss(&self, keys: Vec<String>) {
+  /// (not connected: from the PC only). Never a ringing call: only Decline ends it.
+  pub fn dismiss(&self, mut keys: Vec<String>) {
     let popped = {
       let mut state = self.state.lock().unwrap();
+      keys.retain(|key| !state.list.get(key).or_else(|| state.popped.get(key)).is_some_and(|notice| notice.call.is_some()));
       let mut popped = false;
       for key in &keys {
         state.list.remove(key);
@@ -846,11 +868,18 @@ impl PcSide {
   // not mail SyncR's Mail already shows, not popped up before in this version, and recent. Also
   // for one sent live: the phone's reader may start while the link is up (access just allowed)
   // and hand over all it shows, old ones included. A new one joins the pop-up's cards; one
-  // already there is updated.
+  // already there is updated. A ringing call pops up once: closed with ✕, its updates don't bring it
+  // back. Its importance on the phone doesn't count (it rings by itself), nor the bell for the
+  // phone's own.
   fn arrived(state: &mut OnPc, notice: Notice) -> bool {
     let before = state.seen.insert(notice.key.clone(), notice.posted);
-    let quiet = notice.silent || notice.held || state.quiet_apps.contains(&notice.app) || state.is_mail(&notice);
-    let new = !quiet && before != Some(notice.posted) && notice.age < FRESH_MS;
+    let bell_off = state.quiet_apps.contains(&notice.app);
+    let new = notice.age < FRESH_MS
+      && !notice.held
+      && match &notice.call {
+        Some(call) => before.is_none() && (call.own || !bell_off),
+        None => before != Some(notice.posted) && !notice.silent && !bell_off && !state.is_mail(&notice),
+      };
     if new || state.popped.contains_key(&notice.key) {
       state.popped.insert(notice.key.clone(), notice.clone());
     }
@@ -974,14 +1003,27 @@ impl Listener for PcSide {
 
   fn ended(&self) {
     // Unknown while not connected: the list empties (what popped up stays remembered, and the
-    // pop-up's cards stay)
-    {
+    // pop-up's cards stay). Not a call's card: nobody could say when it stops ringing. Still
+    // ringing once linked again: it pops up again.
+    let calls = {
       let mut state = self.state.lock().unwrap();
       state.list.clear();
       state.incoming = None;
-    }
+      let OnPc { seen, popped, .. } = &mut *state;
+      let cards = popped.len();
+      popped.retain(|key, notice| {
+        if notice.call.is_some() {
+          seen.remove(key);
+        }
+        notice.call.is_none()
+      });
+      popped.len() < cards
+    };
     self.acting.lock().unwrap().clear(); // the ones waiting: not pressed
     self.tell(Told::Changed);
+    if calls {
+      self.tell(Told::Popped);
+    }
   }
 }
 
@@ -1134,7 +1176,7 @@ mod tests {
   fn pair(before: impl FnOnce(&PhoneSide)) -> Pair {
     let (pc_links, phone_links) = (Links::default(), Links::default());
     let pc = PcSide::start(pc_links.clone());
-    pc.state.lock().unwrap().filter = Filter { except: true, apps: vec![] };
+    pc.state.lock().unwrap().filter = Filter { except: true, apps: vec![], calls: false };
     let (to, told) = mpsc::channel();
     let to = Mutex::new(to);
     pc.tell_to(Arc::new(move |told| {
@@ -1209,14 +1251,14 @@ mod tests {
     });
     assert_eq!(changed(&pair).len(), 2);
     // Only Chat: the bank's never leaves the phone
-    pair.pc.set_apps(Filter { except: false, apps: vec!["chat.app".into()] }, vec![]);
+    pair.pc.set_apps(Filter { except: false, apps: vec!["chat.app".into()], calls: false }, vec![]);
     assert_eq!(changed(&pair), vec!["a"]);
     pair.phone.posted(&posted("c", "bank.app", "Bank", 0, false));
     pair.phone.removed("b");
     assert!(quiet(&pair).is_empty());
     assert!(!pair.phone.state.lock().unwrap().sent.contains("c"));
     // All except Chat
-    pair.pc.set_apps(Filter { except: true, apps: vec!["chat.app".into()] }, vec![]);
+    pair.pc.set_apps(Filter { except: true, apps: vec!["chat.app".into()], calls: false }, vec![]);
     assert_eq!(changed(&pair), vec!["c"]);
   }
 
@@ -1224,7 +1266,7 @@ mod tests {
   fn nothing_is_sent_before_the_filter() {
     let filter = Filter::default(); // "only the apps I pick", none picked
     assert!(!filter.lets("chat.app"));
-    assert!(Filter { except: true, apps: vec![] }.lets("chat.app"));
+    assert!(Filter { except: true, apps: vec![], calls: false }.lets("chat.app"));
     let pc = PcSide::start(Links::default());
     assert_eq!(pc.state.lock().unwrap().filter, Filter::default());
   }
@@ -1237,6 +1279,108 @@ mod tests {
     assert!(pair.pc.shown().notices.is_empty());
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(*pair.android.dismissed.lock().unwrap(), vec!["a".to_string()]);
+  }
+
+  const DIALER: &str = "com.samsung.android.incallui";
+
+  // A ringing call, as LinkReader.kt hands it over (never "clearable", often in the Silent part)
+  fn ringing(key: &str, app: &str, who: &str, own: bool) -> String {
+    let mut json: serde_json::Value = serde_json::from_str(&posted(key, app, who, 0, true)).unwrap();
+    json["lines"] = serde_json::json!([]);
+    json["buttons"] = serde_json::json!([{ "index": 1000, "title": "Decline", "reply": false }]);
+    json["call"] = serde_json::json!({ "own": own });
+    json.to_string()
+  }
+
+  fn new_ones(told: Vec<Told>) -> Vec<String> {
+    told.into_iter().filter_map(|told| if let Told::New(key) = told { Some(key) } else { None }).collect()
+  }
+
+  fn only(apps: &[&str], calls: bool) -> Filter {
+    Filter { except: false, apps: apps.iter().map(|app| app.to_string()).collect(), calls }
+  }
+
+  #[test]
+  fn a_call_pops_up_until_it_stops_ringing() {
+    let pair = pair(|_| {});
+    pair.pc.set_apps(only(&[], true), vec![DIALER.into()]); // no app picked, even its bell off
+    quiet(&pair);
+    pair.phone.posted(&ringing("call", DIALER, "Léa", true));
+    assert_eq!(new_ones(quiet(&pair)), vec!["call"]);
+    let card = pair.pc.popped().notices.remove(0);
+    assert_eq!((card.title.as_str(), card.call), ("Léa", Some(Call { own: true })));
+    // Closed with ✕, still ringing: an update doesn't bring it back
+    pair.pc.close_popped(vec!["call".into()]);
+    std::thread::sleep(Duration::from_millis(5)); // a later `posted`
+    pair.phone.posted(&ringing("call", DIALER, "Léa Martin", true));
+    assert!(new_ones(quiet(&pair)).is_empty());
+    assert!(popped(&pair).is_empty());
+    // Over, then the same number again: a new card, gone once answered
+    pair.phone.removed("call");
+    pair.phone.posted(&ringing("call", DIALER, "Léa", true));
+    assert_eq!(new_ones(quiet(&pair)), vec!["call"]);
+    pair.phone.removed("call");
+    quiet(&pair);
+    assert!(popped(&pair).is_empty());
+    assert!(pair.pc.shown().notices.is_empty());
+  }
+
+  #[test]
+  fn which_calls_are_sent() {
+    let pair = pair(|phone| {
+      phone.posted(&ringing("own", DIALER, "Léa", true));
+      phone.posted(&ringing("wa", "whatsapp.app", "Tom", false));
+    });
+    // A PC from before calls (it doesn't ask for them): none, even with every app let through
+    assert!(changed(&pair).is_empty());
+    let shown = |filter: Filter, quiet_apps: Vec<String>| {
+      pair.pc.set_apps(filter, quiet_apps);
+      let mut keys = changed(&pair);
+      keys.sort();
+      keys
+    };
+    assert_eq!(shown(only(&[], true), vec![]), vec!["own"]);
+    assert_eq!(shown(only(&["whatsapp.app"], true), vec![]), vec!["own", "wa"]);
+    assert!(shown(only(&["whatsapp.app"], false), vec![]).is_empty());
+    // Another app's bell off: in the 📱 list only
+    quiet(&pair);
+    pair.pc.set_apps(only(&["whatsapp.app"], true), vec!["whatsapp.app".into()]);
+    quiet(&pair);
+    pair.phone.posted(&ringing("wa2", "whatsapp.app", "Tom", false));
+    assert!(new_ones(quiet(&pair)).is_empty());
+    assert!(pair.pc.shown().notices.iter().any(|notice| notice.key == "wa2"));
+  }
+
+  #[test]
+  fn a_call_is_declined_but_never_dismissed() {
+    let pair = pair(|_| {});
+    pair.pc.set_apps(only(&[], true), vec![]);
+    quiet(&pair);
+    pair.phone.posted(&ringing("call", DIALER, "Léa", true));
+    quiet(&pair);
+    pair.pc.dismiss(vec!["call".into()]);
+    quiet(&pair);
+    assert!(pair.android.dismissed.lock().unwrap().is_empty());
+    assert_eq!(popped(&pair), vec!["call"]);
+    assert!(pair.pc.act("call", 1000, None));
+    assert_eq!(*pair.android.pressed.lock().unwrap(), vec![("call".to_string(), 1000, None)]);
+  }
+
+  #[test]
+  fn a_calls_card_goes_with_the_link() {
+    let pair = pair(|_| {});
+    pair.pc.set_apps(only(&["chat.app"], true), vec![]);
+    quiet(&pair);
+    pair.phone.posted(&ringing("call", DIALER, "Léa", true));
+    pair.phone.posted(&posted("a", "chat.app", "Tom", 0, false));
+    quiet(&pair);
+    assert_eq!(popped(&pair).len(), 2);
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    quiet(&pair);
+    assert_eq!(popped(&pair), vec!["a"]); // the others stay
+    // Still ringing once linked again: back, once
+    link(&pair);
+    assert_eq!(new_ones(quiet(&pair)), vec!["call"]);
   }
 
   const GOOGLE_CALENDAR: &str = "com.google.android.calendar";
@@ -1261,7 +1405,7 @@ mod tests {
     gone.sort();
     assert_eq!(gone, vec!["cal", "samsung"]);
     // Its alert arriving just after (Done pressed first): cleared too, never sent to the PC
-    pair.pc.set_apps(Filter { except: true, apps: vec![] }, vec![]);
+    pair.pc.set_apps(Filter { except: true, apps: vec![], calls: false }, vec![]);
     std::thread::sleep(Duration::from_millis(300));
     pair.phone.posted(&posted("late", GOOGLE_CALENDAR, "Dentist", 0, false));
     assert_eq!(dismissed(&pair), vec!["late"]);
@@ -1508,7 +1652,7 @@ mod tests {
   fn a_bell_off_lists_without_popping_up() {
     let pair = pair(|_| {});
     assert_eq!(changed(&pair), Vec::<String>::new());
-    pair.pc.set_apps(Filter { except: true, apps: vec![] }, vec!["bank.app".into()]);
+    pair.pc.set_apps(Filter { except: true, apps: vec![], calls: false }, vec!["bank.app".into()]);
     pair.phone.posted(&posted("b", "bank.app", "Bank", 0, false));
     assert_eq!(changed(&pair), vec!["b"]);
     pair.phone.posted(&posted("a", "chat.app", "Léa", 0, false));
@@ -1662,7 +1806,7 @@ mod tests {
     let expected = [("other.app", "7", "Zoé"), ("chat.app", "8", "Tom"), ("chat.app", "7", "Léa")];
     assert_eq!(ids, expected.map(|(app, id, title)| (app.to_string(), id.to_string(), title.to_string())));
     // An app no longer sent: its chats go, the others stay
-    pair.pc.set_apps(Filter { except: true, apps: vec!["other.app".into()] }, vec![]);
+    pair.pc.set_apps(Filter { except: true, apps: vec!["other.app".into()], calls: false }, vec![]);
     let ids: Vec<_> = pair.pc.chats().chats.into_iter().map(|chat| chat.id).collect();
     assert_eq!(ids, vec!["8", "7"]);
   }

@@ -559,6 +559,10 @@ export const settings = {
   Send: 'Envoyer',
   'Not sent': 'Non envoyé',
   'Not done on the phone': 'Pas fait sur le téléphone',
+  // A ringing call (CallCards in PhoneCards.tsx)
+  'Incoming call': 'Appel entrant',
+  Decline: 'Refuser',
+  'Unknown number': 'Numéro inconnu',
   'Close all': 'Tout fermer',
   // The phone's chats in the 📱 list (PhoneButton.tsx, PhoneChats.tsx)
   Chats: 'Discussions',
@@ -673,8 +677,8 @@ export const settings = {
     'Android n’a pas pu enregistrer l’association. Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
   // Settings → Phone → Notifications (PhoneAppsSettings.tsx)
   'Notifications': 'Notifications',
-  'Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent. First turn on notification access on the phone: SyncR → Settings → PC.':
-    'Affiche les notifications de votre téléphone sur ce PC, dans la liste {phone} de la barre de titre, et dans la pop-up pour les applis avec la cloche. Seules les applis choisies ci-dessous sont envoyées. Activez d’abord l’accès aux notifications sur le téléphone : SyncR → Paramètres → PC.',
+  'Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent, plus incoming phone calls. First turn on notification access on the phone: SyncR → Settings → PC.':
+    'Affiche les notifications de votre téléphone sur ce PC, dans la liste {phone} de la barre de titre, et dans la pop-up pour les applis avec la cloche. Seules les applis choisies ci-dessous sont envoyées, plus les appels téléphoniques entrants. Activez d’abord l’accès aux notifications sur le téléphone : SyncR → Paramètres → PC.',
   'Notification access is on': 'Accès aux notifications activé',
   'Notification access is off on the phone': 'Accès aux notifications coupé sur le téléphone',
   'Only the ticked apps': 'Les applis cochées',
