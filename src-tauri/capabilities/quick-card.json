@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick-card",
+  "platforms": ["windows"],
+  "description": "the quick card's box (quick-card.html): its own command, nothing else.",
+  "windows": [
+    "quick-card"
+  ],
+  "permissions": [
+    "allow-quick-card"
+  ]
+}

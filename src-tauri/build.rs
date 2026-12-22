@@ -49,6 +49,8 @@ fn main() {
     "muted_sound_space",
     "delete_muted_sound",
     "start_link_shortcut",
+    "quick_card_config",
+    "quick_card",
     "screen_names",
     "black_screen_config",
     "badge_config",

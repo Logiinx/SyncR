@@ -49,8 +49,9 @@ const LIGHTEN_TIME: u64 = 200; // ms, from one darkness to the other
 const DARKEN_TIME: u64 = 400;
 const CONTROLLER_CLASS: &str = "SyncRBlackScreenControl";
 const BLACK_CLASS: &str = "SyncRBlackScreen";
-// The pop-up windows that show above the black (popupWindow.ts, POPUP_LABEL and PHONE_POPUP_LABEL)
-const POPUPS: [&str; 2] = ["reminder-popup", "phone-popup"];
+// The windows that show above the black: the pop-ups (popupWindow.ts, POPUP_LABEL and
+// PHONE_POPUP_LABEL) and the quick card's box
+const POPUPS: [&str; 3] = ["reminder-popup", "phone-popup", crate::quick_card::QUICK_CARD];
 
 // The settings from the page (blackScreen.ts)
 #[derive(serde::Deserialize, Clone, PartialEq)]

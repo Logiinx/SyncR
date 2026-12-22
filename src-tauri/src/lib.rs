@@ -15,6 +15,8 @@ mod keyboard_language;
 #[cfg(windows)]
 mod link_shortcut;
 #[cfg(windows)]
+mod quick_card;
+#[cfg(windows)]
 mod win_clipboard;
 #[cfg(windows)]
 mod mouse_battery;
@@ -681,6 +683,8 @@ pub fn run() {
       muted_sound::muted_sound_space,
       muted_sound::delete_muted_sound,
       link_shortcut::start_link_shortcut,
+      quick_card::quick_card_config,
+      quick_card::quick_card,
       screens::screen_names,
       black_screen::black_screen_config,
       badge::badge_config,
@@ -750,14 +754,14 @@ pub fn run() {
   // shows it once it has drawn its first screen (WindowControls.tsx), so it appears in place.
   // The pop-ups (reminders, the phone's own) place themselves (ReminderPopup.tsx), so they're left out, and so do the video
   // and Google Messages windows (window_place::OwnPlace: this plugin only writes to disk when the app quits cleanly), and
-  // the widgets' right-click menu (widget_menu.rs).
+  // the widgets' right-click menu (widget_menu.rs) and the quick card's box (quick_card.rs).
   #[cfg(desktop)]
   let builder = {
     builder.plugin(
       tauri_plugin_window_state::Builder::default()
         .with_state_flags(window_place::flags())
         .skip_initial_state("main") // put back by window_place::restore (setup below)
-        .with_denylist(&["reminder-popup", "phone-popup", video_extensions::HOST, video_extensions::POPUP, video_window::VIDEO_WINDOW, messages_window::MESSAGES_WINDOW, widget_menu::MENU])
+        .with_denylist(&["reminder-popup", "phone-popup", video_extensions::HOST, video_extensions::POPUP, video_window::VIDEO_WINDOW, messages_window::MESSAGES_WINDOW, widget_menu::MENU, quick_card::QUICK_CARD])
         .build(),
     )
   };

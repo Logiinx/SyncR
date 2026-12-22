@@ -107,6 +107,7 @@
     "allow-tidy-muted-sound",
     "allow-muted-sound-space",
     "allow-delete-muted-sound",
-    "allow-start-link-shortcut"
+    "allow-start-link-shortcut",
+    "allow-quick-card-config"
   ]
 }

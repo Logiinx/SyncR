@@ -3608,12 +3608,33 @@ button {
   background: transparent;
 }
 
-/* The widgets' right-click menu (widget-menu.html): a see-through window over a whole monitor */
+/* The widgets' right-click menu (widget-menu.html), a see-through window over a whole monitor, and
+   the quick card's box (quick-card.html), in a see-through one a bit bigger than itself */
 .widget-menu-page,
 .widget-menu-page body {
   background: transparent;
   overflow: hidden;
   user-select: none;
+}
+
+/* The quick card's box (quickCard.tsx, mockup quick-card.html 1A) */
+.quick-card {
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-overlay);
+}
+
+.quick-card textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
 }
 
 .popup-page body {

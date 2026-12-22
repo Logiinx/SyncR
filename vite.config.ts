@@ -45,10 +45,11 @@ export default defineConfig({
   server: {
     watch: { usePolling: true, interval: 300 },
   },
-  // Two pages: the app, and the widgets' right-click menu (PC only, a window of its own: widgetMenu.tsx)
+  // Three pages: the app, and two PC only ones with a window of their own: the widgets' right-click
+  // menu (widgetMenu.tsx) and the quick card's box (quickCard.tsx)
   build: {
     rolldownOptions: {
-      input: { main: 'index.html', widgetMenu: 'widget-menu.html' },
+      input: { main: 'index.html', widgetMenu: 'widget-menu.html', quickCard: 'quick-card.html' },
     },
   },
 })

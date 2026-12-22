@@ -36,6 +36,9 @@ export function setLanguageChoice(next: LanguageChoice) {
   listeners.forEach((listener) => listener())
 }
 
+// A window kept hidden (quickCard.tsx) follows a change made in the main one
+export const readLanguageAgain = () => setLanguageChoice(validChoice(read<unknown>(CHOICE_KEY, 'device')))
+
 export const currentLanguage = () => language
 
 // For dates and numbers. en-GB, not en: day before month and a 24-hour clock.
