@@ -54,6 +54,12 @@
     <string name="clip_sending">Sending to %1$s…</string>
     <string name="clip_unreachable_hint">Open SyncR on the PC, then try again</string>
     <string name="clip_not_paired">Not paired</string>
+    <!-- The fingerprint lock (AppLock.kt) -->
+    <string name="lock_title">SyncR is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_ask">Unlock SyncR</string>
+    <string name="lock_turn_on">Turn on the lock</string>
+    <string name="lock_turn_off">Turn off the lock</string>
     <!-- Text shared to the Board (ShareToBoard.kt) -->
     <string name="share_to_board">Add to Board</string>
     <string name="board_added">Added to the Board</string>

@@ -41,6 +41,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** un lien vers un moment d’une vidéo s’affiche en carte, avec ce moment
 
 **Application**
+- **Nouveau :** téléphone : verrouillez SyncR par empreinte, dans Paramètres → Application
 - **Corrigé :** l’onglet de la note ouverte restait hors de vue avec beaucoup d’onglets
 - **Corrigé :** une liste ou fenêtre défilée remontait en haut en se fermant
 

@@ -46,6 +46,11 @@ class BackgroundArgs {
 }
 
 @InvokeArg
+class LockArgs {
+  var on = false
+}
+
+@InvokeArg
 class SharedCardArgs {
   lateinit var id: String
 }
@@ -225,6 +230,22 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     } catch (error: Exception) {
       invoke.reject(error.message ?: "shared card")
     }
+  }
+
+  // { on, supported, screenLock }: the fingerprint lock (AppLock.kt)
+  private fun answerLock(invoke: Invoke, lock: AppLock) {
+    invoke.resolve(JSObject().put("on", lock.on).put("supported", AppLock.supported).put("screenLock", lock.screenLock))
+  }
+
+  @Command
+  fun lockState(invoke: Invoke) = answerLock(invoke, (activity as MainActivity).lock)
+
+  // Android asks for the fingerprint first; the answer says how the lock is afterwards
+  @Command
+  fun lockTurn(invoke: Invoke) {
+    val on = invoke.parseArgs(LockArgs::class.java).on
+    val lock = (activity as MainActivity).lock
+    activity.runOnUiThread { lock.turn(on) { answerLock(invoke, lock) } }
   }
 
   // The page's background color, painted behind the phone's bars and kept (MainActivity.kt)

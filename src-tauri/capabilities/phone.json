@@ -27,6 +27,8 @@
     "allow-phone-notification-state",
     "allow-phone-open-page",
     "allow-phone-background",
+    "allow-phone-lock-state",
+    "allow-phone-lock-set",
     "allow-phone-purifier-link",
     "allow-phone-shared-cards",
     "allow-phone-shared-card-saved",

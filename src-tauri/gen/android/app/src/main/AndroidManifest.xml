@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Settings → PC: asks "Let SyncR always run in the background?", so the link with the PC holds -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- The fingerprint lock (AppLock.kt) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- "Link from <PC>" when a link arrives with SyncR not on screen (PhoneClipboard.kt) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Files with the PC keep going in the background, screen off too (TransferService.kt) -->

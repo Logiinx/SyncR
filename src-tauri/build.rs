@@ -82,6 +82,8 @@ fn main() {
     "phone_notification_state",
     "phone_open_page",
     "phone_background",
+    "phone_lock_state",
+    "phone_lock_set",
     "phone_purifier_link",
     "phone_shared_cards",
     "phone_shared_card_saved",

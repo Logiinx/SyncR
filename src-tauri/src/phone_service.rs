@@ -561,6 +561,18 @@ pub mod phone {
     run_with(&plugin, "backgroundColor", json!({ "color": color })).await.map(|_| ())
   }
 
+  /// The fingerprint lock (AppLock.kt): { on, supported, screenLock }
+  #[tauri::command]
+  pub async fn phone_lock_state(plugin: State<'_, PhonePlugin>) -> Result<Value, String> {
+    run(&plugin, "lockState").await
+  }
+
+  /// Android asks for the fingerprint first; the state afterwards (unchanged if cancelled)
+  #[tauri::command]
+  pub async fn phone_lock_set(plugin: State<'_, PhonePlugin>, on: bool) -> Result<Value, String> {
+    run_with(&plugin, "lockTurn", json!({ "on": on })).await
+  }
+
   #[derive(Serialize)]
   pub struct FoundPc {
     address: String,

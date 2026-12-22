@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.service.quicksettings.TileService
+import android.view.KeyEvent
 import android.view.View
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -31,14 +32,35 @@ class MainActivity : TauriActivity() {
     @Volatile var onScreen = false
   }
 
+  // The fingerprint lock (Settings → App)
+  val lock by lazy { AppLock(this) }
+
+  override fun onStart() {
+    super.onStart()
+    lock.started()
+  }
+
   override fun onResume() {
     super.onResume()
     onScreen = true
+    lock.resumed()
   }
 
   override fun onPause() {
     onScreen = false
     super.onPause()
+  }
+
+  override fun onStop() {
+    lock.stopped()
+    super.onStop()
+  }
+
+  // Before Android 13, Back is a key: on the locked page it leaves SyncR (AppLock.kt)
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (!lock.covering || event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+    if (event.action == KeyEvent.ACTION_UP) moveTaskToBack(true)
+    return true
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +73,7 @@ class MainActivity : TauriActivity() {
     ShareToPc.follow(applicationContext, PairingStore.paired(applicationContext))
     fromTile(intent)
     super.onCreate(savedInstanceState)
+    lock.created(savedInstanceState == null)
     // Android draws the app under its bars (time, battery; the gesture bar) and the keyboard,
     // so the page is kept between them (folded and open screens alike), on SyncR's background
     val content = findViewById<View>(android.R.id.content)

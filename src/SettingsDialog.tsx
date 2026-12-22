@@ -92,6 +92,7 @@ import {
 } from './appearance'
 import Spinner from './Spinner'
 import CloseButton from './CloseButton'
+import { PhoneLockSettings } from './PhoneLockSettings'
 import PinDialog, { type PinDialogMode } from './PinDialog'
 import { pinLockOn } from './secrets'
 import { getKey } from './crypto'
@@ -782,7 +783,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <AdminHelperGroup />
     </>
   )
-  // The sidebar's sections, in the user's order (Window, Phone, Mail and Hardware: PC only; PC:
+  // The sidebar's sections, in the user's order (Phone, Mail and Hardware: PC only; App: its own rows in each app; PC:
   // the Android app only; Video where the Worker allows it), the modules under their heading;
   // Phone (or PC) and Accounts at the bottom under "Connections". off: a module turned off, grayed.
   // Shortcuts last, alone under a line (apart: it's a list, not settings; user 2026-12-16).
@@ -791,7 +792,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'links', icon: Link, name: t('Links'), content: linksCard },
     { id: 'alerts', icon: Bell, name: t('Alerts'), content: alertsCard },
     { id: 'look', icon: Palette, name: t('Appearance'), content: lookCard },
-    { id: 'window', icon: AppWindow, name: t('App'), content: windowCard },
+    { id: 'window', icon: AppWindow, name: t('App'), content: windowCard || (isAndroidApp() && <PhoneLockSettings />) },
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },

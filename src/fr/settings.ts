@@ -240,6 +240,13 @@ export const settings = {
   'Until you type it, your notes, sign-ins and sync key stay locked.':
     'Tant que vous ne l’avez pas tapé, vos notes, vos connexions et votre clé de synchronisation restent verrouillées.',
   'Change PIN…': 'Changer le PIN…',
+  // The phone's (PhoneLockSettings.tsx)
+  'Lock with your fingerprint': 'Verrouiller par empreinte',
+  'Asks for it when you open SyncR.': 'La demande à l’ouverture de SyncR.',
+  'Needs Android 11 or newer.': 'Nécessite Android 11 ou plus récent.',
+  'Set up a screen lock on the phone first.': 'Configurez d’abord un verrouillage d’écran sur le téléphone.',
+  'At start, and when you come back after more than a minute. The phone’s PIN works too. Sync, Share, the tiles and the link with the PC go on while it’s locked.':
+    'Au démarrage, et quand vous revenez après plus d’une minute. Le code PIN du téléphone marche aussi. La synchronisation, Partager, les tuiles et la liaison avec le PC continuent pendant le verrouillage.',
   'by Logiinx': 'par Logiinx',
   synced: 'synchro',
   // Modules: Mouse battery (MouseBatterySettings.tsx, mouseBattery.ts)

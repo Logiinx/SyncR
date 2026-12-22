@@ -41,6 +41,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** a video link with a time always shows as a card, with that time
 
 **App**
+- **New:** phone: lock SyncR with your fingerprint, in Settings → App
 - **Fixed:** the open note’s tab was out of view with many tabs open
 - **Fixed:** a scrolled list or window jumped to its top while closing
 

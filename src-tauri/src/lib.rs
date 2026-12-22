@@ -615,6 +615,8 @@ pub fn run() {
       phone_service::phone::phone_notification_state,
       phone_service::phone::phone_open_page,
       phone_service::phone::phone_background,
+      phone_service::phone::phone_lock_state,
+      phone_service::phone::phone_lock_set,
       phone_service::phone::phone_purifier_link,
       phone_service::phone::phone_shared_cards,
       phone_service::phone::phone_shared_card_saved,

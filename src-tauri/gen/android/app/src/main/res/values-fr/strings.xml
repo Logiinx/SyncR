@@ -93,4 +93,10 @@
     <string name="files_not_received_full">Non reçu : plus de place sur ce téléphone</string>
     <string name="files_not_received_not_saved">Non reçu : le dossier d’enregistrement est inutilisable</string>
     <string name="files_not_received_lost">Non reçu : la liaison a été coupée</string>
+    <!-- AppLock.kt -->
+    <string name="lock_title">SyncR est verrouillé</string>
+    <string name="lock_unlock">Déverrouiller</string>
+    <string name="lock_ask">Déverrouiller SyncR</string>
+    <string name="lock_turn_on">Activer le verrouillage</string>
+    <string name="lock_turn_off">Désactiver le verrouillage</string>
 </resources>
