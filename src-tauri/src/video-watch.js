@@ -42,8 +42,22 @@
   addEventListener('ended', ({ target }) => {
     if (target.duration > 0 && !adPlaying()) report(target.duration, target.duration)
   }, true)
+  // Whether the video is heard (playing, not muted), and which one, told when that changes: Spotify
+  // pauses for it (spotify/video_pause.rs). Also looked at below every 5 s, as the next video can
+  // follow in the same player without any of these.
+  let heard = null // the video heard (its id, or ''), null: none
+  const tellHeard = () => {
+    const playing = [...document.querySelectorAll('video')].some((video) => !video.paused && !video.ended && !video.muted && video.volume > 0)
+    const now = playing ? videoOf() : null
+    if (now === heard) return
+    const video = now ?? heard
+    heard = now
+    fetch(`https://syncr-video.localhost/heard?on=${now === null ? 0 : 1}&video=${encodeURIComponent(video)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
+  }
+  for (const kind of ['playing', 'pause', 'ended', 'volumechange']) addEventListener(kind, tellHeard, true)
   let sent = -1
   setInterval(() => {
+    tellHeard()
     // The longest, as an ad can come first
     const video = [...document.querySelectorAll('video')].sort((a, b) => (b.duration || 0) - (a.duration || 0))[0]
     if (!video || !(video.duration > 0) || video.currentTime < 1 || video.currentTime === sent || adPlaying()) return

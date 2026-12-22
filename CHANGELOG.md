@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** Spotify pauses during videos, until the player closes (PC only)
 - **New:** Ctrl+Alt+End, Home… again: that corner on the next screen (PC only)
 
 ## [2.13.0] - 2026-12-22

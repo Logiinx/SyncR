@@ -15,7 +15,7 @@ use base64::Engine;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager as _};
 use windows::core::Interface;
 use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
@@ -31,6 +31,7 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITH
 
 mod scroll;
 mod strip;
+mod video_pause;
 mod volume;
 mod widget;
 
@@ -87,6 +88,9 @@ pub struct Config {
   // it, so the widget floats on another monitor until it ends (widget_place::float_monitor)
   #[serde(default = "yes")]
   float_full_screen: bool,
+  // Spotify pauses while SyncR's players are open with a video heard (video_pause.rs)
+  #[serde(default = "yes")]
+  pause_for_videos: bool,
 }
 
 fn yes() -> bool {
@@ -110,6 +114,9 @@ pub enum Ask {
   Next,
   Volume(i32),
   Seek(i64), // jump to this place (Windows' time units: 100 ns)
+  Pause,
+  Play,
+  Heard { trailer: bool, video: String, heard: bool }, // a video in SyncR's players (video_pause.rs)
 }
 
 // Sent to the page (event "spotify", and by spotify_status): None = Spotify closed or not playing
@@ -495,6 +502,11 @@ pub fn spotify_words(volume_line: String) {
   refresh();
 }
 
+// A video in SyncR's players is heard, or no longer (video_window.rs, from video-watch.js)
+pub fn video_heard(trailer: bool, video: &str, heard: bool) {
+  ask(Ask::Heard { trailer, video: video.to_string(), heard });
+}
+
 #[tauri::command]
 pub fn spotify_status() -> Option<Song> {
   lock(&SONG).clone()
@@ -537,6 +549,7 @@ fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
   let mut followed: Option<Followed> = None;
   let mut cover_key = String::new(); // the song whose cover was read (title, artist, album)
   let mut cover_reads = 0u8;
+  let mut hold = video_pause::Hold::default();
   loop {
     let session = spotify_session(&manager);
     match (&session, &followed) {
@@ -578,6 +591,13 @@ fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
       *shown = song.clone();
       changed
     };
+    hold.spotify(session.as_ref().map(|_| song.as_ref().is_some_and(|song| song.playing)));
+    let open = |trailer: bool| {
+      if trailer { app.get_webview(crate::trailer_player::TRAILER).is_some() } else { app.get_window(crate::video_window::VIDEO_WINDOW).is_some() }
+    };
+    if let (Some(video_pause::Do::Play), Some(followed)) = (hold.check(open, Instant::now()), &followed) {
+      control(&followed.session, Ask::Play);
+    }
     let volume = if session.is_some() { volume::read() } else { None };
     let volume_changed = set_volume(volume);
     let timeline = session.as_ref().zip(song.as_ref()).and_then(|(session, song)| read_timeline(session, song.playing));
@@ -601,6 +621,12 @@ fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
           if let Some(volume) = volume::change(notches) {
             set_volume(Some(volume));
             refresh();
+          }
+        }
+        Ask::Heard { trailer, video, heard } => {
+          let on = lock(&CONFIG).as_ref().is_some_and(|config| config.pause_for_videos);
+          if let (Some(video_pause::Do::Pause), Some(followed)) = (hold.heard(trailer, video, heard, on), &followed) {
+            control(&followed.session, Ask::Pause);
           }
         }
         what => {
@@ -682,8 +708,10 @@ fn spotify_session(manager: &Manager) -> Option<Session> {
 // Spotify does it (like the media keys); its new state comes back through its change signals
 fn control(session: &Session, what: Ask) {
   let done = match what {
-    Ask::Check | Ask::Volume(_) => return,
+    Ask::Check | Ask::Volume(_) | Ask::Heard { .. } => return,
     Ask::Toggle => session.TryTogglePlayPauseAsync(),
+    Ask::Pause => session.TryPauseAsync(),
+    Ask::Play => session.TryPlayAsync(),
     Ask::Previous => session.TrySkipPreviousAsync(),
     Ask::Next => session.TrySkipNextAsync(),
     Ask::Seek(place) => session.TryChangePlaybackPositionAsync(place),

@@ -129,6 +129,13 @@ export default function SpotifySection() {
         <SettingRow label={t('Scroll long names')} desc={t('Names too long to fit slide to show the rest.')} about={t('Once when the song changes, then while you point at them.')}>
           <input type="checkbox" checked={settings.scrollNames} onChange={(e) => saveSpotify({ scrollNames: e.target.checked })} />
         </SettingRow>
+        <SettingRow
+          label={t('Pause during videos')}
+          desc={t('Until you close SyncR’s video player.')}
+          about={t('Also for game trailers, not for a muted video. The music only goes on if it was playing. Started by hand during a video, it’s left alone until the next one.')}
+        >
+          <input type="checkbox" checked={settings.pauseForVideos} onChange={(e) => saveSpotify({ pauseForVideos: e.target.checked })} />
+        </SettingRow>
       </fieldset>
       {quitWarning && (
         <Dialog

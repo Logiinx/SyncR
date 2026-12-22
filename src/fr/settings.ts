@@ -393,6 +393,10 @@ export const settings = {
   'Scroll long names': 'Faire défiler les noms longs',
   'Names too long to fit slide to show the rest.': 'Les noms trop longs défilent pour montrer la suite.',
   'Once when the song changes, then while you point at them.': 'Une fois au changement de morceau, puis tant que vous les survolez.',
+  'Pause during videos': 'Pause pendant les vidéos',
+  'Until you close SyncR’s video player.': 'Jusqu’à la fermeture du lecteur vidéo de SyncR.',
+  'Also for game trailers, not for a muted video. The music only goes on if it was playing. Started by hand during a video, it’s left alone until the next one.':
+    'Aussi pour les bandes-annonces des jeux, pas pour une vidéo muette. La musique ne reprend que si elle jouait. Relancée à la main pendant une vidéo, elle continue jusqu’à la suivante.',
   'Now playing': 'En cours de lecture',
   'Nothing playing in Spotify': 'Rien en lecture dans Spotify',
   'Paused · {artist}': 'En pause · {artist}',

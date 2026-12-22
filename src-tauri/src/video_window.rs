@@ -232,6 +232,16 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
   };
   let number = |name: &str| query_value(&uri, name)?.parse::<f64>().ok().filter(|value| value.is_finite());
   let path = uri.path();
+  // A video is heard, or no longer (video-watch.js), here or in a trailer: Spotify pauses for it. Also
+  // open to any site in the player: all it can do is pause Spotify, and start it again once closed.
+  if path == "/heard" {
+    let video = query_value(&uri, "video").filter(|id| id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).unwrap_or("");
+    let trailer = from == super::trailer_player::TRAILER;
+    if trailer || from == VIDEO_SITE {
+      super::spotify::video_heard(trailer, video, query_value(&uri, "on") == Some("1"));
+    }
+    return answer(204, "text/plain", Vec::new());
+  }
   // A game's trailer (trailer_player.rs) only hides the pointer, goes back and gives its shape (to
   // its own box): its position, subtitles or ⏭ would land on the video window's video
   if from == super::trailer_player::TRAILER {

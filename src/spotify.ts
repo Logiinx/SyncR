@@ -34,6 +34,7 @@ export interface SpotifySettings {
   hideFullScreen: boolean // the widget, when on top, steps aside while a full-screen app is in front on its monitor
   fadePaused: boolean // the widget fades to faint after 2 min paused
   floatFullScreen: boolean // shown as the strip: the widget stands in for it on another monitor while a full-screen app hides the taskbar
+  pauseForVideos: boolean // Spotify pauses when a video is heard in SyncR's players, and goes on once they're closed
 }
 
 // Names of the choices, for Settings → Spotify and the strip's right-click menu (spotifyMenu.tsx)
@@ -65,6 +66,7 @@ const DEFAULTS: SpotifySettings = {
   hideFullScreen: false,
   fadePaused: true,
   floatFullScreen: true,
+  pauseForVideos: true,
 }
 
 // As saved on this device, also for the right-click menu (its own page, spotifyMenu.tsx)
@@ -94,8 +96,8 @@ export function useSpotify() {
 
 function send() {
   if (!isPcApp()) return
-  const { on, showAs, room, stripSize, place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen } = { ...current, ...preview }
-  const config = { on, showAs, room, stripSize, animations: animationsOn(), place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen }
+  const { on, showAs, room, stripSize, place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen, pauseForVideos } = { ...current, ...preview }
+  const config = { on, showAs, room, stripSize, animations: animationsOn(), place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen, pauseForVideos }
   invoke('spotify_config', { config }).catch(console.error)
 }
 

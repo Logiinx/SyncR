@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** Spotify en pause pendant les vidéos, jusqu’à leur fermeture (PC uniquement)
 - **Nouveau :** encore Ctrl+Alt+Fin, Début… : ce coin, écran suivant (PC uniquement)
 
 ## [2.13.0] - 2026-12-22
