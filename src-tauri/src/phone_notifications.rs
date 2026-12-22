@@ -407,6 +407,9 @@ impl PhoneSide {
       let done = state.calendar_done(&notice);
       if !done && state.filter.as_ref().is_some_and(|filter| filter.passes(&notice)) {
         self.send(&mut state, &notice);
+      } else if !done && state.sent.remove(&notice.key) {
+        // Sent before, not any more (a call that stopped ringing, its app not let through): gone there
+        self.links.send(&[&[REMOVED], notice.key.as_bytes()].concat());
       }
       done
     };
@@ -831,6 +834,19 @@ impl PcSide {
     if !self.links.send(&message(CALENDAR_DONE, &CalendarDone { title: title.clone(), for_ms })) {
       self.state.lock().unwrap().calendar_waiting.push((title, now_ms() + for_ms as i64));
     }
+  }
+
+  /// The pairing was forgotten: nothing of that phone stays (its cards, its chats, what waited to
+  /// be sent to it), so none of it shows under, or goes to, a phone paired next. The page's choices
+  /// (apps, bells, Mail's addresses) stay.
+  pub fn forget(&self) {
+    {
+      let mut state = self.state.lock().unwrap();
+      let OnPc { filter, quiet_apps, mail, .. } = std::mem::take(&mut *state);
+      *state = OnPc { filter, quiet_apps, mail, ..OnPc::default() };
+    }
+    self.tell(Told::Changed);
+    self.tell(Told::Popped);
   }
 
   /// Asks the phone for its app list (answered with `Told::Apps`); false if not connected
@@ -1323,6 +1339,38 @@ mod tests {
     quiet(&pair);
     assert!(popped(&pair).is_empty());
     assert!(pair.pc.shown().notices.is_empty());
+  }
+
+  #[test]
+  fn a_calls_card_goes_when_its_notification_turns_into_another() {
+    let pair = pair(|_| {});
+    pair.pc.set_apps(only(&[], true), vec![]);
+    pair.phone.posted(&ringing("call", DIALER, "Léa", true));
+    wait(&pair, |told| matches!(told, Told::New(_)).then_some(()));
+    // The same notification now says "Missed call", and its app isn't sent
+    pair.phone.posted(&posted("call", DIALER, "Missed call", 0, false));
+    wait(&pair, |told| (told == Told::Popped).then_some(()));
+    assert!(pair.pc.popped().notices.is_empty());
+    assert!(pair.pc.shown().notices.is_empty());
+  }
+
+  #[test]
+  fn a_forgotten_phone_leaves_nothing() {
+    let pair = pair(|phone| phone.posted(&posted("a", "chat.app", "Léa", 0, false)));
+    assert_eq!(changed(&pair), vec!["a"]);
+    pair.pc.state.lock().unwrap().chats.insert(
+      ("chat.app".into(), "lea".into()),
+      KeptChat { app: "chat.app".into(), id: "lea".into(), title: "Léa".into(), group: false, picture: None, messages: vec![], key: None, gaps: vec![] },
+    );
+    let filter = pair.pc.state.lock().unwrap().filter.clone();
+    pair.pc_links.forget();
+    pair.pc.calendar_done("Dentist".into(), 60_000); // waits for the link
+    assert_eq!(pair.pc.popped().notices.len(), 1); // a link only lost keeps the card
+    pair.pc.forget();
+    assert!(pair.pc.popped().notices.is_empty() && pair.pc.chats().chats.is_empty());
+    let state = pair.pc.state.lock().unwrap();
+    assert!(state.calendar_waiting.is_empty());
+    assert_eq!(state.filter, filter);
   }
 
   #[test]

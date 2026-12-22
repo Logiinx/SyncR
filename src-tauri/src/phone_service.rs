@@ -268,10 +268,15 @@ pub mod pc {
         {
           return; // cancelled meanwhile
         }
+        // Checked again, and held until the link runs: forgotten (or another phone paired) while
+        // this one was connecting, it must not get in
+        let mut shared = shared.lock().unwrap();
+        if shared.key != Some(key) {
+          return log::info!("phone link refused: forgotten meanwhile");
+        }
         if let Err(error) = app.state::<Links>().start(Side::Pc, sender, receiver, tell(app)) {
           return log::info!("phone link failed: {error}");
         }
-        let mut shared = shared.lock().unwrap();
         if from.is_some() && from != shared.phone {
           shared.phone = from;
           let _ = app.emit_to("main", "phone-address", from.map(|ip| ip.to_string()));
@@ -405,6 +410,7 @@ pub mod pc {
         }
         None => {
           app.state::<Links>().end(&tell(&app));
+          app.state::<Arc<crate::phone_notifications::PcSide>>().forget();
           stop_if_idle(&link);
           Ok(())
         }

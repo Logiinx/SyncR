@@ -23,6 +23,12 @@ All notable changes to SyncR. Newest version first.
 - **Better:** files from the phone: drag a card aside to close it (PC only)
 - **Better:** air purifier: the filter's bar turns red when it's low
 - **Better:** air purifier: square power button, like the other buttons
+- **Fixed:** some files shared from the phone arrived empty on the PC
+- **Fixed:** folding the phone during “Send to PC” sent the text twice
+- **Fixed:** quitting during a transfer left a cut file on the PC (PC only)
+- **Fixed:** after Forget, the phone’s chats and cards stayed (PC only)
+- **Fixed:** an ended call’s card could stay on screen (PC only)
+- **Fixed:** a new received file could replace an older one’s notification
 - **Fixed:** Google sign-in: closing its browser tab meant a 5 min wait (PC only)
 - **Fixed:** signing out of Google or the air purifier could undo itself
 - **Small fixes:** phone seen "yesterday", mouse's last reading day, icons level with text

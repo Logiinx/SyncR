@@ -23,6 +23,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** fichiers du téléphone : glisser une carte sur le côté la ferme (PC uniquement)
 - **Amélioré :** purificateur d’air : la barre du filtre devient rouge quand il est bas
 - **Amélioré :** purificateur d’air : bouton marche carré, comme les autres boutons
+- **Corrigé :** des fichiers partagés du téléphone arrivaient vides sur le PC
+- **Corrigé :** plier le téléphone pendant « Envoyer au PC » envoyait le texte deux fois
+- **Corrigé :** quitter pendant un transfert laissait un fichier coupé (PC uniquement)
+- **Corrigé :** après Oublier, discussions et cartes du téléphone restaient (PC uniquement)
+- **Corrigé :** la carte d’un appel terminé pouvait rester affichée (PC uniquement)
+- **Corrigé :** un fichier reçu pouvait remplacer la notification d’un autre
 - **Corrigé :** connexion à Google : fermer son onglet bloquait 5 min (PC uniquement)
 - **Corrigé :** se déconnecter de Google ou du purificateur pouvait s’annuler
 - **Petites corrections :** téléphone « vu hier », jour de mesure de la souris, icônes alignées au texte
