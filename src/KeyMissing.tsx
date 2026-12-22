@@ -14,8 +14,8 @@ function KeyMissing() {
       request={{
         title: isPcApp() ? t('Notes on this PC can’t be opened') : t('Notes on this phone can’t be opened'),
         message: isPcApp()
-          ? t('Windows didn’t give back the key that unlocks SyncR’s notes on this PC (for example after Windows was reinstalled). Your synced notes are safe in Dropbox: "Start fresh" downloads them again, but changes that weren’t synced yet are lost.')
-          : t('Android didn’t give back the key that unlocks SyncR’s notes on this phone. Your synced notes are safe in Dropbox: "Start fresh" downloads them again, but changes that weren’t synced yet are lost.'),
+          ? t('Windows didn’t give back the key that unlocks SyncR’s notes on this PC (for example after Windows was reinstalled). Your synced notes are safe in Dropbox: “Start fresh” downloads them again, but changes that weren’t synced yet are lost.')
+          : t('Android didn’t give back the key that unlocks SyncR’s notes on this phone. Your synced notes are safe in Dropbox: “Start fresh” downloads them again, but changes that weren’t synced yet are lost.'),
         cancelLabel: t('Try again'),
         confirmLabel: t('Start fresh'),
         danger: true,

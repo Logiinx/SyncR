@@ -131,10 +131,10 @@ export const app = {
   'Your notes on this phone couldn’t be encrypted yet: SyncR tries again at the next start.': 'Vos notes sur ce téléphone n’ont pas encore pu être chiffrées : SyncR réessaiera au prochain démarrage.',
   'The local key is missing': 'La clé locale est manquante',
   'Notes on this PC can’t be opened': 'Impossible d’ouvrir les notes sur ce PC',
-  'Windows didn’t give back the key that unlocks SyncR’s notes on this PC (for example after Windows was reinstalled). Your synced notes are safe in Dropbox: "Start fresh" downloads them again, but changes that weren’t synced yet are lost.':
+  'Windows didn’t give back the key that unlocks SyncR’s notes on this PC (for example after Windows was reinstalled). Your synced notes are safe in Dropbox: “Start fresh” downloads them again, but changes that weren’t synced yet are lost.':
     'Windows n’a pas rendu la clé qui déverrouille les notes de SyncR sur ce PC (par exemple après une réinstallation de Windows). Vos notes synchronisées sont en sécurité dans Dropbox : « Repartir de zéro » les télécharge à nouveau, mais les modifications pas encore synchronisées sont perdues.',
   'Notes on this phone can’t be opened': 'Impossible d’ouvrir les notes sur ce téléphone',
-  'Android didn’t give back the key that unlocks SyncR’s notes on this phone. Your synced notes are safe in Dropbox: "Start fresh" downloads them again, but changes that weren’t synced yet are lost.':
+  'Android didn’t give back the key that unlocks SyncR’s notes on this phone. Your synced notes are safe in Dropbox: “Start fresh” downloads them again, but changes that weren’t synced yet are lost.':
     'Android n’a pas rendu la clé qui déverrouille les notes de SyncR sur ce téléphone. Vos notes synchronisées sont en sécurité dans Dropbox : « Repartir de zéro » les télécharge à nouveau, mais les modifications pas encore synchronisées sont perdues.',
   'Start fresh': 'Repartir de zéro',
 
