@@ -7,8 +7,12 @@ import { beforeEach, expect, test, vi } from 'vitest'
 vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false }))
 vi.mock('../src/igdb', () => ({ loadConnection: async () => ({ url: 'x', password: 'x' }), isComplete: () => true }))
-vi.mock('../src/google', () => ({ isConnected: () => false }))
-vi.mock('../src/calendarEvents', () => ({ savePriceAlertEvent: async () => {} }))
+let alerts: string[] = [] // the events made
+vi.mock('../src/google', () => ({ isConnected: () => true }))
+vi.mock('../src/calendarEvents', () => ({ savePriceAlertEvent: async (alert: { id: string }) => void alerts.push(alert.id) }))
+let syncs = 0
+let onSync: () => Promise<void> = async () => {} // what the sync before an alert brings
+vi.mock('../src/autoSync', () => ({ syncAndWait: async () => { syncs++; await onSync() } }))
 vi.mock('../src/games', () => ({ gameId: (igdbId: number) => `igdb-${igdbId}` }))
 
 // Steam at 5 €; beforeLookup runs while the lookup "waits for the network"
@@ -22,10 +26,11 @@ vi.mock('../src/prices', () => ({
   },
 }))
 let editionsFail = false
+const editionPrice = { steamUrl: '', steam: { final: 500, initial: 1000, discount: 50 }, deals: null }
 vi.mock('../src/editions', () => ({
   gameEditions: async () => {
     if (editionsFail) throw new Error('proxy down')
-    return new Map()
+    return new Map([[1, [{ kind: 'sub', id: 7, name: 'Deluxe', prices: editionPrice }]]])
   },
 }))
 
@@ -45,6 +50,9 @@ beforeEach(async () => {
   await db.games.clear()
   beforeLookup = async () => {}
   editionsFail = false
+  alerts = []
+  syncs = 0
+  onSync = async () => {}
 })
 
 test('a reached price marks the watch', async () => {
@@ -67,6 +75,41 @@ test('a watch dropped during the lookup (moved to Not started) stays gone', asyn
   beforeLookup = () => setGameStatus(ID, 'upnext')
   await checkWatches()
   expect((await db.games.get(ID))!.watch).toBeUndefined()
+})
+
+test('what the other device did meanwhile keeps the alert quiet', async () => {
+  const other: Record<string, Partial<Game>> = {
+    alerted: { watch: { when: 'price', target: 1000, setAt: 1, firedAt: 5, firedPrice: 500 } },
+    changed: { watch: { when: 'price', target: 300, setAt: 2 } },
+    'pre-ordered': { status: 'waiting', preordered: true },
+    removed: { deleted: true },
+  }
+  for (const [what, change] of Object.entries(other)) {
+    await db.games.put(game())
+    let brought = game()
+    onSync = async () => {
+      brought = game({ ...change, updatedAt: 9 })
+      await db.games.put(brought)
+    }
+    await checkWatches()
+    expect(alerts, what).toEqual([])
+    expect(await db.games.get(ID), what).toEqual(brought)
+  }
+})
+
+test('the game and an edition alert once each, after one sync', async () => {
+  await db.games.put(game({ editionWatches: [{ kind: 'sub', id: 7, name: 'Deluxe', when: 'price', target: 600, setAt: 3 }] }))
+  await checkWatches()
+  await checkWatches()
+  expect(alerts).toEqual(['price1t1', 'price1t3e7'])
+  expect(syncs).toBe(1)
+  expect((await db.games.get(ID))!.editionWatches![0].firedPrice).toBe(500)
+})
+
+test('no reached price: no sync', async () => {
+  await db.games.put(game({ watch: { when: 'price', target: 100, setAt: 1 } }))
+  await checkWatches()
+  expect(syncs).toBe(0)
 })
 
 test('editions failing still lets the game alert, and the check counts as failed', async () => {

@@ -1039,8 +1039,10 @@ export async function matchGamePriorities() {
   for (const card of cards) {
     const game = await db.games.get(card.game!.id)
     if (!game || game.deleted || game.priority === card.priority) continue
-    if (game.priority) await db.cards.update(card.id, { priority: true, order: await nextOrder(), updatedAt: Date.now() })
-    else await db.games.update(game.id, { priority: true, updatedAt: Date.now() })
+    // The newest change wins (a sync may bring only one of the two); same time: marked
+    const priority = game.updatedAt === card.updatedAt || (game.updatedAt > card.updatedAt ? game : card).priority
+    if (card.priority !== priority) await db.cards.update(card.id, { priority, order: await nextOrder(), updatedAt: Date.now() })
+    else await db.games.update(game.id, { priority, updatedAt: Date.now() })
     fixed = true
   }
   if (fixed) changed()

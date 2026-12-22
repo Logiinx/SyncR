@@ -6,6 +6,7 @@ import { isConnected as googleConnected } from './google'
 import { savePriceAlertEvent } from './calendarEvents'
 import { gameId } from './games'
 import { gameEditions, type Edition } from './editions'
+import { syncAndWait } from './autoSync'
 
 // Price alerts of To buy and Upcoming games (set in the game window: PriceWatchView.tsx): one
 // target for the cheaper of Steam and the cheapest key, when it alerts, and the check (games.ts: after the first sync, then
@@ -186,6 +187,7 @@ async function sendAlert(game: Game, watch: PriceWatch | EditionWatch, met: { pr
 }
 
 const waiting = (watch?: PriceWatch) => !!watch && !watch.firedAt
+const sameEdition = (a: EditionWatch, b: EditionWatch) => a.kind === b.kind && a.id === b.id && a.setAt === b.setAt
 
 // Every To buy or Upcoming game with a watch (its own or an edition's) that hasn't alerted yet:
 // when its price is reached, the event is made and the watch marked as alerted, so it stays
@@ -207,14 +209,24 @@ export async function checkWatches(): Promise<boolean> {
       editionsOk = false
       return new Map<number, Edition[]>()
     })
+    // Before an alert: a sync (once per check; an alert still goes out when Dropbox fails), then the
+    // game read again. The lookups take a while and the other device may have changed things: a
+    // watch that was changed, turned off or has alerted meanwhile stays quiet.
+    let synced = false
+    const latest = async (game: Game) => {
+      if (!synced) await syncAndWait()
+      synced = true
+      const now = await db.games.get(game.id)
+      return now && !now.deleted && canWatch(now) ? now : undefined
+    }
     for (const game of games) {
       const watch = game.watch
       const prices = allPrices.get(game.igdbId)
       const met = waiting(watch) && prices ? watchMet(watch!, prices) : null
-      if (met) {
+      const before = met ? (await latest(game))?.watch : undefined
+      if (met && waiting(before) && before!.setAt === watch!.setAt) {
         await sendAlert(game, watch!, met, prices!)
-        // Read again: the lookups take a while, and the watch may have been changed, turned off or
-        // dropped (moved to Not started…) meanwhile. Only the same watch is marked.
+        // Read again, as sending takes a moment too: only the same watch is marked
         const now = (await db.games.get(game.id))?.watch
         if (now?.setAt === watch!.setAt && !now.firedAt) await updateGame(game.id, { watch: { ...now, firedAt: Date.now(), firedPrice: met.price } })
       }
@@ -222,15 +234,14 @@ export async function checkWatches(): Promise<boolean> {
         const editionPrices = allEditions.get(game.igdbId)?.find((e) => e.kind === edition.kind && e.id === edition.id)?.prices
         const editionMet = editionPrices ? watchMet(edition, editionPrices) : null
         if (!editionMet) continue
+        const isIt = (w: EditionWatch) => sameEdition(w, edition) && waiting(w)
+        if (!(await latest(game))?.editionWatches?.some(isIt)) continue
         await sendAlert(game, edition, editionMet, editionPrices!)
         // Read again: the game's own alert (or another edition's) may have just been marked
         const list = (await db.games.get(game.id))?.editionWatches ?? []
+        if (!list.some(isIt)) continue
         await updateGame(game.id, {
-          editionWatches: list.map((w) =>
-            w.kind === edition.kind && w.id === edition.id && w.setAt === edition.setAt
-              ? { ...w, firedAt: Date.now(), firedPrice: editionMet.price }
-              : w,
-          ),
+          editionWatches: list.map((w) => (isIt(w) ? { ...w, firedAt: Date.now(), firedPrice: editionMet.price } : w)),
         })
       }
     }

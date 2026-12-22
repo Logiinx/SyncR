@@ -799,6 +799,8 @@ function GameSearch({ inList, onOpen, onMenu }: {
 
   useEffect(() => {
     if (!text.trim()) {
+      latest.current++ // a search still running no longer shows its results
+      setSearching(false)
       setResults(null)
       setError('')
       return

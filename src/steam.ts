@@ -4,6 +4,7 @@ import { changed, db, setGameStatus, updateGame, type Game, type SteamStats } fr
 import { igdbProxyFetch, isComplete, loadConnection } from './igdb'
 import { steamRefs } from './prices'
 import { read, write } from './localState'
+import { caughtUp } from './autoSync'
 
 // Your Steam account (Settings → Games), through our proxy's /steam/… routes
 // (proxy/igdb-worker.js, which holds the Steam key; owner only). Used for hours played and
@@ -94,6 +95,7 @@ export async function updateSteamStats(only?: Game[]): Promise<'off' | 'failed' 
     const mine = games
       .map((game) => ({ game, appId: refs.get(game.igdbId)?.kind === 'app' ? refs.get(game.igdbId)!.id : undefined }))
       .filter((g): g is { game: Game; appId: number } => g.appId !== undefined && minutes.has(g.appId))
+    let ready: boolean | undefined // synced, asked once and only if a game reached 100%
     for (let i = 0; i < mine.length; i += ACHIEVEMENTS_PER_ASK) {
       const batch = mine.slice(i, i + ACHIEVEMENTS_PER_ASK)
       const achievements = await steamApi<Record<string, { done: number; total: number } | null>>('achievements', {
@@ -109,8 +111,12 @@ export async function updateSteamStats(only?: Game[]): Promise<'off' | 'failed' 
         // Reaching 100% ticks Completed: an edit, synced. Otherwise saved without counting as an
         // edit (same updatedAt), so it never beats a real change from the other device in sync;
         // each device gets its own stats from Steam.
-        if (isHundred(stats) && !isHundred(before)) await updateGame(game.id, { steamStats: stats, completed: true, ending: undefined })
-        else await db.games.update(game.id, { steamStats: stats })
+        if (isHundred(stats) && !isHundred(before)) {
+          ready ??= await caughtUp()
+          if (!ready) continue // the next look tries again
+          const now = await db.games.get(game.id)
+          if (now && !now.deleted && !isHundred(now.steamStats)) await updateGame(game.id, { steamStats: stats, completed: true, ending: undefined })
+        } else await db.games.update(game.id, { steamStats: stats })
       }
     }
     return 'done'
@@ -189,17 +195,25 @@ export async function followSteam(force = false) {
     const minutes = await ownedMinutes(profile.steamId)
     if (!minutes) return // private game details
     const refs = await steamRefs(games.map((g) => g.igdbId))
+    const moves: { game: Game; played: number }[] = []
     for (const game of games) {
       const ref = refs.get(game.igdbId)
       const played = ref?.kind === 'app' ? minutes.get(ref.id) : undefined
       if (played === undefined) continue // not owned on Steam
+      if (game.status === 'tobuy') moves.push({ game, played })
+      else if (game.upNextMinutes === undefined) await db.games.update(game.id, { upNextMinutes: played })
+      else if (played >= game.upNextMinutes + STARTED_MINUTES) moves.push({ game, played })
+    }
+    if (moves.length === 0 || !(await caughtUp())) return
+    for (const { game, played } of moves) {
+      // Moved or removed meanwhile, here or on the other device: that stays
+      const now = await db.games.get(game.id)
+      if (!now || now.deleted || now.status !== game.status || now.statusAt !== game.statusAt) continue
       if (game.status === 'tobuy') {
         await setGameStatus(game.id, 'upnext')
         await updateGame(game.id, { movedBy: 'bought' })
         await db.games.update(game.id, { upNextMinutes: played })
-      } else if (game.upNextMinutes === undefined) {
-        await db.games.update(game.id, { upNextMinutes: played })
-      } else if (played >= game.upNextMinutes + STARTED_MINUTES) {
+      } else {
         await setGameStatus(game.id, 'playing')
         await updateGame(game.id, { movedBy: 'started' })
         await updateSteamStats([{ ...game, status: 'playing' }]) // hours and achievements for its card

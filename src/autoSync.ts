@@ -254,6 +254,16 @@ export async function syncAndWait() {
   await run().catch(() => {})
 }
 
+// Before a change the app makes by itself: saving makes this device's copy the newest, so it would
+// erase an edit from the other device that hasn't arrived yet. True once everything has arrived
+// (or without Dropbox); false: the sync failed, the change waits for the next check.
+export async function caughtUp() {
+  if (!isConnected()) return true
+  const asked = Date.now()
+  await syncAndWait()
+  return (lastSuccessAt ?? 0) >= asked
+}
+
 // ---------- Last sync before closing or updating ----------
 
 const FINAL_SYNC_TIMEOUT_MS = 5000

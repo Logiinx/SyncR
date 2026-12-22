@@ -34,9 +34,6 @@ function GameDialog({ id, focusWatch, onClose, onRemove }: { id: string; focusWa
 
 function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWatch?: boolean; onClose: () => void; onRemove: () => void }) {
   const { game, releaseEvent, focusWatch, onClose, onRemove } = props
-  // The texts are kept here while typing (the saved game comes back a moment later)
-  const [note, setNote] = useState(game.note)
-  const [review, setReview] = useState(game.review)
   const played = isPlayed(game)
   const [trailerOpen, setTrailerOpen] = useState(false) // PC: the trailer view; phone: a panel below
   const [endingAt, setEndingAt] = useState<{ x: number; y: number } | null>(null) // "How did it end?" (Playing → Library)
@@ -208,12 +205,9 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
             <HiddenText
               label={t('Review')}
               rows={3}
-              value={review}
+              saved={game.review}
               placeholder={t('What did you think?')}
-              onChange={(text) => {
-                setReview(text)
-                updateGame(game.id, { review: text })
-              }}
+              onChange={(review) => updateGame(game.id, { review })}
             />
           </>
         )}
@@ -221,12 +215,9 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
         <HiddenText
           label={t('Note')}
           rows={2}
-          value={note}
+          saved={game.note}
           placeholder={t('Optional')}
-          onChange={(text) => {
-            setNote(text)
-            updateGame(game.id, { note: text })
-          }}
+          onChange={(note) => updateGame(game.id, { note })}
         />
       </div>
       {coverMenu && game.coverId && <ContextMenu x={coverMenu.x} y={coverMenu.y} items={coverMenuItems(game.coverId)} onClose={() => setCoverMenu(null)} />}
@@ -236,15 +227,23 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
 
 // Review and note: an empty one is only a small "Note ⌄" button (keeps the window calm); a click
 // shows the box and puts the cursor in it. One with text shows open.
-function HiddenText({ label, rows, value, placeholder, onChange }: {
+// The text is kept here while typing (the saved one comes back a moment later). Not typing: a new
+// saved text comes from the other device and shows, or the next key would erase it.
+const TYPING_MS = 2000 // the saved text is surely back this long after a key
+function HiddenText({ label, rows, saved, placeholder, onChange }: {
   label: string
   rows: number
-  value: string
+  saved: string
   placeholder: string
   onChange: (text: string) => void
 }) {
-  const [open, setOpen] = useState(() => value.trim() !== '')
-  if (!open) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState(saved)
+  const typedAt = useRef(0)
+  useEffect(() => {
+    if (Date.now() - typedAt.current > TYPING_MS) setText(saved)
+  }, [saved])
+  if (!open && !text.trim()) {
     return (
       <button className="gd-reveal" onClick={() => setOpen(true)} aria-expanded={false}>
         {label} <ChevronDown size={14} />
@@ -256,10 +255,19 @@ function HiddenText({ label, rows, value, placeholder, onChange }: {
       <span>{label}</span>
       <textarea
         rows={rows}
-        value={value}
+        value={text}
         placeholder={placeholder}
-        autoFocus={value === ''}
-        onChange={(e) => onChange(e.target.value)}
+        autoFocus={open}
+        onChange={(e) => {
+          setOpen(true) // stays when emptied
+          typedAt.current = Date.now()
+          setText(e.target.value)
+          onChange(e.target.value)
+        }}
+        onBlur={() => {
+          typedAt.current = 0
+          setText(saved)
+        }}
       />
     </label>
   )

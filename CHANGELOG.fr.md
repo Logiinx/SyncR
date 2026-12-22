@@ -42,6 +42,14 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** reporter un rappel faisait apparaître les précédents un instant
 - **Petites corrections :** jours entiers aux changements d’heure, alertes de prix de jeux supprimés
 
+**Jeux**
+- **Corrigé :** un jeu déplacé tout seul pouvait effacer vos modifications
+- **Corrigé :** écrire la note d’un jeu pouvait effacer celle de l’autre appareil
+- **Corrigé :** la priorité d’un jeu pouvait revenir après l’avoir retirée
+- **Corrigé :** alertes de prix pour un jeu supprimé ou précommandé ailleurs
+- **Corrigé :** une date de sortie refusée par Google bloquait les autres
+- **Petites corrections :** anciens résultats après avoir vidé la recherche
+
 **Application**
 - **Amélioré :** fichiers du téléphone : glisser une carte sur le côté la ferme (PC uniquement)
 - **Amélioré :** purificateur d’air : la barre du filtre devient rouge quand il est bas

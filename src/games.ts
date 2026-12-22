@@ -4,7 +4,7 @@ import { changed, db, isWatched, matchGamePriorities, pinnedCard, updateGame, se
 import type { DialogRequest } from './Dialog'
 import { fetchGames, isComplete, loadConnection, moveOldConnection, type FoundGame } from './igdb'
 import { isConnected as dropboxConnected } from './dropbox'
-import { getStatus, subscribe } from './autoSync'
+import { caughtUp, getStatus, subscribe } from './autoSync'
 import { knownDiscount, loadListPrices } from './prices'
 import { loadListEditions } from './editions'
 import { startWatchChecks } from './priceWatch'
@@ -13,8 +13,8 @@ import { refreshPlaytimes } from './playtimes'
 import { refreshGameExtras } from './gameExtras'
 import { shortDate, untilText } from './dates'
 import { read, write } from './localState'
-import { refreshEvents, removeReleaseEvent, saveReleaseEvent } from './calendarEvents'
-import { isConnected as googleConnected } from './google'
+import { reloadAfterChange, removeReleaseEvent, saveReleaseEvent } from './calendarEvents'
+import { calendarErrorPasses, isConnected as googleConnected } from './google'
 
 // The Games tab (GamesView.tsx): adding games, how the status groups are ordered, and the
 // background checks (release day, daily refresh from IGDB).
@@ -250,8 +250,9 @@ const REFRESHED_KEY = 'syncr.gamesRefreshedAt' // per device
 // Release day: Upcoming games whose (exact) day has come move to To buy (pre-orders: To play's
 // Not started), with a line at the top of Games ("Released: Name → To buy", GamesView.tsx DelayBanner)
 export async function moveReleased() {
-  const due = await db.games.filter((g) => !g.deleted && g.status === 'waiting' && isReleased(g)).toArray()
-  for (const game of due) {
+  const due = () => db.games.filter((g) => !g.deleted && g.status === 'waiting' && isReleased(g)).toArray()
+  if ((await due()).length === 0 || !(await caughtUp())) return
+  for (const game of await due()) {
     await setGameStatus(game.id, game.preordered ? 'upnext' : 'tobuy')
     await updateGame(game.id, { movedBy: 'released' })
   }
@@ -353,15 +354,15 @@ export async function syncReleaseEvents() {
   if (!googleConnected()) return
   const stored = new Map((await db.events.toArray()).map((event) => [event.id, event]))
   let googleChanged = false
-  for (const game of await db.games.toArray()) {
+  const follow = async (game: Game) => {
     const id = releaseEventId(game)
     const wanted = !game.deleted && game.status === 'waiting' && !!game.releaseDate && !isReleased(game)
     if (!wanted) {
       // Only events that may exist: stored, or made earlier while the app was open
-      if ((!stored.has(id) && !confirmed.has(id)) || confirmed.get(id) === 'removed') continue
+      if ((!stored.has(id) && !confirmed.has(id)) || confirmed.get(id) === 'removed') return
       if (await removeReleaseEvent(id)) googleChanged = true
       confirmed.set(id, 'removed')
-      continue
+      return
     }
     const day = startOfDay(game.releaseDate!)
     const mark = `${day}|${game.name}`
@@ -372,7 +373,16 @@ export async function syncReleaseEvents() {
     }
     confirmed.set(id, mark)
   }
-  if (googleChanged) await refreshEvents()
+  for (const game of await db.games.toArray()) {
+    try {
+      await follow(game)
+    } catch (e) {
+      // Offline or signed out: all of them wait. One event Google refuses doesn't hold back the others.
+      if (calendarErrorPasses(e) || !googleConnected()) throw e
+      console.warn('Release event failed', e)
+    }
+  }
+  if (googleChanged) await reloadAfterChange()
 }
 
 // v0.20: "Done" became Library with Completed on, "Dropped" went (its games go to the Library,

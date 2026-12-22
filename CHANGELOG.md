@@ -42,6 +42,14 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** postponing a reminder made its earlier ones flash up
 - **Small fixes:** all-day events around clock changes, price alerts of removed games
 
+**Games**
+- **Fixed:** games moved by themselves could erase the other device’s edits
+- **Fixed:** typing a game’s note could erase the one from the other device
+- **Fixed:** a game’s Priority could come back after you removed it
+- **Fixed:** price alerts could still ring for a game removed or pre-ordered
+- **Fixed:** one release date refused by Google blocked all the others
+- **Small fixes:** old results after clearing the search
+
 **App**
 - **Better:** files from the phone: drag a card aside to close it (PC only)
 - **Better:** air purifier: the filter's bar turns red when it's low
