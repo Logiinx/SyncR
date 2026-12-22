@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.12.2] - 2026-12-22
+
 **Sync**
 - **Fixed:** typing as the other device's edit arrived could erase that edit
 - **Fixed:** Ctrl+Z could erase the edit that just came from the other device

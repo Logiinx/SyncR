@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.12.2] - 2026-12-22
+
 **Synchronisation**
 - **Corrigé :** écrire quand la modification de l’autre appareil arrivait pouvait l’effacer
 - **Corrigé :** Ctrl+Z pouvait effacer la modification venue de l’autre appareil
