@@ -16,6 +16,9 @@ object SharedCards {
   private const val FOLDER = "shared-cards"
   private const val UNFINISHED = ".new"
 
+  // Tells SyncR's page that one was added; none while no page was started (PhonePlugin.kt)
+  @Volatile var onAdded: (() -> Unit)? = null
+
   private fun folder(context: Context) = File(context.noBackupFilesDir, FOLDER)
 
   // Throws if it couldn't be saved. The id becomes the card's: asked for twice, still one card.

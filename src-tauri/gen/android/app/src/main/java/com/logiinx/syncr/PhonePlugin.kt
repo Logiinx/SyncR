@@ -57,6 +57,10 @@ class SharedCardArgs {
   ],
 )
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
+  init {
+    SharedCards.onAdded = { PhoneLink.shared() }
+  }
+
   @Command
   fun deviceName(invoke: Invoke) {
     val name = Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME)

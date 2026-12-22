@@ -28,6 +28,8 @@
     "allow-phone-open-page",
     "allow-phone-background",
     "allow-phone-purifier-link",
+    "allow-phone-shared-cards",
+    "allow-phone-shared-card-saved",
     "allow-phone-pairing",
     "allow-phone-save-pairing",
     "allow-pc-find",

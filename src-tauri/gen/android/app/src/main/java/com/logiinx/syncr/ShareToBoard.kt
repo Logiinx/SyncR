@@ -6,8 +6,8 @@ import android.os.Bundle
 import android.widget.Toast
 
 // "Add to Board" in Android's Share menu, for text and links: keeps the text for SyncR's page
-// (SharedCards.kt), which makes a card of it the next time it runs, and says so in Android's short
-// bubble. Shows nothing else: you stay in the app you share from. Saved before it closes, on
+// (SharedCards.kt), which makes a card of it (at once if it runs, else at its next start), and says
+// so in Android's short bubble. Shows nothing else: you stay in the app you share from. Saved before it closes, on
 // purpose: once closed, Samsung may freeze SyncR at any time.
 class ShareToBoard : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,6 +28,7 @@ class ShareToBoard : Activity() {
       .firstNotNullOfOrNull { name -> intent.getCharSequenceExtra(name)?.toString()?.ifBlank { null } }
     return try {
       SharedCards.add(applicationContext, text, title)
+      SharedCards.onAdded?.invoke()
       R.string.board_added
     } catch (error: Exception) {
       android.util.Log.e("SyncR", "Shared text could not be saved", error)

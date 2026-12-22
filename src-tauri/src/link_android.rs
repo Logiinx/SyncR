@@ -333,6 +333,17 @@ fn text(env: &mut JNIEnv, text: &JString) -> Option<String> {
   env.get_string(text).ok().map(|text| text.into())
 }
 
+/// PhoneLink.shared(): a text was shared to the Board, the page may make its card now
+/// (sharedCards.ts). On its own thread: called on Android's main one.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_shared(_: JNIEnv, _: JClass) {
+  std::thread::spawn(|| {
+    if let Some(app) = APP.lock().unwrap().as_ref() {
+      let _ = app.emit_to("main", "shared-card", ());
+    }
+  });
+}
+
 /// PhoneLink.posted(json): the reader saw a notification posted or updated
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_logiinx_syncr_PhoneLink_posted(mut env: JNIEnv, _: JClass, json: JString) {

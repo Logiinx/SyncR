@@ -776,7 +776,7 @@ async function nextOrder() {
 
 // A new card at the bottom of its part: empty by default ("+"), with content ("Pin"), or a game.
 // In a group (its menu → New card): at the bottom of the group, with its color if it colors its cards.
-// id: given when the same card may be asked for twice (quickCardSave.ts); the second time does nothing.
+// id: given when the same card may be asked for twice (quickCardSave.ts, sharedCards.ts); the second time does nothing.
 export async function createCard(start?: {
   id?: string
   content: JSONContent | null

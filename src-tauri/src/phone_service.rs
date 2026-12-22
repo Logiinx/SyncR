@@ -536,6 +536,25 @@ pub mod phone {
     run_with(&plugin, "purifierLink", json!({ "link": link })).await.map(|_| ())
   }
 
+  #[derive(Deserialize)]
+  struct Shared {
+    cards: Value,
+  }
+
+  /// The texts shared to the Board that wait for their card (sharedCards.ts), oldest first:
+  /// [{ id, at, text, title }], kept by SharedCards.kt
+  #[tauri::command]
+  pub async fn phone_shared_cards(plugin: State<'_, PhonePlugin>) -> Result<Value, String> {
+    let shared: Shared = serde_json::from_value(run(&plugin, "sharedCards").await?).map_err(|e| e.to_string())?;
+    Ok(shared.cards)
+  }
+
+  /// That one's card is saved: it no longer waits
+  #[tauri::command]
+  pub async fn phone_shared_card_saved(plugin: State<'_, PhonePlugin>, id: String) -> Result<(), String> {
+    run_with(&plugin, "sharedCardSaved", json!({ "id": id })).await.map(|_| ())
+  }
+
   /// The page's background (--bg, e.g. "#000"), painted behind the phone's bars (appearance.ts)
   #[tauri::command]
   pub async fn phone_background(plugin: State<'_, PhonePlugin>, color: String) -> Result<(), String> {

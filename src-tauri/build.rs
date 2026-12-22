@@ -82,6 +82,8 @@ fn main() {
     "phone_open_page",
     "phone_background",
     "phone_purifier_link",
+    "phone_shared_cards",
+    "phone_shared_card_saved",
     "phone_pairing",
     "phone_save_pairing",
     "pc_find",

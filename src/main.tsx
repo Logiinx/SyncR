@@ -23,6 +23,7 @@ import { startMouseBattery } from './mouseBattery'
 import { startBlackScreen } from './blackScreen'
 import { startBadge } from './badge'
 import { lockQuickCard, startQuickCard } from './quickCardSave'
+import { startSharedCards } from './sharedCards'
 import { startKeyboardLanguage } from './keyboardLanguage'
 import { followWindowLayout } from './windowLayout'
 import { startHardware } from './hardware'
@@ -97,6 +98,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     startAirPurifier() // needs the VeSync sign-in, decrypted above
     startPurifierStrip()
     startQuickCard().catch(console.error)
+    startSharedCards().catch(console.error)
     root.render(<StrictMode><App /></StrictMode>)
     ready()
   }

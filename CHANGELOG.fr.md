@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Board**
 - **Nouveau :** carte rapide : Ctrl+Alt+N partout, vers le Board ou une note (PC uniquement)
+- **Nouveau :** appli Android : « Ajouter au Board » dans le menu Partager, textes et liens
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** les lives YouTube s’ouvrent au plus récent, plus 20 s avant
