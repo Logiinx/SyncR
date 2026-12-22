@@ -485,8 +485,18 @@ export function openAtOnce(section: Element) {
   section.querySelectorAll(SECTION_CONTENT).forEach((el) => born.set(el, performance.now()))
 }
 
+// How far each list is scrolled: taking an element out of the page puts its lists back at the top,
+// so a closing one gets its places back (animateOut)
+const scrolled = new WeakMap<Element, { top: number; left: number }>()
+
 // Started once (main.tsx)
 export function startClosingAnimations() {
+  document.addEventListener(
+    'scroll',
+    ({ target }) => target instanceof Element && scrolled.set(target, { top: target.scrollTop, left: target.scrollLeft }),
+    { capture: true, passive: true },
+  )
+
   new MutationObserver((records) => {
     if (!animationsOn()) return
     for (const record of records) {
@@ -524,7 +534,27 @@ function animateOut(node: HTMLElement, parent: Node, next: Node | null, exit: (e
   node.classList.add('closing')
   node.inert = true
   parent.insertBefore(node, next)
+  for (const el of [node, ...node.querySelectorAll('*')]) {
+    const place = scrolled.get(el)
+    if (place) el.scrollTo({ ...place, behavior: 'instant' })
+  }
   Promise.all(exit(node).map((animation) => animation?.finished)).finally(() => node.remove())
+}
+
+// The Board: Tiptap empties its cards' editors just before React removes it, so it slid out with
+// blank cards. This runs before that: copies of the texts take their place.
+export function useKeepTexts(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    return () => {
+      if (!el || !animationsOn()) return
+      const texts = [...el.querySelectorAll('.card-editor')].map((box) => [box, box.cloneNode(true)] as const)
+      queueMicrotask(() => {
+        // Not empty: still in use (React's test run in development)
+        for (const [box, copy] of texts) if (!box.hasChildNodes()) box.append(...copy.childNodes)
+      })
+    }
+  }, [])
 }
 
 // For COPY_EXITS: call just before closing it; a copy plays the closing animation in its place

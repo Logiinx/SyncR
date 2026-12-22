@@ -34,6 +34,7 @@ All notable changes to SyncR. Newest version first.
 
 **Board**
 - **Better:** the quick card opens on the last place used, the Board or a note (PC only)
+- **Fixed:** the cards went blank while the Board slid out
 
 **Notes**
 - **New:** phone: the writing buttons sit right above the keyboard, bigger
@@ -41,6 +42,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **Fixed:** the open note’s tab was out of view with many tabs open
+- **Fixed:** a scrolled list or window jumped to its top while closing
 
 ## [2.12.3] - 2026-12-22
 

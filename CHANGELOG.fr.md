@@ -34,6 +34,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Board**
 - **Amélioré :** la carte rapide s’ouvre sur le dernier choix, Board ou note (PC uniquement)
+- **Corrigé :** les cartes se vidaient pendant que le Board se refermait
 
 **Notes**
 - **Nouveau :** téléphone : boutons d’écriture juste au-dessus du clavier, plus grands
@@ -41,6 +42,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Corrigé :** l’onglet de la note ouverte restait hors de vue avec beaucoup d’onglets
+- **Corrigé :** une liste ou fenêtre défilée remontait en haut en se fermant
 
 ## [2.12.3] - 2026-12-22
 

@@ -24,7 +24,7 @@ import GameCard from './GameCard'
 import GameDialog from './GameDialog'
 import { removeGameQuestion } from './games'
 import Dialog, { type DialogRequest } from './Dialog'
-import { showCardTint, useList, useSlideIn } from './animations'
+import { showCardTint, useKeepTexts, useList, useSlideIn } from './animations'
 import { takeCardToShow } from './remindMe'
 import { svgIcon } from './svgIcons'
 import { currentZoom } from './appearance'
@@ -62,6 +62,7 @@ function Board({ onClose }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<HTMLElement>(null)
   useList(listRef) // cards added later grow in (animations.ts)
+  useKeepTexts(boardRef) // still there while it slides out
   // After dropping a card: puts the cards back in place once the new order is on screen
   const settle = useRef<(() => void) | null>(null)
   // True while a card is being dragged (moved, not just pressed)
