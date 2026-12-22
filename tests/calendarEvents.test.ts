@@ -32,9 +32,13 @@ vi.mock('../src/google', () => ({
     else if (method === 'POST') {
       if (google.has(body.id)) throw refused(409)
       google.set(body.id, { status: 'confirmed', htmlLink: '', ...body })
+      answer = structuredClone(google.get(body.id))
     } else if (!google.has(id)) throw refused(404)
     else if (method === 'GET') answer = structuredClone(google.get(id))
-    else if (method === 'PATCH') google.set(id, { ...google.get(id)!, ...body })
+    else if (method === 'PATCH') {
+      google.set(id, { ...google.get(id)!, ...body })
+      answer = structuredClone(google.get(id))
+    }
     else google.delete(id)
     await after(method, path)
     return answer
@@ -57,10 +61,17 @@ const timed = (id: string, start: number, reminders: object = popup(0)): Fake =>
 const fields = { title: 'Call', description: '', start: at, alert: 0 }
 const titles = async () => (await db.events.toArray()).map((event) => event.title).sort()
 
+// Once the lists being read behind a change are in
+const settled = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  await refreshEvents()
+}
+
 beforeEach(async () => {
+  before = after = () => {}
+  await settled() // nothing left running from the test before
   google = new Map()
   listed = () => true
-  before = after = () => {}
   asked = []
   await Promise.all([db.events.clear(), db.alertMarks.clear(), db.settings.clear()])
 })
@@ -93,6 +104,77 @@ test('a change shows even if an older load was running', async () => {
   release()
   await Promise.all([running, change])
   expect(await titles()).toEqual(['Call', 'old'])
+})
+
+// Holds the answers to the list back until release() is called
+function holdLists() {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  after = (method, path) => (method === 'GET' && path.includes('?') ? held : undefined)
+  return () => { after = () => {}; release() }
+}
+
+test('adding and changing one event don’t wait for the list to be read again', async () => {
+  const release = holdLists()
+  const id = newEventId()
+  await createEvent(id, fields, 'none')
+  expect(await db.events.toArray()).toMatchObject([{ id, title: 'Call', start: at, alerts: [0] }])
+  await updateEvent((await db.events.get(id))!, { ...fields, start: at + HOUR, alert: 'keep' })
+  expect(await db.events.get(id)).toMatchObject({ start: at + HOUR, alerts: [0] })
+  release()
+  await settled()
+  expect(await db.events.get(id)).toMatchObject({ start: at + HOUR, alerts: [0] })
+})
+
+test('a repeating event still waits for its dates', async () => {
+  const release = holdLists()
+  let done = false
+  const adding = createEvent(newEventId(), fields, 'WEEKLY').then(() => (done = true))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(done).toBe(false)
+  expect(await titles()).toEqual([])
+  release()
+  await adding
+  expect(await titles()).toEqual(['Call'])
+})
+
+test('an older load never brings the old list back, even for a moment', async () => {
+  google.set('gone', timed('gone', at))
+  google.set('moved', timed('moved', at))
+  await refreshEvents()
+  const [gone, moved] = [(await db.events.get('gone'))!, (await db.events.get('moved'))!]
+  const release = holdLists()
+  const running = refreshEvents() // holds the list from before the changes
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const deleting = deleteEvent(gone)
+  await createEvent(newEventId(), fields, 'none')
+  await updateEvent(moved, { title: 'moved', description: '', start: at + HOUR, alert: 'keep' })
+  const seen: string[] = []
+  const look = async () => seen.push((await db.events.toArray()).map((e) => `${e.title} ${e.start - at}`).sort().join(', '))
+  await look()
+  release()
+  for (let i = 0; i < 10; i++) { await look(); await new Promise((resolve) => setTimeout(resolve, 2)) }
+  await Promise.all([running, deleting])
+  await look()
+  expect(new Set(seen)).toEqual(new Set([`Call 0, moved ${HOUR}`]))
+})
+
+test('an event that uses the calendar’s default alert keeps it when it moves', async () => {
+  google.set('a', timed('a', at, { useDefault: true }))
+  const event = { id: 'a', title: 'a', description: '', start: at, end: at + HOUR, allDay: false, alerts: [30], link: '' }
+  const release = holdLists()
+  await updateEvent(event, { title: 'a', description: '', start: at + HOUR, alert: 'keep' })
+  expect(await db.events.get('a')).toMatchObject({ start: at + HOUR, alerts: [30] })
+  release()
+  await settled()
+})
+
+test('an event moved out of the dates kept here leaves the list', async () => {
+  google.set('a', timed('a', at))
+  await refreshEvents()
+  before = (method) => { if (method === 'GET') throw new Error('offline') }
+  await updateEvent((await db.events.get('a'))!, { title: 'a', description: '', start: at + 500 * 24 * HOUR, alert: 'keep' })
+  expect(await titles()).toEqual([])
 })
 
 test('a deleted event goes, even if the reload fails', async () => {

@@ -80,6 +80,7 @@ function toEvent(event: GoogleEvent, defaults: Reminder[]): CalendarEvent {
 }
 
 let running: Promise<void> | null = null
+let shownChanges = 0 // changes shown here before the list was read again: a load that began before one is out of date
 
 // Loads the events again and replaces the stored ones. One at a time: a second call while one
 // runs waits for that one. Throws when offline or Google fails (the stored events stay).
@@ -96,16 +97,43 @@ export async function reloadAfterChange() {
   await refreshEvents().catch((e) => console.warn('Calendar refresh failed', e))
 }
 
-async function load() {
+// What is kept here. From this month's start; on its first day, from a day ago (an alert missed
+// yesterday still shows)
+function keptDates(now: Date) {
+  return {
+    from: Math.min(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), now.getTime() - DAY_MS),
+    to: new Date(now.getFullYear(), now.getMonth() + MONTHS_AHEAD + 1, 1).getTime(),
+  }
+}
+
+// After one event was added or changed: shows it at once from Google's own answer, and loads all
+// the events again behind it. A repeating event waits for that load (the answer doesn't hold its
+// dates). alerts: the ones known here, for an event that uses the calendar's default.
+async function showSaved(saved: GoogleEvent, alerts: number[] = []) {
+  if (saved.recurrence || !isConnected()) return reloadAfterChange()
+  shownChanges++ // before the write: a load running now must not put the old list back
+  try {
+    const event = toEvent(saved, alerts.map((minutes) => ({ method: 'popup', minutes })))
+    const { from, to } = keptDates(new Date())
+    if (event.end > from && event.start < to) await db.events.put(event)
+    else await db.events.delete(event.id)
+  } catch (e) {
+    console.warn('Could not show the saved event yet', e)
+    return reloadAfterChange()
+  }
+  void reloadAfterChange()
+}
+
+async function load(): Promise<void> {
   if (!isConnected()) return
+  const changesBefore = shownChanges
   const now = new Date()
-  // From this month's start; on its first day, from a day ago (an alert missed yesterday still shows)
-  const from = Math.min(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), now.getTime() - DAY_MS)
+  const { from, to } = keptDates(now)
   const params = new URLSearchParams({
     singleEvents: 'true', // a repeating event as one event per date
     orderBy: 'startTime',
     timeMin: new Date(from).toISOString(),
-    timeMax: new Date(now.getFullYear(), now.getMonth() + MONTHS_AHEAD + 1, 1).toISOString(),
+    timeMax: new Date(to).toISOString(),
     maxResults: '2500',
   })
   const events: CalendarEvent[] = []
@@ -129,10 +157,13 @@ async function load() {
     if (event && event.status !== 'cancelled') events.push(toEvent(event, defaults))
   }
   if (!isConnected()) return // disconnected meanwhile: don't bring the events back
-  await db.transaction('rw', db.events, async () => {
+  const upToDate = await db.transaction('rw', db.events, async () => {
+    if (shownChanges !== changesBefore) return false
     await db.events.clear()
     await db.events.bulkPut(events)
+    return true
   })
+  if (!upToDate) return load() // something changed meanwhile: this list may not have it
 }
 
 // ---------- Add, edit, delete (need internet; each reloads the events after) ----------
@@ -224,13 +255,14 @@ export async function createEvent(id: string, fields: EventFields, repeat: Repea
     ...(fields.alert !== 'keep' && { reminders: googleAlerts(fields.alert) }),
     ...(repeat !== 'none' && { recurrence: [ruleLine(repeat, end, false)] }),
   }
+  let saved: GoogleEvent
   try {
-    await calendarApi('calendars/primary/events', { method: 'POST', body: JSON.stringify({ id, ...event }) })
+    saved = await calendarApi('calendars/primary/events', { method: 'POST', body: JSON.stringify({ id, ...event }) })
   } catch (e) {
     if ((e as { status?: number }).status !== 409) throw e
-    await calendarApi(`calendars/primary/events/${id}`, { method: 'PATCH', body: JSON.stringify(event) })
+    saved = await calendarApi(`calendars/primary/events/${id}`, { method: 'PATCH', body: JSON.stringify(event) })
   }
-  await reloadAfterChange()
+  await showSaved(saved)
 }
 
 // Google allows 0-9 and a-v in an event's id
@@ -238,7 +270,8 @@ export const newEventId = () => crypto.randomUUID().replace(/-/g, '')
 
 // Sends only what changed, so what SyncR doesn't show (color, place, guests…) stays. For one
 // date of a repeating event, only that date changes (Google keeps it as an exception).
-// onSaved: runs once Google has the change, before the events are loaded again.
+// onSaved (postponing): runs once Google has the change, before the events are loaded again; the
+// change then shows with that load.
 export async function updateEvent(event: CalendarEvent, fields: EventFields, onSaved?: () => Promise<void>) {
   const changes: Record<string, unknown> = {}
   if (fields.title !== event.title) changes.summary = fields.title
@@ -255,11 +288,12 @@ export async function updateEvent(event: CalendarEvent, fields: EventFields, onS
   }
   if (fields.alert !== 'keep') changes.reminders = googleAlerts(fields.alert, notPopups(await fetchEvent(event.id)))
   if (Object.keys(changes).length === 0) return
-  await calendarApi(`calendars/primary/events/${encodeURIComponent(event.id)}`, {
+  const saved: GoogleEvent = await calendarApi(`calendars/primary/events/${encodeURIComponent(event.id)}`, {
     method: 'PATCH',
     body: JSON.stringify(changes),
   })
-  await onSaved?.()
+  if (!onSaved) return showSaved(saved, event.alerts)
+  await onSaved()
   await reloadAfterChange()
 }
 
@@ -272,6 +306,7 @@ async function deleteById(id: string) {
     const status = (e as { status?: number }).status
     if (status !== 410 && status !== 404) throw e
   }
+  shownChanges++ // a load running now must not bring it back
   await db.events.filter((event) => event.id === id || event.seriesId === id).delete() // gone here even if the reload fails
   await reloadAfterChange()
 }

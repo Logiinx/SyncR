@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Reminders**
+- **Better:** Add and Save close sooner, your event shows right away
 - **Fixed:** grid or list: a narrow window and a wide one each keep their choice
 
 ## [2.12.3] - 2026-12-22
