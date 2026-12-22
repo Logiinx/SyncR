@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **Better:** files from the phone: drag a card aside to close it (PC only)
 - **Better:** air purifier: the filter's bar turns red when it's low
+- **Better:** air purifier: square power button, like the other buttons
 - **Small fixes:** phone last seen "yesterday", day of the mouse's last reading
 
 ## [2.12.1] - 2026-12-22

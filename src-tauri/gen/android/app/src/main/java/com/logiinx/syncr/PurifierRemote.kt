@@ -226,7 +226,7 @@ class PurifierRemote(private val tile: PurifierTile, private val link: Vesync.Li
     air.setTextColor(if (level != null) color else DIM)
 
     power.visibility = if (status == null) View.GONE else View.VISIBLE
-    power.background = box(if (on) ACCENT else Color.TRANSPARENT, if (on) ACCENT_EDGE else BORDER_STRONG, 20)
+    power.background = box(if (on) ACCENT else Color.TRANSPARENT, if (on) ACCENT_EDGE else BORDER_STRONG, 6)
     power.imageTintList = ColorStateList.valueOf(if (on) Color.WHITE else DIM)
     power.contentDescription = string(if (on) R.string.purifier_turn_off else R.string.purifier_turn_on)
 

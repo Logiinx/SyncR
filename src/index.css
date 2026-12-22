@@ -5581,9 +5581,9 @@ button {
   place-items: center;
   width: 32px;
   height: 32px;
-  margin: -4px -6px -4px 0;
+  margin: -4px 0;
   border: 1px solid var(--border-strong);
-  border-radius: 50%;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-dim);
   cursor: pointer;
