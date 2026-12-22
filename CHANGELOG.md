@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Reminders**
+- **Fixed:** grid or list: a narrow window and a wide one each keep their choice
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

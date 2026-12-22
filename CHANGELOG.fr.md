@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Rappels**
+- **Corrigé :** grille ou liste : fenêtre étroite et fenêtre large gardent leur choix
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

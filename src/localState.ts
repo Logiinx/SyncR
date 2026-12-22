@@ -20,7 +20,8 @@ export function write(key: string, value: unknown) {
   }
 }
 
-// Like useState, but the value is remembered after a restart.
+// Like useState, but the value is remembered after a restart. The key must stay the same: with
+// another one, the value on screen would be saved over that key's own.
 export function useLocalState<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => read(key, initial))
   useEffect(() => write(key, value), [key, value])

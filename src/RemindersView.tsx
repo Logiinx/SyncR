@@ -54,12 +54,11 @@ function RemindersView() {
     (event) => !gameEventIds.has(event.id) && !(hideRepeating && event.seriesId),
   )
   const narrow = useNarrow()
-  // A phone has its own key: 'syncr.remindersLayout' already holds 'grid' there, saved back when
-  // the phone had no switch, and a phone should open on the list until it's switched
-  const [layout, setLayout] = useLocalState<CalendarLayout>(
-    narrow ? 'syncr.remindersLayoutPhone' : 'syncr.remindersLayout',
-    narrow ? 'list' : 'grid',
-  )
+  // Two choices, one per width: a narrow window or a folded phone opens on the list, a wide one on
+  // the grid, and each keeps its own when the width changes
+  const wideLayout = useLocalState<CalendarLayout>('syncr.remindersLayout', 'grid')
+  const narrowLayout = useLocalState<CalendarLayout>('syncr.remindersLayoutPhone', 'list')
+  const [layout, setLayout] = narrow ? narrowLayout : wideLayout
   const grid = layout === 'grid'
   // Events and games added or removed grow in and shrink out (the list, not the month grid);
   // not when "Hide repeating" or the layout changes the whole list
