@@ -109,6 +109,7 @@
     "allow-delete-muted-sound",
     "allow-start-link-shortcut",
     "allow-quick-card-config",
-    "allow-quick-card-saved"
+    "allow-quick-card-saved",
+    "allow-quick-card-notes"
   ]
 }

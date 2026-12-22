@@ -1,10 +1,11 @@
-import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
-import { StickyNote } from 'lucide-react'
+import { ChevronDown, FileText, Search, StickyNote } from 'lucide-react'
 import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'
 import { blockBrowserMenu } from './browserMenu'
+import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
 import { isPcApp } from './platform'
 import { setUpScrollbars } from './scrollbars'
@@ -12,23 +13,38 @@ import { setUpScrollbars } from './scrollbars'
 // The quick card's box (PC, Ctrl+Alt+N anywhere in Windows): a page of its own in a see-through
 // window (quick_card.rs), made at the first press, then kept hidden between two uses. So the text
 // typed in it stays until it's saved, or until SyncR closes (never written anywhere).
-// Enter: the box goes at once and the main window saves the text as a Board card
-// (quickCardSave.ts). It answers, and the badge says so; not saved, the text is back in the box.
+// Enter: the box goes at once and the main window saves the text as a Board card, or at the end of
+// the note picked in the list of places (quickCardSave.ts). It answers, and the badge says where it
+// went; not saved, the text is back in the box.
 
 declare global {
   interface Window {
     openQuickCard?: () => void // called by Rust (tell_page in quick_card.rs)
     closeQuickCard?: () => void
-    quickCardSaved?: (id: string, ok: boolean) => void // the main window's answer (quick_card_saved)
+    quickCardSaved?: (id: string, place: string | null) => void // the main window's answer (quick_card_saved)
+    quickCardNotes?: (notes: NoteName[]) => void // the notes' names (quick_card_notes)
   }
 }
+
+interface NoteName {
+  id: string
+  title: string
+}
+
+// What's in the box: the text, and the note it goes to (null: the Board). The place belongs to
+// the text: once sent, the next one starts on Board again.
+interface Draft {
+  text: string
+  note: NoteName | null
+}
+const EMPTY: Draft = { text: '', note: null }
 
 // The window at 100 %: the box's width, and room under it for more lines and the list of notes
 const WIDTH = 460
 const HEIGHT = 400
 const ANSWER_MS = 10_000 // the main window hasn't answered by then: taken as not saved
 
-const send = (action: 'loaded' | 'ready' | 'close' | 'saved' | 'not-saved', more?: { width: number; height: number } | { text: string }) => {
+const send = (action: 'loaded' | 'notes' | 'ready' | 'close' | 'saved' | 'not-saved', more?: { width: number; height: number } | { text: string }) => {
   if (isPcApp()) invoke('quick_card', { action, ...more }).catch(console.error)
 }
 
@@ -46,9 +62,10 @@ function whenDrawn(then: () => void) {
 function QuickCard() {
   useLanguage()
   const [open, setOpen] = useState(false)
-  const [text, setText] = useState('')
+  const [draft, setDraft] = useState(EMPTY)
+  const [notes, setNotes] = useState<NoteName[]>([]) // the last changed first
   // Sent, no answer yet: the texts by id, with their timer
-  const [waiting] = useState(() => new Map<string, { text: string; timer: number }>())
+  const [waiting] = useState(() => new Map<string, Draft & { timer: number }>())
   // The last one not saved. Sent again unchanged, it keeps its id: the main window may have saved
   // it after all, and that must not make two cards.
   const failed = useRef<{ id: string; text: string } | null>(null)
@@ -59,36 +76,37 @@ function QuickCard() {
     whenDrawn(() => send('close'))
   }, [])
 
-  const answered = useCallback((id: string, ok: boolean) => {
+  // place: where it went, in the badge's words; null = not saved
+  const answered = useCallback((id: string, place: string | null) => {
     const sent = waiting.get(id)
     if (sent) {
       window.clearTimeout(sent.timer)
       waiting.delete(id)
     }
-    if (ok) {
+    if (place !== null) {
       // Saved after all, when it was already back in the box: out of it, unless it was changed
       const late = failed.current
-      if (!sent && late?.id === id) setText((now) => (now.trim() === late.text ? '' : now))
+      if (!sent && late?.id === id) setDraft((now) => (now.text.trim() === late.text ? EMPTY : now))
       if (late?.id === id) failed.current = null
-      if (sent || late?.id === id) send('saved', { text: t('Board') })
+      if (sent || late?.id === id) send('saved', { text: place })
     } else if (sent) {
       failed.current = { id, text: sent.text }
-      // Above what was typed since
-      setText((now) => (now.trim() ? `${sent.text}\n${now}` : sent.text))
+      // Above what was typed since, which keeps its place
+      setDraft((now) => (now.text.trim() ? { ...now, text: `${sent.text}\n${now.text}` } : { text: sent.text, note: sent.note }))
       send('not-saved', { text: t('Not saved: still in the box') })
     }
   }, [waiting])
 
   const save = () => {
-    const card = text.trim()
+    const card = draft.text.trim()
     if (!card) return
     const id = failed.current?.text === card ? failed.current.id : crypto.randomUUID()
-    waiting.set(id, { text: card, timer: window.setTimeout(() => answered(id, false), ANSWER_MS) })
-    setText('')
+    waiting.set(id, { text: card, note: draft.note, timer: window.setTimeout(() => answered(id, null), ANSWER_MS) })
+    setDraft(EMPTY)
     close()
-    invoke('quick_card_save', { id, text: card }).catch((error) => {
+    invoke('quick_card_save', { id, text: card, note: draft.note?.id ?? null }).catch((error) => {
       console.error('Quick card not sent', error)
-      answered(id, false)
+      answered(id, null)
     })
   }
 
@@ -97,23 +115,33 @@ function QuickCard() {
     window.openQuickCard = () => {
       applyAppearance(loadAppearance())
       readLanguageAgain()
+      setDraft((now) => (now.text.trim() ? now : EMPTY))
       setOpen(true)
+      send('notes')
       whenDrawn(() => send('ready', { width: WIDTH * currentZoom(), height: HEIGHT * currentZoom() }))
     }
     window.closeQuickCard = close
     window.quickCardSaved = answered
+    window.quickCardNotes = (names) => {
+      setNotes(names)
+      // The note picked before: its name now, or the Board if it was deleted
+      setDraft((now) => (now.note ? { ...now, note: names.find((one) => one.id === now.note!.id) ?? null } : now))
+    }
     send('loaded')
     return () => {
       window.openQuickCard = undefined
       window.closeQuickCard = undefined
       window.quickCardSaved = undefined
+      window.quickCardNotes = undefined
     }
   }, [close, answered])
 
-  return open ? <Box text={text} setText={setText} save={save} close={close} /> : null
+  return open ? <Box draft={draft} setDraft={setDraft} notes={notes} save={save} close={close} /> : null
 }
 
-function Box({ text, setText, save, close }: { text: string; setText: (text: string) => void; save: () => void; close: () => void }) {
+function Box(props: { draft: Draft; setDraft: (draft: Draft) => void; notes: NoteName[]; save: () => void; close: () => void }) {
+  const { draft, setDraft, notes, save, close } = props
+  const [listing, setListing] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
 
@@ -141,6 +169,14 @@ function Box({ text, setText, save, close }: { text: string; setText: (text: str
     }
   }, [close])
 
+  // Back in the text, its cursor where it was
+  const closeList = () => {
+    setListing(false)
+    field.current?.focus()
+  }
+
+  const PlaceIcon = draft.note ? FileText : StickyNote
+  const place = draft.note?.title ?? t('Board')
   return (
     <div
       ref={box}
@@ -149,17 +185,118 @@ function Box({ text, setText, save, close }: { text: string; setText: (text: str
         if (e.nativeEvent.isComposing) return
         if (e.key === 'Escape') close()
         else if (e.key === 'Enter' && !e.shiftKey) save()
-        else if (e.key !== 'Tab') return // Tab: the cursor has nowhere else to go
+        else if (e.key === 'Tab') setListing(!e.shiftKey)
+        else return
         e.preventDefault()
       }}
-      // A click beside the text keeps the cursor in it
-      onMouseDown={(e) => e.target !== field.current && e.preventDefault()}
+      // A click beside the text keeps the cursor in it, and closes the list
+      onMouseDown={(e) => {
+        const target = e.target as HTMLElement
+        if (!target.closest('textarea, input')) e.preventDefault()
+        if (listing && !target.closest('.quick-card-list, .quick-card-place')) closeList()
+      }}
     >
-      <span className="quick-card-place">
-        <StickyNote size={15} />
-        {t('Board')}
-      </span>
-      <textarea ref={field} rows={1} value={text} placeholder={t('New card')} onChange={(e) => setText(e.target.value)} />
+      <button
+        className={listing ? 'quick-card-place open' : 'quick-card-place'}
+        tabIndex={-1}
+        title={draft.note ? place : t('Where it goes (Tab)')}
+        aria-haspopup="listbox"
+        aria-expanded={listing}
+        onClick={() => (listing ? closeList() : setListing(true))}
+      >
+        <PlaceIcon size={15} />
+        <span>{place}</span>
+        <ChevronDown size={13} />
+      </button>
+      <textarea
+        ref={field}
+        rows={1}
+        value={draft.text}
+        placeholder={draft.note ? t('Text to add') : t('New card')}
+        onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+      />
+      {listing && (
+        <PlaceList
+          notes={notes}
+          onPick={(note) => {
+            setDraft({ ...draft, note })
+            closeList()
+          }}
+          onClose={closeList}
+        />
+      )}
+    </div>
+  )
+}
+
+const LAST_CHANGED = 4 // notes shown before anything is typed
+const MAX_FOUND = 30
+
+// The places: the Board, then the last changed notes; typing finds any note by its name
+function PlaceList({ notes, onPick, onClose }: { notes: NoteName[]; onPick: (note: NoteName | null) => void; onClose: () => void }) {
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState(0)
+  const list = useRef<HTMLDivElement>(null)
+  const words = searchWords(query)
+  const places: (NoteName | null)[] = words.length
+    ? notes.filter(({ title }) => words.every((word) => fold(title).folded.includes(word))).slice(0, MAX_FOUND)
+    : [null, ...notes.slice(0, LAST_CHANGED)]
+  const at = Math.min(picked, places.length - 1)
+
+  // Braces: newer Chromiums return a promise from it, and an effect may only return a clean-up
+  useEffect(() => {
+    list.current?.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
+  }, [at, query])
+
+  return (
+    <div
+      className="slash-menu quick-card-list"
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
+        e.stopPropagation() // the box's own keys
+        if (e.key === 'ArrowDown') setPicked((at + 1) % (places.length || 1))
+        else if (e.key === 'ArrowUp') setPicked((at + places.length - 1) % (places.length || 1))
+        else if (e.key === 'Escape' || e.key === 'Tab') onClose()
+        else if (e.key !== 'Enter') return
+        else if (places.length) onPick(places[at])
+        e.preventDefault()
+      }}
+    >
+      <div className="game-search-bar">
+        <Search size={15} />
+        <input
+          autoFocus
+          value={query}
+          placeholder={t('Search notes')}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setPicked(0)
+          }}
+        />
+      </div>
+      <div ref={list} className="quick-card-places" role="listbox">
+        {places.map((note, i) => {
+          const Icon = note ? FileText : StickyNote
+          return (
+            <Fragment key={note?.id ?? 'board'}>
+              <button
+                className={i === at ? 'selected' : undefined}
+                role="option"
+                aria-selected={i === at}
+                tabIndex={-1}
+                // Not onMouseEnter: the list may open right under a mouse that isn't moving
+                onMouseMove={() => i !== at && setPicked(i)}
+                onClick={() => onPick(note)}
+              >
+                <Icon size={15} />
+                <span>{note?.title ?? t('Board')}</span>
+              </button>
+              {!note && places.length > 1 && <div className="context-menu-divider" />}
+            </Fragment>
+          )
+        })}
+        {!places.length && <p>{t('No notes found')}</p>}
+      </div>
     </div>
   )
 }

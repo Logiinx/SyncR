@@ -5,7 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Board**
-- **Nouveau :** carte rapide : Ctrl+Alt+N partout écrit une carte du Board (PC uniquement)
+- **Nouveau :** carte rapide : Ctrl+Alt+N partout, vers le Board ou une note (PC uniquement)
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** les lives YouTube s’ouvrent au plus récent, plus 20 s avant

@@ -1,5 +1,5 @@
 // The quick card (PC): Ctrl+Alt+N anywhere in Windows opens a small box over the app you're in, to
-// write a Board card. The box is a page of its own (quick-card.html, quickCard.tsx) in a see-through
+// write a Board card, or a few lines at the end of a note. The box is a page of its own (quick-card.html, quickCard.tsx) in a see-through
 // window, in the upper middle of the screen the mouse is on. It closes by itself when another window
 // takes the focus; closed by its own keys, the focus goes back to the window it came from.
 // Made at the first press, then kept hidden: the next presses show it at once, and what was typed
@@ -295,26 +295,44 @@ fn hide(app: &AppHandle) {
 struct Written {
   id: String,
   text: String,
+  note: Option<String>,
 }
 
-// From the box's page: Enter. The main window saves the text as a card with this id.
+// From the box's page: Enter. The main window saves the text at the end of this note (its id), or
+// as a Board card.
 #[tauri::command]
-pub fn quick_card_save(app: AppHandle, id: String, text: String) -> Result<(), String> {
-  app.emit_to("main", "quick-card-save", Written { id, text }).map_err(|e| e.to_string())
+pub fn quick_card_save(app: AppHandle, id: String, text: String, note: Option<String>) -> Result<(), String> {
+  app.emit_to("main", "quick-card-save", Written { id, text, note }).map_err(|e| e.to_string())
 }
 
-// From the main window: that card is saved, or couldn't be. The box then forgets its text, or
-// takes it back.
+// From the main window: that text is saved, in this place (the badge's words), or couldn't be
+// (none). The box then forgets it, or takes it back.
 #[tauri::command]
-pub fn quick_card_saved(app: AppHandle, id: String, ok: bool) {
-  let Ok(id) = serde_json::to_string(&id) else { return };
+pub fn quick_card_saved(app: AppHandle, id: String, place: Option<String>) {
+  let Ok(answer) = serde_json::to_string(&(id, place)) else { return };
   if let Some(window) = app.get_webview_window(QUICK_CARD) {
-    let _ = window.eval(format!("window.quickCardSaved?.({id}, {ok})"));
+    let _ = window.eval(format!("window.quickCardSaved?.(...{answer})"));
   }
 }
 
-// From the box's page: "loaded" (its page is in), "ready" (the box is drawn, this big: show it),
-// "close", "saved" and "not-saved" (the badge says `text`)
+#[derive(serde::Deserialize, serde::Serialize)]
+pub struct NoteName {
+  id: String,
+  title: String,
+}
+
+// From the main window: the names of the notes, for the box's list of places
+#[tauri::command]
+pub fn quick_card_notes(app: AppHandle, notes: Vec<NoteName>) {
+  let Ok(notes) = serde_json::to_string(&notes) else { return };
+  if let Some(window) = app.get_webview_window(QUICK_CARD) {
+    let _ = window.eval(format!("window.quickCardNotes?.({notes})"));
+  }
+}
+
+// From the box's page: "loaded" (its page is in), "notes" (asks the main window for their names),
+// "ready" (the box is drawn, this big: show it), "close", "saved" and "not-saved" (the badge says
+// `text`)
 #[tauri::command]
 pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Option<f64>, text: Option<String>) {
   match action.as_str() {
@@ -331,6 +349,9 @@ pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Op
       if show {
         tell_page(&app, "openQuickCard");
       }
+    }
+    "notes" => {
+      let _ = app.emit_to("main", "quick-card-notes", ());
     }
     "ready" => {
       if !step(Stage::Opening, Stage::Open) {

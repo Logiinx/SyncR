@@ -1,16 +1,12 @@
 import type { Editor } from '@tiptap/react'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { Note } from './db'
-import { fold } from './foldText'
+import { fold, searchWords } from './foldText'
 import { flashText } from './noteLinks'
 
 // Search across all notes (sidebar). Ignores case and accents ("ete" finds "été"); with several
 // words, a note matches when it contains all of them, anywhere. Uses the plain-text copy each
 // note keeps (note.text), so nothing has to be indexed.
-
-export function searchWords(query: string) {
-  return fold(query).folded.split(/\s+/).filter(Boolean)
-}
 
 const SPOT_MAX = 80 // characters
 

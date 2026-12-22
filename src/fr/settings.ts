@@ -213,9 +213,9 @@ export const settings = {
   'Close to the tray': 'Fermer dans la zone de notification',
   'Start and close': 'Démarrer et fermer',
   'Quick card': 'Carte rapide',
-  'Ctrl+Alt+N writes a Board card from any app.': 'Ctrl+Alt+N partout : une nouvelle carte du Board.',
-  'A small box opens over the app you’re in. Enter saves the card, Escape closes the box and keeps the text. Off: other apps can use these keys.':
-    'Une petite boîte s’ouvre par-dessus l’application en cours. Entrée enregistre la carte, Échap ferme la boîte et garde le texte. Désactivé : ces touches restent libres pour les autres applications.',
+  'Ctrl+Alt+N writes a Board card, or in a note, from any app.': 'Ctrl+Alt+N partout : une carte du Board, ou dans une note.',
+  'A small box opens over the app you’re in. Enter saves the text, Tab picks a note instead of the Board, Escape closes the box and keeps the text. Off: other apps can use these keys.':
+    'Une petite boîte s’ouvre par-dessus l’application en cours. Entrée enregistre le texte, Tab choisit une note au lieu du Board, Échap ferme la boîte et garde le texte. Désactivé : ces touches restent libres pour les autres applications.',
   '✕ hides SyncR, so reminders keep working.': '✕ masque SyncR, pour que les rappels continuent.',
   'To quit: right-click the tray icon → Quit SyncR.': 'Pour quitter : clic droit sur l’icône de la zone de notification → Quitter SyncR.',
   'Start with Windows': 'Démarrer avec Windows',
@@ -770,7 +770,7 @@ export const settings = {
   'Chat or subtitles': 'Chat ou sous-titres',
   'Twitch: the chat. Other videos: subtitles.': 'Twitch : le chat. Autres vidéos : les sous-titres.',
   'Anywhere in Windows': 'Partout dans Windows',
-  'Enter saves it. Shift+Enter: new line.': 'Entrée l’enregistre. Maj+Entrée : nouvelle ligne.',
+  'Enter saves it. Shift+Enter: new line. Tab: into a note.': 'Entrée l’enregistre. Maj+Entrée : nouvelle ligne. Tab : dans une note.',
   'Widget size': 'Taille du widget',
   'Over the Hardware or Spotify widget.': 'Sur le widget Matériel ou Spotify.',
   // Air purifier (AirPurifierSettings.tsx, airPurifier.ts)

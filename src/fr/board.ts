@@ -4,6 +4,11 @@ export const board = {
   'New card': 'Nouvelle carte',
   // The quick card's badge (quickCard.tsx): short, it shows in a small box
   'Not saved: still in the box': 'Non enregistrée : encore dans la boîte',
+  'Board (note not found)': 'Board (note introuvable)',
+  'Board (note not changed)': 'Board (note non modifiée)',
+  // Its list of places
+  'Where it goes (Tab)': 'Où ça va (Tab)',
+  'Text to add': 'Texte à ajouter',
   Normal: 'Normale',
   Priority: 'Prioritaire',
   'Card deleted': 'Carte supprimée',

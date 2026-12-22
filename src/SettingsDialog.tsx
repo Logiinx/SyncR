@@ -731,8 +731,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <h4 className="settings-card-sub">{t('Board')}</h4>
       <SettingRow
         label={t('Quick card')}
-        desc={t('Ctrl+Alt+N writes a Board card from any app.')}
-        about={t('A small box opens over the app you’re in. Enter saves the card, Escape closes the box and keeps the text. Off: other apps can use these keys.')}
+        desc={t('Ctrl+Alt+N writes a Board card, or in a note, from any app.')}
+        about={t('A small box opens over the app you’re in. Enter saves the text, Tab picks a note instead of the Board, Escape closes the box and keeps the text. Off: other apps can use these keys.')}
       >
         <input type="checkbox" checked={quickCard.on} onChange={(e) => saveQuickCard({ on: e.target.checked })} />
       </SettingRow>

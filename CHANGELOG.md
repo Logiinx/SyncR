@@ -5,7 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Board**
-- **New:** quick card: Ctrl+Alt+N in any app writes a Board card (PC only)
+- **New:** quick card: Ctrl+Alt+N in any app, to the Board or a note (PC only)
 
 **Video** (PC only)
 - **Better:** YouTube lives open at the newest moment, not 20 s behind

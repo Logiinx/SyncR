@@ -1,16 +1,18 @@
 import { useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { addToNote } from './addToNote'
 import { syncSoon } from './autoSync'
-import { createCard } from './db'
+import { createCard, db, noteTitle } from './db'
 import { t } from './i18n'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
 import { textDoc } from './textDoc'
 
 // The quick card (PC, Ctrl+Alt+N anywhere in Windows), the main window's side: its switch
-// (Settings → App), and saving what its box sends (quickCard.tsx: that page can't open the
-// notes). The shortcut and the box's window are in Rust (quick_card.rs).
+// (Settings → App), and saving what its box sends, as a Board card or at the end of a note
+// (quickCard.tsx: that page can't open the notes, it only gets their names). The shortcut and the
+// box's window are in Rust (quick_card.rs).
 // Kept on this device, never synced. On by default.
 
 export interface QuickCardSettings {
@@ -55,20 +57,60 @@ export function lockQuickCard() {
 // Main window only (main.tsx), once the notes are open. It listens before the shortcut works.
 export async function startQuickCard() {
   if (!isPcApp()) return
-  await listen<{ id: string; text: string }>('quick-card-save', ({ payload }) => void save(payload.id, payload.text))
+  await listen<QuickText>('quick-card-save', ({ payload }) => void save(payload))
+  await listen('quick-card-notes', () => void sendNotes().catch(console.error))
   locked = false
   if (current.on) send()
 }
 
-// The box keeps the text until this answers. The id comes with it: sent twice, still one card.
-async function save(id: string, text: string) {
-  let ok = true
-  try {
+const NAME_MAX = 200 // characters: a note without a title is named by its whole first line
+const BADGE_MAX = 40
+
+// The box's list of places: the last changed first. Conflict copies aren't in it: one is deleted
+// once its conflict is settled, and the text would go with it.
+async function sendNotes() {
+  const notes = await db.notes.orderBy('updatedAt').reverse().filter((note) => !note.conflictOf).toArray()
+  await invoke('quick_card_notes', { notes: notes.map((note) => ({ id: note.id, title: noteTitle(note).slice(0, NAME_MAX) })) })
+}
+
+export interface QuickText {
+  id: string // the text's own: sent twice, it's still saved once
+  text: string
+  note?: string | null // the note's id; none = a Board card
+}
+
+// Where each saved text went, by its id
+const saved = new Map<string, string>()
+
+// Saves it and tells where it went, in the badge's words. A note that's gone, or that couldn't
+// take the text without changing something else in it: a Board card instead.
+export async function saveQuickText({ id, text, note: noteId }: QuickText) {
+  const before = saved.get(id)
+  if (before) return before
+  let place = t('Board')
+  const note = noteId ? await db.notes.get(noteId) : undefined
+  if (note && (await addToNote(note.id, id, text))) {
+    const name = noteTitle(note)
+    place = name.length > BADGE_MAX ? `${name.slice(0, BADGE_MAX).trimEnd()}…` : name
+  } else {
+    if (noteId) place = (await db.notes.get(noteId)) ? t('Board (note not changed)') : t('Board (note not found)')
     await createCard({ id, content: textDoc(text), text, priority: false })
-    syncSoon()
-  } catch (error) {
-    console.error('Quick card not saved', error)
-    ok = false
   }
-  invoke('quick_card_saved', { id, ok }).catch(console.error)
+  saved.set(id, place)
+  return place
+}
+
+// The box keeps the text until this answers. One at a time: the same one may come twice in a row.
+let last: Promise<void> = Promise.resolve()
+function save(sent: QuickText) {
+  last = last.then(async () => {
+    let place: string | null = null
+    try {
+      place = await saveQuickText(sent)
+      syncSoon()
+    } catch (error) {
+      console.error('Quick card not saved', error)
+    }
+    invoke('quick_card_saved', { id: sent.id, place }).catch(console.error)
+  })
 }

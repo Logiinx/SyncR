@@ -3613,12 +3613,17 @@ button {
 .widget-menu-page,
 .widget-menu-page body {
   background: transparent;
-  overflow: hidden;
   user-select: none;
+}
+
+/* Not the body too: it's only as tall as the quick card's box, and would cut its list */
+.widget-menu-page {
+  overflow: hidden;
 }
 
 /* The quick card's box (quickCard.tsx, mockup quick-card.html 1A) */
 .quick-card {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -3628,14 +3633,70 @@ button {
   background: var(--bg-overlay);
 }
 
-/* Where the text goes */
+/* Where the text goes: opens the list of places */
 .quick-card-place {
   display: flex;
   flex: none;
   align-items: center;
   gap: 6px;
+  max-width: 220px;
   height: 28px;
   padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.quick-card-place:hover,
+.quick-card-place.open {
+  background: var(--border);
+  color: var(--text);
+}
+
+.quick-card-place svg,
+.quick-card-places svg {
+  flex: none;
+}
+
+.quick-card-place span,
+.quick-card-places span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The list: under the first line, over the next ones, so it always fits in the window (400 px) */
+.slash-menu.quick-card-list {
+  position: absolute;
+  top: 48px;
+  left: 8px;
+  width: 260px;
+  max-height: calc(100vh / var(--zoom, 1) - 72px); /* room for its shadow */
+  border-color: var(--border-strong);
+  overflow: hidden;
+  font-size: 14px;
+}
+
+.quick-card-list .game-search-bar {
+  flex: none;
+  margin-bottom: 4px;
+}
+
+.quick-card-list .game-search-bar input {
+  padding: 6px 0;
+}
+
+.quick-card-places {
+  overflow-y: auto;
+}
+
+.quick-card-places button {
+  width: 100%;
+}
+
+.quick-card-places p {
+  margin: 0;
+  padding: 6px 10px;
   color: var(--text-dim);
   font-size: 13px;
 }

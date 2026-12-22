@@ -13,6 +13,7 @@ import { Color, TextStyle } from '@tiptap/extension-text-style'
 import { Highlight } from '@tiptap/extension-highlight'
 import { syncSoon } from './autoSync'
 import { noteTitle, registerFlush, saveNoteContent, type Note } from './db'
+import { addToEditor, onAddToNote } from './addToNote'
 import { ownSaves } from './ownSaves'
 import { showOutsideChange } from './outsideChange'
 import { endSession } from './noteHistory'
@@ -205,11 +206,23 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     document.addEventListener('visibilitychange', onVisibility)
     // Sync and the last sync before closing save this editor's waiting edit first (db.ts)
     const unregister = registerFlush(saveNow)
+    // Text from the quick card goes in here, not in the saved note under this editor. Asked again
+    // after a save that failed, it's in already: only saved.
+    const added = new Set<string>()
+    const stopAdding = onAddToNote(note.id, async (id, text, saved) => {
+      if (!added.has(id) && !addToEditor(editor, text, saved)) return false
+      added.add(id)
+      window.clearTimeout(saveTimer.current)
+      saveTimer.current = undefined
+      await save(editor)
+      return true
+    })
 
     return () => {
       editor.off('blur', saveAndSync)
       document.removeEventListener('visibilitychange', onVisibility)
       unregister()
+      stopAdding()
       // The note is closed (tab closed, other note opened): save a waiting edit, then end its
       // editing session (a note history snapshot, noteHistory.ts)
       saveNow().then(() => endSession(note.id))

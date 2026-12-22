@@ -11,3 +11,8 @@ export function fold(text: string) {
   }
   return { folded, from }
 }
+
+// What's typed in a search box, as folded words (all of them must be found, in any order)
+export function searchWords(query: string) {
+  return fold(query).folded.split(/\s+/).filter(Boolean)
+}

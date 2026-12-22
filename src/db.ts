@@ -690,12 +690,40 @@ export function watchNoteEdits(watcher: EditWatcher) {
   editWatcher = watcher
 }
 
-export async function saveNoteContent(id: string, content: JSONContent, text: string) {
+// Saves under way, also the last one of an editor that was just closed
+const saves = new Set<Promise<void>>()
+
+export function saveNoteContent(id: string, content: JSONContent, text: string) {
+  const save = writeNote(id, content, text)
+  saves.add(save)
+  const done = () => void saves.delete(save)
+  save.then(done, done)
+  return save
+}
+
+async function writeNote(id: string, content: JSONContent, text: string) {
   const before = await db.notes.get(id)
   await db.notes.update(id, { content, text, updatedAt: Date.now() })
   changed()
   // Not waited for: saving never waits for note history (its work runs in order on its own)
   if (before) void editWatcher?.(before, { ...before, content, text }).catch(() => {})
+}
+
+// Changes a note that isn't open in an editor: its newest version, read and written in one go.
+// change: what it becomes, null = leave it as it is. False: nothing written (or no such note).
+export async function changeSavedNote(id: string, change: (note: Note) => { content: JSONContent; text: string } | null) {
+  await Promise.allSettled(saves) // or an editor just closed could write its text over this
+  const written = await db.transaction('rw', db.notes, async () => {
+    const before = await db.notes.get(id)
+    const after = before && change(before)
+    if (!after) return null
+    await db.notes.update(id, { ...after, updatedAt: Date.now() })
+    return { before, after }
+  })
+  if (!written) return false
+  changed()
+  void editWatcher?.(written.before, { ...written.before, ...written.after }).catch(() => {})
+  return true
 }
 
 // Empty title = go back to the automatic title (first line).

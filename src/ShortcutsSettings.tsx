@@ -99,7 +99,7 @@ export default function ShortcutsSection() {
     {
       title: t('Anywhere in Windows'),
       lines: [
-        pc && quickCard.on && { name: t('Quick card'), desc: t('Enter saves it. Shift+Enter: new line.'), keys: [keys('Ctrl', 'Alt', 'N')] }, // i18n-ok
+        pc && quickCard.on && { name: t('Quick card'), desc: t('Enter saves it. Shift+Enter: new line. Tab: into a note.'), keys: [keys('Ctrl', 'Alt', 'N')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Save the window in front'), keys: [keys('Ctrl', 'Alt', 'S')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Put it back'), keys: [keys('Ctrl', 'Alt', 'R')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Put back every saved window'), keys: [keys('Ctrl', 'Alt', shift, 'R')] }, // i18n-ok
