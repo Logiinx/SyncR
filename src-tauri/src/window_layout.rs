@@ -39,7 +39,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, TranslateMessage, CHILDID_SELF,
   EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW,
-  WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+  MONITORINFOF_PRIMARY, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const CONTROLLER_CLASS: &str = "SyncRWindowLayoutControl";
@@ -267,6 +267,7 @@ struct Local {
   screens: Vec<(i32, i32, i32, i32)>, // every monitor's rectangle, to see when they change
   quiet_until: Option<Instant>, // right after a screen change: moves aren't saved until then
   taken: Vec<i32>, // the shortcuts Windows refused (another app has them), tried again when Settings opens
+  cornered: Option<Cornered>, // the last window a corner shortcut moved
 }
 
 // A "Where I left it" app's window, followed
@@ -279,7 +280,7 @@ struct Tracked {
 
 thread_local! {
   static LOCAL: RefCell<Local> = const {
-    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None, taken: Vec::new() })
+    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None, taken: Vec::new(), cornered: None })
   };
 }
 
@@ -604,7 +605,7 @@ fn restore_all() {
 
 // ---------- Corners ----------
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Corner {
   BottomLeft,
   BottomRight,
@@ -612,9 +613,22 @@ enum Corner {
   TopRight,
 }
 
-// The window in front to a corner of the screen it's on, inside the free area (above the
-// taskbar). It keeps its size, shrunk only if bigger than that area; a maximized window goes
-// back to its normal size first. Its visible frame touches the edges, so nothing spills onto the
+// Where a corner shortcut left a window
+#[derive(Clone, Copy)]
+struct Cornered {
+  window: isize,
+  corner: Corner,
+  frame: RECT,      // its visible frame then
+  size: (f64, f64), // its size at 100 % scale before any shrinking, so a trip round the screens gives it back
+}
+
+const SAME_PLACE: i32 = 24; // screen pixels: a window this close to where the shortcut left it hasn't been moved (some apps round their size a moment later)
+
+// The window in front to a corner of the screen it's on; the same shortcut again: that corner of the
+// next screen, all of them in turn (user, 2026-12-22). A window already in that corner counts as
+// pressed there. Inside the free area (above the taskbar). It keeps its size (as it looks: screens
+// can have different scales), shrunk only if bigger than that area; a maximized window goes back
+// to its normal size first. Its visible frame touches the edges, so nothing spills onto the
 // next screen. A "Where I left it" app remembers it there, like any move of the user's. The video
 // player goes there too (out of full screen first); saving it stays with its own places (Ctrl+1…5).
 fn to_corner(corner: Corner) {
@@ -627,16 +641,32 @@ fn to_corner(corner: Corner) {
     badge(false, &words().admin, &name_of(window));
     return;
   }
-  if unsafe { IsZoomed(window) } != 0 {
+  let zoomed = unsafe { IsZoomed(window) } != 0;
+  if zoomed {
     change(window, Action::Restore, [0; 4]);
   }
-  let monitor = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
-  let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..unsafe { std::mem::zeroed() } };
-  // info has its size set, as Windows asks
-  let (Some(now), true) = (frame(window), unsafe { GetMonitorInfoW(monitor, &mut info) } != 0) else { return };
-  let free = info.rcWork;
+  let here = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
+  let screens = screens_in_order();
+  let (Some(before), Some(at)) = (frame(window), screens.iter().position(|(monitor, _)| *monitor == here)) else { return };
+  let last = LOCAL.with_borrow(|local| local.cornered).filter(|last| last.window == window as isize && !zoomed);
+  let there = !zoomed && (in_corner(corner, &before, &screens[at].1) || last.is_some_and(|last| last.corner == corner && near(&last.frame, &before, SAME_PLACE)));
+  let (monitor, free) = screens[if there { (at + 1) % screens.len() } else { at }];
+  let size = match last {
+    Some(last) if near(&last.frame, &before, 2) => last.size,
+    _ => (f64::from(before.right - before.left) / scale_of(here), f64::from(before.bottom - before.top) / scale_of(here)),
+  };
+  let scale = scale_of(monitor);
+  let now = RECT { left: 0, top: 0, right: (size.0 * scale).round() as i32, bottom: (size.1 * scale).round() as i32 }; // its size there
+  if monitor != here {
+    // On that screen first: its borders are measured there. Twice, as below: another scale makes
+    // the app resize itself.
+    let rough = corner_spot(corner, &now, &free, &RECT { left: 0, top: 0, right: 0, bottom: 0 });
+    for _ in 0..2 {
+      move_frame(window, &rough);
+    }
+  }
   let hide = lock(&CONFIG).as_ref().is_some_and(|config| config.hide_borders);
-  let b = if hide { borders(window, &now) } else { RECT { left: 0, top: 0, right: 0, bottom: 0 } };
+  let b = if hide { borders(window, &frame(window).unwrap_or(before)) } else { RECT { left: 0, top: 0, right: 0, bottom: 0 } };
   let spot = corner_spot(corner, &now, &free, &b);
   // Past an edge that another screen touches, a border may show on that screen: tested
   let next = [
@@ -650,6 +680,8 @@ fn to_corner(corner: Corner) {
   for _ in 0..2 {
     move_frame(window, &target);
   }
+  let cornered = Cornered { window: window as isize, corner, frame: frame(window).unwrap_or(target), size };
+  LOCAL.with_borrow_mut(|local| local.cornered = Some(cornered));
   let words = words();
   let text = match corner {
     Corner::BottomLeft => words.bottom_left,
@@ -658,6 +690,49 @@ fn to_corner(corner: Corner) {
     Corner::TopRight => words.top_right,
   };
   badge(true, &text, &name_of(window));
+}
+
+// The screens with their free area (without the taskbar), numbered as in Settings
+// (ScreensDrawing.tsx): the main one, then the others from left to right
+fn screens_in_order() -> Vec<(HMONITOR, RECT)> {
+  let mut screens: Vec<(HMONITOR, MONITORINFO)> = monitor_handles()
+    .into_iter()
+    .filter_map(|monitor| {
+      let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..unsafe { std::mem::zeroed() } };
+      // info has its size set, as Windows asks
+      (unsafe { GetMonitorInfoW(monitor, &mut info) } != 0).then_some((monitor, info))
+    })
+    .collect();
+  screens.sort_by_key(|(_, info)| (info.dwFlags & MONITORINFOF_PRIMARY == 0, info.rcMonitor.left));
+  screens.into_iter().map(|(monitor, info)| (monitor, info.rcWork)).collect()
+}
+
+// The two edges of that corner touch the free area's (a few pixels off with hidden borders)
+fn in_corner(corner: Corner, frame: &RECT, free: &RECT) -> bool {
+  let touch = |a: i32, b: i32| (a - b).abs() <= 8;
+  let side = match corner {
+    Corner::BottomLeft | Corner::TopLeft => touch(frame.left, free.left),
+    Corner::BottomRight | Corner::TopRight => touch(frame.right, free.right),
+  };
+  side
+    && match corner {
+      Corner::TopLeft | Corner::TopRight => touch(frame.top, free.top),
+      Corner::BottomLeft | Corner::BottomRight => touch(frame.bottom, free.bottom),
+    }
+}
+
+// Every edge within this many pixels
+fn near(a: &RECT, b: &RECT, most: i32) -> bool {
+  [a.left - b.left, a.top - b.top, a.right - b.right, a.bottom - b.bottom].iter().all(|gap| gap.abs() <= most)
+}
+
+// Windows' scale of a screen (1.25 = 125 %)
+fn scale_of(monitor: HMONITOR) -> f64 {
+  let (mut dpi, mut dpi_y) = (96u32, 96u32);
+  if unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dpi_y) } != 0 {
+    dpi = 96;
+  }
+  f64::from(dpi) / 96.0
 }
 
 // Where the frame goes in that corner of the free area, its borders b past the edges:
@@ -1514,4 +1589,34 @@ fn class_name(window: HWND) -> String {
 
 fn wide(text: &str) -> Vec<u16> {
   text.encode_utf16().chain(Some(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  const FREE: RECT = RECT { left: 3840, top: 0, right: 6400, bottom: 1392 };
+
+  #[test]
+  fn knows_a_window_already_in_the_corner() {
+    let now = RECT { left: 0, top: 0, right: 900, bottom: 700 };
+    let none = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let border = RECT { left: 2, top: 2, right: 2, bottom: 2 };
+    let all = [Corner::BottomLeft, Corner::BottomRight, Corner::TopLeft, Corner::TopRight];
+    for corner in all {
+      for b in [&none, &border] {
+        let spot = corner_spot(corner, &now, &FREE, b);
+        for other in all {
+          assert_eq!(in_corner(other, &spot, &FREE), other == corner, "{corner:?} seen as {other:?}");
+        }
+      }
+    }
+    assert!(!in_corner(Corner::BottomLeft, &RECT { left: 3900, top: 600, right: 4800, bottom: 1392 }, &FREE));
+  }
+
+  #[test]
+  fn a_window_bigger_than_the_screen_is_shrunk() {
+    let spot = corner_spot(Corner::TopRight, &RECT { left: 0, top: 0, right: 3000, bottom: 2000 }, &FREE, &RECT { left: 0, top: 0, right: 0, bottom: 0 });
+    assert_eq!((spot.left, spot.top, spot.right, spot.bottom), (FREE.left, FREE.top, FREE.right, FREE.bottom));
+  }
 }

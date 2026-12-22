@@ -105,7 +105,7 @@ export default function ShortcutsSection() {
         pc && windowLayout.on && { name: t('Put back every saved window'), keys: [keys('Ctrl', 'Alt', shift, 'R')] }, // i18n-ok
         pc && windowLayout.on && {
           name: t('Move it to a corner'),
-          desc: t('Ctrl+Alt and the key at that corner.'),
+          desc: t('Ctrl+Alt and the key at that corner. Again: the next screen.'),
           keys: [t('Home|key'), t('PgUp|key'), t('End|key'), t('PgDn|key')], // as on Window Layout's page
           corners: true,
         },

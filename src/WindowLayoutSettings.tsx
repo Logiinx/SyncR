@@ -60,8 +60,8 @@ export default function WindowLayoutSection() {
         <SettingRow label={t('Put back every saved window')} desc={taken.includes('restoreAll') ? takenLine(t('Taken by another app')) : t('One window of each saved app.')}>
           <kbd className={key('restoreAll')}>{RESTORE_ALL_KEY}</kbd>
         </SettingRow>
-        <SettingRow label={t('Move it to a corner')} desc={corners.length ? takenLine(takenCorners) : t('Ctrl+Alt and the key at that corner.')}
-          about={t('Of the screen it’s on, just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.')}>
+        <SettingRow label={t('Move it to a corner')} desc={corners.length ? takenLine(takenCorners) : t('Ctrl+Alt and the key at that corner. Again: the next screen.')}
+          about={t('On the screen it’s on, then on the next one each time you press again. Just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.')}>
           <span className="settings-keys-corners">
             {cornerKeys().map(({ name, label }) => (
               <kbd key={name} className={key(name)}>{label}</kbd>
