@@ -3387,6 +3387,17 @@ button {
   min-width: 0;
 }
 
+/* The sender's real address (SenderAddress in MailReader.tsx) */
+.mail-reader-address {
+  color: var(--text-dim);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.mail-reader-address span {
+  color: var(--text);
+}
+
 .mail-reader-head .back-button {
   font-size: 13px;
 }

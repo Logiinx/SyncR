@@ -18,7 +18,8 @@ import { imageMenuItems } from './image'
 import { currentZoom } from './appearance'
 
 // A mail opened to read, in the desktop pop-up (which grows into a bigger window meanwhile,
-// ReminderPopup.tsx). Head: ‹ Back (to the list), when + account, sender, subject, ✕ (= Done).
+// ReminderPopup.tsx). Head: ‹ Back (to the list), when + account, sender, their real address,
+// subject, ✕ (= Done).
 // Then the mail, then the card's bar across the bottom: Done · Mark as unread · trash.
 // The mail shows in a sandboxed frame: no scripts run, and a content policy blocks anything
 // from the web (images, fonts, styles: they can tell the sender you opened it) until "Show
@@ -152,6 +153,7 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
         <div className="mail-reader-title">
           <MailWhen alert={alert} />
           <span className="reminder-alert-text">{alert.from}</span>
+          <SenderAddress name={alert.from} address={body?.sender} />
           <span className="mail-alert-subject">{alert.subject}</span>
         </div>
         <CloseButton onClick={() => onAction('mail-close')} />
@@ -220,6 +222,21 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
         <ContextMenu x={imageMenu.x} y={imageMenu.y} items={imageMenuItems(imageMenu.src, { save: true })} onClose={() => setImageMenu(null)} />
       )}
     </div>
+  )
+}
+
+// The sender's real address under their name, which anyone can choose: the part after the @ (who
+// really sent it) brighter. Long ones wrap, never cut: their end matters most. It comes with the
+// mail's text (undefined: loading, its line is kept free so nothing moves). None when unreadable
+// or when it's already what shows as the name.
+function SenderAddress({ name, address }: { name: string; address: string | undefined }) {
+  if (address === undefined) return <span className="mail-reader-address">{'\u00a0'}</span>
+  if (!address || address === name.toLowerCase()) return null
+  const at = address.lastIndexOf('@') + 1
+  return (
+    <span className="mail-reader-address">
+      {address.slice(0, at)}<span>{address.slice(at)}</span>
+    </span>
   )
 }
 

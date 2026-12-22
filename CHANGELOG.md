@@ -13,6 +13,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** grid or list: a narrow window and a wide one each keep their choice
 
 **Mail** (PC only)
+- **Better:** an open email shows the sender’s real address under their name
 - **Better:** a line says why when Gmail refuses to delete, archive or mark an email
 - **Fixed:** Escape did nothing after a click inside an email
 
