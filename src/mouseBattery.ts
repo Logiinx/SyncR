@@ -6,7 +6,7 @@ import { lowerFirst, percentText, plural, subscribe as onLanguageChange, t } fro
 import { clockTime, lineTime } from './dates'
 import { isPcApp } from './platform'
 import type { StripSize } from './hardware'
-import { daysLeft, fullAt, loadHistory, recordStatus } from './mouseBatteryHistory'
+import { daysLeft, fullAt, loadHistory, percentAt, recordStatus } from './mouseBatteryHistory'
 
 // Mouse battery module (PC, Settings → Hardware): its settings, kept on this device, never synced.
 // The checks and the taskbar strip are in Rust (mouse_battery.rs, strip.rs): this sends them the
@@ -15,14 +15,16 @@ import { daysLeft, fullAt, loadHistory, recordStatus } from './mouseBatteryHisto
 export interface MouseBatterySettings {
   on: boolean // shows the mouse and its percent inside the taskbar, left of the notification area
   low: number // at or below this percent, the number turns red
+  evening: number // the hour the evening warning comes from (0: off)
   size: StripSize // the strip's text and mouse
   look: StripLook // the percent, a ring around the mouse filled to the level, or both
   warned: boolean // "✕ quits SyncR, and the battery with it" was shown once
 }
 
 const KEY = 'syncr.mouseBattery'
-const DEFAULTS: MouseBatterySettings = { on: false, low: 15, size: 'large', look: 'number', warned: false }
+const DEFAULTS: MouseBatterySettings = { on: false, low: 15, evening: 21, size: 'large', look: 'number', warned: false }
 export const LOW_LEVELS = [5, 10, 15, 20, 25, 30, 40, 50]
+export const EVENINGS = [18, 19, 20, 21, 22, 23]
 export type StripLook = 'number' | 'ring' | 'both'
 export const STRIP_LOOKS: [StripLook, () => string][] = [
   ['number', () => t('Number')],
@@ -38,7 +40,7 @@ export function saveMouseBattery(change: Partial<MouseBatterySettings>) {
   write(KEY, current)
   listeners.forEach((listener) => listener())
   send()
-  if (!current.on) saveLowAlert(null)
+  if (!current.on || (!current.evening && loadLowAlert()?.evening)) saveLowAlert(null)
 }
 
 function subscribe(listener: () => void) {
@@ -92,10 +94,39 @@ export function startMouseBattery() {
 export interface LowAlert {
   percent: number
   at: number // when it first showed (ms)
+  evening?: boolean // the evening warning: not low yet, but it would be the next day
 }
 export const LOW_ALERT_KEY = 'syncr.mouseBattery.alert'
 export const LOW_ALERT_ID = 'mouse-battery-low' // its id in the pop-up's messages
 let armed = true // memory only: a new start warns again
+let lowShown = 0 // when the low card last showed (ms), memory only
+
+// The evening warning ("Charge the mouse tonight", user 2026-12-22): once an evening, from the hour
+// picked in Settings until 4:00, only when the mouse would get to the low level before the end of
+// the next day. A kept date, so a restart doesn't show it twice.
+const EVENING_KEY = 'syncr.mouseBattery.evening' // the last evening it showed (its midnight, ms)
+const EVENING_ENDS = 4 // o'clock
+const AFTER_LOW = 3 * 3600 * 1000 // not this soon after the low card, which says the same
+
+// The evening it is now: its day's midnight (ms), null outside it
+export function eveningNow(now: number, hour: number): number | null {
+  const date = new Date(now)
+  const night = date.getHours() < EVENING_ENDS
+  if (!hour || (!night && date.getHours() < hour)) return null
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - (night ? 1 : 0)).getTime()
+}
+
+function chargeTonight(percent: number) {
+  const now = Date.now()
+  const evening = eveningNow(now, current.evening)
+  if (evening === null || read<number>(EVENING_KEY, 0) === evening || now - lowShown < AFTER_LOW) return false
+  const day = new Date(evening)
+  const nextDayEnds = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime()
+  const then = percentAt(loadHistory(), nextDayEnds)
+  if (percent > current.low && (then === null || then > current.low)) return false
+  write(EVENING_KEY, evening)
+  return true
+}
 
 export const loadLowAlert = () => read<LowAlert | null>(LOW_ALERT_KEY, null)
 
@@ -111,13 +142,14 @@ function checkLow({ last, answering }: MouseBatteryStatus) {
   if (last.charging) {
     if (last.percent > current.low) armed = true
     saveLowAlert(null)
-  } else if (last.percent > current.low) {
-    saveLowAlert(null)
-  } else if (alert) {
-    saveLowAlert({ ...alert, percent: last.percent }) // still showing: its percent follows
-  } else if (armed) {
+  } else if (last.percent <= current.low && armed) {
     armed = false
-    saveLowAlert({ percent: last.percent, at: Date.now() })
+    lowShown = Date.now()
+    saveLowAlert({ percent: last.percent, at: lowShown }) // in place of the evening one
+  } else if (alert && (alert.evening ? eveningNow(Date.now(), current.evening) !== null : last.percent <= current.low)) {
+    saveLowAlert({ ...alert, percent: last.percent }) // still showing: its percent follows
+  } else {
+    saveLowAlert(chargeTonight(last.percent) ? { percent: last.percent, at: Date.now(), evening: true } : null)
   }
 }
 

@@ -48,7 +48,11 @@ export function BatteryCard({ alert, ...rest }: CardProps & { alert: LowAlert })
       at={alert.at}
       device={t('Teevolution Terra Pro')}
       title={t('Mouse battery')}
-      text={t('Mouse battery low: {percent}', { percent: percentText(alert.percent) })}
+      text={
+        alert.evening
+          ? t('Charge the mouse tonight: {percent} left', { percent: percentText(alert.percent) })
+          : t('Mouse battery low: {percent}', { percent: percentText(alert.percent) })
+      }
       {...rest}
     />
   )

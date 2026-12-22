@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 // The mouse battery's low warning (mouseBattery.ts): when the card for the pop-up shows and goes.
 // The checks come from Rust as "mouse-battery" events: here they're sent by hand. localStorage
@@ -9,7 +9,7 @@ const env = vi.hoisted(() => ({
   handlers: new Map<string, (event: { payload: unknown }) => void>(),
 }))
 
-vi.mock('../src/i18n', () => ({ t: (text: string) => text, percentText: (n: number) => `${n}%`, subscribe: () => () => {} }))
+vi.mock('../src/i18n', () => ({ t: (text: string) => text, percentText: (n: number) => `${n}%`, plural: (n: number, one: string) => one, subscribe: () => () => {} }))
 vi.mock('../src/dates', () => ({ clockTime: () => '' }))
 vi.mock('../src/localState', () => ({
   read: (key: string, fallback: unknown) => (env.store.has(key) ? env.store.get(key) : fallback),
@@ -28,7 +28,7 @@ type Battery = typeof import('../src/mouseBattery')
 let battery: Battery
 
 // A fresh start of SyncR with these settings
-async function start(settings = { on: true, low: 15 }) {
+async function start(settings: Record<string, unknown> = { on: true, low: 15, evening: 0 }) {
   vi.resetModules()
   env.handlers.clear()
   env.store.set('syncr.mouseBattery', { ...settings, warned: true })
@@ -121,6 +121,100 @@ describe('low battery card', () => {
     battery.saveMouseBattery({ on: false })
     expect(card()).toBeNull()
     check(5)
+    expect(card()).toBeNull()
+  })
+})
+
+describe('evening warning', () => {
+  const DAY = 24 * 3600 * 1000
+  const on = { on: true, low: 15, evening: 21 }
+  const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
+  afterEach(() => void vi.useRealTimers())
+
+  // Unplugged two days before at 100 %, now at this percent: what it lost a day is the drain
+  function now(time: number, percent: number, perDay = 10) {
+    vi.useFakeTimers({ now: time, toFake: ['Date'] })
+    const unplugged = time - 2 * DAY
+    const cycle = { unplugged, lastCharging: 100, start: unplugged, startPercent: percent + 2 * perDay, settled: true, end: time, endPercent: percent, done: false }
+    env.store.set('syncr.mouseBattery.history', { readings: [{ at: time, percent, charging: false, mv: 3800 }], cycles: [cycle] })
+    check(percent)
+  }
+
+  test('only from its hour, when the next day would bring it to the low level', async () => {
+    await start(on)
+    now(at(10, 20, 59), 25)
+    expect(card()).toBeNull()
+    now(at(10, 21), 40) // 27 h at 10 % a day: 29 % left
+    expect(card()).toBeNull()
+    now(at(10, 21), 25) // 14 % left
+    expect(card()).toMatchObject({ percent: 25, evening: true })
+  })
+
+  test('once an evening, also after midnight and a restart, again the next one', async () => {
+    await start(on)
+    now(at(10, 21), 25)
+    battery.closeLowAlert()
+    now(at(10, 23), 24)
+    expect(card()).toBeNull()
+    await start(on)
+    now(at(11, 1), 24)
+    expect(card()).toBeNull()
+    now(at(11, 21), 20)
+    expect(card()?.evening).toBe(true)
+  })
+
+  test('after midnight it is still that evening, until 4:00', async () => {
+    await start(on)
+    now(at(11, 4), 16)
+    expect(card()).toBeNull()
+    now(at(11, 3, 59), 16)
+    expect(card()?.evening).toBe(true)
+  })
+
+  test('its percent follows, the low card takes its place, charging removes it', async () => {
+    await start(on)
+    now(at(10, 21), 17)
+    now(at(10, 21, 30), 16)
+    expect(card()).toMatchObject({ percent: 16, evening: true })
+    now(at(10, 22), 15)
+    expect(card()).toMatchObject({ percent: 15 })
+    expect(card()?.evening).toBeUndefined()
+    check(15, true)
+    expect(card()).toBeNull()
+  })
+
+  test('already low: not right after the low card, but later that evening', async () => {
+    await start(on)
+    now(at(10, 20), 15)
+    battery.closeLowAlert()
+    now(at(10, 21), 14)
+    expect(card()).toBeNull()
+    now(at(10, 23, 1), 14)
+    expect(card()?.evening).toBe(true)
+  })
+
+  test('left open all night, it goes at 4:00', async () => {
+    await start(on)
+    now(at(10, 21), 25)
+    now(at(11, 4), 24)
+    expect(card()).toBeNull()
+  })
+
+  test('drain not known yet: nothing', async () => {
+    await start(on)
+    vi.useFakeTimers({ now: at(10, 21), toFake: ['Date'] })
+    check(25)
+    expect(card()).toBeNull()
+  })
+
+  test('off: nothing, and turning it off removes the card', async () => {
+    await start({ ...on, evening: 0 })
+    now(at(10, 21), 25)
+    expect(card()).toBeNull()
+    await start(on)
+    now(at(10, 21), 25)
+    expect(card()).not.toBeNull()
+    battery.saveMouseBattery({ evening: 0 })
     expect(card()).toBeNull()
   })
 })

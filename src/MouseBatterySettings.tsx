@@ -2,15 +2,15 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import Dialog from './Dialog'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
-import { lineTime } from './dates'
+import { clockTime, lineTime } from './dates'
 import { loadBackground } from './desktop'
 import { STRIP_SIZES, type StripSize } from './hardware'
 import { percentText, t } from './i18n'
 import { withIcon } from './richText'
-import { LOW_LEVELS, STRIP_LOOKS, saveMouseBattery, type StripLook, useMouseBattery, useMouseBatteryStatus } from './mouseBattery'
+import { EVENINGS, LOW_LEVELS, STRIP_LOOKS, saveMouseBattery, type StripLook, useMouseBattery, useMouseBatteryStatus } from './mouseBattery'
 
 // Settings → Mouse battery (a click on the taskbar strip opens it): on or off, what it shows now,
-// and the low level (mouseBattery.ts)
+// the low level and the evening warning (mouseBattery.ts)
 export default function MouseBatterySection() {
   const settings = useMouseBattery()
   // Turning it on while ✕ quits SyncR warns once: the battery only shows while SyncR runs
@@ -59,6 +59,20 @@ export default function MouseBatterySection() {
                 {percentText(level)}
               </option>
             ))}
+          </select>
+        </SettingRow>
+        <SettingRow
+          label={t('Evening warning')}
+          desc={t('To charge it tonight, only if it needs it.')}
+          about={t('From this time, once, when the battery would get to the low level before the end of the next day.')}
+        >
+          <select value={settings.evening} onChange={(e) => saveMouseBattery({ evening: Number(e.target.value) })}>
+            {EVENINGS.map((hour) => (
+              <option key={hour} value={hour}>
+                {clockTime(new Date().setHours(hour, 0, 0, 0))}
+              </option>
+            ))}
+            <option value={0}>{t('Off|alert')}</option>
           </select>
         </SettingRow>
         <SettingRow label={t('Strip size')}>

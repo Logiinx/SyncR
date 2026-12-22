@@ -424,6 +424,11 @@ export const settings = {
   'The number turns red and the pop-up warns you.': 'Le nombre passe en rouge et le pop-up vous prévient.',
   'At or below this level, once. It warns again only after the mouse has charged above it.': 'À ce niveau ou en dessous, une fois. Il ne prévient à nouveau qu’après une recharge au-dessus de ce niveau.',
   'Mouse battery low: {percent}': 'Batterie de la souris faible : {percent}',
+  'Charge the mouse tonight: {percent} left': 'Rechargez la souris ce soir : reste {percent}',
+  'Evening warning': 'Alerte du soir',
+  'To charge it tonight, only if it needs it.': 'Pour la recharger le soir, seulement si besoin.',
+  'From this time, once, when the battery would get to the low level before the end of the next day.':
+    'À partir de cette heure, une fois, quand la batterie atteindrait le niveau faible avant la fin du lendemain.',
   // The strip's pop-up (MouseBatteryPopup.tsx)
   'Mouse battery settings': 'Paramètres de la batterie de la souris',
   Charging: 'En charge',

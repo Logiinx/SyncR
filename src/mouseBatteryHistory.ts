@@ -136,6 +136,14 @@ export function daysLeft(history: History): number | null {
   return (correctedNow(history, last) ?? last.percent) / rate
 }
 
+// The percent expected at that time (ms) at the current drain (null: not known, or charging)
+export function percentAt(history: History, at: number): number | null {
+  const last = history.readings[history.readings.length - 1]
+  const rate = drainRate(history)
+  if (!last || !rate) return null
+  return (correctedNow(history, last) ?? last.percent) - (rate * (at - last.at)) / DAY
+}
+
 // The jump expected at the next unplug: the last 3 known averaged (null: fewer than 2 known)
 function expectedJump(history: History): number | null {
   const jumps = history.cycles.map(jump).filter((n): n is number => n != null).slice(-3)
