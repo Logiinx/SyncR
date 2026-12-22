@@ -81,9 +81,11 @@
         </activity>
 
         <!-- "Send to PC" in Android's Share menu, text and files; turned on only while paired
-             (ShareToPc.kt). Its own task, so SyncR doesn't come forward. -->
+             (ShareToPc.kt). Its own task, so SyncR doesn't come forward. configChanges: folding or
+             turning the phone must not start it again, which would send the text twice. -->
         <activity
             android:name=".ShareToPc"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode"
             android:label="@string/share_to_pc"
             android:theme="@style/Theme.syncr.Invisible"
             android:enabled="false"
@@ -146,7 +148,7 @@
 
         <!-- The "Send to PC" quick settings tile (ClipboardTile.kt) and its small box, which reads
              the clipboard and sends it (ClipTileBox.kt). Its own task, so SyncR doesn't come
-             forward. -->
+             forward. configChanges: as for ShareToPc. -->
         <service
             android:name=".ClipboardTile"
             android:label="@string/share_to_pc"
@@ -159,6 +161,7 @@
         </service>
         <activity
             android:name=".ClipTileBox"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode"
             android:theme="@style/Theme.syncr.Invisible"
             android:exported="false"
             android:excludeFromRecents="true"
