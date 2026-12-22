@@ -44,6 +44,7 @@
     "allow-phone-clipboard-shortcut",
     "allow-phone-files-send",
     "allow-phone-files-cancel",
+    "allow-phone-files-end",
     "allow-phone-files-pick",
     "allow-phone-files-folder",
     "allow-phone-files-pick-folder",

@@ -721,6 +721,7 @@ pub fn run() {
       phone_clipboard::pc::phone_clipboard_shortcut,
       phone_files::pc::phone_files_send,
       phone_files::pc::phone_files_cancel,
+      phone_files::pc::phone_files_end,
       phone_files::pc::phone_files_pick,
       phone_files::pc::phone_files_folder,
       phone_files::pc::phone_files_pick_folder,

@@ -168,6 +168,12 @@ export function closeSend(row: SendRow) {
   else void invoke('phone_files_cancel', { id: row.id }).catch((error) => console.error('Phone files:', error))
 }
 
+// Before SyncR closes (Quit, an update): the transfers stop and remove what they had saved
+// (3 s at most), so no cut file stays on this PC
+export async function endTransfers() {
+  if (isPcApp()) await invoke('phone_files_end').catch((error) => console.error('Phone files:', error))
+}
+
 export function tryAgain(row: SendRow) {
   remove(row.id)
   sendFiles(row.paths)

@@ -137,6 +137,8 @@ pub mod pc {
 
   /// How long a send waits for the phone to connect before it fails
   const CONNECT_TIME: Duration = Duration::from_secs(10);
+  /// How long closing SyncR waits for the transfers to stop (a stuck one is cut after 2 s)
+  const END_TIME: Duration = Duration::from_secs(3);
 
   struct Job {
     id: u64,
@@ -260,6 +262,25 @@ pub mod pc {
     if let Some(cancel) = cancel {
       std::thread::spawn(move || cancel.cancel()); // may tell the phone: never on the main thread
     }
+  }
+
+  /// SyncR is about to close (Quit, an update): every transfer is cancelled, and this waits (3 s at
+  /// most) until each has removed what it had saved. Closing in the middle would leave a cut file
+  /// under its normal name.
+  #[tauri::command]
+  pub async fn phone_files_end(app: AppHandle) -> Result<(), String> {
+    crate::phone_service::off_main(move || {
+      let state = app.state::<PcFiles>();
+      let going: Vec<Arc<Cancel>> = state.cancels.lock().unwrap().values().cloned().collect();
+      for cancel in going {
+        std::thread::spawn(move || cancel.cancel());
+      }
+      let until = Instant::now() + END_TIME;
+      while !state.cancels.lock().unwrap().is_empty() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+      }
+    })
+    .await
   }
 
   /// Windows' file picker (several files; folders go by drop or Send to). None: cancelled.
@@ -544,7 +565,9 @@ pub mod phone {
         around: Box::new(around),
         queue: Mutex::default(),
         cancels: Mutex::default(),
-        next: AtomicU64::new(0),
+        // From the clock, not 0: Android's notifications outlive this process and carry their
+        // transfer's number, so a new process must not use the same ones again
+        next: AtomicU64::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_secs())),
       });
       let weak = Arc::downgrade(&phone);
       files.on_offered(Arc::new(move |number, batch| {

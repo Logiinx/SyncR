@@ -3,6 +3,7 @@ import { relaunch } from '@tauri-apps/plugin-process'
 import { invoke } from '@tauri-apps/api/core'
 import { finalSync } from './autoSync'
 import { t } from './i18n'
+import { endTransfers } from './phoneFiles'
 import { isAndroidApp, isPcApp } from './platform'
 
 // A newer version found by either app. install: downloads it (onProgress gets the downloaded
@@ -50,9 +51,9 @@ export async function findUpdate(): Promise<FoundUpdate | null> {
   }
 }
 
-// Last sync first (max 5 s): the update closes the app.
+// Last sync first (max 5 s), and files with the phone stopped: the update closes the app.
 export async function installUpdate(update: FoundUpdate, onProgress: (done: number | null) => void) {
-  await finalSync()
+  await Promise.all([finalSync(), endTransfers()])
   await update.install(onProgress)
 }
 

@@ -590,14 +590,21 @@ fn claim<T>(folder: &Path, name: &str, file: bool, make: impl Fn(&Path) -> io::R
   Err(Failure::NotSaved)
 }
 
+// The longest name both systems take (bytes; Windows counts letters, so it's never more there)
+const LONGEST: usize = 255;
+
 fn numbered(name: &str, number: u32, file: bool) -> String {
   if number == 0 {
     return name.to_string();
   }
-  match name.rfind('.').filter(|&dot| file && dot > 0) {
-    Some(dot) => format!("{} ({number}){}", &name[..dot], &name[dot..]),
-    None => format!("{name} ({number})"),
+  let (stem, extension) = name.split_at(name.rfind('.').filter(|&dot| file && dot > 0).unwrap_or(name.len()));
+  let end = format!(" ({number}){extension}");
+  // A very long name makes room for its number
+  let mut cut = stem.len().min(LONGEST.saturating_sub(end.len()));
+  while !stem.is_char_boundary(cut) {
+    cut -= 1;
   }
+  format!("{}{end}", &stem[..cut])
 }
 
 const RESERVED: [&str; 22] = [
@@ -626,10 +633,10 @@ fn clean_name(name: &str) -> Option<String> {
   if RESERVED.contains(&stem.as_str()) {
     clean.insert(0, '_');
   }
-  if clean.len() > 255 {
+  if clean.len() > LONGEST {
     // Cut the name before its extension (kept when short), on a letter
     let extension = clean.rfind('.').filter(|&dot| dot > 0 && clean.len() - dot <= 16).map(|dot| clean[dot..].to_string());
-    let room = 255 - extension.as_ref().map_or(0, String::len);
+    let room = LONGEST - extension.as_ref().map_or(0, String::len);
     let mut end = room;
     while !clean.is_char_boundary(end) {
       end -= 1;
@@ -841,6 +848,10 @@ mod tests {
     assert_eq!(numbered(".env", 2, true), ".env (2)");
     assert_eq!(numbered("notes", 3, true), "notes (3)");
     assert_eq!(numbered("v1.2", 1, false), "v1.2 (1)");
+    // A name already at the limit makes room for its number, on a letter
+    let long = numbered(&format!("a{}.jpg", "é".repeat(125)), 1, true);
+    assert_eq!(long, format!("a{}é (1).jpg", "é".repeat(122)));
+    assert!(long.len() <= LONGEST);
   }
 
   #[test]

@@ -4,7 +4,11 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { listen } from '@tauri-apps/api/event'
 import { finalSync } from './autoSync'
 import { loadBackground, startedHidden } from './desktop'
+import { endTransfers } from './phoneFiles'
 import { isPcApp } from './platform'
+
+// The last sync (max 5 s), and files with the phone stopped cleanly (max 3 s)
+const beforeClosing = async () => void (await Promise.all([finalSync(), endTransfers()]))
 
 // Minimize / maximize / close, drawn by us because the Windows title bar is hidden.
 // Icons: 10×10, same line weight, drawn fully inside the box so nothing gets clipped.
@@ -35,12 +39,12 @@ function WindowControls() {
         event.preventDefault()
         return win.hide()
       }
-      return finalSync()
+      return beforeClosing()
     })
     // The tray menu's Quit (lib.rs): gone from the screen at once, the same last sync, then closed
     const stopQuit = listen('tray-quit', async () => {
       await win.hide()
-      await finalSync()
+      await beforeClosing()
       await win.destroy()
     })
     return () => {
