@@ -114,9 +114,12 @@ export function removedFiles(folder: string, table: { get: (id: string) => Promi
     const all = read<Record<string, string[]>>(FILES_KEY, {})
     const left: string[] = []
     for (const id of all[folder] ?? []) if (inDropbox.has(id) && !(await table.get(id))) left.push(id)
-    if (left.length) all[folder] = left
-    else delete all[folder]
-    write(FILES_KEY, all)
+    // Read again: more can have been added during the wait (removeOldVideos)
+    const now = read<Record<string, string[]>>(FILES_KEY, {})
+    const added = (now[folder] ?? []).filter((id) => !all[folder]?.includes(id))
+    if (left.length || added.length) now[folder] = [...left, ...added]
+    else delete now[folder]
+    write(FILES_KEY, now)
     return left
   }
 }

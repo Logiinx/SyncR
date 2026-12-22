@@ -114,11 +114,16 @@ export async function betterTitles(): Promise<Map<string, string>> {
   return new Map(rows.flatMap((row) => (row.title ? [[row.id, row.title] as const] : [])))
 }
 
+// Every video this device has: a follow's, added by its link, or in a playlist
+export async function videosHere() {
+  const [videos, added, playlists] = await Promise.all([db.videos.toArray(), db.addedVideos.toArray(), db.playlistVideos.toArray()])
+  return new Set([...videos.map((video) => video.id), ...added.map((video) => video.videoId), ...playlists.flatMap((list) => list.videos.map((video) => video.id))])
+}
+
 // Removes the titles of videos this device no longer has (a follow removed, an added video or a
 // playlist gone, an old watched one removed): they'd pile up forever. Asked again if it comes back.
 export async function tidyTitles() {
-  const [rows, videos, added, playlists] = await Promise.all([db.videoTitles.toArray(), db.videos.toArray(), db.addedVideos.toArray(), db.playlistVideos.toArray()])
-  const kept = new Set([...videos.map((video) => video.id), ...added.map((video) => video.videoId), ...playlists.flatMap((list) => list.videos.map((video) => video.id))])
+  const [rows, kept] = await Promise.all([db.videoTitles.toArray(), videosHere()])
   const gone = rows.filter((row) => !kept.has(row.id)).map((row) => row.id)
   if (gone.length) await db.videoTitles.bulkDelete(gone)
 }

@@ -85,6 +85,7 @@ export function replaceInQueue(id: string, next: string) {
 }
 
 export const inQueue = has
+export const queuedIds = () => queue.map((entry) => entry.id)
 
 function subscribe(listener: () => void) {
   listeners.add(listener)

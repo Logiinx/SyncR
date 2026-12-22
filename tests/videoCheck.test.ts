@@ -23,6 +23,8 @@ let playlistReads = 0
 let listed: { id: string; title: string; live?: boolean; upcoming?: boolean; duration?: number }[] = []
 // The list failing: the Worker's error status, or no answer at all (offline)
 let listFails: { status: number; error: string } | 'offline' | null = null
+// What happens on this PC while the Worker answers
+let meanwhile = async () => {}
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 vi.mock('../src/igdb', () => ({
   isComplete: () => true,
@@ -31,6 +33,7 @@ vi.mock('../src/igdb', () => ({
     if (listFails === 'offline') throw Object.assign(new Error('Offline'), { offline: true })
     if (endpoint === 'video/list' && listFails) return new Response(JSON.stringify({ error: listFails.error }), { status: listFails.status })
     if (endpoint === 'video/list') {
+      await meanwhile()
       return json({ videos: listed.map((video) => ({ kind: 'archive', url: '', thumbnail: null, published: new Date().toISOString(), duration: 3600, live: false, ...video })) })
     }
     if (endpoint === 'video/exists') return json({ existing: JSON.parse(body).ids })
@@ -54,7 +57,7 @@ globalThis.fetch = (async () => {
 ;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
 
 const { db } = await import('../src/db')
-const { checkVideos } = await import('../src/video')
+const { checkVideos, removeFollow, setFollowNotify } = await import('../src/video')
 
 const FOLLOW = 'follow-1'
 
@@ -64,6 +67,7 @@ beforeEach(async () => {
   alerted.length = 0
   twitchFails = false
   listFails = null
+  meanwhile = async () => {}
   playing.clear()
   listed = [{ id: '1', title: 'Old stream' }]
   await db.videoFollows.put({
@@ -214,4 +218,41 @@ test('no connection shows only from the second check in a row', async () => {
   listFails = null
   await checkVideos()
   expect(useChecking().errors).toEqual([])
+})
+
+test('a follow removed during its check: no videos left behind, no card', async () => {
+  listed = [{ id: '2', title: 'New stream' }, ...listed]
+  meanwhile = () => removeFollow(FOLLOW)
+  await checkVideos()
+  expect(await db.videos.count()).toBe(0)
+  expect(alerted).toEqual([])
+  expect((store.get('syncr.videoChecked') as Record<string, number>)[FOLLOW]).toBeUndefined()
+})
+
+test('a follow changed during its check: its new choices count', async () => {
+  listed = [{ id: '2', title: 'New stream' }, ...listed]
+  meanwhile = () => setFollowNotify(FOLLOW, false)
+  await checkVideos()
+  expect(await db.videos.get('twitch-2')).toBeTruthy()
+  expect(alerted).toEqual([])
+})
+
+test('a check cut by a database problem doesn’t block the next ones', async () => {
+  const { useChecking } = await import('../src/video')
+  const broken = vi.spyOn(db.videoPlaylists, 'toArray').mockRejectedValueOnce(new Error('disk'))
+  await checkVideos().catch(() => {})
+  broken.mockRestore()
+  expect(useChecking().checking).toBe(false)
+  listed = [{ id: '2', title: 'New stream' }, ...listed]
+  await checkVideos()
+  expect(await db.videos.get('twitch-2')).toBeTruthy()
+})
+
+test('the Queue drops videos this PC no longer has, and keeps the others', async () => {
+  const { addToQueue, inQueue } = await import('../src/videoQueue')
+  addToQueue('youtube-opened-from-a-note')
+  addToQueue('twitch-1')
+  await checkVideos()
+  await vi.waitFor(() => expect(inQueue('youtube-opened-from-a-note')).toBe(false))
+  expect(inQueue('twitch-1')).toBe(true)
 })

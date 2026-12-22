@@ -134,9 +134,10 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
       void markOpened(video.id)
       return { kind: 'video', followId, added: !already }
     }
-    const wasQueued = inQueue(video.id)
-    // Copied again: wanted again, so back to To watch (the Queue never shows watched ones)
-    if (already === 'watched') await setWatched(video.id, false)
+    // Only if it showed there: not a watched one, nor one played from a note's link (in no list)
+    const wasQueued = !!already && !video.watched && inQueue(video.id)
+    // Copied again: wanted again, so back to To watch, a playlist's too (the Queue never shows watched ones)
+    if (video.watched) await setWatched(video.id, false)
     keepLinkTime(video, start)
     queueFirst(video.id)
     return { kind: 'queued', video: { ...video, watched: false }, playlistId, channel, already: wasQueued }

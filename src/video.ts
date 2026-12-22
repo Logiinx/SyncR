@@ -11,10 +11,10 @@ import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './v
 import { forgetPositions } from './videoPositions'
 import { passingStatus, showError } from './hiccups'
 import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
-import { joinedAlone, leaveQueue, replaceInQueue, useQueue } from './videoQueue'
+import { joinedAlone, leaveQueue, queuedIds, replaceInQueue, useQueue } from './videoQueue'
 import { addTwitchGames } from './videoTwitch'
 import { saveMutedAhead } from './mutedSound'
-import { betterTitles, checkTitles, tidyTitles, useDeArrow, withBetterTitle } from './videoTitles'
+import { betterTitles, checkTitles, tidyTitles, useDeArrow, videosHere, withBetterTitle } from './videoTitles'
 import { hasVideo } from './platform'
 import { removeOldVideos } from './videoTidy'
 
@@ -418,8 +418,15 @@ type ListMarks = Record<string, { mark: string; at: number }>
 // One follow. The first time everything back to its start, then back to the last check, however
 // long ago: nothing is skipped after a long time away. An unchanged YouTube list needs nothing
 // more, but it's read in full once a day, as that also finds edited titles and pictures.
-async function checkFollow(follow: VideoFollow) {
+// Gives back the new videos its rules keep, and the follow as it is by then: it can be changed
+// while the sites answer. null: it was removed meanwhile (its videos too), so nothing is saved.
+async function checkFollow(asked: VideoFollow): Promise<{ follow: VideoFollow; found: string[] } | null> {
+  let follow = asked
   let found: string[] = []
+  const followNow = async () => {
+    const now = await db.videoFollows.get(asked.id)
+    return now && !now.deleted ? now : null
+  }
   const lastChecked = read<Record<string, number>>(CHECKED_KEY, {})[follow.id]
   const listMark = read<ListMarks>(LIST_MARKS_KEY, {})[follow.id]
   const request = lastChecked
@@ -431,10 +438,16 @@ async function checkFollow(follow: VideoFollow) {
   const response = await igdbProxyFetch('video/list', JSON.stringify({ platform: follow.platform, id: follow.channelId, ...request }), 60_000)
   const answer = await response.json().catch(() => null)
   if (!response.ok || !(answer?.unchanged || Array.isArray(answer?.videos))) throw Object.assign(new Error(String(answer?.error ?? response.status)), { status: response.status })
+  let now = await followNow()
+  if (!now) return null
+  follow = now
   if (!answer.unchanged) {
     const { fresh, ended } = await saveVideos(follow, answer.videos, !lastChecked)
     // Twitch's website failing only leaves the games for the next check: the list itself was read
     if (follow.platform === 'twitch') await addTwitchGames(follow, ended).catch((e) => console.warn('Twitch games failed', e))
+    now = await followNow()
+    if (!now) return null
+    follow = now
     found = await keptNewVideos(follow, fresh)
     const marks = read<ListMarks>(LIST_MARKS_KEY, {})
     if (answer.mark) marks[follow.id] = { mark: answer.mark, at: Date.now() }
@@ -442,7 +455,7 @@ async function checkFollow(follow: VideoFollow) {
     write(LIST_MARKS_KEY, marks)
   }
   write(CHECKED_KEY, { ...read<Record<string, number>>(CHECKED_KEY, {}), [follow.id]: Date.now() })
-  return found
+  return { follow, found }
 }
 
 // The pop-up's new videos (videoAlerts.ts, PC): a bell follow's new videos, unless this is its
@@ -516,6 +529,16 @@ export async function checkVideos(only?: string[]) {
   }
   checking = true
   checkChanged()
+  try {
+    await checkRounds(only)
+  } finally {
+    // Also after a problem (the database): or no check would run again until SyncR restarts
+    checking = false
+    checkChanged()
+  }
+}
+
+async function checkRounds(only?: string[]) {
   do {
     checkAgain = false
     stoppedOffline = false
@@ -524,7 +547,8 @@ export async function checkVideos(only?: string[]) {
     const every = checkEvery(follows, read<ListMarks>(LIST_MARKS_KEY, {}))
     for (const follow of follows.filter((follow) => !only || only.includes(follow.id))) {
       try {
-        alertNewVideos(follow, await checkFollow(follow), every)
+        const checked = await checkFollow(follow)
+        if (checked) alertNewVideos(checked.follow, checked.found, every)
         failures.delete(follow.id)
       } catch (e) {
         // Offline: one message, no need to try the others
@@ -562,14 +586,23 @@ export async function checkVideos(only?: string[]) {
       await removeOldVideos(listed).catch((e) => console.warn('Removing old videos failed', e))
     }
     if (!stoppedOffline) void tidyTitles().catch((e) => console.warn('Tidying video titles failed', e))
+    if (!stoppedOffline) void tidyQueue().catch((e) => console.warn('Tidying the Queue failed', e))
     // Also what failed earlier and is waiting for its retry
     const playlists = await db.videoPlaylists.filter((playlist) => !playlist.deleted).toArray()
     const waiting = [...follows.flatMap((item) => failureMessage(failures.get(item.id))), ...playlists.flatMap((item) => failureMessage(playlistFailures.get(item.id)))]
     errors = offlineMessage && offlineStreak > 1 ? [offlineMessage, ...waiting] : waiting
     only = undefined // asked again: a new follow, so everything
   } while (checkAgain)
-  checking = false
-  checkChanged()
+}
+
+// Takes out of the Queue the videos this PC doesn't have (played from a note's link, or of a follow
+// or playlist removed since): never shown there, they'd fill it up and push out real ones (it holds
+// 200). The Queue is read first: a video is saved before it joins, so one added meanwhile stays.
+async function tidyQueue() {
+  const queued = queuedIds()
+  if (!queued.length) return
+  const here = await videosHere()
+  leaveQueue(queued.filter((id) => !here.has(id)))
 }
 
 // How long between checks: every 15 minutes, longer once YouTube's daily quota would run out. A
