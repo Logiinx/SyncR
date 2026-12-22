@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.12.1] - 2026-12-22
+
 **Mail** (PC only)
 - **New:** all read, but unread mail in an unticked account: a line says so
 - **Better:** a green ✓ when there’s no unread mail

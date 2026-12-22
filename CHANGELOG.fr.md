@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.12.1] - 2026-12-22
+
 **Mail** (PC uniquement)
 - **Nouveau :** tout est lu, sauf dans un compte décoché : une ligne le signale
 - **Amélioré :** un ✓ vert quand il n’y a aucun e-mail non lu
