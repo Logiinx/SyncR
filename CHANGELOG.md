@@ -6,6 +6,8 @@ All notable changes to SyncR. Newest version first.
 
 **Sync**
 - **Fixed:** typing as the other device's edit arrived could erase that edit
+- **Fixed:** Ctrl+Z could erase the edit that just came from the other device
+- **Fixed:** the cursor jumped to the end when the other device's edit arrived
 - **Fixed:** Board cards and games vanished after connecting an empty Dropbox
 - **Fixed:** deleted notes that came back when the connection was cut
 - **Fixed:** needless conflict copies when the connection was cut

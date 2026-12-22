@@ -16,6 +16,7 @@ import {
 } from './db'
 import type { JSONContent } from '@tiptap/react'
 import Card from './Card'
+import { markUndoable } from './outsideChange'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import CardGroup from './CardGroup'
 import GameCard from './GameCard'
@@ -123,6 +124,7 @@ function Board({ onClose }: Props) {
     lastImage.current = null
     const card = last && (await db.cards.get(last.cardId))
     if (!last || !card || card.deleted || JSON.stringify(card.content) !== last.after) return false
+    markUndoable(last.cardId)
     await saveCardContent(last.cardId, last.before.content, last.before.text)
     return true
   }

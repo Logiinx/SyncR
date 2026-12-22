@@ -6,6 +6,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Synchronisation**
 - **Corrigé :** écrire quand la modification de l’autre appareil arrivait pouvait l’effacer
+- **Corrigé :** Ctrl+Z pouvait effacer la modification venue de l’autre appareil
+- **Corrigé :** le curseur sautait à la fin quand une modification arrivait
 - **Corrigé :** cartes et jeux disparaissaient en connectant un Dropbox vide
 - **Corrigé :** notes supprimées qui revenaient après une coupure de connexion
 - **Corrigé :** copies de conflit inutiles après une coupure de connexion

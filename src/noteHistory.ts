@@ -1,5 +1,6 @@
 import { changed, db, saveNoteContent, savePendingEdits, watchNoteEdits, type Note, type Snapshot } from './db'
 import { deviceName } from './device'
+import { markUndoable } from './outsideChange'
 
 // Note history: older versions of each note ("snapshots"), saved at moments that matter
 // instead of at every autosave (see DECISIONS.md, "Note history"):
@@ -215,6 +216,7 @@ export async function restoreVersion(noteId: string, version: Pick<Note, 'conten
   await inOrder(async () => {
     await snapshot(note, true)
   })
+  markUndoable(noteId)
   await saveNoteContent(noteId, version.content, version.text)
   await endSession(noteId) // the restored text is the newest version
 }

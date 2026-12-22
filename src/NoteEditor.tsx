@@ -13,6 +13,7 @@ import { Highlight } from '@tiptap/extension-highlight'
 import { syncSoon } from './autoSync'
 import { noteTitle, registerFlush, saveNoteContent, type Note } from './db'
 import { ownSaves } from './ownSaves'
+import { showOutsideChange } from './outsideChange'
 import { endSession } from './noteHistory'
 import Toolbar from './Toolbar'
 import ContextMenu from './ContextMenu'
@@ -150,7 +151,7 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     if (!editor || !note.content || saveTimer.current !== undefined || own.isOwn(note.content)) return
     const before = editor.getJSON()
     if (JSON.stringify(before) !== JSON.stringify(note.content)) {
-      editor.commands.setContent(note.content, { emitUpdate: false })
+      showOutsideChange(editor, note.id, note.content)
       // An edit from the other device: its new words glow (syncEdits.ts)
       if (takeGlow(note.id, 'edited', 'note')) showSyncEdits(editor, before)
     }

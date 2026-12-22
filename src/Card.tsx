@@ -6,6 +6,7 @@ import StarterKit from '@tiptap/starter-kit'
 import { Baseline, ChevronDown, Ellipsis, FolderInput, Heading, Palette, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import {
   isEmptyCard,
+  registerFlush,
   saveCardContent,
   setCardDeleted,
   setCardColor,
@@ -15,6 +16,7 @@ import {
 } from './db'
 import { extensions } from './NoteEditor'
 import { ownSaves } from './ownSaves'
+import { showOutsideChange } from './outsideChange'
 import { colorMenuItems, tintStyle } from './cardColors'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
@@ -88,10 +90,13 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
   useListItem(cardRef)
 
   const [own] = useState(ownSaves)
+  // The last save started: "save now" waits for it
+  const saving = useRef<Promise<void> | undefined>(undefined)
   const save = (editor: Editor) => {
     const content = editor.getJSON()
     own.add(content)
-    return saveCardContent(card.id, content, editor.getText({ blockSeparator: '\n' }))
+    saving.current = saveCardContent(card.id, content, editor.getText({ blockSeparator: '\n' }))
+    return saving.current
   }
 
   // The notes' extensions, except that checkboxes can be ticked while the card isn't being
@@ -217,7 +222,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
     if (!editor || !card.content || saveTimer.current !== undefined || own.isOwn(card.content)) return
     const content = withoutTrailingLine(card.content)
     if (JSON.stringify(withoutTrailingLine(editor.getJSON())) !== JSON.stringify(content)) {
-      editor.commands.setContent(content, { emitUpdate: false })
+      showOutsideChange(editor, card.id, content)
     }
   }, [editor, card.content])
 
@@ -232,6 +237,18 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
       saveTimer.current = undefined
       save(editor)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor])
+
+  // Sync and the last sync before closing save this card's waiting edit first (db.ts), like a note's
+  useEffect(() => {
+    if (!editor) return
+    return registerFlush(async () => {
+      if (saveTimer.current === undefined) return saving.current?.catch(() => {})
+      window.clearTimeout(saveTimer.current)
+      saveTimer.current = undefined
+      await save(editor)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor])
 
