@@ -1,9 +1,11 @@
-import { type CSSProperties } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { plural, t } from './i18n'
 import { Check, Mail, Trash2 } from 'lucide-react'
 import { loadAccounts } from './gmail'
 import type { MailAction, MailAlert } from './mailAlerts'
 import { DragRow, type DragAction } from './MailDrag'
+import { useMailCode } from './mailCode'
+import { CodeIcon, CodeLine, COPIED_MS } from './MailCodeLine'
 import { lineTime } from './dates'
 import { formatDue } from './reminders'
 import Spinner from './Spinner'
@@ -17,21 +19,24 @@ import { SpecialIcon } from './tabIcons'
 // buttons at the bottom (MailBar). A spinner before the time while a clicked mail is still
 // loading. Dragged left or right: the actions chosen in Settings → Alerts (MailDrag.tsx); each
 // one takes the card away, like its buttons. Only the newest email gets a card; the older ones
-// are one-line rows below it (MailRow).
+// are one-line rows below it (MailRow). A sign-in code in the email: its Copy line above the buttons
+// (MailCodeLine.tsx), an icon on a row; once copied, the email counts as read and its card goes.
 
 // What a drag does to an email in the pop-up (card or row)
 const dragAction = (alert: MailAlert, action: DragAction): MailAction =>
   action === 'archive' ? 'mail-archive' : action === 'trash' ? 'mail-delete' : alert.opened ? 'mail-unread' : 'mail-read'
 
-function MailCard({ alert, fading, loading, single, onAction, onRead }: {
+function MailCard({ alert, fading, loading, single, onAction, onCopied, onRead }: {
   alert: MailAlert
   fading: boolean // fading out by itself (ReminderPopup.tsx)
   single: boolean // the only email: up to 4 lines of its text instead of 2 (mockup G)
   loading: boolean
   onAction: (action: MailAction) => void
+  onCopied: () => void // its code was copied
   onRead: () => void
 }) {
   const color = accountColor(alert.account) ?? 'var(--link)'
+  const code = useMailCode(alert)
   return (
     <DragRow
       className="drag-card"
@@ -63,6 +68,7 @@ function MailCard({ alert, fading, loading, single, onAction, onRead }: {
           <span className="mail-card-subject">{alert.subject}</span>
           {alert.snippet && <span className="reminder-alert-note">{alert.snippet}</span>}
         </button>
+        {code && <CodeLine code={code} onCopied={onCopied} />}
         <MailBar opened={alert.opened} onAction={onAction} />
       </div>
     </DragRow>
@@ -78,14 +84,16 @@ export function firstLetter(from: string) {
 // An older email, as one line below the newest one's card (mockup H, from D): the sender's
 // letter (small), sender (bold until opened), subject, when, then the card's 3 actions as icons.
 // The account only by its color (line + letter). A click on the line opens it, like a card.
-function MailRow({ alert, fading, loading, onAction, onRead }: {
+function MailRow({ alert, fading, loading, onAction, onCopied, onRead }: {
   alert: MailAlert
   fading: boolean
   loading: boolean
   onAction: (action: MailAction) => void
+  onCopied: () => void // its code was copied
   onRead: () => void
 }) {
   const color = accountColor(alert.account) ?? 'var(--link)'
+  const code = useMailCode(alert)
   return (
     <DragRow
       className="drag-card"
@@ -106,6 +114,7 @@ function MailRow({ alert, fading, loading, onAction, onRead }: {
             {lineTime(alert.date)}
           </span>
         </button>
+        {code && <CodeIcon code={code} onCopied={onCopied} />}
         <LineButtons buttons={mailButtons(alert.opened, onAction)} />
       </div>
     </DragRow>
@@ -156,6 +165,20 @@ export function MailCards({ alerts, fading, loadingKey = null, onAction, onRead 
   onAction: (alert: MailAlert, action: MailAction) => void
   onRead: (alert: MailAlert) => void
 }) {
+  const latest = useRef(alerts)
+  latest.current = alerts
+  // Emails whose code was just copied: read once "Copied" has shown, unless opened meanwhile.
+  // Goes on if the cards leave the screen (another email opened to read).
+  const copied = useRef(new Map<string, number>())
+  const stopCopied = (key: string) => window.clearTimeout(copied.current.get(key))
+  function onCopied({ key }: MailAlert) {
+    stopCopied(key)
+    copied.current.set(key, window.setTimeout(() => {
+      copied.current.delete(key)
+      const alert = latest.current.find((other) => other.key === key)
+      if (alert) onAction(alert, alert.opened ? 'mail-close' : 'mail-read')
+    }, COPIED_MS))
+  }
   if (alerts.length === 0) return null
   const all = (action: MailAction) => alerts.forEach((alert) => onAction(alert, action))
   return (
@@ -173,7 +196,11 @@ export function MailCards({ alerts, fading, loadingKey = null, onAction, onRead 
           fading: fading.has(alert.key),
           loading: alert.key === loadingKey,
           onAction: (action: MailAction) => onAction(alert, action),
-          onRead: () => onRead(alert),
+          onCopied: () => onCopied(alert),
+          onRead: () => {
+            stopCopied(alert.key)
+            onRead(alert)
+          },
         }
         return i === 0 ? <MailCard key={alert.key} {...props} single={alerts.length === 1} /> : <MailRow key={alert.key} {...props} />
       })}

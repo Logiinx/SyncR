@@ -3115,6 +3115,49 @@ button {
   border-top: 1px solid var(--border);
 }
 
+/* A sign-in code found in the email (MailCodeLine.tsx): a line of its own above the bar, the whole of
+   it a button; "Copied" in green for a moment */
+.mail-code {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px 0 15px;
+  border-top: 1px solid var(--border);
+}
+
+.mail-code:hover {
+  background: var(--hover);
+}
+
+.mail-code-digits {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.mail-code-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mail-code.copied .mail-code-copy,
+.card-line-button.primary.copied {
+  color: var(--text-green);
+}
+
+.mail-code.failed .mail-code-copy,
+.card-line-button.primary.failed {
+  color: var(--error);
+}
+
 /* Each as wide as its words, the space left shared out evenly (French words are longer) */
 .card-bar button {
   display: flex;
@@ -3371,6 +3414,16 @@ button {
   margin: 12px -14px -12px -15px;
   border-radius: 0 0 7px 7px;
   overflow: hidden;
+}
+
+/* A code's line above it, just as wide */
+.mail-reader .mail-code {
+  width: auto;
+  margin: 12px -14px 0 -15px;
+}
+
+.mail-reader .mail-code + .card-bar {
+  margin-top: 0;
 }
 
 .mail-reader-head {
