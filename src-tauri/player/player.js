@@ -336,7 +336,7 @@ async function rebuild() {
   }))
   // None found because of a hiccup: tried again (playRebuilt) instead of giving up
   if (unreachable && !found.some(Boolean)) throw new Error('Twitch\'s video folders couldn\'t be reached')
-  for (const one of found) if (one) listsAsked.set(one.url, one.text)
+  for (const one of found) if (one) listsAsked.set(one.url, { text: one.text, at: performance.now() })
   const lines = ['#EXTM3U']
   const add = (url, height, frameRate, bandwidth, codec) => lines.push(qualityLine(height, frameRate, bandwidth, codec), url)
   const named = found.filter((one) => one && one.quality !== 'chunked')
@@ -414,7 +414,7 @@ async function withOriginal(text) {
     const smooth = lines.some((line) => Number(line.match(/FRAME-RATE=([\d.]+)/)?.[1]) >= 50)
     const at = lines.findIndex((line) => line.startsWith('#EXT-X-MEDIA') || line.startsWith('#EXT-X-STREAM-INF'))
     lines.splice(at, 0, qualityLine(height, smooth ? 60 : 30, bandwidthFor(height), codec), url)
-    listsAsked.set(url, original)
+    listsAsked.set(url, { text: original, at: performance.now() })
     return lines.join('\n')
   } catch (error) {
     console.error(error)
@@ -430,17 +430,17 @@ const FAR_FROM_END = 300 // seconds
 const LIST_EVERY = 60000 // ms
 const listCopies = new Map() // address → { text, at }
 // Qualities' lists already downloaded while finding the qualities (rebuild, withOriginal): hls.js
-// gets each once from here instead of downloading it again (~0.3 s sooner at the start)
-const listsAsked = new Map() // address → text
+// gets each once from here instead of downloading it again (~0.3 s sooner at the start). A quality
+// picked much later asks again while the stream goes on: that list would stop where it was then.
+const listsAsked = new Map() // address → { text, at }
+const stillGood = ({ text, at }) => text.includes('#EXT-X-ENDLIST') || performance.now() - at < LIST_EVERY
 
 class ListLoader extends Hls.DefaultConfig.loader {
   load(context, config, callbacks) {
     if (context.url === OWN_LIST) return this.answer(context, callbacks, list)
     const asked = listsAsked.get(context.url)
-    if (asked !== undefined) {
-      listsAsked.delete(context.url)
-      return this.answer(context, callbacks, asked)
-    }
+    listsAsked.delete(context.url)
+    if (asked && stillGood(asked)) return this.answer(context, callbacks, asked.text)
     const copy = listCopies.get(context.url)
     if (copy && live && video.duration - video.currentTime > FAR_FROM_END && performance.now() - copy.at < LIST_EVERY) {
       return this.answer(context, callbacks, copy.text)
@@ -1084,7 +1084,10 @@ class PieceLoader extends Hls.DefaultConfig.loader {
       if (fetched.get(context.url) === entry) fetched.delete(context.url) // hls.js has it now
       handedOver.set(context.url, performance.now())
       // Already handed over (asked twice at once): hls.js took the bytes, so a download of its own
-      if (!result.data.byteLength) return super.load(context, config, callbacks)
+      if (!result.data.byteLength) {
+        stats.loading.start = 0 // hls.js's own loader refuses one that has already started
+        return super.load(context, config, callbacks)
+      }
       const now = performance.now()
       stats.loading.start = now - (result.end - result.start)
       stats.loading.first = stats.loading.start + (result.first - result.start)
@@ -1414,7 +1417,9 @@ function watchFrozen() {
   clearTimeout(frozenTimer)
   const at = video.currentTime
   frozenTimer = setTimeout(() => {
-    if (!hls || video.paused || video.currentTime !== at) return
+    if (!hls || video.paused) return
+    // Jumped while it was loading: the new spot may be stuck too, and nothing says so again
+    if (video.currentTime !== at) return video.readyState < 3 ? watchFrozen() : undefined
     // Caught up with a live stream: waiting for Twitch to record more
     const atLiveEnd = live && video.duration - video.currentTime < 30
     if (document.hidden || navigator.onLine === false || atLiveEnd) return watchFrozen()

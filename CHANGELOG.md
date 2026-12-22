@@ -15,6 +15,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** the other device's changes could stop arriving until you clicked
 
 **Video** (PC only)
+- **Fixed:** Twitch chat stopped for good near the end of a stream still live
 - **Fixed:** Channels in the left column left out videos in the Queue
 - **Fixed:** the list jumped when dragging a song into the Queue
 - **Fixed:** the player closed when you went back after a stream’s end

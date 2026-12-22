@@ -2,7 +2,8 @@
 // by position: about 59 messages around the moment asked, starting before it and ending after it.
 // In busy moments an answer can leave some out (and the same question can get another answer), so
 // the next answer's messages are kept as long as the video hasn't reached them, wherever they fall.
-// Asking past the last message gives "service error".
+// Asking past the last message gives "service error". On a stream still live Twitch says there's no
+// next page near the live point, though more messages come (checked on 3 lives, 2026-12-22).
 // Chat comes from strangers: only ever text nodes and pictures from Twitch's address, never HTML.
 const CHAT_QUERY = 'query($id: ID!, $offset: Int) { video(id: $id) { comments(contentOffsetSeconds: $offset) { edges { node { id contentOffsetSeconds commenter { login displayName } message { userColor userBadges { setID version } fragments { text emote { emoteID } } } } } pageInfo { hasNextPage } } } }'
 const BADGES_QUERY = 'query($id: ID!) { badges { setID version title imageURL(size: NORMAL) } video(id: $id) { owner { id broadcastBadges { setID version title imageURL(size: NORMAL) } } } }'
@@ -17,6 +18,7 @@ const JUMP_WAIT = 250 // ms: several jumps in a row only ask once
 const ASK_SOON = 3000 // ms after a failed answer
 const ASK_AGAIN = 20000 // ms after the next ones
 const ASK_AFTER_END = 60000 // ms: "service error" is normally the end, but could be a passing problem
+const ASK_WHILE_LIVE = 10000 // ms: on a stream still live, the last message there now isn't the end
 const FILL = 50 // lines shown just before the moment jumped to
 const LINES = 200 // lines kept in the page
 const LINES_HELD = 1000 // the same while the user reads further up
@@ -358,7 +360,7 @@ let knownTo = -1
 let knownIds = new Set()
 let shown = 0 // how many of known are on the page or passed
 let chatEnded = false // Twitch has nothing after knownTo
-let askEndAgain = false // that was "service error": probably the end, asked again a bit later
+let askEndAgain = false // that was "service error" (probably the end), or the stream is still live: asked again a bit later
 let askAfter = 0 // no new question before this time
 let asking = false
 let failures = 0 // failed answers in a row
@@ -490,11 +492,14 @@ async function askAt(position, fresh) {
   known.sort((a, b) => a.at - b.at)
   const onward = messages.filter((message) => message.at >= knownTo)
   if (fresh) knownFrom = messages.length ? Math.min(messages[0].at, position) : position
-  // Nothing new though Twitch says there's more: moves on instead of asking the same again
-  knownTo = onward.length ? Math.max(onward.at(-1).at, position) : position + ASK_AHEAD
   chatEnded = comments?.pageInfo?.hasNextPage === false || !edges.length
-  askEndAgain = chatEnded && !!answer.errors?.length
-  askAfter = askEndAgain ? Date.now() + ASK_AFTER_END : 0
+  if (onward.length) knownTo = Math.max(onward.at(-1).at, position)
+  // Still live, nothing new yet: not past what's known, or what comes later would be left out
+  else if (live && chatEnded) knownTo = fresh ? position : knownTo
+  // Nothing new though Twitch says there's more: moves on instead of asking the same again
+  else knownTo = position + ASK_AHEAD
+  askEndAgain = chatEnded && (live || !!answer.errors?.length)
+  askAfter = askEndAgain ? Date.now() + (live ? ASK_WHILE_LIVE : ASK_AFTER_END) : 0
   if (fresh) drawFromKnown()
   else keepNewLines()
   followVideo()
@@ -514,10 +519,7 @@ function followVideo() {
   if (haveMoment(now)) keepNewLines()
   if (asking || Date.now() < askAfter) return
   if (knownTo < 0 || now < knownFrom || now > knownTo + ASK_AHEAD && !chatEnded) return askFresh()
-  if (chatEnded) {
-    if (!askEndAgain || now >= video.duration - 5) return
-    chatEnded = false
-  }
+  if (chatEnded && (!askEndAgain || (!live && now >= video.duration - 5))) return
   if (knownTo - now < ASK_AHEAD * video.playbackRate) askAt(Math.floor(knownTo) + 1, false)
 }
 video.addEventListener('timeupdate', followVideo)

@@ -318,6 +318,7 @@ function timelineMenu({ panel }) {
 }
 
 // ---- Asking Twitch -------------------------------------------------------------------------------
+let liveDetailsTimer = null // one at a time: a hiccup below asks all of this again
 async function askDetails(tries) {
   try {
     const details = await askTwitch(DETAILS_QUERY) // a removed field is left out (player.js)
@@ -325,7 +326,8 @@ async function askDetails(tries) {
     noteStart(details.recordedAt)
     noteGames(details.moments?.edges || [], details.game)
     noteHeader(details)
-    setTimeout(askLiveDetails, LIVE_AGAIN)
+    clearTimeout(liveDetailsTimer)
+    liveDetailsTimer = setTimeout(askLiveDetails, LIVE_AGAIN)
     const url = await previewsAddressOf(details)
     if (url) await askPreviews(url)
     knowPreviews()
@@ -364,5 +366,5 @@ async function askLiveDetails() {
   } catch (error) {
     console.error(error)
   }
-  setTimeout(askLiveDetails, LIVE_AGAIN)
+  liveDetailsTimer = setTimeout(askLiveDetails, LIVE_AGAIN)
 }

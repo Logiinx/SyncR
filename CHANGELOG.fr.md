@@ -15,6 +15,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** les changements de l’autre appareil pouvaient attendre un clic
 
 **Vidéo** (PC uniquement)
+- **Corrigé :** le chat Twitch s’arrêtait vers la fin d’un stream encore en direct
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées
 - **Corrigé :** la liste sautait en glissant une musique dans la file
 - **Corrigé :** le lecteur se fermait si vous reveniez en arrière après la fin d’un stream
