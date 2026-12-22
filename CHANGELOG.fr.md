@@ -30,6 +30,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Vidéo** (PC uniquement)
 - **Nouveau :** Annuler après Marquer comme vue, Supprimer, Effacer ou Recommencer
 
+**Board**
+- **Amélioré :** la carte rapide s’ouvre sur le dernier choix, Board ou note (PC uniquement)
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

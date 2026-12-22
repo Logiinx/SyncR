@@ -8,6 +8,7 @@ import { blockBrowserMenu } from './browserMenu'
 import { onFocusLost } from './focusLost'
 import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
+import { read, write } from './localState'
 import { isPcApp } from './platform'
 import { setUpScrollbars } from './scrollbars'
 
@@ -32,13 +33,15 @@ interface NoteName {
   title: string
 }
 
-// What's in the box: the text, and the note it goes to (null: the Board). The place belongs to
-// the text: once sent, the next one starts on Board again.
+// What's in the box: the text, and the note it goes to (null: the Board)
 interface Draft {
   text: string
   note: NoteName | null
 }
-const EMPTY: Draft = { text: '', note: null }
+
+// The last place picked, where the next text starts: the note's id (null: the Board). Never its name:
+// this storage isn't encrypted.
+const PLACE_KEY = 'syncr.quickCardNote'
 
 // The window at 100 %: the box's width (460, and 2 on each side: see .quick-card), and room under it
 // for more lines and the list of notes
@@ -64,13 +67,21 @@ function whenDrawn(then: () => void) {
 function QuickCard() {
   useLanguage()
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState(EMPTY)
+  const [draft, setDraft] = useState<Draft>({ text: '', note: null })
   const [notes, setNotes] = useState<NoteName[]>([]) // the last changed first
+  const names = useRef<NoteName[] | null>(null) // the same, for the functions below; null: not here yet
   // Sent, no answer yet: the texts by id, with their timer
   const [waiting] = useState(() => new Map<string, Draft & { timer: number }>())
   // The last one not saved. Sent again unchanged, it keeps its id: the main window may have saved
   // it after all, and that must not make two cards.
   const failed = useRef<{ id: string; text: string } | null>(null)
+
+  // An empty box, on the last place picked. That note was deleted: the Board.
+  const empty = useCallback((): Draft => {
+    const id = read<string | null>(PLACE_KEY, null)
+    if (!id) return { text: '', note: null }
+    return { text: '', note: names.current ? (names.current.find((one) => one.id === id) ?? null) : { id, title: '…' } }
+  }, [])
 
   // The box goes first, then the window: the next opening never starts on an old picture of it
   const close = useCallback(() => {
@@ -88,7 +99,7 @@ function QuickCard() {
     if (place !== null) {
       // Saved after all, when it was already back in the box: out of it, unless it was changed
       const late = failed.current
-      if (!sent && late?.id === id) setDraft((now) => (now.text.trim() === late.text ? EMPTY : now))
+      if (!sent && late?.id === id) setDraft((now) => (now.text.trim() === late.text ? empty() : now))
       if (late?.id === id) failed.current = null
       if (sent || late?.id === id) send('saved', { text: place })
     } else if (sent) {
@@ -97,14 +108,14 @@ function QuickCard() {
       setDraft((now) => (now.text.trim() ? { ...now, text: `${sent.text}\n${now.text}` } : { text: sent.text, note: sent.note }))
       send('not-saved', { text: t('Not saved: still in the box') })
     }
-  }, [waiting])
+  }, [waiting, empty])
 
   const save = () => {
     const card = draft.text.trim()
     if (!card) return
     const id = failed.current?.text === card ? failed.current.id : crypto.randomUUID()
     waiting.set(id, { text: card, note: draft.note, timer: window.setTimeout(() => answered(id, null), ANSWER_MS) })
-    setDraft(EMPTY)
+    setDraft(empty())
     close()
     invoke('quick_card_save', { id, text: card, note: draft.note?.id ?? null }).catch((error) => {
       console.error('Quick card not sent', error)
@@ -117,17 +128,18 @@ function QuickCard() {
     window.openQuickCard = () => {
       applyAppearance(loadAppearance())
       readLanguageAgain()
-      setDraft((now) => (now.text.trim() ? now : EMPTY))
+      setDraft((now) => (now.text.trim() ? now : empty()))
       setOpen(true)
       send('notes')
       whenDrawn(() => send('ready', { width: WIDTH * currentZoom(), height: HEIGHT * currentZoom() }))
     }
     window.closeQuickCard = close
     window.quickCardSaved = answered
-    window.quickCardNotes = (names) => {
-      setNotes(names)
+    window.quickCardNotes = (found) => {
+      names.current = found
+      setNotes(found)
       // The note picked before: its name now, or the Board if it was deleted
-      setDraft((now) => (now.note ? { ...now, note: names.find((one) => one.id === now.note!.id) ?? null } : now))
+      setDraft((now) => (now.note ? { ...now, note: found.find((one) => one.id === now.note!.id) ?? null } : now))
     }
     send('loaded')
     return () => {
@@ -136,7 +148,7 @@ function QuickCard() {
       window.quickCardSaved = undefined
       window.quickCardNotes = undefined
     }
-  }, [close, answered])
+  }, [close, answered, empty])
 
   return open ? <Box draft={draft} setDraft={setDraft} notes={notes} save={save} close={close} /> : null
 }
@@ -220,6 +232,7 @@ function Box(props: { draft: Draft; setDraft: (draft: Draft) => void; notes: Not
         <PlaceList
           notes={notes}
           onPick={(note) => {
+            write(PLACE_KEY, note?.id ?? null)
             setDraft({ ...draft, note })
             closeList()
           }}

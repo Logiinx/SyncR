@@ -30,6 +30,9 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **New:** Undo after Mark as watched, Delete, Clear or Start over
 
+**Board**
+- **Better:** the quick card opens on the last place used, the Board or a note (PC only)
+
 ## [2.12.3] - 2026-12-22
 
 **Board**
