@@ -75,10 +75,16 @@ class AppLock(private val activity: MainActivity) {
     askWhenShown = true
   }
 
-  fun resumed() {
+  // Not at onResume: Android may still count SyncR as in the background there, and refuses to ask
+  fun focused() {
     if (!askWhenShown) return
     askWhenShown = false
     unlock()
+  }
+
+  // Left while locked and back at once, before onStop: asked again too (its question doesn't pause SyncR)
+  fun paused() {
+    if (covering) askWhenShown = true
   }
 
   fun stopped() {

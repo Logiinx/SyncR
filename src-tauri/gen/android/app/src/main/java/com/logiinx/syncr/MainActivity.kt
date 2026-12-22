@@ -43,11 +43,16 @@ class MainActivity : TauriActivity() {
   override fun onResume() {
     super.onResume()
     onScreen = true
-    lock.resumed()
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus) lock.focused()
   }
 
   override fun onPause() {
     onScreen = false
+    lock.paused()
     super.onPause()
   }
 
