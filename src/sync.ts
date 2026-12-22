@@ -462,6 +462,8 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
     const last = synced.get(id)
     if (remoteRev && last && remoteRev !== last.rev) {
       // Edited on the other device after our last sync: the edit wins, the note comes back
+      // (First the marker, if an earlier try left one: it would hide the note, see step 3)
+      if (remoteDeleted.delete(id)) await deleteFile(deletedPath(id))
       await db.deletions.delete(id) // otherwise storeNote() would skip it
       const remote = await downloadNote(id)
       if (remote) await storeNew(remote, remoteRev)
@@ -477,6 +479,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
         // Not marked done: step 3 downloads it (with the listing's older rev, so the next sync
         // downloads it once more and stores the right rev).
         await deleteFile(deletedPath(id))
+        remoteDeleted.delete(id)
         await db.transaction('rw', db.deletions, db.synced, async () => {
           await db.deletions.delete(id)
           await db.synced.delete(id)
@@ -538,6 +541,9 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   await db.notes.orderBy('updatedAt').eachKey((updatedAt, cursor) => localDates.set(cursor.primaryKey, updatedAt as number))
   const toCheck = [...remoteNotes].filter(([id, rev]) => {
     if (done.has(id)) return false
+    // Its marker and its file both there: the device deleting it was cut off in between. Not a new
+    // note: that device finishes at its next sync (or removes the marker, if it was edited meanwhile).
+    if (localDates.get(id) === undefined && remoteDeleted.has(id)) return false
     const last = synced.get(id)
     return localDates.get(id) === undefined || localDates.get(id) !== last?.updatedAt || rev !== last?.rev
   })

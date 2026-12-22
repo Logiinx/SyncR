@@ -211,7 +211,7 @@ describe('a sync at a bad moment', () => {
     expect(await texts()).toEqual(['my edit', 'their edit'])
   })
 
-  test.fails('the other device stopped halfway through deleting a note: it stays deleted here', async () => {
+  test('the other device stopped halfway through deleting a note: it stays deleted here', async () => {
     await db.notes.add(note('n', 'first', 1000))
     await sync()
     await putJson('/deleted/n', { id: 'n', deletedAt: 2000 }) // its marker, but the note's file is still there
