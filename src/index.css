@@ -862,7 +862,7 @@ button {
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-dim);
   font-size: 12px;
 }
@@ -3331,7 +3331,7 @@ button {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-dim);
 }
 
@@ -3466,7 +3466,7 @@ button {
   display: flex;
   min-width: 0;
   max-width: 100%;
-  border-radius: 5px;
+  border-radius: 6px;
   background: rgb(255 255 255 / 8%);
   color: var(--text);
 }
@@ -3482,7 +3482,7 @@ button {
 .mail-file-open {
   min-width: 0;
   padding: 4px 6px 4px 9px;
-  border-radius: 5px 0 0 5px;
+  border-radius: 6px 0 0 6px;
 }
 
 .mail-file-open > svg {
@@ -3504,7 +3504,7 @@ button {
 
 .mail-file .mail-file-save {
   padding: 4px 7px;
-  border-radius: 0 5px 5px 0;
+  border-radius: 0 6px 6px 0;
   color: var(--text-dim);
 }
 
@@ -3515,7 +3515,7 @@ button {
 
 .mail-file-more {
   padding: 4px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-dim);
   font-size: 12px;
 }
@@ -3589,7 +3589,7 @@ button {
 .reminder-alerts-head button,
 .mail-reader-images button {
   padding: 3px 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-dim);
   font-size: 12px;
 }
@@ -5074,58 +5074,6 @@ button {
   pointer-events: none;
 }
 
-/* ---------- Menu on selected text (Board cards: colors, Card.tsx) ---------- */
-
-.selection-menu {
-  /* In front of the toolbar when the selection is on the first lines */
-  z-index: 10;
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-overlay);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
-}
-
-.selection-menu {
-  align-items: center;
-}
-
-/* Same buttons as the toolbar */
-.selection-menu button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 28px;
-  padding: 0;
-  border-radius: 5px;
-  color: var(--text-dim);
-}
-
-.selection-menu button:hover:not(:disabled) {
-  background: var(--border);
-  color: var(--text);
-}
-
-/* The selected text is bold / italic / … */
-.selection-menu button.active {
-  background: var(--accent);
-  color: var(--text);
-}
-
-.selection-menu button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.selection-menu .color-picker {
-  flex-basis: 100%;
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
-}
-
 /* ---------- Text color and highlight (ColorPicker.tsx) ---------- */
 
 /* Selected text keeps its own color (the system style turns it white), so a new color
@@ -5842,6 +5790,11 @@ button {
   background: var(--text-green);
 }
 
+/* Low: red, like the mouse battery's bar */
+.purifier-remote-filter.low .purifier-remote-bar i {
+  background: var(--error);
+}
+
 .purifier-remote-empty {
   margin-top: 8px;
 }
@@ -6278,7 +6231,7 @@ button {
   min-width: 0;
   padding: 5px 8px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -6336,7 +6289,7 @@ button {
   min-width: 26px;
   height: 26px;
   padding: 0 4px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-dim);
 }
 
@@ -6353,7 +6306,7 @@ button {
 .add-button {
   margin-top: 4px;
   padding: 4px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-dim);
   font-size: 13px;
 }
@@ -7694,7 +7647,7 @@ button {
 .settings-play {
   display: flex;
   padding: 5px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-dim);
 }
 
@@ -8727,7 +8680,7 @@ button {
 .update-button {
   flex-shrink: 0;
   padding: 3px 12px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--accent);
 }
 
@@ -12034,7 +11987,7 @@ button.history-row.selected {
   height: 34px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 6px;
   background: none;
   color: var(--text-dim);
 }
@@ -12267,7 +12220,7 @@ button.history-row.selected {
 }
 
 .video-follow-row button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   background: none;
   color: var(--text-dim);
 }
@@ -12295,9 +12248,7 @@ button.history-row.selected {
   margin-bottom: 12px;
 }
 
-/* Music: its own switch, a little apart from To watch | Rewatch | Watched (the bar's gap) */
-.video-list-switch.fill-switch > button,
-.video-music-switch.fill-switch > button {
+.video-list-switch.fill-switch > button {
   gap: 6px;
 }
 
@@ -13286,7 +13237,7 @@ button.history-row.selected {
 }
 
 .video-pick-bar button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
 
@@ -13321,28 +13272,6 @@ button.history-row.selected {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-dim);
-}
-
-/* A folder holding one channel's videos: its picture, with a small folder in the corner */
-.video-folder-picture {
-  position: relative;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-}
-
-.video-folder-badge {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--bg);
   color: var(--text-dim);
 }
 
@@ -13677,8 +13606,7 @@ button.history-row.selected {
   gap: 10px;
 }
 
-.video-card-head .video-follow-icon,
-.video-card-head .video-folder-picture {
+.video-card-head .video-follow-icon {
   width: 40px;
   height: 40px;
 }
@@ -13838,7 +13766,7 @@ button.history-row.selected {
 .video-row-action:disabled {
   background: none;
   color: var(--text-dim);
-  opacity: 0.4;
+  opacity: 0.35;
 }
 
 .video-row.gone .video-logo {
