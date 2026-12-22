@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Video** (PC only)
+- **Better:** YouTube lives open at the newest moment, not 20 s behind
 - **Changed:** the Live badge is solid red with white text again
 - **Fixed:** LIVE on a YouTube live: now goes to the newest moment, not 20 s behind
 - **Fixed:** LIVE stayed red and did nothing after a short pause

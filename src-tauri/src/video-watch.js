@@ -355,8 +355,8 @@
       const newest = loadedEnd() - LIVE_KEEP
       if (newest > element.currentTime + 1) element.currentTime = newest
     }
-    let closerTimer = 0
-    const stopCloser = () => clearInterval(closerTimer)
+    let closerTimer = 0 // running: the skip below is on its way
+    const stopCloser = () => { clearInterval(closerTimer); closerTimer = 0 }
     // After YouTube's jump: the skip waits until the newest video is loaded (dropped if
     // gone elsewhere since)
     const skipOnceLoaded = () => {
@@ -374,6 +374,18 @@
         stopCloser()
         if (atYouTubeLive(edge)) skipToNewest()
       }, 200)
+    }
+    const jumpToYouTubeLive = (edge) => (player.seekToLiveHead ? player.seekToLiveHead() : player.seekTo(edge.seekableEnd, true))
+    // A live that opens goes to its newest moment by itself (user, 2026-12-22), once per video, and
+    // not when it was opened at a chosen time (openedAt)
+    let openedLive = null // the video it was done for
+    const openAtNewest = (id) => {
+      const edge = id !== openedLive && !adPlaying() && liveEdge()
+      if (!edge) return
+      openedLive = id
+      if (openedAt) return
+      if (!atYouTubeLive(edge)) jumpToYouTubeLive(edge)
+      skipOnceLoaded()
     }
     const media = {
       element,
@@ -398,14 +410,14 @@
       atLive: () => {
         const edge = liveEdge()
         if (!edge) return true
-        return !newerWaits() && atYouTubeLive(edge)
+        const newer = newerWaits() // asked each time: it notes what is loaded
+        return (!newer || closerTimer > 0) && atYouTubeLive(edge)
       },
       goLive: () => {
         const edge = liveEdge()
         if (!edge) return
         if (atYouTubeLive(edge)) return skipToNewest()
-        if (player.seekToLiveHead) player.seekToLiveHead()
-        else player.seekTo(edge.seekableEnd, true)
+        jumpToYouTubeLive(edge)
         skipOnceLoaded()
       },
       play: () => player.playVideo(),
@@ -1051,6 +1063,7 @@
         if (!root.getElementById('message').hidden) stopped(false)
         if (id !== playedId) restoreRate = null
         playedId = id
+        openAtNewest(id)
         lastTime = player.getCurrentTime() || 0
         if (restoreRate !== null && player.getPlaybackRate() !== restoreRate) player.setPlaybackRate(restoreRate)
         restoreRate = null
