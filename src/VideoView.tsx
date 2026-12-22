@@ -1210,10 +1210,11 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // The Queue's videos the search keeps (⏭ still goes through the whole Queue)
   const queuedShown = queued.filter(({ video, playlist }) => found(video, playlist))
   // A video the Queue would show, not in it yet, can be dragged into it (user, 2026-11-18). leaves:
-  // it then leaves its place, like a loose To watch video added another way (inQueueOnly).
+  // it then leaves its place, like a loose To watch video added another way (inQueueOnly); not with a
+  // channel picked (channelVideos).
   function toQueue(video: FeedVideo, episode = false) {
     if (!candidates.has(video.id) || video.watched || video.gone || queue.some((entry) => entry.id === video.id)) return undefined
-    return { leaves: list === 'towatch' && !episode && !video.folderId }
+    return { leaves: list === 'towatch' && !episode && !video.folderId && !filter.startsWith('c:') }
   }
   // ⏭ from a Queue row goes on in the order shown once it plays: opened, it goes first (the others
   // after it as they are), except music, which keeps its place (videoPlayer.ts)
@@ -1337,7 +1338,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     onClick: () => void startOver(ids),
   })
   // A loose video in To watch's Queue shows only there (user: not twice); in a folder or playlist it
-  // stays in place too (their order matters)
+  // stays in place too (their order matters), and so does any with its channel picked (channelVideos)
   const inQueueOnly = new Set(list === 'towatch' ? queued.flatMap(({ video, playlist, rewatch: ofRewatch }) => (playlist || ofRewatch || video.folderId ? [] : [video.id])) : [])
   // ---------- To watch: the column and the list by month ----------
   // (DECISIONS.md "To watch, folders and suggestions", mockup video-topics-8.html.) The column picks
@@ -1345,6 +1346,9 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // to watch but Rewatch's, Music's and the playlists' (each has its own line).
   const towatchBase = toc ? (feed?.toWatch ?? []).filter((video) => !inQueueOnly.has(video.id)) : []
   const songs = toc ? feed?.music ?? [] : []
+  // The channels count and show the Queue's loose videos too (user, 2026-12-22): a channel whose
+  // videos are all queued would be missing
+  const channelVideos = toc ? [...(feed?.toWatch ?? []), ...songs] : []
   const folderOf = (id: string | null) => allFolders.find((folder) => folder.id === id)
   // This folder or one inside it
   function isInside(folderId: string | null, ancestor: string) {
@@ -1368,7 +1372,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     void moveFolder(folder.id, to)
   }
   // The channels of what's to watch, the latest added first (user, 2026-12-08)
-  const channelList = [...new Map([...towatchBase, ...songs].sort((a, b) => b.addedAt - a.addedAt).map((video) => [channelKey(video), video])).values()]
+  const channelList = [...new Map([...channelVideos].sort((a, b) => b.addedAt - a.addedAt).map((video) => [channelKey(video), video])).values()]
   const columnFolderIds = new Set(allFolders.filter((folder) => !builtIn(folder.id)).map((folder) => folder.id))
   const filterOk = (key: string) =>
     key === 'all' || key === 'sort' || key === 'rewatch' || (key === 'music' && anyMusic) ||
@@ -1392,7 +1396,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       const from = isInside(id, REWATCH) ? feed?.rewatch ?? [] : isInside(id, MUSIC) ? songs : towatchBase
       return from.filter((video) => !!video.folderId && isInside(video.folderId, id))
     }
-    if (key.startsWith('c:')) return [...towatchBase, ...songs].filter((video) => channelKey(video) === key.slice(2))
+    if (key.startsWith('c:')) return channelVideos.filter((video) => channelKey(video) === key.slice(2))
     return towatchBase
   }
   const playlistShown = filter.startsWith('p:') ? feed?.playlists.find(({ playlist }) => playlist.id === filter.slice(2)) : undefined
@@ -1655,7 +1659,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // A channel's name and picture: its follow's, else one of its videos'
   const channelOf = (key: string) => {
     const follow = follows?.find((one) => channelKey(one) === key)
-    const video = [...towatchBase, ...songs].find((one) => channelKey(one) === key)
+    const video = channelVideos.find((one) => channelKey(one) === key)
     return { name: follow?.name ?? video?.channel ?? key, icon: follow?.icon ?? video?.channelIcon ?? null }
   }
   // A channel picked: its name above the list, with the way back to All. A switch between its

@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** Channels in the left column left out videos in the Queue
+
 ## [2.12.1] - 2026-12-22
 
 **Mail** (PC only)
