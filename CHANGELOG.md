@@ -35,6 +35,12 @@ All notable changes to SyncR. Newest version first.
 
 **Reminders**
 - **Fixed:** connecting Google Calendar on the web version always failed
+- **Fixed:** an event could be added twice when the connection was cut
+- **Fixed:** a saved or deleted event could still show its old version
+- **Fixed:** a postponed all-day reminder was lost when the month changed
+- **Fixed:** changing an event’s alert removed its email reminders
+- **Fixed:** postponing a reminder made its earlier ones flash up
+- **Small fixes:** all-day events around clock changes, price alerts of removed games
 
 **App**
 - **Better:** files from the phone: drag a card aside to close it (PC only)

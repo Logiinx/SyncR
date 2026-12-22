@@ -35,6 +35,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Rappels**
 - **Corrigé :** connecter Google Agenda sur la version web échouait toujours
+- **Corrigé :** un événement pouvait être ajouté deux fois après une coupure
+- **Corrigé :** un événement modifié ou supprimé pouvait rester affiché
+- **Corrigé :** un rappel « jour entier » reporté se perdait au changement de mois
+- **Corrigé :** changer l’alerte d’un événement supprimait ses rappels par e-mail
+- **Corrigé :** reporter un rappel faisait apparaître les précédents un instant
+- **Petites corrections :** jours entiers aux changements d’heure, alertes de prix de jeux supprimés
 
 **Application**
 - **Amélioré :** fichiers du téléphone : glisser une carte sur le côté la ferme (PC uniquement)

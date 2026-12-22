@@ -4,6 +4,7 @@ import type { CalendarEvent } from './db'
 import Window from './Window'
 import {
   createEvent,
+  newEventId,
   loadSeriesRepeat,
   updateEvent,
   updateSeries,
@@ -96,6 +97,7 @@ function EventDialog(props: {
   const [title, setTitle] = useState(event?.title ?? '')
   const [when, setWhen] = useState(allDay ? toDayValue(event!.start) : toInputValue(event?.start ?? props.start ?? nextFullHour()))
   const [alert, setAlert] = useState(() => alertChoice(event))
+  const [newId] = useState(newEventId) // a new event's, the same if Add is tried again
   const [repeat, setRepeat] = useState<Repeat | SeriesRepeat>('none')
   // A repeating event: "All events in the series" ticked, and how the series repeats (loaded from
   // Google when ticked; null until then)
@@ -164,11 +166,13 @@ function EventDialog(props: {
     if (!canSave) return
     setSaving(true)
     setError(null)
-    const fields = { title: title.trim(), description: description.trim(), start, alert: allDay ? ('keep' as const) : alert }
+    // An alert left as it was isn't sent: it would replace the event's own ones (emails, the calendar's default)
+    const keepAlert = allDay || (event !== null && alert === alertChoice(event))
+    const fields = { title: title.trim(), description: description.trim(), start, alert: keepAlert ? ('keep' as const) : alert }
     try {
       if (event && wholeSeries) await updateSeries(event, fields, repeat as SeriesRepeat, end!)
       else if (event) await updateEvent(event, fields)
-      else await createEvent(fields, repeat as Repeat, end!)
+      else await createEvent(newId, fields, repeat as Repeat, end!)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

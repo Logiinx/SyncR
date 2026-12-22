@@ -5,12 +5,14 @@ import { db, removeOldAlertMarks, type CalendarEvent } from './db'
 import { isConnected as dropboxConnected } from './dropbox'
 import { calendarApi, calendarErrorPasses, isConnected } from './google'
 import { showError } from './hiccups'
+import { eventId } from './eventAlerts'
 
 // The main Google Calendar's events, shown in the Reminders tab (see DECISIONS.md, "Reminders
 // become Google Calendar events"). Loaded from Google and kept on this device (db.events), so
 // the tab also works offline. Covers the Reminders month grid: this month and the next 11.
 
 const MONTHS_AHEAD = 11 // like the grid's MAX_MONTHS (RemindersView.tsx): 12 months in all
+const DAY_MS = 24 * 60 * 60 * 1000
 const REFRESH_MS = 5 * 60 * 1000 // while the Reminders tab is open
 const MIN_SPIN_MS = 600 // the refresh button's ring, at least
 // After a refresh that failed for a passing reason (no network yet after sleep, Google busy): tried
@@ -86,26 +88,45 @@ export function refreshEvents(): Promise<void> {
   return running
 }
 
+// After a change made in Google: loads from now on (a load already running may have asked before the
+// change, and would bring the old events back). The change itself is done, so a load that fails is
+// only logged: shown as an error, it would make the user do it again (a second event).
+export async function reloadAfterChange() {
+  await running?.catch(() => {})
+  await refreshEvents().catch((e) => console.warn('Calendar refresh failed', e))
+}
+
 async function load() {
   if (!isConnected()) return
   const now = new Date()
+  // From this month's start; on its first day, from a day ago (an alert missed yesterday still shows)
+  const from = Math.min(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), now.getTime() - DAY_MS)
   const params = new URLSearchParams({
     singleEvents: 'true', // a repeating event as one event per date
     orderBy: 'startTime',
-    timeMin: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+    timeMin: new Date(from).toISOString(),
     timeMax: new Date(now.getFullYear(), now.getMonth() + MONTHS_AHEAD + 1, 1).toISOString(),
     maxResults: '2500',
   })
   const events: CalendarEvent[] = []
+  let defaults: Reminder[] = []
   for (let pageToken = ''; ; ) {
     if (pageToken) params.set('pageToken', pageToken)
     const page = await calendarApi(`calendars/primary/events?${params}`)
-    const defaults: Reminder[] = page.defaultReminders ?? []
+    defaults = page.defaultReminders ?? []
     for (const event of page.items as GoogleEvent[]) {
       if (event.status !== 'cancelled') events.push(toEvent(event, defaults))
     }
     if (!page.nextPageToken) break
     pageToken = page.nextPageToken
+  }
+  // Postponed in SyncR only (an all-day event, or one that couldn't be moved) and older than the
+  // list by now: asked one by one, or the alert would never come back
+  const listed = new Set(events.map((event) => event.id))
+  const postponed = await db.alertMarks.filter((mark) => !mark.doneAt && (mark.snoozedUntil ?? 0) > now.getTime() - DAY_MS).toArray()
+  for (const id of new Set(postponed.map((mark) => eventId(mark.key)))) {
+    const event = listed.has(id) ? null : await fetchEvent(id)
+    if (event && event.status !== 'cancelled') events.push(toEvent(event, defaults))
   }
   if (!isConnected()) return // disconnected meanwhile: don't bring the events back
   await db.transaction('rw', db.events, async () => {
@@ -138,6 +159,12 @@ function googleTime(time: number) {
   return { dateTime, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
 }
 
+// Days are counted on the calendar: one with a clock change is 23 or 25 hours long
+function daysLater(time: number, days: number) {
+  const date = new Date(time)
+  return date.setDate(date.getDate() + days)
+}
+
 // An all-day event's day: "2026-10-21"
 function googleDay(time: number) {
   const date = new Date(time)
@@ -145,8 +172,12 @@ function googleDay(time: number) {
   return { date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` }
 }
 
-const googleAlerts = (alert: number | null) =>
-  alert === null ? { useDefault: false, overrides: [] } : { useDefault: false, overrides: [{ method: 'popup', minutes: alert }] }
+// others: the event's own alerts of another kind (emails), kept as they are
+const googleAlerts = (alert: number | null, others: Reminder[] = []) => ({
+  useDefault: false,
+  overrides: alert === null ? others : [...others, { method: 'popup', minutes: alert }],
+})
+const notPopups = (event: GoogleEvent | null) => (event?.reminders?.overrides ?? []).filter((r) => r.method !== 'popup')
 
 // When a repeating event stops: never, after its last day (local, "2026-10-21"), or after a
 // number of times in all (counted from the series' first date)
@@ -182,44 +213,54 @@ function untilDay(value: string) {
   return googleDay(utc ? Date.UTC(...parts) : new Date(...parts).getTime()).date
 }
 
-export async function createEvent(fields: EventFields, repeat: Repeat, end: RepeatEnd = NO_END) {
-  await calendarApi('calendars/primary/events', {
-    method: 'POST',
-    body: JSON.stringify({
-      summary: fields.title,
-      description: fields.description,
-      start: googleTime(fields.start),
-      end: googleTime(fields.start + NEW_EVENT_MS),
-      ...(fields.alert !== 'keep' && { reminders: googleAlerts(fields.alert) }),
-      ...(repeat !== 'none' && { recurrence: [ruleLine(repeat, end, false)] }),
-    }),
-  })
-  await refreshEvents()
+// id: the same for every try of one event window (newEventId). A first try whose answer got lost
+// (timed out) may have made the event: the next one then changes that event, not adding a second.
+export async function createEvent(id: string, fields: EventFields, repeat: Repeat, end: RepeatEnd = NO_END) {
+  const event = {
+    summary: fields.title,
+    description: fields.description,
+    start: googleTime(fields.start),
+    end: googleTime(fields.start + NEW_EVENT_MS),
+    ...(fields.alert !== 'keep' && { reminders: googleAlerts(fields.alert) }),
+    ...(repeat !== 'none' && { recurrence: [ruleLine(repeat, end, false)] }),
+  }
+  try {
+    await calendarApi('calendars/primary/events', { method: 'POST', body: JSON.stringify({ id, ...event }) })
+  } catch (e) {
+    if ((e as { status?: number }).status !== 409) throw e
+    await calendarApi(`calendars/primary/events/${id}`, { method: 'PATCH', body: JSON.stringify(event) })
+  }
+  await reloadAfterChange()
 }
+
+// Google allows 0-9 and a-v in an event's id
+export const newEventId = () => crypto.randomUUID().replace(/-/g, '')
 
 // Sends only what changed, so what SyncR doesn't show (color, place, guests…) stays. For one
 // date of a repeating event, only that date changes (Google keeps it as an exception).
-export async function updateEvent(event: CalendarEvent, fields: EventFields) {
+// onSaved: runs once Google has the change, before the events are loaded again.
+export async function updateEvent(event: CalendarEvent, fields: EventFields, onSaved?: () => Promise<void>) {
   const changes: Record<string, unknown> = {}
   if (fields.title !== event.title) changes.summary = fields.title
   if (fields.description !== event.description) changes.description = fields.description
   if (fields.start !== event.start) {
     // Keeps the event's length; an all-day event stays all-day (on its new day)
-    const end = fields.start + (event.end - event.start)
+    const length = event.end - event.start
     Object.assign(
       changes,
       event.allDay
-        ? { start: googleDay(fields.start), end: googleDay(end) }
-        : { start: googleTime(fields.start), end: googleTime(end) },
+        ? { start: googleDay(fields.start), end: googleDay(daysLater(fields.start, Math.round(length / DAY_MS))) }
+        : { start: googleTime(fields.start), end: googleTime(fields.start + length) },
     )
   }
-  if (fields.alert !== 'keep') changes.reminders = googleAlerts(fields.alert)
+  if (fields.alert !== 'keep') changes.reminders = googleAlerts(fields.alert, notPopups(await fetchEvent(event.id)))
   if (Object.keys(changes).length === 0) return
   await calendarApi(`calendars/primary/events/${encodeURIComponent(event.id)}`, {
     method: 'PATCH',
     body: JSON.stringify(changes),
   })
-  await refreshEvents()
+  await onSaved?.()
+  await reloadAfterChange()
 }
 
 // Deletes an event. Already gone (410, or 404) counts as done: a first try whose answer got lost
@@ -231,7 +272,8 @@ async function deleteById(id: string) {
     const status = (e as { status?: number }).status
     if (status !== 410 && status !== 404) throw e
   }
-  await refreshEvents()
+  await db.events.filter((event) => event.id === id || event.seriesId === id).delete() // gone here even if the reload fails
+  await reloadAfterChange()
 }
 
 // For one date of a repeating event: only that date goes
@@ -243,8 +285,6 @@ export async function deleteEvent(event: CalendarEvent) {
 
 // 'custom': a rule SyncR can't show as one of its choices (kept as it is)
 export type SeriesRepeat = Exclude<Repeat, 'none'> | 'custom'
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 // A series' repeat rule as one of the simple choices. Google Calendar writes e.g.
 // "RRULE:FREQ=MONTHLY;WKST=MO;INTERVAL=1;BYMONTHDAY=3": its extra parts only repeat what the
@@ -304,16 +344,15 @@ export async function updateSeries(event: CalendarEvent, fields: EventFields, re
     const length = toTime(master.end) - start.getTime()
     start.setDate(start.getDate() + days) // the clock time stays, also across daylight saving changes
     if (event.allDay) {
-      const end = new Date(start)
-      end.setDate(end.getDate() + Math.round(length / DAY_MS))
-      Object.assign(changes, { start: googleDay(start.getTime()), end: googleDay(end.getTime()) })
+      const end = daysLater(start.getTime(), Math.round(length / DAY_MS))
+      Object.assign(changes, { start: googleDay(start.getTime()), end: googleDay(end) })
     } else {
       const time = new Date(fields.start)
       start.setHours(time.getHours(), time.getMinutes(), 0, 0)
       Object.assign(changes, { start: googleTime(start.getTime()), end: googleTime(start.getTime() + length) })
     }
   }
-  if (fields.alert !== 'keep') changes.reminders = googleAlerts(fields.alert)
+  if (fields.alert !== 'keep') changes.reminders = googleAlerts(fields.alert, notPopups(master))
   // A new choice or end, or a new day for a simple rule ("on the 3rd" must become "on the 5th"):
   // write the rule again. Other lines (dates deleted on their own) stay.
   if (repeat !== 'custom' && (repeat !== current || !sameEnd(end, currentEnd) || days !== 0)) {
@@ -325,7 +364,7 @@ export async function updateSeries(event: CalendarEvent, fields: EventFields, re
     method: 'PATCH',
     body: JSON.stringify(changes),
   })
-  await refreshEvents()
+  await reloadAfterChange()
 }
 
 export async function deleteSeries(event: CalendarEvent) {
@@ -351,15 +390,10 @@ async function fetchEvent(id: string): Promise<GoogleEvent & { extendedPropertie
   try {
     return await calendarApi(`calendars/primary/events/${encodeURIComponent(id)}`)
   } catch (e) {
-    if (String(e).includes('(404)')) return null
+    const status = (e as { status?: number }).status
+    if (status === 404 || status === 410) return null
     throw e
   }
-}
-
-const dayAfter = (day: number) => {
-  const next = new Date(day)
-  next.setDate(next.getDate() + 1)
-  return next.getTime()
 }
 
 // Makes the event match (new, moved, renamed). One deleted by the user stays deleted, unless
@@ -369,7 +403,7 @@ export async function saveReleaseEvent(release: ReleaseEvent): Promise<boolean> 
   const wanted = {
     summary: release.title,
     start: googleDay(release.day),
-    end: googleDay(dayAfter(release.day)),
+    end: googleDay(daysLater(release.day, 1)),
     colorId: GRAPE,
     reminders: googleAlerts(release.alert),
   }
@@ -426,9 +460,9 @@ export async function savePriceAlertEvent(alert: { id: string; title: string; de
       }),
     })
   } catch (e) {
-    if (!String(e).includes('(409)')) throw e
+    if ((e as { status?: number }).status !== 409) throw e
   }
-  await refreshEvents()
+  await reloadAfterChange()
 }
 
 // Started once by the app: keeps the events fresh in the background too, for their alerts

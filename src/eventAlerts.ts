@@ -127,30 +127,30 @@ export async function snoozeAlert(key: string, until: number) {
   const at = alertTime(key)
   const stored = await db.events.get(eventId(key))
   if (!stored || stored.allDay) return
-  let event: CalendarEvent | undefined
-  let start: number
   try {
     await refreshEvents()
-    event = await db.events.get(stored.id)
+    const event = await db.events.get(stored.id)
     if (!event) return
-    if (!event.alerts.some((before) => event!.start - before * MINUTE_MS === at)) {
+    if (!event.alerts.some((before) => event.start - before * MINUTE_MS === at)) {
       const when = `${nearDay(event.start) ?? shortDate(event.start)}, ${clockTime(event.start)}`
       window.dispatchEvent(new CustomEvent('sync-notice', { detail: t('Already postponed on another device. Now: {when}.', { when }) }))
       return
     }
     // Google keeps whole minutes
-    start = Math.round((event.start + until - at) / MINUTE_MS) * MINUTE_MS
-    await updateEvent(event, { title: event.title, description: event.description, start, alert: 'keep' })
+    const start = Math.round((event.start + until - at) / MINUTE_MS) * MINUTE_MS
+    // The moved event's alerts that come before this one (e.g. "1 day before") stay done: they
+    // would come back as missed ones, or ring before the snooze ends (a moved event's alerts are
+    // new alerts: new keys). Marked before the moved event is loaded, or their cards would flash up.
+    const markEarlier = async () => {
+      const now = Date.now()
+      for (const before of event.alerts) {
+        const alertAt = start - before * MINUTE_MS
+        if (alertAt < until - MINUTE_MS) await save(`${ALERT_PREFIX}${event.id}@${alertAt}`, { doneAt: now })
+      }
+    }
+    await updateEvent(event, { title: event.title, description: event.description, start, alert: 'keep' }, markEarlier)
   } catch (error) {
     console.error(error)
     await save(key, { snoozedUntil: until, notMoved: true })
-    return
-  }
-  // The moved event's alerts that come before this one (e.g. "1 day before") stay done: they
-  // would come back as missed ones, or ring before the snooze ends (a moved event's alerts are
-  // new alerts: new keys)
-  const now = Date.now()
-  for (const before of event.alerts) {
-    if (start - before * MINUTE_MS < until - MINUTE_MS) await save(`${ALERT_PREFIX}${event.id}@${start - before * MINUTE_MS}`, { doneAt: now })
   }
 }

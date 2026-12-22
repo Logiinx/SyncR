@@ -86,7 +86,8 @@ function RemindersView() {
       const id = takeAlertEvent()
       if (!id) return
       const priceGame = priceEventGame(id)
-      if (priceGame && (await db.games.get(priceGame))) return setOpenGame(priceGame)
+      const watched = priceGame ? await db.games.get(priceGame) : undefined
+      if (watched && !watched.deleted) return setOpenGame(watched.id)
       const games = await db.games.filter((g) => !g.deleted && g.status === 'waiting' && !!g.releaseDate).toArray()
       const game = games.find((g) => releaseEventId(g) === id)
       if (game) return setOpenGame(game.id)
