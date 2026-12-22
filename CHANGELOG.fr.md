@@ -23,6 +23,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** fichiers du téléphone : glisser une carte sur le côté la ferme (PC uniquement)
 - **Amélioré :** purificateur d’air : la barre du filtre devient rouge quand il est bas
 - **Amélioré :** purificateur d’air : bouton marche carré, comme les autres boutons
+- **Corrigé :** connexion à Google : fermer son onglet bloquait 5 min (PC uniquement)
+- **Corrigé :** se déconnecter de Google ou du purificateur pouvait s’annuler
 - **Petites corrections :** téléphone « vu hier », jour de mesure de la souris, icônes alignées au texte
 
 ## [2.12.1] - 2026-12-22

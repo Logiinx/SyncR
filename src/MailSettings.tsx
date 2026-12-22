@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { aboutLabel, ModuleSwitch, SettingRow } from './SettingsCard'
 import InfoTip from './InfoTip'
 import ContextMenu from './ContextMenu'
@@ -49,19 +49,23 @@ function GmailPart() {
   const instant = useInstantStatus()
   const collector = accounts.find((a) => a.pubsub && !a.expired)
   const [busy, setBusy] = useState(false)
+  const latest = useRef(0) // a sign-in started again while waiting: only the newest one's result shows
+  const blocked = busy && !isPcApp() // PC: the buttons stay while waiting, to start over (the browser tab was closed)
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
   const [colorMenu, setColorMenu] = useState<{ email: string; color: string; x: number; y: number } | null>(null)
   const proxy = useConnection()
 
   async function add(pubsub = false) {
+    const run = ++latest.current
     setBusy(true)
     setMessage(isPcApp() ? { text: t('Finish the sign-in in your browser…'), ok: false } : null)
     try {
-      setMessage(await connectGmail(pubsub)) // browser: leaves the app
+      const result = await connectGmail(pubsub) // browser: leaves the app
+      if (run === latest.current) setMessage(result)
     } catch (error) {
-      setMessage({ text: error instanceof Error ? error.message : String(error), ok: false })
+      if (run === latest.current) setMessage({ text: error instanceof Error ? error.message : String(error), ok: false })
     }
-    setBusy(false)
+    if (run === latest.current) setBusy(false)
   }
 
   const status = message?.text ??
@@ -112,7 +116,7 @@ function GmailPart() {
           </button>
           {account.expired ? (
             // The instant mail account asks for the Pub/Sub permission again, or it would lose it
-            <button className="setting-button" disabled={busy} onClick={() => add(account.pubsub)}>
+            <button className="setting-button" disabled={blocked} onClick={() => add(account.pubsub)}>
               {t('Sign in…')}
             </button>
           ) : (
@@ -130,7 +134,7 @@ function GmailPart() {
         desc={t('Only its Primary inbox (not Promotions, Social…).')}
         status={status ? { ok: !!message?.ok, text: status, busy: busy && isPcApp() } : null}
       >
-        <button className="setting-button" disabled={busy || !isComplete(proxy)} onClick={() => add()}>
+        <button className="setting-button" disabled={blocked || !isComplete(proxy)} onClick={() => add()}>
           {t('Add account…')}
         </button>
       </SettingRow>
@@ -174,7 +178,7 @@ function GmailPart() {
             value={collector?.email ?? t('not yet')}
             status={instant.text ? instant : null}
           >
-            <button className="setting-button" disabled={busy || !isComplete(proxy)} onClick={() => add(true)}>
+            <button className="setting-button" disabled={blocked || !isComplete(proxy)} onClick={() => add(true)}>
               {t('Sign in…')}
             </button>
           </SettingRow>

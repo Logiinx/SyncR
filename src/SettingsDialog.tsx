@@ -1040,6 +1040,7 @@ function CalendarRow() {
   const [connected, setConnected] = useState(isGoogleConnected)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null) // PC app: waiting, or what went wrong
+  const latest = useRef(0) // Connect… clicked again while waiting: only the newest sign-in's result shows
   const proxy = useConnection()
 
   useEffect(() => {
@@ -1053,6 +1054,7 @@ function CalendarRow() {
     : (message ?? (!isComplete(proxy) ? t('Needs the proxy (Accounts)') : t('Not connected')))
 
   async function toggle() {
+    const run = ++latest.current
     setBusy(true)
     setMessage(null)
     try {
@@ -1061,12 +1063,12 @@ function CalendarRow() {
         // Phone/browser: leaves the app. PC app: waits here for the sign-in in the browser
         if (isPcApp()) setMessage(t('Finish the sign-in in your browser…'))
         const result = await connectGoogle()
-        setMessage(result && !result.ok ? result.text : null)
+        if (run === latest.current) setMessage(result && !result.ok ? result.text : null)
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error))
+      if (run === latest.current) setMessage(error instanceof Error ? error.message : String(error))
     }
-    setBusy(false)
+    if (run === latest.current) setBusy(false)
   }
 
   return (
@@ -1074,7 +1076,8 @@ function CalendarRow() {
       label={t('Google Calendar')}
       status={{ ok: connected, text: status, busy: busy && !connected && isPcApp() }}
     >
-      <button className="setting-button" disabled={busy || (!connected && !isComplete(proxy))} onClick={toggle}>
+      {/* PC: still there while waiting, to start over (the browser tab was closed) */}
+      <button className="setting-button" disabled={(busy && (connected || !isPcApp())) || (!connected && !isComplete(proxy))} onClick={toggle}>
         {connected ? t('Disconnect') : t('Connect…')}
       </button>
     </SettingRow>

@@ -144,16 +144,27 @@ fn started_hidden() -> bool {
 // http://localhost:47615/?code=… (a redirect address of SyncR's Google client). This listens
 // there for that one visit, shows a short "you can close this tab" page, brings SyncR to the
 // front and returns the part after "?" to the app. Gives up after 5 minutes (e.g. the browser
-// tab was closed without signing in).
+// tab was closed without signing in), or as soon as another sign-in starts: the newest one counts.
+// Errors: "replaced", "timeout", "busy" (another program holds the address), put in words by google.ts.
+#[cfg(windows)]
+static GOOGLE_SIGN_INS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(windows)]
+fn newer_google_sign_in(run: u64) -> bool {
+  GOOGLE_SIGN_INS.load(std::sync::atomic::Ordering::SeqCst) != run
+}
+
 #[cfg(windows)]
 #[tauri::command]
 async fn google_sign_in(app: tauri::AppHandle, url: String) -> Result<String, String> {
   use tauri_plugin_opener::OpenerExt;
+  let run = GOOGLE_SIGN_INS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
   // Listening before the browser opens, so Google's answer can't come too early
-  let listener = std::net::TcpListener::bind("127.0.0.1:47615")
-    .map_err(|_| "A Google sign-in is already waiting in your browser".to_string())?;
+  let listener = tauri::async_runtime::spawn_blocking(move || listen_for_google(run))
+    .await
+    .map_err(|e| e.to_string())??;
   app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())?;
-  let query = tauri::async_runtime::spawn_blocking(move || wait_for_google(listener))
+  let query = tauri::async_runtime::spawn_blocking(move || wait_for_google(listener, run))
     .await
     .map_err(|e| e.to_string())??;
   #[cfg(desktop)]
@@ -161,13 +172,34 @@ async fn google_sign_in(app: tauri::AppHandle, url: String) -> Result<String, St
   Ok(query)
 }
 
+// An older sign-in still waiting lets go of the address within 0.1 s (5 s if a browser connection
+// that says nothing holds it), so it's tried for a few seconds
 #[cfg(windows)]
-fn wait_for_google(listener: std::net::TcpListener) -> Result<String, String> {
+fn listen_for_google(run: u64) -> Result<std::net::TcpListener, String> {
+  use std::time::{Duration, Instant};
+  let deadline = Instant::now() + Duration::from_secs(7);
+  loop {
+    if newer_google_sign_in(run) {
+      return Err("replaced".to_string());
+    }
+    match std::net::TcpListener::bind("127.0.0.1:47615") {
+      Ok(listener) => return Ok(listener),
+      Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(100)),
+      Err(_) => return Err("busy".to_string()),
+    }
+  }
+}
+
+#[cfg(windows)]
+fn wait_for_google(listener: std::net::TcpListener, run: u64) -> Result<String, String> {
   use std::io::{ErrorKind, Read, Write};
   use std::time::{Duration, Instant};
   listener.set_nonblocking(true).map_err(|e| e.to_string())?; // so the 5-minute limit works
   let deadline = Instant::now() + Duration::from_secs(300);
   while Instant::now() < deadline {
+    if newer_google_sign_in(run) {
+      return Err("replaced".to_string());
+    }
     match listener.accept() {
       Ok((mut stream, _)) => {
         let _ = stream.set_nonblocking(false);
@@ -197,7 +229,7 @@ fn wait_for_google(listener: std::net::TcpListener) -> Result<String, String> {
       Err(error) => return Err(error.to_string()),
     }
   }
-  Err("Google sign-in timed out. Please try again.".to_string())
+  Err("timeout".to_string())
 }
 
 // Secrets on the PC (secrets.ts): Windows DPAPI encrypts them with a key tied to this Windows

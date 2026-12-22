@@ -87,8 +87,20 @@ export async function connect(): Promise<Result | null> {
     await openSignInPage(url)
     return null
   }
-  const query = await invoke<string>('google_sign_in', { url })
-  return finish(new URLSearchParams(query))
+  return finish(await signInInBrowser(url))
+}
+
+// PC app: opens Google's page in the normal browser and waits for its answer (lib.rs). One at a
+// time: a new sign-in ends the one still waiting (its browser tab was closed, say).
+export async function signInInBrowser(url: string) {
+  try {
+    return new URLSearchParams(await invoke<string>('google_sign_in', { url }))
+  } catch (error) {
+    if (error === 'replaced') throw new Error(t('Replaced by a newer Google sign-in'))
+    if (error === 'timeout') throw new Error(t('Google sign-in timed out. Please try again.'))
+    if (error === 'busy') throw new Error(t('Google can’t answer SyncR: another program is in the way. Please try again later.'))
+    throw error
+  }
 }
 
 // Asks Google for tokens through the proxy (it adds the client secret)

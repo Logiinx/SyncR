@@ -1,7 +1,6 @@
-import { invoke } from '@tauri-apps/api/core'
 import { t } from './i18n'
 import { useEffect, useState } from 'react'
-import { appAddress, CLIENT_ID, idTokenClaims, redirectUri, tokenRequest } from './google'
+import { appAddress, CLIENT_ID, idTokenClaims, redirectUri, signInInBrowser, tokenRequest } from './google'
 import { getSecret, GMAIL_SECRET, setSecret } from './secrets'
 import { base64Url, challengeFor, isOwnSignInState, newSignInState, returnKind } from './signIn'
 import { isPcApp } from './platform'
@@ -104,8 +103,7 @@ export async function connectGmail(pubsub = false): Promise<Result | null> {
     location.href = url
     return null
   }
-  const query = await invoke<string>('google_sign_in', { url })
-  return finish(new URLSearchParams(query))
+  return finish(await signInInBrowser(url))
 }
 
 // Call once at startup (browser). If we just came back from Google, finish the sign-in.

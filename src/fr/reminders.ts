@@ -93,6 +93,10 @@ export const reminders = {
   'Google Calendar sign-in failed ({status}): {details}': 'Échec de la connexion à Google Agenda ({status}) : {details}',
   'Google Calendar connected.': 'Google Agenda connecté.',
   'Not connected to Google Calendar': 'Non connecté à Google Agenda',
+  // PC: any Google sign-in (Calendar, Gmail), in the browser
+  'Replaced by a newer Google sign-in': 'Remplacée par une connexion à Google plus récente',
+  'Google sign-in timed out. Please try again.': 'La connexion à Google a pris trop de temps. Veuillez réessayer.',
+  'Google can’t answer SyncR: another program is in the way. Please try again later.': 'Google ne peut pas répondre à SyncR : un autre programme bloque la réponse. Veuillez réessayer plus tard.',
   'Google Calendar sign-in expired. Please connect again.': 'La connexion à Google Agenda a expiré. Veuillez vous reconnecter.',
   'Google Calendar error ({status})': 'Erreur Google Agenda ({status})',
   'No connection to Google Calendar (offline?)': 'Pas de connexion à Google Agenda (hors ligne ?)',

@@ -23,6 +23,8 @@ All notable changes to SyncR. Newest version first.
 - **Better:** files from the phone: drag a card aside to close it (PC only)
 - **Better:** air purifier: the filter's bar turns red when it's low
 - **Better:** air purifier: square power button, like the other buttons
+- **Fixed:** Google sign-in: closing its browser tab meant a 5 min wait (PC only)
+- **Fixed:** signing out of Google or the air purifier could undo itself
 - **Small fixes:** phone seen "yesterday", mouse's last reading day, icons level with text
 
 ## [2.12.1] - 2026-12-22
