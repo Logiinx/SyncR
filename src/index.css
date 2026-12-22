@@ -2721,7 +2721,7 @@ button {
 /* Small icon after the date: a repeating event */
 .reminder-due svg {
   margin-left: 5px;
-  vertical-align: -1px;
+  vertical-align: -2px;
 }
 
 .dialog textarea {
@@ -3679,12 +3679,6 @@ button {
 .reminder-popup .drag-card {
   --drag-bg: var(--bg-overlay);
   border-radius: 0;
-}
-
-/* Small phone icon after the time: also in Google Calendar */
-.reminder-due svg {
-  margin-left: 5px;
-  vertical-align: -1px;
 }
 
 .sidebar-footer {
