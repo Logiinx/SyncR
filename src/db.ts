@@ -739,10 +739,11 @@ const OLD_DELETED_CARD_MS = 90 * 24 * 60 * 60 * 1000 // like reminders (reminder
 const OLD_ALERT_MARK_MS = 7 * 24 * 60 * 60 * 1000
 
 // Higher than any card's order: a card given it lands at the bottom of its part.
-// Deleted cards count too, so Undo puts a card back in its place.
+// Deleted cards count too, so Undo puts a card back in its place. The small random part: cards made
+// on two devices before they sync must not share a number, or nothing could be dropped between them.
 async function nextOrder() {
   const all = await db.cards.toArray()
-  return Math.max(0, ...all.map((card) => card.order)) + 1
+  return Math.max(0, ...all.map((card) => card.order)) + 1 + Math.random() / 100
 }
 
 // A new card at the bottom of its part: empty by default ("+"), with content ("Pin"), or a game.

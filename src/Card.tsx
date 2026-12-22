@@ -27,6 +27,7 @@ import { Image, imageAt, imageMenuItems, imageSpot, type ImageSpot } from './ima
 import { syncSoon } from './autoSync'
 
 const SAVE_DELAY_MS = 500
+const OWN_PRESS_MS = 1000 // editing that ends this soon after a press on the card ended because of it
 // A link card and a folded link group's line (linkPreviews.ts): a click opens them, no drag or editing
 const LINK_CARD_PARTS = '.link-card, .link-group-summary'
 
@@ -89,6 +90,16 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
   const cardRef = useRef<HTMLDivElement>(null)
   useListItem(cardRef)
 
+  // Empty when its editing ended by a press on the card itself (its menu: Add title, Card color…):
+  // kept for now, or it would go before that press does anything. Still empty at the next press
+  // elsewhere: removed.
+  const pressedAt = useRef(-Infinity) // the last press on the card, its menu included
+  const leftEmpty = useRef(false)
+  function dropEmpty() {
+    leftEmpty.current = performance.now() - pressedAt.current < OWN_PRESS_MS
+    if (!leftEmpty.current) void setCardDeleted(card.id, true).then(syncSoon)
+  }
+
   const [own] = useState(ownSaves)
   // The last save started: "save now" waits for it
   const saving = useRef<Promise<void> | undefined>(undefined)
@@ -127,6 +138,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
       // Escape ends editing (unless a menu is open, like "/": then Escape closes that)
       handleKeyDown: (view, event) => {
         if (event.key !== 'Escape' || document.querySelector('.slash-menu-popup, .card-colors, .context-menu')) return false
+        pressedAt.current = -Infinity
         view.dom.blur()
         return true
       },
@@ -146,8 +158,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
       if (editor.isEmpty && !hasTitle.current) {
         window.clearTimeout(saveTimer.current)
         saveTimer.current = undefined
-        void setCardDeleted(card.id, true).then(syncSoon)
-        return
+        return dropEmpty()
       }
       if (saveTimer.current === undefined) return syncSoon()
       window.clearTimeout(saveTimer.current)
@@ -252,6 +263,25 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor])
 
+  useEffect(() => {
+    if (!editor) return
+    const onPress = (event: PointerEvent) => {
+      const element = cardRef.current
+      if (element?.contains(event.target as Node)) {
+        pressedAt.current = performance.now()
+        return
+      }
+      pressedAt.current = -Infinity
+      // Being written in: losing the focus decides (below, and onBlur above)
+      if (!leftEmpty.current || element?.contains(document.activeElement)) return
+      if (editor.isEmpty && !hasTitle.current) dropEmpty()
+      leftEmpty.current = false
+    }
+    document.addEventListener('pointerdown', onPress, true)
+    return () => document.removeEventListener('pointerdown', onPress, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor])
+
   // Title typed: saved when it loses focus (Enter too). Emptied: the title is removed.
   // Gives whether the card has a title now.
   function saveTitle(value: string) {
@@ -273,7 +303,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
     if (!editor) return
     setEditing(false)
     editor.setEditable(false, false)
-    if (editor.isEmpty && !titled) setCardDeleted(card.id, true)
+    if (editor.isEmpty && !titled) dropEmpty()
   }
 
   const folded = !!card.title && card.folded
@@ -333,7 +363,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
               onBlur={(event) => {
                 const toText = !!editor && editor.view.dom.contains(event.relatedTarget as Node | null)
                 const titled = saveTitle(event.currentTarget.value)
-                if (!newTitle.current) return
+                if (!newTitle.current && !leftEmpty.current) return
                 newTitle.current = false
                 if (!toText) leaveNewCard(titled)
               }}
@@ -346,6 +376,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
                 if (event.key === 'Enter') event.currentTarget.blur()
                 if (event.key === 'Escape') {
                   cancelTitle.current = true
+                  pressedAt.current = -Infinity
                   event.currentTarget.blur()
                 }
               }}
