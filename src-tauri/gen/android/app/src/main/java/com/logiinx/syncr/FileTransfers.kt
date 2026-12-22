@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -21,6 +22,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.Executors
 
 // Files with the PC (phone_files.rs, through link_android.rs, which calls `event`, `downloads` and
@@ -38,6 +40,7 @@ object FileTransfers {
   private const val ID = 1 // the progress notification (TransferService's)
   private const val SHOW_AFTER = 1000L // a transfer shows once it has run that long
   private const val EVERY = 500L // the progress notification changes at most that often
+  private const val COPIES = "sending" // cache folder: files that had to be copied first (source)
 
   private val main = Handler(Looper.getMainLooper())
   private val work = Executors.newSingleThreadExecutor()
@@ -229,6 +232,7 @@ object FileTransfers {
     TransferService.running?.finish()
     NotificationManagerCompat.from(context).cancel(ID)
     lastShown = 0L
+    File(context.cacheDir, COPIES).deleteRecursively()
     // the pickers' kept permissions (SyncR keeps no others)
     for (kept in context.contentResolver.persistedUriPermissions) {
       try {
@@ -376,8 +380,9 @@ object FileTransfers {
     val list = JSONArray()
     val used = HashSet<String>()
     for (uri in uris) {
-      val (name, size) = describe(context, uri)
-      list.put(JSONObject().put("path", unique(clean(name), used)).put("from", uri.toString()).put("size", size))
+      val (name, given) = describe(context, uri)
+      val (from, size) = source(context, uri, given)
+      list.put(JSONObject().put("path", unique(clean(name), used)).put("from", from).put("size", size))
     }
     if (tree != null) {
       val root = DocumentsContract.getTreeDocumentId(tree)
@@ -403,6 +408,25 @@ object FileTransfers {
     return Pair(name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file", size)
   }
 
+  // Where Rust reads a file from, and its real size. Rust sends exactly that many bytes, and the
+  // size an app gives (`given`) can be missing or wrong: a missing one would arrive as an empty
+  // file. An app that streams its file (no size until read) gets it copied into the cache first,
+  // removed once no transfer is left. Can't be read: no address, so the send says so.
+  private fun source(context: Context, uri: Uri, given: Long): Pair<String, Long> {
+    try {
+      context.contentResolver.openFileDescriptor(uri, "r")?.use { file ->
+        if (file.statSize >= 0) return Pair(uri.toString(), file.statSize)
+        val folder = File(context.cacheDir, COPIES).apply { mkdirs() }
+        val copy = File.createTempFile("file", null, folder)
+        ParcelFileDescriptor.AutoCloseInputStream(file).use { from -> copy.outputStream().use { from.copyTo(it) } }
+        return Pair(copy.path, copy.length())
+      }
+    } catch (error: Exception) {
+      android.util.Log.w("SyncR", "File to send not measured", error)
+    }
+    return Pair(if (given > 0) uri.toString() else "", given)
+  }
+
   private fun walk(context: Context, tree: Uri, folder: String, path: String, list: JSONArray) {
     list.put(JSONObject().put("path", path))
     val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder)
@@ -424,8 +448,14 @@ object FileTransfers {
     val used = HashSet<String>()
     for (child in found.sortedBy { it.name.lowercase() }) {
       val childPath = "$path/${unique(child.name, used)}"
-      if (child.folder) walk(context, tree, child.id, childPath, list)
-      else list.put(JSONObject().put("path", childPath).put("from", DocumentsContract.buildDocumentUriUsingTree(tree, child.id).toString()).put("size", child.size))
+      if (child.folder) {
+        walk(context, tree, child.id, childPath, list)
+        continue
+      }
+      // Opened now only without a size: a folder can hold thousands of files
+      val uri = DocumentsContract.buildDocumentUriUsingTree(tree, child.id)
+      val (from, size) = if (child.size > 0) Pair(uri.toString(), child.size) else source(context, uri, 0L)
+      list.put(JSONObject().put("path", childPath).put("from", from).put("size", size))
     }
   }
 
