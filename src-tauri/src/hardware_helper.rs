@@ -314,7 +314,6 @@ impl Drop for Client {
 // on). Answers "ok", "declined" (the user said No), "failed", or why it can't (UNSUPPORTED...).
 #[tauri::command]
 pub async fn hardware_helper_setup(window: tauri::WebviewWindow, if_missing: bool) -> String {
-  let owner = owner(&window);
   let result = tauri::async_runtime::spawn_blocking(move || {
     if !ryzen() {
       return UNSUPPORTED;
@@ -329,7 +328,7 @@ pub async fn hardware_helper_setup(window: tauri::WebviewWindow, if_missing: boo
     let mut arguments = std::ffi::OsString::from("--install \"");
     arguments.push(syncr.as_os_str());
     arguments.push("\"");
-    run_as_admin(owner, &arguments)
+    run_as_admin(&window, &arguments)
   })
   .await;
   RETRY_NOW.store(true, Ordering::SeqCst);
@@ -339,20 +338,15 @@ pub async fn hardware_helper_setup(window: tauri::WebviewWindow, if_missing: boo
 
 #[tauri::command]
 pub async fn hardware_helper_remove(window: tauri::WebviewWindow) -> String {
-  let owner = owner(&window);
-  let result = tauri::async_runtime::spawn_blocking(move || run_as_admin(owner, OsStr::new("--uninstall"))).await;
+  let result = tauri::async_runtime::spawn_blocking(move || run_as_admin(&window, OsStr::new("--uninstall"))).await;
   RETRY_NOW.store(true, Ordering::SeqCst);
   super::read_now();
   result.unwrap_or("failed").to_string()
 }
 
-// The window the admin prompt belongs to, so it opens in front (as a number: it goes to another thread)
-fn owner(window: &tauri::WebviewWindow) -> isize {
-  window.hwnd().map_or(0, |hwnd| hwnd.0 as isize)
-}
-
-// Writes the helper to a new temp folder and runs it through the admin prompt, then removes it
-fn run_as_admin(owner: isize, arguments: &OsStr) -> &'static str {
+// Writes the helper to a new temp folder and runs it through the admin prompt, then removes it.
+// window: the one the prompt belongs to, so it opens in front of it
+fn run_as_admin(window: &tauri::WebviewWindow, arguments: &OsStr) -> &'static str {
   use windows_sys::Win32::Foundation::{GetLastError, ERROR_CANCELLED};
   use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
   use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
@@ -383,7 +377,7 @@ fn run_as_admin(owner: isize, arguments: &OsStr) -> &'static str {
     let mut info = SHELLEXECUTEINFOW {
       cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
       fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
-      hwnd: owner as _,
+      hwnd: window.hwnd().map_or(null_mut(), |hwnd| hwnd.0 as _),
       lpVerb: verb.as_ptr(),
       lpFile: file.as_ptr(),
       lpParameters: parameters.as_ptr(),
@@ -392,8 +386,12 @@ fn run_as_admin(owner: isize, arguments: &OsStr) -> &'static str {
     };
     // info is filled as Windows asks, its texts end in 0 and outlive the call; on success
     // hProcess is the helper, closed below
-    if unsafe { ShellExecuteExW(&mut info) } == 0 {
-      return Some(if unsafe { GetLastError() } == ERROR_CANCELLED { "declined" } else { "failed" });
+    let started = unsafe { ShellExecuteExW(&mut info) } != 0;
+    let declined = !started && unsafe { GetLastError() } == ERROR_CANCELLED;
+    // The prompt is closed (Yes or No): Windows may put another window in front, so SyncR's comes back
+    let _ = window.set_focus();
+    if !started {
+      return Some(if declined { "declined" } else { "failed" });
     }
     let mut code = 1u32;
     unsafe {
