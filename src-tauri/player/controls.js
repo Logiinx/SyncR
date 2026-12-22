@@ -2281,7 +2281,7 @@ const CONTROLS_CSS = `
   #header.live #header-picture { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-red, #f0716b) 80%, black); }
   #header-live {
     display: flex; align-items: center; gap: 4px; padding: 0 5px; border-radius: 3px; white-space: nowrap;
-    background: color-mix(in srgb, var(--text-red, #f0716b) 18%, var(--bg, #161616)); color: var(--text-red, #f0716b);
+    background: color-mix(in srgb, var(--text-red, #f0716b) 80%, black); color: #fff;
     font-size: 11px; font-weight: 600; line-height: 14px; text-shadow: none;
   }
   #header-live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

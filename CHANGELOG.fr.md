@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Changé :** le badge En direct est de nouveau rouge uni, texte blanc
+
 ## [2.12.2] - 2026-12-22
 
 **Synchronisation**

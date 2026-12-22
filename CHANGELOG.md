@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Changed:** the Live badge is solid red with white text again
+
 ## [2.12.2] - 2026-12-22
 
 **Sync**

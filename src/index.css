@@ -13634,8 +13634,8 @@ button.history-row.selected {
   background: var(--text-blue);
 }
 
-/* A Twitch stream still live: a soft badge on the picture's top left (the time has the bottom
-   right): red word on a faint red, solid as it's over a picture. The same in the player's bar
+/* A Twitch stream still live: a solid red badge on the picture's top left, like the sites' own
+   (the time has the bottom right), white word and dot. The same in the player's bar
    (video-bar.html) and full-screen header (controls.js) */
 .video-live {
   position: absolute;
@@ -13646,8 +13646,8 @@ button.history-row.selected {
   gap: 4px;
   padding: 0 5px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--text-red) 18%, var(--bg));
-  color: var(--text-red);
+  background: color-mix(in srgb, var(--text-red) 80%, black);
+  color: #fff;
   font-size: 0.75em;
   font-weight: 600;
   white-space: nowrap;
