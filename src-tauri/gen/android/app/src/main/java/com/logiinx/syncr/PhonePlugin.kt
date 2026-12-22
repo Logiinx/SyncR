@@ -45,6 +45,11 @@ class BackgroundArgs {
   lateinit var color: String // "#rgb" or "#rrggbb"
 }
 
+@InvokeArg
+class SharedCardArgs {
+  lateinit var id: String
+}
+
 @TauriPlugin(
   permissions = [
     Permission(strings = ["android.permission.ACCESS_LOCAL_NETWORK"], alias = LOCAL_NETWORK),
@@ -193,6 +198,28 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       invoke.resolve()
     } catch (error: Exception) {
       invoke.reject(error.message ?: "purifier")
+    }
+  }
+
+  // { cards: [{ id, at, text, title }] }: texts shared to the Board, waiting for their card
+  // (SharedCards.kt)
+  @Command
+  fun sharedCards(invoke: Invoke) {
+    try {
+      invoke.resolve(JSObject().put("cards", SharedCards.waiting(activity)))
+    } catch (error: Exception) {
+      invoke.reject(error.message ?: "shared cards")
+    }
+  }
+
+  // { id }: that one's card is saved, it no longer waits
+  @Command
+  fun sharedCardSaved(invoke: Invoke) {
+    try {
+      SharedCards.remove(activity, invoke.parseArgs(SharedCardArgs::class.java).id)
+      invoke.resolve()
+    } catch (error: Exception) {
+      invoke.reject(error.message ?: "shared card")
     }
   }
 

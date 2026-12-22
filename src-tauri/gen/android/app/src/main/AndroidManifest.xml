@@ -105,6 +105,23 @@
             </intent-filter>
         </activity>
 
+        <!-- "Add to Board" in Android's Share menu, text and links, paired or not (ShareToBoard.kt).
+             Its own task, so SyncR doesn't come forward. -->
+        <activity
+            android:name=".ShareToBoard"
+            android:label="@string/share_to_board"
+            android:theme="@style/Theme.syncr.Invisible"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Files with the PC: the service that keeps a transfer going and shows its progress,
              Cancel in that notification, and Open / Show on a received one (FileTransfers.kt) -->
         <service
