@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
 import { decimal, percentText, t } from './i18n'
+import { recordReading, saveHistory } from './hardwareHistory'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
 
@@ -129,6 +130,7 @@ export function saveHardware(change: Partial<HardwareSettings>) {
   write(KEY, current)
   updateHeat(last) // new limits, or turned on or off: the colors follow at once
   keepPeaks()
+  if (change.on === false) saveHistory()
   listeners.forEach((listener) => listener())
   send()
   sendWidget(current.on ? last : null) // no more readings come when off: closed now
@@ -180,8 +182,10 @@ export function startHardware() {
     else if (memTemp === null && last.sensors.includes('gpuMemTemp')) memTemp = false
     updateHeat(last)
     updatePeaks(last)
+    recordReading(last, current.shown) // the graph's history
     sendWidget(last)
   })
+  window.addEventListener('pagehide', () => saveHistory())
   // The widget's right-click menu (hardware_menu in hardware_widget.rs): a changed option, or
   // "Hide widget" (the module off). "Hardware settings…" is App's (listenHardwareOpen).
   // A choice draws the widget once, with it (saveHardware): not first with the saved setting, which
