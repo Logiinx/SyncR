@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Changé :** le badge En direct est de nouveau rouge uni, texte blanc
+- **Corrigé :** Ctrl+Alt+Fin et les autres touches de coin sans effet sur le lecteur
 
 ## [2.12.2] - 2026-12-22
 

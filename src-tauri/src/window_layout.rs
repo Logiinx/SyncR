@@ -419,7 +419,8 @@ pub fn window_layout_retry_keys() {
 
 // An app's own window: top level, not owned by another (dialogs, menus), not a tool window
 // (floating toolbars, tooltips), big enough, not the desktop or the taskbar. Of SyncR's own
-// windows, only the main one (the pop-up, widgets, menus and video player place themselves).
+// windows, only the main one (the pop-up, widgets, menus and video player place themselves; the
+// player still goes to a corner, see to_corner).
 fn app_window(window: HWND) -> bool {
   unsafe {
     if window.is_null() || IsWindow(window) == 0 || GetAncestor(window, GA_ROOT) != window || !GetWindow(window, GW_OWNER).is_null() {
@@ -428,17 +429,24 @@ fn app_window(window: HWND) -> bool {
     if GetWindowLongW(window, GWL_STYLE) as u32 & WS_CHILD != 0 || GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0 {
       return false;
     }
-    let mut process = 0u32;
-    GetWindowThreadProcessId(window, &mut process);
-    if process == GetCurrentProcessId() && window as isize != MAIN_WINDOW.load(Ordering::SeqCst) {
-      return false;
-    }
+  }
+  if ours(window) && window as isize != MAIN_WINDOW.load(Ordering::SeqCst) {
+    return false;
   }
   if matches!(class_name(window).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
     return false;
   }
   let Some(frame) = frame(window) else { return false };
   frame.right - frame.left >= MIN_SIZE && frame.bottom - frame.top >= MIN_SIZE
+}
+
+// One of SyncR's own windows
+fn ours(window: HWND) -> bool {
+  let mut process = 0u32;
+  unsafe {
+    GetWindowThreadProcessId(window, &mut process);
+    process == GetCurrentProcessId()
+  }
 }
 
 // False for a window that can't be moved: an app run as administrator (Windows refuses a normal
@@ -607,10 +615,12 @@ enum Corner {
 // The window in front to a corner of the screen it's on, inside the free area (above the
 // taskbar). It keeps its size, shrunk only if bigger than that area; a maximized window goes
 // back to its normal size first. Its visible frame touches the edges, so nothing spills onto the
-// next screen. A "Where I left it" app remembers it there, like any move of the user's.
+// next screen. A "Where I left it" app remembers it there, like any move of the user's. The video
+// player goes there too (out of full screen first); saving it stays with its own places (Ctrl+1…5).
 fn to_corner(corner: Corner) {
   let window = unsafe { GetForegroundWindow() };
-  if !app_window(window) {
+  let player = ours(window) && APP.get().is_some_and(|app| crate::video_places::ready_for_corner(app, window as isize));
+  if !player && !app_window(window) {
     return;
   }
   if !movable(window) {

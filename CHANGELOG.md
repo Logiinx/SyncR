@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Changed:** the Live badge is solid red with white text again
+- **Fixed:** Ctrl+Alt+End and the other corner keys did nothing on the player
 
 ## [2.12.2] - 2026-12-22
 

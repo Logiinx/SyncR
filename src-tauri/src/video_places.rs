@@ -153,9 +153,35 @@ pub fn swap(app: &AppHandle, slot: usize, to: usize) {
   send(app);
 }
 
-// The window to a place (a click in the menu, Ctrl+1…5). Its own thread: out of full screen first,
-// which Windows takes a moment to finish (and the window may maximize again on the way out, see
-// open_video_player), then out of maximized, as a maximized window can't be moved.
+// Makes the window one that can be moved: out of full screen first, which Windows takes a moment
+// to finish (and the window may maximize again on the way out, see open_video_player), then out of
+// maximized. Never on the main thread: it waits.
+fn make_normal(window: &Window) {
+  if window.is_minimized().unwrap_or(false) {
+    let _ = window.unminimize();
+  }
+  if window.is_fullscreen().unwrap_or(false) {
+    let _ = window.set_fullscreen(false);
+    std::thread::sleep(Duration::from_millis(250));
+  }
+  if window.is_maximized().unwrap_or(false) {
+    let _ = window.unmaximize();
+  }
+}
+
+// Window Layout's corner shortcuts (window_layout.rs), on its thread: when the video window is the
+// one in front, makes it ready to be moved, at the size it will keep there. False: another window.
+pub fn ready_for_corner(app: &AppHandle, front: isize) -> bool {
+  let Some(window) = app.get_window(VIDEO_WINDOW).filter(|window| window.hwnd().is_ok_and(|hwnd| hwnd.0 as isize == front)) else {
+    return false;
+  };
+  make_normal(&window);
+  fit_video_window(&window, false);
+  let _ = window.inner_size(); // answered once the changes above are done
+  true
+}
+
+// The window to a place (a click in the menu, Ctrl+1…5). Its own thread: make_normal waits.
 pub fn go(app: &AppHandle, slot: usize) {
   let (Some(window), Some(place)) = (app.get_window(VIDEO_WINDOW), read(app).get(slot).cloned().flatten()) else {
     return;
@@ -164,16 +190,7 @@ pub fn go(app: &AppHandle, slot: usize) {
     return;
   }
   std::thread::spawn(move || {
-    if window.is_minimized().unwrap_or(false) {
-      let _ = window.unminimize();
-    }
-    if window.is_fullscreen().unwrap_or(false) {
-      let _ = window.set_fullscreen(false);
-      std::thread::sleep(Duration::from_millis(250));
-    }
-    if window.is_maximized().unwrap_or(false) {
-      let _ = window.unmaximize();
-    }
+    make_normal(&window);
     if place.maximized {
       // On that screen, two thirds of it once out of maximized again
       let (width, height) = (place.width * 2 / 3, place.height * 2 / 3);
