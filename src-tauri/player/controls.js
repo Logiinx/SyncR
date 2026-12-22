@@ -2403,7 +2403,7 @@ const CONTROLS_CSS = `
   .button:hover, .button.open { background: rgba(255, 255, 255, 0.14); }
   .button svg { width: 20px; height: 20px; }
   .button.on { color: var(--text-blue, #6ea8fe); }
-  .button.off { opacity: 0.4; background: none; }
+  .button.off { opacity: 0.35; background: none; }
   #play svg { width: 22px; height: 22px; fill: currentColor; }
   /* The number inside the round arrows */
   .button b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 400; }
