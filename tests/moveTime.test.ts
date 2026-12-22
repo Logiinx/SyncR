@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canMoveTo, daysAfter, readMove } from '../src/moveTime'
+import { canMoveTo, daysAfter, onDay, readMove } from '../src/moveTime'
 
 // The Move list of an event's menu (moveTime.ts): where the typed text sends the event.
 
@@ -62,4 +62,15 @@ test('an event already over', () => {
 test('the clock time stays across a clock change', () => {
   const before = { start: local(3, 27, 9, 0, 2027), allDay: false } // clocks change on the 28th in Europe
   expect(readMove('3 days', before, now)).toEqual({ start: local(3, 30, 9, 0, 2027) })
+})
+
+test('dragged to another day: the same time there, also across a clock change', () => {
+  expect(onDay(timed.start, local(12, 30))).toBe(local(12, 30, 14, 30))
+  expect(onDay(timed.start, local(4, 2, 0, 0, 2027))).toBe(local(4, 2, 14, 30, 2027))
+  expect(onDay(allDay.start, local(12, 30))).toBe(local(12, 30))
+  // Today: only while its time is still to come
+  expect(canMoveTo(onDay(timed.start, local(12, 22)), timed, now)).toBe(false)
+  expect(canMoveTo(onDay(local(12, 24, 20), local(12, 22)), timed, now)).toBe(true)
+  expect(canMoveTo(onDay(allDay.start, local(12, 22)), allDay, now)).toBe(true)
+  expect(canMoveTo(onDay(allDay.start, local(12, 21)), allDay, now)).toBe(false)
 })

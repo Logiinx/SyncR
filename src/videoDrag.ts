@@ -2,13 +2,11 @@ import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 're
 import { flushSync } from 'react-dom'
 import { animationsOn, EASE_CLOSE, play, TIMING } from './animations'
 import { currentZoom } from './appearance'
+import { EDGE, edgeScroll } from './edgeScroll'
 import { addedFirst, type FeedVideo } from './video'
 import { moveToFolder } from './videoFolders'
 import { changePlaylist } from './videoPlaylists'
 import { leaveQueue, placeInQueue } from './videoQueue'
-
-const EDGE = 30 // px from the page's top or bottom edge where it scrolls
-const SCROLL_STEP = 8 // px per frame
 
 // The grid (VideoView's grid / list switch): a tile follows the mouse sideways too, and the others
 // move by places in reading order (left to right, then down), from line to line when needed.
@@ -142,13 +140,6 @@ export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: 
 // The Queue on the right (VideoView's queueRight): a list of its own beside the list, pinned, with
 // its own scrollbar
 const QUEUE_COLUMN = 'video-queue-column'
-
-// Scrolls a box when the mouse is near its top or bottom edge (top: from there)
-function edgeScroll(box: HTMLElement, pointerY: number, top = box.getBoundingClientRect().top) {
-  const { bottom } = box.getBoundingClientRect()
-  if (pointerY < top + EDGE) box.scrollTop -= SCROLL_STEP
-  else if (pointerY > bottom - EDGE) box.scrollTop += SCROLL_STEP
-}
 
 // The Queue on top: the mouse crosses its bottom edge to come in or go out, which would scroll its
 // cards away from under it. It scrolls only once the mouse has stayed near an edge a moment.

@@ -1,6 +1,7 @@
 import { countsFromNow, postponeUntil, readPostpone } from './postponeTime'
 
-// Where a calendar event lands when it's moved (its menu's Move list, EventMove.tsx; RemindersView.tsx).
+// Where a calendar event lands when it's moved (its menu's Move list, EventMove.tsx; dragged to
+// another day, eventDrag.ts; RemindersView.tsx).
 // The box reads the same words as a reminder card's Postpone (postponeTime.ts), but counts from the
 // event where that makes sense: "3 days", "1 week", "2h" = later than it is now, "18:30" = the same day
 // at that time. Real days stay real days, from today: "tomorrow", "fri", "24/12", "in 3 days".
@@ -23,6 +24,12 @@ export function daysAfter(time: number, days: number, minutes?: number) {
   date.setDate(date.getDate() + days)
   if (minutes !== undefined) date.setHours(0, minutes, 0, 0)
   return date.getTime()
+}
+
+// The same time of day on another day (any time of that day)
+export function onDay(time: number, day: number) {
+  const from = new Date(time)
+  return new Date(day).setHours(from.getHours(), from.getMinutes(), 0, 0)
 }
 
 // Not into the past (an all-day event: today is fine), nor over a year away

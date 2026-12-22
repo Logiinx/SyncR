@@ -18,6 +18,7 @@ import { deleteEvent, deleteSeries, eventColor, moveEvent, useCalendarEvents } f
 import EventDialog, { startOnDay } from './EventDialog'
 import EventPreview from './EventPreview'
 import { moveItem } from './EventMove'
+import { dragEvent } from './eventDrag'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import Spinner from './Spinner'
 import { openLink } from './links'
@@ -292,6 +293,7 @@ function RemindersView() {
             now={now}
             onOpenEvent={setPreviewEvent}
             onEventMenu={(event, x, y) => setEventMenu({ event, x, y })}
+            onMoveEvent={(event, start) => void move(event, start)}
             onNewEvent={newEvent}
             onDayMenu={(date, x, y) => setDayMenu({ date, x, y })}
             onGame={setOpenGame}
@@ -414,13 +416,14 @@ function byMonth<T extends { time: number }>(items: T[]) {
 // time) and Waiting games (cover + name) on their day. Today's timed events fade once
 // their start time has passed (all-day ones with their day). From this month to the last upcoming
 // event or release, at least 3 months, at most 12. A click or right-click on the empty part of
-// today or a later day adds an event there.
+// today or a later day adds an event there; an event is dragged to another day (eventDrag.ts).
 function ReminderGrid(props: {
   events: CalendarEvent[]
   games: Game[]
   now: number
   onOpenEvent: (event: CalendarEvent) => void
   onEventMenu: (event: CalendarEvent, x: number, y: number) => void
+  onMoveEvent: (event: CalendarEvent, start: number) => void // dragged to another day (with a mouse)
   onNewEvent: (day: Date) => void
   onDayMenu: (day: Date, x: number, y: number) => void
   onGame: (id: string) => void
@@ -455,6 +458,7 @@ function ReminderGrid(props: {
               key={event.id}
               className={`calendar-reminder${!event.allDay && event.start <= props.now ? ' past' : ''}`}
               onClick={() => props.onOpenEvent(event)}
+              onPointerDown={(e) => dragEvent(e, event, (start) => props.onMoveEvent(event, start))}
               onContextMenu={(e) => {
                 e.preventDefault()
                 props.onEventMenu(event, e.clientX, e.clientY)

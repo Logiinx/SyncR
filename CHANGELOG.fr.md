@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Rappels**
 - **Nouveau :** clic droit sur un événement, Déplacer : un jour, une semaine ou « ven 9h »
+- **Nouveau :** grille du mois : glissez un événement vers un autre jour (PC uniquement)
 - **Amélioré :** Ajouter et Enregistrer se ferment plus vite, l’événement est déjà là
 - **Corrigé :** grille ou liste : fenêtre étroite et fenêtre large gardent leur choix
 

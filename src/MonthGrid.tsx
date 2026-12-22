@@ -49,6 +49,7 @@ function MonthGrid({ months, renderDay, count, after, onDayClick, onDayMenu }: P
             return (
               <div
                 key={i}
+                data-day={date.getTime()} // where a dragged event lands (eventDrag.ts)
                 className={`calendar-day${isToday ? ' today' : ''}${past ? ' past' : ''}${addable ? ' addable' : ''}`}
                 onClick={addable ? (e) => !onItem(e) && onDayClick(date) : undefined}
                 onContextMenu={

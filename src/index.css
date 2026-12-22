@@ -9897,7 +9897,7 @@ h3.games-group-title {
 }
 
 @media (hover: hover) {
-  .calendar-day.addable:hover:not(:has(button:hover)) {
+  .calendar-day.addable:hover:not([data-drop], :has(button:hover)) {
     background: color-mix(in srgb, var(--text) 5%, var(--bg));
   }
 }
@@ -10100,6 +10100,44 @@ h3.games-group-title {
 
 .calendar-reminder-time {
   color: var(--text-dim);
+}
+
+/* An event dragged to another day (eventDrag.ts, mockup drag-event.html A): a copy follows the
+   mouse, the event stays faded where it was, the day it would land on turns blue */
+.calendar-day > .calendar-reminder[data-dragged][data-dragged] {
+  opacity: 0.35;
+}
+
+.calendar-day[data-drop] {
+  background: color-mix(in srgb, var(--link) 9%, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--link);
+}
+
+.calendar-reminder.calendar-dragged {
+  position: fixed;
+  z-index: 30;
+  background-color: color-mix(in srgb, var(--event, var(--link)) 18%, var(--bg-overlay));
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 8px 20px rgb(0 0 0 / 45%);
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* The mouse goes through the days' items: no hover or tooltip on the way */
+.dragging-event .calendar-day button {
+  pointer-events: none;
+}
+
+.dragging-event,
+.dragging-event * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.dragging-event.no-drop,
+.dragging-event.no-drop * {
+  cursor: not-allowed !important;
 }
 
 /* Phone (Reminders grid): a day is ~50 px wide, so events are chips with their title only and
