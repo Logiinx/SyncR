@@ -2364,8 +2364,8 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
         />
       )}
       {undo && (
-        <div className="video-undo-spot">
-          <UndoMessage className="video-undo" label={undo.label} onUndo={undo.restore} onClose={undo.skipped && (() => setUndo(null))}>
+        <div className="page-undo-spot">
+          <UndoMessage className="page-undo" label={undo.label} onUndo={undo.restore} onClose={undo.skipped && (() => setUndo(null))}>
             {undo.skipped && <SkippedList skipped={undo.skipped} />}
           </UndoMessage>
         </div>

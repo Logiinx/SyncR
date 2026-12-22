@@ -2418,7 +2418,7 @@ button {
   transition: none;
 }
 
-/* "Card deleted · Undo" for a few seconds (UndoMessage.tsx): at the bottom of the Board, over the Video tab's list */
+/* "Card deleted · Undo" for a few seconds (UndoMessage.tsx): at the bottom of the Board, over the Video and Reminders tabs */
 .undo-message {
   display: flex;
   align-items: center;
@@ -2473,10 +2473,10 @@ button {
   margin: 0 12px 12px;
 }
 
-/* Video tab: floats at the bottom middle of the page, over the videos. Its spot, the page's last
+/* Video and Reminders tabs: floats at the bottom middle of the page, over the list. Its spot, the page's last
    line, is held at the window's bottom edge (top 100% = the scrolled box's height: a short list
    too); centered by margins, not moved by half its width (text stays sharp). */
-.video-undo-spot {
+.page-undo-spot {
   position: sticky;
   top: 100%;
   bottom: 0;
@@ -2484,7 +2484,7 @@ button {
   height: 0;
 }
 
-.video-undo {
+.page-undo {
   position: absolute;
   right: 16px;
   bottom: 16px;
@@ -5529,6 +5529,41 @@ button {
   font-size: 0.9em;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* At the line's end (the day a move lands on) */
+.menu-detail-right {
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+/* The box under Move's list (EventMove.tsx): the Postpone box's look, its line never widens the list */
+.event-move {
+  min-width: 260px;
+}
+
+.event-move .card-field-row {
+  padding: 6px;
+}
+
+.event-move .card-field-send {
+  padding: 0 12px;
+  border-radius: 6px;
+}
+
+.event-move .card-field-send:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.event-move .card-field-send:disabled {
+  opacity: 1;
+}
+
+.event-move .postpone-hint {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+  padding-bottom: 6px;
 }
 
 .context-menu-divider {

@@ -11,3 +11,9 @@ export function richText(text: string): ReactNode[] {
 export function withIcon(text: string, name: string, icon: ReactNode): ReactNode[] {
   return text.split('{' + name + '}').flatMap((part, i) => (i ? [<span key={i} className="inline-icon">{icon}</span>, part] : [part]))
 }
+
+// A translated text with one {gap} filled by a part drawn differently (the bright time under a box)
+export function fillIn(text: string, gap: string, part: ReactNode) {
+  const [before, after = ''] = text.split(gap)
+  return <>{before}{part}{after}</>
+}

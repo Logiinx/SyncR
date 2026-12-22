@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { useBack } from './backStack'
@@ -17,13 +17,15 @@ export interface MenuItem {
   disabled?: boolean // grayed, can't be pressed
   hint?: string // tooltip
   detail?: string // short dim text after the label, cut with … when long (the whole of it: put it in hint)
+  detailRight?: boolean // the detail at the line's end, under the other lines' (a date)
   keepFocus?: boolean // pressing it leaves the cursor where it is (e.g. in the text being edited)
   stayOpen?: boolean // pressing it leaves the menu open (ticks often changed several in a row)
   onPreview?: (on: boolean) => void // the mouse came onto it (true) or left it (false): shows what it would do
   onClick?: () => void
   // A list of its own (e.g. Move to folder), with a › after the label: with a mouse it opens beside
   // the menu on hover (or a click); on a touch screen a tap shows it in the menu's place, under its title
-  submenu?: { title: string; items: MenuItem[] }
+  // footer: more under its lines (a box to type in), given what closes the menu
+  submenu?: { title: string; items: MenuItem[]; footer?: (close: () => void) => ReactNode }
 }
 
 interface Props {
@@ -60,6 +62,17 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
   // (again when it changes, e.g. to a color list), and convert to the zoomed page (app scaling)
   const box = useRef<HTMLDivElement>(null)
   const side = useRef<HTMLDivElement>(null)
+  // Placed again when the window (a phone's keyboard) or a list's own size changes (a line under a box)
+  const [, placeAgain] = useReducer((count: number) => count + 1, 0)
+  useEffect(() => {
+    const sizes = new ResizeObserver(placeAgain)
+    for (const el of [box.current, side.current]) if (el) sizes.observe(el)
+    window.addEventListener('resize', placeAgain)
+    return () => {
+      sizes.disconnect()
+      window.removeEventListener('resize', placeAgain)
+    }
+  }, [open, inPlace])
   useBack(() => (inPlace ? setInPlace(null) : onClose()), true, box)
   useLayoutEffect(() => {
     const el = box.current
@@ -87,6 +100,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
     clearTimeout(switchTimer.current)
     const wanted = items[index].submenu && !items[index].disabled ? index : null
     if (wanted === open) return
+    if (side.current?.querySelector('input')?.value) return // typing in the open list: the mouse passing by doesn't close it
     if (open === null) setOpen(wanted)
     else switchTimer.current = window.setTimeout(() => setOpen(wanted), SWITCH_AFTER)
   }
@@ -129,12 +143,19 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
           {item.iconNode && <span className="menu-icon menu-own-icon">{item.iconNode}</span>}
           {item.swatch && <span className="menu-swatch" style={{ background: item.swatch }} />}
           {item.label}
-          {item.detail && <span className="menu-detail">{item.detail}</span>}
+          {item.detail && <span className={item.detailRight ? 'menu-detail menu-detail-right' : 'menu-detail'}>{item.detail}</span>}
           {item.checked && <Check size={14} className="menu-check" />}
           {item.submenu && <ChevronRight size={14} className="menu-check" />}
         </button>
       </Fragment>
     ))
+
+  const footer = (render: (close: () => void) => ReactNode) => (
+    <>
+      <div className="context-menu-divider" />
+      {render(onClose)}
+    </>
+  )
 
   return (
     <div
@@ -156,10 +177,12 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
           </>
         )}
         {lines(shown, !inPlace)}
+        {inPlace?.footer && footer(inPlace.footer)}
       </div>
       {sideList && (
         <div className="context-menu" ref={side} onMouseDown={(e) => e.stopPropagation()} onMouseEnter={() => clearTimeout(switchTimer.current)}>
           {lines(sideList.items, false)}
+          {sideList.footer && footer(sideList.footer)}
         </div>
       )}
     </div>

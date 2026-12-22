@@ -80,6 +80,8 @@ function toEvent(event: GoogleEvent, defaults: Reminder[]): CalendarEvent {
 }
 
 let running: Promise<void> | null = null
+// Events being moved: shown on their new day before Google has it (moveEvent). before: what Google has
+const moving = new Map<string, { moved: CalendarEvent; before: CalendarEvent }>()
 let shownChanges = 0 // changes shown here before the list was read again: a load that began before one is out of date
 
 // Loads the events again and replaces the stored ones. One at a time: a second call while one
@@ -160,7 +162,7 @@ async function load(): Promise<void> {
   const upToDate = await db.transaction('rw', db.events, async () => {
     if (shownChanges !== changesBefore) return false
     await db.events.clear()
-    await db.events.bulkPut(events)
+    await db.events.bulkPut(events.map((event) => moving.get(event.id)?.moved ?? event))
     return true
   })
   if (!upToDate) return load() // something changed meanwhile: this list may not have it
@@ -295,6 +297,31 @@ export async function updateEvent(event: CalendarEvent, fields: EventFields, onS
   if (!onSaved) return showSaved(saved, event.alerts)
   await onSaved()
   await reloadAfterChange()
+}
+
+// Moves an event to another start; it keeps its length, and of a repeating event only this date
+// moves. Shown there at once; if Google refuses or can't be reached, it goes back and this throws.
+// Returns the event as moved (to undo it).
+export async function moveEvent(event: CalendarEvent, start: number): Promise<CalendarEvent> {
+  const length = event.end - event.start
+  const moved = { ...event, start, end: event.allDay ? daysLater(start, Math.round(length / DAY_MS)) : start + length }
+  const move = { moved, before: moving.get(event.id)?.before ?? event }
+  moving.set(event.id, move)
+  try {
+    await db.events.put(moved)
+    await updateEvent(event, { title: event.title, description: event.description, start, alert: 'keep' })
+    const latest = moving.get(event.id)
+    if (latest === move) moving.delete(event.id)
+    else if (latest) latest.before = moved // moved again meanwhile: that one would go back here
+  } catch (e) {
+    if (moving.get(event.id) === move) {
+      moving.delete(event.id)
+      await db.events.put(move.before)
+      void reloadAfterChange() // no answer in time: Google may have moved it all the same
+    }
+    throw e
+  }
+  return moved
 }
 
 // Deletes an event. Already gone (410, or 404) counts as done: a first try whose answer got lost

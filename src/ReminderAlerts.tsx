@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound, TrendingDown } from 'lucide-react'
@@ -21,6 +21,7 @@ import { formatDue } from './reminders'
 import { eventColor } from './calendarEvents'
 import { isPcApp } from './platform'
 import { alertTime } from './eventAlerts'
+import { fillIn } from './richText'
 import { postponeUntil, readPostpone, type PostponeRule } from './postponeTime'
 import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, usePostponeChoices } from './postponeChoices'
 
@@ -149,12 +150,6 @@ function PostponeChoices({ item, choices, onPostpone, onBack }: {
       {hint && <div className={until ? 'postpone-hint' : 'postpone-hint bad'}>{hint}</div>}
     </>
   )
-}
-
-// A translated text with one {gap} filled by a part drawn differently (the bright time)
-function fillIn(text: string, gap: string, part: ReactNode) {
-  const [before, after = ''] = text.split(gap)
-  return <>{before}{part}{after}</>
 }
 
 // The cards, with "Done all" above them when there are 2 or more

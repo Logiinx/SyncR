@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Reminders**
+- **New:** right-click an event, Move: a day or a week later, or type “fri 9”
 - **Better:** Add and Save close sooner, your event shows right away
 - **Fixed:** grid or list: a narrow window and a wide one each keep their choice
 

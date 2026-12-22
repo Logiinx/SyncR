@@ -85,6 +85,26 @@ export const reminders = {
   'Postponed on another device until {when}, {time}': 'Reporté sur un autre appareil : {when}, {time}',
   'Already postponed on another device. Now: {when}.': 'Déjà reporté sur un autre appareil. Maintenant : {when}.',
 
+  // Move, in an event's menu
+  Move: 'Déplacer',
+  '{n} day later': '{n} jour plus tard',
+  '{n} days later': '{n} jours plus tard',
+  '{n} week later': '{n} semaine plus tard',
+  '{n} weeks later': '{n} semaines plus tard',
+  'Already past': 'Déjà passé',
+  'Over a year away': 'Dans plus d’un an',
+  'Only this date, not the whole series': 'Seulement cette date, pas toute la série',
+  'A day of your own': 'Un jour de votre choix',
+  'fri 9, 24/12, 2 weeks…': 'ven 9h, 24/12, 2 semaines…',
+  'fri, 24/12, 2 weeks…': 'ven, 24/12, 2 semaines…',
+  'To {when}': 'Au {when}',
+  'It’s already then': 'C’est déjà à ce moment-là',
+  'An all-day event has no time: type only a day': 'Un événement d’une journée n’a pas d’heure : tapez seulement un jour',
+  'Not understood. Try fri 9, 24/12, 18:30, 3 days': 'Pas compris. Essayez ven 9h, 24/12, 18h30, 3 jours',
+  'Not understood. Try fri, 24/12, 3 days, 2 weeks': 'Pas compris. Essayez ven, 24/12, 3 jours, 2 semaines',
+  'Moved to {when}': 'Déplacé au {when}',
+  'Couldn’t move the event': 'Impossible de déplacer l’événement',
+
   // Google Calendar connection
   'Google Calendar: sign-in cancelled.': 'Google Agenda : connexion annulée.',
   'Google Calendar: {error}': 'Google Agenda : {error}',

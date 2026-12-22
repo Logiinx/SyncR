@@ -193,6 +193,14 @@ export function readPostpone(input: string): PostponeRule | undefined {
   return readDay(text)
 }
 
+// Whether the text means a moment counted from now ("tomorrow", "in 3 days", "next week"), and not just
+// a length of time ("3 days"): moving an event (moveTime.ts) counts those from the event itself
+export function countsFromNow(input: string) {
+  const text = normalize(input)
+  return /(^|\s)(in|dans|next week|semaine prochaine)(?=\s|$)/.test(text)
+    || DAY_WORDS.some(([word]) => new RegExp(`(^|\\s)${word}(?=\\s|$)`).test(text))
+}
+
 const minutesOfDay = (time: number) => {
   const date = new Date(time)
   return date.getHours() * 60 + date.getMinutes()

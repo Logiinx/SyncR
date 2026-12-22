@@ -14,14 +14,16 @@ import { useNarrow } from './useNarrow'
 import { releaseCountdown, releaseEventId, removeGameQuestion } from './games'
 import { gameMenuAt, gameMenuItems, type GameMenu } from './gameMenu'
 import { db, type CalendarEvent, type Game } from './db'
-import { deleteEvent, deleteSeries, eventColor, useCalendarEvents } from './calendarEvents'
+import { deleteEvent, deleteSeries, eventColor, moveEvent, useCalendarEvents } from './calendarEvents'
 import EventDialog, { startOnDay } from './EventDialog'
 import EventPreview from './EventPreview'
+import { moveItem } from './EventMove'
+import UndoMessage, { UNDO_MS } from './UndoMessage'
 import Spinner from './Spinner'
 import { openLink } from './links'
 import { useLocalState } from './localState'
 import { formatDue } from './reminders'
-import { clockTime, monthTitle } from './dates'
+import { clockTime, dayInWords, monthTitle } from './dates'
 import { takeAlertEvent } from './dueReminders'
 import { priceEventGame } from './priceWatch'
 import { useListItems, usePage } from './animations'
@@ -77,6 +79,14 @@ function RemindersView() {
   const [previewEvent, setPreviewEvent] = useState<CalendarEvent | null>(null) // left click: shown big
   const [eventMenu, setEventMenu] = useState<{ event: CalendarEvent; x: number; y: number } | null>(null)
   const [dialog, setDialog] = useState<DialogRequest | null>(null)
+
+  // "Moved to 25 December · Undo", a few seconds after a move
+  const [undo, setUndo] = useState<{ label: string; restore: () => void } | null>(null)
+  useEffect(() => {
+    if (!undo) return
+    const timer = window.setTimeout(() => setUndo(null), UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [undo])
 
   // A click on an alert card (dueReminders.ts): show its event (a Waiting game's release event or
   // a price alert: the game)
@@ -153,6 +163,26 @@ function RemindersView() {
         )
       },
     })
+  }
+
+  // Shown on its new day at once; if Google can't be reached, it goes back and a message says why
+  async function move(event: CalendarEvent, start: number, undoing = false) {
+    setUndo(null)
+    try {
+      const moved = await moveEvent(event, start)
+      if (undoing) return
+      const newTime = !event.allDay && clockTime(start) !== clockTime(event.start)
+      const when = newTime ? `${dayInWords(start)}, ${clockTime(start)}` : dayInWords(start)
+      setUndo({ label: t('Moved to {when}', { when }), restore: () => void move(moved, event.start, true) })
+    } catch (e) {
+      setDialog({
+        title: t('Couldn’t move the event'),
+        message: e instanceof Error ? e.message : String(e),
+        confirmLabel: 'OK',
+        noCancel: true,
+        onConfirm: () => {},
+      })
+    }
   }
 
   async function askRemoveGame(id: string) {
@@ -312,6 +342,7 @@ function RemindersView() {
           header={{ title: eventMenu.event.title, subtitle: formatDue(eventMenu.event.start, eventMenu.event.allDay) }} // what was right-clicked, like Mail's
           items={[
             { label: t('Edit'), icon: Pencil, onClick: () => setEditingEvent(eventMenu.event) },
+            moveItem(eventMenu.event, (start) => void move(eventMenu.event, start)),
             { label: t('Open in Google Calendar'), icon: ExternalLink, onClick: () => openLink(eventMenu.event.link) },
             { label: t('Delete'), icon: Trash2, danger: true, onClick: () => askDeleteEvent(eventMenu.event) },
           ]}
@@ -358,6 +389,11 @@ function RemindersView() {
         />
       )}
       {dialog && <Dialog request={dialog} onClose={() => setDialog(null)} />}
+      {undo && (
+        <div className="page-undo-spot">
+          <UndoMessage className="page-undo" label={undo.label} onUndo={undo.restore} />
+        </div>
+      )}
     </main>
   )
 }

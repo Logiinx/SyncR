@@ -1,8 +1,8 @@
 import { capitalize, currentLanguage, locale, plural, t } from './i18n'
 
 // A day in the app's language. French says "1er novembre", which the browser doesn't write.
-function dayText(time: number, month: 'short' | 'long', weekday?: 'long') {
-  const text = new Date(time).toLocaleDateString(locale(), { weekday, day: 'numeric', month, year: 'numeric' })
+function dayText(time: number, month: 'short' | 'long', weekday?: 'short' | 'long', year = true) {
+  const text = new Date(time).toLocaleDateString(locale(), { weekday, day: 'numeric', month, year: year ? 'numeric' : undefined })
   return currentLanguage() === 'fr' ? text.replace(/(^|\s)1 /, '$11er ') : text
 }
 
@@ -48,6 +48,12 @@ export const longDate = (time: number) => dayText(time, 'long')
 
 // "Tuesday 27 October 2026"
 export const fullDate = (time: number) => capitalize(dayText(time, 'long', 'long'))
+
+// "25 December", "Fri 25 December", "Friday 25 December": the day an event is moved to, with its
+// year only when it isn't this year
+export function dayInWords(time: number, weekday?: 'short' | 'long') {
+  return dayText(time, 'long', weekday, new Date(time).getFullYear() !== new Date().getFullYear())
+}
 
 // "14:32" (24 h): the time in every date that has one
 export function clockTime(time: number) {
