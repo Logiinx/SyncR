@@ -4,9 +4,7 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
-**Notes**
-- **Better:** opening a section scrolls the note so you can read it
-- **Fixed:** phone: tapping a section no longer opens the keyboard
+## [2.12.0] - 2026-12-22
 
 **Video** (PC only)
 - **New:** click a channel's name to see its latest videos and add them to the Queue
@@ -29,6 +27,10 @@ All notable changes to SyncR. Newest version first.
 - **Better:** the phone's full name fits in the 📱 list (PC only)
 - **Changed:** the admin helper is in Settings → App, no longer in Hardware (PC only)
 - **Fixed:** SyncR stays in front after Windows’ administrator prompt (PC only)
+
+**Notes**
+- **Better:** opening a section scrolls the note so you can read it
+- **Fixed:** phone: tapping a section no longer opens the keyboard
 
 **Games**
 - **Fixed:** phone: the page no longer slides sideways a little

@@ -4,9 +4,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
-**Notes**
-- **Amélioré :** ouvrir une section fait défiler la note pour pouvoir la lire
-- **Corrigé :** téléphone : toucher une section n’ouvre plus le clavier
+## [2.12.0] - 2026-12-22
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** clic sur le nom d’une chaîne : ses dernières vidéos, à ajouter à la file
@@ -29,6 +27,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** le nom complet du téléphone tient dans la liste 📱 (PC uniquement)
 - **Changé :** l’assistant administrateur est dans Paramètres → Application, plus dans Matériel (PC uniquement)
 - **Corrigé :** SyncR reste devant après la demande administrateur de Windows (PC uniquement)
+
+**Notes**
+- **Amélioré :** ouvrir une section fait défiler la note pour pouvoir la lire
+- **Corrigé :** téléphone : toucher une section n’ouvre plus le clavier
 
 **Jeux**
 - **Corrigé :** téléphone : la page ne glisse plus un peu sur le côté
