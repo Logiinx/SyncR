@@ -4,17 +4,15 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.12.3] - 2026-12-22
+
 **Board**
 - **New:** quick card: Ctrl+Alt+N in any app, to the Board or a note (PC only)
 - **New:** Android app: “Add to Board” in the Share menu, for text and links
 
-**Video** (PC only)
-- **Better:** YouTube lives open at the newest moment, not 20 s behind
-- **Changed:** the Live badge is solid red with white text again
-- **Fixed:** LIVE on a YouTube live: now goes to the newest moment, not 20 s behind
-- **Fixed:** LIVE stayed red and did nothing after a short pause
-- **Fixed:** Ctrl+Alt+End and the other corner keys did nothing on the player
-- **Fixed:** the bar’s loaded part missing on 24/7 YouTube lives
+**Notes**
+- **New:** find in the open note with Ctrl+F (phone: in the ⋯ list)
+- **Fixed:** a search result or link deep in a closed section stayed off screen
 
 **App**
 - **Better:** unfolded phone: one side panel at a time, the note keeps its room
@@ -25,9 +23,13 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Settings: the controls of indented rows line up with the others
 - **Fixed:** Escape did nothing in the widgets’ right-click menu (PC only)
 
-**Notes**
-- **New:** find in the open note with Ctrl+F (phone: in the ⋯ list)
-- **Fixed:** a search result or link deep in a closed section stayed off screen
+**Video** (PC only)
+- **Better:** YouTube lives open at the newest moment, not 20 s behind
+- **Changed:** the Live badge is solid red with white text again
+- **Fixed:** LIVE on a YouTube live: now goes to the newest moment, not 20 s behind
+- **Fixed:** LIVE stayed red and did nothing after a short pause
+- **Fixed:** Ctrl+Alt+End and the other corner keys did nothing on the player
+- **Fixed:** the bar’s loaded part missing on 24/7 YouTube lives
 
 ## [2.12.2] - 2026-12-22
 

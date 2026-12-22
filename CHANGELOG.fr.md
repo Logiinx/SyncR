@@ -4,17 +4,15 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.12.3] - 2026-12-22
+
 **Board**
 - **Nouveau :** carte rapide : Ctrl+Alt+N partout, vers le Board ou une note (PC uniquement)
 - **Nouveau :** appli Android : « Ajouter au Board » dans le menu Partager, textes et liens
 
-**Vidéo** (PC uniquement)
-- **Amélioré :** les lives YouTube s’ouvrent au plus récent, plus 20 s avant
-- **Changé :** le badge En direct est de nouveau rouge uni, texte blanc
-- **Corrigé :** EN DIRECT sur un live YouTube : va au plus récent, plus 20 s avant
-- **Corrigé :** EN DIRECT restait rouge et sans effet après une courte pause
-- **Corrigé :** Ctrl+Alt+Fin et les autres touches de coin sans effet sur le lecteur
-- **Corrigé :** partie chargée de la barre absente sur les lives YouTube 24 h/24
+**Notes**
+- **Nouveau :** rechercher dans la note ouverte : Ctrl+F (téléphone : liste ⋯)
+- **Corrigé :** résultat ou lien au fond d’une section fermée restait hors de l’écran
 
 **Application**
 - **Amélioré :** téléphone déplié : un seul panneau à la fois, la note garde sa place
@@ -25,9 +23,13 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Paramètres : les réglages en retrait sont alignés avec les autres
 - **Corrigé :** Échap sans effet dans le menu clic droit des widgets (PC uniquement)
 
-**Notes**
-- **Nouveau :** rechercher dans la note ouverte : Ctrl+F (téléphone : liste ⋯)
-- **Corrigé :** résultat ou lien au fond d’une section fermée restait hors de l’écran
+**Vidéo** (PC uniquement)
+- **Amélioré :** les lives YouTube s’ouvrent au plus récent, plus 20 s avant
+- **Changé :** le badge En direct est de nouveau rouge uni, texte blanc
+- **Corrigé :** EN DIRECT sur un live YouTube : va au plus récent, plus 20 s avant
+- **Corrigé :** EN DIRECT restait rouge et sans effet après une courte pause
+- **Corrigé :** Ctrl+Alt+Fin et les autres touches de coin sans effet sur le lecteur
+- **Corrigé :** partie chargée de la barre absente sur les lives YouTube 24 h/24
 
 ## [2.12.2] - 2026-12-22
 
