@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-22
+
 **Reminders**
 - **New:** “Remind me…” when you right-click a note, a card or an email
 - **New:** the event’s window leads back to that note, card or email
@@ -32,18 +34,18 @@ All notable changes to SyncR. Newest version first.
 - **New:** Undo after Mark as watched, Delete, Clear or Start over
 - **New:** each channel keeps the speed you pick in the player
 
-**Board**
-- **Better:** the quick card opens on the last place used, the Board or a note (PC only)
-- **Fixed:** the cards went blank while the Board slid out
+**App**
+- **New:** phone: lock SyncR with your fingerprint, in Settings → App
+- **Fixed:** the open note’s tab was out of view with many tabs open
+- **Fixed:** a scrolled list or window jumped to its top while closing
 
 **Notes**
 - **New:** phone: the writing buttons sit right above the keyboard, bigger
 - **Better:** a video link with a time always shows as a card, with that time
 
-**App**
-- **New:** phone: lock SyncR with your fingerprint, in Settings → App
-- **Fixed:** the open note’s tab was out of view with many tabs open
-- **Fixed:** a scrolled list or window jumped to its top while closing
+**Board**
+- **Better:** the quick card opens on the last place used, the Board or a note (PC only)
+- **Fixed:** the cards went blank while the Board slid out
 
 ## [2.12.3] - 2026-12-22
 

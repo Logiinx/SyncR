@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-22
+
 **Rappels**
 - **Nouveau :** « Me le rappeler… » : clic droit sur une note, une carte ou un e-mail
 - **Nouveau :** la fenêtre de l’événement ramène à cette note, carte ou e-mail
@@ -32,18 +34,18 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** Annuler après Marquer comme vue, Supprimer, Effacer ou Recommencer
 - **Nouveau :** chaque chaîne garde la vitesse choisie dans le lecteur
 
-**Board**
-- **Amélioré :** la carte rapide s’ouvre sur le dernier choix, Board ou note (PC uniquement)
-- **Corrigé :** les cartes se vidaient pendant que le Board se refermait
+**Application**
+- **Nouveau :** téléphone : verrouillez SyncR par empreinte, dans Paramètres → Application
+- **Corrigé :** l’onglet de la note ouverte restait hors de vue avec beaucoup d’onglets
+- **Corrigé :** une liste ou fenêtre défilée remontait en haut en se fermant
 
 **Notes**
 - **Nouveau :** téléphone : boutons d’écriture juste au-dessus du clavier, plus grands
 - **Amélioré :** un lien vers un moment d’une vidéo s’affiche en carte, avec ce moment
 
-**Application**
-- **Nouveau :** téléphone : verrouillez SyncR par empreinte, dans Paramètres → Application
-- **Corrigé :** l’onglet de la note ouverte restait hors de vue avec beaucoup d’onglets
-- **Corrigé :** une liste ou fenêtre défilée remontait en haut en se fermant
+**Board**
+- **Amélioré :** la carte rapide s’ouvre sur le dernier choix, Board ou note (PC uniquement)
+- **Corrigé :** les cartes se vidaient pendant que le Board se refermait
 
 ## [2.12.3] - 2026-12-22
 
