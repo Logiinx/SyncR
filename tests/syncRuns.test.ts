@@ -114,6 +114,7 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
 
 const { db, deleteNote, registerFlush, saveNoteContent } = await import('../src/db')
 const { decrypt, encrypt } = await import('../src/crypto')
+const { waitForChanges } = await import('../src/dropbox')
 const { syncNow } = await import('../src/sync')
 
 const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
@@ -325,6 +326,11 @@ describe('the saved file list missing our own last writes', () => {
     await sync(cursor)
     expect(await texts()).toEqual(['one two three'])
   })
+})
+
+test('Dropbox forgot where the live listener was: a sync follows, instead of waiting for nothing', async () => {
+  before = async () => refused('reset/')
+  expect(await waitForChanges('old', new AbortController().signal)).toEqual({ changes: true, backoff: 30 })
 })
 
 describe('Board, Games and settings', () => {

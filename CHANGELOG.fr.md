@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** notes supprimées qui revenaient après une coupure de connexion
 - **Corrigé :** copies de conflit inutiles après une coupure de connexion
 - **Corrigé :** une nouvelle carte pouvait quitter le Board un instant
+- **Corrigé :** les changements de l’autre appareil pouvaient attendre un clic
 
 **Vidéo** (PC uniquement)
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées

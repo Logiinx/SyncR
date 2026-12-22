@@ -782,10 +782,6 @@ interface SyncedRecord {
   syncedUpdatedAt?: number
 }
 
-// Changed on both sides: which one stays? The newest, except for deletions: a deletion wins
-// over an edit made on a device that hadn't received it yet (e.g. "Done" clicked on an old copy
-// of a reminder that was deleted elsewhere). Only a deliberate restore made after the deletion
-// (restoredAt, e.g. a removed game added again) beats it.
 // How many notes and Board items may change in this sync (new, deleted or edited): over 10,
 // none is tinted (syncGlow.ts). Counted before anything is stored. Not with Animations off.
 async function countGlows(
@@ -806,6 +802,10 @@ async function countGlows(
   startGlows(changes)
 }
 
+// Changed on both sides: which one stays? The newest, except for deletions: a deletion wins
+// over an edit made on a device that hadn't received it yet (e.g. "Done" clicked on an old copy
+// of a reminder that was deleted elsewhere). Only a deliberate restore made after the deletion
+// (restoredAt, e.g. a removed game added again) beats it.
 export function localWins(local: SyncedRecord, remote: SyncedRecord) {
   if (remote.deleted && !local.deleted) return (local.restoredAt ?? 0) > remote.updatedAt
   if (local.deleted && !remote.deleted) return (remote.restoredAt ?? 0) <= local.updatedAt

@@ -537,6 +537,9 @@ export async function waitForChanges(cursor: string, signal: AbortSignal) {
     // Dropbox answers within 8 minutes (+ up to 90 s random delay); fail if it doesn't
     signal: AbortSignal.any([signal, AbortSignal.timeout(600_000)]),
   })
+  // Dropbox forgot the cursor: a sync gets a new one (sync.ts, isCursorReset). Waiting on the old
+  // one again would never hear of anything. Not at once, in case it keeps answering this.
+  if (res.status === 409) return { changes: true, backoff: 30 }
   if (!res.ok) throw new Error(t('Dropbox longpoll failed ({status})', { status: res.status }))
   const data = await res.json()
   return { changes: data.changes as boolean, backoff: (data.backoff as number | undefined) ?? 0 }

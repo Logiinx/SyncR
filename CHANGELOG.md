@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** deleted notes that came back when the connection was cut
 - **Fixed:** needless conflict copies when the connection was cut
 - **Fixed:** a new card could leave the Board for a moment
+- **Fixed:** the other device's changes could stop arriving until you clicked
 
 **Video** (PC only)
 - **Fixed:** Channels in the left column left out videos in the Queue
