@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { plural, t } from './i18n'
-import { Archive, BellOff, BellPlus, ExternalLink, Mail, MailOpen, RefreshCw, Trash2 } from 'lucide-react'
+import { Archive, BellOff, BellPlus, ExternalLink, Mail, MailOpen, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { useListItems, usePage } from './animations'
 import AllDone from './AllDone'
 import ContextMenu from './ContextMenu'
@@ -11,6 +11,7 @@ import { DragRow } from './MailDrag'
 import MailReader from './MailReader'
 import { changeMail, gmailLink, useMissed, type MailAlert } from './mailAlerts'
 import { newestMails, takeMailToShow, useMailbox, type MailboxRow } from './mailbox'
+import { useMailSearch } from './mailSearch'
 import { useLocalState } from './localState'
 import { remindMail } from './remindMe'
 import { formatDue } from './reminders'
@@ -18,7 +19,7 @@ import Spinner from './Spinner'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 
 // A change made in the Mail tab; doneAt: when Gmail took it (ms)
-type LocalChange = { what: 'read' | 'unread' | 'gone'; doneAt?: number }
+type LocalChange = { what: 'read' | 'unread' | 'archived' | 'gone'; doneAt?: number }
 
 // The Mail tab (PC): the last mails in Primary of all Gmail accounts, read or not (mailbox.ts),
 // laid out like the Reminders tab; unread ones in bold, "Unread only" hides the others. With 2+
@@ -29,6 +30,8 @@ type LocalChange = { what: 'read' | 'unread' | 'gone'; doneAt?: number }
 // Escape return to the list. Right-click (sender and subject on top): Mark as read / unread,
 // Remove from Missed, Archive, Open in Gmail, Delete (to Gmail's Trash, without asking).
 // Dragged left or right: the actions chosen in Settings → Alerts (MailDrag.tsx).
+// The search box (mailSearch.ts): Gmail's own search, in the ticked accounts; its results take the
+// list's place, same rows and actions, until the box is empty (✕, Escape).
 // A change Gmail refused: the mail is back as it was, a line at the bottom says why.
 function MailView() {
   const pageRef = useRef<HTMLElement>(null)
@@ -45,8 +48,15 @@ function MailView() {
   const ticked = accountsOn.filter((email) => !hiddenAccounts.includes(email))
   const shownAccounts = ticked.length > 0 ? ticked : accountsOn
   const errors = allErrors.filter((error) => shownAccounts.includes(error.email))
-  // Switching filter changes the list all at once: no item animations
-  useListItems(listRef, `${unreadOnly}-${shownAccounts.join()}`)
+  const [searchText, setSearchText] = useState('')
+  const search = useMailSearch(searchText, shownAccounts, unreadOnly)
+  const { results } = search
+  // Switching filter or search changes the list all at once: no item animations
+  const listShown = results ? `search-${search.shownRun}` : 'inbox'
+  useListItems(listRef, `${unreadOnly}-${shownAccounts.join()}-${listShown}`)
+  useEffect(() => {
+    if (pageRef.current) pageRef.current.scrollTop = 0
+  }, [listShown])
   // Changed here (marked read / unread, archived or deleted: "gone"), shown right away. Kept
   // until a list whose load started after Gmail took the change (one already loading still
   // has the old state); dropped at once if Gmail refused it (the list's state is the real one).
@@ -78,19 +88,24 @@ function MailView() {
 
   const isUnread = (mail: MailboxRow) => {
     const local = changes.get(mail.key)?.what
-    return local === 'read' || local === 'unread' ? local === 'unread' : mail.unread
+    if (local === 'read' || local === 'unread') return local === 'unread'
+    // A search result that's in the inbox too: the inbox follows what's read elsewhere
+    return (results && rows?.find((row) => row.key === mail.key) || mail).unread
   }
+  const leftInbox = (mail: MailboxRow) => ['gone', 'archived'].includes(changes.get(mail.key)?.what ?? '')
   const shown = newestMails((rows ?? []).filter((mail) => shownAccounts.includes(mail.account))).filter(
-    (mail) => changes.get(mail.key)?.what !== 'gone',
+    (mail) => !leftInbox(mail),
   )
   const missedRows = shown.filter((mail) => missed.includes(mail.key) && isUnread(mail))
   const otherRows = shown.filter((mail) => !missedRows.includes(mail) && (!unreadOnly || isUnread(mail)))
+  const foundRows = results?.filter((mail) => changes.get(mail.key)?.what !== 'gone' && (!unreadOnly || isUnread(mail)))
+  const archived = (mail: MailboxRow) => !!mail.archived || changes.get(mail.key)?.what === 'archived'
   // Unread mail in the unticked accounts: said when the list is empty, or its ✓ would mislead
   const unreadElsewhere = accountsOn
     .filter((email) => !shownAccounts.includes(email))
     .map((email) => ({
       email,
-      count: (rows ?? []).filter((mail) => mail.account === email && changes.get(mail.key)?.what !== 'gone' && isUnread(mail)).length,
+      count: (rows ?? []).filter((mail) => mail.account === email && !leftInbox(mail) && isUnread(mail)).length,
     }))
     .filter(({ count }) => count > 0)
 
@@ -102,7 +117,7 @@ function MailView() {
   // quiet: nothing said if Gmail refuses (read by opening it: the reader has its own errors)
   function change(mail: MailAlert, what: 'read' | 'unread' | 'archive' | 'trash' | 'keep', quiet = false) {
     if (what === 'keep') return void changeMail(mail.key, what) // only the "missed" mark
-    const entry: LocalChange = { what: what === 'archive' || what === 'trash' ? 'gone' : what }
+    const entry: LocalChange = { what: what === 'archive' ? 'archived' : what === 'trash' ? 'gone' : what }
     setChanges((map) => new Map(map).set(mail.key, entry))
     // Only if it's still this change (not one made after it)
     const settle = (doneAt?: number) =>
@@ -114,7 +129,10 @@ function MailView() {
         return next
       })
     changeMail(mail.key, what).then(
-      () => settle(Date.now()),
+      () => {
+        settle(Date.now())
+        search.changed(mail.key, what)
+      },
       (error) => {
         console.error(error)
         settle()
@@ -147,8 +165,9 @@ function MailView() {
         key={mail.key}
         item={mail.key}
         unread={unread}
-        // Archive, Delete, or read in "Unread only": it goes from the list (slides out)
-        leaves={(action) => action !== 'read' || (unread && unreadOnly)}
+        // Archive (a search still finds it), Delete, or read in "Unread only": it goes from the
+        // list (slides out)
+        leaves={(action) => (action === 'archive' ? !results : action !== 'read' || (unread && unreadOnly))}
         onDrag={(action) => change(mail, action === 'read' ? (unread ? 'read' : 'unread') : action)}
       >
         <button
@@ -173,12 +192,12 @@ function MailView() {
     )
   }
 
-  function group(title: string, list: MailboxRow[]) {
+  function group(title: string, list: MailboxRow[], more = false) {
     if (list.length === 0) return null
     return (
       <section className="games-group">
         <h3 className="games-group-title">
-          {title} <span className="games-count">{list.length}</span>
+          {title} <span className="games-count">{list.length}{more && '+'}</span>
         </h3>
         {list.map(row)}
       </section>
@@ -208,7 +227,28 @@ function MailView() {
         </div>
       )}
       <div className="games" ref={listRef} hidden={reading !== null}>
-        <div className="games-views reminders-toolbar">
+        <div className="games-views reminders-toolbar mail-toolbar">
+          {accountsOn.length > 0 && (
+            <div className="game-search-bar mail-search">
+              <Search size={15} />
+              <input
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setSearchText('')
+                  if (e.key === 'Enter') search.searchNow()
+                }}
+                placeholder={t('Search in Gmail')}
+                spellCheck={false}
+              />
+              {search.searching && <Spinner label={t('Searching')} />}
+              {searchText && (
+                <button className="game-search-clear" onClick={() => setSearchText('')} title={t('Clear')}>
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          )}
           <div className="reminders-tools mail-tools">
             {accountsOn.length > 1 &&
               accountsOn.map((email) => {
@@ -231,19 +271,22 @@ function MailView() {
               <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
               {t('Unread only')}
             </label>
-            <button className="reminders-refresh" onClick={refresh} disabled={loading} title={t('Refresh from Gmail')}>
+            <button className="reminders-refresh" onClick={() => {
+              refresh()
+              search.searchNow()
+            }} disabled={loading} title={t('Refresh from Gmail')}>
               {loading ? <Spinner label={t('Refreshing')} /> : <RefreshCw size={15} />}
             </button>
           </div>
         </div>
         {accounts.length === 0 && <p className="games-empty">{t('Add a Gmail account in Settings → Mail.')}</p>}
-        {errors.map(({ email, text, details, retry }) => (
+        {(results ? search.errors : errors).map(({ email, text, details, retry }) => (
           <p key={email} className="games-empty error" title={details || undefined}>
-            {email}: {text}{retry && t('. Trying again…')}
+            {email}: {text}{retry && !results && t('. Trying again…')}
           </p>
         ))}
         {/* Before the first list (right after start): placeholder rows shaped like mails */}
-        {!rows && accounts.length > 0 && errors.length === 0 && (
+        {!results && !rows && accounts.length > 0 && errors.length === 0 && (
           <section className="games-group" aria-label={t('Loading mail')}>
             {[62, 48, 70, 55, 66, 44].map((width, i) => (
               <div key={i} className="reminder-row mail-row">
@@ -257,7 +300,7 @@ function MailView() {
             ))}
           </section>
         )}
-        {rows && accounts.length > 0 && errors.length === 0 && missedRows.length + otherRows.length === 0 && (
+        {!results && rows && accounts.length > 0 && errors.length === 0 && missedRows.length + otherRows.length === 0 && (
           <AllDone title={unreadOnly ? t('No unread mail') : t('Your inbox is empty')} text={t('New mail in Primary will show here.')}>
             {unreadElsewhere.map(({ email, count }) => (
               <span key={email} className="mail-elsewhere">
@@ -268,8 +311,17 @@ function MailView() {
             ))}
           </AllDone>
         )}
-        {group(t('Missed'), missedRows)}
-        {group(unreadOnly ? t('Unread') : t('Inbox'), otherRows)}
+        {!results && group(t('Missed'), missedRows)}
+        {!results && group(unreadOnly ? t('Unread') : t('Inbox'), otherRows)}
+        {foundRows && group(t('Results'), foundRows, search.hasMore)}
+        {foundRows?.length === 0 && !search.hasMore && search.errors.length === 0 && <p className="games-empty">{t('No email found')}</p>}
+        {foundRows && search.hasMore && (
+          <p className="video-latest-more">
+            <button disabled={search.searching} onClick={search.more}>
+              {search.searching ? <><Spinner size={13} /> {t('Loading…')}</> : t('Show older results')}
+            </button>
+          </p>
+        )}
       </div>
       {menu && (
         <ContextMenu
@@ -285,7 +337,7 @@ function MailView() {
             ...(missedRows.includes(menu.mail)
               ? [{ label: t('Remove from Missed'), icon: BellOff, onClick: () => change(menu.mail, 'keep') }]
               : []),
-            { label: t('Archive'), icon: Archive, onClick: () => change(menu.mail, 'archive') },
+            { label: t('Archive'), icon: Archive, disabled: archived(menu.mail), onClick: () => change(menu.mail, 'archive') },
             { label: t('Remind me…'), icon: BellPlus, onClick: () => remindMail(menu.mail) },
             { label: t('Open in Gmail'), icon: ExternalLink, onClick: () => openLink(gmailLink(menu.mail)) },
             { label: t('Delete'), icon: Trash2, danger: true, onClick: () => change(menu.mail, 'trash') },

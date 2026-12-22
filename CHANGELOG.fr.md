@@ -13,6 +13,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** grille ou liste : fenêtre étroite et fenêtre large gardent leur choix
 
 **Mail** (PC uniquement)
+- **Nouveau :** cherchez dans tout Gmail depuis l’onglet Mail, même les e-mails archivés
 - **Nouveau :** un code de connexion reçu a son bouton Copier, aussi dans le pop-up
 - **Amélioré :** un e-mail ouvert montre la vraie adresse de l’expéditeur sous son nom
 - **Amélioré :** une ligne dit pourquoi Gmail refuse de supprimer, archiver ou marquer un e-mail

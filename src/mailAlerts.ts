@@ -271,16 +271,22 @@ export async function fetchAlert(account: string, id: string): Promise<MailAlert
   return toAlert(account, id, await gmailApi(account, `messages/${id}${METADATA}`))
 }
 
+// The same with where it stands now, for one that isn't in the Mail tab's list (mailSearch.ts)
+export type FoundMail = MailAlert & { unread: boolean; archived: boolean; trashed: boolean }
+export async function fetchMail(account: string, id: string): Promise<FoundMail> {
+  const message = await gmailApi(account, `messages/${encodeURIComponent(id)}${METADATA}`)
+  const has = (label: string) => (message.labelIds ?? []).includes(label)
+  return { ...toAlert(account, id, message), unread: has('UNREAD'), archived: !has('INBOX'), trashed: has('TRASH') }
+}
+
 // An email by its id alone, in whichever account has it ("Open the email", remindMe.ts). null: gone
 // from Gmail, or in its Trash. Throws when an account couldn't answer (offline, signed out).
-export async function findMail(id: string): Promise<(MailAlert & { unread: boolean }) | null> {
+export async function findMail(id: string): Promise<FoundMail | null> {
   let failed: unknown
   for (const { email } of loadAccounts().filter((a) => a.enabled)) {
     try {
-      const message = await gmailApi(email, `messages/${encodeURIComponent(id)}${METADATA}`)
-      const labels: string[] = message.labelIds ?? []
-      if (labels.includes('TRASH')) return null
-      return { ...toAlert(email, id, message), unread: labels.includes('UNREAD') }
+      const mail = await fetchMail(email, id)
+      return mail.trashed ? null : mail
     } catch (error) {
       const status = (error as { status?: number }).status
       if (status !== 404 && status !== 400) failed ??= error // not this account's email: the next one

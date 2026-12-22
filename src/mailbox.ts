@@ -34,14 +34,14 @@ const MAX_ROWS = 50
 // again by itself, soon at first, then every minute, and as soon as the PC is back online
 const RETRY_MS = [5000, 15_000, 60_000]
 
-export type MailboxRow = MailAlert & { unread: boolean }
+export type MailboxRow = MailAlert & { unread: boolean; archived?: boolean } // archived: a search result (mailSearch.ts)
 // An account whose mail couldn't load: what went wrong in plain words, Gmail's own words, and
 // whether trying again can help (a signed-out account stays listed until it signs in again)
 export type MailboxError = { email: string; text: string; details: string; retry: boolean }
 
 // Gmail refuses an account's requests when too many run at once (it fails the load, e.g. at
 // start, when the minute check's mailbox-change starts a second load during the first one)
-const MAX_PARALLEL = 10
+export const MAX_PARALLEL = 10
 
 // A mail's sender, subject… never change: fetched once. The request itself is kept, so
 // overlapping loads share it; a failed one is dropped (asked again next time). Only the KEEP
@@ -65,7 +65,7 @@ function cachedAlert(email: string, id: string) {
 }
 
 // Like Promise.all(items.map(fn)), with at most `limit` running at a time
-async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
+export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
   const results: R[] = []
   let next = 0
   const worker = async () => {

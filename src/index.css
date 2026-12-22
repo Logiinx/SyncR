@@ -9121,6 +9121,29 @@ button {
   opacity: 0.55;
 }
 
+/* The Mail tab's search box, left of the toolbar's other parts; on a line of its own above them when
+   there's no room */
+.mail-toolbar {
+  flex-wrap: wrap;
+}
+
+.mail-search {
+  flex: 1 1 200px;
+  box-sizing: border-box;
+  height: 36px;
+}
+
+.mail-search input {
+  align-self: stretch;
+  padding: 0;
+}
+
+.games-views .mail-search button {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
 /* An email dragged sideways (MailDrag.tsx): the row moves, the strip behind shows the action,
    dim until it's far enough, then in its color. touch-action: a finger still scrolls up and down. */
 .drag-row {
