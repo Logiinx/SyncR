@@ -85,3 +85,15 @@ test('other links and failed lookups: the browser', async () => {
   expect(opened).toEqual(['https://www.youtube.com/@channel', 'https://youtu.be/abc123def45'])
   expect(played).toEqual([])
 })
+
+test('two links clicked in a row: a slow first one doesn’t replace the second', async () => {
+  let answerFirst = (_: { video: { id: string } }) => {}
+  lookup = () => new Promise((resolve) => (answerFirst = resolve))
+  openLinkOrPlay('https://youtu.be/first123456')
+  lookup = async () => ({ video: { id: 'youtube-second' } })
+  openLinkOrPlay('https://youtu.be/second12345')
+  await settle()
+  answerFirst({ video: { id: 'youtube-first' } })
+  await settle()
+  expect(played.map(({ id }) => id)).toEqual(['youtube-second'])
+})

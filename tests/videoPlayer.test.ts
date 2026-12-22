@@ -209,6 +209,20 @@ test('the window closed while waiting at the end: nothing plays', async () => {
   expect(played()).toBeUndefined()
 })
 
+test('gone back while waiting at the end: it stays open, and its next end counts', async () => {
+  askedPart = { part: null, end: Date.now() + 4000 }
+  await playLiveToItsEnd(true, true, true)
+  const end = calls.length
+  send('video-position', { t: 100, length: 3600, video: 'twitch-123' }) // back to an earlier moment
+  await vi.advanceTimersByTimeAsync(10 * 60_000 + 1000)
+  expect(calls.slice(end).some((call) => call.command === 'close_video_player')).toBe(false)
+  askedPart = { part: null, end: null }
+  send('video-position', { t: 3600, length: 3600, video: 'twitch-123' })
+  await vi.advanceTimersByTimeAsync(10 * 60_000 + 1000)
+  vi.useRealTimers()
+  await vi.waitFor(() => expect(calls.slice(end).some((call) => call.command === 'close_video_player')).toBe(true))
+})
+
 // The compressor's choice for the video's channel, given to the player (controls.js)
 const compressorGiven = () => {
   const address = calls.filter((call) => call.command === 'open_video_player').at(-1)!.args.address as string

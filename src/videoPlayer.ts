@@ -665,7 +665,8 @@ let liveNow = false
 let playlist: string | null = null // the playlist it plays in: its next one comes from there
 // Outside a playlist: the videos after it in the list it was opened from, as they were then
 let upNext: UpNext[] = []
-let endSeen = false // its end was handled: more reports of it can come
+let endSeen = false // its end was handled: more reports of it can come (gone back since: its next end counts)
+const BACK_FROM_END = 5 // seconds before the end
 // What the player's ⏭ shows for the open video: the one after it (title and picture), or null
 type ShownNext = { title: string; thumbnail: string | null } | null
 let shownNext: ShownNext = null
@@ -834,6 +835,7 @@ function listenToBar() {
     if (current.duration > 0 && !current.music && !watchedNow && !undone && loadPlayerSettings().watchedNearEnd && nearlyDone({ t: seconds, length })) void setWatched(current.id, true)
     // Music is never watched by itself (cleared by hand): played to its end, it's done with the Queue
     if (current.duration > 0 && current.music && nearlyDone({ t: seconds, length })) leaveQueue([current.id])
+    if (seconds < length - BACK_FROM_END) endSeen = false
     if (current.duration > 0 && seconds >= length) playNext()
   })
   // Subtitles turned on or off by hand. The video's own id, as a site could send this too.
@@ -947,7 +949,8 @@ function playNext() {
   endSeen = true
   void (async () => {
     const part = ended.platform === 'twitch' ? await waitForPart(ended) : 'none'
-    if (current !== ended || part === 'closed') return
+    // endSeen: gone back to an earlier moment during the wait, so it's being watched again
+    if (current !== ended || part === 'closed' || !endSeen) return
     // It sat at its end a while: the window may have been closed since (no report says so)
     if (ended.platform === 'twitch' && !(await invoke<boolean>('video_player_upcoming', { upcoming: shownNext }).catch(() => false))) return
     if (current !== ended) return

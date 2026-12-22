@@ -38,10 +38,13 @@ export const playerHere = () => isPcApp() && read('syncr.videoFeed', false) && m
 // A click on it plays it in the player (then its right-click menu offers the browser)
 export const playsHere = (href: string) => playerHere() && isVideoLink(href)
 
+let lastClick = 0 // a slow look-up doesn't play over a link clicked after it
 export function openLinkOrPlay(href: string) {
   if (!playsHere(href)) return openLink(href)
+  const click = ++lastClick
   void findVideo(href)
     .then(({ video, playlistId }) => {
+      if (click !== lastClick) return
       playVideo(video, playlistId, linkTime(new URL(href)))
       void markOpened(video.id)
     })
