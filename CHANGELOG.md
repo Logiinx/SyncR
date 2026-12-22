@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Sync**
+- **Fixed:** typing as the other device's edit arrived could erase that edit
+
 **Video** (PC only)
 - **Fixed:** Channels in the left column left out videos in the Queue
 - **Fixed:** the list jumped when dragging a song into the Queue

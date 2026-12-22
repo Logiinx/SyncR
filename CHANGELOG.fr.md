@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Synchronisation**
+- **Corrigé :** écrire quand la modification de l’autre appareil arrivait pouvait l’effacer
+
 **Vidéo** (PC uniquement)
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées
 - **Corrigé :** la liste sautait en glissant une musique dans la file

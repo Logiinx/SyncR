@@ -343,6 +343,9 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   // change is never overwritten: the next sync sends the deletion, or makes a conflict copy.
   async function storeNote(remote: RemoteNote, rev: string, localUpdatedAt: number | undefined) {
     const { device: _, ...note } = remote
+    // Typed while it downloaded, and still waiting for its autosave: an edit like any other. Saved
+    // now, it's seen just below; saved later, it would replace this version without a conflict copy.
+    await savePendingEdits()
     const stored = await db.transaction('rw', db.notes, db.synced, db.deletions, async () => {
       if (await db.deletions.get(note.id)) return false
       if ((await db.notes.get(note.id))?.updatedAt !== localUpdatedAt) return false

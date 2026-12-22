@@ -191,7 +191,7 @@ describe('notes on two devices', () => {
 })
 
 describe('a sync at a bad moment', () => {
-  test.fails('typing while their version downloads: neither is lost', async () => {
+  test('typing while their version downloads: neither is lost', async () => {
     await db.notes.add(note('n', 'first', 1000))
     await sync()
     await theirNote('n', 'their edit', 2000)
