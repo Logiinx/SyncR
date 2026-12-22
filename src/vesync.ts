@@ -289,10 +289,11 @@ export async function refreshPurifier() {
   const signedIn = ready(false)
   try {
     const purifier = await findPurifier(signedIn)
+    if (load()?.token !== signedIn.token) throw new VesyncError('signed-out') // signed out meanwhile: stays so
     save({ ...signedIn, purifier })
     if (!purifier) throw new VesyncError('no-purifier')
   } catch (error) {
-    throw signedOutOn(error)
+    throw signedOutOn(error, signedIn)
   }
 }
 
@@ -314,10 +315,11 @@ function ready(needPurifier = true): Account {
   return account
 }
 
-// VeSync refused the token: forget it (the email stays for signing in again)
-function signedOutOn(error: unknown) {
+// VeSync refused the token used: forget it (the email stays for signing in again). Not when the
+// user signed in again meanwhile: the new token is another one.
+function signedOutOn(error: unknown, used: Account) {
   const account = load()
-  if (error instanceof VesyncError && error.problem === 'signed-out' && account?.token) save({ ...account, token: null })
+  if (error instanceof VesyncError && error.problem === 'signed-out' && account?.token && account.token === used.token) save({ ...account, token: null })
   return error
 }
 
@@ -349,7 +351,7 @@ async function command(method: string, data: object = {}): Promise<Record<string
     check(outer)
     return (outer.result ?? {}) as Record<string, unknown>
   } catch (error) {
-    throw signedOutOn(error)
+    throw signedOutOn(error, signedIn)
   }
 }
 
@@ -409,7 +411,7 @@ async function listedPurifier(signedIn: Account): Promise<Record<string, unknown
   try {
     return (await listDevices(signedIn)).find((device) => device.cid === signedIn.purifier?.cid) ?? null
   } catch (error) {
-    if (error instanceof VesyncError && error.problem === 'signed-out') throw signedOutOn(error)
+    if (error instanceof VesyncError && error.problem === 'signed-out') throw signedOutOn(error, signedIn)
     return null
   }
 }

@@ -190,17 +190,21 @@ async function accessToken() {
     return auth.accessToken
   }
   const res = await tokenRequest({ refresh_token: auth.refreshToken })
+  const answer = await res.text()
+  // Signed out or in again meanwhile: this answer is for a sign-in that's gone
+  const current = loadAuth()
+  if (current?.refreshToken !== auth.refreshToken) throw new Error(t('Not connected to Google Calendar'))
   if (!res.ok) {
     // The sign-in was revoked (e.g. in the Google account's settings): only "invalid_grant"
     // means that. Other errors may pass: keep the sign-in, try again later.
-    if ((await res.text()).includes('invalid_grant')) {
+    if (answer.includes('invalid_grant')) {
       saveAuth(null)
       throw new Error(t('Google Calendar sign-in expired. Please connect again.'))
     }
     throw Object.assign(new Error(t('Google Calendar error ({status})', { status: res.status })), { status: res.status })
   }
-  const data = await res.json()
-  saveAuth({ ...auth, accessToken: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 })
+  const data = JSON.parse(answer)
+  saveAuth({ ...current, accessToken: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 })
   return data.access_token as string
 }
 

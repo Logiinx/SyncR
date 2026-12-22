@@ -177,22 +177,27 @@ const accessTokens = new Map<string, { token: string; expiresAt: number }>()
 
 // A valid access token for the account, renewed through the proxy when (almost) expired.
 // Google refusing the sign-in marks the account "signed out" (Settings).
-async function accessToken(email: string) {
+async function accessToken(email: string): Promise<string> {
   const account = loadAccounts().find((a) => a.email === email)
   if (!account || account.expired) throw Object.assign(new Error(t('Gmail: {email} isn’t signed in', { email })), { signedOut: true })
   const known = accessTokens.get(email)
   if (known && known.expiresAt > Date.now() + 60_000) return known.token
   const res = await tokenRequest({ refresh_token: account.refreshToken })
+  const answer = await res.text()
+  // Removed or signed in again meanwhile: this answer is for a sign-in that's gone. With a new
+  // one, that one is used instead.
+  const current = loadAccounts().find((a) => a.email === email)
+  if (current?.refreshToken !== account.refreshToken) return accessToken(email)
   if (!res.ok) {
     // Only "invalid_grant" means the sign-in was revoked; other errors may pass
-    if ((await res.text()).includes('invalid_grant')) {
+    if (answer.includes('invalid_grant')) {
       accessTokens.delete(email)
       updateAccount(email, { expired: true })
       throw Object.assign(new Error(t('Gmail: {email} was signed out. Sign in again in Settings.', { email })), { signedOut: true })
     }
     throw Object.assign(new Error(t('Gmail sign-in renewal failed ({status})', { status: res.status })), { status: res.status })
   }
-  const data = await res.json()
+  const data = JSON.parse(answer)
   accessTokens.set(email, { token: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 })
   return data.access_token as string
 }
