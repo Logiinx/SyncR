@@ -6,7 +6,10 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Changed:** the Live badge is solid red with white text again
+- **Fixed:** LIVE on a YouTube live: now goes to the newest moment, not 20 s behind
+- **Fixed:** LIVE stayed red and did nothing after a short pause
 - **Fixed:** Ctrl+Alt+End and the other corner keys did nothing on the player
+- **Fixed:** the bar’s loaded part missing on 24/7 YouTube lives
 
 **App**
 - **Better:** unfolded phone: one side panel at a time, the note keeps its room

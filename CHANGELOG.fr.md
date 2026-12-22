@@ -6,7 +6,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Changé :** le badge En direct est de nouveau rouge uni, texte blanc
+- **Corrigé :** EN DIRECT sur un live YouTube : va au plus récent, plus 20 s avant
+- **Corrigé :** EN DIRECT restait rouge et sans effet après une courte pause
 - **Corrigé :** Ctrl+Alt+Fin et les autres touches de coin sans effet sur le lecteur
+- **Corrigé :** partie chargée de la barre absente sur les lives YouTube 24 h/24
 
 **Application**
 - **Amélioré :** téléphone déplié : un seul panneau à la fois, la note garde sa place
