@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import Dialog from './Dialog'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
-import { clockTime } from './dates'
+import { lineTime } from './dates'
 import { loadBackground } from './desktop'
 import { STRIP_SIZES, type StripSize } from './hardware'
 import { percentText, t } from './i18n'
@@ -24,7 +24,7 @@ export default function MouseBatterySection() {
   const last = status?.last
   const battery = !last
     ? status ? t('No answer yet') : '…'
-    : last.charging && status?.answering ? t('{percent}%, charging', { percent: last.percent }) : percentText(last.percent)
+    : last.charging && status?.answering ? t('{percent}, charging', { percent: percentText(last.percent) }) : percentText(last.percent)
 
   return (
     <>
@@ -44,10 +44,8 @@ export default function MouseBatterySection() {
           <span className={`settings-status${status?.answering ? ' ok' : ''}`}>{settings.on ? battery : '—'}</span>
         </SettingRow>
         {last && settings.on && (
-          <SettingRow label={t('Last reading')}>
-            <span className="settings-status">
-              {status?.answering ? clockTime(last.at) : t('{time}, asleep or out of reach', { time: clockTime(last.at) })}
-            </span>
+          <SettingRow label={t('Last reading')} desc={status?.answering ? undefined : t('Asleep or out of reach')}>
+            <span className="settings-status">{lineTime(last.at)}</span>
           </SettingRow>
         )}
         <SettingRow

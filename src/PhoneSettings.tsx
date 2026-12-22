@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, EllipsisVertical } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import Spinner from './Spinner'
 import Window from './Window'
-import { SettingRow, aboutLabel } from './SettingsCard'
-import { decimal, plural, t } from './i18n'
-import { clockTime, nearDay, shortDate } from './dates'
+import { SettingRow } from './SettingsCard'
+import { decimal, lowerFirst, plural, t } from './i18n'
+import { clockTime, lineTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
 import { PhonePopupPlace } from './PopupPlaceSettings'
 import { PhoneAppsSettings } from './PhoneAppsSettings'
@@ -122,7 +121,7 @@ export function PhoneSection({ background, onBackground }: {
       <LinkRows
         pairing={pairing}
         name={t('Phone')}
-        about={<InfoTip label={aboutLabel(t('Phone'))}>{t('Connects this PC to SyncR on your Android phone, when both are on the same Wi-Fi.')}</InfoTip>}
+        about={t('Connects this PC to SyncR on your Android phone, when both are on the same Wi-Fi.')}
         onPair={() => void pair()}
       />
       {error && <p className="dialog-error settings-error">{error}</p>}
@@ -203,7 +202,7 @@ export function PcSection({ onPair }: { onPair: () => void }) {
       <LinkRows
         pairing={pairing}
         name={t('PC')}
-        about={<InfoTip label={aboutLabel(t('PC'))}>{t('Connects this phone to SyncR on your PC, when both are on the same Wi-Fi.')}</InfoTip>}
+        about={t('Connects this phone to SyncR on your PC, when both are on the same Wi-Fi.')}
         onPair={onPair}
       />
       {pairing && (
@@ -332,7 +331,7 @@ function PcNoticeRows() {
   )
 }
 
-// "Connected" (green), "Not connected · last seen 14:32" (the date if not today), "Not paired",
+// "Connected" (green), "Not connected · last seen 14:32" ("yesterday, 14:32", then the date), "Not paired",
 // "Not paired · forgotten on Galaxy Z Fold7" (the other side forgot)
 function linkStatus(pairing: Pairing | null, link: LinkState) {
   if (!pairing) {
@@ -346,7 +345,9 @@ function linkStatus(pairing: Pairing | null, link: LinkState) {
 // Also in the 📱 list (PhoneButton.tsx)
 export function notConnected(link: LinkState) {
   if (!link.lastSeen) return t('Not connected')
-  if (nearDay(link.lastSeen) === t('Today')) return t('Not connected · last seen {time}', { time: clockTime(link.lastSeen) })
+  const day = nearDay(link.lastSeen)
+  if (day === t('Yesterday')) return t('Not connected · last seen {when}', { when: lowerFirst(lineTime(link.lastSeen)) })
+  if (day === t('Today')) return t('Not connected · last seen {time}', { time: clockTime(link.lastSeen) })
   return t('Not connected · last seen {date}', { date: shortDate(link.lastSeen) })
 }
 
@@ -390,12 +391,8 @@ function LinkRows({ pairing, name, about, onPair }: {
   return (
     <>
       <SettingRow
-        label={
-          <>
-            {pairing ? pairing.name : name}
-            {about}
-          </>
-        }
+        label={pairing ? pairing.name : name}
+        about={about}
         status={linkStatus(pairing, link)}
       >
         {pairing ? (

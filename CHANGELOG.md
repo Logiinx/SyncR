@@ -7,6 +7,11 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **Fixed:** Channels in the left column left out videos in the Queue
 
+**App**
+- **Better:** files from the phone: drag a card aside to close it (PC only)
+- **Better:** air purifier: the filter's bar turns red when it's low
+- **Small fixes:** phone last seen "yesterday", day of the mouse's last reading
+
 ## [2.12.1] - 2026-12-22
 
 **Mail** (PC only)

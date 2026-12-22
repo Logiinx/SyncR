@@ -2,8 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { read, write } from './localState'
-import { percentText, plural, subscribe as onLanguageChange, t } from './i18n'
-import { clockTime, dayTime } from './dates'
+import { lowerFirst, percentText, plural, subscribe as onLanguageChange, t } from './i18n'
+import { clockTime, lineTime } from './dates'
 import { isPcApp } from './platform'
 import type { StripSize } from './hardware'
 import { daysLeft, fullAt, loadHistory, recordStatus } from './mouseBatteryHistory'
@@ -152,7 +152,7 @@ export function tipText({ last, answering }: MouseBatteryStatus) {
   const charging = last.charging && answering
   const lines = [
     charging
-      ? t('{name}: {percent}%, charging', { name, percent: last.percent })
+      ? t('{name}: {percent}, charging', { name, percent: percentText(last.percent) })
       : t('{name}: {percent}', { name, percent: percentText(last.percent) }),
   ]
   if (charging) {
@@ -174,10 +174,7 @@ export function timeLeftText(days: number) {
 }
 
 // "14:32" today, else "yesterday, 09:10" or "14 Oct 2026" (the mouse may have slept for days)
-export const readingTime = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clockTime(at) : lowerFirst(dayTime(at, true)))
-
-// ageText starts a line ("3 days ago"): here it ends one
-export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1)
+export const readingTime = (at: number) => lowerFirst(lineTime(at))
 
 // The pop-up's ⚙ (widget_menu.rs, "settings"): App opens Settings on the Mouse battery window
 export function listenMouseBatteryOpen(open: () => void) {

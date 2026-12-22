@@ -7,6 +7,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Vidéo** (PC uniquement)
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées
 
+**Application**
+- **Amélioré :** fichiers du téléphone : glisser une carte sur le côté la ferme (PC uniquement)
+- **Amélioré :** purificateur d’air : la barre du filtre devient rouge quand il est bas
+- **Petites corrections :** téléphone « vu hier », jour de la dernière mesure de la souris
+
 ## [2.12.1] - 2026-12-22
 
 **Mail** (PC uniquement)

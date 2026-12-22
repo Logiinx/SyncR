@@ -4,7 +4,7 @@ import { Check, Mail, Trash2 } from 'lucide-react'
 import { loadAccounts } from './gmail'
 import type { MailAction, MailAlert } from './mailAlerts'
 import { DragRow, type DragAction } from './MailDrag'
-import { clockTime, dayTime } from './dates'
+import { lineTime } from './dates'
 import { formatDue } from './reminders'
 import Spinner from './Spinner'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
@@ -111,10 +111,6 @@ function MailRow({ alert, fading, loading, onAction, onRead }: {
     </DragRow>
   )
 }
-
-// A row's time: today's only the clock ("14:32", the card above says the day), else as in the
-// notes list ("Yesterday, 09:10", "14 Oct 2026"): the subject needs the room
-export const lineTime = (time: number) => (new Date(time).toDateString() === new Date().toDateString() ? clockTime(time) : dayTime(time))
 
 // A card's 3 actions, also the icons of a row: a new mail: ✓ Mark as read (blue) · Keep unread ·
 // trash; one already opened (so read): ✓ Done · Mark as unread · trash (to Gmail's Trash, no

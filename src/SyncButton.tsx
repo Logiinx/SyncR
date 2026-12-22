@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { plural, t } from './i18n'
+import { lowerFirst, plural, t } from './i18n'
 import { Check, RefreshCw, Unplug } from 'lucide-react'
 import { getStatus, startAutoSync, stopAutoSync, subscribe, syncByUser } from './autoSync'
 import { currentZoom } from './appearance'
@@ -11,7 +11,7 @@ import { onAppSignIn } from './signIn'
 import { finishGmailConnect } from './gmail'
 import PassphraseDialog from './PassphraseDialog'
 import type { SyncResult } from './sync'
-import { shortDate } from './dates'
+import { ageText } from './dates'
 import { isPcApp } from './platform'
 
 // "2 sent · 1 received · 1 conflict copy" (shown after a ✓)
@@ -45,18 +45,8 @@ function placeUnder(button: HTMLElement) {
 // Not connected: click to connect Dropbox. Connected but locked (no passphrase on this
 // device yet): shows a lock, click to enter the passphrase. Unlocked: click = sync now,
 // right-click (long press on a phone) = menu.
-// "just now", "5 min ago", "3 h ago", "yesterday", otherwise "14 Oct 2026"
-function timeAgo(time: number) {
-  const minutes = Math.floor((Date.now() - time) / 60_000)
-  if (minutes < 1) return t('just now')
-  if (minutes < 60) return t('{n} min ago', { n: minutes })
-  if (minutes < 24 * 60) return t('{n} h ago', { n: Math.floor(minutes / 60) })
-  const date = new Date(time)
-  const yesterday = new Date()
-  yesterday.setDate(yesterday.getDate() - 1)
-  if (date.toDateString() === yesterday.toDateString()) return t('yesterday')
-  return shortDate(time)
-}
+// "just now", "5 min ago", "3 h ago", "yesterday", "3 days ago" (a clock set back since: "just now")
+const timeAgo = (time: number) => lowerFirst(ageText(time) ?? t('just now'))
 
 // Drawn twice: a thicker copy in the background color first, so a gap separates it from the cloud
 const padlock = (

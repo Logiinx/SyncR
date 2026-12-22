@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { plural, t } from './i18n'
 import { fileSize } from './mailFiles'
-import { progressLine, speedOf, type Batch, type FilesEvent, type Reason } from './phoneFiles'
+import { baseName, progressLine, speedOf, type Batch, type FilesEvent, type Reason } from './phoneFiles'
 import { currentPairing } from './phoneLink'
 import { isPcApp } from './platform'
 
@@ -193,7 +193,6 @@ export const receivedFadeCards = (cards: Received[]) =>
 
 // --- The card's words ----------------------------------------------------------------------------
 
-const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
 // The file's or folder's name, or "3 files"
 export function receivedTitle(card: Received) {

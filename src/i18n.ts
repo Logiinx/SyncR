@@ -54,6 +54,8 @@ export const compactNumber = (n: number) => new Intl.NumberFormat(locale(), { no
 
 // French dates and months come in lower case: for those starting a line or a title
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+// The other way: a text that starts a line ("3 days ago", "Yesterday, 09:10") used at the end of one
+export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1)
 
 export function subscribe(listener: () => void) {
   listeners.add(listener)

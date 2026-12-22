@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Fan, Power, Settings } from 'lucide-react'
-import { airLevelName, problemText, useSavedLive, type PurifierLive } from './airPurifier'
+import { PURIFIER_NAME, airLevelName, filterIsLow, problemText, useSavedLive, type PurifierLive } from './airPurifier'
 import { ageText } from './dates'
-import { capitalize, decimal, percentText, t } from './i18n'
+import { capitalize, decimal, lowerFirst, percentText, t } from './i18n'
 import Spinner from './Spinner'
 import StripPopup, { type Anchor } from './StripPopup'
 import { FillSwitch } from './tabLines'
-import { lowerFirst } from './mouseBattery'
 import type { PurifierCommand } from './purifierLive'
 import type { PurifierStatus } from './vesync'
 
@@ -24,7 +23,6 @@ const MINUTE = 60
 const HOUR = 3600
 // Seconds; 0: no timer. Shown as bare numbers, "min" / "h" under each group (TimerUnits).
 export const TIMERS = [0, 10 * MINUTE, 20 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 4 * HOUR]
-const NAME = 'Levoit Core 300S' // i18n-ok
 const FAILED_SHOWN = 2 * 60_000 // ms: as long as the strip's tooltip says it (purifierStrip.ts)
 
 interface Props {
@@ -73,7 +71,7 @@ export function PurifierPanel({ live, change, onSettings }: { live: PurifierLive
     <>
       <div className="strip-popup-head">
         <Fan size={16} />
-        <span>{NAME}</span>
+        <span>{PURIFIER_NAME}</span>
         <button className="icon-button" title={t('Air purifier settings')} onClick={onSettings}>
           <Settings size={15} />
         </button>
@@ -120,7 +118,7 @@ export function PurifierPanel({ live, change, onSettings }: { live: PurifierLive
             </div>
           ) : (
             <div className="purifier-remote-foot">
-              <span className="purifier-remote-filter">
+              <span className={`purifier-remote-filter${filterIsLow(status.filter) ? ' low' : ''}`}>
                 {t('Filter {percent}', { percent: percentText(status.filter) })}
                 <span className="purifier-remote-bar">
                   <i style={{ width: `${Math.max(0, Math.min(100, status.filter))}%` }} />

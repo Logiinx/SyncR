@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { aboutLabel, ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
-import InfoTip from './InfoTip'
+import { ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
 import { richText } from './richText'
 import { checkSteamProfile, followSteam, saveSteamFollow, saveSteamProfile, useSteamFollow, useSteamProfile, type SteamProfile } from './steam'
 import { setModuleOn, useModuleOn } from './modules'
@@ -124,17 +123,15 @@ function SteamPart({ proxyReady }: { proxyReady: boolean }) {
       {status.text && <RowStatus ok={status.ok} text={status.text} busy={status.text === t('Checking…')} />}
       {/* Games move by themselves (steam.ts followSteam); checked right away when switched on */}
       <SettingRow
-        label={
+        label={t('Move games based on Steam')}
+        about={
           <>
-            {t('Move games based on Steam')}
-            <InfoTip label={aboutLabel(t('Move games based on Steam'))}>
-              {t('About every 30 minutes, SyncR checks your Steam account and moves games for you:')}
-              <ul>
-                <li>{richText(t('A **To buy** game you own on Steam → **To play › Not started**'))}</li>
-                <li>{richText(t('A **Not started** game you play for 1 hour on Steam → **Playing**'))}</li>
-              </ul>
-              {t('Each move shows a line at the top of Games. Nothing else moves, and you can always move a game back.')}
-            </InfoTip>
+            {t('About every 30 minutes, SyncR checks your Steam account and moves games for you:')}
+            <ul>
+              <li>{richText(t('A **To buy** game you own on Steam → **To play › Not started**'))}</li>
+              <li>{richText(t('A **Not started** game you play for 1 hour on Steam → **Playing**'))}</li>
+            </ul>
+            {t('Each move shows a line at the top of Games. Nothing else moves, and you can always move a game back.')}
           </>
         }
         desc={t('Games you buy or start on Steam move by themselves.')}

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, Smartphone, X } from 'lucide-react'
-import InfoTip from './InfoTip'
 import { withIcon } from './richText'
 import PopupBell from './PopupBell'
-import { SettingRow, aboutLabel } from './SettingsCard'
+import { SettingRow } from './SettingsCard'
 import { plural, t } from './i18n'
-import { firstLetter, lineTime } from './MailCards'
+import { lineTime } from './dates'
+import { firstLetter } from './MailCards'
 import { useLink } from './phoneLink'
 import { appSent, askPhoneApps, savePhoneAppPicks, usePhoneAppPicks, usePhoneNotices, type PhoneAppPicks } from './phoneNotices'
 
@@ -90,14 +90,8 @@ export function PhoneAppsSettings() {
   return (
     <>
       <SettingRow
-        label={
-          <>
-            {t('Phone notifications')}
-            <InfoTip label={aboutLabel(t('Phone notifications'))}>
-              {withIcon(t('Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent, plus incoming phone calls. First turn on notification access on the phone: SyncR → Settings → PC.'), 'phone', <Smartphone size={13} className="icon-phone" />)}
-            </InfoTip>
-          </>
-        }
+        label={t('Phone notifications')}
+        about={withIcon(t('Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent, plus incoming phone calls. First turn on notification access on the phone: SyncR → Settings → PC.'), 'phone', <Smartphone size={13} className="icon-phone" />)}
         status={status}
       >
         <input type="checkbox" checked={picks.on} onChange={(e) => change({ on: e.target.checked })} />

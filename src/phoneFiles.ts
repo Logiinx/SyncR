@@ -183,7 +183,7 @@ export function sendDropped(files: FileList) {
 
 // --- The row's words -----------------------------------------------------------------------------
 
-const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
+export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
 // The file's or folder's name, or "3 files"
 export function sendTitle(row: SendRow) {

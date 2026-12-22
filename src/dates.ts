@@ -119,6 +119,10 @@ export function nearDay(time: number): string | null {
   return null
 }
 
+// Today's only the clock ("14:32"), else as in the notes list ("Yesterday, 09:10", "14 Oct 2026"): a
+// pop-up row's time, the mouse battery's last reading
+export const lineTime = (time: number) => (nearDay(time) === t('Today') ? clockTime(time) : dayTime(time, true))
+
 // "Today, 14:32", "Tomorrow, 09:00", "Yesterday, 09:10", otherwise "14 Oct 2026" (the notes list,
 // video rows). noTomorrow: a past moment from a device whose clock runs fast gets its date instead.
 export function dayTime(time: number, noTomorrow = false) {

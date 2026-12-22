@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Mouse, Settings, Zap } from 'lucide-react'
-import { decimal, percentText, plural, t } from './i18n'
+import { decimal, lowerFirst, percentText, plural, t } from './i18n'
 import { ageText, clockTime, dayMonth, nearDay } from './dates'
 import { read, write } from './localState'
 import StripPopup, { type Anchor } from './StripPopup'
 import { FillSwitch } from './tabLines'
-import { lowerFirst, readingTime, savedLow, timeLeftText, type MouseBatteryStatus } from './mouseBattery'
+import { readingTime, savedLow, timeLeftText, type MouseBatteryStatus } from './mouseBattery'
 import {
   chargingSince,
   correctedNow,

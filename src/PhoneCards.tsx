@@ -3,7 +3,8 @@ import { Check, Clipboard, PhoneIncoming, PhoneOff, Reply, SendHorizontal, Smart
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { formatDue } from './reminders'
-import { firstLetter, lineTime } from './MailCards'
+import { lineTime } from './dates'
+import { firstLetter } from './MailCards'
 import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
 import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { sendFromPopup } from './popupWindow'
@@ -314,13 +315,14 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
     pressing.current = false
     setFailed(!done)
   }
+  const line = chat ? messageLine(chat.messages.at(-1)!, chat.group) : notice.lines.at(-1)
   if (!card)
     return (
       <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={style}>
         <button className="card-line-body" onClick={onClick}>
           <Picture picture={notice.picture} app={app} appId={notice.app} />
-          <span className="card-line-name">{name}</span>
-          <span className="card-line-text">{chat ? messageLine(chat.messages.at(-1)!, chat.group) : notice.lines.at(-1)}</span>
+          <span className="card-line-name" title={name}>{name}</span>
+          <span className="card-line-text" title={line}>{line}</span>
           <span className="mail-card-time">{lineTime(notice.time)}</span>
         </button>
         <LineButtons buttons={[...replyButton, close]} />
@@ -527,7 +529,7 @@ export function ClipLine({ note, fading }: { note: ClipNote; fading: boolean }) 
   return (
     <div className={`reminder-alert clip-line${fading ? ' fading' : ''}`} style={style}>
       {note.what === 'files' ? <Upload size={15} /> : <Clipboard size={15} />}
-      <span className="clip-line-text">{text}</span>
+      <span className="clip-line-text" title={text}>{text}</span>
     </div>
   )
 }

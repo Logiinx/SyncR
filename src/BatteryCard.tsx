@@ -4,6 +4,7 @@ import { Fan, Mouse, X } from 'lucide-react'
 import { CornerClose } from './CardBar'
 import { CLOSE_SIDES, DragRow } from './MailDrag'
 import { formatDue } from './reminders'
+import { PURIFIER_NAME } from './airPurifier'
 import type { LowAlert } from './mouseBattery'
 import type { FilterAlert } from './filterAlert'
 
@@ -58,7 +59,7 @@ export function FilterCard({ alert, ...rest }: CardProps & { alert: FilterAlert 
     <LowCard
       icon={<Fan size={12} />}
       at={alert.at}
-      device="Levoit Core 300S" // i18n-ok
+      device={PURIFIER_NAME}
       title={t('Air purifier')}
       text={t('Purifier filter low: {percent} · time to replace it', { percent: percentText(alert.percent) })}
       {...rest}

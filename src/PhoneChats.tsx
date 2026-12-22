@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { ChevronLeft, ExternalLink } from 'lucide-react'
 import { t } from './i18n'
 import { formatDue } from './reminders'
-import { lineTime } from './MailCards'
+import { lineTime } from './dates'
 import { notConnected } from './PhoneSettings'
 import { useLink } from './phoneLink'
 import { isPcApp } from './platform'
@@ -49,8 +49,8 @@ function ChatRow({ chat, app, onOpen }: { chat: KeptChat; app: PhoneApp | undefi
     <div className={`reminder-alert card-line${chat.key ? '' : ' phone-chat-read'}`} style={style}>
       <button className="card-line-body" onClick={onOpen}>
         <Picture picture={chat.picture} app={app} appId={chat.app} />
-        <span className="card-line-name">{chat.title || app?.name}</span>
-        <span className="card-line-text">{preview(chat)}</span>
+        <span className="card-line-name" title={chat.title || app?.name}>{chat.title || app?.name}</span>
+        <span className="card-line-text" title={preview(chat)}>{preview(chat)}</span>
         {last && <span className="mail-card-time">{lineTime(last.time)}</span>}
       </button>
     </div>

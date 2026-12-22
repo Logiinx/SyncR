@@ -14,7 +14,8 @@ import { t } from './i18n'
 // dropped, so a normal click still opens the mail. Not from a text box (a phone card's Reply).
 // Other pop-up cards use it too, with one action on both sides (sides): Dismiss for the phone's
 // notifications (PhoneCards.tsx), the new videos and "Added to queue" (VideoAlertCards.tsx), Close
-// for the mouse battery card (BatteryCard.tsx, like its ✕). Not reminders: one swiped away by
+// for the mouse battery and purifier filter cards (BatteryCard.tsx) and the phone's files
+// (ReceivedCards.tsx, once ended), like their ✕. Not reminders: one swiped away by
 // mistake would be a missed appointment (user 2026-12-16).
 export type DragAction = Exclude<MailDrag, 'none'> // an email's
 type RowAction = DragAction | 'dismiss' | 'close'

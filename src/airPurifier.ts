@@ -38,6 +38,14 @@ export function subscribeAirPurifier(listener: () => void) {
 }
 
 export const getAirPurifier = () => current
+
+// At Settings' Filter alert level or below (off: never): red in the remote, said in the strip's tooltip.
+// Read again each time: the remote is a window of its own, `current` there may be old.
+export function filterIsLow(percent: number) {
+  const { filterAlert = DEFAULTS.filterAlert } = read<Partial<AirPurifierSettings>>(KEY, {})
+  return filterAlert > 0 && percent <= filterAlert
+}
+
 export const useAirPurifier = () => useSyncExternalStore(subscribeAirPurifier, () => current)
 
 // The phone's Air purifier page (PurifierView.tsx) among the open tabs (like GAMES_TAB): the
@@ -46,6 +54,9 @@ export const PURIFIER_TAB = 'air-purifier'
 export const usePurifierPage = () => useAirPurifier().on && (isAndroidApp() || import.meta.env.DEV)
 
 // "5 s", "15 min", "Only when opened" (the remote)
+// The purifier's name in the remote, the strip's tooltip and the filter card
+export const PURIFIER_NAME = 'Levoit Core 300S' // i18n-ok
+
 export function refreshText(seconds: number) {
   if (seconds <= 0) return t('Only when opened|refresh') // the remote
   if (seconds < 60) return t('{n} s', { n: seconds })
