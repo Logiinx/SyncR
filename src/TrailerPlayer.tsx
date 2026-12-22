@@ -111,7 +111,7 @@ export default function TrailerPlayer({ youtubeId, onBack }: { youtubeId: string
 
   return (
     <div ref={boxRef} className="trailer-own">
-      {refused && <p>{t("This trailer can't play here")}</p>}
+      {refused && <p>{t('This trailer can’t play here')}</p>}
     </div>
   )
 }

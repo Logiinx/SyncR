@@ -73,15 +73,15 @@ export function clipNoteText({ what, reason, name, text, failed }: ClipNote): { 
     case 'link':
       return { text: t('Link from {name} opened', { name }), failed: false }
     case 'link-failed':
-      return { text: t("Link from {name} couldn't open", { name }), failed: true }
+      return { text: t('Link from {name} couldn’t open', { name }), failed: true }
     case 'not-copied':
-      return { text: t("Text from {name} couldn't be copied", { name }), failed: true }
+      return { text: t('Text from {name} couldn’t be copied', { name }), failed: true }
   }
   const why =
     reason === 'empty' ? t('Not sent: no text copied')
     : reason === 'too-long' ? t('Not sent: the text is too long')
-    : reason === 'not-connected' ? t("Not sent: {name} isn't connected", { name })
-    : t("Not sent: {name} didn't answer", { name })
+    : reason === 'not-connected' ? t('Not sent: {name} isn’t connected', { name })
+    : t('Not sent: {name} didn’t answer', { name })
   return { text: why, failed: true }
 }
 

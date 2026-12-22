@@ -14,7 +14,7 @@ function BackToApp({ link }: { link: string }) {
     <Dialog
       request={{
         title: t('Back to SyncR'),
-        message: t("SyncR finishes the sign-in. If it doesn't open by itself, tap Open SyncR."),
+        message: t('SyncR finishes the sign-in. If it doesn’t open by itself, tap Open SyncR.'),
         confirmLabel: t('Open SyncR'),
         noCancel: true,
         onConfirm: () => (location.href = link),

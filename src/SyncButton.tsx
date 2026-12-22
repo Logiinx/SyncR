@@ -195,7 +195,7 @@ function SyncButton() {
               synced: [ago ? `${t('Synced')} · ${ago}` : t('Synced'), ''],
               syncing: [t('Syncing…'), ''],
               pending: [t('Changes waiting to sync'), ''],
-              offline: [ago ? `${t('Offline')} · ${t('last synced {when}', { when: ago })}` : t('Offline'), t("Changes will sync when you're back online")],
+              offline: [ago ? `${t('Offline')} · ${t('last synced {when}', { when: ago })}` : t('Offline'), t('Changes will sync when you’re back online')],
               error: [t('Sync error: {error}', { error: errorMessage ?? '' }), t('Retrying every minute. Click to try now.')],
             } as const
           )[status]

@@ -146,9 +146,9 @@ export function WhatsNewDialog(props: {
   const releases = hidden && !showPc ? filtered.map(([release]) => release) : props.releases
 
   return (
-    <Window className="dialog whats-new" label={t("What's new")} onClose={onClose}>
+    <Window className="dialog whats-new" label={t('What’s new')} onClose={onClose}>
       <div className="dialog-head">
-        <h2>{t("What's new in v{version}", { version: props.version ?? __APP_VERSION__ })}</h2>
+        <h2>{t('What’s new in v{version}', { version: props.version ?? __APP_VERSION__ })}</h2>
         <CloseButton onClick={onClose} />
       </div>
       {hidden > 0 && (

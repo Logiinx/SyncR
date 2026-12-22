@@ -133,8 +133,8 @@ function RemindersView() {
     setDialog({
       title: t('Delete event?'),
       message: event.seriesId
-        ? t('"{title}" will be deleted from your Google Calendar. Only this date, unless you tick the box.', { title: event.title })
-        : t('"{title}" will be deleted from your Google Calendar.', { title: event.title }),
+        ? t('“{title}” will be deleted from your Google Calendar. Only this date, unless you tick the box.', { title: event.title })
+        : t('“{title}” will be deleted from your Google Calendar.', { title: event.title }),
       checkbox: event.seriesId ? t('All events in the series') : undefined,
       confirmLabel: t('Delete'),
       danger: true,
@@ -144,7 +144,7 @@ function RemindersView() {
         const remove = wholeSeries ? deleteSeries : deleteEvent
         remove(event).catch((e) =>
           setDialog({
-            title: t("Couldn't delete the event"),
+            title: t('Couldn’t delete the event'),
             message: e instanceof Error ? e.message : String(e),
             confirmLabel: 'OK',
             noCancel: true,

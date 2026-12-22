@@ -37,7 +37,7 @@ export default function SteamImport({ onClose }: { onClose: () => void }) {
       try {
         const profile = await loadSteamProfile()
         const owned = profile.steamId ? await ownedGames(profile.steamId) : null
-        if (!owned) throw new Error(t("Steam doesn't share your games: set Game details to Public (Steam → Profile → Privacy)"))
+        if (!owned) throw new Error(t('Steam doesn’t share your games: set Game details to Public (Steam → Profile → Privacy)'))
         const [matches, skippedIds, inList] = await Promise.all([
           gamesBySteamIds(owned.map((g) => g.appId)),
           loadSkipped(),

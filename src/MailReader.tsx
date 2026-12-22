@@ -177,7 +177,7 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
               </button>
             )}
             {!body.plain && !alreadyDark && (
-              <button onClick={() => setOriginal(!original)} title={original ? t('Show it dark, like a note') : t("Show the sender's design (on white)")}>
+              <button onClick={() => setOriginal(!original)} title={original ? t('Show it dark, like a note') : t('Show the sender’s design (on white)')}>
                 {original ? <Moon size={13} /> : <Sun size={13} />} {original ? t('Show dark') : t('Show original')}
               </button>
             )}

@@ -410,7 +410,7 @@ async function saveImage(src: string) {
     await invoke('save_attachment', { name, data })
   } catch (error) {
     console.error(error)
-    showAppMessage(t('Image'), t("This image couldn't be saved."))
+    showAppMessage(t('Image'), t('This image couldn’t be saved.'))
   }
 }
 
@@ -435,6 +435,6 @@ export async function copyImage(src: string) {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
   } catch (error) {
     console.error(error)
-    showAppMessage(t('Image'), t("This image couldn't be copied."))
+    showAppMessage(t('Image'), t('This image couldn’t be copied.'))
   }
 }

@@ -51,8 +51,8 @@ export async function prepareLocalDb(isPopup: boolean): Promise<LocalDbState> {
     console.error('Local database not encrypted', error)
     await db.open().catch(() => {})
     const message = isPcApp()
-      ? t("Your notes on this PC couldn't be encrypted yet: SyncR tries again at the next start.")
-      : t("Your notes on this phone couldn't be encrypted yet: SyncR tries again at the next start.")
+      ? t('Your notes on this PC couldn’t be encrypted yet: SyncR tries again at the next start.')
+      : t('Your notes on this phone couldn’t be encrypted yet: SyncR tries again at the next start.')
     setTimeout(() => notice(message), 5000)
     return 'ready'
   }

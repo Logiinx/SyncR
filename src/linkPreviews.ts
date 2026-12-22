@@ -587,7 +587,7 @@ export function linkMenu(editor: Editor, target: HTMLElement, canEdit: boolean) 
   const site = siteItem(href, card || unread ? null : (link?.textContent ?? ''), settings)
   if (!card && !shownPlain && !plays && !site && !unread) return null
   const items: MenuItem[] = [{ label: t('Copy link'), icon: Copy, onClick: () => void navigator.clipboard.writeText(href) }]
-  if (unread) items.push({ label: t("No card: its page can't be read"), icon: RectangleHorizontal, disabled: true, divider: true, hint: t('A file download, for example') })
+  if (unread) items.push({ label: t('No card: its page can’t be read'), icon: RectangleHorizontal, disabled: true, divider: true, hint: t('A file download, for example') })
   if (card) {
     const end = editor.view.posAtDOM(card, 0) // the card sits at its link's end
     items.push({

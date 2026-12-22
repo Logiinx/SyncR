@@ -28,7 +28,7 @@ export const sync = {
   'Changes waiting to sync': 'Modifications en attente de synchronisation',
   Offline: 'Hors ligne',
   'last synced {when}': 'dernière synchronisation : {when}',
-  "Changes will sync when you're back online": 'Les modifications seront synchronisées à votre retour en ligne',
+  'Changes will sync when you’re back online': 'Les modifications seront synchronisées à votre retour en ligne',
   'Sync error: {error}': 'Erreur de synchronisation : {error}',
   'Retrying every minute. Click to try now.': 'Nouvel essai chaque minute. Cliquez pour essayer maintenant.',
   'Click to sync · right-click for more': 'Cliquez pour synchroniser · clic droit pour plus',
@@ -42,23 +42,23 @@ export const sync = {
   'The two passphrases are different': 'Les deux phrases secrètes sont différentes',
   'Create a passphrase': 'Créer une phrase secrète',
   'Checking Dropbox…': 'Vérification de Dropbox…',
-  "Your notes are encrypted with it before they go to Dropbox. You'll enter it once on each device. If you forget it, the copies in Dropbox can't be read. Your notes on each device are still fine.": 'Vos notes sont chiffrées avec elle avant d’aller sur Dropbox. Vous la saisirez une fois sur chaque appareil. Si vous l’oubliez, les copies dans Dropbox seront illisibles. Vos notes sur chaque appareil restent intactes.',
+  'Your notes are encrypted with it before they go to Dropbox. You’ll enter it once on each device. If you forget it, the copies in Dropbox can’t be read. Your notes on each device are still fine.': 'Vos notes sont chiffrées avec elle avant d’aller sur Dropbox. Vous la saisirez une fois sur chaque appareil. Si vous l’oubliez, les copies dans Dropbox seront illisibles. Vos notes sur chaque appareil restent intactes.',
   'The passphrase you created on your other device.': 'La phrase secrète créée sur votre autre appareil.',
   'Repeat passphrase': 'Répétez la phrase secrète',
   'Not now': 'Pas maintenant',
   'Creating…': 'Création…',
-  "Unlocked for now, but Windows couldn't store the sync key: SyncR will ask for the passphrase again at the next start.": 'Déverrouillé pour l’instant, mais Windows n’a pas pu enregistrer la clé de synchronisation : SyncR redemandera la phrase secrète au prochain démarrage.',
-  "Unlocked for now, but Android couldn't store the sync key: SyncR will ask for the passphrase again at the next start.": 'Déverrouillé pour l’instant, mais Android n’a pas pu enregistrer la clé de synchronisation : SyncR redemandera la phrase secrète au prochain démarrage.',
+  'Unlocked for now, but Windows couldn’t store the sync key: SyncR will ask for the passphrase again at the next start.': 'Déverrouillé pour l’instant, mais Windows n’a pas pu enregistrer la clé de synchronisation : SyncR redemandera la phrase secrète au prochain démarrage.',
+  'Unlocked for now, but Android couldn’t store the sync key: SyncR will ask for the passphrase again at the next start.': 'Déverrouillé pour l’instant, mais Android n’a pas pu enregistrer la clé de synchronisation : SyncR redemandera la phrase secrète au prochain démarrage.',
   'A passphrase was just created on another device. Close this and enter that one.': 'Une phrase secrète vient d’être créée sur un autre appareil. Fermez ceci et saisissez celle-là.',
   'No passphrase found in Dropbox': 'Aucune phrase secrète trouvée dans Dropbox',
 
   // Sync messages
   '{n} conflict copy created.': '{n} copie de conflit créée.',
   '{n} conflict copies created.': '{n} copies de conflit créées.',
-  "{n} item in Dropbox couldn't be read and was skipped (saved with another passphrase?).": '{n} élément de Dropbox n’a pas pu être lu et a été ignoré (enregistré avec une autre phrase secrète ?).',
-  "{n} items in Dropbox couldn't be read and were skipped (saved with another passphrase?).": '{n} éléments de Dropbox n’ont pas pu être lus et ont été ignorés (enregistrés avec une autre phrase secrète ?).',
+  '{n} item in Dropbox couldn’t be read and was skipped (saved with another passphrase?).': '{n} élément de Dropbox n’a pas pu être lu et a été ignoré (enregistré avec une autre phrase secrète ?).',
+  '{n} items in Dropbox couldn’t be read and were skipped (saved with another passphrase?).': '{n} éléments de Dropbox n’ont pas pu être lus et ont été ignorés (enregistrés avec une autre phrase secrète ?).',
   'Dropbox is not answering': 'Dropbox ne répond pas',
-  "You're offline. Changes will sync when you're back online.": 'Vous êtes hors ligne. Les modifications seront synchronisées à votre retour en ligne.',
+  'You’re offline. Changes will sync when you’re back online.': 'Vous êtes hors ligne. Les modifications seront synchronisées à votre retour en ligne.',
   'Sync is already running': 'La synchronisation est déjà en cours',
   'A note changed in Dropbox during sync': 'Une note a changé dans Dropbox pendant la synchronisation',
   'Something in /{folder} changed in Dropbox during sync': 'Un élément de /{folder} a changé dans Dropbox pendant la synchronisation',
@@ -75,6 +75,6 @@ export const sync = {
   'Dropbox longpoll failed ({status})': 'Échec de l’attente Dropbox ({status})',
   // Android app: the page a sign-in comes back to (BackToApp.tsx)
   'Back to SyncR': 'Retour à SyncR',
-  "SyncR finishes the sign-in. If it doesn't open by itself, tap Open SyncR.":
+  'SyncR finishes the sign-in. If it doesn’t open by itself, tap Open SyncR.':
     'SyncR termine la connexion. S’il ne s’ouvre pas tout seul, touchez Ouvrir SyncR.',
 }

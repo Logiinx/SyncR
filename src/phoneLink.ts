@@ -179,7 +179,7 @@ export async function startPhoneLink() {
     await startPhoneNotices() // the apps it may send, before the link starts
     void listen<{ key: string; name: string }>('phone-paired', async ({ payload }) => {
       if (await savePairing({ key: payload.key, name: payload.name })) return
-      const message = t("Paired for now, but Windows couldn't store the pairing: pair the phone again after the next start.")
+      const message = t('Paired for now, but Windows couldn’t store the pairing: pair the phone again after the next start.')
       window.dispatchEvent(new CustomEvent('sync-notice', { detail: message })) // SyncButton
     })
     // The phone connected from a new address: kept, so the PC can knock there after a restart

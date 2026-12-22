@@ -112,7 +112,7 @@ function UpdateBanner() {
         }
         setNotice(t('SyncR is up to date (v{version}).', { version: __APP_VERSION__ }))
       } catch (error) {
-        setNotice(t("Couldn't check for updates: {error}", { error: errorText(error) }))
+        setNotice(t('Couldn’t check for updates: {error}', { error: errorText(error) }))
       } finally {
         done?.()
       }
@@ -216,7 +216,7 @@ function UpdateBanner() {
                 <>
                   <span className="update-dim"> · </span>
                   <button className="text-link" onClick={() => setNotesOpen(true)}>
-                    {t("What's new")}
+                    {t('What’s new')}
                   </button>
                 </>
               )}
@@ -251,7 +251,7 @@ function UpdateBanner() {
       <div className="update-notice">
         {notice === t('Checking for updates…') || notice === t('Downloading the new version…') ? (
           <Spinner size={13} />
-        ) : notice.startsWith(t("Couldn't check for updates: {error}", { error: '' })) ? (
+        ) : notice.startsWith(t('Couldn’t check for updates: {error}', { error: '' })) ? (
           <TriangleAlert size={13} className="update-notice-error" />
         ) : (
           <Check size={13} className="update-notice-ok" />

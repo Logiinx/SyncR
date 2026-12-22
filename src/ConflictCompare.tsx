@@ -58,7 +58,7 @@ function ConflictCompare({ original, copy, onClose }: { original: Note; copy: No
   function keepOriginal() {
     setDialog({
       title: t('Keep the original?'),
-      message: t('This conflict copy will be deleted; "{title}" stays as it is. This can\'t be undone.', { title: noteTitle(original) }),
+      message: t('This conflict copy will be deleted; “{title}” stays as it is. This can’t be undone.', { title: noteTitle(original) }),
       confirmLabel: t('Keep original'),
       danger: true,
       onConfirm: finish,
@@ -68,7 +68,7 @@ function ConflictCompare({ original, copy, onClose }: { original: Note; copy: No
   function keepCopy() {
     setDialog({
       title: t('Keep this copy?'),
-      message: t('Its text replaces the text of "{title}", and this copy is deleted. This can\'t be undone.', { title: noteTitle(original) }),
+      message: t('Its text replaces the text of “{title}”, and this copy is deleted. This can’t be undone.', { title: noteTitle(original) }),
       confirmLabel: t('Keep this copy'),
       danger: true,
       onConfirm: async () => {

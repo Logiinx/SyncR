@@ -151,7 +151,7 @@ function GamesView() {
             <div className="calendar-controls">
               <FillSwitch
                 className="calendar-top"
-                title={t("How many of Steam's most wishlisted upcoming games to show")}
+                title={t('How many of Steam’s most wishlisted upcoming games to show')}
                 before={t('Top')}
                 options={TOP_LEVELS.map((level) => ({ value: level, label: level }))}
                 value={top}
@@ -334,7 +334,7 @@ function ToPlayShelf({ games, layout, onOpen, onMenu }: {
   }
   const parts = [
     { status: 'playing', title: t('Playing'), games: sortGames(games.filter((g) => g.status === 'playing')), empty: t('Nothing being played right now') },
-    { status: 'upnext', title: t('Not started'), games: upNext, empty: t("Games you own and haven't started yet") },
+    { status: 'upnext', title: t('Not started'), games: upNext, empty: t('Games you own and haven’t started yet') },
   ]
   return (
     <div className={layout === 'grid' ? 'games-parts wide' : 'games-parts'}>

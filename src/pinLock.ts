@@ -86,10 +86,10 @@ export async function turnPinOn(pin: string) {
   if (pinLockOn()) throw new Error(t('The PIN lock is already on'))
   // Not moved into the encrypted database yet (localDb.ts tries again at each start): the key
   // must stay as it is until then
-  if (!sealedDb || !stored) throw new Error(t("Your notes on this PC aren't encrypted yet. Restart SyncR and try again."))
+  if (!sealedDb || !stored) throw new Error(t('Your notes on this PC aren’t encrypted yet. Restart SyncR and try again.'))
   const passphrase = await passphraseSettings()
   const syncKey = await getKey()
-  if (!passphrase || !syncKey) throw new Error(t("Sync isn't set up, or Dropbox can't be reached right now"))
+  if (!passphrase || !syncKey) throw new Error(t('Sync isn’t set up, or Dropbox can’t be reached right now'))
   const localKey = fromBase64(stored)
   const lock: Lock = {
     version: 1,
@@ -138,7 +138,7 @@ export async function refreshPassphraseBox(syncKey: CryptoKey, salt: string, ite
 async function saveLock(value: string, before: string) {
   if (!(await setSecret(LOCAL_KEY_SECRET, value))) {
     await setSecret(LOCAL_KEY_SECRET, before)
-    throw new Error(t("Windows couldn't store it, nothing changed"))
+    throw new Error(t('Windows couldn’t store it, nothing changed'))
   }
   await saveSignInsAgain()
 }

@@ -313,7 +313,7 @@ function controlsData() {
       compressorNoiseNone: t('Background noise left as it is'),
       compressorNoiseNumbers: t('Noise between words {db} dB'),
       compressorRumble: t('Deep rumble cut below {hz} Hz only'),
-      compressorNoiseFailed: t("The noise remover can't run on this page"),
+      compressorNoiseFailed: t('The noise remover can’t run on this page'),
       compressorNoiseAdvice: {
         none: t('Pick a level for noisy streams'),
         light: t('Light hum, fans or a busy room'),
@@ -362,12 +362,12 @@ function controlsData() {
       goTo: t('Go to a time'),
       goToHint: t('A place in the video, like 1:23:45, then Enter'),
       goToHintDay: t('A time of day like 21:30, or a place in the video like 1:23:45, then Enter'),
-      goToWrong: t("That time isn't in this video"),
+      goToWrong: t('That time isn’t in this video'),
       copyLink: t('Copy link'),
       copyLinkAt: t('Copy link at {time}'),
       loadedUntil: t('Loaded until {end}'),
       linkCopied: t('Link copied'),
-      linkNotCopied: t("Couldn't copy the link"),
+      linkNotCopied: t('Couldn’t copy the link'),
       dragSubtitles: t('Drag the subtitles to move them'),
       stoppedLoading: t('The video stopped loading'),
       retry: t('Try again'),
@@ -467,10 +467,10 @@ function twitchPlayerAddress(video: PlayableVideo) {
       games: t('Games'),
       chatShow: t('Show chat'),
       chatHide: t('Hide chat'),
-      chatNoRoom: t("Chat can't show here"),
+      chatNoRoom: t('Chat can’t show here'),
       chatLoading: t('Loading chat…'),
       chatEmpty: t('No chat messages here'),
-      chatFailed: t("Couldn't load the chat, trying again…"),
+      chatFailed: t('Couldn’t load the chat, trying again…'),
       chatLatest: t('Back to latest'),
       // The ⚙️ menu's last line: where the picture comes from, and the sound of muted parts
       infoOriginal: t('original|video source'),
@@ -520,7 +520,7 @@ function twitchPlayerAddress(video: PlayableVideo) {
       chatTopLeft: t('Top left corner'),
       chatBottomRight: t('Bottom right corner'),
       chatBottomLeft: t('Bottom left corner'),
-      chatCustom: t("Custom: drag the chat's top or edges"),
+      chatCustom: t('Custom: drag the chat’s top or edges'),
     },
   }
   const id = encodeURIComponent(video.id.slice('twitch-'.length))
@@ -548,7 +548,7 @@ function playerAddress(video: PlayableVideo, way: Way) {
     return `video-forward.html?v=${id}${start ? `&start=${start}` : ''}&quality=${quality}&subtitles=${subtitlesOn(video) ? 1 : 0}&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify({ ...controlsData(), startSkip: startSkipData(video), header: headerData(video), compressor: compressorData(video), volume: volumeData(video) }))}`
   }
   const data = {
-    message: t("This video can't play in the player window"),
+    message: t('This video can’t play in the player window'),
     browser: t('Open in browser'),
     zoom: currentZoom(),
     colors: windowColors(['--bg', '--text', '--accent']),
@@ -635,9 +635,9 @@ function barData(video: PlayableVideo, way: Way) {
       placeName: t('Name (optional)'),
       enterToSave: t('Enter to save'),
       placesFull: t('All 5 places are used: delete one first'),
-      screenGone: t("Its screen isn't connected"),
+      screenGone: t('Its screen isn’t connected'),
       rename: t('Rename'),
-      saveHere: t("Save the window's place here"),
+      saveHere: t('Save the window’s place here'),
       delete: t('Delete'),
       minimize: t('Minimize'),
       maximize: t('Maximize'),
@@ -737,11 +737,11 @@ async function lookPov(video: PlayableVideo, typed: string) {
       else if (start !== null) playPov(video, start, answer)
       return
     }
-    if (answer.problem === 'not-a-name') problem(t("That isn't a Twitch name"))
+    if (answer.problem === 'not-a-name') problem(t('That isn’t a Twitch name'))
     else if (answer.problem === 'no-channel') problem(t('No Twitch channel with that name'))
-    else if (answer.problem === 'same') problem(t("That's the video already playing"))
+    else if (answer.problem === 'same') problem(t('That’s the video already playing'))
     else if (answer.problem === 'gone') problem(t('Twitch no longer has this video, so its moment is unknown'))
-    else problem(t("{name} wasn't live then, or that VOD is gone", { name: answer.name ?? typed }))
+    else problem(t('{name} wasn’t live then, or that VOD is gone', { name: answer.name ?? typed }))
   } catch (error) {
     problem(t('Could not look it up: {error}', { error: error instanceof Error ? error.message : String(error) }))
   }

@@ -222,15 +222,15 @@ export function sendLine(row: SendRow): string {
     case 'cancelled-there':
       return t('Not sent: cancelled on {name}', { name: phone })
     case 'unreadable':
-      return row.name ? t("Not sent: couldn't read {file}", { file: row.name }) : t("Not sent: a file couldn't be read")
+      return row.name ? t('Not sent: couldn’t read {file}', { file: row.name }) : t('Not sent: a file couldn’t be read')
     case 'full':
-      return t("Not sent: {name}'s storage is full", { name: phone })
+      return t('Not sent: {name}’s storage is full', { name: phone })
     case 'not-saved':
-      return t("Not sent: {name} couldn't save the files", { name: phone })
+      return t('Not sent: {name} couldn’t save the files', { name: phone })
     case 'not-connected':
-      return t("Not sent: {name} isn't connected", { name: phone })
+      return t('Not sent: {name} isn’t connected', { name: phone })
     case 'no-answer':
-      return t("Not sent: {name} didn't answer", { name: phone })
+      return t('Not sent: {name} didn’t answer', { name: phone })
     default:
       return t('Not sent: the link was cut')
   }

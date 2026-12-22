@@ -170,7 +170,7 @@ function PhoneFilesRows({ phone }: { phone: string }) {
       await setSendTo(on ? phone : null)
     } catch (e) {
       setSendToShown(!on)
-      setError(t("Couldn't change Explorer's Send to menu: {error}", { error: String(e) }))
+      setError(t('Couldn’t change Explorer’s Send to menu: {error}', { error: String(e) }))
     }
   }
 
@@ -182,9 +182,9 @@ function PhoneFilesRows({ phone }: { phone: string }) {
         </button>
       </SettingRow>
       <SettingRow
-        label={t("Add to Explorer's Send to menu")}
+        label={t('Add to Explorer’s Send to menu')}
         desc={t('Right-click → Send to → {name}', { name: `${phone} (SyncR)` /* i18n-ok: the shortcut's name */ })}
-        about={t("Sends files and folders from Explorer to the phone. On Windows 11 it's under Show more options (or Shift + right-click). Works with SyncR in the tray, and opens it when it's closed.")}
+        about={t('Sends files and folders from Explorer to the phone. On Windows 11 it’s under Show more options (or Shift + right-click). Works with SyncR in the tray, and opens it when it’s closed.')}
       >
         <input type="checkbox" checked={sendTo ?? false} disabled={sendTo === null} onChange={(e) => void flip(e.target.checked)} />
       </SettingRow>
@@ -501,7 +501,7 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
       if (saved) return onClose()
       setBusy(false)
       setCode('')
-      setError(t("Android couldn't store the pairing. On the PC: Settings → Phone → Pair… for a new code."))
+      setError(t('Android couldn’t store the pairing. On the PC: Settings → Phone → Pair… for a new code.'))
     } catch (e) {
       if (!open.current) return
       setBusy(false)

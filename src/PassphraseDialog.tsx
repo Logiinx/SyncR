@@ -77,7 +77,7 @@ function PassphraseDialog({ note, onClose }: { note?: string; onClose: () => voi
       )}
       {mode === 'create' && (
         <p>
-          {t("Your notes are encrypted with it before they go to Dropbox. You'll enter it once on each device. If you forget it, the copies in Dropbox can't be read. Your notes on each device are still fine.")}
+          {t('Your notes are encrypted with it before they go to Dropbox. You’ll enter it once on each device. If you forget it, the copies in Dropbox can’t be read. Your notes on each device are still fine.')}
         </p>
       )}
       {mode === 'unlock' && <p>{note ?? t('The passphrase you created on your other device.')}</p>}

@@ -274,7 +274,7 @@ function PhoneDrop({ name, link, dropping, notices, calls, apps, sends, start }:
               </>
             ) : (
               <>
-                <span>{t("{name} isn't connected", { name })}</span>
+                <span>{t('{name} isn’t connected', { name })}</span>
                 <small>{t('Files can’t be sent now')}</small>
               </>
             )}

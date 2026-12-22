@@ -637,16 +637,16 @@ export const settings = {
   'Sent to {name}': 'Envoyé à {name}',
   'Text from {name} copied': 'Texte de {name} copié',
   'Link from {name} opened': 'Lien de {name} ouvert',
-  "Link from {name} couldn't open": 'Le lien de {name} n’a pas pu s’ouvrir',
-  "Text from {name} couldn't be copied": 'Le texte de {name} n’a pas pu être copié',
+  'Link from {name} couldn’t open': 'Le lien de {name} n’a pas pu s’ouvrir',
+  'Text from {name} couldn’t be copied': 'Le texte de {name} n’a pas pu être copié',
   'Not sent: no text copied': 'Non envoyé : aucun texte copié',
   'Not sent: the text is too long': 'Non envoyé : le texte est trop long',
-  "Not sent: {name} isn't connected": 'Non envoyé : {name} n’est pas connecté',
-  "Not sent: {name} didn't answer": 'Non envoyé : {name} n’a pas répondu',
+  'Not sent: {name} isn’t connected': 'Non envoyé : {name} n’est pas connecté',
+  'Not sent: {name} didn’t answer': 'Non envoyé : {name} n’a pas répondu',
   // Files sent to the phone (phoneFiles.ts): the 📱 list's upload arrow and rows, its drop area
   'Send files to the phone': 'Envoyer des fichiers au téléphone',
   'Drop to send to {name}': 'Déposer pour envoyer à {name}',
-  "{name} isn't connected": '{name} n’est pas connecté',
+  '{name} isn’t connected': '{name} n’est pas connecté',
   'Files can’t be sent now': 'Impossible d’envoyer des fichiers pour l’instant',
   '{n} file': '{n} fichier',
   '{n} files': '{n} fichiers',
@@ -658,10 +658,10 @@ export const settings = {
   'about {n} min left': 'encore {n} min environ',
   'about {n} h left': 'encore {n} h environ',
   'Not sent: cancelled on {name}': 'Non envoyé : annulé sur {name}',
-  "Not sent: couldn't read {file}": 'Non envoyé : impossible de lire {file}',
-  "Not sent: a file couldn't be read": 'Non envoyé : un fichier n’a pas pu être lu',
-  "Not sent: {name}'s storage is full": 'Non envoyé : le stockage de {name} est plein',
-  "Not sent: {name} couldn't save the files": 'Non envoyé : {name} n’a pas pu enregistrer les fichiers',
+  'Not sent: couldn’t read {file}': 'Non envoyé : impossible de lire {file}',
+  'Not sent: a file couldn’t be read': 'Non envoyé : un fichier n’a pas pu être lu',
+  'Not sent: {name}’s storage is full': 'Non envoyé : le stockage de {name} est plein',
+  'Not sent: {name} couldn’t save the files': 'Non envoyé : {name} n’a pas pu enregistrer les fichiers',
   'Not sent: the link was cut': 'Non envoyé : la liaison a été coupée',
   // Files from the phone: the pop-up's card (phoneReceived.ts, ReceivedCards.tsx)
   'Files from {name}': 'Fichiers de {name}',
@@ -681,14 +681,14 @@ export const settings = {
   Files: 'Fichiers',
   'Save received files in': 'Enregistrer les fichiers reçus dans',
   'Change…': 'Changer…',
-  "Add to Explorer's Send to menu": 'Ajouter au menu Envoyer vers de l’Explorateur',
+  'Add to Explorer’s Send to menu': 'Ajouter au menu Envoyer vers de l’Explorateur',
   'Right-click → Send to → {name}': 'Clic droit → Envoyer vers → {name}',
-  "Sends files and folders from Explorer to the phone. On Windows 11 it's under Show more options (or Shift + right-click). Works with SyncR in the tray, and opens it when it's closed.":
+  'Sends files and folders from Explorer to the phone. On Windows 11 it’s under Show more options (or Shift + right-click). Works with SyncR in the tray, and opens it when it’s closed.':
     'Envoie des fichiers et dossiers de l’Explorateur au téléphone. Sous Windows 11, c’est dans Afficher d’autres options (ou Maj + clic droit). Marche avec SyncR dans la zone de notification, et l’ouvre s’il est fermé.',
-  "Couldn't change Explorer's Send to menu: {error}": 'Impossible de modifier le menu Envoyer vers de l’Explorateur : {error}',
-  "Paired for now, but Windows couldn't store the pairing: pair the phone again after the next start.":
+  'Couldn’t change Explorer’s Send to menu: {error}': 'Impossible de modifier le menu Envoyer vers de l’Explorateur : {error}',
+  'Paired for now, but Windows couldn’t store the pairing: pair the phone again after the next start.':
     'Associé pour l’instant, mais Windows n’a pas pu enregistrer l’association : associez à nouveau le téléphone après le prochain démarrage.',
-  "Android couldn't store the pairing. On the PC: Settings → Phone → Pair… for a new code.":
+  'Android couldn’t store the pairing. On the PC: Settings → Phone → Pair… for a new code.':
     'Android n’a pas pu enregistrer l’association. Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
   // Settings → Phone → Notifications (PhoneAppsSettings.tsx)
   'Notifications': 'Notifications',

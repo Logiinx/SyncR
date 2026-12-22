@@ -35,7 +35,7 @@ const ALERTS: [number | null, TextKey][] = [
 ]
 
 const REPEATS: [Repeat, TextKey][] = [
-  ['none', textKey("Doesn't repeat")],
+  ['none', textKey('Doesn’t repeat')],
   ['DAILY', textKey('Every day')],
   ['WEEKLY', textKey('Every week')],
   ['MONTHLY', textKey('Every month')],

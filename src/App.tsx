@@ -348,7 +348,7 @@ function App() {
     if (!note) return
     setDialog({
       title: t('Rename note'),
-      input: { initial: note.title ?? '', placeholder: t('Leave empty to use the first line ("{title}")', { title: noteTitle({ ...note, title: null }) }) },
+      input: { initial: note.title ?? '', placeholder: t('Leave empty to use the first line (“{title}”)', { title: noteTitle({ ...note, title: null }) }) },
       confirmLabel: t('Rename'),
       onConfirm: (title) => renameNote(id, title),
     })
@@ -359,7 +359,7 @@ function App() {
     if (!note) return
     setDialog({
       title: t('Delete note?'),
-      message: t('"{title}" will be deleted. This can\'t be undone.', { title: noteTitle(note) }),
+      message: t('“{title}” will be deleted. This can’t be undone.', { title: noteTitle(note) }),
       confirmLabel: t('Delete'),
       danger: true,
       onConfirm: () => {

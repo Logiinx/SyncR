@@ -57,7 +57,7 @@ export function suggestedTarget(prices: GamePrices): { target: number | null; wh
     if (low === null) return { target: null, why: t('Already a good price') }
     return { target: null, why: t('Already a good price (lowest ever {price})', { price: low === 0 ? t('free') : formatEuros(low) }) }
   }
-  const why = near >= floor ? t('near the lowest ever ({price})', { price: formatEuros(low!) }) : t("30% under today's price")
+  const why = near >= floor ? t('near the lowest ever ({price})', { price: formatEuros(low!) }) : t('30% under today’s price')
   return { target, why: t('Suggested: {why}', { why }) }
 }
 

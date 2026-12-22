@@ -93,7 +93,7 @@ function HistoryView({ note, onClose }: { note: Note; onClose: () => void }) {
   function askRestore(version: VersionInfo, text: VersionText) {
     setDialog({
       title: t('Restore this version?'),
-      message: t("The note's text is replaced by the version from {when}. The text it has now stays in History, so you can go back to it.", { when: when(version) }),
+      message: t('The note’s text is replaced by the version from {when}. The text it has now stays in History, so you can go back to it.', { when: when(version) }),
       confirmLabel: t('Restore'),
       onConfirm: async () => {
         await restoreVersion(note.id, text)
@@ -150,7 +150,7 @@ function HistoryView({ note, onClose }: { note: Note; onClose: () => void }) {
               ))}
             {versions === 'error' && (
               <div className="history-message">
-                {t("Couldn't load the history.")}
+                {t('Couldn’t load the history.')}
                 <button className="setting-button" onClick={load}>
                   {t('Try again')}
                 </button>
@@ -201,7 +201,7 @@ function HistoryView({ note, onClose }: { note: Note; onClose: () => void }) {
               <div className="history-hint">{t('Enter your sync passphrase on this device to see older versions.')}</div>
             ) : (
               <div className="history-hint">
-                {t("Couldn't load this version.")}
+                {t('Couldn’t load this version.')}
                 <button className="setting-button" onClick={() => pick(selected)}>
                   {t('Try again')}
                 </button>

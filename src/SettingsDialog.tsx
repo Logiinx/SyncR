@@ -817,7 +817,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     <p className="settings-about">
       SyncR{' '}
       {/* Click the version: what's new in it */}
-      <button className="version-link" title={t("What's new")} onClick={() => setShowWhatsNew(true)}>
+      <button className="version-link" title={t('What’s new')} onClick={() => setShowWhatsNew(true)}>
         {`v${__APP_VERSION__}`}
       </button>
       {' '}· {t('by Logiinx')}

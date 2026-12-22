@@ -149,7 +149,7 @@ async function finish(params: URLSearchParams): Promise<Result> {
     saveAccounts(accounts.map((a) => (a.email === email ? { ...a, ...tokens, expired: false } : a)))
     // The new tokens only carry what this sign-in asked for (Add account…: no Pub/Sub)
     if (existing.pubsub && !tokens.pubsub) {
-      return { ok: false, text: t('{email} signed in again, without the Pub/Sub permission: instant mail is off until "Sign in…" under Instant mail.', { email }) }
+      return { ok: false, text: t('{email} signed in again, without the Pub/Sub permission: instant mail is off until “Sign in…” under Instant mail.', { email }) }
     }
     return { ok: true, text: t('{email} signed in again.', { email }) }
   }
@@ -179,7 +179,7 @@ const accessTokens = new Map<string, { token: string; expiresAt: number }>()
 // Google refusing the sign-in marks the account "signed out" (Settings).
 async function accessToken(email: string) {
   const account = loadAccounts().find((a) => a.email === email)
-  if (!account || account.expired) throw Object.assign(new Error(t("Gmail: {email} isn't signed in", { email })), { signedOut: true })
+  if (!account || account.expired) throw Object.assign(new Error(t('Gmail: {email} isn’t signed in', { email })), { signedOut: true })
   const known = accessTokens.get(email)
   if (known && known.expiresAt > Date.now() + 60_000) return known.token
   const res = await tokenRequest({ refresh_token: account.refreshToken })

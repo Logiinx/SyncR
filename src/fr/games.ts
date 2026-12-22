@@ -32,7 +32,7 @@ export const games = {
   'Move to {place}': 'Déplacer vers « {place} »',
   'No games in {place}': 'Aucun jeu dans « {place} »',
   'Nothing being played right now': 'Aucun jeu en cours pour l’instant',
-  "Games you own and haven't started yet": 'Les jeux que vous possédez sans les avoir commencés',
+  'Games you own and haven’t started yet': 'Les jeux que vous possédez sans les avoir commencés',
   '{done} / {total} achievements': '{done} / {total} succès',
   Released: 'Sorti',
   'Owned on Steam': 'Possédé sur Steam',
@@ -62,7 +62,7 @@ export const games = {
   Searching: 'Recherche',
   'Include DLCs, editions and bundles': 'Inclure les DLC, éditions et lots',
   'No games found': 'Aucun jeu trouvé',
-  "How many of Steam's most wishlisted upcoming games to show": 'Combien de jeux à venir afficher, parmi les plus ajoutés aux listes de souhaits Steam',
+  'How many of Steam’s most wishlisted upcoming games to show': 'Combien de jeux à venir afficher, parmi les plus ajoutés aux listes de souhaits Steam',
   Top: 'Top',
   'No upcoming games found': 'Aucun jeu à venir trouvé',
   'No exact date yet': 'Pas encore de date exacte',
@@ -74,8 +74,8 @@ export const games = {
 
   // A game's window and menu
   'Remove game?': 'Retirer le jeu ?',
-  '"{name}" will be removed from your list, with its note and review. Its card stays on the Board.': '« {name} » sera retiré de votre liste, avec sa note et son avis. Sa carte reste sur le Board.',
-  '"{name}" will be removed from your list, with its note and review.': '« {name} » sera retiré de votre liste, avec sa note et son avis.',
+  '“{name}” will be removed from your list, with its note and review. Its card stays on the Board.': '« {name} » sera retiré de votre liste, avec sa note et son avis. Sa carte reste sur le Board.',
+  '“{name}” will be removed from your list, with its note and review.': '« {name} » sera retiré de votre liste, avec sa note et son avis.',
   Favorite: 'Favori',
   'Remove favorite': 'Retirer des favoris',
   'Mark as favorite': 'Marquer comme favori',
@@ -119,7 +119,7 @@ export const games = {
   'Trailer unavailable': 'Bande-annonce indisponible',
   'Back to the game': 'Retour au jeu',
   'Open on YouTube': 'Ouvrir sur YouTube',
-  "This trailer can't play here": 'Cette bande-annonce ne peut pas être lue ici',
+  'This trailer can’t play here': 'Cette bande-annonce ne peut pas être lue ici',
 
   // Prices
   Free: 'Gratuit',
@@ -215,7 +215,7 @@ export const games = {
   'Already a good price': 'Déjà un bon prix',
   'Already a good price (lowest ever {price})': 'Déjà un bon prix (le plus bas : {price})',
   'near the lowest ever ({price})': 'proche du plus bas ({price})',
-  "30% under today's price": '30 % sous le prix du jour',
+  '30% under today’s price': '30 % sous le prix du jour',
   'Suggested: {why}': 'Suggestion : {why}',
   'Your price: {price} or less': 'Votre prix : {price} ou moins',
   'Its lowest price ever': 'Son prix le plus bas jamais vu',
@@ -223,7 +223,7 @@ export const games = {
   // Import from Steam
   'Import from Steam': 'Importer depuis Steam',
   'Import from Steam…': 'Importer depuis Steam…',
-  "Steam doesn't share your games: set Game details to Public (Steam → Profile → Privacy)": 'Steam ne partage pas vos jeux : réglez « Détails des jeux » sur Public (Steam → Profil → Confidentialité)',
+  'Steam doesn’t share your games: set Game details to Public (Steam → Profile → Privacy)': 'Steam ne partage pas vos jeux : réglez « Détails des jeux » sur Public (Steam → Profil → Confidentialité)',
   'Saving failed: {error}': 'Échec de l’enregistrement : {error}',
   'Loading your Steam games…': 'Chargement de vos jeux Steam…',
   '{n} not in SyncR yet': '{n} pas encore dans SyncR',
@@ -241,7 +241,7 @@ export const games = {
 
   // The proxy connection
   'Set up the proxy first (Settings → Accounts)': 'Configurez d’abord le proxy (Paramètres → Comptes)',
-  "Could not reach SyncR's proxy (offline, or wrong address?)": 'Impossible de joindre le proxy de SyncR (hors ligne ou mauvaise adresse ?)',
+  'Could not reach SyncR’s proxy (offline, or wrong address?)': 'Impossible de joindre le proxy de SyncR (hors ligne ou mauvaise adresse ?)',
   'Wrong proxy password': 'Mauvais mot de passe du proxy',
   'Game search failed ({status}): {details}': 'Échec de la recherche de jeux ({status}) : {details}',
   'The proxy address is wrong (it answered with a web page)': 'L’adresse du proxy est erronée (il a répondu par une page web)',

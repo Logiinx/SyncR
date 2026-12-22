@@ -133,7 +133,7 @@ async function run(manual = false): Promise<SyncResult | undefined> {
       schedule(RETRY_SOON_MS)
     } else if (e instanceof TypeError || !navigator.onLine) {
       // fetch() throws TypeError when there's no connection
-      if (manual) notify(t("You're offline. Changes will sync when you're back online."))
+      if (manual) notify(t('You’re offline. Changes will sync when you’re back online.'))
       buzzWanted = false // no buzz much later, when it's back
       signWanted = false
       setStatus('offline')
@@ -177,7 +177,7 @@ function synced(result: SyncResult, manual: boolean) {
   }
   // Unreadable files are skipped every sync: told once, and again if their number changes
   if (!manual && result.unreadable && result.unreadable !== lastUnreadable) {
-    notify(plural(result.unreadable, "{n} item in Dropbox couldn't be read and was skipped (saved with another passphrase?).", "{n} items in Dropbox couldn't be read and were skipped (saved with another passphrase?)."))
+    notify(plural(result.unreadable, '{n} item in Dropbox couldn’t be read and was skipped (saved with another passphrase?).', '{n} items in Dropbox couldn’t be read and were skipped (saved with another passphrase?).'))
   }
   lastUnreadable = result.unreadable
 }

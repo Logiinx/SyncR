@@ -33,8 +33,8 @@ export const board = {
   'Rename group': 'Renommer le groupe',
   'Delete group': 'Supprimer le groupe',
   'Delete group?': 'Supprimer le groupe ?',
-  'The group "{name}" will be removed. Its cards go back on the Board, unless you tick the box.': 'Le groupe « {name} » sera retiré. Ses cartes reviennent sur le Board, sauf si vous cochez la case.',
-  'The group "{name}" will be removed.': 'Le groupe « {name} » sera retiré.',
+  'The group “{name}” will be removed. Its cards go back on the Board, unless you tick the box.': 'Le groupe « {name} » sera retiré. Ses cartes reviennent sur le Board, sauf si vous cochez la case.',
+  'The group “{name}” will be removed.': 'Le groupe « {name} » sera retiré.',
   'Delete its card too': 'Supprimer aussi sa carte',
   'Delete its {n} cards too': 'Supprimer aussi ses {n} cartes',
   'Color with its cards': 'Couleur avec ses cartes',
@@ -42,7 +42,7 @@ export const board = {
   'No cards': 'Aucune carte',
 
   // Color rules
-  "Words in your notes get these colors automatically (whole words, any case). Separate several words with commas. Switch a group off when you don't need it.": 'Les mots de vos notes prennent ces couleurs automatiquement (mots entiers, majuscules ou non). Séparez plusieurs mots par des virgules. Désactivez un groupe quand vous n’en avez pas besoin.',
+  'Words in your notes get these colors automatically (whole words, any case). Separate several words with commas. Switch a group off when you don’t need it.': 'Les mots de vos notes prennent ces couleurs automatiquement (mots entiers, majuscules ou non). Séparez plusieurs mots par des virgules. Désactivez un groupe quand vous n’en avez pas besoin.',
   'Group on': 'Groupe activé',
   'Switch this group off': 'Désactiver ce groupe',
   'Switch this group on': 'Activer ce groupe',

@@ -122,8 +122,8 @@ function apkErrorText(code: string) {
   const status = /download-failed (\d+)/.exec(code)
   if (status) return t('The download failed ({status})', { status: status[1] })
   if (code.includes('download-cut')) return t('The download was cut off')
-  if (code.includes('not-an-update')) return t("The download isn't a newer SyncR")
-  if (code.includes('no-connection')) return t("Couldn't reach GitHub")
-  if (code.includes('no-installer')) return t("Android couldn't open the installer")
+  if (code.includes('not-an-update')) return t('The download isn’t a newer SyncR')
+  if (code.includes('no-connection')) return t('Couldn’t reach GitHub')
+  if (code.includes('no-installer')) return t('Android couldn’t open the installer')
   return code
 }

@@ -140,8 +140,8 @@ export async function removeGameQuestion(game: Game, onRemoved: () => void): Pro
   return {
     title: t('Remove game?'),
     message: pinned
-      ? t('"{name}" will be removed from your list, with its note and review. Its card stays on the Board.', { name: game.name })
-      : t('"{name}" will be removed from your list, with its note and review.', { name: game.name }),
+      ? t('“{name}” will be removed from your list, with its note and review. Its card stays on the Board.', { name: game.name })
+      : t('“{name}” will be removed from your list, with its note and review.', { name: game.name }),
     confirmLabel: t('Remove'),
     danger: true,
     onConfirm: () => {

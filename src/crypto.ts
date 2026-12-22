@@ -85,8 +85,8 @@ async function saveKey(key: CryptoKey | null) {
     // Not stored (Windows refused): works until SyncR closes; said, so the next ask isn't a mystery
     if (!(await setSecret(SYNC_KEY_SECRET, raw)) && raw) {
       const message = isPcApp()
-        ? t("Unlocked for now, but Windows couldn't store the sync key: SyncR will ask for the passphrase again at the next start.")
-        : t("Unlocked for now, but Android couldn't store the sync key: SyncR will ask for the passphrase again at the next start.")
+        ? t('Unlocked for now, but Windows couldn’t store the sync key: SyncR will ask for the passphrase again at the next start.')
+        : t('Unlocked for now, but Android couldn’t store the sync key: SyncR will ask for the passphrase again at the next start.')
       window.dispatchEvent(new CustomEvent('sync-notice', { detail: message })) // SyncButton
     }
     await db.keys.delete('sync') // an old one (up to v0.26), see dropOldKey

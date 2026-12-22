@@ -298,7 +298,7 @@ export async function updateSeries(event: CalendarEvent, fields: EventFields, re
   if (fields.start !== event.start) {
     // A rule with fixed days (every 3rd) would stay on them: refuse instead of mixing things up
     if (days !== 0 && current === 'custom') {
-      throw new Error(t("This event repeats in a way SyncR can't change: move its dates in Google Calendar."))
+      throw new Error(t('This event repeats in a way SyncR can’t change: move its dates in Google Calendar.'))
     }
     const start = new Date(toTime(master.start))
     const length = toTime(master.end) - start.getTime()

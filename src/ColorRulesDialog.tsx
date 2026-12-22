@@ -38,7 +38,7 @@ function ColorRulesDialog({ onClose }: { onClose: () => void }) {
         <CloseButton onClick={onClose} />
       </div>
       <p className="settings-note">
-        {t("Words in your notes get these colors automatically (whole words, any case). Separate several words with commas. Switch a group off when you don't need it.")}
+        {t('Words in your notes get these colors automatically (whole words, any case). Separate several words with commas. Switch a group off when you don’t need it.')}
       </p>
 
       {groups?.map((group) => (

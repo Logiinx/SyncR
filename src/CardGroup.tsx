@@ -40,8 +40,8 @@ function CardGroup({ group, cards, onPress, onDialog, onDeleted, onNewCard, chil
     onDialog({
       title: t('Delete group?'),
       message: count
-        ? t('The group "{name}" will be removed. Its cards go back on the Board, unless you tick the box.', { name })
-        : t('The group "{name}" will be removed.', { name }),
+        ? t('The group “{name}” will be removed. Its cards go back on the Board, unless you tick the box.', { name })
+        : t('The group “{name}” will be removed.', { name }),
       ...(count > 0 && { checkbox: plural(count, 'Delete its card too', 'Delete its {n} cards too') }),
       confirmLabel: t('Delete'),
       danger: true,
