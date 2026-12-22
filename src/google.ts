@@ -101,8 +101,9 @@ export async function tokenRequest(body: Record<string, string>) {
 // Returns null if there was nothing to do, otherwise a message for the user (ok: it worked).
 export async function finishConnect(params?: URLSearchParams): Promise<Result | null> {
   if (!isGoogleReturn(params)) return null
+  const answer = params ?? addressParams() // read before the address is cleaned
   if (!params) history.replaceState(null, '', appAddress()) // removes ?code=… from the address bar
-  return finish(params ?? addressParams())
+  return finish(answer)
 }
 
 // Google's answer (what came after "?"): gets the tokens

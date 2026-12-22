@@ -16,6 +16,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées
 - **Corrigé :** la liste sautait en glissant une musique dans la file
 
+**Rappels**
+- **Corrigé :** connecter Google Agenda sur la version web échouait toujours
+
 **Application**
 - **Amélioré :** fichiers du téléphone : glisser une carte sur le côté la ferme (PC uniquement)
 - **Amélioré :** purificateur d’air : la barre du filtre devient rouge quand il est bas

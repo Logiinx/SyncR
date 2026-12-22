@@ -16,6 +16,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Channels in the left column left out videos in the Queue
 - **Fixed:** the list jumped when dragging a song into the Queue
 
+**Reminders**
+- **Fixed:** connecting Google Calendar on the web version always failed
+
 **App**
 - **Better:** files from the phone: drag a card aside to close it (PC only)
 - **Better:** air purifier: the filter's bar turns red when it's low
