@@ -8,6 +8,11 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** the Live badge is solid red with white text again
 - **Fixed:** Ctrl+Alt+End and the other corner keys did nothing on the player
 
+**App**
+- **Better:** unfolded phone: one side panel at a time, the note keeps its room
+- **Better:** unfolded phone: swipe or Back closes the notes list and the Board
+- **Better:** folding the phone closes the side panels and shows your note
+
 ## [2.12.2] - 2026-12-22
 
 **Sync**

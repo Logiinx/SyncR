@@ -6519,6 +6519,18 @@ button {
   right: round(calc(-1 * var(--away)), var(--device-px, 1px));
 }
 
+/* Unfolded phone: opening one panel closes the other (App.tsx). The one leaving glides out over
+   the note instead of keeping its room, or both would squeeze the note for a moment. */
+@media (min-width: 700px) and (pointer: coarse) {
+  .body > .sidebar.closing,
+  .body > .board.closing {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 11;
+  }
+}
+
 @media (min-width: 700px) {
   .sidebar {
     position: relative;

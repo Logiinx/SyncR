@@ -31,6 +31,7 @@ import { svgIcon } from './svgIcons'
 // edge (App.tsx); while open, that tab sits on the panel's left edge and closes it.
 // PC: pushes the note aside, its left edge can be dragged to resize it (width kept per device).
 // Phone (narrow screen): slides over the note, like the notes sidebar; the backdrop closes it.
+// Unfolded phone: beside the note like on the PC, but never together with the sidebar (App.tsx).
 
 const MIN_WIDTH = 200
 const MAX_WIDTH = 600

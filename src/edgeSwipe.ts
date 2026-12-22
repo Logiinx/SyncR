@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react'
+import { onePanelOnly } from './useNarrow'
 
 // Phone: swipe left from the right side opens the Board, swipe right from the left side opens
 // the sidebar. Swiping the open panel back toward its edge closes it. Only fires once the finger
@@ -9,7 +10,14 @@ import { useEffect, type RefObject } from 'react'
 // gesture navigation takes swipes that start right at the edge as "Back", and pages can't prevent that
 const EDGE_PART = 1 / 3
 const DISTANCE = 50 // px the finger must move sideways
-const isNarrowScreen = () => window.matchMedia('(max-width: 699px)').matches
+
+// The toolbar when it doesn't fit, a wide code block… : a swipe there scrolls it
+function scrollsSideways(target: Element, area: Element) {
+  for (let el: Element | null = target; el && el !== area; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true
+  }
+  return false
+}
 
 export function usePanelSwipe(
   area: RefObject<HTMLElement | null>,
@@ -25,15 +33,17 @@ export function usePanelSwipe(
 
     const onStart = (e: TouchEvent) => {
       start = null
-      if (e.touches.length !== 1 || !isNarrowScreen()) return
+      if (e.touches.length !== 1 || !onePanelOnly()) return
       const { clientX: x, clientY: y } = e.touches[0]
       const target = e.target as Element
-      // Both panels cover the note with the same backdrop; only one is open at a time here
+      if (target.closest('.board-resize')) return
+      // Only one panel is open at a time here. Folded, it covers the note with the backdrop;
+      // unfolded, the note stays in use beside it, and a swipe there closes the panel too
       const onPanel = !!target.closest('.board, .sidebar, .backdrop')
       // A wide table scrolls sideways: a swipe there is meant for the table
-      const inTable = !!target.closest('.tableWrapper')
+      const scrolls = !!target.closest('.tableWrapper') || scrollsSideways(target, el)
       const nearEdge = x > window.innerWidth * (1 - EDGE_PART) || x < window.innerWidth * EDGE_PART
-      if (boardOpen || sidebarOpen ? onPanel : !inTable && nearEdge) start = { x, y }
+      if (onPanel || (!scrolls && (boardOpen || sidebarOpen || nearEdge))) start = { x, y }
     }
 
     const onMove = (e: TouchEvent) => {

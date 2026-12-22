@@ -7,7 +7,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import ContextMenu from './ContextMenu'
 import { createNote, db, deleteNote, noteTitle, renameNote } from './db'
 import Dialog, { type DialogRequest } from './Dialog'
-import { forgetScroll, useLocalState } from './localState'
+import { forgetScroll, read, useLocalState, write } from './localState'
 import { onFollowLink } from './noteLinks'
 import { onAppMessage } from './appMessage'
 import NoteView from './NoteView'
@@ -17,7 +17,7 @@ import Sidebar from './Sidebar'
 import Board from './Board'
 import { usePanelSwipe } from './edgeSwipe'
 import { useBack } from './backStack'
-import { useNarrow } from './useNarrow'
+import { isNarrowScreen, isTouchScreen, onePanelOnly, onPhoneFolded, useOnePanel } from './useNarrow'
 import { setPendingSearch } from './noteSearch'
 import SettingsDialog from './SettingsDialog'
 import { listenOpenSettings, openSettings, type SettingsStart } from './openSettings'
@@ -51,7 +51,14 @@ import WindowControls from './WindowControls'
 import { usePage } from './animations'
 import { isPcApp } from './platform'
 
-const isNarrowScreen = () => window.matchMedia('(max-width: 699px)').matches
+// A phone started folded shows the note: the panels may have been left open beside it, unfolded.
+// Both left open (an older version allowed it unfolded): only the notes list stays.
+function tidyPanels() {
+  const folded = isNarrowScreen() && isTouchScreen()
+  if (folded) write('syncr.sidebarOpen', false)
+  if (folded || (onePanelOnly() && read('syncr.sidebarOpen', false))) write('syncr.boardOpen', false)
+}
+tidyPanels()
 
 // Tabs that show a page instead of a note (their ids never look like a note id)
 const isPageTab = (id: string) => id === GAMES_TAB || id === REMINDERS_TAB || id === MAIL_TAB || id === VIDEO_TAB || id === PURIFIER_TAB
@@ -75,19 +82,28 @@ function App() {
   // Pinned tabs (any tab, notes too): first in the row, in the order they were pinned (TabBar.tsx)
   const [pinned, setPinned] = useLocalState<string[]>('syncr.pinnedTabs', [])
   // The notes sidebar and the Board start open on a new PC, so new users see that they exist
-  // (on a phone they would cover the note: closed there)
+  // (on a phone they would cover the note: closed there; unfolded, only the sidebar)
   const [sidebarOpen, setSidebarOpen] = useLocalState('syncr.sidebarOpen', !isNarrowScreen())
-  const [boardOpen, setBoardOpen] = useLocalState('syncr.boardOpen', !isNarrowScreen())
+  const [boardOpen, setBoardOpen] = useLocalState('syncr.boardOpen', !onePanelOnly())
   const bodyRef = useRef<HTMLDivElement>(null)
   // Search across all notes (Sidebar.tsx): kept while the sidebar closes, not after a restart
   const [searchQuery, setSearchQuery] = useState('')
   const [focusSearch, setFocusSearch] = useState(false)
   usePanelSwipe(bodyRef, boardOpen, sidebarOpen, setBoardOpen, setSidebarOpen)
-  // Phone: Back hides the notes menu or the Board (backStack.ts). Not on the PC, where they're
-  // docked beside the note (user, 2026-11-23)
-  const narrow = useNarrow()
-  useBack(() => setSidebarOpen(false), sidebarOpen && narrow)
-  useBack(() => setBoardOpen(false), boardOpen && narrow)
+  // Phone, folded or not: Back hides the notes menu or the Board (backStack.ts). Not on the PC,
+  // where they're docked beside the note (user, 2026-11-23)
+  const onePanel = useOnePanel()
+  useBack(() => setSidebarOpen(false), sidebarOpen && onePanel)
+  useBack(() => setBoardOpen(false), boardOpen && onePanel)
+  // Folding the phone: back to the note, a panel would cover it (user, 2026-12-22)
+  useEffect(
+    () =>
+      onPhoneFolded(() => {
+        setSidebarOpen(false)
+        setBoardOpen(false)
+      }),
+    [setBoardOpen, setSidebarOpen],
+  )
 
   // Games: release day check and daily refresh from IGDB (games.ts)
   useEffect(() => (gamesOn ? startGameChecks() : undefined), [gamesOn])
@@ -115,7 +131,7 @@ function App() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'f') return
       e.preventDefault()
-      if (isNarrowScreen()) setBoardOpen(false)
+      if (onePanelOnly()) setBoardOpen(false)
       setSidebarOpen(true)
       setFocusSearch(true)
     }
@@ -141,7 +157,7 @@ function App() {
   // "Pin" in the toolbar: show the Board so the new card is visible
   useEffect(() => {
     const open = () => {
-      if (isNarrowScreen()) setSidebarOpen(false)
+      if (onePanelOnly()) setSidebarOpen(false)
       setBoardOpen(true)
     }
     window.addEventListener('open-board', open)
@@ -388,8 +404,8 @@ function App() {
         <button
           className="menu-button"
           onClick={() => {
-            // Phone: only one panel at a time, they both slide over the note
-            if (isNarrowScreen()) setBoardOpen(false)
+            // Phone: only one panel at a time (onePanelOnly)
+            if (onePanelOnly()) setBoardOpen(false)
             setSidebarOpen(!sidebarOpen)
             endPeek()
           }}
@@ -480,8 +496,8 @@ function App() {
           <button
             className="board-toggle"
             onClick={() => {
-              // Phone: only one panel at a time, they both slide over the note
-              if (isNarrowScreen()) setSidebarOpen(false)
+              // Phone: only one panel at a time (onePanelOnly)
+              if (onePanelOnly()) setSidebarOpen(false)
               setBoardOpen(true)
             }}
             title={t('Board')}
