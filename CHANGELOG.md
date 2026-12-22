@@ -20,6 +20,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Escape did nothing after a click inside an email
 
 **Games**
+- **New:** paste a Steam link in the search to find that game or DLC
 - **Better:** the Calendar stays up to date when SyncR is open for days
 - **Fixed:** game modes showed in English when SyncR is in French
 

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { t } from './i18n'
 import { changed, db } from './db'
 import { read } from './localState'
+import { steamLink } from './steamLink'
 
 // Game data from IGDB, through SyncR's own proxy (proxy/igdb-worker.js, a Cloudflare Worker):
 // IGDB can't be called from a web page directly and needs a secret that can't be in the app.
@@ -209,6 +210,7 @@ export interface SameAs {
 type IgdbSearchGame = IgdbGame & IgdbExternal & { version_parent?: number; parent_game?: number; game_type?: number }
 
 const MAIN_TYPES = [0, 4, 8, 9, 10, 11] // as MAIN_GAME_TYPES
+const DLC_TYPES = [1, 2]
 const UPDATE = 14
 
 function findSameAs(shown: IgdbSearchGame[]) {
@@ -240,7 +242,44 @@ function findSameAs(shown: IgdbSearchGame[]) {
   return result
 }
 
-export async function searchGames(text: string, includeDlc: boolean): Promise<{ games: FoundGame[]; sameAs: Map<number, SameAs> }> {
+// The game sold on a Steam page (a pasted link), DLC or not. IGDB can link several to one page:
+// the game or DLC itself wins over its editions, bundles and updates. By its Steam id first
+// (fast); a few games only have the page among their web links (slower, so only when needed).
+async function gameOnSteam(app: number): Promise<IgdbSearchGame | undefined> {
+  const ask = (where: string) =>
+    igdb<IgdbSearchGame>('games', `fields ${GAME_FIELDS}, version_parent, game_type, ${STEAM_FIELDS}; where ${where}; limit ${PAGE};`)
+  const isPage = (game: IgdbSearchGame) => {
+    const ref = findSteam(game)
+    return ref?.kind === 'app' && ref.id === app
+  }
+  const isItself = (game: IgdbSearchGame) => !game.version_parent && [...MAIN_TYPES, ...DLC_TYPES].includes(game.game_type ?? 0)
+  const rank = (game: IgdbSearchGame) => (isPage(game) ? 0 : 2) + (isItself(game) ? 0 : 1)
+  const best = (games: IgdbSearchGame[]) => [...games].sort((a, b) => rank(a) - rank(b))[0] as IgdbSearchGame | undefined
+
+  const linked = (await ask(`external_games.uid = "${app}"`)).filter((game) =>
+    game.external_games?.some((e) => (e.external_game_source ?? e.category) === STEAM && Number(e.uid) === app),
+  )
+  const found = best(linked)
+  if (found && isItself(found)) return found
+  const page = `store.steampowered.com/app/${app}` // i18n-ok
+  const byPage = await ask(`websites.url ~ *"${page}" | websites.url ~ *"${page}/"*`) // i18n-ok
+  return best([...linked, ...byPage.filter(isPage)])
+}
+
+// link: why a pasted Steam link gives no game: IGDB doesn't know its page, or it's not a game's page
+export interface SearchResult {
+  games: FoundGame[]
+  sameAs: Map<number, SameAs>
+  link?: 'unknown' | 'other'
+}
+
+export async function searchGames(text: string, includeDlc: boolean): Promise<SearchResult> {
+  const pasted = steamLink(text)
+  if (pasted) {
+    const game = pasted === 'other' ? undefined : await gameOnSteam(pasted.app)
+    if (game) return { games: [toFoundGame(game)], sameAs: new Map() }
+    return { games: [], sameAs: new Map(), link: pasted === 'other' ? 'other' : 'unknown' }
+  }
   const typed = nameWords(text)
   if (typed.length === 0) return { games: [], sameAs: new Map() }
   const filter = includeDlc ? [] : [`game_type = ${MAIN_GAME_TYPES}`, 'version_parent = null']

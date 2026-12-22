@@ -62,6 +62,9 @@ export const games = {
   Searching: 'Recherche',
   'Include DLCs, editions and bundles': 'Inclure les DLC, éditions et lots',
   'No games found': 'Aucun jeu trouvé',
+  'IGDB doesn’t know this Steam page. Try the game’s name instead.': 'IGDB ne connaît pas cette page Steam. Essayez plutôt le nom du jeu.',
+  'This Steam link isn’t a game’s page (a package or bundle?). Paste the page of the game itself.':
+    'Ce lien Steam n’est pas la page d’un jeu (un pack ou un lot ?). Collez la page du jeu lui-même.',
   'How many of Steam’s most wishlisted upcoming games to show': 'Combien de jeux à venir afficher, parmi les plus ajoutés aux listes de souhaits Steam',
   Top: 'Top',
   'No upcoming games found': 'Aucun jeu à venir trouvé',

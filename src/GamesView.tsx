@@ -14,7 +14,7 @@ import { hasPriceLine, loadListPrices, usePricesVersion } from './prices'
 import { PreorderBadge, WatchBell } from './PriceWatchView'
 import { isHundred, PLAYING_ON_OPEN, playedText, playedTime, refreshPlaying, useSteamProfile } from './steam'
 import SteamImport from './SteamImport'
-import { isComplete, searchGames, useConnection, type FoundGame, type SameAs } from './igdb'
+import { isComplete, searchGames, useConnection, type FoundGame, type SameAs, type SearchResult } from './igdb'
 import Cover, { onCover } from './GameCover'
 import AddOrInList from './AddOrInList'
 import GameCalendar, { calendarLayouts, DEFAULT_TOP, TOP_LEVELS, type CalendarLayout } from './GameCalendar'
@@ -779,8 +779,16 @@ function NewsLine({ game, kind, icon: Icon, what, detail, onOpen, onDismiss }: {
   )
 }
 
-// The search box at the top. Results show below it; "Add" puts a game in the list. Click a result
-// for a preview (GamePreview.tsx), or for its details if it's already in your list.
+// What a search without results says
+function noGames(link: SearchResult['link']) {
+  if (link === 'unknown') return t('IGDB doesn’t know this Steam page. Try the game’s name instead.')
+  if (link === 'other') return t('This Steam link isn’t a game’s page (a package or bundle?). Paste the page of the game itself.')
+  return t('No games found')
+}
+
+// The search box at the top (a game's name, or its Steam page's address). Results show below it;
+// "Add" puts a game in the list. Click a result for a preview (GamePreview.tsx), or for its
+// details if it's already in your list.
 function GameSearch({ inList, onOpen, onMenu }: {
   inList: Map<string, GameStatus>
   onOpen: (id: string) => void
@@ -792,6 +800,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
   const [includeDlc, setIncludeDlc] = useLocalState('syncr.gamesIncludeDlc', false)
   const [results, setResults] = useState<FoundGame[] | null>(null)
   const [sameAs, setSameAs] = useState<Map<number, SameAs>>(new Map())
+  const [link, setLink] = useState<SearchResult['link']>() // a pasted Steam link without a game
   const [preview, setPreview] = useState<FoundGame | null>(null)
   const [error, setError] = useState('')
   const [searching, setSearching] = useState(false)
@@ -813,6 +822,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
         if (run === latest.current) {
           setResults(found.games)
           setSameAs(found.sameAs)
+          setLink(found.link)
           setError('')
         }
       } catch (e) {
@@ -854,7 +864,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
       {error && <p className="game-search-message error">{error}</p>}
       {results && !error && (
         <div className="game-results">
-          {results.length === 0 && !searching && <p className="game-search-message">{t('No games found')}</p>}
+          {results.length === 0 && !searching && <p className="game-search-message">{noGames(link)}</p>}
           {results.map((found) => {
             const id = gameId(found.igdbId)
             const status = inList.get(id)

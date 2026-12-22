@@ -20,6 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Échap ne faisait rien après un clic dans un e-mail
 
 **Jeux**
+- **Nouveau :** collez un lien Steam dans la recherche pour trouver ce jeu ou DLC
 - **Amélioré :** le Calendrier reste à jour quand SyncR est ouvert depuis des jours
 - **Corrigé :** les modes de jeu s’affichaient en anglais (« Un joueur », « Coopération »…)
 
