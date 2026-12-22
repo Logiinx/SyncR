@@ -183,12 +183,14 @@ function applyChanges(listing: Listing, changes: Change[], folders: string[]) {
 // change: if it's the saved one, the saved list is used without asking Dropbox. A change the
 // listener hasn't reported yet is safe: every write is conditional, so Dropbox refuses it and the
 // retry asks (askedLess). And the listener, restarted after each sync, reports it right after.
+// Never when the saved list misses this device's own last writes (listComplete): a card sent a
+// moment ago would look removed by the other device.
 async function remoteListing(folders: string[], quiet: string | null): Promise<Listing> {
   const saved = await db.syncListing.get('listing')
   const folderList = folders.join(',')
   if (saved && saved.folders === folderList && Date.now() - saved.listedAt < FULL_LISTING_MS) {
     const files = async () => new Map((await db.remoteFiles.toArray()).map((file) => [file.path, file]))
-    if (quiet === saved.cursor) {
+    if (listComplete && quiet === saved.cursor) {
       askedLess = true
       return { files: await files(), cursor: saved.cursor, listedAt: saved.listedAt, folders: folderList, full: false, changes: [] }
     }
@@ -284,6 +286,7 @@ async function uploadAll<T>(
 
 let running = false
 let askedLess = false // this sync used the saved file list without asking Dropbox (remoteListing)
+let listComplete = false // the saved file list has everything this device wrote (step 7)
 
 // sent() is called once everything is sent and received (the cloud turns green); the promise
 // ends after the steps that only tidy up (images no longer used, skipping our own writes). They
@@ -412,6 +415,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   ownWrites.clear()
   const syncedFolders = [...NOTE_FOLDERS, ...folders.map(({ folder }) => `/${folder}`)]
   const listing = await remoteListing(syncedFolders, quiet)
+  listComplete = false // until step 7 has added what this sync writes
   const cursor = listing.cursor
   result.cursor = cursor
   for (const file of listing.files.values()) {
@@ -685,12 +689,14 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
     // this sync) keeps the old one, so that change is still reported.
 
     // The saved file list moves on with the cursor (our writes added), so it always matches it.
-    if (ownWrites.size) {
+    let complete = !ownWrites.size
+    if (!complete) {
       try {
         const since = await changesSince(cursor)
         if (since.changes.every((change) => ownWrites.get(change.path) === change.rev)) {
           result.cursor = listing.cursor = since.cursor
           applyChanges(listing, since.changes, syncedFolders)
+          complete = true
         }
       } catch (e) {
         // Keep the old cursor: at worst one extra sync. Dropbox forgot it (this sync may not have
@@ -699,6 +705,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
       }
     }
     await saveListing(listing)
+    listComplete = complete
   }
 }
 

@@ -285,7 +285,16 @@ describe('the saved file list missing our own last writes', () => {
     return cursor
   }
 
-  test.fails('a card just sent stays on the Board', async () => {
+  test('nothing missing: the next sync still skips asking Dropbox', async () => {
+    await db.notes.add(note('n', 'one', 1000))
+    const { cursor } = await sync()
+    const asked: string[] = []
+    before = async (endpoint) => void asked.push(endpoint)
+    await sync(cursor)
+    expect(asked).toEqual([])
+  })
+
+  test('a card just sent stays on the Board', async () => {
     await db.cards.add(card('old'))
     await sync()
     await db.cards.add(card('new'))
@@ -294,7 +303,7 @@ describe('the saved file list missing our own last writes', () => {
     expect(await db.cards.count()).toBe(2)
   })
 
-  test.fails('a note just sent, then typed on: no conflict with myself', async () => {
+  test('a note just sent, then typed on: no conflict with myself', async () => {
     await db.notes.add(note('n', 'one', 1000))
     await sync()
     await db.notes.update('n', { text: 'one two', updatedAt: 2000 })
