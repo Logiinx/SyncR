@@ -53,7 +53,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 ;(globalThis as Record<string, unknown>).document = { documentElement: {} }
 ;(globalThis as Record<string, unknown>).getComputedStyle = () => ({ getPropertyValue: () => '' })
 
-const { playVideo, trailerAddress } = await import('../src/videoPlayer')
+const { momentLink, playVideo, trailerAddress } = await import('../src/videoPlayer')
 const { resumePosition } = await import('../src/videoPositions')
 
 const video = (watched = false) => ({ id: 'youtube-abcdefghijk', platform: 'youtube' as const, title: 'A video', channelId: 'c', url: 'https://youtu.be/abcdefghijk', watched, duration: 3600 })
@@ -455,4 +455,27 @@ test('the compressor: "Use on every channel" shares one choice, each channel kee
   playVideo(video())
   await settle()
   expect(compressorGiven()).toEqual({ on: true, strength: 'none' })
+})
+
+test('Note at a moment: the open video’s title and its link at that second', async () => {
+  await openAndPlayTo(900)
+  send('video-moment', { at: 754, video: 'youtube-abcdefghijk' })
+  expect(calls.at(-1)).toEqual({ command: 'quick_card_moment', args: { moment: { title: 'A video', url: 'https://youtu.be/abcdefghijk?t=754', at: '12:34' } } })
+})
+
+test('Note at a moment of another video: no box, the player goes on', async () => {
+  await openAndPlayTo(900)
+  send('video-moment', { at: 754, video: 'youtube-zzzzzzzzzzz' })
+  expect(calls.at(-1)).toEqual({ command: 'quick_card_moment', args: { moment: null } })
+})
+
+test('a moment’s link starts at that very second, on both sites', () => {
+  const twitch = { ...video(), id: 'twitch-456', platform: 'twitch' as const }
+  expect(momentLink(video(), 3754)).toBe('https://youtu.be/abcdefghijk?t=3754')
+  expect(momentLink(twitch, 3754)).toBe('https://www.twitch.tv/videos/456?t=1h2m34s')
+  expect(momentLink(twitch, 59)).toBe('https://www.twitch.tv/videos/456?t=0h0m59s')
+})
+
+test('a trailer has no Note at', () => {
+  expect(decodeURIComponent(trailerAddress('abcdefghijk'))).toContain('"noteAt":""')
 })

@@ -876,6 +876,8 @@
         compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
         // The same for its volume (video_window.rs /volume); normal: the normal volume's start
         volumeChosen: (level, normal) => fetch(`https://syncr-video.localhost/volume?level=${Math.round(level * 100)}&normal=${normal ? 1 : 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
+        // "Note at 12:34…" (video_window.rs /moment)
+        noteMoment: (at) => fetch(`https://syncr-video.localhost/moment?t=${at}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => controls.momentDone()),
         rememberStart: () => rememberStart(),
         // Like the Twitch player's Miscellaneous panel (timeline.js)
         menu: ({ panel }) => panel('misc', labels.miscTitle, '', ({ row, title }) => {
@@ -890,6 +892,8 @@
     setNextShown = controls.setNext
     setCompressor = controls.setChannelCompressor
     setVolume = controls.setChannelVolume
+    // The box of "Note at 12:34…" is closed (video_window.rs, moment_done)
+    window.syncrMomentDone = () => controls.momentDone()
     // The chapters button (after the time and its "● LIVE"): an icon and the current chapter's name; a
     // click lists them, like the Twitch player's games button. Hidden without chapters.
     const chaptersButton = document.createElement('button')

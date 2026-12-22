@@ -28,10 +28,14 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** les modes de jeu s’affichaient en anglais (« Un joueur », « Coopération »…)
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** clic droit sur le lecteur, « Noter à 12:34… » : vos mots + le lien
 - **Nouveau :** Annuler après Marquer comme vue, Supprimer, Effacer ou Recommencer
 
 **Board**
 - **Amélioré :** la carte rapide s’ouvre sur le dernier choix, Board ou note (PC uniquement)
+
+**Notes**
+- **Amélioré :** un lien vers un moment d’une vidéo s’affiche en carte, avec ce moment
 
 ## [2.12.3] - 2026-12-22
 

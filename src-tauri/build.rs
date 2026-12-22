@@ -54,6 +54,7 @@ fn main() {
     "quick_card_save",
     "quick_card_saved",
     "quick_card_notes",
+    "quick_card_moment",
     "screen_names",
     "black_screen_config",
     "badge_config",

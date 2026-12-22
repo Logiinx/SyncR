@@ -28,10 +28,14 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** game modes showed in English when SyncR is in French
 
 **Video** (PC only)
+- **New:** right-click the player, “Note at 12:34…”: your words + a link to it
 - **New:** Undo after Mark as watched, Delete, Clear or Start over
 
 **Board**
 - **Better:** the quick card opens on the last place used, the Board or a note (PC only)
+
+**Notes**
+- **Better:** a video link with a time always shows as a card, with that time
 
 ## [2.12.3] - 2026-12-22
 

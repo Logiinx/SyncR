@@ -221,4 +221,27 @@ describe('saving', () => {
     await new Promise((done) => setTimeout(done, 80))
     expect((await db.notes.get('n'))!.text).toBe('Shopping\ntyped last\n\nmilk')
   })
+
+  const moment = { title: 'Boss run', url: 'https://youtu.be/abcdefghijk?t=754', at: '12:34' }
+  const address = { type: 'paragraph', content: [{ type: 'text', text: moment.url, marks: [{ type: 'link', attrs: { href: moment.url } }] }] }
+
+  it('a moment of a video goes under the words, as a link of its own', async () => {
+    await add('n', doc(p('Shopping')))
+    await saveQuickText({ id: 'h1', text: 'Dodge left', note: 'n', moment })
+    expect((await db.notes.get('n'))!.content).toEqual(doc(p('Shopping'), p(), p('Dodge left'), address))
+    await saveQuickText({ id: 'h2', text: 'Dodge left', moment })
+    expect((await db.cards.get('h2'))!.content).toEqual(doc(p('Dodge left'), address))
+  })
+
+  it('a moment without words is only its link', async () => {
+    await saveQuickText({ id: 'i1', text: '', moment })
+    expect((await db.cards.get('i1'))!.content).toEqual(doc(address))
+  })
+
+  it('link cards off: the video’s title too', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => '{"style":"off"}' })
+    await saveQuickText({ id: 'j1', text: 'Dodge left', moment })
+    vi.stubGlobal('localStorage', undefined)
+    expect((await db.cards.get('j1'))!.content).toEqual(doc(p('Dodge left'), p('Boss run'), address))
+  })
 })

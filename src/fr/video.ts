@@ -336,6 +336,7 @@ export const video = {
   'Reset position': 'Remettre à leur place',
   'Chapters': 'Chapitres',
   'Copy link at {time}': 'Copier le lien à {time}',
+  'Note at {time}…': 'Noter à {time}…',
   'Loaded until {end}': 'Chargé jusqu’à {end}',
   'Link copied': 'Lien copié',
   'Couldn’t copy the link': 'Impossible de copier le lien',

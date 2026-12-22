@@ -5,10 +5,13 @@
 // Made at the first press, then kept hidden: the next presses show it at once, and what was typed
 // is still in it. The box can't open the notes: its text goes to the main window, which saves it and
 // answers (quickCardSave.ts). The shortcut has a thread of its own and is held only while the setting is on.
+// The player's "Note at 12:34…" opens the same box about a moment of the video (quick_card_moment),
+// also with the shortcut's setting off; the video waits until the box closes.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use crate::badge::{Badge, Click, Mark};
 use crate::widget_place::{monitor_dpi, work_area};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -37,6 +40,14 @@ pub struct Config {
   locked: Option<String>, // SyncR waits for its PIN: the box stays shut, a badge says this instead
 }
 
+// A moment of the video in the player (videoPlayer.ts)
+#[derive(serde::Deserialize, serde::Serialize, Clone)]
+pub struct Moment {
+  title: String,
+  url: String, // plays from that second
+  at: String,  // "12:34"
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Stage {
   None,
@@ -56,6 +67,8 @@ struct BoxState {
 static CONFIG: Mutex<Config> = Mutex::new(Config { on: false, locked: None });
 static STATE: Mutex<BoxState> = Mutex::new(BoxState { stage: Stage::None, since: None, before: 0 });
 static SHORTCUT_THREAD: OnceLock<u32> = OnceLock::new();
+static MOMENT: Mutex<Option<Moment>> = Mutex::new(None); // for the box's page, once it opens
+static VIDEO_WAITS: AtomicBool = AtomicBool::new(false); // paused until the box closes
 
 // Never held while calling Tauri: that waits for the main thread, which may itself wait for the lock
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -101,6 +114,7 @@ pub fn quick_card_config(app: AppHandle, config: Config) {
   if !on {
     lock(&STATE).go(Stage::None);
     remove(&app);
+    video_goes_on(&app, false);
   }
 }
 
@@ -152,17 +166,53 @@ fn press(stage: Stage, waited: Duration) -> Press {
 }
 
 fn pressed(app: &AppHandle) {
-  let config = lock(&CONFIG).clone();
-  if !config.on {
-    return; // turned off just now
+  // Off: turned off just now
+  if lock(&CONFIG).on && !locked() {
+    open(app, false);
   }
-  if let Some(text) = config.locked {
-    crate::badge::show(Badge { mark: Some(Mark::NotDone), text, click: Click::Nothing });
-    return;
+}
+
+// SyncR waits for its PIN: a badge says so
+pub fn locked() -> bool {
+  let Some(text) = lock(&CONFIG).locked.clone() else { return false };
+  crate::badge::show(Badge { mark: Some(Mark::NotDone), text, click: Click::Nothing });
+  true
+}
+
+// From the main window: the player's "Note at 12:34…" (video_window.rs /moment). None: not for the
+// open video, so nothing opens.
+#[tauri::command]
+pub fn quick_card_moment(app: AppHandle, moment: Option<Moment>) {
+  let Some(moment) = moment else { return crate::video_window::moment_done(&app, false) };
+  // On a thread of its own: making a window waits for the main one
+  std::thread::spawn(move || {
+    // The box was open over another app: the click in the player is closing it
+    for _ in 0..20 {
+      if lock(&STATE).stage != Stage::Closing {
+        break;
+      }
+      std::thread::sleep(Duration::from_millis(25));
+    }
+    *lock(&MOMENT) = Some(moment);
+    VIDEO_WAITS.store(true, Ordering::SeqCst);
+    open(&app, true);
+  });
+}
+
+fn video_goes_on(app: &AppHandle, keyboard: bool) {
+  if VIDEO_WAITS.swap(false, Ordering::SeqCst) {
+    crate::video_window::moment_done(app, keyboard);
   }
+}
+
+// moment: for one (MOMENT), else the shortcut
+fn open(app: &AppHandle, moment: bool) {
   let what = {
     let mut state = lock(&STATE);
-    let what = press(state.stage, state.since.map(|since| since.elapsed()).unwrap_or_default());
+    let what = match press(state.stage, state.since.map(|since| since.elapsed()).unwrap_or_default()) {
+      Press::Close if moment => Press::Show, // open already: it takes the moment
+      what => what,
+    };
     match what {
       Press::Make | Press::Remake => state.go(Stage::Making),
       Press::Show => state.go(Stage::Opening),
@@ -180,8 +230,9 @@ fn pressed(app: &AppHandle) {
       remove(app);
       make(app);
     }
-    Press::Show => tell_page(app, "openQuickCard"),
-    Press::Close => tell_page(app, "closeQuickCard"),
+    Press::Show => open_page(app),
+    Press::Close => tell_page(app, "closeQuickCard", ""),
+    // Its page is still on its way: it takes the moment with it
     Press::Nothing => {}
   }
 }
@@ -189,10 +240,16 @@ fn pressed(app: &AppHandle) {
 // ---------- The window ----------
 
 // Called in its page, which then needs no right to listen to the app's events
-fn tell_page(app: &AppHandle, what: &str) {
+fn tell_page(app: &AppHandle, what: &str, with: &str) {
   if let Some(window) = app.get_webview_window(QUICK_CARD) {
-    let _ = window.eval(format!("window.{what}?.()"));
+    let _ = window.eval(format!("window.{what}?.({with})"));
   }
+}
+
+fn open_page(app: &AppHandle) {
+  let moment = lock(&MOMENT).take();
+  let moment = serde_json::to_string(&moment).unwrap_or_else(|_| "null".into());
+  tell_page(app, "openQuickCard", &moment);
 }
 
 fn remove(app: &AppHandle) {
@@ -225,11 +282,13 @@ fn make(app: &AppHandle) {
     Err(e) => {
       log::warn!("Quick card: no window: {e}");
       step(Stage::Making, Stage::None);
+      *lock(&MOMENT) = None;
+      video_goes_on(app, false);
       return;
     }
   };
-  // Turned off while it was being made
-  if !lock(&CONFIG).on {
+  // Turned off while it was being made (a moment's box doesn't need the setting)
+  if !lock(&CONFIG).on && !VIDEO_WAITS.load(Ordering::SeqCst) {
     let _ = window.destroy();
     return;
   }
@@ -238,7 +297,7 @@ fn make(app: &AppHandle) {
     // Alt+F4: closed like with Escape, so what was typed stays
     WindowEvent::CloseRequested { api, .. } => {
       api.prevent_close();
-      tell_page(&handle, "closeQuickCard");
+      tell_page(&handle, "closeQuickCard", "");
     }
     _ => {}
   });
@@ -279,14 +338,17 @@ fn spot((left, top, right, bottom): (i32, i32, i32, i32), width: f64, height: f6
 fn hide(app: &AppHandle) {
   let before = lock(&STATE).before as HWND;
   let Some(window) = app.get_webview_window(QUICK_CARD) else { return };
+  let mut given_back = false;
   if let Ok(hwnd) = window.hwnd() {
     unsafe {
       if GetForegroundWindow() == hwnd.0 as HWND && !before.is_null() && IsWindow(before) != 0 {
-        SetForegroundWindow(before);
+        given_back = SetForegroundWindow(before) != 0;
       }
     }
   }
   let _ = window.hide();
+  *lock(&MOMENT) = None;
+  video_goes_on(app, given_back);
 }
 
 // ---------- Saving ----------
@@ -296,13 +358,14 @@ struct Written {
   id: String,
   text: String,
   note: Option<String>,
+  moment: Option<Moment>,
 }
 
 // From the box's page: Enter. The main window saves the text at the end of this note (its id), or
-// as a Board card.
+// as a Board card. moment: the video's, under the text.
 #[tauri::command]
-pub fn quick_card_save(app: AppHandle, id: String, text: String, note: Option<String>) -> Result<(), String> {
-  app.emit_to("main", "quick-card-save", Written { id, text, note }).map_err(|e| e.to_string())
+pub fn quick_card_save(app: AppHandle, id: String, text: String, note: Option<String>, moment: Option<Moment>) -> Result<(), String> {
+  app.emit_to("main", "quick-card-save", Written { id, text, note, moment }).map_err(|e| e.to_string())
 }
 
 // From the main window: that text is saved, in this place (the badge's words), or couldn't be
@@ -347,7 +410,7 @@ pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Op
         show
       };
       if show {
-        tell_page(&app, "openQuickCard");
+        open_page(&app);
       }
     }
     "notes" => {

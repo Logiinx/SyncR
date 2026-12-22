@@ -48,10 +48,11 @@ function send() {
   invoke('quick_card_config', { config: { on: current.on, locked: locked ? t('SyncR is locked') : null } }).catch(console.error)
 }
 
-// The PIN's screen shows (main.tsx): the shortcut only says so, until startQuickCard
+// The PIN's screen shows (main.tsx): the shortcut only says so, until startQuickCard. Told with the
+// switch off too: the player's "Note at 12:34…" opens the same box.
 export function lockQuickCard() {
   locked = true
-  if (current.on) send()
+  send()
 }
 
 // Main window only (main.tsx), once the notes are open. It listens before the shortcut works.
@@ -60,7 +61,7 @@ export async function startQuickCard() {
   await listen<QuickText>('quick-card-save', ({ payload }) => void save(payload))
   await listen('quick-card-notes', () => void sendNotes().catch(console.error))
   locked = false
-  if (current.on) send()
+  send()
 }
 
 const NAME_MAX = 200 // characters: a note without a title is named by its whole first line
@@ -77,6 +78,22 @@ export interface QuickText {
   id: string // the text's own: sent twice, it's still saved once
   text: string
   note?: string | null // the note's id; none = a Board card
+  moment?: Moment | null
+}
+
+// A moment of the video in the player ("Note at 12:34…", videoPlayer.ts)
+export interface Moment {
+  title: string
+  url: string // plays from that second
+  at: string // "12:34"
+}
+
+// The moment under the text: its address on a line of its own, which shows as a link card with the
+// time (linkPreviews.ts, which keeps this setting). Link cards off here: its title above it.
+function withMoment(text: string, moment?: Moment | null) {
+  if (!moment) return text
+  const noCards = read<{ style?: string }>('syncr.linkPreviews', {}).style === 'off'
+  return [text, noCards && moment.title, moment.url].filter(Boolean).join('\n')
 }
 
 // Where each saved text went, by its id
@@ -84,9 +101,10 @@ const saved = new Map<string, string>()
 
 // Saves it and tells where it went, in the badge's words. A note that's gone, or that couldn't
 // take the text without changing something else in it: a Board card instead.
-export async function saveQuickText({ id, text, note: noteId }: QuickText) {
+export async function saveQuickText({ id, text: words, note: noteId, moment }: QuickText) {
   const before = saved.get(id)
   if (before) return before
+  const text = withMoment(words, moment)
   let place = t('Board')
   const note = noteId ? await db.notes.get(noteId) : undefined
   if (note && (await addToNote(note.id, id, text))) {

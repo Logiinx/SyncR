@@ -110,6 +110,7 @@
     "allow-start-link-shortcut",
     "allow-quick-card-config",
     "allow-quick-card-saved",
-    "allow-quick-card-notes"
+    "allow-quick-card-notes",
+    "allow-quick-card-moment"
   ]
 }

@@ -354,6 +354,21 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
       }
       return answer(204, "text/plain", Vec::new());
     }
+    // "Note at 12:34…" (controls.js): the quick card's box, about that second of the open video. Also
+    // open to any site in the window: it only counts with the player in front, only a number and the
+    // video's id pass (the title and the link come from the app, which only takes the open video),
+    // and nothing is saved without Enter in the box. The video waits for moment_done.
+    "/moment" => {
+      let at = query_value(&uri, "t").and_then(|t| t.parse::<u32>().ok()).filter(|t| (1..1_000_000).contains(t));
+      let video = query_value(&uri, "video").filter(|id| id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+      match (at, video) {
+        (Some(at), Some(video)) if from == VIDEO_SITE && player_in_front(&app) && !super::quick_card::locked() => {
+          let _ = app.emit_to("main", "video-moment", serde_json::json!({ "at": at, "video": video }));
+        }
+        _ => moment_done(&app, false),
+      }
+      return answer(204, "text/plain", Vec::new());
+    }
     // The ⏭ button or Shift+N (controls.js): the app plays the next video of the list. Also open to
     // any site in the window: that's all it can do.
     "/next" => {
@@ -448,6 +463,21 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
     Some(part) if status == 206 => Response::builder().status(206).header("Content-Type", kind).header("Content-Range", part).body(body.to_vec()).unwrap_or_default(),
     _ => answer(status, kind, body.to_vec()),
   }
+}
+
+fn player_in_front(app: &tauri::AppHandle) -> bool {
+  let front = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() } as isize;
+  app.get_window(VIDEO_WINDOW).and_then(|window| window.hwnd().ok()).is_some_and(|hwnd| hwnd.0 as isize == front)
+}
+
+// The box of "Note at 12:34…" is closed, or can't open: the video goes on if it was playing
+// (controls.js). keyboard: the player is in front again, so its keys go back to the video's page.
+pub(crate) fn moment_done(app: &tauri::AppHandle, keyboard: bool) {
+  let Some(site) = app.get_webview(VIDEO_SITE) else { return };
+  if keyboard {
+    let _ = site.set_focus();
+  }
+  let _ = site.eval("window.syncrMomentDone?.()");
 }
 
 // All pages of the player's storage folder must start the same way (also video_extensions.rs). A

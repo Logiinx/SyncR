@@ -3688,16 +3688,62 @@ button {
 /* The quick card's box (quickCard.tsx, mockup quick-card.html 1A) */
 .quick-card {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
   /* Off the window's edges: at 125 % or 175 % the page is up to a pixel wider than its window, which
      cut the right border */
   margin: 0 2px;
-  padding: 8px 14px 8px 8px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg-overlay);
+}
+
+.quick-card-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 14px 8px 8px;
+}
+
+/* A moment of the video in the player, under the text (mockup note-moment.html 1A) */
+.quick-card-moment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 16px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.quick-card-moment svg {
+  flex: none;
+}
+
+.quick-card-moment span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.quick-card-moment .quick-card-time {
+  flex: none;
+  color: var(--text);
+}
+
+.quick-card-moment button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border-radius: 5px;
+}
+
+.quick-card-moment button:hover {
+  background: var(--border);
+  color: var(--text);
 }
 
 /* Where the text goes: opens the list of places */

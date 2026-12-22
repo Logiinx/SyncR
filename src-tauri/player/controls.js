@@ -11,6 +11,8 @@
 //   hooks: { fillTip, startedAt: () => when the stream started (ms) or null (the time of day, Go to's times of day), menu({ title, row, pick, choices, panel, element }): its part of the ⚙️ menu,
 //            keys: { key: action }, keyHelp: { key: its text in ⚙️ → Keyboard shortcuts }, keepShowing,
 //            beforeMenu, pictureClick: () => true when it did something,
+//            noteMoment(seconds): "Note at…" was clicked (the video is paused by then); the app
+//            calls momentDone() once its box is closed,
 //            skimming(seconds, forward): a quick jump (5 s buttons, arrows, number keys) heads there,
 //            pictureWhileJumping(seconds): true when that spot has its own preview picture (the tip
 //            shows it while a quick jump loads: YouTube),
@@ -52,9 +54,10 @@ function playerControls(env, media) {
     chat: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
     misc: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
     minus: '<path d="M5 12h14"/>',
-    // The right-click menu's lines (Lucide Copy, Clock)
+    // The right-click menu's lines (Lucide Copy, Clock, PenLine)
     copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     clock: '<path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/>',
+    note: '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>', // Lucide PenLine
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     skipStart: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>', // Lucide ChevronsRight: past the waiting screen
     skipBack: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>', // Lucide ChevronsLeft: back to it
@@ -820,6 +823,7 @@ function playerControls(env, media) {
   // A click on the picture: closes the menu if it's open, otherwise play or pause
   env.surface.addEventListener('click', () => {
     if (skipClick) skipClick = false // it only closed the right-click menu
+    else if (performance.now() - goneOnAt < 400) return // it closed the note's box, and the video already goes on
     else if (partsShown) closeParts()
     else if (!$('goto').hidden) closeGoTo()
     else if (!$('menu').hidden) closeMenu()
@@ -848,6 +852,22 @@ function playerControls(env, media) {
     }
     flash(copied ? labels.linkCopied : labels.linkNotCopied, 1200)
   }
+  // "Note at 12:34…" (not on trailers: no label): paused while the app's box is open over the video.
+  // Once it's closed, or couldn't open, the video goes on if it was playing.
+  let playAfterNote = false
+  let goneOnAt = -1000
+  function noteMoment(at) {
+    playAfterNote = !media.paused()
+    if (playAfterNote) media.pause()
+    hooks.noteMoment(at)
+  }
+  function momentDone() {
+    if (playAfterNote && media.paused()) {
+      media.play()
+      goneOnAt = performance.now()
+    }
+    playAfterNote = false
+  }
   env.surface.addEventListener('contextmenu', (event) => {
     if (!media.link) return
     closeMenu()
@@ -872,6 +892,7 @@ function playerControls(env, media) {
     }
     line('copy', labels.copyLink, () => copyText(media.link()))
     line('clock', (labels.copyLinkAt || '{time}').replace('{time}', clock(at)), () => copyText(media.link(at)), at > 0)
+    if (hooks.noteMoment && labels.noteAt) line('note', labels.noteAt.replace('{time}', clock(at)), () => noteMoment(at), at > 0)
     // Teaches the channel its waiting screen by hand (startSkip.js): { allowed, hint, run() }, or none
     const remember = hooks.rememberStart?.()
     if (remember) line('skipStart', labels.rememberStart, remember.run, remember.allowed, remember.hint)
@@ -2233,7 +2254,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each

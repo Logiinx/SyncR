@@ -1,7 +1,7 @@
 import { Fragment, StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
-import { ChevronDown, FileText, Search, StickyNote } from 'lucide-react'
+import { ChevronDown, FileText, Play, Search, StickyNote, X } from 'lucide-react'
 import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'
 import { blockBrowserMenu } from './browserMenu'
@@ -10,6 +10,7 @@ import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
+import type { Moment } from './quickCardSave'
 import { setUpScrollbars } from './scrollbars'
 
 // The quick card's box (PC, Ctrl+Alt+N anywhere in Windows): a page of its own in a see-through
@@ -18,10 +19,12 @@ import { setUpScrollbars } from './scrollbars'
 // Enter: the box goes at once and the main window saves the text as a Board card, or at the end of
 // the note picked in the list of places (quickCardSave.ts). It answers, and the badge says where it
 // went; not saved, the text is back in the box.
+// The player's "Note at 12:34…" opens the same box with that moment of the video under the text
+// (mockup note-moment.html 1A + 2B): saved with it, or alone.
 
 declare global {
   interface Window {
-    openQuickCard?: () => void // called by Rust (tell_page in quick_card.rs)
+    openQuickCard?: (moment?: Moment | null) => void // called by Rust (open_page in quick_card.rs)
     closeQuickCard?: () => void
     quickCardSaved?: (id: string, place: string | null) => void // the main window's answer (quick_card_saved)
     quickCardNotes?: (notes: NoteName[]) => void // the notes' names (quick_card_notes)
@@ -33,10 +36,11 @@ interface NoteName {
   title: string
 }
 
-// What's in the box: the text, and the note it goes to (null: the Board)
+// What's in the box: the text, the note it goes to (null: the Board), and a moment of a video
 interface Draft {
   text: string
   note: NoteName | null
+  moment?: Moment | null
 }
 
 // The last place picked, where the next text starts: the note's id (null: the Board). Never its name:
@@ -74,7 +78,7 @@ function QuickCard() {
   const [waiting] = useState(() => new Map<string, Draft & { timer: number }>())
   // The last one not saved. Sent again unchanged, it keeps its id: the main window may have saved
   // it after all, and that must not make two cards.
-  const failed = useRef<{ id: string; text: string } | null>(null)
+  const failed = useRef<{ id: string; text: string; moment?: Moment | null } | null>(null)
 
   // An empty box, on the last place picked. That note was deleted: the Board.
   const empty = useCallback((): Draft => {
@@ -99,25 +103,32 @@ function QuickCard() {
     if (place !== null) {
       // Saved after all, when it was already back in the box: out of it, unless it was changed
       const late = failed.current
-      if (!sent && late?.id === id) setDraft((now) => (now.text.trim() === late.text ? empty() : now))
+      if (!sent && late?.id === id) setDraft((now) => (now.text.trim() === late.text && now.moment?.url === late.moment?.url ? empty() : now))
       if (late?.id === id) failed.current = null
       if (sent || late?.id === id) send('saved', { text: place })
     } else if (sent) {
-      failed.current = { id, text: sent.text }
-      // Above what was typed since, which keeps its place
-      setDraft((now) => (now.text.trim() ? { ...now, text: `${sent.text}\n${now.text}` } : { text: sent.text, note: sent.note }))
+      failed.current = { id, text: sent.text, moment: sent.moment }
+      // Above what was typed since, which keeps its place. Two moments: the box shows the newest,
+      // the other one goes in the text.
+      setDraft((now) => {
+        if (!now.text.trim() && !now.moment) return { text: sent.text, note: sent.note, moment: sent.moment }
+        const other = now.moment && sent.moment ? sent.moment.url : ''
+        return { ...now, moment: now.moment ?? sent.moment, text: [sent.text, other, now.text].filter(Boolean).join('\n') }
+      })
       send('not-saved', { text: t('Not saved: still in the box') })
     }
   }, [waiting, empty])
 
   const save = () => {
     const card = draft.text.trim()
-    if (!card) return
-    const id = failed.current?.text === card ? failed.current.id : crypto.randomUUID()
-    waiting.set(id, { text: card, note: draft.note, timer: window.setTimeout(() => answered(id, null), ANSWER_MS) })
+    const { moment } = draft
+    if (!card && !moment) return
+    const again = failed.current?.text === card && failed.current.moment?.url === moment?.url
+    const id = again ? failed.current!.id : crypto.randomUUID()
+    waiting.set(id, { text: card, note: draft.note, moment, timer: window.setTimeout(() => answered(id, null), ANSWER_MS) })
     setDraft(empty())
     close()
-    invoke('quick_card_save', { id, text: card, note: draft.note?.id ?? null }).catch((error) => {
+    invoke('quick_card_save', { id, text: card, note: draft.note?.id ?? null, moment: moment ?? null }).catch((error) => {
       console.error('Quick card not sent', error)
       answered(id, null)
     })
@@ -125,10 +136,16 @@ function QuickCard() {
 
   // The look and language are read again each time: they may have changed since the last one
   useEffect(() => {
-    window.openQuickCard = () => {
+    window.openQuickCard = (moment) => {
       applyAppearance(loadAppearance())
       readLanguageAgain()
-      setDraft((now) => (now.text.trim() ? now : empty()))
+      // What was typed is still there, with its moment. A moment alone goes with its box, unless it
+      // couldn't be saved.
+      setDraft((now) => {
+        const notSaved = !!now.moment && now.moment.url === failed.current?.moment?.url
+        const draft = now.text.trim() || notSaved ? now : empty()
+        return moment ? { ...draft, moment } : draft
+      })
       setOpen(true)
       send('notes')
       whenDrawn(() => send('ready', { width: WIDTH * currentZoom(), height: HEIGHT * currentZoom() }))
@@ -209,25 +226,37 @@ function Box(props: { draft: Draft; setDraft: (draft: Draft) => void; notes: Not
         if (listing && !target.closest('.quick-card-list, .quick-card-place')) closeList()
       }}
     >
-      <button
-        className={listing ? 'quick-card-place open' : 'quick-card-place'}
-        tabIndex={-1}
-        title={draft.note ? place : t('Where it goes (Tab)')}
-        aria-haspopup="listbox"
-        aria-expanded={listing}
-        onClick={() => (listing ? closeList() : setListing(true))}
-      >
-        <PlaceIcon size={15} />
-        <span>{place}</span>
-        <ChevronDown size={13} />
-      </button>
-      <textarea
-        ref={field}
-        rows={1}
-        value={draft.text}
-        placeholder={draft.note ? t('Text to add') : t('New card')}
-        onChange={(e) => setDraft({ ...draft, text: e.target.value })}
-      />
+      <div className="quick-card-line">
+        <button
+          className={listing ? 'quick-card-place open' : 'quick-card-place'}
+          tabIndex={-1}
+          title={draft.note ? place : t('Where it goes (Tab)')}
+          aria-haspopup="listbox"
+          aria-expanded={listing}
+          onClick={() => (listing ? closeList() : setListing(true))}
+        >
+          <PlaceIcon size={15} />
+          <span>{place}</span>
+          <ChevronDown size={13} />
+        </button>
+        <textarea
+          ref={field}
+          rows={1}
+          value={draft.text}
+          placeholder={draft.moment ? t('Your words (optional)') : draft.note ? t('Text to add') : t('New card')}
+          onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+        />
+      </div>
+      {draft.moment && (
+        <div className="quick-card-moment">
+          <Play size={14} />
+          <span>{draft.moment.title}</span>
+          <span className="quick-card-time">{draft.moment.at}</span>
+          <button tabIndex={-1} title={t('Without the video')} aria-label={t('Without the video')} onClick={() => setDraft({ ...draft, moment: null })}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
       {listing && (
         <PlaceList
           notes={notes}

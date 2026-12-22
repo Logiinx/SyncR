@@ -365,6 +365,7 @@ function controlsData() {
       goToWrong: t('That time isn’t in this video'),
       copyLink: t('Copy link'),
       copyLinkAt: t('Copy link at {time}'),
+      noteAt: t('Note at {time}…'),
       loadedUntil: t('Loaded until {end}'),
       linkCopied: t('Link copied'),
       linkNotCopied: t('Couldn’t copy the link'),
@@ -557,10 +558,11 @@ function playerAddress(video: PlayableVideo, way: Way) {
 }
 
 // A game's trailer in our player (TrailerPlayer.tsx): the same page, from the start, no ⏭, no
-// waiting screen, subtitles off (they're one click away), at the normal volume
+// waiting screen, no "Note at…", subtitles off (they're one click away), at the normal volume
 export function trailerAddress(youtubeId: string) {
   const { quality, subtitleLanguage } = loadPlayerSettings()
-  const data = { ...controlsData(), next: null, startSkip: { off: true, followed: false, auto: false, looks: [] }, volume: volumeData(null) }
+  const shared = controlsData()
+  const data = { ...shared, labels: { ...shared.labels, noteAt: '' }, next: null, startSkip: { off: true, followed: false, auto: false, looks: [] }, volume: volumeData(null) }
   return `video-forward.html?v=${encodeURIComponent(youtubeId)}&quality=${quality}&subtitles=0&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify(data))}`
 }
 
@@ -782,6 +784,14 @@ function backFromPov() {
     .catch((error) => console.error('Video player failed', error))
 }
 
+// The open video from that second, as the player's "Copy link at" gives it (player.js, video-watch.js)
+export function momentLink(video: PlayableVideo, at: number) {
+  const id = video.id.slice(video.platform.length + 1)
+  return video.platform === 'youtube'
+    ? `https://youtu.be/${id}?t=${at}`
+    : `https://www.twitch.tv/videos/${id}?t=${Math.floor(at / 3600)}h${Math.floor((at % 3600) / 60)}m${at % 60}s`
+}
+
 // The bar's clicks that need the app. Listens from the first video on.
 let listening = false
 function listenToBar() {
@@ -852,6 +862,12 @@ function listenToBar() {
   // The volume picked by hand (video_window.rs /volume), the same
   void listen<{ level: number; normal: boolean; video: string }>('video-volume', ({ payload: { level, normal, video } }) => {
     if (current?.id === video) saveVolume(current, level, normal === true)
+  })
+  // "Note at 12:34…" (video_window.rs /moment): the quick card's box opens over the video, with its
+  // title and its link at that second. Not the open video's: null, the player just goes on.
+  void listen<{ at: number; video: string }>('video-moment', ({ payload: { at, video } }) => {
+    const moment = current?.id === video && currentWay === 'own' ? { title: current.title, url: momentLink(current, at), at: videoClock(at) } : null
+    void invoke('quick_card_moment', { moment }).catch((error) => console.error('Note at a moment failed', error))
   })
   // Our own Twitch player found something worth saying (player.js). A site could fake this
   // signal, so it only counts for our player's current video.

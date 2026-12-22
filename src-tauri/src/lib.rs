@@ -690,6 +690,7 @@ pub fn run() {
       quick_card::quick_card_save,
       quick_card::quick_card_saved,
       quick_card::quick_card_notes,
+      quick_card::quick_card_moment,
       screens::screen_names,
       black_screen::black_screen_config,
       badge::badge_config,

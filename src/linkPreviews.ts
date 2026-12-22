@@ -10,7 +10,9 @@ import { deviceName } from './device'
 import { previewKey } from './sealing'
 import { igdbProxyFetch, isComplete, loadConnection } from './igdb'
 import { openLink, simplify } from './links'
-import { openLinkOrPlay, playsHere } from './videoLinks'
+import { isVideoLink, openLinkOrPlay, playsHere } from './videoLinks'
+import { linkTime } from './videoPaste'
+import { videoClock } from './videoPositions'
 import { read, write } from './localState'
 import { shortDate } from './dates'
 import { svgIcon, type SvgIconName } from './svgIcons'
@@ -170,15 +172,21 @@ export function parseSites(text: string) {
 }
 
 // A link gets a card when its text is its address (links with their own text stay as they are)
-// and it goes to one of the chosen sites
+// and it goes to one of the chosen sites, or to a moment of a video (user, 2026-12-22)
 function wantsCard(href: string, text: string, settings: LinkPreviewSettings) {
-  return settings.style !== 'off' && simplify(href) === simplify(text) && forChosenSite(href, settings) && !settings.plain.includes(href)
+  return settings.style !== 'off' && simplify(href) === simplify(text) && (forChosenSite(href, settings) || !!momentOf(href)) && !settings.plain.includes(href)
 }
 
 // A web link to one of the chosen sites (or any, with "All links")
 function forChosenSite(href: string, settings: LinkPreviewSettings) {
   const host = webHost(href)
   return host !== null && (settings.allSites || sitesFor(host, settings.sites).length > 0)
+}
+
+// "12:34" for a video's link that starts there, else null
+function momentOf(href: string) {
+  const seconds = isVideoLink(href) ? linkTime(new URL(href)) : 0
+  return seconds > 0 ? videoClock(seconds) : null
 }
 
 // A web link's host without "www." (lower case), null for other links
@@ -368,11 +376,13 @@ function parts(href: string, preview: LinkPreview) {
   }
 }
 
-// The dim line of extras, "first · stars · language · likes · date", for Reddit
+// The dim line of extras (a moment of a video: its time leads them), "first · stars · language · likes · date", for Reddit
 // "first · u/name · votes · comments"; null when there are none.
 // Stars, likes, votes and comments: a filled icon and the number, like a game's rating.
-function extrasLine(preview: LinkPreview, first?: string | HTMLElement) {
+function extrasLine(href: string, preview: LinkPreview, first?: string | HTMLElement) {
   const items: (string | HTMLElement)[] = first ? [first] : []
+  const moment = momentOf(href)
+  if (moment) items.push(moment)
   // A YouTube video: "channel · date · 👁 views" (user's order)
   if (preview.kind === 'video') return dotLine([...items, ...videoExtras(preview)])
   if (preview.stars != null) items.push(counted('star', preview.stars, '{count} star', '{count} stars'))
@@ -432,9 +442,10 @@ function lineCard(href: string, preview: LinkPreview) {
   root.append(picture('link-card-icon', iconSources(preview)), element('span', 'link-card-title', label))
   const byWriter = textFirst(preview) || preview.kind === 'video'
   const after = textFirst(preview) ? (preview.handle ? `@${preview.handle}` : preview.author) : preview.kind === 'video' ? preview.author : preview.description
-  if (after) {
-    const line = element('span', 'link-card-line', '· ')
-    line.append(byWriter ? author(after) : after)
+  const rest = [momentOf(href), after && (byWriter ? author(after) : after)].filter((item) => !!item) as (string | HTMLElement)[]
+  if (rest.length) {
+    const line = dotLine(rest)!
+    line.prepend('· ')
     root.append(line)
   }
   return root
@@ -447,10 +458,12 @@ function twoLineCard(href: string, preview: LinkPreview) {
   const text = element('span', 'link-card-text')
   text.append(element('span', 'link-card-title', title))
   // A video: "channel · date · 👁 views" in place of the site
-  const video = preview.kind === 'video' ? dotLine(videoExtras(preview)) : null
+  const moment = momentOf(href)
+  const start = moment ? [moment] : [] // "12:34 · channel · date"
+  const video = preview.kind === 'video' ? dotLine([...start, ...videoExtras(preview)]) : null
   const line = textFirst(preview) ? author(byline(preview)) : preview.description ? `${site} · ${preview.description}` : site
   const second = video ?? element('span', 'link-card-line')
-  if (!video) second.append(line)
+  if (!video) second.append(...start.map((time) => `${time} · `), line)
   // A known site's logo leads the second line, unless the picture already is the site's icon
   // (a tweet's icon is its writer's picture)
   const sources = pictureSources(preview)
@@ -474,7 +487,7 @@ function largeCard(href: string, preview: LinkPreview) {
   if (!first) root.append(element('span', 'link-card-title', title))
   if (preview.description) root.append(element('span', 'link-card-description', preview.description))
   const writer = first && byline(preview)
-  const extras = extrasLine(preview, writer ? author(writer) : undefined)
+  const extras = extrasLine(href, preview, writer ? author(writer) : undefined)
   if (extras) root.append(extras)
   if (preview.image && preview.kind !== 'github') {
     const image = picture('link-card-image', [preview.image])
@@ -489,7 +502,8 @@ function chipCard(href: string, preview: LinkPreview) {
   const root = element('span', 'link-card link-card-line-style link-card-chip')
   const tweet = preview.kind === 'tweet' && preview.handle
   const label = textFirst(preview) ? title : tweet ? `@${preview.handle}${preview.description ? ` · ${preview.description}` : ''}` : title
-  root.append(picture('link-card-icon', iconSources(preview)), element('span', 'link-card-title', label))
+  const moment = momentOf(href)
+  root.append(picture('link-card-icon', iconSources(preview)), element('span', 'link-card-title', moment ? `${moment} · ${label}` : label))
   return root
 }
 
@@ -537,7 +551,7 @@ function previewId(preview: LinkPreview) {
 // Links with their own text get one too: their card isn't shown in the note.
 export function hoverCard(href: string, onInlineCard: boolean) {
   const settings = loadLinkPreviewSettings()
-  if (settings.hover === 'off' || !forChosenSite(href, settings)) return null
+  if (settings.hover === 'off' || !(forChosenSite(href, settings) || momentOf(href))) return null
   // A large card in the note already shows everything
   if (onInlineCard && settings.style === 'large') return null
   if (!previews.has(href)) void ask(href)
@@ -559,7 +573,7 @@ export function hoverCard(href: string, onInlineCard: boolean) {
   } else {
     root.append(element('span', 'link-card-title', title))
     if (preview.description) root.append(element('span', 'link-card-description', preview.description))
-    else root.append(extrasLine(preview, site)!)
+    else root.append(extrasLine(href, preview, site)!)
   }
   root.append(element('span', 'link-card-address', href))
   return root

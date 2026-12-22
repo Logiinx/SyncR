@@ -175,6 +175,8 @@ const controls = playerControls({
     compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
     // The same for its volume (video_window.rs /volume); normal: the normal volume's start
     volumeChosen: (level, normal) => fetch(`https://syncr-video.localhost/volume?level=${Math.round(level * 100)}&normal=${normal ? 1 : 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
+    // "Note at 12:34…" (video_window.rs /moment)
+    noteMoment: (at) => fetch(`/moment?t=${at}&video=twitch-${encodeURIComponent(videoId)}`, { cache: 'no-store' }).catch(() => controls.momentDone()),
     startedAt: () => streamStart,
     skimming: (seconds, forward) => skimTo(seconds, forward),
     smoothJumps: true, // the sound fades around each jump (controls.js, FADE)
@@ -193,6 +195,8 @@ const { $, icon, clock, dayAt, setHeader, percentText, numbers, wake, flash, loa
 // What ⏭ plays changed while this one plays: the stream's next part was found (video_window.rs,
 // video_player_upcoming)
 window.syncrUpcoming = (shown) => controls.setNext(shown)
+// The box of "Note at 12:34…" is closed (video_window.rs, moment_done)
+window.syncrMomentDone = () => controls.momentDone()
 
 // ---- The window takes the video's shape (video_window.rs) ------------------------------------------------
 let shapeSent = ''

@@ -9,6 +9,9 @@ export const board = {
   // Its list of places
   'Where it goes (Tab)': 'Où ça va (Tab)',
   'Text to add': 'Texte à ajouter',
+  // A moment of a video, under the text
+  'Your words (optional)': 'Vos mots (facultatif)',
+  'Without the video': 'Sans la vidéo',
   Normal: 'Normale',
   Priority: 'Prioritaire',
   'Card deleted': 'Carte supprimée',
