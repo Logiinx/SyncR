@@ -3627,6 +3627,9 @@ button {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  /* Off the window's edges: at 125 % or 175 % the page is up to a pixel wider than its window, which
+     cut the right border */
+  margin: 0 2px;
   padding: 8px 14px 8px 8px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;

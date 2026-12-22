@@ -5,6 +5,7 @@ import { ChevronDown, FileText, Search, StickyNote } from 'lucide-react'
 import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'
 import { blockBrowserMenu } from './browserMenu'
+import { onFocusLost } from './focusLost'
 import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
 import { isPcApp } from './platform'
@@ -39,8 +40,9 @@ interface Draft {
 }
 const EMPTY: Draft = { text: '', note: null }
 
-// The window at 100 %: the box's width, and room under it for more lines and the list of notes
-const WIDTH = 460
+// The window at 100 %: the box's width (460, and 2 on each side: see .quick-card), and room under it
+// for more lines and the list of notes
+const WIDTH = 464
 const HEIGHT = 400
 const ANSWER_MS = 10_000 // the main window hasn't answered by then: taken as not saved
 
@@ -157,14 +159,13 @@ function Box(props: { draft: Draft; setDraft: (draft: Draft) => void; notes: Not
       had = true
       field.current?.focus()
     }
-    const onBlur = () => had && close()
     const onPress = (e: PointerEvent) => !box.current?.contains(e.target as Node) && close()
     addEventListener('focus', onFocus)
-    addEventListener('blur', onBlur)
+    const stopWatching = onFocusLost(() => had && close())
     addEventListener('pointerdown', onPress)
     return () => {
       removeEventListener('focus', onFocus)
-      removeEventListener('blur', onBlur)
+      stopWatching()
       removeEventListener('pointerdown', onPress)
     }
   }, [close])

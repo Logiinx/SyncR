@@ -6,6 +6,7 @@ import './index.css'
 import { animationsOn, startClosingAnimations, TIMING } from './animations'
 import { applyAppearance, loadAppearance } from './appearance'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import { onFocusLost } from './focusLost'
 import { t, useLanguage } from './i18n'
 import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
@@ -110,10 +111,7 @@ function WidgetMenu() {
     return () => clearTimeout(done)
   }, [closing])
   useEffect(() => {
-    if (!at) return
-    const close = () => setClosing(true)
-    addEventListener('blur', close)
-    return () => removeEventListener('blur', close)
+    if (at) return onFocusLost(() => setClosing(true))
   }, [at])
 
   if (!at || !ready || closing) return null

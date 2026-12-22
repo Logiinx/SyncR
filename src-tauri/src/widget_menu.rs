@@ -11,7 +11,7 @@
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use std::sync::{Mutex, MutexGuard};
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -353,6 +353,15 @@ pub fn away(owner: Owner, window: HWND) {
 // Its window goes, and with it (Destroyed, make) the stage. No window (already gone, or not built
 // yet: make then drops it when it comes): back to no menu here, else it would stay "closing" and
 // no right-click would open it again.
+// In front, with the keyboard in its page. The window's focus alone isn't enough for one made hidden:
+// the keyboard stayed on the window, and typing or Escape did nothing. (Also the quick card's box.)
+pub fn show_with_keyboard(window: &WebviewWindow) {
+  let _ = window.show();
+  let _ = window.set_focus();
+  let page: &Webview = window.as_ref();
+  let _ = page.set_focus();
+}
+
 fn close() {
   let gone_now = || {
     let mut state = lock(&STATE);
@@ -402,8 +411,7 @@ pub fn widget_menu(app: AppHandle, action: String, choice: Option<serde_json::Va
     }
     "ready" => {
       if let Some(menu) = app.get_webview_window(MENU) {
-        let _ = menu.show();
-        let _ = menu.set_focus();
+        show_with_keyboard(&menu);
       }
     }
     "choice" => {

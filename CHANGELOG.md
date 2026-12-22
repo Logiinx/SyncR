@@ -21,6 +21,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** folding the phone closes the side panels and shows your note
 - **Better:** unfolded phone: Settings opens without the keyboard
 - **Fixed:** unfolded phone: buttons and lists cut off on the right in Settings
+- **Fixed:** Escape did nothing in the widgets’ right-click menu (PC only)
 
 **Notes**
 - **New:** find in the open note with Ctrl+F (phone: in the ⋯ list)

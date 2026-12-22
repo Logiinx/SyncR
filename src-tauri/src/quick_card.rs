@@ -358,9 +358,8 @@ pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Op
         return;
       }
       if let Some(window) = app.get_webview_window(QUICK_CARD) {
-        place(&window, width.unwrap_or(460.0), height.unwrap_or(400.0));
-        let _ = window.show();
-        let _ = window.set_focus();
+        place(&window, width.unwrap_or(464.0), height.unwrap_or(400.0));
+        crate::widget_menu::show_with_keyboard(&window);
       }
     }
     "close" => {

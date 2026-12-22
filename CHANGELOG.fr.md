@@ -21,6 +21,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** plier le téléphone ferme les panneaux et montre votre note
 - **Amélioré :** téléphone déplié : les Paramètres s’ouvrent sans le clavier
 - **Corrigé :** téléphone déplié : boutons et listes coupés à droite dans les Paramètres
+- **Corrigé :** Échap sans effet dans le menu clic droit des widgets (PC uniquement)
 
 **Notes**
 - **Nouveau :** rechercher dans la note ouverte : Ctrl+F (téléphone : liste ⋯)
