@@ -573,10 +573,11 @@ let linkStart: { videoId: string; t: number } | null = null
 let playedTo: { videoId: string; t: number } | null = null
 
 // A video marked as Watched starts from the beginning. A YouTube stream still live joins where it
-// is now (user, 2026-11-30): no time given. Seconds, or 0.
+// is now (user, 2026-11-30): no time given. The list may say live for a while after its end: a place
+// is only kept once it's over, so having one says so. Seconds, or 0.
 function startAt(video: PlayableVideo) {
-  if (video.live && video.platform === 'youtube') return 0
   if (playedTo?.videoId === video.id) return playedTo.t
+  if (video.live && video.platform === 'youtube' && !resumePosition(video.id)) return 0
   if (linkStart?.videoId === video.id) return linkStart.t
   return video.watched ? 0 : Math.floor(resumePosition(video.id)?.t ?? 0)
 }
@@ -659,9 +660,10 @@ let undone = false // taken out of Watched during this viewing: it stays out
 // another, it joins at the top only when not in it yet (user, 2026-11-22). queuedNow: done.
 let byHand = false
 let queuedNow = false
-// A live stream: its end isn't the end (never Watched by itself, the window stays). Our player says
-// when it's over, as the list may say live for up to a check after.
+// A live stream: its end isn't the end (never Watched by itself, the window stays). Our players say
+// when it's over, as the list may say live for up to a check after, and when it's live after all.
 let liveNow = false
+let sawLive = false // the page open now has said it's live
 let playlist: string | null = null // the playlist it plays in: its next one comes from there
 // Outside a playlist: the videos after it in the list it was opened from, as they were then
 let upNext: UpNext[] = []
@@ -695,6 +697,7 @@ function changeWay(video: PlayableVideo, way: Way, remember = true) {
       if (current !== video) return // another video was opened in the meantime
       currentWay = way
       if (remember) rememberWay(video, way)
+      sawLive = false // a new page
       newWayShown()
       await invoke<void>('video_player_way', { address: playerAddress(video, way), via: viaText(way), ...noteFor(video, way) })
     })
@@ -865,7 +868,12 @@ function listenToBar() {
     if ((code === 'live' || code === 'finished') && (current?.id === `twitch-${video}` || current?.id === `youtube-${video}`)) {
       void invoke('video_player_live', { live: code === 'live' }).catch((error) => console.error('Video player failed', error))
     }
-    if (!current || current.id !== `twitch-${video}` || currentWay !== 'own') return
+    if (!current || currentWay !== 'own') return
+    if (code === 'live' && (current.id === `twitch-${video}` || current.id === `youtube-${video}`)) liveNow = sawLive = true
+    // A YouTube stream already over when its page opened: like any other video from now on. One that
+    // ends while it's watched stays as it is: its page's times may not match its length.
+    if (code === 'finished' && current.id === `youtube-${video}` && !sawLive) liveNow = false
+    if (current.id !== `twitch-${video}`) return
     // Over (or never live): its next part may be there already, or come after a restart
     if (code === 'finished') {
       liveNow = false
@@ -915,6 +923,7 @@ function startWatching(video: PlayableVideo, playlistId: string | null, after: U
   byHand = openedByHand
   queuedNow = false
   liveNow = !!video.live
+  sawLive = false
   partNext = null
   partSearch = null
   lastLength = 0

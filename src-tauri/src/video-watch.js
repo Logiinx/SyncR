@@ -34,16 +34,19 @@
     event.stopImmediatePropagation()
     if (!event.repeat) fetch(`https://syncr-video.localhost/place?n=${number}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
   }, true)
+  // An ad plays in the video's own element: its time would count as the video's when the app doesn't
+  // know the video's length (a shorter report is dropped there otherwise)
+  const adPlaying = () => !!document.querySelector('#movie_player.ad-showing')
   // Its end at once, as the next video of a playlist follows. Caught on the way down: this event
   // doesn't bubble up.
   addEventListener('ended', ({ target }) => {
-    if (target.duration > 0) report(target.duration, target.duration)
+    if (target.duration > 0 && !adPlaying()) report(target.duration, target.duration)
   }, true)
   let sent = -1
   setInterval(() => {
     // The longest, as an ad can come first
     const video = [...document.querySelectorAll('video')].sort((a, b) => (b.duration || 0) - (a.duration || 0))[0]
-    if (!video || !(video.duration > 0) || video.currentTime < 1 || video.currentTime === sent) return
+    if (!video || !(video.duration > 0) || video.currentTime < 1 || video.currentTime === sent || adPlaying()) return
     sent = video.currentTime
     report(video.currentTime, video.duration)
   }, 5000)
@@ -130,11 +133,11 @@
 
   // Start quality and subtitles
   // The window takes the video's shape (video_window.rs). Not during an ad, which can have another shape.
+  let shapeSent = '' // forgotten by the window at each new video (syncrNextVideo): sent again then
   if (window === top) {
-    let shapeSent = ''
     setInterval(() => {
       const video = document.querySelector('#movie_player video')
-      if (!video?.videoWidth || document.fullscreenElement || document.querySelector('#movie_player.ad-showing')) return
+      if (!video?.videoWidth || document.fullscreenElement || adPlaying()) return
       const shape = (video.videoWidth / video.videoHeight).toFixed(4)
       if (shape === shapeSent) return
       shapeSent = shape
@@ -1038,6 +1041,8 @@
     chosenTrack = null
     wish = subtitles
     needsLanguage = true
+    touched = 0 // Shift+N or ⏭ a moment ago: not a choice of subtitles for this video's channel
+    shapeSent = ''
     watchForRefusal()
     return true
   }

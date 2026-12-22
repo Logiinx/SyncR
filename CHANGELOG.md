@@ -19,9 +19,12 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Channels in the left column left out videos in the Queue
 - **Fixed:** the list jumped when dragging a song into the Queue
 - **Fixed:** the player closed when you went back after a stream’s end
+- **Fixed:** YouTube streams that had just ended didn’t keep your place
+- **Fixed:** ⏭ in full screen could change the next channel’s subtitles
+- **Fixed:** the window kept black bars after ⏭ in full screen
 - **Fixed:** copying a watched playlist video’s link didn’t show it in the Queue
 - **Fixed:** videos no longer in your lists took up room in the Queue
-- **Small fixes:** follow removed during a check, two video links clicked in a row
+- **Small fixes:** follow removed mid-check, two links clicked in a row, place after ads
 
 **Notes**
 - **Fixed:** cells copied from Excel or text from Word came in as a picture

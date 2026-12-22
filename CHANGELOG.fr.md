@@ -19,9 +19,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées
 - **Corrigé :** la liste sautait en glissant une musique dans la file
 - **Corrigé :** le lecteur se fermait si vous reveniez en arrière après la fin d’un stream
+- **Corrigé :** les streams YouTube tout juste finis ne gardaient pas où vous en étiez
+- **Corrigé :** ⏭ en plein écran pouvait changer les sous-titres de la chaîne suivante
+- **Corrigé :** la fenêtre gardait des bandes noires après ⏭ en plein écran
 - **Corrigé :** copier le lien d’une vidéo de playlist déjà vue ne l’affichait pas dans la file
 - **Corrigé :** des vidéos sorties de vos listes prenaient de la place dans la file
-- **Petites corrections :** chaîne retirée pendant une vérification, deux liens vidéo cliqués à la suite
+- **Petites corrections :** chaîne retirée, deux liens cliqués à la suite, reprise après une pub
 
 **Notes**
 - **Corrigé :** les cellules d’Excel ou textes de Word arrivaient en image

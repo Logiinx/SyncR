@@ -160,6 +160,43 @@ test('once our player says the stream is over, its end counts again', async () =
   await vi.waitFor(() => expect(calls.some((call) => call.command === 'close_video_player')).toBe(true))
 })
 
+// A YouTube stream the list still says live, played by our own page, which says what it is
+async function playYouTubeLive(says: ('live' | 'finished')[], seconds: number, live = true) {
+  playVideo({ ...video(), live })
+  await settle()
+  vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+  for (const code of says) send('video-note', { code, video: 'abcdefghijk' })
+  send('video-position', { t: seconds, length: 3700, video: 'youtube-abcdefghijk' })
+}
+
+test('a YouTube stream already over when opened: its place is kept, and it goes on from there', async () => {
+  await playYouTubeLive(['finished'], 900)
+  expect(resumePosition('youtube-abcdefghijk')?.t).toBe(900)
+  vi.useRealTimers()
+  playVideo({ ...video(), live: true }) // the list hasn't been checked yet
+  await settle()
+  expect(calls.filter((call) => call.command === 'open_video_player').at(-1)!.args.address).toMatch(/[?&]start=900/)
+})
+
+test('a YouTube stream already over when opened: Watched near its end', async () => {
+  await playYouTubeLive(['finished'], 3695)
+  expect(watchedSet).toEqual(['youtube-abcdefghijk'])
+})
+
+test('a YouTube stream watched live, also past its end: no place kept, never Watched by itself', async () => {
+  await playYouTubeLive(['live'], 900)
+  expect(resumePosition('youtube-abcdefghijk')).toBeNull()
+  send('video-note', { code: 'finished', video: 'abcdefghijk' })
+  send('video-position', { t: 3695, length: 3700, video: 'youtube-abcdefghijk' })
+  expect(resumePosition('youtube-abcdefghijk')).toBeNull()
+  expect(watchedSet).toEqual([])
+})
+
+test('a stream the list didn’t know was live: the player’s word counts', async () => {
+  await playYouTubeLive(['live'], 3695, false)
+  expect(watchedSet).toEqual([])
+})
+
 const played = () => calls.find((call) => call.command === 'video_player_next')
 
 test('a stream’s next part plays on at its end, whatever the setting', async () => {
