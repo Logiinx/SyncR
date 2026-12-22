@@ -1,7 +1,10 @@
 import { Extension, type Editor, type JSONContent } from '@tiptap/react'
 import { t } from './i18n'
+import { openAtOnce } from './animations'
 import { showAppMessage } from './appMessage'
 import { toggleSection } from './dragSections'
+import { openLinkGroupAt } from './linkPreviews'
+import { flushSync } from 'react-dom'
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
@@ -319,12 +322,35 @@ export function jumpToBlock(editor: Editor, blockId: string) {
 // phone keyboard doesn't open
 export function flashText(editor: Editor, from: number, to: number) {
   const { view } = editor
-  openSectionsAround(editor, from, false)
   view.dispatch(view.state.tr.setMeta(flashKey, { from, to }).setMeta('addToHistory', false))
-  const { node } = view.domAtPos(from)
-  const element = node instanceof HTMLElement ? node : node.parentElement
-  element?.scrollIntoView({ block: 'center' })
+  showSpot(editor, from, '.search-flash')
   endFlash(editor, SEARCH_FLASH_MS)
+}
+
+// Brings a marked piece of text into view: opens what hides it (closed sections, a folded code
+// block, a folded link group), then scrolls it to the middle of the page. mark: how to find it on
+// screen. always = false: no scrolling when it can be seen already.
+export function showSpot(editor: Editor, pos: number, mark: string, always = true) {
+  const { view } = editor
+  openSectionsAround(editor, pos, false)
+  openLinkGroupAt(view, pos)
+  const $pos = view.state.doc.resolve(pos)
+  if ($pos.parent.type.name === 'codeBlock') {
+    const block = view.nodeDOM($pos.before()) as HTMLElement | null
+    const fold = block?.querySelector<HTMLButtonElement>('.code-block:not(.is-open) .code-toggle')
+    if (fold) flushSync(() => fold.click())
+  }
+  // The address under a link card isn't drawn: its line then
+  let spot = view.dom.querySelector<HTMLElement>(mark)
+  while (spot && spot !== view.dom && !spot.getClientRects().length) spot = spot.parentElement
+  if (!spot) return
+  const page = spot.closest('.page')
+  if (!always && page) {
+    const { top, bottom } = spot.getBoundingClientRect()
+    const start = page.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? page.getBoundingClientRect().top
+    if (top >= start && bottom <= page.getBoundingClientRect().bottom) return
+  }
+  spot.scrollIntoView({ block: 'center' })
 }
 
 function openSectionsAround(editor: Editor, pos: number, focus = true) {
@@ -334,6 +360,7 @@ function openSectionsAround(editor: Editor, pos: number, focus = true) {
     if ($pos.node(d).type.name !== 'details') continue
     const section = view.nodeDOM($pos.before(d)) as HTMLElement | null
     if (!section || section.classList.contains('is-open')) continue
+    openAtOnce(section)
     // The arrow's click also focuses the editor (keyboard on the phone)
     if (focus) section.querySelector<HTMLButtonElement>(':scope > button')?.click()
     else toggleSection(section, true)

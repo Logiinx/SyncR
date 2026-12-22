@@ -4775,6 +4775,26 @@ button {
   }
 }
 
+/* Find in the note (noteFind.ts): every match, the current one stronger */
+.tiptap .find-match {
+  border-radius: 3px;
+  background: rgb(111 169 242 / 28%);
+}
+
+.tiptap .find-now {
+  background: rgb(111 169 242 / 60%);
+  box-shadow: 0 0 0 2px rgb(111 169 242 / 60%);
+}
+
+/* In the address under a link card, which isn't drawn: a ring around the card */
+.tiptap .find-match.link-carded ~ .link-card {
+  outline: 2px solid rgb(111 169 242 / 35%);
+}
+
+.tiptap .find-now.link-carded ~ .link-card {
+  outline-color: rgb(111 169 242 / 90%);
+}
+
 /* ---------- Code blocks (codeBlock.tsx) ---------- */
 
 .tiptap .code-block {

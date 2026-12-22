@@ -35,6 +35,7 @@ import { takeGlow } from './syncGlow'
 import { NotePicker } from './notePicker'
 import { AlignPaths, TabStaysInNote } from './alignPaths'
 import { jumpToSearch, takePendingSearch } from './noteSearch'
+import { NoteFind } from './noteFind'
 import TableMenu from './TableMenu'
 import { svgIcon } from './svgIcons'
 import { CellSelection } from '@tiptap/pm/tables'
@@ -128,6 +129,9 @@ export const extensions = [
   }),
 ]
 
+// Notes only, not the Board's cards
+const noteExtensions = [...extensions, NoteFind]
+
 // Edits one note and saves it automatically shortly after you stop typing.
 function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
   // Set while a save is waiting; cleared once it's done.
@@ -146,7 +150,7 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
   const [cardMenu, setCardMenu] = useState<(NonNullable<ReturnType<typeof linkMenu>> & { x: number; y: number }) | null>(null)
 
   const editor = useEditor({
-    extensions,
+    extensions: noteExtensions,
     content: note.content,
     autofocus: autoFocus ? 'end' : false,
     // No red spelling lines under words

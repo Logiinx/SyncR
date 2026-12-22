@@ -1,24 +1,12 @@
 import type { Editor } from '@tiptap/react'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { Note } from './db'
+import { fold } from './foldText'
 import { flashText } from './noteLinks'
 
 // Search across all notes (sidebar). Ignores case and accents ("ete" finds "été"); with several
 // words, a note matches when it contains all of them, anywhere. Uses the plain-text copy each
 // note keeps (note.text), so nothing has to be indexed.
-
-// Lower case without accents, plus for each folded character the index it came from in the
-// original text (one character can fold into several, e.g. "İ"), to cut and mark snippets
-function fold(text: string) {
-  let folded = ''
-  const from: number[] = []
-  for (let i = 0; i < text.length; i++) {
-    const part = text[i].toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
-    folded += part
-    for (let j = 0; j < part.length; j++) from.push(i)
-  }
-  return { folded, from }
-}
 
 export function searchWords(query: string) {
   return fold(query).folded.split(/\s+/).filter(Boolean)

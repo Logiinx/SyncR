@@ -689,8 +689,8 @@ interface CardLine {
 }
 
 // Lines next to each other (the next starts where the previous ends), 2 or more
-function findGroups(lines: CardLine[]) {
-  const groups: CardLine[][] = []
+function findGroups<Line extends { from: number; to: number }>(lines: Line[]) {
+  const groups: Line[][] = []
   for (const line of lines) {
     const last = groups[groups.length - 1]
     if (last && last[last.length - 1].to === line.from) last.push(line)
@@ -737,6 +737,16 @@ function toggleGroup(view: EditorView, summary: HTMLElement, groupKey: string, o
   }
   summary.classList.add('busy')
   shrinkThen(lineElements(), toggle)
+}
+
+// A folded group's lines are hidden: opens the one around this place, if any (a search result)
+export function openLinkGroupAt(view: EditorView, pos: number) {
+  if (loadLinkPreviewSettings().groups !== 'folded') return
+  const state = key.getState(view.state)
+  const group = state && findGroups(state.lines).find((lines) => lines[0].from <= pos && pos <= lines[lines.length - 1].to)
+  const first = group && findLinks(view.state).find((link) => link.from === group[0].link.from)
+  if (!first || state.opened.has(first.href)) return
+  view.dispatch(view.state.tr.setMeta(key, { toggle: first.href, open: false }).setMeta('addToHistory', false))
 }
 
 // "▸ icons · 6 links": a folded group's line; a click opens or closes it

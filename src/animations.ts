@@ -475,6 +475,12 @@ const COPY_EXITS: typeof EXITS = [
 const SECTION_CONTENT = '[data-type="detailsContent"]'
 const born = new WeakMap<Element, number>() // when each section's content was created
 
+// Call just before opening a note section to jump to something in it: it opens at once. While it
+// grew, the page was too short to stay scrolled that far, and what was jumped to left the screen.
+export function openAtOnce(section: Element) {
+  section.querySelectorAll(SECTION_CONTENT).forEach((el) => born.set(el, performance.now()))
+}
+
 // Started once (main.tsx)
 export function startClosingAnimations() {
   new MutationObserver((records) => {

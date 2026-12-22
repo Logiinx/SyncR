@@ -19,6 +19,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** téléphone déplié : les Paramètres s’ouvrent sans le clavier
 - **Corrigé :** téléphone déplié : boutons et listes coupés à droite dans les Paramètres
 
+**Notes**
+- **Corrigé :** résultat ou lien au fond d’une section fermée restait hors de l’écran
+
 ## [2.12.2] - 2026-12-22
 
 **Synchronisation**
