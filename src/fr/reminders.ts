@@ -105,6 +105,13 @@ export const reminders = {
   'Moved to {when}': 'Déplacé au {when}',
   'Couldn’t move the event': 'Impossible de déplacer l’événement',
 
+  // "Remind me…" on a note, a card or an email, and the way back in the event's preview
+  'Remind me…': 'Me le rappeler…',
+  'Open the note': 'Ouvrir la note',
+  'Open the card': 'Ouvrir la carte',
+  'Open the email': 'Ouvrir l’e-mail',
+  'Couldn’t open the email': 'Impossible d’ouvrir l’e-mail',
+
   // Google Calendar connection
   'Google Calendar: sign-in cancelled.': 'Google Agenda : connexion annulée.',
   'Google Calendar: {error}': 'Google Agenda : {error}',

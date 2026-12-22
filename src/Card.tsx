@@ -3,7 +3,7 @@ import { t } from './i18n'
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react'
 import { TaskItem } from '@tiptap/extension-list'
 import StarterKit from '@tiptap/starter-kit'
-import { Baseline, ChevronDown, Ellipsis, FolderInput, Heading, Palette, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { Baseline, BellPlus, ChevronDown, Ellipsis, FolderInput, Heading, Palette, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import {
   isEmptyCard,
   registerFlush,
@@ -19,6 +19,7 @@ import { ownSaves } from './ownSaves'
 import { showOutsideChange } from './outsideChange'
 import { colorMenuItems, tintStyle } from './cardColors'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import { remindCard } from './remindMe'
 import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
 import { useFoldAnimation, useListItem } from './animations'
 import { currentZoom } from './appearance'
@@ -441,6 +442,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
               onClick: () => setCardPriority(card.id, !card.priority),
             },
             { label: t('Move to group'), icon: FolderInput, submenu: { title: t('Move to group'), items: moveToGroupItems() } },
+            { label: t('Remind me…'), icon: BellPlus, onClick: () => remindCard(card) },
             { label: t('Delete card'), icon: Trash2, danger: true, onClick: onDelete },
           ]}
         />

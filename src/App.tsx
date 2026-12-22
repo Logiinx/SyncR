@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t, useLanguage } from './i18n'
-import { ChevronLeft, Fan, Menu, Pencil, Pin, PinOff, Plus, Settings, Trash2, X } from 'lucide-react'
+import { BellPlus, ChevronLeft, Fan, Menu, Pencil, Pin, PinOff, Plus, Settings, Trash2, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -24,6 +24,8 @@ import { listenOpenSettings, openSettings, type SettingsStart } from './openSett
 import TabBar, { type Tab } from './TabBar'
 import GamesView from './GamesView'
 import RemindersView from './RemindersView'
+import RemindWindow from './RemindWindow'
+import { remindNote } from './remindMe'
 import PurifierView from './PurifierView'
 import { PURIFIER_TAB, usePurifierPage } from './airPurifier'
 import { REMINDERS_TAB } from './reminders'
@@ -118,7 +120,10 @@ function App() {
   useEffect(() => {
     const onOpenNote = (e: Event) => {
       const { id, close } = (e as CustomEvent<{ id: string; close?: string }>).detail
-      setOpenTabs((tabs) => [...tabs.filter((t) => t !== close && t !== id), id])
+      setOpenTabs((tabs) => {
+        const kept = tabs.filter((tab) => tab !== close)
+        return kept.includes(id) ? kept : [...kept, id]
+      })
       setActiveId(id)
       if (close) forgetScroll(close)
     }
@@ -370,6 +375,11 @@ function App() {
     })
   }
 
+  async function remindAbout(id: string) {
+    const note = await db.notes.get(id)
+    if (note) remindNote(note)
+  }
+
   async function askDelete(id: string) {
     const note = await db.notes.get(id)
     if (!note) return
@@ -525,6 +535,7 @@ function App() {
               ? []
               : [
                   { label: t('Rename'), icon: Pencil, divider: menu.tab, onClick: () => askRename(menu.noteId) },
+                  { label: t('Remind me…'), icon: BellPlus, onClick: () => remindAbout(menu.noteId) },
                   { label: t('Delete'), icon: Trash2, danger: true, onClick: () => askDelete(menu.noteId) },
                 ]),
           ]}
@@ -541,6 +552,7 @@ function App() {
         />
       )}
       <ReminderAlerts />
+      <RemindWindow />
       <ImageViewer />
       {dialog && <Dialog request={dialog} onClose={() => setDialog(null)} />}
       {settingsOpen && (

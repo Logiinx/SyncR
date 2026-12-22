@@ -5,6 +5,8 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Reminders**
+- **New:** “Remind me…” when you right-click a note, a card or an email
+- **New:** the event’s window leads back to that note, card or email
 - **New:** right-click an event, Move: a day or a week later, or type “fri 9”
 - **New:** month grid: drag an event to another day (PC only)
 - **Better:** Add and Save close sooner, your event shows right away

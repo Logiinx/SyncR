@@ -237,6 +237,7 @@ export interface CalendarEvent {
   alerts: number[] // minutes before the start for its notifications (its own, or the calendar's default)
   colorId?: string // Google's event color ("1" to "11"); none = the calendar's color
   link: string // opens the event in Google Calendar
+  source?: string // made with "Remind me…": what it leads back to, "note:<id>", "card:<id>" or "mail:<id>" (remindMe.ts)
 }
 
 // What was done with one alert of a calendar event (eventAlerts.ts): Done, or snoozed. Synced,

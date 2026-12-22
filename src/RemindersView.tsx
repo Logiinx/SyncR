@@ -17,6 +17,7 @@ import { db, type CalendarEvent, type Game } from './db'
 import { deleteEvent, deleteSeries, eventColor, moveEvent, useCalendarEvents } from './calendarEvents'
 import EventDialog, { startOnDay } from './EventDialog'
 import EventPreview from './EventPreview'
+import { connectFirst } from './RemindWindow'
 import { moveItem } from './EventMove'
 import { dragEvent } from './eventDrag'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
@@ -128,14 +129,7 @@ function RemindersView() {
     if (calendar.connected) {
       setNewEventStart(day && startOnDay(day))
       setEditingEvent('new')
-    } else
-      setDialog({
-        title: t('Connect Google Calendar'),
-        message: t('New events go to your Google Calendar. Connect it first in Settings → Alerts.'),
-        confirmLabel: 'OK',
-        noCancel: true,
-        onConfirm: () => {},
-      })
+    } else setDialog(connectFirst())
   }
 
   // Deleting needs internet: if it fails, the event stays and a message says why.

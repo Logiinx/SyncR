@@ -407,6 +407,9 @@ const TINT = { in: 200, hold: 2000, out: 800 }
 const TINT_COLORS = { added: '--hl-green', edited: '--hl-blue', removed: '--hl-red' } // i18n-ok
 const TINT_ID = 'sync-tint' // i18n-ok
 
+// A card just opened from somewhere else (an event's "Open the card"): the same blue, to spot it
+export const showCardTint = (card: Element) => syncTint(card, 'edited')
+
 function syncTint(item: Element, glow: Glow) {
   // A note row: its button. A group: its header (its cards have their own background).
   const el = item.matches('li') ? item.firstElementChild : item.matches('.card-group') ? item.querySelector(':scope > .card-group-head') : item

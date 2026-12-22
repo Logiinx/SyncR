@@ -14,6 +14,20 @@ import { isPcApp } from './platform'
 // failed for a passing reason (RETRY_MS).
 
 export const MAIL_TAB = 'mail' // its id among the open tabs (like GAMES_TAB)
+
+// Opens an email in the Mail tab: MailView.tsx takes it when it opens, or right away if it's open
+let mailToShow: MailboxRow | null = null
+export function openMail(mail: MailboxRow) {
+  mailToShow = mail
+  window.dispatchEvent(new CustomEvent('open-note', { detail: { id: MAIL_TAB } }))
+  window.dispatchEvent(new Event('show-mail'))
+}
+export function takeMailToShow() {
+  const mail = mailToShow
+  mailToShow = null
+  return mail
+}
+
 const RECENT = 'in:inbox category:primary' // QUERY without is:unread
 const MAX_ROWS = 50
 // After a failed load (e.g. right at start, before the network or the proxy answers): tried

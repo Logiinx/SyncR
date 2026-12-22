@@ -41,7 +41,10 @@ interface GoogleEvent {
   colorId?: string
   htmlLink: string
   recurrence?: string[] // a series: its repeat rule, e.g. ["RRULE:FREQ=WEEKLY"]
+  extendedProperties?: { private?: Record<string, string> } // hidden values, only for SyncR
 }
+
+const SOURCE = 'syncrSource' // the hidden id of the note, card or email it was made from (remindMe.ts)
 
 interface Reminder {
   method: string
@@ -76,6 +79,7 @@ function toEvent(event: GoogleEvent, defaults: Reminder[]): CalendarEvent {
     alerts: event.reminders?.useDefault === false ? popups(event.reminders.overrides ?? []) : popups(defaults),
     colorId: event.colorId,
     link: event.htmlLink,
+    source: event.extendedProperties?.private?.[SOURCE],
   }
 }
 
@@ -248,7 +252,8 @@ function untilDay(value: string) {
 
 // id: the same for every try of one event window (newEventId). A first try whose answer got lost
 // (timed out) may have made the event: the next one then changes that event, not adding a second.
-export async function createEvent(id: string, fields: EventFields, repeat: Repeat, end: RepeatEnd = NO_END) {
+// source: made with "Remind me…" (CalendarEvent.source).
+export async function createEvent(id: string, fields: EventFields, repeat: Repeat, end: RepeatEnd = NO_END, source?: string) {
   const event = {
     summary: fields.title,
     description: fields.description,
@@ -256,6 +261,7 @@ export async function createEvent(id: string, fields: EventFields, repeat: Repea
     end: googleTime(fields.start + NEW_EVENT_MS),
     ...(fields.alert !== 'keep' && { reminders: googleAlerts(fields.alert) }),
     ...(repeat !== 'none' && { recurrence: [ruleLine(repeat, end, false)] }),
+    ...(source && { extendedProperties: { private: { [SOURCE]: source } } }),
   }
   let saved: GoogleEvent
   try {
@@ -448,7 +454,7 @@ const GRAPE = '3' // Google's event color "Grape"
 const REMOVED_BY_SYNCR = 'syncrRemoved' // private mark: SyncR deleted it (not the user)
 
 // The event, also when deleted (status "cancelled"); null if it never existed
-async function fetchEvent(id: string): Promise<GoogleEvent & { extendedProperties?: { private?: Record<string, string> } } | null> {
+async function fetchEvent(id: string): Promise<GoogleEvent | null> {
   try {
     return await calendarApi(`calendars/primary/events/${encodeURIComponent(id)}`)
   } catch (e) {

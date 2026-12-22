@@ -12,6 +12,7 @@ import {
   moveToGroup,
   saveCardContent,
   setCardDeleted,
+  updateCardTitle,
   type Card as CardData,
 } from './db'
 import type { JSONContent } from '@tiptap/react'
@@ -23,8 +24,10 @@ import GameCard from './GameCard'
 import GameDialog from './GameDialog'
 import { removeGameQuestion } from './games'
 import Dialog, { type DialogRequest } from './Dialog'
-import { useList, useSlideIn } from './animations'
+import { showCardTint, useList, useSlideIn } from './animations'
+import { takeCardToShow } from './remindMe'
 import { svgIcon } from './svgIcons'
+import { currentZoom } from './appearance'
 
 // The Board: a panel on the right with small cards (quick tasks, priority things),
 // visible whatever note is open. Opened with the small tab in the middle of the window's right
@@ -80,6 +83,36 @@ function Board({ onClose }: Props) {
     db.cards.toArray().then((all) => {
       for (const card of all) if (!card.deleted && isEmptyCard(card)) setCardDeleted(card.id, true)
     })
+  }, [])
+
+  // "Open the card" in an event's preview (remindMe.ts): its group unfolds, the list scrolls to it
+  // and it's blue for a moment
+  useEffect(() => {
+    const show = async () => {
+      const id = takeCardToShow()
+      const card = id ? await db.cards.get(id) : undefined
+      if (!card || card.deleted) return
+      const group = card.groupId ? await db.cards.get(card.groupId) : undefined
+      if (group?.folded && !group.deleted) await updateCardTitle(group.id, { folded: undefined })
+      // On screen a moment later (the Board just opened, or the group unfolding)
+      for (let tries = 0; tries < 40; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        const list = listRef.current
+        const el = list?.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(card.id)}"]`)
+        if (!list || !el) continue
+        await Promise.allSettled((el.closest('.card-group-cards')?.getAnimations() ?? []).map((animation) => animation.finished))
+        const box = list.getBoundingClientRect()
+        const spot = el.getBoundingClientRect()
+        // In the middle; a card taller than the list: from its top
+        const above = Math.max(0, (box.height - spot.height) / 2)
+        list.scrollTop += (spot.top - box.top - above) / currentZoom()
+        showCardTint(el)
+        return
+      }
+    }
+    void show()
+    window.addEventListener('show-card', show)
+    return () => window.removeEventListener('show-card', show)
   }, [])
 
   useEffect(() => settle.current?.(), [rows])

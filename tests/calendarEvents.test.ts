@@ -48,7 +48,7 @@ vi.mock('../src/google', () => ({
 ;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
 
 const { db } = await import('../src/db')
-const { createEvent, deleteEvent, newEventId, refreshEvents, updateEvent } = await import('../src/calendarEvents')
+const { createEvent, deleteEvent, moveEvent, newEventId, refreshEvents, updateEvent } = await import('../src/calendarEvents')
 const { listEventAlerts, snoozeAlert } = await import('../src/eventAlerts')
 
 const HOUR = 3_600_000
@@ -80,6 +80,19 @@ test('an event is added even if the reload after it fails', async () => {
   before = (method) => { if (method === 'GET') throw new Error('offline') }
   await createEvent(newEventId(), fields, 'none')
   expect(google.size).toBe(1)
+})
+
+test('an event made with “Remind me…” keeps what it leads back to', async () => {
+  const id = newEventId()
+  await createEvent(id, fields, 'none', undefined, 'note:abc')
+  expect(google.get(id)).toMatchObject({ extendedProperties: { private: { syncrSource: 'note:abc' } } })
+  await settled()
+  await updateEvent((await db.events.get(id))!, { ...fields, title: 'Call back', alert: 'keep' })
+  await moveEvent((await db.events.get(id))!, at + HOUR)
+  await settled()
+  expect(await db.events.get(id)).toMatchObject({ title: 'Call back', start: at + HOUR, source: 'note:abc' })
+  await createEvent(newEventId(), fields, 'none')
+  expect((await db.events.toArray()).filter((event) => event.source)).toHaveLength(1)
 })
 
 test('adding again after a lost answer changes the same event', async () => {

@@ -268,7 +268,31 @@ export async function checkMail() {
 // A card's content: sender, subject, start of the text (Gmail's "metadata": no body). Also
 // the Mail tab's rows (mailbox.ts).
 export async function fetchAlert(account: string, id: string): Promise<MailAlert> {
-  const message = await gmailApi(account, `messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`)
+  return toAlert(account, id, await gmailApi(account, `messages/${id}${METADATA}`))
+}
+
+// An email by its id alone, in whichever account has it ("Open the email", remindMe.ts). null: gone
+// from Gmail, or in its Trash. Throws when an account couldn't answer (offline, signed out).
+export async function findMail(id: string): Promise<(MailAlert & { unread: boolean }) | null> {
+  let failed: unknown
+  for (const { email } of loadAccounts().filter((a) => a.enabled)) {
+    try {
+      const message = await gmailApi(email, `messages/${encodeURIComponent(id)}${METADATA}`)
+      const labels: string[] = message.labelIds ?? []
+      if (labels.includes('TRASH')) return null
+      return { ...toAlert(email, id, message), unread: labels.includes('UNREAD') }
+    } catch (error) {
+      const status = (error as { status?: number }).status
+      if (status !== 404 && status !== 400) failed ??= error // not this account's email: the next one
+    }
+  }
+  if (failed) throw failed
+  return null
+}
+
+const METADATA = '?format=metadata&metadataHeaders=From&metadataHeaders=Subject' // i18n-ok
+
+function toAlert(account: string, id: string, message: any): MailAlert {
   const header = (name: string) =>
     (message.payload?.headers ?? []).find((h: { name: string }) => h.name.toLowerCase() === name.toLowerCase())?.value ?? ''
   return {

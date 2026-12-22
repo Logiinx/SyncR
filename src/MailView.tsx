@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { plural, t } from './i18n'
-import { Archive, BellOff, ExternalLink, Mail, MailOpen, RefreshCw, Trash2 } from 'lucide-react'
+import { Archive, BellOff, BellPlus, ExternalLink, Mail, MailOpen, RefreshCw, Trash2 } from 'lucide-react'
 import { useListItems, usePage } from './animations'
 import AllDone from './AllDone'
 import ContextMenu from './ContextMenu'
@@ -10,8 +10,9 @@ import { accountColor } from './MailCards'
 import { DragRow } from './MailDrag'
 import MailReader from './MailReader'
 import { changeMail, gmailLink, useMissed, type MailAlert } from './mailAlerts'
-import { newestMails, useMailbox, type MailboxRow } from './mailbox'
+import { newestMails, takeMailToShow, useMailbox, type MailboxRow } from './mailbox'
 import { useLocalState } from './localState'
+import { remindMail } from './remindMe'
 import { formatDue } from './reminders'
 import Spinner from './Spinner'
 
@@ -108,10 +109,21 @@ function MailView() {
   }
 
   function read(mail: MailboxRow) {
-    listScroll.current = pageRef.current?.scrollTop ?? 0
+    if (!reading) listScroll.current = pageRef.current?.scrollTop ?? 0
     setReading(mail)
     if (isUnread(mail)) change(mail, 'read')
   }
+
+  // "Open the email" in an event's preview (mailbox.ts openMail)
+  useEffect(() => {
+    const show = () => {
+      const mail = takeMailToShow()
+      if (mail) read(mail)
+    }
+    show()
+    window.addEventListener('show-mail', show)
+    return () => window.removeEventListener('show-mail', show)
+  })
 
   function row(mail: MailboxRow) {
     const unread = isUnread(mail)
@@ -259,6 +271,7 @@ function MailView() {
               ? [{ label: t('Remove from Missed'), icon: BellOff, onClick: () => change(menu.mail, 'keep') }]
               : []),
             { label: t('Archive'), icon: Archive, onClick: () => change(menu.mail, 'archive') },
+            { label: t('Remind me…'), icon: BellPlus, onClick: () => remindMail(menu.mail) },
             { label: t('Open in Gmail'), icon: ExternalLink, onClick: () => openLink(gmailLink(menu.mail)) },
             { label: t('Delete'), icon: Trash2, danger: true, onClick: () => change(menu.mail, 'trash') },
           ]}

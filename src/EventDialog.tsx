@@ -89,12 +89,14 @@ function alertChoice(event: CalendarEvent | null): number | null | 'keep' {
 function EventDialog(props: {
   event: CalendarEvent | null
   start?: number // a new event's start (default: the next full hour)
-  onDelete: (event: CalendarEvent) => void
+  title?: string // a new event's title, still to be changed if wanted ("Remind me…", remindMe.ts)
+  source?: string // what a new event leads back to (CalendarEvent.source)
+  onDelete?: (event: CalendarEvent) => void // needed to edit an event
   onClose: () => void
 }) {
   const { event, onClose } = props
   const allDay = event?.allDay ?? false // older all-day events stay all-day: date only, alerts kept
-  const [title, setTitle] = useState(event?.title ?? '')
+  const [title, setTitle] = useState(event?.title ?? props.title ?? '')
   const [when, setWhen] = useState(allDay ? toDayValue(event!.start) : toInputValue(event?.start ?? props.start ?? nextFullHour()))
   const [alert, setAlert] = useState(() => alertChoice(event))
   const [newId] = useState(newEventId) // a new event's, the same if Add is tried again
@@ -172,7 +174,7 @@ function EventDialog(props: {
     try {
       if (event && wholeSeries) await updateSeries(event, fields, repeat as SeriesRepeat, end!)
       else if (event) await updateEvent(event, fields)
-      else await createEvent(newId, fields, repeat as Repeat, end!)
+      else await createEvent(newId, fields, repeat as Repeat, end!, props.source)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -285,7 +287,7 @@ function EventDialog(props: {
       {error && <p className="dialog-error">{error}</p>}
       <div className="dialog-buttons">
         {event && (
-          <button className="danger event-delete" disabled={saving} onClick={() => props.onDelete(event)}>
+          <button className="danger event-delete" disabled={saving} onClick={() => props.onDelete?.(event)}>
             {t('Delete')}
           </button>
         )}
