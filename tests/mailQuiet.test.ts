@@ -10,6 +10,7 @@ const env = vi.hoisted(() => ({
   accounts: [] as { email: string; enabled: boolean; alerts?: boolean }[],
   unread: {} as Record<string, string[]>, // account → unread message ids
   changed: true, // whether the mailbox changed since the last check
+  refuse: 0, // the HTTP status Gmail refuses changes with (0: takes them)
 }))
 
 vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
@@ -22,7 +23,8 @@ vi.mock('../src/safeSenders', () => ({ senderAddress: (s: string) => s }))
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true }))
 vi.mock('../src/gmail', () => ({
   loadAccounts: () => env.accounts.map((a) => ({ ...a, refreshToken: '', color: 'blue' })),
-  gmailApi: async (email: string, path: string) => {
+  gmailApi: async (email: string, path: string, init?: { method?: string }) => {
+    if (init?.method === 'POST' && env.refuse) throw Object.assign(new Error('refused'), { status: env.refuse })
     if (path.startsWith('history')) return { history: env.changed ? [{}] : [], historyId: '2' }
     if (path === 'profile') return { historyId: '1' }
     if (path.startsWith('messages?')) return { messages: (env.unread[email] ?? []).map((id) => ({ id, threadId: id })) }
@@ -52,6 +54,7 @@ beforeEach(async () => {
   env.store.clear()
   env.raw.clear()
   env.changed = true
+  env.refuse = 0
   env.accounts = [{ email: 'loud@x', enabled: true }, { email: 'quiet@x', enabled: true, alerts: false }]
   env.unread = {}
   // Both checked once before, with nothing unread then
@@ -96,6 +99,47 @@ describe('alerts off for an account', () => {
     await mail.checkMail()
     env.unread = { 'quiet@x': [] }
     await mail.checkMail()
+    expect(missed()).toEqual([])
+  })
+})
+
+// A card goes at once; if Gmail refuses its button's change, the mail must not get lost
+describe('a change Gmail refuses', () => {
+  const card = 'mail:loud@x:a'
+  beforeEach(async () => {
+    env.unread = { 'loud@x': ['a'] }
+    await mail.checkMail()
+    expect(cards()).toEqual([card])
+  })
+
+  test.each(['mail-read', 'mail-delete', 'mail-archive'] as const)('%s from a card: the mail is missed', async (action) => {
+    env.refuse = 500
+    await expect(mail.runMailAction(card, action)).rejects.toThrow()
+    expect(cards()).toEqual([])
+    expect(missed()).toEqual([card])
+  })
+
+  test('taken by Gmail, gone from Gmail, or already opened to read: not missed', async () => {
+    await mail.runMailAction(card, 'mail-read')
+    expect(missed()).toEqual([])
+    env.unread = { 'loud@x': ['a', 'b', 'c'] }
+    await mail.checkMail()
+    env.refuse = 404
+    await expect(mail.runMailAction('mail:loud@x:b', 'mail-delete')).rejects.toThrow()
+    env.refuse = 0
+    await mail.runMailAction('mail:loud@x:c', 'mail-opened')
+    env.refuse = 500
+    await expect(mail.runMailAction('mail:loud@x:c', 'mail-delete')).rejects.toThrow()
+    expect(missed()).toEqual([])
+  })
+
+  test('from the Mail tab: a missed mail stays missed', async () => {
+    await mail.runMailAction(card, 'mail-keep')
+    env.refuse = 500
+    await expect(mail.changeMail(card, 'trash')).rejects.toThrow()
+    expect(missed()).toEqual([card])
+    env.refuse = 0
+    await mail.changeMail(card, 'trash')
     expect(missed()).toEqual([])
   })
 })

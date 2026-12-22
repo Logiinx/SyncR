@@ -12,6 +12,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** Ajouter et Enregistrer se ferment plus vite, l’événement est déjà là
 - **Corrigé :** grille ou liste : fenêtre étroite et fenêtre large gardent leur choix
 
+**Mail** (PC uniquement)
+- **Amélioré :** une ligne dit pourquoi Gmail refuse de supprimer, archiver ou marquer un e-mail
+- **Corrigé :** Échap ne faisait rien après un clic dans un e-mail
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

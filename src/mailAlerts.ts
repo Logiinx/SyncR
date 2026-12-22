@@ -368,26 +368,45 @@ export async function runMailAction(key: string, action: MailAction) {
     saveMailAlerts(loadMailAlerts().map((a) => (a.key === key ? { ...a, opened: true } : a)))
     return setUnread(alert, false)
   }
-  removeAlert(key) // right away; if Gmail can't be reached, the mail just stays as it was
-  const markMissed = () => saveMissed([...new Set([key, ...loadMissed()])])
-  if (action === 'mail-fade' || action === 'mail-keep') markMissed()
-  if (action === 'mail-read') await setUnread(alert, false)
-  if (action === 'mail-unread') {
-    await setUnread(alert, true)
-    markMissed()
+  removeAlert(key) // right away; if Gmail refuses the change, see the end
+  if (action === 'mail-fade' || action === 'mail-keep') markMissed(key)
+  try {
+    if (action === 'mail-read') await setUnread(alert, false)
+    if (action === 'mail-unread') {
+      await setUnread(alert, true)
+      markMissed(key)
+    }
+    if (action === 'mail-delete') await changeMail(key, 'trash')
+    if (action === 'mail-archive') await changeMail(key, 'archive')
+  } catch (error) {
+    // The mail is still unread in the inbox, its card gone: missed. Not one opened to read
+    if (!alert.opened && !isGone(error)) markMissed(key)
+    throw error
   }
-  if (action === 'mail-delete') await changeMail(key, 'trash')
-  if (action === 'mail-archive') await changeMail(key, 'archive')
 }
 
 const setUnread = (alert: MailAlert, unread: boolean) => changeMail(alert.key, unread ? 'unread' : 'read')
 
 // A change to a mail from the pop-up or the Mail tab (key: "mail:<account>:<id>"). Its card
 // and its "missed" mark go (Keep unread: only the mark). Delete = Gmail's Trash (30 days).
+// If Gmail refuses, the mark comes back (not when the mail is gone).
 export async function changeMail(key: string, change: 'read' | 'unread' | 'archive' | 'trash' | 'keep') {
+  const wasMissed = loadMissed().includes(key)
   saveMissed(loadMissed().filter((k) => k !== key))
   if (change === 'keep') return
   if (loadMailAlerts().some((a) => a.key === key && !a.opened)) removeAlert(key)
+  try {
+    await sendChange(key, change)
+  } catch (error) {
+    if (wasMissed && !isGone(error)) markMissed(key)
+    throw error
+  }
+}
+
+const markMissed = (key: string) => saveMissed([...new Set([key, ...loadMissed()])])
+const isGone = (error: unknown) => (error as { status?: number }).status === 404
+
+async function sendChange(key: string, change: 'read' | 'unread' | 'archive' | 'trash') {
   const [, account, id] = key.split(':')
   if (change === 'trash') return void (await gmailApi(account, `messages/${id}/trash`, { method: 'POST' }))
   const labels =

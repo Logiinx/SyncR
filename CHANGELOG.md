@@ -12,6 +12,10 @@ All notable changes to SyncR. Newest version first.
 - **Better:** Add and Save close sooner, your event shows right away
 - **Fixed:** grid or list: a narrow window and a wide one each keep their choice
 
+**Mail** (PC only)
+- **Better:** a line says why when Gmail refuses to delete, archive or mark an email
+- **Fixed:** Escape did nothing after a click inside an email
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

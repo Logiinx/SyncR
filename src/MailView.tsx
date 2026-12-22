@@ -4,7 +4,7 @@ import { Archive, BellOff, BellPlus, ExternalLink, Mail, MailOpen, RefreshCw, Tr
 import { useListItems, usePage } from './animations'
 import AllDone from './AllDone'
 import ContextMenu from './ContextMenu'
-import { useGmailAccounts } from './gmail'
+import { errorDetails, gmailErrorText, useGmailAccounts } from './gmail'
 import { openLink } from './links'
 import { accountColor } from './MailCards'
 import { DragRow } from './MailDrag'
@@ -15,6 +15,7 @@ import { useLocalState } from './localState'
 import { remindMail } from './remindMe'
 import { formatDue } from './reminders'
 import Spinner from './Spinner'
+import UndoMessage, { UNDO_MS } from './UndoMessage'
 
 // A change made in the Mail tab; doneAt: when Gmail took it (ms)
 type LocalChange = { what: 'read' | 'unread' | 'gone'; doneAt?: number }
@@ -28,6 +29,7 @@ type LocalChange = { what: 'read' | 'unread' | 'gone'; doneAt?: number }
 // Escape return to the list. Right-click (sender and subject on top): Mark as read / unread,
 // Remove from Missed, Archive, Open in Gmail, Delete (to Gmail's Trash, without asking).
 // Dragged left or right: the actions chosen in Settings → Alerts (MailDrag.tsx).
+// A change Gmail refused: the mail is back as it was, a line at the bottom says why.
 function MailView() {
   const pageRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -51,6 +53,13 @@ function MailView() {
   const [changes, setChanges] = useState<Map<string, LocalChange>>(new Map())
   const [menu, setMenu] = useState<{ mail: MailboxRow; x: number; y: number } | null>(null)
   const [reading, setReading] = useState<MailAlert | null>(null)
+  const [failed, setFailed] = useState<{ text: string; details: string } | null>(null)
+
+  useEffect(() => {
+    if (!failed) return
+    const timer = window.setTimeout(() => setFailed(null), UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [failed])
 
   useEffect(() => {
     setChanges((map) => new Map([...map].filter(([, change]) => change.doneAt === undefined || change.doneAt > loadedFrom)))
@@ -58,7 +67,11 @@ function MailView() {
 
   useEffect(() => {
     if (!reading) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setReading(null)
+    const onKey = (e: KeyboardEvent) => {
+      // A picture's menu, or a window over the mail (Settings): Escape closes only that
+      const inWindow = e.target instanceof Element && e.target.closest('[role=dialog]')
+      if (e.key === 'Escape' && !inWindow && !document.querySelector('.context-menu')) setReading(null)
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [reading])
@@ -86,7 +99,8 @@ function MailView() {
     setHiddenAccounts(accountsOn.filter((other) => !next.includes(other)))
   }
 
-  function change(mail: MailAlert, what: 'read' | 'unread' | 'archive' | 'trash' | 'keep') {
+  // quiet: nothing said if Gmail refuses (read by opening it: the reader has its own errors)
+  function change(mail: MailAlert, what: 'read' | 'unread' | 'archive' | 'trash' | 'keep', quiet = false) {
     if (what === 'keep') return void changeMail(mail.key, what) // only the "missed" mark
     const entry: LocalChange = { what: what === 'archive' || what === 'trash' ? 'gone' : what }
     setChanges((map) => new Map(map).set(mail.key, entry))
@@ -104,6 +118,7 @@ function MailView() {
       (error) => {
         console.error(error)
         settle()
+        if (!quiet) setFailed({ text: `${notDone(what)} ${gmailErrorText(error)}`, details: errorDetails(error) })
       },
     )
   }
@@ -111,7 +126,7 @@ function MailView() {
   function read(mail: MailboxRow) {
     if (!reading) listScroll.current = pageRef.current?.scrollTop ?? 0
     setReading(mail)
-    if (isUnread(mail)) change(mail, 'read')
+    if (isUnread(mail)) change(mail, 'read', true)
   }
 
   // "Open the email" in an event's preview (mailbox.ts openMail)
@@ -277,8 +292,20 @@ function MailView() {
           ]}
         />
       )}
+      {failed && (
+        <div className="page-undo-spot" title={failed.details}>
+          <UndoMessage className="page-undo" label={failed.text} />
+        </div>
+      )}
     </main>
   )
+}
+
+// A change Gmail refused; its reason follows (gmailErrorText)
+function notDone(what: 'read' | 'unread' | 'archive' | 'trash') {
+  if (what === 'trash') return t('Email not deleted:')
+  if (what === 'archive') return t('Email not archived:')
+  return what === 'read' ? t('Email not marked as read:') : t('Email not marked as unread:')
 }
 
 export default MailView
