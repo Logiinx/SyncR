@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { t } from './i18n'
 import { Trash2 } from 'lucide-react'
 import { EditorContent, useEditor, wrappingInputRule, type Editor } from '@tiptap/react'
@@ -27,7 +27,7 @@ import { EmptyLineAbove, ListAfterBreak, ListEnter } from './lists'
 import { LineBreaks } from './lineBreaks'
 import { SmartTypography } from './typography'
 import { CodeBlock } from './codeBlock'
-import { DragSections } from './dragSections'
+import { DragSections, visibleTop } from './dragSections'
 import { SlashMenu } from './slashMenu'
 import { jumpToBlock, NoteLinks, PROTOCOL, takePendingJump } from './noteLinks'
 import { showSyncEdits, SyncEdits } from './syncEdits'
@@ -35,7 +35,9 @@ import { takeGlow } from './syncGlow'
 import { NotePicker } from './notePicker'
 import { AlignPaths, TabStaysInNote } from './alignPaths'
 import { jumpToSearch, takePendingSearch } from './noteSearch'
-import { NoteFind } from './noteFind'
+import { findState, findText, NoteFind } from './noteFind'
+import FindRow, { type FindStart } from './FindRow'
+import { isTouchScreen } from './useNarrow'
 import TableMenu from './TableMenu'
 import { svgIcon } from './svgIcons'
 import { CellSelection } from '@tiptap/pm/tables'
@@ -132,6 +134,10 @@ export const extensions = [
 // Notes only, not the Board's cards
 const noteExtensions = [...extensions, NoteFind]
 
+// Open over the note: Ctrl+F and Escape are for them
+const OVER_NOTE = '.dialog, .compare, .image-viewer, .context-menu'
+const FIND_MAX = 200 // characters: a longer selection isn't something to look for
+
 // Edits one note and saves it automatically shortly after you stop typing.
 function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
   // Set while a save is waiting; cleared once it's done.
@@ -227,6 +233,60 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     return () => window.removeEventListener('syncr-jump', jump)
   }, [editor, note.id])
 
+  // Find in the note (FindRow.tsx). Looks for the selected text if there is some (inside one line),
+  // from there on; else from what's on screen.
+  const [find, setFind] = useState<FindStart | null>(null)
+  function openFind() {
+    const { from, to, $from, $to } = editor.state.selection
+    const picked = $from.sameParent($to) && to - from <= FIND_MAX ? editor.state.doc.textBetween(from, to, ' ', ' ').trim() : ''
+    if (picked) return setFind({ query: picked, from })
+    const page = editor.view.dom.closest<HTMLElement>('.page')
+    const seen = page && editor.view.posAtCoords({ left: editor.view.dom.getBoundingClientRect().left + 60, top: visibleTop(page) + 4 })
+    setFind({ query: findState(editor.state).query, from: seen?.pos ?? 0 })
+  }
+  // PC: typing goes on in the note, the cursor right after the match that was shown. Not when
+  // clicked elsewhere meanwhile, nor on a phone (its keyboard would open).
+  function closeFind(backToNote = true) {
+    const { matches, at } = findState(editor.state)
+    let end = matches[at]?.to
+    // In the address under a link card: after the link, or the card would open up for editing
+    if (editor.view.dom.querySelector('.find-now.link-carded')) {
+      const { from } = matches[at]
+      end = from + (editor.state.doc.resolve(from).nodeAfter?.nodeSize ?? 0)
+    }
+    findText(editor, '')
+    setFind(null)
+    if (!backToNote || isTouchScreen() || !document.activeElement?.closest('.note-find')) return
+    if (end !== undefined) editor.commands.setTextSelection(end)
+    editor.commands.focus(undefined, { scrollIntoView: false })
+  }
+
+  // First to see the keys: closing a menu with Escape must not close the row too
+  const onFindKey = useEffectEvent((e: KeyboardEvent) => {
+    if (document.querySelector(OVER_NOTE)) return
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      openFind()
+    } else if (e.key === 'Escape' && find && !document.querySelector('.slash-menu-popup, .color-popover')) {
+      if (!(e.target as Element).closest?.('.note-column')) return // e.g. in a Board card
+      e.preventDefault()
+      e.stopPropagation()
+      closeFind()
+    }
+  })
+  // History opens over the note: the search ends
+  const onHistory = useEffectEvent(() => find && closeFind(false))
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => onFindKey(e)
+    const onOpen = () => onHistory()
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('open-history', onOpen)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('open-history', onOpen)
+    }
+  }, [])
+
   // Right-click (long press on a phone) on an image: menu with "Copy image", "Size" and "Delete image". In a table:
   // the table menu. On a link card: its menu (linkPreviews.ts). Elsewhere in the note, the normal
   // menu (copy, paste, spelling) stays.
@@ -263,7 +323,8 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
 
   return (
     <>
-      <Toolbar editor={editor} noteId={note.id} title={noteTitle(note)} conflictCopy={!!note.conflictOf} />
+      <Toolbar editor={editor} noteId={note.id} title={noteTitle(note)} conflictCopy={!!note.conflictOf} onFind={openFind} />
+      {find && <FindRow editor={editor} start={find} onClose={() => closeFind()} />}
       <EditorContent editor={editor} className="editor" onContextMenu={onContextMenu} />
       {cardMenu && (
         <ContextMenu x={cardMenu.x} y={cardMenu.y} header={cardMenu.header} items={cardMenu.items} onClose={() => setCardMenu(null)} />

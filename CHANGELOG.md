@@ -20,6 +20,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** unfolded phone: buttons and lists cut off on the right in Settings
 
 **Notes**
+- **New:** find in the open note with Ctrl+F (phone: in the ⋯ list)
 - **Fixed:** a search result or link deep in a closed section stayed off screen
 
 ## [2.12.2] - 2026-12-22

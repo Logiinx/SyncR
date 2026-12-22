@@ -20,6 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** téléphone déplié : boutons et listes coupés à droite dans les Paramètres
 
 **Notes**
+- **Nouveau :** rechercher dans la note ouverte : Ctrl+F (téléphone : liste ⋯)
 - **Corrigé :** résultat ou lien au fond d’une section fermée restait hors de l’écran
 
 ## [2.12.2] - 2026-12-22

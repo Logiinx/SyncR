@@ -16,6 +16,7 @@ import {
   Pin,
   Redo2,
   Rows3,
+  Search,
   SquareCode,
   Strikethrough,
   Table,
@@ -33,21 +34,23 @@ import { hasLineBreaks, splitLineBreaks } from './lineBreaks'
 import { alignLine, pathAbove } from './alignPaths'
 import { useHistoryAvailable } from './historySync'
 import { copyLinkToBlock } from './noteLinks'
-import { useNarrow } from './useNarrow'
+import { useNarrow, useTouchScreen } from './useNarrow'
 import type { Node as PMNode } from '@tiptap/pm/model'
 
 const ICON_SIZE = 16
 
 // Slim bar above the note, pinned while the note scrolls. Groups: undo · text style · what the
 // lines are (checklist, section, code, separate lines) · insert · use elsewhere (link, pin), and
-// History at the far right (about the whole note, not editing).
+// History at the far right (about the whole note, not editing). Find has no button on the PC
+// (Ctrl+F): it's in the "⋯" list, or next to History on an unfolded phone, which has no "⋯".
 // Buttons that can't be used right now are grayed out, so the others never move. Without a
 // selection, the line buttons act on the cursor's line. On a phone not all fit: Strikethrough and
 // the buttons after Checklist (except Image) and History are in a "⋯" list. Scrolls sideways if it still
 // doesn't fit.
-function Toolbar(props: { editor: Editor; noteId: string; title: string; conflictCopy: boolean }) {
-  const { editor, noteId, title, conflictCopy } = props
+function Toolbar(props: { editor: Editor; noteId: string; title: string; conflictCopy: boolean; onFind: () => void }) {
+  const { editor, noteId, title, conflictCopy, onFind } = props
   const narrow = useNarrow()
+  const touch = useTouchScreen()
   const fileInput = useRef<HTMLInputElement>(null)
   // Color picker under the color button (fixed: the toolbar itself may scroll sideways)
   const [colors, setColors] = useState<{ left: number; top: number } | null>(null)
@@ -170,7 +173,8 @@ function Toolbar(props: { editor: Editor; noteId: string; title: string; conflic
     { label: t('Table'), icon: Table, show: true, onClick: insertTable },
     { label: t('Copy link to this spot'), icon: Copy, show: true, onClick: copyLink },
     { label: t('Pin to Board'), icon: Pin, show: state.hasSelection, onClick: pin },
-    { label: t('History'), icon: History, show: historyAvailable, divider: true, onClick: openHistory },
+    { label: t('Find in the note'), icon: Search, show: true, divider: true, onClick: onFind },
+    { label: t('History'), icon: History, show: historyAvailable, onClick: openHistory },
   ].map(({ show, ...item }) => ({ ...item, disabled: !show })) // grayed like the PC's toolbar, never hidden
 
   return (
@@ -295,6 +299,11 @@ function Toolbar(props: { editor: Editor; noteId: string; title: string; conflic
               {done === 'pin' ? <Check size={ICON_SIZE} /> : <Pin size={ICON_SIZE} />}
             </ToolButton>
 
+            {touch && (
+              <ToolButton title={t('Find in the note')} className="toolbar-find" onClick={onFind}>
+                <Search size={ICON_SIZE} />
+              </ToolButton>
+            )}
             <ToolButton
               title={
                 conflictCopy

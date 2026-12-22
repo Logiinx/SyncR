@@ -23,6 +23,7 @@ export function onPhoneFolded(onFold: () => void) {
 
 // True on a phone-sized screen (same breakpoint as the CSS), updated when the window is resized
 export const useNarrow = () => useMedia(NARROW)
+export const useTouchScreen = () => useMedia(TOUCH)
 export const useOnePanel = () => useMedia(ONE_PANEL)
 
 function useMedia(query: string) {

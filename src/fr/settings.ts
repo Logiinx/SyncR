@@ -749,6 +749,7 @@ export const settings = {
   'Enter|key': 'Entrée',
   'Line break': 'Saut de ligne',
   'A new line inside the same paragraph.': 'Une nouvelle ligne dans le même paragraphe.',
+  'Enter: next match. Shift+Enter: previous.': 'Entrée : résultat suivant. Maj+Entrée : précédent.',
   'Paste keeping the dashes': 'Coller en gardant les tirets',
   'Lines starting with "-" stay text.': 'Les lignes en « - » restent du texte.',
   'At the start of a line, under a path.': 'En début de ligne, sous un chemin.',

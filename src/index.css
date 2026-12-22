@@ -4025,7 +4025,7 @@ button {
 .toolbar {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2; /* its color list goes over the search row */
   display: flex;
   gap: 2px;
   height: 32px;
@@ -4094,6 +4094,86 @@ button {
   background: var(--border);
 }
 
+/* An unfolded phone's Find, just left of History */
+.toolbar-find {
+  margin-left: auto;
+}
+
+.toolbar-find + .toolbar-end {
+  margin-left: 0;
+}
+
+/* Find in the note (FindRow.tsx): pinned under the toolbar. The box is .game-search-bar. */
+.page {
+  --find-box: 36px;
+  --find-button: 26px;
+}
+
+.note-find {
+  position: sticky;
+  top: 33px; /* the toolbar and its line */
+  z-index: 1;
+  padding: 6px 24px;
+  background: var(--bg);
+  box-shadow: 0 -1px var(--bg); /* no hairline of text between the two at some app scales */
+}
+
+.note-find .game-search-bar {
+  box-sizing: border-box;
+  height: var(--find-box);
+  padding-right: 4px;
+}
+
+.note-find input {
+  align-self: stretch;
+  padding: 0;
+}
+
+.note-find-count {
+  flex: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.note-find-count.none {
+  color: var(--error);
+}
+
+.note-find button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--find-button);
+  height: var(--find-button);
+  border-radius: 4px;
+  color: var(--text-dim);
+}
+
+.note-find button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.note-find button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Bigger to tap */
+@media (pointer: coarse) {
+  .page {
+    --find-box: 40px;
+    --find-button: 34px;
+  }
+}
+
+@media (max-width: 699px) {
+  .note-find {
+    padding: 6px 8px;
+  }
+}
+
 .editor .tiptap {
   min-height: calc(100vh / var(--zoom, 1) - 133px);
   padding: 24px 32px;
@@ -4102,6 +4182,11 @@ button {
   /* Settings → Font / Text size (appearance.ts) */
   font-family: var(--note-font, system-ui, sans-serif);
   font-size: var(--note-size, 16px);
+}
+
+/* The search row takes its height from a short note's empty space, so it doesn't start to scroll */
+.note-find ~ .editor .tiptap {
+  min-height: calc(100vh / var(--zoom, 1) - 145px - var(--find-box));
 }
 
 /* No automatic gap between lines: Enter = next line. Leave an empty line yourself for spacing. */

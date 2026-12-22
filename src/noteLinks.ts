@@ -2,7 +2,7 @@ import { Extension, type Editor, type JSONContent } from '@tiptap/react'
 import { t } from './i18n'
 import { openAtOnce } from './animations'
 import { showAppMessage } from './appMessage'
-import { toggleSection } from './dragSections'
+import { toggleSection, visibleTop } from './dragSections'
 import { openLinkGroupAt } from './linkPreviews'
 import { flushSync } from 'react-dom'
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state'
@@ -344,11 +344,10 @@ export function showSpot(editor: Editor, pos: number, mark: string, always = tru
   let spot = view.dom.querySelector<HTMLElement>(mark)
   while (spot && spot !== view.dom && !spot.getClientRects().length) spot = spot.parentElement
   if (!spot) return
-  const page = spot.closest('.page')
+  const page = spot.closest<HTMLElement>('.page')
   if (!always && page) {
     const { top, bottom } = spot.getBoundingClientRect()
-    const start = page.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? page.getBoundingClientRect().top
-    if (top >= start && bottom <= page.getBoundingClientRect().bottom) return
+    if (top >= visibleTop(page) && bottom <= page.getBoundingClientRect().bottom) return
   }
   spot.scrollIntoView({ block: 'center' })
 }

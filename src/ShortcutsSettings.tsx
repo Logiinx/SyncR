@@ -48,6 +48,7 @@ export default function ShortcutsSection() {
     {
       title: t('Notes'),
       lines: [
+        { name: t('Find in the note'), desc: t('Enter: next match. Shift+Enter: previous.'), keys: [keys('Ctrl', 'F')] }, // i18n-ok
         { name: t('Undo'), keys: [keys('Ctrl', 'Z')] }, // i18n-ok
         { name: t('Redo'), keys: [keys('Ctrl', 'Y')] }, // i18n-ok
         { name: t('Bold'), keys: [keys('Ctrl', 'B')] }, // i18n-ok

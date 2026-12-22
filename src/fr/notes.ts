@@ -43,6 +43,13 @@ export const notes = {
   'Close (Esc)': 'Fermer (Échap)',
   'Jump to the end of the note': 'Aller à la fin de la note',
 
+  // Find in the note (Ctrl+F)
+  'Find in the note': 'Rechercher dans la note',
+  'Find in this note…': 'Rechercher dans cette note…',
+  'No match': 'Aucun résultat',
+  'Previous match (Shift+Enter)': 'Résultat précédent (Maj+Entrée)',
+  'Next match (Enter)': 'Résultat suivant (Entrée)',
+
   // Toolbar
   Strikethrough: 'Barré',
   'Remove section': 'Retirer la section',

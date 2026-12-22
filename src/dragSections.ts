@@ -196,9 +196,8 @@ function reveal(section: HTMLElement) {
       const zoom = currentZoom()
       const box = section.getBoundingClientRect()
       const view = page.getBoundingClientRect()
-      const top = page.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? view.top
       const hidden = (box.bottom - view.bottom) / zoom + REVEAL_SPACE
-      const room = (box.top - top) / zoom - REVEAL_SPACE
+      const room = (box.top - visibleTop(page)) / zoom - REVEAL_SPACE
       const by = Math.min(hidden, room)
       if (by > 0) page.scrollTop += by
       if (content?.getAnimations().length) return void requestAnimationFrame(follow)
@@ -208,6 +207,13 @@ function reveal(section: HTMLElement) {
     page.dispatchEvent(new Event('scroll'))
   }
   requestAnimationFrame(follow)
+}
+
+// Where a page's content can be seen from: under what's pinned at the top of a note (the toolbar,
+// then the search row: FindRow.tsx). On screen, in screen pixels.
+export function visibleTop(page: HTMLElement) {
+  const pinned = page.querySelector('.note-find') ?? page.querySelector('.toolbar')
+  return pinned?.getBoundingClientRect().bottom ?? page.getBoundingClientRect().top
 }
 
 function scrollerOf(element: HTMLElement): HTMLElement | null {
