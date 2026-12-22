@@ -28,6 +28,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** clearer icons in Settings: Spotify, Window Layout, Accounts
 - **Better:** the phone's full name fits in the 📱 list (PC only)
 - **Changed:** the admin helper is in Settings → App, no longer in Hardware (PC only)
+- **Fixed:** SyncR stays in front after Windows’ administrator prompt (PC only)
 
 **Games**
 - **Fixed:** phone: the page no longer slides sideways a little

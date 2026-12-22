@@ -28,6 +28,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** icônes plus claires dans les Paramètres : Spotify, Disposition des fenêtres, Comptes
 - **Amélioré :** le nom complet du téléphone tient dans la liste 📱 (PC uniquement)
 - **Changé :** l’assistant administrateur est dans Paramètres → Application, plus dans Matériel (PC uniquement)
+- **Corrigé :** SyncR reste devant après la demande administrateur de Windows (PC uniquement)
 
 **Jeux**
 - **Corrigé :** téléphone : la page ne glisse plus un peu sur le côté

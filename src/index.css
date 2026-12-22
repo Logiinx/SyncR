@@ -6006,6 +6006,16 @@ button {
   padding: 4px 12px;
 }
 
+/* The one thing to do on the page (the admin helper needs an update): blue, like a window's main button */
+.dialog .setting-button.primary:not(:disabled) {
+  border-color: var(--accent-edge);
+  background: var(--accent);
+}
+
+.dialog .setting-button.primary:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
 /* Not available now (no proxy yet, a module turned off): dim text, like the grayed names */
 .setting-button:disabled {
   color: var(--text-dim);
@@ -7040,6 +7050,47 @@ button {
 
 .settings-page > .settings-card-sub:first-child {
   margin-top: 8px;
+}
+
+/* How the thing is right now, under its name (SettingRow's `state`): a dot and words in one color */
+.settings-row-state {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 1px;
+  font-size: 0.9em; /* like the connections' states */
+  line-height: 1.35;
+}
+
+.settings-row-state::before {
+  content: '';
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-1px); /* middle of the small letters */
+}
+
+.tone-ok {
+  color: var(--text-green);
+}
+
+.tone-warn {
+  color: var(--text-orange);
+}
+
+.tone-bad {
+  color: var(--text-red);
+}
+
+.tone-off {
+  color: var(--text-gray);
+}
+
+/* In a module that's off: gray like the rest */
+.settings-part:disabled :is(.tone-ok, .tone-warn, .tone-bad, .tone-off) {
+  color: var(--text-faint);
 }
 
 /* What a setting does, under its name (SettingRow's `desc`) */

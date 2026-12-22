@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAdminHelper, type HelperState } from './adminHelper'
-import { HelperButton, fixName } from './AdminHelperSettings'
+import { HelperButton, fixName, helperTone } from './AdminHelperSettings'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
@@ -47,7 +47,7 @@ export default function HardwareSection() {
     <SettingRow
       key={sensor}
       label={sensorLabel(sensor)}
-      value={(sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperText(helper, failed) : undefined) ?? (isPeakSensor(sensor) ? peakText(sensor, peaks) : undefined)}
+      value={(sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperNote(helper, failed) : undefined) ?? (isPeakSensor(sensor) ? peakText(sensor, peaks) : undefined)}
     >
       {sensor === 'cpuTemp' && fixName(helper) ? (
         <HelperButton state={helper} />
@@ -268,12 +268,17 @@ function LimitField(props: { saved: string; className: string; label: string; un
   )
 }
 
-// Why the CPU temperature is missing (dim, next to its name)
+// Why the CPU temperature is missing, next to its name, in the helper's color (Settings → App)
+function helperNote(state: HelperState | null, failed: boolean) {
+  const text = helperText(state, failed)
+  return text && <span className={`tone-${helperTone(state, failed)}`}>{text}</span>
+}
+
 function helperText(state: HelperState | null, failed: boolean) {
   if (failed && state !== 'ok') return t('setup failed')
   if (state === 'noPawnio') return t('needs PawnIO')
   if (state === 'noHelper') return t('needs the helper')
   if (state === 'notRunning') return t('helper stopped')
-  if (state === 'outdated') return t('helper out of date')
+  if (state === 'outdated') return t('helper needs an update')
   return undefined
 }
