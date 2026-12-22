@@ -92,10 +92,10 @@ async function googleToken(env, request) {
 // { steamIds: [570, 1091500], subIds: [13435], bundleIds: [32470] }.
 // Steam's own price (with its discount) and GG.deals' cheapest prices on official stores and
 // key shops, with the all-time lows, and the product's name (so the app can tell when IGDB linked
-// the wrong Steam page). Answer: { "<appId>": { name, steam, deals }, "sub<subId>": …,
-// "bundle<bundleId>": …, _rate:
-// GG.deals' limit counters (see askDeals) }, each
-// null if unknown.
+// the wrong Steam page), its Steam reviews and when its Steam sale ends. Answer:
+// { "<appId>": { name, steam, deals, reviews: { percent, count }, saleEnd }, "sub<subId>": …,
+// "bundle<bundleId>": …, _rate: GG.deals' limit counters (see askDeals) }, each null if unknown.
+// saleEnd: milliseconds since 1970.
 const askJson = (url) =>
   fetch(url)
     .then((response) => (response.ok ? response.json() : {}))
@@ -118,7 +118,27 @@ async function askDeals(env, kind, ids) {
 
 const cleanIds = (ids, max) => (Array.isArray(ids) ? ids : []).map(Number).filter((id) => id > 0).slice(0, max)
 
-function priceEntry(price, game, name) {
+// Steam's reviews and discount end dates, for all of them in one request. No key needed.
+// Answer: a Map by "app<id>", "sub<id>", "bundle<id>" (Steam's item types 0, 1, 2).
+async function storeItems(apps, subs, bundles) {
+  const ids = [...apps.map((appid) => ({ appid })), ...subs.map((packageid) => ({ packageid })), ...bundles.map((bundleid) => ({ bundleid }))]
+  if (ids.length === 0) return new Map()
+  const input = { ids, context: { language: 'english', country_code: 'FR' }, data_request: { include_reviews: true } }
+  const answer = await askJson(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`)
+  return new Map((answer.response?.store_items ?? []).map((item) => [`${['app', 'sub', 'bundle'][item.item_type]}${item.id}`, item]))
+}
+
+// When the shown discount ends: only when Steam's store page has that same discount and price (it
+// can be another edition's). Several discounts at once: the first to end.
+function saleEnd(price, item) {
+  const option = item?.best_purchase_option
+  if (!price?.discount_percent || option?.discount_pct !== price.discount_percent || Number(option.final_price_in_cents) !== price.final) return null
+  const ends = (option.active_discounts ?? []).map((discount) => discount.discount_end_date).filter((end) => end > 0)
+  return ends.length > 0 ? Math.min(...ends) * 1000 : null
+}
+
+function priceEntry(price, game, item, name) {
+  const reviews = item?.reviews?.summary_filtered
   return {
     name: game?.title ?? name ?? null,
     // Prices in cents; a free game has no price
@@ -132,6 +152,8 @@ function priceEntry(price, game, name) {
           keyshopsLow: game.prices.historicalKeyshops,
         }
       : null,
+    reviews: reviews?.review_count > 0 ? { percent: reviews.percent_positive, count: reviews.review_count } : null,
+    saleEnd: saleEnd(price, item),
   }
 }
 
@@ -140,7 +162,7 @@ async function gamePrices(env, request) {
   const apps = cleanIds(body.steamIds, 100)
   const subs = cleanIds(body.subIds, 20)
   const bundles = cleanIds(body.bundleIds, 100)
-  const [steamApps, steamSubs, dealsApps, dealsSubs, dealsBundles] = await Promise.all([
+  const [steamApps, steamSubs, dealsApps, dealsSubs, dealsBundles, items] = await Promise.all([
     apps.length > 0
       ? askJson(`https://store.steampowered.com/api/appdetails?appids=${apps.join(',')}&cc=fr&filters=price_overview`)
       : {},
@@ -149,16 +171,17 @@ async function gamePrices(env, request) {
     askDeals(env, 'app', apps),
     askDeals(env, 'sub', subs),
     askDeals(env, 'bundle', bundles),
+    storeItems(apps, subs, bundles),
   ])
   const result = {}
-  for (const id of apps) result[id] = priceEntry(steamApps[id]?.data?.price_overview, dealsApps.data?.[id])
+  for (const id of apps) result[id] = priceEntry(steamApps[id]?.data?.price_overview, dealsApps.data?.[id], items.get(`app${id}`))
   subs.forEach((id, i) => {
     const sub = steamSubs[i]?.[id]?.data
-    result[`sub${id}`] = priceEntry(sub?.price, dealsSubs.data?.[id], sub?.name)
+    result[`sub${id}`] = priceEntry(sub?.price, dealsSubs.data?.[id], items.get(`sub${id}`), sub?.name)
   })
   // Bundles: GG.deals only. Steam's own bundle lookup gives the full price without today's
   // discount; the app has the right one from /editions.
-  for (const id of bundles) result[`bundle${id}`] = priceEntry(null, dealsBundles.data?.[id])
+  for (const id of bundles) result[`bundle${id}`] = priceEntry(null, dealsBundles.data?.[id], items.get(`bundle${id}`))
   // GG.deals' counters after this answer (of the asks, the one with fewer left). Not a
   // game: apps before v0.24.3 ignore it.
   const rates = [dealsApps.rate, dealsSubs.rate, dealsBundles.rate].filter(Boolean)

@@ -140,6 +140,13 @@ export const games = {
   'Prices for: {name}': 'Prix pour : {name}',
   'Prices from {name}': 'Prix de {name}',
   'Lowest ever: {prices}': 'Le plus bas : {prices}',
+  'Steam reviews': 'Avis Steam',
+  positive: 'positifs',
+  '{count} review': '{count} avis',
+  '{count} reviews': '{count} avis',
+  'until {day}': 'jusqu’au {day}',
+  'until tomorrow': 'jusqu’à demain',
+  'until {time} today': 'aujourd’hui jusqu’à {time}',
 
   // HowLongToBeat (GameExtrasView.tsx)
   'Time to beat': 'Durée de jeu',

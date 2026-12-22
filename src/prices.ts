@@ -2,6 +2,7 @@
 // /prices route (proxy/igdb-worker.js). Looked up live, never saved or synced.
 import { useEffect, useState } from 'react'
 import { t } from './i18n'
+import { clockTime, dayMonth, nearDay } from './dates'
 import { db, isWatched, type Game } from './db'
 import { findSteam, igdb, igdbProxyFetch, isComplete, loadConnection, steamFields, type IgdbExternal, type SteamRef } from './igdb'
 import { loadSalesAhead } from './saleGuess'
@@ -18,6 +19,9 @@ export interface GamePrices {
     retailLow: string | null // all-time lows
     keyshopsLow: string | null
   } | null
+  // Both missing from an older Worker's answer
+  reviews?: { percent: number; count: number } | null // Steam's reviews: the positive ones, all of them
+  saleEnd?: number | null // when Steam's discount ends
 }
 
 export type { SteamRef }
@@ -216,6 +220,18 @@ export async function loadListPrices() {
 export function formatEuros(value: number | string): string {
   const euros = typeof value === 'number' ? value / 100 : Number(value)
   return euros.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
+}
+
+// Good, mixed or bad: Steam's own limits
+export const reviewsVerdict = (percent: number) => (percent >= 70 ? 'good' : percent >= 40 ? 'mixed' : 'bad')
+
+// When Steam's discount ends: "until 4 Jan", "until tomorrow", then on the last day "until 19:00
+// today" (lastDay: orange). Null when unknown, or over since the prices were asked.
+export function saleEndText({ steam, saleEnd }: GamePrices): { text: string; lastDay: boolean } | null {
+  if (!steam?.discount || !saleEnd || saleEnd <= Date.now()) return null
+  const near = nearDay(saleEnd)
+  if (near === t('Today')) return { text: t('until {time} today', { time: clockTime(saleEnd) }), lastDay: true }
+  return { text: near ? t('until tomorrow') : t('until {day}', { day: dayMonth(saleEnd) }), lastDay: false }
 }
 
 // Prices still fresh in the cache: a game window shows them from its first frame, with no

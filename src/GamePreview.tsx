@@ -68,7 +68,7 @@ function GamePreview(props: { game: FoundGame; release: string; status?: GameSta
           <p className="calendar-popup-info">{releaseAndPlatforms(release, game.platforms)}</p>
           {label && <p className="calendar-popup-info">{t('In {place}', { place: label })}</p>}
           <GameExtrasInfo igdbId={game.igdbId} />
-          <GamePricesInfo igdbId={game.igdbId} name={game.name} />
+          <GamePricesInfo igdbId={game.igdbId} name={game.name} released={released} />
           <div className="calendar-popup-actions">
             {!status && !released && (
               <button className="gd-action calendar-popup-pin" onClick={() => add('waiting')}>

@@ -1,6 +1,6 @@
 import { Fragment, useContext } from 'react'
-import { t, textKey, type TextKey } from './i18n'
-import { ArrowRight, ChevronRight, Flame, Hourglass, KeyRound, Play, TriangleAlert, Trophy } from 'lucide-react'
+import { locale, percentText, plural, t, textKey, type TextKey } from './i18n'
+import { ArrowRight, ChevronRight, Flame, Hourglass, KeyRound, Play, ThumbsUp, TriangleAlert, Trophy } from 'lucide-react'
 import type { Game } from './db'
 import { PlaytimesContext, playtimeText, usePlaytime } from './playtimes'
 import { useShortPlaytime } from './gamesOptions'
@@ -14,7 +14,7 @@ import { playerHere } from './videoLinks'
 import { HoverTip } from './InfoTip'
 import { PriceHistory } from './PriceChart'
 import { discountText, saleTable, useSaleGuess, type SaleGuess, type SalePiece } from './saleGuess'
-import { formatEuros, listPricesLoading, pricesFit, useGamePrices, useKnownPrice, type GamePrices } from './prices'
+import { formatEuros, listPricesLoading, pricesFit, reviewsVerdict, saleEndText, useGamePrices, useKnownPrice, type GamePrices } from './prices'
 
 // The extra details in the game windows (gameExtras.ts): developer, publisher, game modes, and
 // the trailer (a button that opens a panel beside the window). Nothing shows when they can't
@@ -58,14 +58,30 @@ function ExtrasPlaceholder() {
   )
 }
 
-// While they load: gray lines where the Steam price, the key price and the lowest prices will
-// be (the chart's room can't be known: not every game has one)
-function PricesPlaceholder() {
+// While they load: gray lines where the reviews (a game that's out), the Steam price, the key
+// price and the lowest prices will be (the chart's room can't be known: not every game has one)
+function PricesPlaceholder({ reviews }: { reviews: boolean }) {
   return (
     <div className="game-prices loading" role="status" aria-label={t('Loading')}>
+      {reviews && <div className="game-reviews"><span className="skeleton" /></div>}
       <div><span className="skeleton" /></div>
       <div><span className="skeleton" /></div>
       <p className="price-lows"><span className="skeleton" /></p>
+    </div>
+  )
+}
+
+// Steam's reviews above the prices: "👍 87% positive · 920,463 reviews". One thumb, three
+// positions (up, sideways, down), it and the percentage green, yellow or red.
+function ReviewsLine({ reviews }: { reviews: NonNullable<GamePrices['reviews']> }) {
+  const verdict = reviewsVerdict(reviews.percent)
+  return (
+    <div className={`game-reviews ${verdict}`} title={t('Steam reviews')}>
+      <ThumbsUp className="price-icon" aria-label={t('Steam reviews')} />
+      <span className="game-reviews-text">
+        <span className="game-reviews-part"><span className="game-reviews-percent">{percentText(reviews.percent)}</span> {t('positive')}</span>
+        <span className="game-reviews-part dim">{plural(reviews.count, '{count} review', '{count} reviews', { count: reviews.count.toLocaleString(locale()) })}</span>
+      </span>
     </div>
   )
 }
@@ -76,9 +92,9 @@ function PricesPlaceholder() {
 // Nothing shows for games not on Steam or when prices can't load.
 // When the prices are for another product than this game (IGDB linked the wrong Steam page):
 // "Prices for: …" (fix the link on igdb.com). Borrowed from the main game: "Prices from …", dim.
-export function GamePricesInfo({ igdbId, name }: { igdbId: number; name: string }) {
+export function GamePricesInfo({ igdbId, name, released }: { igdbId: number; name: string; released: boolean }) {
   const prices = useGamePrices(igdbId)
-  if (prices === undefined) return <PricesPlaceholder />
+  if (prices === undefined) return <PricesPlaceholder reviews={released} />
   if (!prices) return null
   const { steam, deals } = prices
   // Borrowed from the main game: said plainly, it's expected (no warning)
@@ -89,9 +105,12 @@ export function GamePricesInfo({ igdbId, name }: { igdbId: number; name: string 
       <TriangleAlert size={13} /> {t('Prices for: {name}', { name: prices.name ?? '' })}
     </p>
   )
+  // Not those of another product (the wrong Steam page)
+  const reviews = prices.reviews && (prices.from || pricesFit(name, prices)) && <ReviewsLine reviews={prices.reviews} />
   if (isFree(prices)) {
     return (
       <div className="game-prices">
+        {reviews}
         <div>
           <button className="price-link text-link" onClick={() => openLink(prices.steamUrl)}>
             <SteamIcon /> {t('Free')}
@@ -107,8 +126,10 @@ export function GamePricesInfo({ igdbId, name }: { igdbId: number; name: string 
   ].filter(Boolean)
   const steamWins = steamIsCheapest(prices)
   const keyWins = !!steam && deals?.keyshops != null && !steamWins
+  const saleEnd = saleEndText(prices)
   return (
     <div className="game-prices">
+      {reviews}
       <div>
         <button className={keyWins ? 'price-link text-link price-dearer' : 'price-link text-link'} onClick={() => openLink(prices.steamUrl)}>
           <SteamIcon cheapest={steamWins} /> {steam ? formatEuros(steam.final) : t('Not sold')}
@@ -120,6 +141,7 @@ export function GamePricesInfo({ igdbId, name }: { igdbId: number; name: string 
           </>
         )}
         {steamAtLowest(prices) && <LowestEver />}
+        {saleEnd && <span className={saleEnd.lastDay ? 'price-until last-day' : 'price-until'}>{saleEnd.text}</span>}
       </div>
       {deals && (
         <div>

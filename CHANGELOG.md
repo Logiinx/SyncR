@@ -20,6 +20,8 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Escape did nothing after a click inside an email
 
 **Games**
+- **New:** Steam reviews in a game’s window: “👍 97% positive · 135,783 reviews”
+- **New:** the day a Steam sale ends, next to the discount: “until 4 Jan”
 - **New:** paste a Steam link in the search to find that game or DLC
 - **Better:** the Calendar stays up to date when SyncR is open for days
 - **Fixed:** game modes showed in English when SyncR is in French

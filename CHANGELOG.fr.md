@@ -20,6 +20,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Échap ne faisait rien après un clic dans un e-mail
 
 **Jeux**
+- **Nouveau :** avis Steam dans la fenêtre d’un jeu : « 👍 97 % positifs · 135 783 avis »
+- **Nouveau :** la fin d’une promo Steam, à côté de la réduction : « jusqu’au 4 janv. »
 - **Nouveau :** collez un lien Steam dans la recherche pour trouver ce jeu ou DLC
 - **Amélioré :** le Calendrier reste à jour quand SyncR est ouvert depuis des jours
 - **Corrigé :** les modes de jeu s’affichaient en anglais (« Un joueur », « Coopération »…)

@@ -5,7 +5,7 @@ import { ChevronDown, CircleCheck, CirclePause, CircleX, Clock, ExternalLink, Pa
 import CloseButton from './CloseButton'
 import Window from './Window'
 import { canWatch, db, setGameStatus, setPreordered, updateGame, type CalendarEvent, type Game, type SteamStats } from './db'
-import { allPlatforms, releaseAndPlatforms, endingChange, endingOf, isFavoriteTab, isPlayed, priorityLabel, releaseEventId, releaseText, STATUSES } from './games'
+import { allPlatforms, releaseAndPlatforms, endingChange, endingOf, isFavoriteTab, isPlayed, isReleased, priorityLabel, releaseEventId, releaseText, STATUSES } from './games'
 import { ENDINGS, upcomingClosed } from './gameMenu'
 import EndingMenu from './EndingMenu'
 import { openLink } from './links'
@@ -113,7 +113,7 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
             )}
             <GameExtrasInfo igdbId={game.igdbId} />
             <GamePlaytimeInfo game={game} place="title" />
-            <GamePricesInfo igdbId={game.igdbId} name={game.name} />
+            <GamePricesInfo igdbId={game.igdbId} name={game.name} released={isReleased(game)} />
           </div>
           <CloseButton onClick={onClose} />
         </div>

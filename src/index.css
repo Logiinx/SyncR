@@ -11571,6 +11571,11 @@ button.history-row.selected {
   width: 190px;
 }
 
+.game-prices.loading .game-reviews .skeleton {
+  align-self: center;
+  width: 170px;
+}
+
 /* HowLongToBeat's times under the extras (GameExtrasView.tsx): "⌛ label time · label time ↗ ✎",
    each "label time" on one line, wrapping between them; its two small buttons are dim like the
    icon. Under the title on a PC, a full-width row under the cover on a phone (GameDialog.tsx). */
@@ -11664,6 +11669,64 @@ button.history-row.selected {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* A narrow window (phone): the sale's end date goes under the price */
+.game-prices > div:has(> .price-until) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* Steam's reviews above the prices (ReviewsLine): one thumb, up, sideways or down, in the color of
+   the percentage. A narrow window puts the count under it: the dot ends a part, so a wrapped line
+   never starts with one. */
+.game-prices > .game-reviews {
+  align-items: start;
+  margin-bottom: 4px;
+}
+
+.game-reviews > .price-icon {
+  height: 1lh; /* beside the first line */
+}
+
+.game-reviews.good :is(.price-icon, .game-reviews-percent) {
+  color: var(--text-green);
+}
+
+.game-reviews.mixed :is(.price-icon, .game-reviews-percent) {
+  color: var(--text-yellow);
+}
+
+.game-reviews.bad :is(.price-icon, .game-reviews-percent) {
+  color: var(--text-red);
+}
+
+.game-reviews.mixed > .price-icon {
+  transform: rotate(90deg);
+}
+
+.game-reviews.bad > .price-icon {
+  transform: scaleY(-1);
+}
+
+.game-reviews-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  min-width: 0;
+}
+
+.game-reviews-part {
+  white-space: nowrap;
+}
+
+.game-reviews-part:first-child::after {
+  color: var(--text-dim);
+  content: ' ·';
+}
+
+.game-reviews-part.dim {
+  color: var(--text-dim);
 }
 
 .dialog .game-prices .price-lows {
@@ -12057,6 +12120,16 @@ button.history-row.selected {
 
 .price-was {
   color: var(--text-dim);
+}
+
+/* When the sale ends; orange with its time on the last day */
+.price-until {
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.price-until.last-day {
+  color: var(--text-orange);
 }
 
 /* A game window and, on a phone, its trailer panel below it (GameDialog.tsx, GameCalendar.tsx) */
