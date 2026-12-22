@@ -24,6 +24,14 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** une image ajoutée au milieu d’un texte laissait des lignes vides
 - **Corrigé :** Épingler au Board ne faisait rien avec une image seule
 - **Corrigé :** fermer une note trop vite pouvait perdre une image sans le dire
+- **Corrigé :** les liens vers une ligne cassaient quand on la déplaçait
+- **Corrigé :** Historique et conflits rataient une image remplacée par une autre
+- **Corrigé :** liste [[ : deux notes du même nom étaient confondues
+- **Corrigé :** liste [[ : les notes avec un # dans leur nom (C#) manquaient
+
+**Board**
+- **Corrigé :** une nouvelle carte vide disparaissait en ouvrant son menu
+- **Corrigé :** des cartes créées sur les deux appareils ne se triaient plus
 
 **Rappels**
 - **Corrigé :** connecter Google Agenda sur la version web échouait toujours

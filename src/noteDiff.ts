@@ -94,7 +94,8 @@ function toLines(doc: JSONContent | null): Line[] {
         return
       }
       case 'image':
-        return add('image', depth, [{ text: '[image]', marks: undefined, markKey: '' }], path)
+        // Its id counts, or another picture in the same place would look unchanged
+        return add('image', depth, [{ text: '[image]', marks: undefined, markKey: node.attrs?.id ?? '' }], path)
       case 'horizontalRule':
         return add('rule', depth, [], path)
       case 'tableRow': {
@@ -156,6 +157,9 @@ function tokenize(content: JSONContent[] | undefined): Token[] {
 
 // ---------- Comparing words ----------
 
+// An image's token (no marks, its id as the key): another picture is a removed and an added one, not a new formatting
+const isImage = (token: Token) => !token.marks && token.markKey !== ''
+
 function diffWords(a: Token[], b: Token[]): Segment[] {
   const segments: Segment[] = []
   const push = (type: Segment['type'], token: Token, before?: Token) => {
@@ -170,7 +174,7 @@ function diffWords(a: Token[], b: Token[]): Segment[] {
   let removed: Token[] = []
   let added: Token[] = []
   const flush = () => {
-    const sameWords = removed.length === added.length && removed.every((t, i) => t.text === added[i].text)
+    const sameWords = removed.length === added.length && removed.every((t, i) => t.text === added[i].text && !isImage(t))
     if (removed.length && sameWords) added.forEach((t, i) => push('formatted', t, removed[i]))
     else {
       removed.forEach((t) => push('removed', t))

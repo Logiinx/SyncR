@@ -745,7 +745,7 @@ function groupSummary(group: CardLine[], open: boolean, toggle: () => void) {
   root.contentEditable = 'false'
   root.innerHTML = CHEVRON
   for (const { preview } of group.slice(0, 8)) root.append(picture('link-card-icon', iconSources(preview)))
-  root.append(element('span', 'link-group-count', `${group.length} links`))
+  root.append(element('span', 'link-group-count', plural(group.length, '{n} link', '{n} links')))
   root.addEventListener('mousedown', (event) => event.preventDefault())
   root.addEventListener('click', toggle)
   return root

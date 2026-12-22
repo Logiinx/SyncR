@@ -109,14 +109,26 @@ export const NoteLinks = Extension.create({
 
   addProseMirrorPlugins() {
     watchTargets()
+    let moving: Selection | null = null // what a drop is moving within this note
     return [
       // Copy + paste in the same note would give two blocks the same id: the copy loses it.
-      // (Cut + paste keeps it: the original is gone by then, so links still work.)
+      // (Cut + paste keeps it: the original is gone by then, so links still work. So does a block
+      // dragged elsewhere in the note: a drop is a paste too, before the original is removed.)
       new Plugin({
         props: {
+          handleDOMEvents: {
+            drop: (view, event) => {
+              const copies = /Mac/.test(navigator.platform) ? event.altKey : event.ctrlKey // as ProseMirror decides
+              moving = copies ? null : (view.dragging as { node?: Selection } | null)?.node ?? (view.dragging && view.state.selection)
+              return false
+            },
+          },
           transformPasted: (slice, view) => {
+            const moved = moving
+            moving = null
             const existing = new Set<string>()
-            view.state.doc.descendants((node) => {
+            view.state.doc.descendants((node, pos) => {
+              if (moved && pos >= moved.from && pos + node.nodeSize <= moved.to) return false // leaves its place
               if (node.attrs.blockId) existing.add(node.attrs.blockId)
             })
             return existing.size ? stripIds(slice, existing) : slice

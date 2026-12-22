@@ -24,6 +24,14 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a picture added inside a text left empty lines around it
 - **Fixed:** Pin to Board did nothing with only a picture selected
 - **Fixed:** closing a note too soon could lose a picture without a word
+- **Fixed:** links to a line stopped working after dragging that line
+- **Fixed:** History and conflicts missed a picture swapped for another
+- **Fixed:** [[ list: two notes with the same name got mixed up
+- **Fixed:** [[ list: notes with a # in their name (C#) weren’t found
+
+**Board**
+- **Fixed:** a new, still empty card vanished when using its own menu
+- **Fixed:** cards made on both devices at once couldn’t be sorted
 
 **Reminders**
 - **Fixed:** connecting Google Calendar on the web version always failed

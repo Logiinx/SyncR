@@ -19,6 +19,9 @@ declare module '@tiptap/core' {
   }
 }
 
+// The note whose parts were asked for in the list (Tab, ›): by its name alone it could be another one
+let entered: { noteId: string; title: string } | null = null
+
 interface PickItem {
   key: string
   noteId: string
@@ -29,13 +32,14 @@ interface PickItem {
   depth: number // sections inside sections, for indenting
   kind: 'note' | 'heading' | 'section'
   current: boolean // the note being edited
+  inNote: boolean // the list shows this note's parts, not notes
 }
 
 const MAX_NOTES = 30
 
 const textOf = (node?: JSONContent): string => node?.text ?? node?.content?.map(textOf).join('') ?? ''
 
-type Part = Omit<PickItem, 'noteId' | 'title' | 'current' | 'key'>
+type Part = Omit<PickItem, 'noteId' | 'title' | 'current' | 'inNote' | 'key'>
 
 // Headings and section titles of a note, in order
 function outline(content: JSONContent | null | undefined, path: number[] = [], depth = 0, out: Part[] = []) {
@@ -56,12 +60,14 @@ function outline(content: JSONContent | null | undefined, path: number[] = [], d
 async function findItems(query: string, editor: Editor): Promise<PickItem[]> {
   const currentId = editor.storage.notePicker.noteId
   const notes = await db.notes.orderBy('updatedAt').reverse().toArray()
-  const hash = query.lastIndexOf('#')
+  const picked = entered && query.startsWith(`${entered.title}#`) ? entered : null
+  const hash = picked ? picked.title.length : query.lastIndexOf('#')
+  const q = query.trim().toLowerCase()
+  const named = notes.filter((note) => noteTitle(note).toLowerCase().includes(q))
 
-  if (hash === -1) {
-    const q = query.trim().toLowerCase()
-    return notes
-      .filter((note) => noteTitle(note).toLowerCase().includes(q))
+  // No "#", or one that's in a note's name ("C# tips")
+  if (hash === -1 || (!picked && named.length)) {
+    return named
       .slice(0, MAX_NOTES)
       .map((note) => ({
         key: note.id,
@@ -73,6 +79,7 @@ async function findItems(query: string, editor: Editor): Promise<PickItem[]> {
         depth: 0,
         kind: 'note',
         current: note.id === currentId,
+        inNote: false,
       }))
   }
 
@@ -80,13 +87,14 @@ async function findItems(query: string, editor: Editor): Promise<PickItem[]> {
   const noteQuery = query.slice(0, hash).trim().toLowerCase()
   const partQuery = query.slice(hash + 1).trim().toLowerCase()
   const note =
+    notes.find((n) => n.id === picked?.noteId) ??
     notes.find((n) => noteTitle(n).toLowerCase() === noteQuery) ??
     notes.find((n) => noteTitle(n).toLowerCase().includes(noteQuery))
   if (!note) return []
   const current = note.id === currentId
   // The note being edited: its newest content is in the editor, not saved yet
   const content = current ? editor.getJSON() : note.content
-  const base = { noteId: note.id, title: noteTitle(note), current }
+  const base = { noteId: note.id, title: noteTitle(note), current, inNote: true }
   const parts = outline(content)
     .filter((p) => p.part!.toLowerCase().includes(partQuery))
     .map((p) => ({ ...base, ...p, key: `${note.id}/${p.path.join('.')}` }))
@@ -179,6 +187,7 @@ export const NotePicker = Extension.create({
               return component?.ref?.onKeyDown(props) ?? false
             },
             onExit: () => {
+              entered = null
               back.end()
               if (component) closeCopy(component.element as HTMLElement)
               unmount?.()
@@ -202,17 +211,18 @@ const ICONS = { note: FileText, heading: Heading, section: FoldVertical }
 
 // Same look as the "/" menu
 const NotePickerList = forwardRef<PickerHandle, PickerProps>(function NotePickerList(
-  { items, command, editor, range, query },
+  { items, command, editor, range },
   ref,
 ) {
   const [selected, setSelected] = useState(0)
   // "[[Title#…": the list shows one note's parts, otherwise it lists notes
-  const showsNotes = !query.includes('#')
+  const showsNotes = !items[0]?.inNote
   useEffect(() => setSelected(0), [items])
 
   // Show the note's headings and sections: the typed text becomes "[[Title#"
   function openNote(item: PickItem) {
-    editor.chain().focus().insertContentAt(range, `[[${item.title}#`).run()
+    entered = { noteId: item.noteId, title: item.title }
+    editor.chain().focus().insertContentAt(range, { type: 'text', text: `[[${item.title}#` }).run()
   }
 
   useImperativeHandle(ref, () => ({
