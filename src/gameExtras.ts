@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { t } from './i18n'
+import { t, textKey, type TextKey } from './i18n'
 import { db, type GameExtrasRow } from './db'
 import { igdb, isComplete, loadConnection } from './igdb'
 import { gameId } from './games'
@@ -13,7 +13,7 @@ import { gameId } from './games'
 export interface GameExtras {
   developers: string[]
   publishers: string[]
-  modes: string[] // "Single player", "Co-operative"…
+  modes: string[] // in IGDB's English: "Single player", "Co-operative"… (shown with modeNames)
   trailer?: { id: string; name: string } // a YouTube video id
 }
 
@@ -30,6 +30,25 @@ const AGAIN_AFTER = 7 * 86_400_000
 const REST_MS = 250 // the mouse resting on a game before its details load (not while just passing over)
 // i18n-ok
 const FIELDS = 'id, involved_companies.company.name, involved_companies.developer, involved_companies.publisher, game_modes.name, videos.video_id, videos.name'
+
+// All of IGDB's modes (checked 2026-12-22)
+const MODES: TextKey[] = [
+  textKey('Single player'),
+  textKey('Multiplayer'),
+  textKey('Co-operative'),
+  textKey('Split screen'),
+  textKey('Massively Multiplayer Online (MMO)'),
+  textKey('Battle Royale'),
+]
+
+// "Un joueur, Coopération". A mode IGDB adds later stays in English.
+export const modeNames = (modes: string[]) =>
+  modes
+    .map((mode) => {
+      const text = MODES.find((name) => name === mode)
+      return text ? t(text) : mode
+    })
+    .join(', ')
 
 // The newest video with "trailer" in its name (IGDB ids grow over time), else the newest video
 function pickTrailer(videos: IgdbExtras['videos'] = []) {

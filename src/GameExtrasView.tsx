@@ -7,7 +7,7 @@ import { useShortPlaytime } from './gamesOptions'
 import BackButton from './BackButton'
 import Window from './Window'
 import CloseButton from './CloseButton'
-import { useGameExtras } from './gameExtras'
+import { modeNames, useGameExtras } from './gameExtras'
 import { openLink } from './links'
 import TrailerPlayer from './TrailerPlayer'
 import { playerHere } from './videoLinks'
@@ -24,19 +24,19 @@ export function GameExtrasInfo({ igdbId }: { igdbId: number }) {
   const extras = useGameExtras(igdbId)
   if (extras === undefined) return <ExtrasPlaceholder />
   if (!extras) return null
-  const lines: [TextKey, string[]][] = [
-    [textKey('Developer'), extras.developers],
-    [textKey('Publisher'), extras.publishers],
-    [textKey('Modes'), extras.modes],
+  const lines: [TextKey, string][] = [
+    [textKey('Developer'), extras.developers.join(', ')],
+    [textKey('Publisher'), extras.publishers.join(', ')],
+    [textKey('Modes'), modeNames(extras.modes)],
   ]
   return (
     <dl className="game-extras">
       {lines
-        .filter(([, values]) => values.length > 0)
-        .map(([label, values]) => (
+        .filter(([, names]) => names)
+        .map(([label, names]) => (
           <div key={label}>
             <dt>{t(label)}</dt>
-            <dd>{values.join(', ')}</dd>
+            <dd>{names}</dd>
           </div>
         ))}
     </dl>
@@ -435,7 +435,7 @@ export function TrailerTheater(props: {
   const ownPlayer = playerHere() // our player where the Video tab shows (TrailerPlayer)
   const trailer = extras?.trailer
   if (!trailer) return null
-  const details = [props.release, props.platforms, extras.modes.join(', ')].filter(Boolean)
+  const details = [props.release, props.platforms, modeNames(extras.modes)].filter(Boolean)
   const companies = [
     extras.developers.length > 0 && t('Developer: {names}', { names: extras.developers.join(', ') }),
     extras.publishers.length > 0 && t('Publisher: {names}', { names: extras.publishers.join(', ') }),

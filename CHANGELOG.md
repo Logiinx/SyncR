@@ -19,6 +19,9 @@ All notable changes to SyncR. Newest version first.
 - **Better:** a line says why when Gmail refuses to delete, archive or mark an email
 - **Fixed:** Escape did nothing after a click inside an email
 
+**Games**
+- **Fixed:** game modes showed in English when SyncR is in French
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

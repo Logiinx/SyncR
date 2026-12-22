@@ -19,6 +19,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** une ligne dit pourquoi Gmail refuse de supprimer, archiver ou marquer un e-mail
 - **Corrigé :** Échap ne faisait rien après un clic dans un e-mail
 
+**Jeux**
+- **Corrigé :** les modes de jeu s’affichaient en anglais (« Un joueur », « Coopération »…)
+
 ## [2.12.3] - 2026-12-22
 
 **Board**
