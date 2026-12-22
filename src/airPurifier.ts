@@ -53,10 +53,10 @@ export const useAirPurifier = () => useSyncExternalStore(subscribeAirPurifier, (
 export const PURIFIER_TAB = 'air-purifier'
 export const usePurifierPage = () => useAirPurifier().on && (isAndroidApp() || import.meta.env.DEV)
 
-// "5 s", "15 min", "Only when opened" (the remote)
 // The purifier's name in the remote, the strip's tooltip and the filter card
 export const PURIFIER_NAME = 'Levoit Core 300S' // i18n-ok
 
+// "5 s", "15 min", "Only when opened" (the remote)
 export function refreshText(seconds: number) {
   if (seconds <= 0) return t('Only when opened|refresh') // the remote
   if (seconds < 60) return t('{n} s', { n: seconds })

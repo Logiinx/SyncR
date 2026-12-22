@@ -193,7 +193,6 @@ export const receivedFadeCards = (cards: Received[]) =>
 
 // --- The card's words ----------------------------------------------------------------------------
 
-
 // The file's or folder's name, or "3 files"
 export function receivedTitle(card: Received) {
   const batch = card.batch

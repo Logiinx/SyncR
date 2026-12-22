@@ -40,36 +40,36 @@ function ReceivedCard({ card, fading }: { card: Received; fading: boolean }) {
       : [close]
   return (
     <DragRow className="drag-card" sides={card.state === 'receiving' ? NO_SIDES : CLOSE_SIDES} unread={false} leaves={() => true} onDrag={() => closeReceived(card)}>
-    <div className={`reminder-alert bar-card phone-card received-card${failed ? ' corner-card' : ''}${fading ? ' fading' : ''}`} style={style}>
-      <div className="reminder-alert-body">
-        <span className="mail-card-top">
-          <span className="mail-letter">
-            <Download size={16} />
-          </span>
-          <span className="mail-card-who">
-            <span className="mail-card-line">
-              <span className="mail-card-from" title={card.items.join('\n') || undefined}>
-                {receivedTitle(card)}
+      <div className={`reminder-alert bar-card phone-card received-card${failed ? ' corner-card' : ''}${fading ? ' fading' : ''}`} style={style}>
+        <div className="reminder-alert-body">
+          <span className="mail-card-top">
+            <span className="mail-letter">
+              <Download size={16} />
+            </span>
+            <span className="mail-card-who">
+              <span className="mail-card-line">
+                <span className="mail-card-from" title={card.items.join('\n') || undefined}>
+                  {receivedTitle(card)}
+                </span>
+                <span className="mail-card-time">{formatDue(card.at)}</span>
               </span>
-              <span className="mail-card-time">{formatDue(card.at)}</span>
-            </span>
-            <span className="mail-card-account">
-              <span className="mail-alert-account">{t('From {name}', { name: card.phone })}</span>
+              <span className="mail-card-account">
+                <span className="mail-alert-account">{t('From {name}', { name: card.phone })}</span>
+              </span>
             </span>
           </span>
-        </span>
-        <span className={`received-line${failed ? ' failed' : ''}`} title={card.state === 'received' ? card.folder : line}>
-          {line}
-        </span>
-        {card.state === 'receiving' && (
-          <span className="phone-send-bar">
-            <i style={{ width: `${share * 100}%` }} />
+          <span className={`received-line${failed ? ' failed' : ''}`} title={card.state === 'received' ? card.folder : line}>
+            {line}
           </span>
-        )}
+          {card.state === 'receiving' && (
+            <span className="phone-send-bar">
+              <i style={{ width: `${share * 100}%` }} />
+            </span>
+          )}
+        </div>
+        {failed ? <CornerClose button={close} /> : <CardBar buttons={bar} />}
+        {card.problem && <div className="phone-card-problem">{t('Couldn’t open it: moved or deleted?')}</div>}
       </div>
-      {failed ? <CornerClose button={close} /> : <CardBar buttons={bar} />}
-      {card.problem && <div className="phone-card-problem">{t('Couldn’t open it: moved or deleted?')}</div>}
-    </div>
     </DragRow>
   )
 }
