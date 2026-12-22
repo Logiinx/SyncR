@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Synchronisation**
 - **Corrigé :** écrire quand la modification de l’autre appareil arrivait pouvait l’effacer
+- **Corrigé :** cartes et jeux disparaissaient en connectant un Dropbox vide
 
 **Vidéo** (PC uniquement)
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées

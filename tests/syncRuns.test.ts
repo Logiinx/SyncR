@@ -286,11 +286,12 @@ describe('the saved file list missing our own last writes', () => {
   }
 
   test.fails('a card just sent stays on the Board', async () => {
+    await db.cards.add(card('old'))
     await sync()
     await db.cards.add(card('new'))
     const cursor = await syncWithoutTidy()
     await sync(cursor)
-    expect(await db.cards.count()).toBe(1)
+    expect(await db.cards.count()).toBe(2)
   })
 
   test.fails('a note just sent, then typed on: no conflict with myself', async () => {
@@ -313,7 +314,7 @@ describe('Board, Games and settings', () => {
     expect((await db.cards.toArray()).map((row) => row.id)).toEqual(['b'])
   })
 
-  test.fails('another, empty Dropbox: everything is sent there, nothing is removed here', async () => {
+  test('another, empty Dropbox: everything is sent there, nothing is removed here', async () => {
     await db.cards.bulkAdd([card('a'), card('b')])
     await db.settings.put({ name: 'color-rules', value: [1], updatedAt: 1000 })
     await db.notes.add(note('n', 'one', 1000))

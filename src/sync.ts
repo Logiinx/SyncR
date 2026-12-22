@@ -795,11 +795,15 @@ async function syncRecords<T extends SyncedRecord, TInsert>(
   const ids = new Set([...remoteRevs.keys(), ...locals.keys()])
   const outgoing: { id: string; local: T; remoteRev: string | undefined }[] = [] // sent together below
   const gone: string[] = []
+  // Not one of the records synced before is there: another Dropbox (another account, or its files
+  // deleted by hand), not deletions. Nothing is removed here, everything is sent again.
+  const syncedBefore = [...locals].filter(([, record]) => record.syncedRev)
+  const otherDropbox = syncedBefore.length > 0 && syncedBefore.every(([id]) => !remoteRevs.has(id))
   // A few records at a time (each record is handled on its own)
   await forEachAtOnce(ids, async (id) => {
     const local = locals.get(id)
     const remoteRev = remoteRevs.get(id)
-    const changedHere = local !== undefined && local.updatedAt !== local.syncedUpdatedAt
+    const changedHere = local !== undefined && (otherDropbox || local.updatedAt !== local.syncedUpdatedAt)
     const changedThere = remoteRev !== undefined && remoteRev !== local?.syncedRev
 
     // Not in Dropbox, and deleted here, or synced before and unchanged (another device removed
