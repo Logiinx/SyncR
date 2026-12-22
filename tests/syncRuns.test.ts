@@ -243,7 +243,7 @@ describe('a sync at a bad moment', () => {
     after = () => {}
   }
 
-  test.fails('answer lost, then typed on: no conflict with myself', async () => {
+  test('answer lost, then typed on: no conflict with myself', async () => {
     await db.notes.add(note('n', 'one', 1000))
     await sync()
     await loseAnswer('one two', 2000)
@@ -251,6 +251,19 @@ describe('a sync at a bad moment', () => {
     expect((await sync()).conflicts).toBe(0)
     expect(await texts()).toEqual(['one two three'])
     expect((await inDropbox('/notes/n')).text).toBe('one two three')
+  })
+
+  test('answer lost, then the next upload fails too: still no conflict with myself', async () => {
+    await db.notes.add(note('n', 'one', 1000))
+    await sync()
+    await loseAnswer('one two', 2000)
+    await db.notes.update('n', { text: 'one two three', updatedAt: 3000 })
+    before = async (endpoint) => { if (endpoint === 'files/upload') throw new TypeError('offline') }
+    await expect(sync()).rejects.toThrow('offline')
+    before = async () => {}
+    await db.notes.update('n', { text: 'one two three four', updatedAt: 4000 })
+    await sync()
+    expect(await texts()).toEqual(['one two three four'])
   })
 
   test('answer lost, then edited there too: still a conflict copy', async () => {
@@ -263,7 +276,7 @@ describe('a sync at a bad moment', () => {
     expect(await texts()).toEqual(['here', 'there'])
   })
 
-  test.fails('answer lost, then deleted: it stays deleted', async () => {
+  test('answer lost, then deleted: it stays deleted', async () => {
     await db.notes.add(note('n', 'one', 1000))
     await sync()
     await loseAnswer('one two', 2000)

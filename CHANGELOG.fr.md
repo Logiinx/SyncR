@@ -8,6 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** écrire quand la modification de l’autre appareil arrivait pouvait l’effacer
 - **Corrigé :** cartes et jeux disparaissaient en connectant un Dropbox vide
 - **Corrigé :** notes supprimées qui revenaient après une coupure de connexion
+- **Corrigé :** copies de conflit inutiles après une coupure de connexion
 - **Corrigé :** une nouvelle carte pouvait quitter le Board un instant
 
 **Vidéo** (PC uniquement)

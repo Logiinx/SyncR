@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** typing as the other device's edit arrived could erase that edit
 - **Fixed:** Board cards and games vanished after connecting an empty Dropbox
 - **Fixed:** deleted notes that came back when the connection was cut
+- **Fixed:** needless conflict copies when the connection was cut
 - **Fixed:** a new card could leave the Board for a moment
 
 **Video** (PC only)

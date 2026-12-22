@@ -14,6 +14,7 @@ import {
 import { decrypt, encrypt, getKey } from './crypto'
 import { clockTime, yearDate } from './dates'
 import { deviceName } from './device'
+import { read, write } from './localState'
 import { hasVideo } from './platform'
 import { syncHistory } from './historySync'
 import { removedFiles, removeVideosOf } from './videoTidy'
@@ -284,6 +285,11 @@ async function uploadAll<T>(
   if (wasRefused && refused) throw new RetrySoonError(refused())
 }
 
+// The version of each note this device last sent (id -> its updatedAt), noted before sending. When
+// the connection dies after Dropbox saved a note but before its answer, this tells that version
+// from an edit made on the other device. In localStorage, as the app may be closed right then.
+const SENDING_KEY = 'syncr.sync.sending'
+
 let running = false
 let askedLess = false // this sync used the saved file list without asking Dropbox (remoteListing)
 let listComplete = false // the saved file list has everything this device wrote (step 7)
@@ -316,6 +322,8 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   // ---------- Encrypted read / write ----------
 
   async function noteFile(note: Note, mode: 'add' | { update: string }): Promise<Upload> {
+    sending[note.id] = note.updatedAt
+    write(SENDING_KEY, sending)
     const data: RemoteNote = { ...note, device: deviceName() }
     return { path: notePath(note.id), data: await encrypt(key!, new TextEncoder().encode(JSON.stringify(data))), mode }
   }
@@ -427,6 +435,13 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   }
   const synced = new Map((await db.synced.toArray()).map((s) => [s.id, s]))
   const isChangedLocally = (note: Note) => synced.get(note.id)?.updatedAt !== note.updatedAt
+  const sending = read<Record<string, number>>(SENDING_KEY, {}) // see SENDING_KEY
+  for (const [id, updatedAt] of Object.entries(sending)) {
+    if (synced.get(id)?.updatedAt === updatedAt) delete sending[id] // its answer arrived
+  }
+  // Dropbox has a version this device sent or received before: nobody edited it there since
+  const isKnownVersion = (remote: RemoteNote) =>
+    [synced.get(remote.id)?.updatedAt, sending[remote.id]].includes(remote.updatedAt)
   const done = new Set<string>() // notes fully handled by an earlier step
   await countGlows(remoteNotes, remoteDeleted, synced, remoteRecords.get('cards')!)
   const imagesUsedIn = (notes: Note[]) => new Set(notes.flatMap((n) => imageIds(n.content)))
@@ -464,12 +479,14 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
     const id = deletion.id
     const remoteRev = remoteNotes.get(id)
     const last = synced.get(id)
-    if (remoteRev && last && remoteRev !== last.rev) {
+    const changedThere = remoteRev !== undefined && last !== undefined && remoteRev !== last.rev
+    const remote = changedThere ? await downloadNote(id) : null
+    const editedThere = changedThere && !(remote && isKnownVersion(remote))
+    if (editedThere) {
       // Edited on the other device after our last sync: the edit wins, the note comes back
       // (First the marker, if an earlier try left one: it would hide the note, see step 3)
       if (remoteDeleted.delete(id)) await deleteFile(deletedPath(id))
       await db.deletions.delete(id) // otherwise storeNote() would skip it
-      const remote = await downloadNote(id)
       if (remote) await storeNew(remote, remoteRev)
     } else if (remoteRev || last) {
       // Was in Dropbox: leave a marker for other devices, then remove the note file, only if
@@ -497,7 +514,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
     done.add(id)
     await db.transaction('rw', db.deletions, db.synced, async () => {
       await db.deletions.delete(id)
-      if (!remoteRev || remoteRev === last?.rev) await db.synced.delete(id)
+      if (!editedThere) await db.synced.delete(id)
     })
   }
 
@@ -578,6 +595,13 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
     if (!remote) return
     if (!changedHere || remote.updatedAt === local.updatedAt) {
       await storeEdit(remote, remoteRev, local.updatedAt)
+      return
+    }
+
+    if (isKnownVersion(remote)) {
+      // Only changed here. Noted first: if this upload fails too, the next sync still knows it
+      await db.synced.put({ id, rev: remoteRev, updatedAt: remote.updatedAt })
+      await uploadNote(local, { update: remoteRev })
       return
     }
 
