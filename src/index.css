@@ -1760,7 +1760,7 @@ button {
 /* Conflict copy marker in the notes list, before the title */
 .conflict-mark {
   margin-right: 5px;
-  vertical-align: -1px;
+  vertical-align: -2px;
   color: var(--warn);
 }
 
