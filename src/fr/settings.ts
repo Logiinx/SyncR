@@ -212,6 +212,10 @@ export const settings = {
   White: 'Blanc',
   'Close to the tray': 'Fermer dans la zone de notification',
   'Start and close': 'Démarrer et fermer',
+  'Quick card': 'Carte rapide',
+  'Ctrl+Alt+N writes a Board card from any app.': 'Ctrl+Alt+N partout : une nouvelle carte du Board.',
+  'A small box opens over the app you’re in. Enter saves the card, Escape closes the box and keeps the text. Off: other apps can use these keys.':
+    'Une petite boîte s’ouvre par-dessus l’application en cours. Entrée enregistre la carte, Échap ferme la boîte et garde le texte. Désactivé : ces touches restent libres pour les autres applications.',
   '✕ hides SyncR, so reminders keep working.': '✕ masque SyncR, pour que les rappels continuent.',
   'To quit: right-click the tray icon → Quit SyncR.': 'Pour quitter : clic droit sur l’icône de la zone de notification → Quitter SyncR.',
   'Start with Windows': 'Démarrer avec Windows',
@@ -766,6 +770,7 @@ export const settings = {
   'Chat or subtitles': 'Chat ou sous-titres',
   'Twitch: the chat. Other videos: subtitles.': 'Twitch : le chat. Autres vidéos : les sous-titres.',
   'Anywhere in Windows': 'Partout dans Windows',
+  'Enter saves it. Shift+Enter: new line.': 'Entrée l’enregistre. Maj+Entrée : nouvelle ligne.',
   'Widget size': 'Taille du widget',
   'Over the Hardware or Spotify widget.': 'Sur le widget Matériel ou Spotify.',
   // Air purifier (AirPurifierSettings.tsx, airPurifier.ts)

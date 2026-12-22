@@ -2,6 +2,8 @@
 export const board = {
   'Hide the Board': 'Masquer le Board',
   'New card': 'Nouvelle carte',
+  // The quick card's badge (quickCard.tsx): short, it shows in a small box
+  'Not saved: still in the box': 'Non enregistrée : encore dans la boîte',
   Normal: 'Normale',
   Priority: 'Prioritaire',
   'Card deleted': 'Carte supprimée',

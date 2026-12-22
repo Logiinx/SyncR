@@ -44,6 +44,7 @@ import MailSection from './MailSettings'
 import { useModuleOn } from './modules'
 import { useMouseBattery } from './mouseBattery'
 import { useBlackScreen } from './blackScreen'
+import { saveQuickCard, useQuickCard } from './quickCardSave'
 import { useKeyboardLanguage } from './keyboardLanguage'
 import KeyboardLanguageSection from './KeyboardLanguageSettings'
 import BadgeSection from './BadgeSettings'
@@ -230,6 +231,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const [showRules, setShowRules] = useState(false)
   const mouseBattery = useMouseBattery()
   const blackScreen = useBlackScreen()
+  const quickCard = useQuickCard()
   const keyboardLanguage = useKeyboardLanguage()
   const windowLayout = useWindowLayout()
   const hardware = useHardware()
@@ -725,6 +727,14 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           checked={background.closeToTray}
           onChange={(e) => updateBackground({ closeToTray: e.target.checked })}
         />
+      </SettingRow>
+      <h4 className="settings-card-sub">{t('Board')}</h4>
+      <SettingRow
+        label={t('Quick card')}
+        desc={t('Ctrl+Alt+N writes a Board card from any app.')}
+        about={t('A small box opens over the app you’re in. Enter saves the card, Escape closes the box and keeps the text. Off: other apps can use these keys.')}
+      >
+        <input type="checkbox" checked={quickCard.on} onChange={(e) => saveQuickCard({ on: e.target.checked })} />
       </SettingRow>
       <h4 className="settings-card-sub">{t('Updates')}</h4>
       <SettingRow

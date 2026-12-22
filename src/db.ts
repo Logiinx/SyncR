@@ -748,14 +748,17 @@ async function nextOrder() {
 
 // A new card at the bottom of its part: empty by default ("+"), with content ("Pin"), or a game.
 // In a group (its menu → New card): at the bottom of the group, with its color if it colors its cards.
+// id: given when the same card may be asked for twice (quickCardSave.ts); the second time does nothing.
 export async function createCard(start?: {
+  id?: string
   content: JSONContent | null
   text: string
   priority: boolean
   game?: Card['game']
 }, groupId?: string): Promise<string> {
   const now = Date.now()
-  const id = crypto.randomUUID()
+  const id = start?.id ?? crypto.randomUUID()
+  if (start?.id && (await db.cards.get(id))) return id
   const order = await nextOrder()
   const group = groupId ? await db.cards.get(groupId) : undefined
   await db.cards.add({

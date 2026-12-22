@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Board**
+- **New:** quick card: Ctrl+Alt+N in any app writes a Board card (PC only)
+
 **Video** (PC only)
 - **Better:** YouTube lives open at the newest moment, not 20 s behind
 - **Changed:** the Live badge is solid red with white text again

@@ -28,6 +28,7 @@ import ColorPicker from './ColorPicker'
 import ContextMenu from './ContextMenu'
 import { canMakeCodeBlock, codeBlockToParagraphs, selectionToCodeBlock } from './codeBlock'
 import { createCard, imageIds } from './db'
+import { textDoc } from './textDoc'
 import { outOfTitle } from './dragSections'
 import { insertImages } from './image'
 import { hasLineBreaks, splitLineBreaks } from './lineBreaks'
@@ -133,13 +134,7 @@ function Toolbar(props: { editor: Editor; noteId: string; title: string; conflic
     try {
       editor.schema.nodeFromJSON(content).check()
     } catch {
-      content = {
-        type: 'doc',
-        content: text.split('\n').map((line) => ({
-          type: 'paragraph',
-          content: line ? [{ type: 'text', text: line }] : undefined,
-        })),
-      }
+      content = textDoc(text)
     }
     await createCard({ content, text, priority: true })
     window.dispatchEvent(new Event('open-board')) // App.tsx: shows the Board if it's hidden

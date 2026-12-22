@@ -6,6 +6,7 @@ import { useModuleOn } from './modules'
 import { useVideoEnabled } from './video'
 import { useWindowLayout } from './windowLayout'
 import { useBlackScreen } from './blackScreen'
+import { useQuickCard } from './quickCardSave'
 import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
 import { usePairing } from './phoneLink'
@@ -26,6 +27,7 @@ export default function ShortcutsSection() {
   const videoModule = useModuleOn('video')
   const windowLayout = useWindowLayout()
   const blackScreen = useBlackScreen()
+  const quickCard = useQuickCard()
   const hardware = useHardware()
   const spotify = useSpotify()
   const paired = usePairing() !== null // Ctrl+Alt+C exists only then (phoneClipboard.ts)
@@ -97,6 +99,7 @@ export default function ShortcutsSection() {
     {
       title: t('Anywhere in Windows'),
       lines: [
+        pc && quickCard.on && { name: t('Quick card'), desc: t('Enter saves it. Shift+Enter: new line.'), keys: [keys('Ctrl', 'Alt', 'N')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Save the window in front'), keys: [keys('Ctrl', 'Alt', 'S')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Put it back'), keys: [keys('Ctrl', 'Alt', 'R')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Put back every saved window'), keys: [keys('Ctrl', 'Alt', shift, 'R')] }, // i18n-ok

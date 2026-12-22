@@ -51,6 +51,8 @@ fn main() {
     "start_link_shortcut",
     "quick_card_config",
     "quick_card",
+    "quick_card_save",
+    "quick_card_saved",
     "screen_names",
     "black_screen_config",
     "badge_config",

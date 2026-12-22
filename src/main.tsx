@@ -22,6 +22,7 @@ import { followLinkSites } from './linkPreviews'
 import { startMouseBattery } from './mouseBattery'
 import { startBlackScreen } from './blackScreen'
 import { startBadge } from './badge'
+import { lockQuickCard, startQuickCard } from './quickCardSave'
 import { startKeyboardLanguage } from './keyboardLanguage'
 import { followWindowLayout } from './windowLayout'
 import { startHardware } from './hardware'
@@ -95,9 +96,11 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     void startPhoneReceived()
     startAirPurifier() // needs the VeSync sign-in, decrypted above
     startPurifierStrip()
+    startQuickCard().catch(console.error)
     root.render(<StrictMode><App /></StrictMode>)
     ready()
   }
+  if (state === 'locked') lockQuickCard()
   if (state === 'locked') root.render(<StrictMode><LockScreen onUnlocked={showApp} /></StrictMode>)
   else if (state === 'key-missing') root.render(<StrictMode><KeyMissing /></StrictMode>)
   else if (isPopup) {

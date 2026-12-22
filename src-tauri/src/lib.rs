@@ -685,6 +685,8 @@ pub fn run() {
       link_shortcut::start_link_shortcut,
       quick_card::quick_card_config,
       quick_card::quick_card,
+      quick_card::quick_card_save,
+      quick_card::quick_card_saved,
       screens::screen_names,
       black_screen::black_screen_config,
       badge::badge_config,

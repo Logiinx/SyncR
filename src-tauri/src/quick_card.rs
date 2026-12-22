@@ -3,14 +3,15 @@
 // window, in the upper middle of the screen the mouse is on. It closes by itself when another window
 // takes the focus; closed by its own keys, the focus goes back to the window it came from.
 // Made at the first press, then kept hidden: the next presses show it at once, and what was typed
-// is still in it. The shortcut has a thread of its own and is held only while the setting is on.
+// is still in it. The box can't open the notes: its text goes to the main window, which saves it and
+// answers (quickCardSave.ts). The shortcut has a thread of its own and is held only while the setting is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use crate::badge::{Badge, Click, Mark};
 use crate::widget_place::{monitor_dpi, work_area};
 use std::sync::{mpsc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use windows_sys::Win32::Foundation::{HWND, POINT};
 use windows_sys::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
@@ -288,10 +289,34 @@ fn hide(app: &AppHandle) {
   let _ = window.hide();
 }
 
-// From the box's page: "loaded" (its page is in), "ready" (the box is drawn, this big: show it),
-// "close"
+// ---------- Saving ----------
+
+#[derive(serde::Serialize, Clone)]
+struct Written {
+  id: String,
+  text: String,
+}
+
+// From the box's page: Enter. The main window saves the text as a card with this id.
 #[tauri::command]
-pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Option<f64>) {
+pub fn quick_card_save(app: AppHandle, id: String, text: String) -> Result<(), String> {
+  app.emit_to("main", "quick-card-save", Written { id, text }).map_err(|e| e.to_string())
+}
+
+// From the main window: that card is saved, or couldn't be. The box then forgets its text, or
+// takes it back.
+#[tauri::command]
+pub fn quick_card_saved(app: AppHandle, id: String, ok: bool) {
+  let Ok(id) = serde_json::to_string(&id) else { return };
+  if let Some(window) = app.get_webview_window(QUICK_CARD) {
+    let _ = window.eval(format!("window.quickCardSaved?.({id}, {ok})"));
+  }
+}
+
+// From the box's page: "loaded" (its page is in), "ready" (the box is drawn, this big: show it),
+// "close", "saved" and "not-saved" (the badge says `text`)
+#[tauri::command]
+pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Option<f64>, text: Option<String>) {
   match action.as_str() {
     // Open or on its way: the page was loaded again (F5), its box is drawn again
     "loaded" => {
@@ -321,6 +346,10 @@ pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Op
       if step(Stage::Open, Stage::Waiting) || step(Stage::Closing, Stage::Waiting) {
         hide(&app);
       }
+    }
+    "saved" | "not-saved" => {
+      let mark = if action == "saved" { Mark::Done } else { Mark::NotDone };
+      crate::badge::show(Badge { mark: Some(mark), text: text.unwrap_or_default(), click: Click::Nothing });
     }
     _ => {}
   }
