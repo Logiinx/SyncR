@@ -20,6 +20,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Escape did nothing after a click inside an email
 
 **Games**
+- **Better:** the Calendar stays up to date when SyncR is open for days
 - **Fixed:** game modes showed in English when SyncR is in French
 
 ## [2.12.3] - 2026-12-22

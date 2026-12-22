@@ -3,7 +3,8 @@ import { t } from './i18n'
 import { monthName, monthTitle } from './dates'
 import { CalendarDays, List } from 'lucide-react'
 import { addGame, gameId, releaseText, statusLabel, tabOf } from './games'
-import { CALENDAR_MONTHS, popularUpcoming, type UpcomingGame } from './igdb'
+import { CALENDAR_MONTHS, type UpcomingGame } from './igdb'
+import { freshUpcoming, lastUpcoming } from './upcomingGames'
 import type { GameStatus } from './db'
 import Cover, { onCover } from './GameCover'
 import AddOrInList from './AddOrInList'
@@ -32,9 +33,6 @@ export const calendarLayouts = (): { value: CalendarLayout; label: React.ReactNo
 export const TOP_LEVELS = [100, 300, 500, 1000]
 export const DEFAULT_TOP = 500
 
-// Loaded once per app start (switching views doesn't ask IGDB again)
-let cache: Promise<UpcomingGame[]> | null = null
-
 function GameCalendar(props: {
   inList: Map<string, GameStatus>
   layout: CalendarLayout
@@ -43,27 +41,41 @@ function GameCalendar(props: {
   onMenu: (id: string, x: number, y: number, cover: boolean) => void // a game in your list: its right-click menu
 }) {
   const { inList, layout, top, onOpen, onMenu } = props
-  const [loaded, setLoaded] = useState<UpcomingGame[] | null>(null) // Steam's top 1000
+  const [loaded, setLoaded] = useState(lastUpcoming) // Steam's top 1000
   const [error, setError] = useState('')
   const [shown, setShown] = useState<UpcomingGame | null>(null) // the game in the popup
+  const [, setToday] = useState(() => dayKey(new Date())) // a new day draws the calendar again (today's mark)
   const narrow = useNarrow()
 
+  // On opening, and when coming back to SyncR with the calendar open: a newer list if this one is
+  // old. The old one stays on screen meanwhile, and if the load fails.
   useEffect(() => {
     let current = true
-    cache ??= popularUpcoming()
-    cache.then(
-      (found) => current && setLoaded(found),
-      (e) => {
-        cache = null // try again next time
-        if (current) setError(e instanceof Error ? e.message : String(e))
-      },
-    )
+    const check = () => {
+      setToday(dayKey(new Date()))
+      freshUpcoming().then(
+        (found) => {
+          if (!current) return
+          setLoaded(found)
+          setError('')
+        },
+        (e) => current && setError(e instanceof Error ? e.message : String(e)),
+      )
+    }
+    const onVisible = () => document.visibilityState === 'visible' && check()
+    check()
+    window.addEventListener('focus', check)
+    window.addEventListener('online', check) // after sleep, SyncR is often back before the network
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       current = false
+      window.removeEventListener('focus', check)
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])
 
-  if (error) return <p className="game-search-message error">{error}</p>
+  if (error && !loaded) return <p className="game-search-message error">{error}</p>
   if (!loaded) return <CalendarLoading grid={layout === 'grid' && !narrow} />
   const games = loaded.filter((g) => g.rank <= top) // the chosen level (top 100 / 300 / 500 / 1000)
   if (games.length === 0) return <p className="game-search-message">{t('No upcoming games found')}</p>
