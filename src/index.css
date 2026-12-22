@@ -7294,6 +7294,7 @@ button {
 }
 
 .settings-row.settings-row-sub > .settings-row-label {
+  box-sizing: border-box; /* the indent is part of the names' column: its control lines up with the others */
   padding-left: 14px;
 }
 
