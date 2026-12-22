@@ -5870,9 +5870,10 @@ button {
   background: var(--bg-sunken);
 }
 
-/* The sidebar entry's PM2.5 number (Sidebar.tsx), colored like the purifier's ring; right after
-   the name, like Mail's and Video's counts (the entries are only as wide as their text) */
+/* The sidebar entry's PM2.5 number (Sidebar.tsx), colored like the purifier's ring; at the
+   right end, like Mail's and Video's counts */
 .sidebar-purifier-value {
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 
@@ -8801,7 +8802,13 @@ button {
   color: var(--tab-phone);
 }
 
-/* The entry above the notes list (Sidebar.tsx) */
+/* The entries above the notes list (Sidebar.tsx), as wide as the note rows (a button alone is only
+   as wide as its text) */
+.sidebar-specials {
+  display: flex;
+  flex-direction: column;
+}
+
 .sidebar-games {
   display: flex;
   align-items: center;

@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Amélioré :** liste ☰ : Jeux, Mail, Vidéo… surlignés sur toute la largeur
+
 ## [2.12.0] - 2026-12-22
 
 **Vidéo** (PC uniquement)
