@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées
+- **Corrigé :** la liste sautait en glissant une musique dans la file
 
 **Application**
 - **Amélioré :** fichiers du téléphone : glisser une carte sur le côté la ferme (PC uniquement)

@@ -1210,11 +1210,11 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // The Queue's videos the search keeps (⏭ still goes through the whole Queue)
   const queuedShown = queued.filter(({ video, playlist }) => found(video, playlist))
   // A video the Queue would show, not in it yet, can be dragged into it (user, 2026-11-18). leaves:
-  // it then leaves its place, like a loose To watch video added another way (inQueueOnly); not with a
-  // channel picked (channelVideos).
+  // it then leaves its place, like a loose To watch video added another way (inQueueOnly); not a
+  // song (Music keeps them all), nor with a channel picked (channelVideos).
   function toQueue(video: FeedVideo, episode = false) {
     if (!candidates.has(video.id) || video.watched || video.gone || queue.some((entry) => entry.id === video.id)) return undefined
-    return { leaves: list === 'towatch' && !episode && !video.folderId && !filter.startsWith('c:') }
+    return { leaves: list === 'towatch' && !episode && !video.folderId && !video.music && !filter.startsWith('c:') }
   }
   // ⏭ from a Queue row goes on in the order shown once it plays: opened, it goes first (the others
   // after it as they are), except music, which keeps its place (videoPlayer.ts)
