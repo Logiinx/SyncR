@@ -321,6 +321,42 @@ test('the volume: a video without a channel and a trailer start at the normal on
   expect(JSON.parse(data).volume).toEqual({ level: 60, kept: false })
 })
 
+// The speed given to the player (controls.js): the channel's own, else Normal
+const speedGiven = () => {
+  const address = calls.filter((call) => call.command === 'open_video_player').at(-1)!.args.address as string
+  return JSON.parse(new URLSearchParams(address.split('?')[1]).get('data')!).speed
+}
+
+test('the speed: kept for its channel only, Normal forgets it', async () => {
+  playVideo(video())
+  await settle()
+  expect(speedGiven()).toEqual({ rate: 1, kept: true, live: false })
+  send('video-speed', { rate: 150, video: 'youtube-abcdefghijk' })
+  send('video-speed', { rate: 200, video: 'youtube-another' }) // not the open video: ignored
+  send('video-speed', { rate: 160, video: 'youtube-abcdefghijk' }) // not one of the menu's: ignored
+  playVideo(other)
+  await settle()
+  expect(speedGiven()).toEqual({ rate: 1, kept: true, live: false })
+  playVideo({ ...video(), live: true })
+  await settle()
+  expect(speedGiven()).toEqual({ rate: 1.5, kept: true, live: true }) // the player starts it at Normal
+  send('video-speed', { rate: 100, video: 'youtube-abcdefghijk' })
+  expect(store.get('syncr.videoSpeeds')).toEqual({})
+  playVideo(video())
+  await settle()
+  expect(speedGiven()).toEqual({ rate: 1, kept: true, live: false })
+})
+
+test('the speed: a video without a channel and a trailer start at Normal, nothing is kept', async () => {
+  playVideo({ ...video(), channelId: '' })
+  await settle()
+  expect(speedGiven()).toEqual({ rate: 1, kept: false, live: false })
+  send('video-speed', { rate: 200, video: 'youtube-abcdefghijk' })
+  expect(store.has('syncr.videoSpeeds')).toBe(false)
+  const data = new URLSearchParams(trailerAddress('abcdefghijk').split('?')[1]).get('data')!
+  expect(JSON.parse(data).speed).toEqual({ rate: 1, kept: false, live: false })
+})
+
 test('the compressor: Clearer voices is kept with the strength', async () => {
   playVideo(video())
   await settle()

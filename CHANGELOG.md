@@ -30,6 +30,7 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **New:** right-click the player, “Note at 12:34…”: your words + a link to it
 - **New:** Undo after Mark as watched, Delete, Clear or Start over
+- **New:** each channel keeps the speed you pick in the player
 
 **Board**
 - **Better:** the quick card opens on the last place used, the Board or a note (PC only)

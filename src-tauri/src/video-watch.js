@@ -225,6 +225,7 @@
   let setNextShown = () => {} // what ⏭ plays, once our controls are there (syncrNextVideo)
   let setCompressor = (choice) => { data.compressor = choice } // the same for the channel's compressor
   let setVolume = (choice) => { data.volume = choice } // and its volume
+  let setSpeed = (choice) => { data.speed = choice } // and its speed
   // The waiting screen's search for this video (startSkip.js, below): { off: a music video, looks: the
   // channel's learned ones } (videoPlayer.ts), and where it was opened (?start=, seconds)
   let startSkip = data.startSkip || {}
@@ -858,6 +859,7 @@
       header: data.header,
       compressor: data.compressor,
       volume: data.volume,
+      speed: data.speed,
       labels: data.labels,
       locale: data.locale,
       stopKeys: true,
@@ -876,6 +878,8 @@
         compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
         // The same for its volume (video_window.rs /volume); normal: the normal volume's start
         volumeChosen: (level, normal) => fetch(`https://syncr-video.localhost/volume?level=${Math.round(level * 100)}&normal=${normal ? 1 : 0}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
+        // And its speed (video_window.rs /speed)
+        speedChosen: (rate) => fetch(`https://syncr-video.localhost/speed?rate=${Math.round(rate * 100)}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
         // "Note at 12:34…" (video_window.rs /moment)
         noteMoment: (at) => fetch(`https://syncr-video.localhost/moment?t=${at}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => controls.momentDone()),
         rememberStart: () => rememberStart(),
@@ -892,6 +896,7 @@
     setNextShown = controls.setNext
     setCompressor = controls.setChannelCompressor
     setVolume = controls.setChannelVolume
+    setSpeed = controls.setChannelSpeed
     // The box of "Note at 12:34…" is closed (video_window.rs, moment_done)
     window.syncrMomentDone = () => controls.momentDone()
     // The chapters button (after the time and its "● LIVE"): an icon and the current chapter's name; a
@@ -1095,8 +1100,8 @@
   // plays it, as a new page would leave full screen. The address changes too, as extensions read
   // the video from it. Says whether it could.
   // upcoming: what its ⏭ plays in turn (controls.js); skip: its waiting screen's search (startSkip
-  // above); compressor and volume: its channel's (controls.js)
-  window.syncrNextVideo = (id, start, subtitles, upcoming, skip, compressor, volume) => {
+  // above); compressor, volume and speed: its channel's (controls.js)
+  window.syncrNextVideo = (id, start, subtitles, upcoming, skip, compressor, volume, speed) => {
     const player = document.querySelector('#movie_player')
     if (!document.fullscreenElement || !player?.loadVideoById || !/^[\w-]{6,20}$/.test(id)) return false
     history.replaceState(history.state, '', `/embed/${id}${location.search}${location.hash}`)
@@ -1104,6 +1109,7 @@
     openedAt = start || 0
     setVolume(volume || null) // first: a volume just picked is still the last video's channel's
     player.loadVideoById({ videoId: id, startSeconds: start })
+    setSpeed(speed || null) // after: the last video doesn't change speed
     setNextShown(upcoming)
     setCompressor(compressor || null)
     qualityFrom = QUALITIES.indexOf(wanted.get('syncr-quality'))

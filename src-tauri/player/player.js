@@ -165,6 +165,7 @@ const controls = playerControls({
   header: data.header,
   compressor: data.compressor,
   volume: data.volume,
+  speed: data.speed,
   labels,
   locale: data.locale,
   hooks: {
@@ -175,6 +176,8 @@ const controls = playerControls({
     compressorChosen: (on, strength, every, voice, noise) => fetch(`https://syncr-video.localhost/compressor?on=${on ? 1 : 0}&strength=${strength}&every=${every ? 1 : 0}&voice=${voice ? 1 : 0}&noise=${noise || 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
     // The same for its volume (video_window.rs /volume); normal: the normal volume's start
     volumeChosen: (level, normal) => fetch(`https://syncr-video.localhost/volume?level=${Math.round(level * 100)}&normal=${normal ? 1 : 0}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
+    // And its speed (video_window.rs /speed)
+    speedChosen: (rate) => fetch(`https://syncr-video.localhost/speed?rate=${Math.round(rate * 100)}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
     // "Note at 12:34…" (video_window.rs /moment)
     noteMoment: (at) => fetch(`/moment?t=${at}&video=twitch-${encodeURIComponent(videoId)}`, { cache: 'no-store' }).catch(() => controls.momentDone()),
     startedAt: () => streamStart,

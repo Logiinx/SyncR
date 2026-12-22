@@ -206,6 +206,22 @@ function saveVolume(video: PlayableVideo, level: number, normal: boolean) {
   } else if (video.channelId) write(VOLUMES_KEY, { ...read<Record<string, number>>(VOLUMES_KEY, {}), [channelKey(video)]: level })
 }
 
+// The speed per channel, the same way: kept once picked in the player's menu, Normal forgets it. A
+// channel never changed, or a video without one (a trailer), starts at Normal, whatever played before
+// it. live: a stream still live always starts at Normal; the player has the last word on that, as the
+// list may say it for a while after the end, and tells nothing picked there.
+const SPEEDS_KEY = 'syncr.videoSpeeds'
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] // controls.js's
+function speedData(video: PlayableVideo | null) {
+  const own = video?.channelId ? read<Record<string, number>>(SPEEDS_KEY, {})[channelKey(video)] : undefined
+  return { rate: own && SPEEDS.includes(own) ? own : 1, kept: !!video?.channelId, live: !!video?.live }
+}
+function saveSpeed(video: PlayableVideo, rate: number) {
+  if (!SPEEDS.includes(rate) || !video.channelId) return
+  const { [channelKey(video)]: _, ...others } = read<Record<string, number>>(SPEEDS_KEY, {})
+  write(SPEEDS_KEY, rate === 1 ? others : { ...others, [channelKey(video)]: rate })
+}
+
 const BAR_HEIGHT = 36
 
 // The ways to open a video, tried in this order. YouTube: the last one is our message with an
@@ -453,6 +469,7 @@ function twitchPlayerAddress(video: PlayableVideo) {
     header: headerData(video),
     compressor: compressorData(video),
     volume: volumeData(video),
+    speed: speedData(video),
     labels: {
       ...shared.labels,
       skipMuted: t('Skip muted part'),
@@ -546,7 +563,7 @@ function playerAddress(video: PlayableVideo, way: Way) {
   if (way === 'muitube.com') return `https://www.muitube.com/watch?v=${id}` // ignores any start time
   if (way === 'own') {
     const { quality, subtitleLanguage } = loadPlayerSettings()
-    return `video-forward.html?v=${id}${start ? `&start=${start}` : ''}&quality=${quality}&subtitles=${subtitlesOn(video) ? 1 : 0}&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify({ ...controlsData(), startSkip: startSkipData(video), header: headerData(video), compressor: compressorData(video), volume: volumeData(video) }))}`
+    return `video-forward.html?v=${id}${start ? `&start=${start}` : ''}&quality=${quality}&subtitles=${subtitlesOn(video) ? 1 : 0}&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify({ ...controlsData(), startSkip: startSkipData(video), header: headerData(video), compressor: compressorData(video), volume: volumeData(video), speed: speedData(video) }))}`
   }
   const data = {
     message: t('This video can’t play in the player window'),
@@ -558,11 +575,11 @@ function playerAddress(video: PlayableVideo, way: Way) {
 }
 
 // A game's trailer in our player (TrailerPlayer.tsx): the same page, from the start, no ⏭, no
-// waiting screen, no "Note at…", subtitles off (they're one click away), at the normal volume
+// waiting screen, no "Note at…", subtitles off (they're one click away), at the normal volume and speed
 export function trailerAddress(youtubeId: string) {
   const { quality, subtitleLanguage } = loadPlayerSettings()
   const shared = controlsData()
-  const data = { ...shared, labels: { ...shared.labels, noteAt: '' }, next: null, startSkip: { off: true, followed: false, auto: false, looks: [] }, volume: volumeData(null) }
+  const data = { ...shared, labels: { ...shared.labels, noteAt: '' }, next: null, startSkip: { off: true, followed: false, auto: false, looks: [] }, volume: volumeData(null), speed: speedData(null) }
   return `video-forward.html?v=${encodeURIComponent(youtubeId)}&quality=${quality}&subtitles=0&language=${subtitleLanguage}&data=${encodeURIComponent(JSON.stringify(data))}`
 }
 
@@ -863,6 +880,10 @@ function listenToBar() {
   void listen<{ level: number; normal: boolean; video: string }>('video-volume', ({ payload: { level, normal, video } }) => {
     if (current?.id === video) saveVolume(current, level, normal === true)
   })
+  // The speed picked by hand (video_window.rs /speed), in %, the same
+  void listen<{ rate: number; video: string }>('video-speed', ({ payload: { rate, video } }) => {
+    if (current?.id === video) saveSpeed(current, rate / 100)
+  })
   // "Note at 12:34…" (video_window.rs /moment): the quick card's box opens over the video, with its
   // title and its link at that second. Not the open video's: null, the player just goes on.
   void listen<{ at: number; video: string }>('video-moment', ({ payload: { at, video } }) => {
@@ -1086,6 +1107,7 @@ async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId:
     startSkip: startSkipData(next), // the same
     compressor: compressorData(next), // the same
     volume: volumeData(next), // the same
+    speed: speedData(next), // the same
     site: next.platform, // the taskbar button's icon
     title: next.title,
     live: !!next.live,

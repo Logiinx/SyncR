@@ -30,6 +30,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Vidéo** (PC uniquement)
 - **Nouveau :** clic droit sur le lecteur, « Noter à 12:34… » : vos mots + le lien
 - **Nouveau :** Annuler après Marquer comme vue, Supprimer, Effacer ou Recommencer
+- **Nouveau :** chaque chaîne garde la vitesse choisie dans le lecteur
 
 **Board**
 - **Amélioré :** la carte rapide s’ouvre sur le dernier choix, Board ou note (PC uniquement)

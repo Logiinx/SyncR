@@ -974,6 +974,29 @@ function playerControls(env, media) {
   }
   setChannelVolume(env.volume)
 
+  // The channel's speed, remembered the same way: env.speed = { rate, kept: false for a video without
+  // a channel, live: the app's list says it's still live }. A live stream starts at Normal and nothing
+  // picked there is kept. Always set, as YouTube keeps the last video's speed for the next one; and
+  // looked at again once the video plays, as only then is it sure whether it's live.
+  let speedToSet = null
+  function setChannelSpeed(choice) {
+    env.speed = choice || null
+    speedToSet = choice ? choice.rate : null
+    if (choice) media.setRate(choice.live || media.live?.() ? 1 : choice.rate)
+  }
+  video.addEventListener('playing', () => {
+    if (speedToSet === null) return
+    const rate = media.live?.() ? 1 : speedToSet
+    speedToSet = null
+    if (media.rate() !== rate) media.setRate(rate)
+  })
+  function pickSpeed(rate) {
+    speedToSet = null
+    media.setRate(rate)
+    if (env.speed?.kept && !media.live?.()) hooks.speedChosen?.(rate)
+  }
+  setChannelSpeed(env.speed)
+
   // ---- ⚙️ → Sound: evens out loud and quiet sound, removes background noise ---------------------
   // The compressor: loud parts are turned down, then the whole is raised (the browser's compressor
   // adds its own gain), so quiet talk comes up. Web Audio takes over the video's sound for good once
@@ -1549,7 +1572,7 @@ function playerControls(env, media) {
       }, 'quality')
     }
     panel('speed', labels.speed, speedName(media.rate()), (side) => {
-      for (const speed of SPEEDS) side.pick(speedName(speed), speed === media.rate(), () => media.setRate(speed))
+      for (const speed of SPEEDS) side.pick(speedName(speed), speed === media.rate(), () => pickSpeed(speed))
     }, 'speed')
     if (labels.compressor) {
       panel('compressor', labels.compressor, soundValue(), ({ title, row, choices, element }) => { // the menu stays open, to compare them
@@ -2254,7 +2277,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
