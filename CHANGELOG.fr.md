@@ -4,6 +4,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Mail** (PC uniquement)
+- **Nouveau :** tout est lu, sauf dans un compte décoché : une ligne le signale
+- **Amélioré :** un ✓ vert quand il n’y a aucun e-mail non lu
+
 **Application**
 - **Amélioré :** liste ☰ : Jeux, Mail, Vidéo… surlignés sur toute la largeur
 

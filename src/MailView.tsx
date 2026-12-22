@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { Archive, BellOff, ExternalLink, Mail, MailOpen, RefreshCw, Trash2 } from 'lucide-react'
 import { useListItems, usePage } from './animations'
+import AllDone from './AllDone'
 import ContextMenu from './ContextMenu'
 import { useGmailAccounts } from './gmail'
 import { openLink } from './links'
@@ -70,6 +71,14 @@ function MailView() {
   )
   const missedRows = shown.filter((mail) => missed.includes(mail.key) && isUnread(mail))
   const otherRows = shown.filter((mail) => !missedRows.includes(mail) && (!unreadOnly || isUnread(mail)))
+  // Unread mail in the unticked accounts: said when the list is empty, or its ✓ would mislead
+  const unreadElsewhere = accountsOn
+    .filter((email) => !shownAccounts.includes(email))
+    .map((email) => ({
+      email,
+      count: (rows ?? []).filter((mail) => mail.account === email && changes.get(mail.key)?.what !== 'gone' && isUnread(mail)).length,
+    }))
+    .filter(({ count }) => count > 0)
 
   function toggleAccount(email: string, on: boolean) {
     const next = on ? [...shownAccounts, email] : shownAccounts.filter((other) => other !== email)
@@ -222,7 +231,15 @@ function MailView() {
           </section>
         )}
         {rows && accounts.length > 0 && errors.length === 0 && missedRows.length + otherRows.length === 0 && (
-          <p className="games-empty">{unreadOnly ? t('No unread mail in Primary') : t('No mail in Primary')}</p>
+          <AllDone title={unreadOnly ? t('No unread mail') : t('Your inbox is empty')} text={t('New mail in Primary will show here.')}>
+            {unreadElsewhere.map(({ email, count }) => (
+              <span key={email} className="mail-elsewhere">
+                <span className="menu-swatch" style={{ background: accountColor(email) ?? 'var(--link)' }} />
+                {plural(count, '{n} unread in {account}|one', '{n} unread in {account}', { account: email })}
+                <button className="text-link" onClick={() => toggleAccount(email, true)}>{t('Show')}</button>
+              </span>
+            ))}
+          </AllDone>
         )}
         {group(t('Missed'), missedRows)}
         {group(unreadOnly ? t('Unread') : t('Inbox'), otherRows)}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import AllDone from './AllDone'
 import { animationsOn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
 import { useColumnWidths } from './videoColumnWidths'
@@ -1914,11 +1915,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const emptyNote = !feed || !nothingShown ? null : shownLatest ? (
     latest.error ? null : latestLoading ? skeletonRows : <p className="games-empty">{searching ? t('No videos match') : t('No videos here')}</p>
   ) : toc && filter === 'sort' && !searching ? (
-    <div className="video-sorted">
-      <span className="video-sorted-icon"><Check size={24} /></span>
-      <span className="video-sorted-title">{t('Everything is sorted')}</span>
-      <span>{t('New videos will show here.')}</span>
-    </div>
+    <AllDone title={t('Everything is sorted')} text={t('New videos will show here.')} />
   ) : checking && list === 'towatch' && follows?.length && !anyVideos ? (
     skeletonRows
   ) : (

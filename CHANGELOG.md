@@ -4,6 +4,10 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Mail** (PC only)
+- **New:** all read, but unread mail in an unticked account: a line says so
+- **Better:** a green ✓ when there’s no unread mail
+
 **App**
 - **Better:** ☰ list: Games, Mail, Video… highlighted across the full width
 

@@ -12356,9 +12356,11 @@ button.history-row.selected {
   min-width: 0;
 }
 
-/* To sort when it's empty (user, 2026-12-21, mockup video-sort-empty.html E, S1): a green ✓ and two
-   lines, centered in the list's place; closer to the Queue when it's on top, which takes the room */
-.video-sorted {
+/* A list with nothing left to do (AllDone.tsx: Video's To sort, user 2026-12-21, mockup
+   video-sort-empty.html E, S1; the Mail tab, user 2026-12-22, mockup mail-empty.html A): a green ✓
+   and two lines, centered in the list's place; in To sort, closer to the Queue when it's on top,
+   which takes the room */
+.all-done {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -12368,11 +12370,11 @@ button.history-row.selected {
   text-align: center;
 }
 
-.video-toc.queue-top .video-sorted {
+.video-toc.queue-top .all-done {
   padding: 24px 0 0;
 }
 
-.video-sorted-icon {
+.all-done-icon {
   display: grid;
   place-items: center;
   width: 44px;
@@ -12383,10 +12385,24 @@ button.history-row.selected {
   color: var(--text-green);
 }
 
-.video-sorted-title {
+.all-done-title {
   color: var(--text);
   font-size: 1.1em;
   font-weight: 600;
+}
+
+/* Mail tab: unread mail in an account that's unticked, with Show */
+.mail-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.mail-elsewhere + .mail-elsewhere {
+  margin-top: 4px;
 }
 
 /* The Queue on a side (VideoView's queueRight, user 2026-12-08, mockup video-column-variants.html
