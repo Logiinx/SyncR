@@ -11,7 +11,7 @@ import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './v
 import { forgetPositions } from './videoPositions'
 import { passingStatus, showError } from './hiccups'
 import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
-import { joinedAlone, leaveQueue, queuedIds, replaceInQueue, useQueue } from './videoQueue'
+import { backInQueue, joinedAlone, leaveQueue, queuedIds, queueNow, replaceInQueue, useQueue } from './videoQueue'
 import { addTwitchGames } from './videoTwitch'
 import { saveMutedAhead } from './mutedSound'
 import { betterTitles, checkTitles, tidyTitles, useDeArrow, videosHere, withBetterTitle } from './videoTitles'
@@ -670,25 +670,57 @@ export const videoMarkId = (videoId: string) => alertMarkId(videoId)
 
 // A playlist's video that joined the Queue by being started: once watched, the playlist's next one
 // not watched yet takes its place (user: a series goes on without adding each episode)
+// Gives back those that joined.
 async function queueNextEpisodes(videoIds: string[]) {
   const episodes = videoIds.filter(joinedAlone)
-  if (!episodes.length) return
+  const joined: string[] = []
+  if (!episodes.length) return joined
   const lists = await db.playlistVideos.toArray()
   for (const id of episodes) {
     const list = lists.find((other) => other.videos.some((video) => video.id === id))
     const next = list && (await nextInPlaylist(list.id, id))
-    if (next) replaceInQueue(id, next.id)
+    if (next && replaceInQueue(id, next.id)) joined.push(next.id)
   }
+  return joined
 }
 
+// Gives back how to undo it
 async function saveMarks(videoIds: string[], change: Partial<VideoMark>) {
   const ids = videoIds.map(videoMarkId)
   const marks = await db.videoMarks.bulkGet(ids)
   const now = Date.now()
-  await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, opened: false, watched: false, ...marks[i], ...change, ...(change.watched && { watchedAt: now }), updatedAt: now })))
-  if (change.watched) await queueNextEpisodes(videoIds)
+  await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, opened: false, watched: false, ...marks[i], ...change, ...(change.watched && { watchedAt: now }), changedAt: undefined, updatedAt: now })))
+  const queued = queueNow()
+  const joined = change.watched ? await queueNextEpisodes(videoIds) : []
   if (change.watched || change.cleared) leaveQueue(videoIds) // watched or removed: done with
   if (change.opened || change.watched || change.cleared) removeVideoAlerts(videoIds) // its pop-up card too
+  changed()
+  return async () => {
+    await putMarksBack(ids, marks)
+    if (change.watched || change.cleared) backInQueue(queued, videoIds, joined)
+  }
+}
+
+// Undo: the marks as they were, at their place in Watched. A change like any other (synced), on top
+// of what's saved now (its Dropbox revision stays).
+async function putMarksBack(ids: string[], before: (VideoMark | undefined)[]) {
+  await db.transaction('rw', db.videoMarks, async () => {
+    const marks = await db.videoMarks.bulkGet(ids)
+    const now = Date.now()
+    await db.videoMarks.bulkPut(ids.map((id, i) => {
+      const old = before[i]
+      return {
+        ...marks[i],
+        id,
+        opened: !!old?.opened,
+        watched: !!old?.watched,
+        cleared: old?.cleared,
+        watchedAt: watchedAtOf(old),
+        changedAt: old && (old.changedAt ?? old.updatedAt),
+        updatedAt: now,
+      }
+    }))
+  })
   changed()
 }
 
@@ -706,14 +738,18 @@ export const setWatched = (videoId: string, watched: boolean) => saveMarks([vide
 export const markAllWatched = (videoIds: string[]) => saveMarks(videoIds, { watched: true })
 export const clearWatched = (videoIds: string[]) => saveMarks(videoIds, { cleared: true })
 // Rewatch's Start over: not watched, not opened, from the beginning. "Last watched" stays (an
-// older mark without watchedAt keeps the day of its tick).
+// older mark without watchedAt keeps the day of its tick). Gives back how to undo it.
 export async function startOver(videoIds: string[]) {
-  forgetPositions(videoIds)
+  const positionsBack = forgetPositions(videoIds)
   const ids = videoIds.map(videoMarkId)
   const marks = await db.videoMarks.bulkGet(ids)
   const now = Date.now()
-  await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, ...marks[i], watchedAt: watchedAtOf(marks[i]), watched: false, opened: false, updatedAt: now })))
+  await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, ...marks[i], watchedAt: watchedAtOf(marks[i]), watched: false, opened: false, changedAt: undefined, updatedAt: now })))
   changed()
+  return async () => {
+    positionsBack()
+    await putMarksBack(ids, marks)
+  }
 }
 
 export interface FeedVideo extends VideoRow {
@@ -951,7 +987,10 @@ export function useVideoFeed() {
       // Watched last on top: its mark's last change is when it was marked (or opened again)
       watched: others
         .filter((video) => video.watched)
-        .map((video) => ({ video, at: markOf.get(videoMarkId(video.id))?.updatedAt ?? 0 }))
+        .map((video) => {
+          const mark = markOf.get(videoMarkId(video.id))
+          return { video, at: mark?.changedAt ?? mark?.updatedAt ?? 0 }
+        })
         .sort((a, b) => b.at - a.at)
         .map(({ video }) => video),
       playlists: playlistRows.map((playlist) => ({

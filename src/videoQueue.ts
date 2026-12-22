@@ -78,10 +78,25 @@ export function placeInQueue(id: string, before: string | null, after: string | 
 // Joined by being started (not added by hand)
 export const joinedAlone = (id: string) => !!queue.find((entry) => entry.id === id)?.auto
 
-// A watched episode's place goes to the next one, which counts as joined alone too
+// A watched episode's place goes to the next one, which counts as joined alone too. Says if it did.
 export function replaceInQueue(id: string, next: string) {
-  if (has(next)) return
+  if (has(next)) return false
   save(queue.map((entry) => (entry.id === id ? { id: next, auto: true } : entry)))
+  return true
+}
+
+export const queueNow = () => queue
+
+// Undo of videos that left (video.ts): those of `ids` that were in `before` go back, each just after
+// the one it followed there that's still in the Queue. `joined`: the episodes that took their place.
+export function backInQueue(before: QueueEntry[], ids: string[], joined: string[]) {
+  const next = queue.filter((entry) => !joined.includes(entry.id))
+  before.forEach((entry, i) => {
+    if (!ids.includes(entry.id) || next.some((other) => other.id === entry.id)) return
+    const ahead = before.slice(0, i).reverse().find((other) => next.some((one) => one.id === other.id))
+    next.splice(ahead ? next.findIndex((other) => other.id === ahead.id) + 1 : 0, 0, entry)
+  })
+  save(next)
 }
 
 export const inQueue = has

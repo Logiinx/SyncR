@@ -468,6 +468,7 @@ export interface VideoMark {
   watchedAt?: number // last marked as watched (Rewatch's "Last watched"); Start over keeps it
   cleared?: boolean // removed from Watched: never shows again, even if a check lists it again
   updatedAt: number
+  changedAt?: number // put back by an Undo (updatedAt is the Undo's): its last change before, so it keeps its place in Watched
   syncedRev?: string // Dropbox revision last synced
   syncedUpdatedAt?: number
 }

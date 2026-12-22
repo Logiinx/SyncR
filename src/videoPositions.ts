@@ -28,11 +28,16 @@ export function savePosition(videoId: string, position: VideoPosition) {
   for (const listener of listeners) listener()
 }
 
-// Start over: these start from the beginning again
+// Start over: these start from the beginning again. Gives back how to undo it (one played since
+// keeps its new spot).
 export function forgetPositions(videoIds: string[]) {
-  const kept = { ...positions }
-  for (const id of videoIds) delete kept[id]
-  positions = kept
+  const before = positions
+  setPositions(Object.fromEntries(Object.entries(before).filter(([id]) => !videoIds.includes(id))))
+  return () => setPositions({ ...before, ...positions })
+}
+
+function setPositions(next: Record<string, VideoPosition>) {
+  positions = next
   write(KEY, positions)
   for (const listener of listeners) listener()
 }

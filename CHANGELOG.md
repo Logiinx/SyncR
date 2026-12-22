@@ -27,6 +27,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** phone: a game’s price chart cut off on the right, from the search
 - **Fixed:** game modes showed in English when SyncR is in French
 
+**Video** (PC only)
+- **New:** Undo after Mark as watched, Delete, Clear or Start over
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

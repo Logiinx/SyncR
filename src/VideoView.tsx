@@ -283,7 +283,18 @@ interface LatestRow {
   onQueue: () => void
 }
 
-function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, lastWatched, queued, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu }: {
+// Something done to videos that Undo can take back (video.ts gives how), and what its message says
+interface Undoable {
+  label: string
+  done: Promise<() => Promise<void>>
+}
+const watchedNow = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video marked as watched', '{n} videos marked as watched'), done: markAllWatched(ids) })
+const deletedNow = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video deleted', '{n} videos deleted'), done: clearWatched(ids) })
+const outOfWatched = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video removed from Watched', '{n} videos removed from Watched'), done: clearWatched(ids) })
+const outOfMusic = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video removed from Music', '{n} videos removed from Music'), done: clearWatched(ids) })
+const startedOver = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video back to its start', '{n} videos back to their start'), done: startOver(ids) })
+
+function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, lastWatched, queued, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu, offerUndo }: {
   video: FeedVideo
   isNew: boolean
   depth?: number
@@ -300,6 +311,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   latest?: LatestRow
   onChannel?: (video: FeedVideo) => void // a click on the channel's picture or name: its latest videos
   onMenu?: (x: number, y: number) => void
+  offerUndo: (what: Undoable) => void
 }) {
   const position = useResumePosition(video.id)
   // Stopped partway: its progress on the thumbnail
@@ -427,20 +439,20 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
             <Undo2 size={16} />
           </button>
           {!kept && (
-            <button className="video-row-action" title={t('Remove from Watched')} onClick={() => void clearWatched([video.id])}>
+            <button className="video-row-action" title={t('Remove from Watched')} onClick={() => offerUndo(outOfWatched([video.id]))}>
               <X size={16} />
             </button>
           )}
         </>
       ) : video.gone ? (
-        <button className="video-row-action" title={t('Remove')} onClick={() => void clearWatched([video.id])}>
+        <button className="video-row-action" title={t('Remove')} onClick={() => offerUndo(deletedNow([video.id]))}>
           <X size={16} />
         </button>
       ) : (
         <button
           className="video-row-action"
           title={video.music ? t('Done: remove from Music') : t('Mark as watched')}
-          onClick={() => void (video.music ? clearWatched([video.id]) : setWatched(video.id, true))}
+          onClick={() => offerUndo(video.music ? outOfMusic([video.id]) : watchedNow([video.id]))}
         >
           <Check size={16} />
         </button>
@@ -588,6 +600,13 @@ function useTocSpy(pageRef: RefObject<HTMLElement | null>, listRef: RefObject<HT
 }
 
 // The Video tab (video.ts). Uses the Games tab's page layout (.games).
+interface BottomMessage {
+  label: string
+  restore?: () => void
+  skipped?: SkippedLink[]
+  under?: BottomMessage
+}
+
 function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const pageRef = useRef<HTMLElement>(null)
   usePage(pageRef)
@@ -657,13 +676,24 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const [pickFolders, setPickFolders] = useState<{ x: number; y: number } | null>(null)
   const [pickMenu, setPickMenu] = useState<{ x: number; y: number } | null>(null)
   // The message at the bottom for a few seconds (videos filed by Enter), with Undo
-  // (and what Add videos added: its skipped links under it, then it stays until closed)
-  const [undo, setUndo] = useState<{ label: string; restore?: () => void; skipped?: SkippedLink[] } | null>(null)
+  // (and what Add videos added: its skipped links under it, then it stays until closed; under: that
+  // one, back once the message shown over it goes)
+  const [undo, setUndo] = useState<BottomMessage | null>(null)
   useEffect(() => {
     if (!undo || undo.skipped) return
-    const timer = window.setTimeout(() => setUndo(null), UNDO_MS)
+    const timer = window.setTimeout(() => setUndo(undo.under ?? null), UNDO_MS)
     return () => window.clearTimeout(timer)
   }, [undo])
+  async function offerUndo({ label, done }: Undoable) {
+    const takeBack = await done
+    setUndo((now) => {
+      const under = now?.skipped ? now : now?.under
+      return { label, under, restore: () => {
+        setUndo(under ?? null)
+        void takeBack()
+      } }
+    })
+  }
   const [deleting, setDeleting] = useState<VideoFolder | null>(null)
   // Picked videos to delete, once the bar's bin is clicked (asks first: gone on every device)
   const [deletingPicks, setDeletingPicks] = useState<{ videos: FeedVideo[]; skipped: boolean } | null>(null)
@@ -953,7 +983,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[], depth = 0) => (
-    <VideoRow key={video.id} video={video} isNew={tagNew(video)} depth={depth} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} />
+    <VideoRow key={video.id} video={video} isNew={tagNew(video)} depth={depth} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
   )
   // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
   // names the video's folder, unless that's the one picked in the column (the grid: its icon only).
@@ -1183,7 +1213,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
           </>
         }
       />,
-      ...shownEpisodes.map((video) => <VideoRow key={`${playlist.id} ${video.id}`} video={video} isNew={tagNew(video)} playlistId={playlist.id} lastWatched={inRewatch} toQueue={toQueue(video, true)} pick={pickOf(video, playlist.id)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y, episode: true })} />),
+      ...shownEpisodes.map((video) => <VideoRow key={`${playlist.id} ${video.id}`} video={video} isNew={tagNew(video)} playlistId={playlist.id} lastWatched={inRewatch} toQueue={toQueue(video, true)} pick={pickOf(video, playlist.id)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y, episode: true })} offerUndo={offerUndo} />),
     ]
   }
   // To watch's Queue, in its order; folders and playlists also keep theirs (loose videos only show
@@ -1234,6 +1264,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
         pick={pickOf(video, playlist?.id, id)}
         onChannel={openChannel}
         onMenu={(x, y) => setMoving({ video, x, y, episode: !!playlist })}
+        offerUndo={offerUndo}
       />
     ))
   }
@@ -1271,8 +1302,8 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   function watchVideoItem(video: FeedVideo): MenuItem[] {
     if (video.gone) return []
     if (video.watched) return [{ label: t('Back to To watch'), icon: Undo2, onClick: () => void setWatched(video.id, false) }]
-    if (video.music) return [{ label: t('Done'), icon: Check, hint: t('Done: remove from Music'), onClick: () => void clearWatched([video.id]) }]
-    return [{ label: t('Mark as watched'), icon: Check, onClick: () => void setWatched(video.id, true) }]
+    if (video.music) return [{ label: t('Done'), icon: Check, hint: t('Done: remove from Music'), onClick: () => void offerUndo(outOfMusic([video.id])) }]
+    return [{ label: t('Mark as watched'), icon: Check, onClick: () => void offerUndo(watchedNow([video.id])) }]
   }
   // A video's "Open in browser", only here since its row's ↗ went (user, 2026-11-30); none once it's gone from the site
   function openVideoItem(video: FeedVideo): MenuItem[] {
@@ -1335,7 +1366,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     icon: RotateCcw,
     disabled: !ids.length,
     hint: ids.length ? undefined : t('Nothing watched yet'),
-    onClick: () => void startOver(ids),
+    onClick: () => void offerUndo(startedOver([...new Set(ids)])),
   })
   // A loose video in To watch's Queue shows only there (user: not twice); in a folder or playlist it
   // stays in place too (their order matters), and so does any with its channel picked (channelVideos)
@@ -1459,6 +1490,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       after={upNextOf(one.video, latestShown.map(({ video }) => video))}
       latest={{ place: latestPlace(one), inLists: one.inLists, queued: inQueueNow(one), onQueue: () => void toggleQueued(one) }}
       onMenu={(x, y) => setMoving({ video: one.video, x, y, episode: !!one.playlist, latest: one })}
+      offerUndo={offerUndo}
     />
   ))
   const tocRows = shownLatest ? latestRows() : toc ? filteredRows() : []
@@ -1790,10 +1822,16 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   }
   // What the bar's buttons and the right-click menu do with the picked videos (each drops them)
   const watchPicked = pickAction(() => {
-    const songs = pickedUnwatched.filter((video) => video.music)
-    if (songs.length) void clearWatched(pickedIds(songs))
-    const others = pickedUnwatched.filter((video) => !video.music)
-    if (others.length) void markAllWatched(pickedIds(others))
+    const songs = pickedIds(pickedUnwatched.filter((video) => video.music))
+    const others = pickedIds(pickedUnwatched.filter((video) => !video.music))
+    if (!songs.length) return offerUndo(watchedNow(others))
+    if (!others.length) return offerUndo(outOfMusic(songs))
+    const both = Promise.all([markAllWatched(others), clearWatched(songs)])
+    const n = others.length + songs.length
+    return offerUndo({ label: plural(n, '{n} video marked as watched', '{n} videos marked as watched'), done: both.then(([first, second]) => async () => {
+      await second()
+      await first()
+    }) })
   })
   const queuePicked = pickAction(() => pickedToQueue.forEach((video) => addToQueue(video.id)))
   const unqueuePicked = pickAction(() => leaveQueue(pickedIds(pickedInQueue)))
@@ -2256,7 +2294,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             ...[...watchVideoItem(moving.video), moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video), ...openVideoItem(moving.video)]
               .map((item, index) => (index === 0 ? { ...item, divider: true } : item)),
             // Gone for good, on every device, like Clear (adding it again by link brings it back)
-            { label: t('Delete'), icon: Trash2, danger: true, onClick: () => void clearWatched([moving.video.id]) },
+            { label: t('Delete'), icon: Trash2, danger: true, onClick: () => void offerUndo(deletedNow([moving.video.id])) },
           ]}
         />
       )}
@@ -2333,7 +2371,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             confirmLabel: t('Delete'),
             danger: true,
             onConfirm: () => {
-              void clearWatched(pickedIds(deletingPicks.videos))
+              void offerUndo(deletedNow(pickedIds(deletingPicks.videos)))
               dropPicks()
             },
           }}
@@ -2346,7 +2384,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             title: t('Mark all as watched?'),
             message: plural(videos.length, '{n} video moves to Watched.', '{n} videos move to Watched.'),
             confirmLabel: t('Mark as watched'),
-            onConfirm: () => void markAllWatched(videos.map((video) => video.id)),
+            onConfirm: () => void offerUndo(watchedNow(videos.map((video) => video.id))),
           }}
           onClose={() => setMarkingAll(false)}
         />
@@ -2358,7 +2396,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             message: plural(videos.length, '{n} video leaves Watched for good.', '{n} videos leave Watched for good.'),
             confirmLabel: t('Clear'),
             danger: true,
-            onConfirm: () => void clearWatched(videos.map((video) => video.id)),
+            onConfirm: () => void offerUndo(outOfWatched(videos.map((video) => video.id))),
           }}
           onClose={() => setClearingAll(false)}
         />

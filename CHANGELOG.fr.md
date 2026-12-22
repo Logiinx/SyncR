@@ -27,6 +27,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** téléphone : courbe des prix coupée à droite, depuis la recherche
 - **Corrigé :** les modes de jeu s’affichaient en anglais (« Un joueur », « Coopération »…)
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** Annuler après Marquer comme vue, Supprimer, Effacer ou Recommencer
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

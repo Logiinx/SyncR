@@ -9,7 +9,7 @@ vi.mock('../src/localState', () => ({
 }))
 vi.mock('../src/videoPositions', () => ({ startedIds: () => [] }))
 
-const { addToQueue, joinedAlone, leaveQueue, placeInQueue, queueOpened, queueStarted } = await import('../src/videoQueue')
+const { addToQueue, backInQueue, joinedAlone, leaveQueue, placeInQueue, queueNow, queueOpened, queueStarted, replaceInQueue } = await import('../src/videoQueue')
 const order = () => (store.get('syncr.videoQueue') as { id: string }[]).map((entry) => entry.id)
 
 test('opened: goes first, also from a spot placed by hand, and keeps how it joined', () => {
@@ -44,4 +44,27 @@ test('dragged: before a row, after the last row shown, or at the end; one dragge
   placeInQueue('e', 'b', null)
   expect(order()).toEqual(['c', 'e', 'b', 'a'])
   expect(joinedAlone('e')).toBe(false)
+})
+
+test('undo: back after the one it followed; the episode that took its place goes', () => {
+  leaveQueue(order())
+  queueStarted('ep1') // joined alone
+  for (const id of ['a', 'b', 'c']) addToQueue(id)
+  expect(order()).toEqual(['ep1', 'a', 'b', 'c'])
+  const before = queueNow()
+  leaveQueue(['b', 'c'])
+  expect(replaceInQueue('ep1', 'ep2')).toBe(true)
+  expect(replaceInQueue('a', 'ep2')).toBe(false) // there already
+  addToQueue('d') // meanwhile
+  backInQueue(before, ['ep1', 'b', 'c'], ['ep2'])
+  expect(order()).toEqual(['ep1', 'a', 'b', 'c', 'd'])
+  expect(joinedAlone('ep1')).toBe(true)
+  // Twice, or for one that wasn't there: nothing
+  backInQueue(before, ['ep1', 'b', 'z'], [])
+  expect(order()).toEqual(['ep1', 'a', 'b', 'c', 'd'])
+  // The one it followed is gone: after the one before that
+  const full = queueNow()
+  leaveQueue(['a', 'b'])
+  backInQueue(full, ['b'], [])
+  expect(order()).toEqual(['ep1', 'b', 'c', 'd'])
 })
