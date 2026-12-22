@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { EditorContent, useEditor, wrappingInputRule, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Blockquote } from '@tiptap/extension-blockquote'
+import { HorizontalRule } from '@tiptap/extension-horizontal-rule'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import { Placeholder } from '@tiptap/extensions'
 import { BulletList, TaskItem, TaskList } from '@tiptap/extension-list'
@@ -43,9 +44,24 @@ const SAVE_DELAY_MS = 500
 // A section's fold arrow: Lucide's chevron-right (as on Board cards), turned down when open
 const CHEVRON = svgIcon('chevronRight', 14)
 
+// Its parts replaced by our own below (cards start from the same: Card.tsx)
+export const STARTER = { link: false, codeBlock: false, blockquote: false, bulletList: false, horizontalRule: false } as const
+
 // Also used by the Board's cards (Card.tsx), so they edit the same way as notes
 export const extensions = [
-  StarterKit.configure({ link: false, codeBlock: false, blockquote: false, bulletList: false }),
+  StarterKit.configure(STARTER),
+  // Typing "---" makes a divider, but not in a section's title, which can't hold one (dragSections.ts)
+  HorizontalRule.extend({
+    addInputRules() {
+      const rules = this.parent?.() ?? []
+      for (const rule of rules) {
+        const { handler } = rule
+        rule.handler = (props) =>
+          props.state.doc.resolve(props.range.from).parent.type.name === 'detailsSummary' ? null : handler(props)
+      }
+      return rules
+    },
+  }),
   // Typing "- " or "* " starts a bullet list; "+ " stays as typed (TipTap also takes "+")
   BulletList.extend({
     addInputRules() {

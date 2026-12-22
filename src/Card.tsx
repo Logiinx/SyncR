@@ -14,7 +14,7 @@ import {
   updateCardTitle,
   type Card as CardData,
 } from './db'
-import { extensions } from './NoteEditor'
+import { extensions, STARTER } from './NoteEditor'
 import { ownSaves } from './ownSaves'
 import { showOutsideChange } from './outsideChange'
 import { colorMenuItems, tintStyle } from './cardColors'
@@ -110,7 +110,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
         extension.name === 'taskItem'
           ? TaskItem.configure({ nested: true, onReadOnlyChecked: () => true })
           : extension.name === 'starterKit'
-            ? StarterKit.configure({ link: false, codeBlock: false, blockquote: false, bulletList: false, trailingNode: false })
+            ? StarterKit.configure({ ...STARTER, trailingNode: false })
             : extension.name === 'image'
               ? Image.configure({ resizable: false })
               : extension,

@@ -18,6 +18,13 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Chaînes, à gauche : les vidéos de la file n’étaient pas comptées
 - **Corrigé :** la liste sautait en glissant une musique dans la file
 
+**Notes**
+- **Corrigé :** les cellules d’Excel ou textes de Word arrivaient en image
+- **Corrigé :** image, tableau ou lignes dans le titre d’une section la cassaient
+- **Corrigé :** une image ajoutée au milieu d’un texte laissait des lignes vides
+- **Corrigé :** Épingler au Board ne faisait rien avec une image seule
+- **Corrigé :** fermer une note trop vite pouvait perdre une image sans le dire
+
 **Rappels**
 - **Corrigé :** connecter Google Agenda sur la version web échouait toujours
 

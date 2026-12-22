@@ -1,8 +1,8 @@
-import { Extension } from '@tiptap/react'
+import { Extension, type CommandProps } from '@tiptap/react'
 import { t } from './i18n'
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorState } from '@tiptap/pm/state'
-import type { ResolvedPos } from '@tiptap/pm/model'
+import type { ResolvedPos, Slice } from '@tiptap/pm/model'
 import type { EditorView } from '@tiptap/pm/view'
 import { currentZoom } from './appearance'
 
@@ -70,7 +70,7 @@ export const DragSections = Extension.create({
           shown = view
           return new SectionDragger(view)
         },
-        props: { handleDOMEvents: { dragstart: blockTitleDrag, beforeinput: androidEnterInTitle } },
+        props: { handleDOMEvents: { dragstart: blockTitleDrag, beforeinput: androidEnterInTitle }, handlePaste: pasteInTitle },
         appendTransaction: (transactions, _old, state) => {
           if (!shown || !transactions.some((tr) => tr.selectionSet) || transactions.some((tr) => tr.docChanged)) return null
           const fixed = cursorOutOfHidden(shown, state)
@@ -106,6 +106,58 @@ function androidEnterInTitle(view: EditorView, event: Event): boolean {
   if (view.state.selection.$head.parent.type.name !== 'detailsSummary') return false
   event.preventDefault()
   return enterInTitle(view)
+}
+
+// A title holds one line of text. A picture, a table, a divider or several pasted lines put in
+// one used to cut the section in three, its text left in an untitled one: they go at the top of
+// the section instead, which opens.
+
+// A command to run before inserting such a thing: from a title, the cursor goes to an empty first
+// line in the section. Anywhere else: nothing changes.
+export function outOfTitle({ tr, view, dispatch }: CommandProps) {
+  const { $from } = tr.selection
+  if (!dispatch || $from.parent.type.name !== 'detailsSummary') return true
+  openSectionAt(view, $from)
+  const top = $from.after() + 1
+  const first = tr.doc.nodeAt(top)
+  if (first?.type.name !== 'paragraph' || first.childCount) tr.insert(top, tr.doc.type.schema.nodes.paragraph.create())
+  tr.setSelection(TextSelection.create(tr.doc, top + 1))
+  return true
+}
+
+// Opens the section whose title the position is in
+function openSectionAt(view: EditorView, $title: ResolvedPos) {
+  const section = view.nodeDOM($title.before($title.depth - 1))
+  if (section instanceof HTMLElement) toggleSection(section, true)
+}
+
+// Pasted in a title: the first line of text joins it, the rest goes at the top of the section
+function pasteInTitle(view: EditorView, _event: ClipboardEvent, slice: Slice): boolean {
+  const { $from, $to } = view.state.selection
+  if ($from.parent.type.name !== 'detailsSummary' || !$from.sameParent($to)) return false
+  const { content } = slice
+  const first = content.firstChild
+  if (!first || first.isInline || (content.childCount === 1 && first.isTextblock)) return false // one line: as usual
+  const tr = view.state.tr.deleteSelection()
+  const line = first.isTextblock && !first.type.spec.code
+  if (line) {
+    if ($from.parent.type.validContent(first.content)) tr.insert($from.pos, first.content)
+    else tr.insertText(first.textBetween(0, first.content.size, ' ', ' '), $from.pos)
+  }
+  const top = tr.doc.resolve($from.pos).after() + 1
+  const old = tr.doc.nodeAt(top)
+  const empty = old?.type.name === 'paragraph' && !old.childCount // an empty first line: replaced
+  tr.replaceWith(top, empty ? top + old.nodeSize : top, line ? content.cut(first.nodeSize) : content)
+  try {
+    tr.doc.check()
+  } catch {
+    return false // half a list, half a table…: the editor's own way
+  }
+  let end = top
+  tr.mapping.maps[tr.mapping.maps.length - 1].forEach((_from, _to, _newFrom, newTo) => (end = newTo))
+  openSectionAt(view, $from)
+  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(end), -1)).setMeta('uiEvent', 'paste').scrollIntoView())
+  return true
 }
 
 // Open or close a section on screen, without focusing the editor. The arrow's own click also

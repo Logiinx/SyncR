@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { closeCopy } from './animations'
+import { outOfTitle } from './dragSections'
 import { pushBack } from './backStack'
 
 // Type "/" at the start of a line or after a space: a menu to insert a block. Typing more
@@ -41,13 +42,13 @@ const ITEMS: SlashItem[] = [
     title: textKey('Table'),
     keywords: textKey('grid columns rows'),
     icon: Table,
-    run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
+    run: (c) => c.command(outOfTitle).insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
   },
   { title: textKey('Heading 1'), keywords: textKey('title h1 big'), icon: Heading1, run: (c) => c.setHeading({ level: 1 }) },
   { title: textKey('Heading 2'), keywords: textKey('subtitle h2'), icon: Heading2, run: (c) => c.setHeading({ level: 2 }) },
   { title: textKey('Heading 3'), keywords: textKey('h3'), icon: Heading3, run: (c) => c.setHeading({ level: 3 }) },
   { title: textKey('Quote'), keywords: textKey('blockquote citation'), icon: TextQuote, run: (c) => c.setBlockquote() },
-  { title: textKey('Divider'), keywords: textKey('horizontal rule line separator hr'), icon: Minus, run: (c) => c.setHorizontalRule() },
+  { title: textKey('Divider'), keywords: textKey('horizontal rule line separator hr'), icon: Minus, run: (c) => c.command(outOfTitle).setHorizontalRule() },
 ]
 
 // So "separateur" also finds "Séparateur"

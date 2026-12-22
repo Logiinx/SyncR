@@ -18,6 +18,13 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Channels in the left column left out videos in the Queue
 - **Fixed:** the list jumped when dragging a song into the Queue
 
+**Notes**
+- **Fixed:** cells copied from Excel or text from Word came in as a picture
+- **Fixed:** a picture, table or several lines put in a section’s title broke it
+- **Fixed:** a picture added inside a text left empty lines around it
+- **Fixed:** Pin to Board did nothing with only a picture selected
+- **Fixed:** closing a note too soon could lose a picture without a word
+
 **Reminders**
 - **Fixed:** connecting Google Calendar on the web version always failed
 

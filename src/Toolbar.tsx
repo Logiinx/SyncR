@@ -26,13 +26,15 @@ import { currentZoom } from './appearance'
 import ColorPicker from './ColorPicker'
 import ContextMenu from './ContextMenu'
 import { canMakeCodeBlock, codeBlockToParagraphs, selectionToCodeBlock } from './codeBlock'
-import { createCard } from './db'
+import { createCard, imageIds } from './db'
+import { outOfTitle } from './dragSections'
 import { insertImages } from './image'
 import { hasLineBreaks, splitLineBreaks } from './lineBreaks'
 import { alignLine, pathAbove } from './alignPaths'
 import { useHistoryAvailable } from './historySync'
 import { copyLinkToBlock } from './noteLinks'
 import { useNarrow } from './useNarrow'
+import type { Node as PMNode } from '@tiptap/pm/model'
 
 const ICON_SIZE = 16
 
@@ -102,7 +104,7 @@ function Toolbar(props: { editor: Editor; noteId: string; title: string; conflic
   // then turns it back into normal lines
   const toggleSection = () => (state.inSection ? chain().unsetDetails().run() : chain().setDetails().run())
   const toggleCodeBlock = () => (state.inCodeBlock ? codeBlockToParagraphs(editor) : selectionToCodeBlock(editor))
-  const insertTable = () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+  const insertTable = () => chain().command(outOfTitle).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
   const pickImage = () => fileInput.current?.click()
   // Like Tab, but after the last ">" back to the left edge (no Shift+Tab on a phone)
   const alignUnder = () => alignLine(editor, 1, true) && editor.commands.focus()
@@ -121,9 +123,10 @@ function Toolbar(props: { editor: Editor; noteId: string; title: string; conflic
   // A piece that can't stand on its own (e.g. part of a table) is pinned as plain text.
   async function pin() {
     const { from, to } = editor.state.selection
-    const text = editor.state.doc.textBetween(from, to, '\n').trim()
-    if (!text) return
+    const lineBreak = (node: PMNode) => (node.type.name === 'hardBreak' ? '\n' : '')
+    const text = editor.state.doc.textBetween(from, to, '\n', lineBreak).trim()
     let content: JSONContent = { type: 'doc', content: editor.state.selection.content().content.toJSON() }
+    if (!text && !imageIds(content).length) return
     try {
       editor.schema.nodeFromJSON(content).check()
     } catch {

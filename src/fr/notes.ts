@@ -37,6 +37,7 @@ export const notes = {
   'Already at its real size': 'Déjà à sa taille réelle',
   'Image loading…': 'Chargement de l’image…',
   'This image could not be added. Its format may not be supported.': 'Cette image n’a pas pu être ajoutée. Son format n’est peut-être pas pris en charge.',
+  'This image wasn’t added: the note was closed before it was ready.': 'Cette image n’a pas été ajoutée : la note a été fermée avant qu’elle soit prête.',
   'This image couldn’t be copied.': 'Cette image n’a pas pu être copiée.',
   'This image couldn’t be saved.': 'Cette image n’a pas pu être enregistrée.',
   'Close (Esc)': 'Fermer (Échap)',

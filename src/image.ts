@@ -11,6 +11,7 @@ import type { MenuItem } from './ContextMenu'
 import { isPcApp } from './platform'
 import { fromBase64, toBase64 } from './base64'
 import { currentZoom } from './appearance'
+import { outOfTitle } from './dragSections'
 
 const MAX_WIDTH = 2000 // wider images are scaled down
 const JPEG_QUALITY = 0.85
@@ -97,8 +98,14 @@ function showing(id: string, change: 1 | -1) {
 
 // After inserting an image, the image is selected, so typing or pasting would replace it.
 // Instead, put the cursor on the line below it (adding an empty line if there's none).
-function cursorBelow({ tr }: { tr: Transaction }) {
-  const after = tr.selection.to
+// (Found by its id: put in the middle of a text, it isn't always the selected thing.)
+const cursorBelow = (id: string) => ({ tr }: { tr: Transaction }) => {
+  let after = -1
+  tr.doc.descendants((node, pos) => {
+    if (node.type.name === 'image' && node.attrs.id === id) after = pos + node.nodeSize
+    return after < 0
+  })
+  if (after < 0) return true
   if (!tr.doc.resolve(after).nodeAfter?.isTextblock) {
     tr.insert(after, tr.doc.type.schema.nodes.paragraph.create())
   }
@@ -210,7 +217,7 @@ export const Image = Node.create<{ resizable: boolean }>({
         props: {
           handlePaste: (_view, event) => {
             const files = imageFiles(event.clipboardData?.files)
-            if (files.length === 0) return false
+            if (files.length === 0 || hasText(event.clipboardData)) return false
             insertImages(editor, files)
             return true
           },
@@ -233,12 +240,21 @@ function imageFiles(files: FileList | undefined): File[] {
   return Array.from(files ?? []).filter((f) => f.type.startsWith('image/'))
 }
 
+// Excel, Word and OneNote put a picture of what was copied beside the text itself: the text is
+// what's wanted. A copied picture has no text (at most its own <img>).
+function hasText(data: DataTransfer | null) {
+  const html = data?.getData('text/html')
+  return !!html && !!new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim()
+}
+
 // Stores the images and inserts them at the cursor, one after the other
 export async function insertImages(editor: Editor, files: File[]) {
   for (const file of files) {
     try {
       const attrs = await addAttachment(file)
-      editor.chain().focus().insertContent({ type: 'image', attrs }).command(cursorBelow).run()
+      // A big photo takes a moment: the note may have been closed meanwhile
+      if (editor.isDestroyed) return showAppMessage(t('Image'), t('This image wasn’t added: the note was closed before it was ready.'))
+      editor.chain().focus().command(outOfTitle).insertContent({ type: 'image', attrs }).command(cursorBelow(attrs.id)).run()
     } catch (error) {
       console.error(error)
       showAppMessage(t('Image'), t('This image could not be added. Its format may not be supported.'))
