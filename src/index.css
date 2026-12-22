@@ -7203,6 +7203,14 @@ button {
   }
 }
 
+/* Unfolded phone: narrower than the window wants, so the names' column gives way (long names wrap)
+   and a whole control (170px, after a 16px gap) always fits beside it */
+@media (min-width: 700px) and (pointer: coarse) {
+  .settings-page {
+    --settings-name: min(350px, 100% - 186px);
+  }
+}
+
 .dialog .settings-row select {
   width: var(--settings-control);
   max-width: 100%;

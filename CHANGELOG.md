@@ -12,6 +12,8 @@ All notable changes to SyncR. Newest version first.
 - **Better:** unfolded phone: one side panel at a time, the note keeps its room
 - **Better:** unfolded phone: swipe or Back closes the notes list and the Board
 - **Better:** folding the phone closes the side panels and shows your note
+- **Better:** unfolded phone: Settings opens without the keyboard
+- **Fixed:** unfolded phone: buttons and lists cut off on the right in Settings
 
 ## [2.12.2] - 2026-12-22
 

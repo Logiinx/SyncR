@@ -12,6 +12,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** téléphone déplié : un seul panneau à la fois, la note garde sa place
 - **Amélioré :** téléphone déplié : glisser ou Retour ferme la liste des notes et le Board
 - **Amélioré :** plier le téléphone ferme les panneaux et montre votre note
+- **Amélioré :** téléphone déplié : les Paramètres s’ouvrent sans le clavier
+- **Corrigé :** téléphone déplié : boutons et listes coupés à droite dans les Paramètres
 
 ## [2.12.2] - 2026-12-22
 

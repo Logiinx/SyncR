@@ -99,7 +99,7 @@ import PostponeSetting from './PostponeSetting'
 import SitesSetting from './SitesSetting'
 import { percentText, plural, t, useLanguage, validChoice } from './i18n'
 import SecretField from './SecretField'
-import { useNarrow } from './useNarrow'
+import { isTouchScreen, useNarrow } from './useNarrow'
 import { read, write } from './localState'
 import { saveLanguageChoice, useLanguageChoice } from './language'
 import { isAndroidApp, isPcApp } from './platform'
@@ -116,12 +116,12 @@ import { PcPairWindow, PcSection, PhoneSection } from './PhoneSettings'
 // Hardware widget's menu: openSettings.ts)
 function SettingsDialog({ onClose, start }: { onClose: () => void; start?: SettingsStart }) {
   // Window focuses the box when it opens (so Escape works). On the PC the cursor goes in the
-  // search box, to type right away (a phone would pop up its keyboard).
+  // search box, to type right away (a phone, unfolded too, would pop up its keyboard).
   const dialogRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const narrow = useNarrow()
   useEffect(() => {
-    if (!narrow) searchRef.current?.focus({ preventScroll: true })
+    if (!narrow && !isTouchScreen()) searchRef.current?.focus({ preventScroll: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Search (SettingsSearch.tsx): while it has text, the results take the section's place (phone:
