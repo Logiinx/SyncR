@@ -36,6 +36,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** the quick card opens on the last place used, the Board or a note (PC only)
 
 **Notes**
+- **New:** phone: the writing buttons sit right above the keyboard, bigger
 - **Better:** a video link with a time always shows as a card, with that time
 
 **App**

@@ -4301,6 +4301,54 @@ button {
   margin-right: -16px;
 }
 
+/* Phone, while the keyboard is open: right above it, across the whole screen, the buttons bigger
+   and sharing the width (they scroll sideways under 34 px each, e.g. with a big app scale) */
+.toolbar.typing {
+  position: relative;
+  z-index: 13; /* its color list goes over the side panels */
+  height: 44px;
+  padding: 0 4px;
+  border-top: 1px solid var(--border);
+  border-bottom: none;
+}
+
+.toolbar.typing button {
+  flex: 1 0 34px;
+  height: 38px;
+  margin: 0;
+  border-radius: 6px;
+}
+
+/* A touch screen keeps "hovering" the button last tapped: only blue means on */
+.toolbar.typing > button:hover:not(:disabled, .active) {
+  background: none;
+  color: var(--text-dim);
+}
+
+.toolbar.typing > button.active:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.toolbar.typing .toolbar-separator {
+  height: 20px;
+  margin: 0 3px;
+}
+
+/* A tap on a grayed one lands on the bar or the list, which keep the cursor in the note (Toolbar.tsx) */
+.toolbar.typing button:disabled,
+.toolbar-more .above button:disabled {
+  pointer-events: none;
+}
+
+/* The bar's place at the top meanwhile: the bar and its line */
+.toolbar-room {
+  height: 33px;
+}
+
+.toolbar-room ~ .note-find {
+  top: 0;
+}
+
 /* Thin line between groups of buttons */
 .toolbar-separator {
   flex-shrink: 0;
@@ -5414,6 +5462,13 @@ button {
   box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
 }
 
+/* Above a phone's keyboard (Toolbar.tsx): bigger squares, narrower when they don't all fit */
+.color-popover.above {
+  box-sizing: border-box;
+  width: 396px;
+  max-width: calc(100vw / var(--zoom, 1) - 16px);
+}
+
 .color-row {
   display: flex;
   gap: 2px;
@@ -5431,6 +5486,17 @@ button {
   color: var(--text-dim);
   font-weight: 700;
   font-size: 15px;
+}
+
+.color-popover.above .swatch {
+  flex: 1;
+  height: 40px;
+  font-size: 18px;
+}
+
+.color-popover.above .highlight-swatch {
+  width: 22px;
+  height: 22px;
 }
 
 .color-picker .swatch:hover {
@@ -6838,8 +6904,10 @@ button {
   animation: menu-in var(--open-small) var(--ease-open);
 }
 
-/* The taskbar strips' pop-ups (StripPopup.tsx): unfold upward from the strip */
-.strip-popup {
+/* What opens upward: the taskbar strips' pop-ups (StripPopup.tsx), menus over their button */
+.strip-popup,
+.context-menu.above,
+.color-popover.above {
   animation: popup-up-in var(--open-small) var(--ease-open);
 }
 

@@ -75,7 +75,9 @@ export function mountPopup(props: SuggestionProps<any, any>, element: HTMLElemen
       if (!cursor) return
       const box = element.getBoundingClientRect()
       const gap = 4
-      const below = innerHeight - cursor.bottom - gap
+      // Not over the toolbar when it sits above a phone's keyboard (Toolbar.tsx)
+      const bottom = document.querySelector('.toolbar.typing')?.getBoundingClientRect().top ?? innerHeight
+      const below = bottom - cursor.bottom - gap
       const above = cursor.top - gap
       const top = box.height <= below || below >= above ? cursor.bottom + gap : cursor.top - gap - box.height
       const left = Math.max(0, Math.min(cursor.left, innerWidth - box.width - gap))

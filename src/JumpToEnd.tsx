@@ -3,6 +3,7 @@ import { t } from './i18n'
 import { ArrowDownToLine } from 'lucide-react'
 import { animationsOn } from './animations'
 import { deviceName } from './device'
+import { keyboardOpen } from './phoneKeyboard'
 
 // Phone: a button at the note's bottom right that jumps to the end. It fades in while you
 // scroll and are far from the end, and fades out again soon after, so it doesn't sit on the text.
@@ -10,9 +11,6 @@ import { deviceName } from './device'
 
 const HIDE_AFTER_MS = 2000
 const TOUCH_MS = 1500 // a flicked page goes on scrolling a while after the finger left
-
-// The keyboard shrinks the window (interactive-widget=resizes-content, index.html)
-const keyboardOpen = () => window.innerHeight < screen.height * 0.75
 
 function JumpToEnd({ pageRef, noteId }: { pageRef: RefObject<HTMLElement | null>; noteId: string }) {
   const [show, setShow] = useState(false)

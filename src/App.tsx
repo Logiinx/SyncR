@@ -21,6 +21,7 @@ import { isNarrowScreen, isTouchScreen, onePanelOnly, onPhoneFolded, useOnePanel
 import { setPendingSearch } from './noteSearch'
 import SettingsDialog from './SettingsDialog'
 import { listenOpenSettings, openSettings, type SettingsStart } from './openSettings'
+import { KEYBOARD_BAR } from './phoneKeyboard'
 import TabBar, { type Tab } from './TabBar'
 import GamesView from './GamesView'
 import RemindersView from './RemindersView'
@@ -516,6 +517,8 @@ function App() {
           </button>
         )}
       </div>
+      {/* The open note's toolbar comes here while the phone's keyboard is open (Toolbar.tsx) */}
+      <div id={KEYBOARD_BAR} />
 
       {menu && (
         <ContextMenu

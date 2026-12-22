@@ -166,7 +166,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
         onClose()
       }}
     >
-      <div className="context-menu" ref={box} onMouseDown={(e) => e.stopPropagation()}>
+      <div className={above ? 'context-menu above' : 'context-menu'} ref={box} onMouseDown={(e) => e.stopPropagation()}>
         {shownHeader && (
           <>
             <div className="context-menu-header">

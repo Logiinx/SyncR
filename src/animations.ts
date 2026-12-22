@@ -48,7 +48,7 @@ export function useSlideIn() {
 
 // A menu folds up from the bottom (its shadow, up to 24px around, stays visible)
 const FOLD = [{ clipPath: 'inset(-24px)' }, { clipPath: 'inset(0 -24px 100% -24px)' }]
-// The mouse battery pop-up, above the taskbar: folds down into it
+// What opened upward (the taskbar pop-ups, a menu over its button): folds down into it
 const FOLD_DOWN = [{ clipPath: 'inset(-24px)' }, { clipPath: 'inset(100% -24px 0 -24px)' }]
 
 // A closing animation (big things by default)
@@ -440,8 +440,9 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
   ],
   // Menus: right-click and "▾" menus, the phone's "⋯" list, table menu (all in a .menu-backdrop),
   // the text colors. The slash menu and the note picker: COPY_EXITS.
-  ['.menu-backdrop', (el) => [play(el.firstElementChild, FOLD, TIMING.closeSmall)]],
-  ['.color-popover', (el) => [play(el, FOLD, TIMING.closeSmall)]],
+  // (one opened over its button, .above, folds back down to it)
+  ['.menu-backdrop', (el) => [play(el.firstElementChild, el.firstElementChild?.matches('.above') ? FOLD_DOWN : FOLD, TIMING.closeSmall)]],
+  ['.color-popover', (el) => [play(el, el.matches('.above') ? FOLD_DOWN : FOLD, TIMING.closeSmall)]],
   ['.strip-popup-backdrop', (el) => [play(el.firstElementChild, FOLD_DOWN, TIMING.closeSmall)]],
   // Side panels (index.css): the Board glides out to the right, the sidebar to the left. PC: it
   // keeps its room meanwhile, the page takes it back at the end. Phone: over the page, the shade

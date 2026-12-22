@@ -36,6 +36,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** la carte rapide s’ouvre sur le dernier choix, Board ou note (PC uniquement)
 
 **Notes**
+- **Nouveau :** téléphone : boutons d’écriture juste au-dessus du clavier, plus grands
 - **Amélioré :** un lien vers un moment d’une vidéo s’affiche en carte, avec ce moment
 
 **Application**
