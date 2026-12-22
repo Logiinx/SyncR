@@ -38,6 +38,9 @@ All notable changes to SyncR. Newest version first.
 **Notes**
 - **Better:** a video link with a time always shows as a card, with that time
 
+**App**
+- **Fixed:** the open note’s tab was out of view with many tabs open
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

@@ -38,6 +38,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Notes**
 - **Amélioré :** un lien vers un moment d’une vidéo s’affiche en carte, avec ce moment
 
+**Application**
+- **Corrigé :** l’onglet de la note ouverte restait hors de vue avec beaucoup d’onglets
+
 ## [2.12.3] - 2026-12-22
 
 **Board**

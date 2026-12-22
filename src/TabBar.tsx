@@ -1,9 +1,9 @@
 import { Plus, X } from 'lucide-react'
 import { t } from './i18n'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { currentZoom } from './appearance'
 import { TabLines, useTabLines } from './tabLines'
-import { useListItems } from './animations'
+import { animationsOn, useListItems } from './animations'
 
 // An open tab: a note, or the Games, Reminders or Mail tab
 export interface Tab {
@@ -27,6 +27,7 @@ interface Props {
 const MOUSE_DRAG_DISTANCE = 5 // px the mouse must move before a click becomes a drag
 const TOUCH_HOLD_TIME = 400 // ms to hold a tab before it can be dragged on the phone
 const TOUCH_SLOP = 8 // px a finger may move during the hold; more means it's a scroll
+const PEEK = 24 // px of the next tab kept in view beside the open one, so you see there are more
 
 // A press on a tab that may turn into a drag
 interface Gesture {
@@ -49,6 +50,63 @@ interface Drag {
   to: number // where it would land
   shifts: number[] // how far each other tab slides aside to make room
   dropped: boolean // released, waiting for the new order to arrive
+}
+
+// Scrolls the tabs just enough to show the open one: when it changes (opened from the list, a link,
+// a new note), once the notes are loaded at start, and when the row or a tab changes width
+// (window, folding, a new tab growing in, a closed one going). Until you scroll or press the row yourself.
+// Pinned tabs are outside the scrolling part, always in view.
+function useOpenTabInView(row: RefObject<HTMLElement | null>, activeId: string | null, order: string) {
+  const follow = useRef(true)
+  const shown = useRef(false) // the first time, at start: no gliding
+
+  useEffect(() => {
+    const own = () => {
+      follow.current = false
+    }
+    const el = row.current!
+    el.addEventListener('pointerdown', own)
+    el.addEventListener('wheel', own, { passive: true })
+    return () => {
+      el.removeEventListener('pointerdown', own)
+      el.removeEventListener('wheel', own)
+    }
+  }, [row])
+
+  useLayoutEffect(() => {
+    follow.current = true
+  }, [activeId])
+
+  useLayoutEffect(() => {
+    const el = row.current
+    const tab = activeId && el?.querySelector(`[data-item="${CSS.escape(activeId)}"]`)
+    if (!el || !tab) return
+    const show = () => {
+      if (!follow.current) return
+      const zoom = currentZoom()
+      const view = el.getBoundingClientRect()
+      const box = tab.getBoundingClientRect()
+      // How far it sticks out on each side, the peek included (a smaller one in a tight row: pinned
+      // tabs on a phone). Too wide for the row: its start shows.
+      const peek = Math.max(0, Math.min(PEEK, (view.width - box.width) / zoom / 2))
+      const before = (view.left - box.left) / zoom + peek
+      const after = (box.right - view.right) / zoom + peek
+      const move = before > 0 ? -before : Math.min(after, -before)
+      if (before > 1 || after > 1) {
+        el.scrollTo({ left: el.scrollLeft + move, behavior: shown.current && animationsOn() ? 'smooth' : 'auto' })
+      }
+      shown.current = true
+    }
+    show()
+    const sizes = new ResizeObserver(show)
+    sizes.observe(el)
+    for (const one of el.children) sizes.observe(one) // a closed one, still shrinking away, moves the others
+    el.addEventListener('scrollend', show) // widths that changed mid-glide can leave it a bit short
+    return () => {
+      sizes.disconnect()
+      el.removeEventListener('scrollend', show)
+    }
+  }, [row, activeId, order])
 }
 
 // The row of open notes at the top. Middle-click closes, double-click renames, right-click opens a menu.
@@ -77,6 +135,8 @@ function TabBar({ tabs, activeId, onSelect, onClose, onNew, onMenu, onRename, on
   const rowRef = useRef<HTMLDivElement>(null)
   const lines = useTabLines(rowRef, activeId)
   useListItems(rowRef) // opened tabs grow in, closed ones shrink away
+  const scrollRef = useRef<HTMLElement>(null)
+  useOpenTabInView(scrollRef, activeId, order)
   useEffect(() => {
     const nav = rowRef.current!
     const onTouchMove = (e: TouchEvent) => {
@@ -252,7 +312,7 @@ function TabBar({ tabs, activeId, onSelect, onClose, onNew, onMenu, onRename, on
             <span className="tabs-divider" />
           </>
         )}
-        <nav className="tabs" data-tauri-drag-region>
+        <nav className="tabs" data-tauri-drag-region ref={scrollRef}>
           {otherTabs.map((tab, index) => renderTab(tab, index, otherTabs))}
         </nav>
       </div>
