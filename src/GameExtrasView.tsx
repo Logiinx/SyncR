@@ -396,7 +396,7 @@ function SaleFacts({ facts, wide }: { facts: SalePiece[]; wide: 'beside' | 'unde
   )
 }
 
-// The game window's row of it (and the price chart) on a phone (the prices the window loaded: no
+// The game windows' row of it (and the price chart) on a phone (the prices the window loaded: no
 // lookup of its own)
 export function GameSaleRow({ igdbId }: { igdbId: number }) {
   const prices = useKnownPrice(igdbId)

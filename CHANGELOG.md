@@ -24,6 +24,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** the day a Steam sale ends, next to the discount: “until 4 Jan”
 - **New:** paste a Steam link in the search to find that game or DLC
 - **Better:** the Calendar stays up to date when SyncR is open for days
+- **Fixed:** phone: a game’s price chart cut off on the right, from the search
 - **Fixed:** game modes showed in English when SyncR is in French
 
 ## [2.12.3] - 2026-12-22

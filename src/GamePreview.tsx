@@ -7,7 +7,7 @@ import { ADD_PLACES, addGame, allPlatforms, isReleased, releaseAndPlatforms, sta
 import type { FoundGame } from './igdb'
 import { coverMenuItems, WindowCover } from './GameCover'
 import type { GameStatus } from './db'
-import { GameExtrasInfo, GamePricesInfo, TrailerButton, TrailerPanel, TrailerTheater } from './GameExtrasView'
+import { GameExtrasInfo, GamePricesInfo, GameSaleRow, TrailerButton, TrailerPanel, TrailerTheater } from './GameExtrasView'
 import { useNarrow } from './useNarrow'
 import ContextMenu from './ContextMenu'
 
@@ -47,6 +47,32 @@ function GamePreview(props: { game: FoundGame; release: string; status?: GameSta
     )
   }
   const released = isReleased(game)
+  // PC: under the details. Phone: a row of its own under the cover (too wide beside it in French)
+  const actions = (
+    <div className="calendar-popup-actions">
+      {!status && !released && (
+        <button className="gd-action calendar-popup-pin" onClick={() => add('waiting')}>
+          <Plus size={15} /> <span>{t('Add to Upcoming')}</span>
+        </button>
+      )}
+      {!status && released && (
+        <button
+          className="gd-action calendar-popup-pin"
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect()
+            setMenu({ x: box.left, y: box.bottom + 4 })
+          }}
+        >
+          <Plus size={15} /> <span>{t('Add to list')}</span> <ChevronDown size={14} />
+        </button>
+      )}
+      <TrailerButton
+        igdbId={game.igdbId}
+        open={trailerOpen}
+        onToggle={() => setTrailerOpen(!trailerOpen)}
+      />
+    </div>
+  )
   return (
     <Window
       className="dialog calendar-popup"
@@ -69,31 +95,12 @@ function GamePreview(props: { game: FoundGame; release: string; status?: GameSta
           {label && <p className="calendar-popup-info">{t('In {place}', { place: label })}</p>}
           <GameExtrasInfo igdbId={game.igdbId} />
           <GamePricesInfo igdbId={game.igdbId} name={game.name} released={released} />
-          <div className="calendar-popup-actions">
-            {!status && !released && (
-              <button className="gd-action calendar-popup-pin" onClick={() => add('waiting')}>
-                <Plus size={15} /> <span>{t('Add to Upcoming')}</span>
-              </button>
-            )}
-            {!status && released && (
-              <button
-                className="gd-action calendar-popup-pin"
-                onClick={(e) => {
-                  const box = e.currentTarget.getBoundingClientRect()
-                  setMenu({ x: box.left, y: box.bottom + 4 })
-                }}
-              >
-                <Plus size={15} /> <span>{t('Add to list')}</span> <ChevronDown size={14} />
-              </button>
-            )}
-            <TrailerButton
-              igdbId={game.igdbId}
-              open={trailerOpen}
-              onToggle={() => setTrailerOpen(!trailerOpen)}
-            />
-          </div>
+          {!narrow && actions}
         </div>
       </div>
+      {narrow && actions}
+      {/* Phone only: too wide for the column beside the cover */}
+      <div className="calendar-popup-sales"><GameSaleRow igdbId={game.igdbId} /></div>
       {menu && (
         <ContextMenu
           x={menu.x}

@@ -24,6 +24,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** la fin d’une promo Steam, à côté de la réduction : « jusqu’au 4 janv. »
 - **Nouveau :** collez un lien Steam dans la recherche pour trouver ce jeu ou DLC
 - **Amélioré :** le Calendrier reste à jour quand SyncR est ouvert depuis des jours
+- **Corrigé :** téléphone : courbe des prix coupée à droite, depuis la recherche
 - **Corrigé :** les modes de jeu s’affichaient en anglais (« Un joueur », « Coopération »…)
 
 ## [2.12.3] - 2026-12-22

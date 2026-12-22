@@ -10351,6 +10351,25 @@ h3.games-group-title {
     height: 160px;
   }
 
+  /* In a row under the cover (GamePreview.tsx) */
+  .calendar-popup-actions {
+    margin: 0 0 16px;
+  }
+
+  .calendar-popup-actions:empty {
+    display: none; /* already in your list, no trailer */
+  }
+
+  /* The price chart and the next sales: the whole width under the cover, like the game window */
+  .calendar-popup-sales {
+    display: grid;
+    gap: 14px;
+  }
+
+  .calendar-popup-sales:not(:empty) {
+    margin-bottom: 16px;
+  }
+
   /* With their text (the game details window shows only icons in its action row) */
   .calendar-popup-actions .gd-action span {
     display: inline;
@@ -11835,11 +11854,11 @@ button.history-row.selected {
 }
 
 @media (max-width: 699px) {
-  .game-dialog .sale-guess.in-title {
+  .dialog .sale-guess.in-title {
     display: none;
   }
 
-  .game-dialog .sale-guess.in-row {
+  .dialog .sale-guess.in-row {
     display: grid;
   }
 }
@@ -11980,11 +11999,11 @@ button.history-row.selected {
 }
 
 @media (max-width: 699px) {
-  .game-dialog .price-chart.in-title {
+  .dialog .price-chart.in-title {
     display: none;
   }
 
-  .game-dialog .price-chart.in-row {
+  .dialog .price-chart.in-row {
     display: grid;
   }
 }
