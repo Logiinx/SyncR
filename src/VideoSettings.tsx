@@ -5,6 +5,7 @@ import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'
 import { colorMenuItems } from './cardColors'
 import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
+import { FolderButtonDrawing, PlayerBarDrawing } from './SettingsDrawings'
 import { setModuleOn, useModuleOn } from './modules'
 import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
@@ -174,6 +175,7 @@ export default function VideoSection() {
           </>
         )}
         <h4 className="settings-card-sub">{t('Videos')}</h4>
+        <FolderButtonDrawing on={folderButton} />
         <SettingRow
           label={t('Move finished playlists to Rewatch')}
           desc={t('Once they stop being checked for new videos.')}
@@ -277,6 +279,7 @@ export default function VideoSection() {
           />
         </SettingRow>
         <h4 className="settings-card-sub">{t('Look')}</h4>
+        <PlayerBarDrawing dim={player.dimBar} black={player.black || appBlack} watchedSide={player.watchedSide} />
         <SettingRow
           label={t('Watched button')}
           desc={t('Where it sits in the player’s bar.')}

@@ -4,6 +4,7 @@ import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
 import { aboutLabel, RowStatus, RulerSlider, SettingRow, Synced } from './SettingsCard'
+import { DrawnGroup, LinksDrawing, MailDragDrawing, type LinkRow, type MailRow } from './SettingsDrawings'
 import { SettingsResults, SettingsSearchBox } from './SettingsSearch'
 import InfoTip from './InfoTip'
 import ColorRulesDialog from './ColorRulesDialog'
@@ -367,73 +368,79 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </SettingRow>
     </>
   )
+  const canHover = matchMedia('(hover: hover)').matches // a mouse (a phone can't hover)
   const linksCard = (
     <>
       <h4 className="settings-card-sub">{t('Look')}</h4>
-      <SettingRow
-        label={t('Link cards')}
-        desc={t('A web address shown with its page’s title and picture.')}
-        about={t('Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.')}
-      >
-        <select value={links.style} onChange={(e) => updateLinks({ style: e.target.value as CardStyle })}>
-          {(Object.keys(CARD_STYLES) as CardStyle[]).map((id) => (
-            <option key={id} value={id}>
-              {t(CARD_STYLES[id])}
-            </option>
-          ))}
-        </select>
-      </SettingRow>
-      <SettingRow
-        label={t('Several in a row')}
-        sub
-        off={links.style === 'off'}
-        desc={t('Lines that each hold only a card: list, side by side…')}
-      >
-        <select
-          value={links.groups}
-          disabled={links.style === 'off'}
-          onChange={(e) => updateLinks({ groups: e.target.value as GroupStyle })}
-        >
-          {(Object.keys(GROUP_STYLES) as GroupStyle[]).map((id) => (
-            <option key={id} value={id}>
-              {t(GROUP_STYLES[id])}
-            </option>
-          ))}
-        </select>
-      </SettingRow>
-      {/* Only where there's a mouse (a phone can't hover) */}
-      {matchMedia('(hover: hover)').matches && (
+      <DrawnGroup<LinkRow> first="cards" draw={(row) => <LinksDrawing links={links} row={row} />}>
         <SettingRow
-          label={t('Card on hover')}
-          desc={t('A bigger card while you point at a link.')}
+          label={t('Link cards')}
+          draws="cards"
+          desc={t('A web address shown with its page’s title and picture.')}
+          about={t('Click it to open the page; put the cursor in it to edit the address. Links with their own text stay plain.')}
         >
-          <select value={links.hover} onChange={(e) => updateLinks({ hover: e.target.value as HoverSize })}>
-            {(Object.keys(HOVER_SIZES) as HoverSize[]).map((id) => (
+          <select value={links.style} onChange={(e) => updateLinks({ style: e.target.value as CardStyle })}>
+            {(Object.keys(CARD_STYLES) as CardStyle[]).map((id) => (
               <option key={id} value={id}>
-                {t(HOVER_SIZES[id])}
+                {t(CARD_STYLES[id])}
               </option>
             ))}
           </select>
         </SettingRow>
-      )}
-      <SettingRow
-        label={t('Cards start with')}
-        off={links.style === 'off' && links.hover === 'off'}
-        desc={t('For posts (X, Reddit…): who wrote it, or the post.')}
-        about={t('With The post, other links also show the page’s picture instead of the site’s icon.')}
-      >
-        <select
-          value={links.order}
-          disabled={links.style === 'off' && links.hover === 'off'}
-          onChange={(e) => updateLinks({ order: e.target.value as CardOrder })}
+        <SettingRow
+          label={t('Several in a row')}
+          draws="cards"
+          sub
+          off={links.style === 'off'}
+          desc={t('Lines that each hold only a card: list, side by side…')}
         >
-          {(Object.keys(CARD_ORDERS) as CardOrder[]).map((id) => (
-            <option key={id} value={id}>
-              {t(CARD_ORDERS[id])}
-            </option>
-          ))}
-        </select>
-      </SettingRow>
+          <select
+            value={links.groups}
+            disabled={links.style === 'off'}
+            onChange={(e) => updateLinks({ groups: e.target.value as GroupStyle })}
+          >
+            {(Object.keys(GROUP_STYLES) as GroupStyle[]).map((id) => (
+              <option key={id} value={id}>
+                {t(GROUP_STYLES[id])}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        {canHover && (
+          <SettingRow
+            label={t('Card on hover')}
+            draws="hover"
+            desc={t('A bigger card while you point at a link.')}
+          >
+            <select value={links.hover} onChange={(e) => updateLinks({ hover: e.target.value as HoverSize })}>
+              {(Object.keys(HOVER_SIZES) as HoverSize[]).map((id) => (
+                <option key={id} value={id}>
+                  {t(HOVER_SIZES[id])}
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+        )}
+        <SettingRow
+          label={t('Cards start with')}
+          draws={canHover && links.style === 'off' && links.hover !== 'off' ? 'hover' : 'cards'}
+          off={links.style === 'off' && links.hover === 'off'}
+          desc={t('For posts (X, Reddit…): who wrote it, or the post.')}
+          about={t('With The post, other links also show the page’s picture instead of the site’s icon.')}
+        >
+          <select
+            value={links.order}
+            disabled={links.style === 'off' && links.hover === 'off'}
+            onChange={(e) => updateLinks({ order: e.target.value as CardOrder })}
+          >
+            {(Object.keys(CARD_ORDERS) as CardOrder[]).map((id) => (
+              <option key={id} value={id}>
+                {t(CARD_ORDERS[id])}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      </DrawnGroup>
       <h4 className="settings-card-sub">{t('Which links')}</h4>
       <SettingRow
         label={t('Cards for')}
@@ -494,31 +501,37 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       {mail && gmailAccounts.length > 0 && (
         <>
           <h4 className="settings-card-sub">{t('Emails')}</h4>
-          <SettingRow label={t('Sound')}>
-            <SoundChoice value={background.emailSoundId} onChange={(id) => updateBackground({ emailSoundId: id })} />
-          </SettingRow>
-          <SettingRow
-            label={t('Fade the pop-up')}
-            desc={t('A faded email stays unread, shown as missed.')}
+          <DrawnGroup<MailRow>
+            first="right"
+            draw={(row) => <MailDragDrawing row={row} action={row === 'right' ? background.emailDragRight : background.emailDragLeft} />}
           >
-            <select value={background.emailFade} onChange={(e) => updateBackground({ emailFade: Number(e.target.value) })}>
-              {FADE_CHOICES.map(({ seconds, name }) => (
-                <option key={seconds} value={seconds}>
-                  {seconds ? t('After {time}', { time: name }) : t('Never')}
-                </option>
-              ))}
-            </select>
-          </SettingRow>
-          <SettingRow
-            label={t('Drag right')}
-            desc={t('What dragging an email to the right does.')}
-            about={t('In the Mail tab and on email pop-ups: press an email, drag it sideways, let go when the action lights up.')}
-          >
-            <MailDragChoice value={background.emailDragRight} onChange={(emailDragRight) => updateBackground({ emailDragRight })} />
-          </SettingRow>
-          <SettingRow label={t('Drag left')} desc={t('The same, to the left.')}>
-            <MailDragChoice value={background.emailDragLeft} onChange={(emailDragLeft) => updateBackground({ emailDragLeft })} />
-          </SettingRow>
+            <SettingRow label={t('Sound')}>
+              <SoundChoice value={background.emailSoundId} onChange={(id) => updateBackground({ emailSoundId: id })} />
+            </SettingRow>
+            <SettingRow
+              label={t('Fade the pop-up')}
+              desc={t('A faded email stays unread, shown as missed.')}
+            >
+              <select value={background.emailFade} onChange={(e) => updateBackground({ emailFade: Number(e.target.value) })}>
+                {FADE_CHOICES.map(({ seconds, name }) => (
+                  <option key={seconds} value={seconds}>
+                    {seconds ? t('After {time}', { time: name }) : t('Never')}
+                  </option>
+                ))}
+              </select>
+            </SettingRow>
+            <SettingRow
+              label={t('Drag right')}
+              draws="right"
+              desc={t('What dragging an email to the right does.')}
+              about={t('In the Mail tab and on email pop-ups: press an email, drag it sideways, let go when the action lights up.')}
+            >
+              <MailDragChoice value={background.emailDragRight} onChange={(emailDragRight) => updateBackground({ emailDragRight })} />
+            </SettingRow>
+            <SettingRow label={t('Drag left')} draws="left" desc={t('The same, to the left.')}>
+              <MailDragChoice value={background.emailDragLeft} onChange={(emailDragLeft) => updateBackground({ emailDragLeft })} />
+            </SettingRow>
+          </DrawnGroup>
         </>
       )}
       {mail && gmailAccounts.length === 0 && (

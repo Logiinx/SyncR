@@ -8371,6 +8371,388 @@ button {
   color: var(--text);
 }
 
+/* Small drawings at the top of a group (SettingsDrawings.tsx; user, 2026-12-23, mockup
+   settings-drawings.html A): the real things in small, plain boxes and very few words */
+.settings-drawing {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 340px;
+  height: 128px;
+  margin: 6px auto 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.settings-part:disabled .settings-drawing {
+  opacity: 0.4;
+}
+
+.settings-drawing svg {
+  flex: none;
+}
+
+.drawn-pointer {
+  position: absolute;
+  z-index: 2;
+  width: 14px;
+  height: 18px;
+  fill: #fff;
+  stroke: #000;
+}
+
+.drawn-photo {
+  flex: none;
+  background: linear-gradient(#456fa3, #c98a5b 62%, #51653f 62%);
+}
+
+.drawn-cover {
+  flex: none;
+  border-radius: 3px;
+  background: linear-gradient(150deg, #6b4a8c, #2c3f6b 60%, #1b2438);
+}
+
+.drawn-icon {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--text-blue);
+}
+
+.drawn-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.drawn-link {
+  color: var(--link);
+}
+
+/* Links: the cards (.link-card) */
+.drawn-note {
+  position: absolute;
+  inset: 8px 12px 0;
+}
+
+.drawn-cards {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.drawn-cards:is(.grid, .chips) {
+  flex-direction: row;
+}
+
+.drawn-cards.grid > .drawn-card {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.drawn-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 4px 8px 4px 4px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-raised);
+}
+
+.drawn-card > .drawn-photo {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+}
+
+.drawn-card.line {
+  padding-block: 2px;
+}
+
+.drawn-words,
+.drawn-card:is(.large, .small) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.drawn-words {
+  min-width: 0;
+}
+
+.drawn-writer,
+.drawn-post,
+.drawn-rest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawn-card.line > .drawn-rest {
+  margin-left: -3px;
+}
+
+/* The writer is the card's title; after the post, it's the dim line's semi-bold name */
+.drawn-writer,
+.post-first .drawn-post,
+.drawn-card.line .drawn-post {
+  color: var(--text);
+}
+
+.post-first .drawn-writer {
+  font-weight: 600;
+}
+
+.drawn-card.large {
+  position: relative;
+  width: 150px;
+  padding: 4px 8px 6px 12px;
+}
+
+.drawn-card.large::before {
+  content: '';
+  position: absolute;
+  inset: 5px auto 5px 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--link);
+}
+
+.drawn-card.large:not(.post-first) .drawn-writer {
+  color: var(--link);
+}
+
+.drawn-card:is(.large, .small) .drawn-post {
+  color: var(--text);
+}
+
+.drawn-card.large > .drawn-photo {
+  width: 100%;
+  height: 30px;
+  margin-top: 3px;
+}
+
+.drawn-site,
+.drawn-folded {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.drawn-folded {
+  margin-top: 4px;
+}
+
+.drawn-card.small {
+  width: 150px;
+  padding: 5px 8px;
+}
+
+.drawn-over {
+  position: absolute;
+  top: 28px;
+  left: 80px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 60%);
+}
+
+/* Games: a tile and a Playing card */
+.drawn-tile {
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  width: 124px;
+}
+
+.drawn-tile > .drawn-cover {
+  display: block;
+  height: 58px;
+  margin-bottom: 3px;
+}
+
+.drawn-tile-lines > div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.drawn-prices {
+  color: var(--link);
+}
+
+.drawn-prices > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.drawn-tile-lines.beside {
+  display: flex;
+  justify-content: space-between;
+}
+
+.drawn-tile-lines.beside > div {
+  flex-direction: column;
+}
+
+.drawn-tile-lines.beside > .drawn-prices {
+  align-items: flex-end;
+}
+
+.drawn-playing {
+  position: absolute;
+  top: 34px;
+  left: 152px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  white-space: normal; /* a long line wraps, like the real card's */
+}
+
+.drawn-playing > .drawn-cover {
+  width: 33px;
+  height: 44px;
+}
+
+/* Alerts: an email dragged aside, its action behind (.drag-row-under) */
+.drawn-mail {
+  position: absolute;
+  inset: 40px 20px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.drawn-action {
+  --drag: var(--link);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--drag) 28%, var(--bg));
+  color: var(--drag);
+  font-weight: 600;
+}
+
+.drawn-mail.left > .drawn-action {
+  justify-content: flex-end;
+}
+
+.drawn-action.archive {
+  --drag: var(--text-gray);
+}
+
+.drawn-action.trash {
+  --drag: var(--error);
+}
+
+.drawn-email {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+
+.drawn-mail.right > .drawn-email {
+  left: 48%; /* room for the longest action, in French */
+  right: -48%;
+}
+
+.drawn-mail.left > .drawn-email {
+  left: -48%;
+  right: 48%;
+  padding-left: calc(48% + 24px);
+}
+
+/* Video: three rows of a list, the player's window */
+.drawn-videos {
+  position: absolute;
+  inset: 10px 12px;
+  display: grid;
+  gap: 3px;
+}
+
+.drawn-video {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 6px;
+  border-radius: 5px;
+}
+
+.drawn-video.pointed {
+  background: var(--hover);
+}
+
+.drawn-video > .drawn-photo {
+  width: 40px;
+  height: 23px;
+  border-radius: 2px;
+}
+
+.drawn-video > .drawn-name,
+.drawn-bar > .drawn-name {
+  flex: 1;
+}
+
+.drawn-folder {
+  color: var(--text-blue);
+}
+
+.drawn-player {
+  position: absolute;
+  inset: 10px 50px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+}
+
+.drawn-player > .drawn-photo {
+  flex: 1;
+}
+
+.drawn-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 8px;
+  background: var(--bg-raised);
+}
+
+.drawn-bar.black {
+  border-bottom: 1px solid var(--border);
+  background: #000;
+}
+
+.drawn-bar.dim::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 75%);
+}
+
 /* Settings → Alerts / Phone → Pop-up and Black screen: all the screens drawn small as Windows
    arranges them (their own shapes, the taskbar at the bottom), the spots to click on each
    (ScreensDrawing.tsx, PopupPlaceSettings.tsx, BlackScreenSettings.tsx) */

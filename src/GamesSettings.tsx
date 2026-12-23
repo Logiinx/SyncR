@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
+import { GamesDrawing } from './SettingsDrawings'
 import { richText } from './richText'
 import { checkSteamProfile, followSteam, saveSteamFollow, saveSteamProfile, useSteamFollow, useSteamProfile, type SteamProfile } from './steam'
 import { setModuleOn, useModuleOn } from './modules'
@@ -25,6 +26,7 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
       />
       <fieldset className="settings-part" disabled={!on}>
         <h4 className="settings-card-sub">{t('Lists')}</h4>
+        <GamesDrawing />
         <SettingRow
           label={t('HowLongToBeat time')}
           desc={t('The time on tiles, list rows and Playing cards.')}

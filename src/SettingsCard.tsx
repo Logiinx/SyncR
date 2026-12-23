@@ -20,7 +20,8 @@ export function Synced() {
 // `state`: how the thing is right now, a colored dot and words between the name and `desc`.
 // `sub`: needs the setting above it, so indented under it with a thin line (user, 2026-12-09); `off`:
 // that setting is off, so its name is grayed too (its control gets `disabled` itself).
-export function SettingRow({ label, synced, value, desc, about, className, status, state, sub, off, children }: {
+// `draws`: what its group's drawing shows while this row is in use (DrawnGroup, SettingsDrawings.tsx).
+export function SettingRow({ label, synced, value, desc, about, className, status, state, sub, off, draws, children }: {
   label: React.ReactNode
   synced?: boolean
   value?: React.ReactNode
@@ -31,10 +32,11 @@ export function SettingRow({ label, synced, value, desc, about, className, statu
   state?: { tone: StateTone; text: string }
   sub?: boolean
   off?: boolean
+  draws?: string
   children: React.ReactNode
 }) {
   return (
-    <div className={`settings-row${sub ? ' settings-row-sub' : ''}${off ? ' settings-row-off' : ''}${className ? ` ${className}` : ''}`} onClick={flipFromRow}>
+    <div className={`settings-row${sub ? ' settings-row-sub' : ''}${off ? ' settings-row-off' : ''}${className ? ` ${className}` : ''}`} data-draws={draws} onClick={flipFromRow}>
       <span className="settings-row-label">
         {label}
         {synced && <> <Synced /></>}

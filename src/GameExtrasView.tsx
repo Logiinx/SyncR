@@ -266,7 +266,7 @@ function LowestEver() {
 
 // Steam's logo (Simple Icons, CC0), lucide has no brand icons. Yellow when Steam is the cheapest
 // (price line only; the star used to say it there).
-function SteamIcon({ cheapest }: { cheapest?: boolean }) {
+export function SteamIcon({ cheapest }: { cheapest?: boolean }) {
   return (
     <svg
       className={cheapest ? 'price-icon steam-cheapest' : 'price-icon'}
