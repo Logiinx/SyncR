@@ -5687,6 +5687,11 @@ button {
   width: 15px;
 }
 
+/* An app's icon is bigger (Settings → Keyboard language, Add) */
+.menu-own-icon:has(> :is(.app-rule-icon, .app-rule-letter)) {
+  width: auto;
+}
+
 .context-menu .danger .menu-icon {
   color: inherit;
 }
@@ -9242,7 +9247,7 @@ button {
   text-wrap: pretty;
 }
 
-.window-layout-empty {
+.app-rule-empty {
   margin: 6px 0;
   padding: 14px;
   border: 1px dashed var(--border-strong);
@@ -9252,12 +9257,12 @@ button {
 }
 
 /* "Match the title": the box right under its switch, full width, then Title contains | Exact title */
-.window-layout-title.settings-row {
+.app-rule-title.settings-row {
   gap: 8px;
   padding-left: 14px;
 }
 
-.dialog .window-layout-title input[type='text'] {
+.dialog .app-rule-title input[type='text'] {
   flex: 1;
   min-width: 0;
   height: 26px; /* as tall as the toggle beside it */
@@ -9266,16 +9271,16 @@ button {
   font-size: 0.95em;
 }
 
-.dialog .window-layout-title input[type='text']:disabled {
+.dialog .app-rule-title input[type='text']:disabled {
   border-color: var(--border);
   color: var(--text-off);
 }
 
-.window-layout-match.fill-switch {
+.app-rule-match.fill-switch {
   flex-shrink: 0;
 }
 
-.window-layout-match.fill-switch > button {
+.app-rule-match.fill-switch > button {
   padding: 1px 9px;
   font-size: 13px;
 }

@@ -6,6 +6,7 @@ import { changed, db } from './db'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
 import { currentZoom } from './appearance'
+import { ICON_SIZES, pngs, validIcons, type Icon, type Icons } from './appIcons'
 import { subscribe as onLanguageChange, t } from './i18n'
 
 // Window Layout module (PC, Settings → Window Layout): saved places for other apps' windows. The
@@ -35,11 +36,8 @@ export interface WindowApp {
   size: boolean // given back its size
   remember: boolean // "Where I left it": saved each time the user moves or closes it (window_layout.rs), else fixed
   place: WindowPlace
-  icons: Record<string, string> // its icon, a PNG data URL per pixel size (none yet: its letter)
+  icons: Icons // its icon (none yet: its letter)
 }
-
-// The sizes icons are drawn at in Settings (WindowLayoutSettings.tsx), in the page's pixels
-export const ICON_SIZES = { list: 20, picture: 12 }
 
 interface Settings {
   on: boolean
@@ -118,34 +116,6 @@ export function checkIconSizes() {
   if (currentZoom() !== sentZoom) send()
 }
 
-// The icon to draw at size (page pixels): the one saved at exactly that many screen pixels (the
-// same sum as window_layout.rs wanted_sizes), else the closest bigger, else the biggest
-export function iconFor(app: WindowApp, size: number): string | undefined {
-  const wanted = Math.round(size * currentZoom() * window.devicePixelRatio)
-  const sizes = Object.keys(app.icons).map(Number).sort((a, b) => a - b)
-  const best = sizes.includes(wanted) ? wanted : (sizes.find((saved) => saved > wanted) ?? sizes.at(-1))
-  return best === undefined ? undefined : app.icons[best]
-}
-
-// An icon's pixels from Rust (red green blue alpha, base64) as a PNG data URL
-interface Icon {
-  size: number
-  pixels: string
-}
-
-function pngs(icons: Icon[]): Record<string, string> {
-  const found: Record<string, string> = {}
-  for (const { size, pixels } of icons) {
-    const bytes = Uint8ClampedArray.from(atob(pixels), (c) => c.charCodeAt(0))
-    if (bytes.length !== size * size * 4) continue
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = size
-    canvas.getContext('2d')?.putImageData(new ImageData(bytes, size, size), 0, 0)
-    found[size] = canvas.toDataURL('image/png') // i18n-ok
-  }
-  return found
-}
-
 // The badge's words after a shortcut (window_layout.rs: "✓ Saved · Discord", "✓ Bottom left · Discord", "✓ Put back · 3
 // windows"). Only 1 window takes the singular: 0 has its own words.
 const badgeWords = () => ({
@@ -191,14 +161,8 @@ function upgraded(app: WindowApp & { sizeOnly?: boolean }): WindowApp {
     position,
     size,
     remember: app.remember === true, // before step 2: all fixed
-    icons: validIcons(app.icons),
+    icons: validIcons(app.icons), // before step 1e (2026-12-15): none, filled when the app's window next opens
   }
-}
-
-// Saved before step 1e (2026-12-15): no icons (filled when the app's window next opens)
-function validIcons(value: unknown): Record<string, string> {
-  if (!value || typeof value !== 'object') return {}
-  return Object.fromEntries(Object.entries(value).filter(([size, url]) => Number(size) > 0 && typeof url === 'string' && url.startsWith('data:image/png'))) // i18n-ok
 }
 
 // Not turned off (kept in the list, its windows left alone)

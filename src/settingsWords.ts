@@ -18,6 +18,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   'Air purifier': 'levoit vesync',
   'Black screen': 'oled burn-in blackout',
   'Keyboard language': 'azerty qwerty',
+  'A language for each app': 'per app automatic par application automatique',
   'Window Layout': 'arrange snap ranger',
   Sync: 'dropbox cloud backup sauvegarde',
   Phone: 'android mobile',

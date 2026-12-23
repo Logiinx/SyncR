@@ -62,6 +62,7 @@ fn main() {
     "black_screen_config",
     "badge_config",
     "keyboard_language_config",
+    "keyboard_language_apps",
     "window_layout_config",
     "mouse_battery_config",
     "mouse_battery_status",

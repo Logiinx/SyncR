@@ -12,6 +12,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** with a PIN, Ctrl+Alt+L locks SyncR and hides the pop-ups’ words (PC only)
 - **New:** SyncR can lock by itself, when you’re away or with Win+L (PC only)
 - **New:** choose your own keyboard shortcuts: Settings → Shortcuts (PC only)
+- **New:** a keyboard language for each app: Settings → Keyboard language (PC only)
 - **New:** Window Layout: a switch on each app turns it off without deleting it (PC only)
 - **New:** a message with Restart when SyncR crashes, no more empty window
 - **Better:** mouse battery graph: bigger, with percents, days and a guess ahead (PC only)

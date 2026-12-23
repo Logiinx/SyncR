@@ -304,6 +304,20 @@ export const settings = {
   'A FR or EN badge each time the language changes.': 'Un badge FR ou EN à chaque changement de langue.',
   'For a moment, in a corner of a screen (Alerts → Badges). A click on it switches to the next language. Off: nothing shows. This device only.':
     'Un instant, dans un coin d’écran (Alertes → Badges). Un clic dessus passe à la langue suivante. Désactivé : rien ne s’affiche. Cet appareil uniquement.',
+  Apps: 'Applications',
+  'A language for each app': 'Une langue par application',
+  'Turned on when you go to the app. Leaving it brings back the language from before.':
+    'Activée quand vous allez dans l’application. En la quittant, la langue d’avant revient.',
+  'Changed by hand inside the app, it stays that way until you leave. Works with the badge off too. Apps run as administrator are left alone. The list is synced, as a backup; on or off is for this device only.':
+    'Changée à la main dans l’application, elle reste ainsi jusqu’à ce que vous la quittiez. Fonctionne aussi sans le badge. Les applications lancées en administrateur ne sont pas touchées. La liste est synchronisée, en sauvegarde ; activé ou non ne vaut que pour cet appareil.',
+  'Add an app': 'Ajouter une application',
+  'Add app…': 'Ajouter…',
+  'Pick it from the apps open now.': 'À choisir parmi les applications ouvertes.',
+  'No other app is open': 'Aucune autre application ouverte',
+  'Windows has only one keyboard language: add another one in its settings.': 'Windows n’a qu’une langue de clavier : ajoutez-en une autre dans ses paramètres.',
+  '{language}: not set up on this PC': '{language} : non installée sur ce PC',
+  'Only the app’s windows with this title get the language, like one site in a browser. Off: any window of the app. Its title when added: “{title}”':
+    'Seules les fenêtres de l’application avec ce titre ont cette langue, comme un site dans un navigateur. Désactivé : n’importe quelle fenêtre de l’application. Son titre à l’ajout : « {title} »',
   // Badges (BadgeSettings.tsx)
   Badges: 'Badges',
   'Click a corner on the picture.': 'Cliquez sur un coin de l’image.',

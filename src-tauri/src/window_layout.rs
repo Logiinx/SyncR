@@ -92,6 +92,26 @@ impl App {
   }
 }
 
+// What names an app in a list of apps (here and keyboard_language.rs): its program's file name, and
+// the title its window must have, if one is set
+pub trait AppRule {
+  fn exe(&self) -> &str;
+  fn wanted_title(&self) -> Option<&str>; // None: any title
+  fn exact_title(&self) -> bool; // the whole title, else a part of it
+}
+
+impl AppRule for App {
+  fn exe(&self) -> &str {
+    &self.exe
+  }
+  fn wanted_title(&self) -> Option<&str> {
+    Some(self.title.trim()).filter(|text| self.match_title && !text.is_empty())
+  }
+  fn exact_title(&self) -> bool {
+    self.exact_title
+  }
+}
+
 #[derive(serde::Deserialize, serde::Serialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Place {
@@ -171,7 +191,7 @@ struct Saved {
 
 // An app's icon at one size: its pixels, red green blue alpha, in base64 (the page makes a PNG)
 #[derive(serde::Serialize, Clone)]
-struct Icon {
+pub struct Icon {
   size: u32,
   pixels: String,
 }
@@ -387,7 +407,7 @@ fn app_window(window: HWND) -> bool {
       return false;
     }
   }
-  if ours(window) && window as isize != MAIN_WINDOW.load(Ordering::SeqCst) {
+  if side_window(window) {
     return false;
   }
   if matches!(class_name(window).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
@@ -395,6 +415,11 @@ fn app_window(window: HWND) -> bool {
   }
   let Some(frame) = frame(window) else { return false };
   frame.right - frame.left >= MIN_SIZE && frame.bottom - frame.top >= MIN_SIZE
+}
+
+// One of SyncR's own windows, but not the main one
+pub fn side_window(window: HWND) -> bool {
+  ours(window) && window as isize != MAIN_WINDOW.load(Ordering::SeqCst)
 }
 
 // One of SyncR's own windows
@@ -425,21 +450,17 @@ fn change(window: HWND, action: Action, [x, y, width, height]: [i32; 4]) -> bool
 
 // The saved app a window belongs to: same program, then one whose title matches the window's
 // (all of it, or a part, as set), else the one for any title. Upper or lower case don't matter.
-fn saved_app<'a>(apps: &'a [App], exe: &str, title: &str) -> Option<&'a App> {
+pub fn saved_app<'a, R: AppRule>(apps: &'a [R], exe: &str, title: &str) -> Option<&'a R> {
   let title = title.trim().to_lowercase();
   let exe = exe.to_lowercase();
-  let same = || apps.iter().filter(|app| app.exe.to_lowercase() == exe);
-  let matches = |app: &App, text: &str| {
+  let same = || apps.iter().filter(|app| app.exe().to_lowercase() == exe);
+  let matches = |app: &R, text: &str| {
     let text = text.to_lowercase();
-    if app.exact_title { title == text } else { title.contains(&text) }
+    if app.exact_title() { title == text } else { title.contains(&text) }
   };
   same()
-    .find(|app| wanted_title(app).is_some_and(|text| matches(app, text)))
-    .or_else(|| same().find(|app| wanted_title(app).is_none()))
-}
-
-fn wanted_title(app: &App) -> Option<&str> {
-  Some(app.title.trim()).filter(|text| app.match_title && !text.is_empty())
+    .find(|app| app.wanted_title().is_some_and(|text| matches(app, text)))
+    .or_else(|| same().find(|app| app.wanted_title().is_none()))
 }
 
 fn app_of(window: HWND, apps: &[App]) -> Option<App> {
@@ -448,7 +469,7 @@ fn app_of(window: HWND, apps: &[App]) -> Option<App> {
 }
 
 // The app windows shown now, front to back
-fn shown_windows() -> Vec<HWND> {
+pub fn shown_windows() -> Vec<HWND> {
   unsafe extern "system" fn each(window: HWND, lparam: LPARAM) -> BOOL {
     // lparam is the Vec below, alive for the whole EnumWindows call
     let found = unsafe { &mut *(lparam as *mut Vec<HWND>) };
@@ -489,7 +510,7 @@ fn save_front() {
 // The program's own name ("Brave Browser"), else its file name without .exe. VSCodium inside
 // another app's folder (Windhawk's window is one): that app's name, the title's last part
 // ("file - Windhawk").
-fn shown_name(window: HWND, exe: &str, path: &[u16]) -> String {
+pub fn shown_name(window: HWND, exe: &str, path: &[u16]) -> String {
   let folder = String::from_utf16_lossy(path).to_lowercase();
   if exe.eq_ignore_ascii_case("VSCodium.exe") && !folder.contains("\\vscodium\\") {
     let title = title(window);
@@ -1313,17 +1334,22 @@ fn workspace_offset() -> (i32, i32) {
 
 // ---------- Icons ----------
 
-// The pixel sizes Settings draws icons at now: each size it asks for, on each screen's scale
+// The pixel sizes Settings draws icons at now
 fn wanted_sizes() -> Vec<u32> {
   let sizes = lock(&CONFIG).as_ref().map(|config| config.icon_sizes.clone()).unwrap_or_default();
+  sizes_on_screens(&sizes)
+}
+
+// Each size (page pixels times SyncR's scale) on each screen's scale, in screen pixels
+pub fn sizes_on_screens(sizes: &[f64]) -> Vec<u32> {
   let mut wanted = Vec::new();
   for monitor in monitor_handles() {
     let (mut dpi, mut _dpi_y) = (96u32, 96u32);
     if unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut _dpi_y) } != 0 {
       dpi = 96;
     }
-    for size in &sizes {
-      // The same sum as the page's (windowLayout.ts iconFor), so both get the same whole number
+    for size in sizes {
+      // The same sum as the page's (appIcons.ts iconFor), so both get the same whole number
       let pixels = (size * (f64::from(dpi) / 96.0)).round();
       if (8.0..=256.0).contains(&pixels) && !wanted.contains(&(pixels as u32)) {
         wanted.push(pixels as u32);
@@ -1365,7 +1391,7 @@ fn fill_open_icons() {
 }
 
 // A program's icon at each size, else Windows' plain app icon
-fn icons(path: &[u16], sizes: &[u32]) -> Vec<Icon> {
+pub fn icons(path: &[u16], sizes: &[u32]) -> Vec<Icon> {
   use base64::{engine::general_purpose::STANDARD, Engine};
   let mut file = path.to_vec();
   file.push(0);
@@ -1471,7 +1497,7 @@ fn bitmap_pixels(bitmap: HBITMAP, size: u32) -> Option<Vec<u8>> {
 // ---------- Names ----------
 
 // The program's file name ("Discord.exe") and full path (wide, no ending zero)
-fn program(window: HWND) -> Option<(String, Vec<u16>)> {
+pub fn program(window: HWND) -> Option<(String, Vec<u16>)> {
   let mut id = 0u32;
   unsafe { GetWindowThreadProcessId(window, &mut id) };
   // A handle that may only ask for the program's name, closed below
@@ -1525,7 +1551,7 @@ fn program_name(path: &[u16]) -> Option<String> {
   (!name.is_empty()).then_some(name)
 }
 
-fn title(window: HWND) -> String {
+pub fn title(window: HWND) -> String {
   let length = unsafe { GetWindowTextLengthW(window) };
   if length <= 0 {
     return String::new();
@@ -1536,7 +1562,7 @@ fn title(window: HWND) -> String {
   String::from_utf16_lossy(text.get(..got.max(0) as usize).unwrap_or(&[]))
 }
 
-fn class_name(window: HWND) -> String {
+pub fn class_name(window: HWND) -> String {
   let mut text = [0u16; 128];
   // text has room for its length
   let got = unsafe { GetClassNameW(window, text.as_mut_ptr(), text.len() as i32) };

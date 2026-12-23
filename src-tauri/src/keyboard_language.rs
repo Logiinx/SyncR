@@ -1,32 +1,76 @@
-// Keyboard language (Settings → Keyboard language, PC): each time the keyboard language changes, a
-// "FR" / "EN" badge (badge.rs) shows for a moment. A click on it switches to the next language.
+// Keyboard language (Settings → Keyboard language, PC), two separate things:
+// - each time the keyboard language changes, a "FR" / "EN" badge (badge.rs) shows for a moment. A
+//   click on it switches to the next language.
+// - a language for each app: turned on when one of the list's apps comes to the front; leaving it
+//   brings back the language from before. Changed by hand in between: left alone until the app is left.
 // Its own thread checks the language of the window in front 10 times a second (Windows sends no
-// signal to other apps when it changes). Nothing shows when SyncR starts, only on a change.
+// signal to other apps when it changes); Windows does tell it when another window comes to the front.
+// Nothing shows when SyncR starts, only on a change.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use crate::badge::{self, Badge, Click};
+use crate::window_layout::{self, AppRule, Icon};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Globalization::LCIDToLocaleName;
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, HKL};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow, GetGUIThreadInfo, GetMessageW, GetWindowThreadProcessId,
-  GUITHREADINFO, MSG, PostMessageW, PostQuitMessage, SetTimer, TranslateMessage, WM_CLOSE, WM_DESTROY, WM_INPUTLANGCHANGEREQUEST, WM_TIMER,
-  WS_EX_TOOLWINDOW, WS_POPUP,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
+  GetWindowThreadProcessId, IsWindowVisible, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SystemParametersInfoW, TranslateMessage,
+  EVENT_SYSTEM_FOREGROUND, GA_ROOTOWNER, GUITHREADINFO, MSG, SPI_GETTHREADLOCALINPUTSETTINGS, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY,
+  WM_INPUTLANGCHANGEREQUEST, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const WATCH_TIMER: usize = 1;
 const WATCH_MS: u32 = 100;
+const FRONT_TIMER: usize = 2;
+const FRONT_MS: u32 = 30; // after a window comes to the front: Windows first brings the shared language to it (2–8 ms measured), asking before that is undone
+const ASK_AGAIN: u32 = 5; // an app that's slow to change its language is asked this many times more, 100 ms apart
+const LIST_CHANGED: u32 = WM_APP + 1;
 const CONTROLLER_CLASS: &str = "SyncRKeyboardLanguageControl";
 
-// Settings → Keyboard language: on or off (where and how big: badge.rs)
-#[derive(serde::Deserialize, Clone, PartialEq)]
+// Settings → Keyboard language (keyboardLanguage.ts)
+#[derive(serde::Deserialize, Clone)]
 pub struct Config {
-  on: bool,
+  badge: bool, // where and how big: badge.rs
+  apps: Vec<App>, // empty while "A language for each app" is off
+}
+
+impl Config {
+  fn on(&self) -> bool {
+    self.badge || !self.apps.is_empty()
+  }
+}
+
+// One app of the list (unknown fields are left out)
+#[derive(serde::Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct App {
+  id: String,
+  exe: String, // the program's file name, "Discord.exe"
+  title: String, // the title to match
+  match_title: bool, // off: any title
+  exact_title: bool,
+  on: bool, // off: treated as an app that isn't in the list
+  layout: u32, // the language: Windows' number for it (its last 4 digits: the language, the first 4: the keys)
+}
+
+impl AppRule for App {
+  fn exe(&self) -> &str {
+    &self.exe
+  }
+  fn wanted_title(&self) -> Option<&str> {
+    Some(self.title.trim()).filter(|text| self.match_title && !text.is_empty())
+  }
+  fn exact_title(&self) -> bool {
+    self.exact_title
+  }
 }
 
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None); // None: off
@@ -45,14 +89,19 @@ pub fn keyboard_language_config(config: Config) {
   let was_on = {
     let mut now = lock(&CONFIG);
     let was_on = now.is_some();
-    *now = config.on.then_some(config);
+    *now = config.on().then_some(config);
     was_on
   };
   let on = lock(&CONFIG).is_some();
   if on && !was_on {
     let start = STARTS.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || run(start));
-  } else if !on && was_on {
+  } else if on {
+    let controller = *lock(&CONTROLLER);
+    if controller != 0 {
+      unsafe { PostMessageW(controller as HWND, LIST_CHANGED, 0, 0) };
+    }
+  } else if was_on {
     STARTS.fetch_add(1, Ordering::SeqCst);
     let controller = std::mem::take(&mut *lock(&CONTROLLER));
     if controller != 0 {
@@ -61,8 +110,130 @@ pub fn keyboard_language_config(config: Config) {
   }
 }
 
+// The languages and the open apps, for Settings
+#[derive(serde::Serialize)]
+pub struct Open {
+  languages: Vec<Language>, // in Windows' order (the usual one first)
+  apps: Vec<OpenApp>,
+  wanted: Vec<u32>, // every icon size needed now
+}
+
+#[derive(serde::Serialize)]
+struct Language {
+  layout: u32,
+  name: String, // "fr-FR"
+}
+
+#[derive(serde::Serialize)]
+struct OpenApp {
+  exe: String,
+  name: String, // the program's own name, "Brave Browser"
+  title: String, // its front window's
+  icons: Vec<Icon>,
+}
+
+// sizes: the ones Settings draws icons at, in the page's pixels times SyncR's scale. Off the main
+// thread (async): it reads every open app's file.
+#[tauri::command(async)]
+pub fn keyboard_language_apps(sizes: Vec<f64>) -> Open {
+  let languages = layouts().into_iter().filter_map(|layout| Some(Language { layout: number(layout), name: locale_name(layout)? })).collect();
+  let wanted = window_layout::sizes_on_screens(&sizes);
+  let mut apps: Vec<OpenApp> = Vec::new();
+  for window in window_layout::shown_windows() {
+    if hidden_by_windows(window) {
+      continue;
+    }
+    let Some((root, exe, path)) = app_of(window) else { continue };
+    let (name, title) = (window_layout::shown_name(root, &exe, &path), window_layout::title(root));
+    if title.is_empty() || apps.iter().any(|app| app.exe == exe && app.name == name) {
+      continue; // no title: not a window you'd type in. Its other windows: one line per app
+    }
+    apps.push(OpenApp { icons: window_layout::icons(&path, &wanted), exe, name, title });
+  }
+  Open { languages, apps, wanted }
+}
+
+// Not really on screen: a sleeping Windows app, or a window on another virtual desktop
+fn hidden_by_windows(window: HWND) -> bool {
+  let mut cloaked = 0u32;
+  // cloaked has room for the u32 Windows writes
+  let read = unsafe { DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as *mut _, size_of::<u32>() as u32) };
+  read == 0 && cloaked != 0
+}
+
+// The app a window belongs to: its main window (a dialog counts as its app's), file name and path.
+// None for what isn't an app: the desktop, the taskbar, Start, Alt+Tab, SyncR's own small windows.
+fn app_of(window: HWND) -> Option<(HWND, String, Vec<u16>)> {
+  let owner = unsafe { GetAncestor(window, GA_ROOTOWNER) };
+  // Some apps hide the window that owns their real one
+  let window = if !owner.is_null() && unsafe { IsWindowVisible(owner) } != 0 { owner } else { window };
+  let class = window_layout::class_name(window);
+  if window_layout::side_window(window) || class == WINDOWS_APP_CLASS {
+    return None;
+  }
+  let (exe, path) = window_layout::program(window)?;
+  if exe.eq_ignore_ascii_case("explorer.exe") && class != "CabinetWClass" {
+    return None; // File Explorer's own windows only
+  }
+  if exe.eq_ignore_ascii_case("ApplicationFrameHost.exe") {
+    // A Windows app (Calculator…): that program only draws its frame, the app is inside
+    let inside = unsafe { FindWindowExW(window, null_mut(), wide(WINDOWS_APP_CLASS).as_ptr(), null()) };
+    let (exe, path) = window_layout::program(inside)?;
+    return Some((window, exe, path));
+  }
+  Some((window, exe, path))
+}
+
+const WINDOWS_APP_CLASS: &str = "Windows.UI.Core.CoreWindow"; // a Windows app inside its frame; without a frame: Start, search, notifications
+
+struct Local {
+  controller: isize,
+  hook: HWINEVENTHOOK,
+  settling: bool, // another window just came to the front: nothing is read until FRONT_MS later
+  front: isize, // the window in front, once settled
+  title: String, // its title when last looked at
+  asked: Option<(HKL, u32)>, // the language asked for and not there yet, and how many times it's asked again
+  last: Option<HKL>, // the language seen last (None: not read yet)
+  apps: Switcher,
+}
+
 thread_local! {
-  static LAST: RefCell<Option<isize>> = const { RefCell::new(None) }; // the language seen last (None: not read yet)
+  static LOCAL: RefCell<Local> = const {
+    RefCell::new(Local { controller: 0, hook: null_mut(), settling: false, front: 0, title: String::new(), asked: None, last: None, apps: Switcher { bound: None, before: None } })
+  };
+}
+
+// Which language to ask for as you go from app to app
+struct Switcher {
+  bound: Option<(String, isize)>, // the list's app you're in and its language
+  before: Option<isize>, // the language from before the first of them, to bring back
+}
+
+impl Switcher {
+  // rule: the list's app now in front and its language (None: another app). now: the language in
+  // use, last: the one before this window came. own: Windows keeps one language per window, so
+  // there's nothing to bring back, and another window of the same app needs its own change.
+  fn next(&mut self, rule: Option<(&str, isize)>, now: isize, last: isize, own: bool, new_window: bool) -> Option<isize> {
+    let Some((id, layout)) = rule else {
+      self.bound = None;
+      return self.before; // kept until it could be asked for (asked_before)
+    };
+    if self.bound.as_ref().is_some_and(|(known, its)| known == id && *its == layout) && !(own && new_window) {
+      return None; // still in it: a change by hand stays
+    }
+    if self.bound.is_none() && self.before.is_none() && !own {
+      self.before = Some(last);
+    }
+    self.bound = Some((id.to_string(), layout));
+    (now != layout).then_some(layout)
+  }
+
+  // The language from before was asked for (or is there already)
+  fn asked_before(&mut self) {
+    if self.bound.is_none() {
+      self.before = None;
+    }
+  }
 }
 
 fn run(start: u64) {
@@ -84,6 +255,9 @@ fn run(start: u64) {
       }
       *registered = controller as isize;
     }
+    // Another window in front, from every app; called on this thread while it reads its messages
+    let hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, null_mut(), Some(front_changed), 0, 0, WINEVENT_OUTOFCONTEXT);
+    LOCAL.with_borrow_mut(|local| (local.controller, local.hook) = (controller as isize, hook));
     SetTimer(controller, WATCH_TIMER, WATCH_MS, None);
     let mut message: MSG = std::mem::zeroed();
     while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
@@ -96,11 +270,36 @@ fn run(start: u64) {
 unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
   match message {
     WM_TIMER if wparam == WATCH_TIMER => {
-      watch();
+      LOCAL.with_borrow_mut(watch);
+      0
+    }
+    WM_TIMER if wparam == FRONT_TIMER => {
+      unsafe { KillTimer(window, FRONT_TIMER) };
+      LOCAL.with_borrow_mut(settled);
+      0
+    }
+    LIST_CHANGED => {
+      LOCAL.with_borrow_mut(|local| {
+        if !local.settling {
+          look(local, false);
+        }
+      });
       0
     }
     WM_CLOSE => {
-      unsafe { DestroyWindow(window) };
+      let hook = LOCAL.with_borrow_mut(|local| {
+        // Turned off inside one of the list's apps
+        if let Some(before) = local.apps.before.take() {
+          ask(before as HKL);
+        }
+        std::mem::replace(&mut local.hook, null_mut())
+      });
+      unsafe {
+        if !hook.is_null() {
+          UnhookWinEvent(hook);
+        }
+        DestroyWindow(window);
+      }
       0
     }
     WM_DESTROY => {
@@ -134,49 +333,227 @@ fn language_now() -> Option<HKL> {
   (!layout.is_null()).then_some(layout)
 }
 
-// Every 100 ms: a new language shows the badge (not the first one read)
-fn watch() {
-  let Some(layout) = language_now() else { return };
-  let before = LAST.with_borrow_mut(|last| last.replace(layout as isize));
-  if before.is_some_and(|before| before != layout as isize) {
-    badge::show(Badge { mark: None, text: short_name(layout), click: Click::NextLanguage });
+unsafe extern "system" fn front_changed(_hook: HWINEVENTHOOK, _event: u32, _window: HWND, _object: i32, _child: i32, _thread: u32, _time: u32) {
+  LOCAL.with(|local| {
+    if let Ok(mut local) = local.try_borrow_mut() {
+      settle(&mut local);
+    }
+  });
+}
+
+// Another window came to the front: looked at in FRONT_MS
+fn settle(local: &mut Local) {
+  local.settling = true;
+  local.asked = None;
+  unsafe { SetTimer(local.controller as HWND, FRONT_TIMER, FRONT_MS, None) };
+}
+
+fn settled(local: &mut Local) {
+  local.settling = false;
+  let front = unsafe { GetForegroundWindow() } as isize;
+  let new_window = front != local.front;
+  local.front = front;
+  if front != 0 {
+    look(local, new_window);
   }
 }
 
-// "FR", "EN"…: the language part of Windows' name for it ("fr-FR"), else its number
-fn short_name(layout: HKL) -> String {
-  let language = (layout as usize & 0xFFFF) as u32;
-  let mut name = [0u16; 85];
-  let length = unsafe { LCIDToLocaleName(language, name.as_mut_ptr(), name.len() as i32, 0) };
-  if length > 1 {
-    let name = String::from_utf16_lossy(&name[..length as usize - 1]);
-    if let Some(part) = name.split('-').next().filter(|part| !part.is_empty()) {
-      return part.to_uppercase();
+// The window in front, against the list: asks for the language it should have
+fn look(local: &mut Local, new_window: bool) {
+  let front = local.front as HWND;
+  local.title = window_layout::title(front);
+  let apps = lock(&CONFIG).as_ref().map(|config| config.apps.clone()).unwrap_or_default();
+  if apps.is_empty() && local.apps.bound.is_none() && local.apps.before.is_none() {
+    return;
+  }
+  let (Some((root, exe, _)), Some(now)) = (app_of(front), language_now()) else { return };
+  let rule = window_layout::saved_app(&apps, &exe, &window_layout::title(root))
+    .filter(|app| app.on)
+    .and_then(|app| Some((app.id.as_str(), installed(app.layout)? as isize)));
+  let last = local.last.unwrap_or(now) as isize;
+  let Some(layout) = local.apps.next(rule, now as isize, last, one_per_window(), new_window) else {
+    local.asked = None;
+    return;
+  };
+  if layout == now as isize {
+    local.apps.asked_before();
+  } else if ask(layout as HKL) {
+    local.apps.asked_before();
+    local.asked = Some((layout as HKL, ASK_AGAIN));
+  }
+}
+
+// Asks the part you type in to change its language. False when Windows refuses (an app run as
+// administrator).
+fn ask(layout: HKL) -> bool {
+  typing_window().is_some_and(|window| unsafe { PostMessageW(window, WM_INPUTLANGCHANGEREQUEST, 0, layout as LPARAM) } != 0)
+}
+
+// Every 100 ms: a new language shows the badge (not the first one read)
+fn watch(local: &mut Local) {
+  let front = unsafe { GetForegroundWindow() };
+  if local.settling || front.is_null() {
+    return;
+  }
+  if front as isize != local.front {
+    return settle(local);
+  }
+  if window_layout::title(front) != local.title {
+    look(local, false); // a browser's other tab, a file saved under another name
+  }
+  let Some(layout) = language_now() else { return };
+  if let Some((wanted, tries)) = local.asked {
+    if layout != wanted && tries > 0 {
+      ask(wanted);
+      local.asked = Some((wanted, tries - 1));
+      return; // no badge for the language in between
+    }
+    local.asked = None;
+  }
+  let before = local.last.replace(layout);
+  if before.is_some_and(|before| before != layout) {
+    if local.apps.bound.is_none() {
+      local.apps.before = None; // changed by hand outside the list's apps: that's the one to keep
+    }
+    if lock(&CONFIG).as_ref().is_some_and(|config| config.badge) {
+      badge::show(Badge { mark: None, text: short_name(layout), click: Click::NextLanguage });
     }
   }
-  format!("{language:04X}")
+}
+
+// Windows' own option "a different input method for each app window"
+fn one_per_window() -> bool {
+  let mut on = 0i32;
+  // on has room for the BOOL Windows writes
+  unsafe { SystemParametersInfoW(SPI_GETTHREADLOCALINPUTSETTINGS, 0, &mut on as *mut i32 as *mut _, 0) != 0 && on != 0 }
+}
+
+// The languages set up in Windows, in its order
+fn layouts() -> Vec<HKL> {
+  unsafe {
+    let count = GetKeyboardLayoutList(0, null_mut());
+    if count < 1 {
+      return Vec::new();
+    }
+    let mut list: Vec<HKL> = vec![null_mut(); count as usize];
+    let count = GetKeyboardLayoutList(count, list.as_mut_ptr()).clamp(0, list.len() as i32) as usize;
+    list.truncate(count);
+    list
+  }
+}
+
+fn number(layout: HKL) -> u32 {
+  layout as usize as u32
+}
+
+// A list's language on this PC: the same keys, else the same language with other keys
+fn installed(wanted: u32) -> Option<HKL> {
+  let list = layouts();
+  let same = list.iter().find(|&&layout| number(layout) == wanted);
+  same.or_else(|| list.iter().find(|&&layout| number(layout) & 0xFFFF == wanted & 0xFFFF)).copied()
+}
+
+// "FR", "EN"…: the language part of Windows' name for it, else its number
+fn short_name(layout: HKL) -> String {
+  let name = locale_name(layout).unwrap_or_default();
+  match name.split('-').next() {
+    Some(part) if !part.is_empty() => part.to_uppercase(),
+    _ => format!("{:04X}", number(layout) & 0xFFFF),
+  }
+}
+
+// Windows' name for a language, "fr-FR"
+fn locale_name(layout: HKL) -> Option<String> {
+  let mut name = [0u16; 85];
+  let length = unsafe { LCIDToLocaleName(number(layout) & 0xFFFF, name.as_mut_ptr(), name.len() as i32, 0) };
+  let name = name.get(..(length - 1).max(0) as usize)?;
+  (!name.is_empty()).then(|| String::from_utf16_lossy(name))
 }
 
 // A click on the badge (badge.rs): the next language in Windows' list, for the part you type in
 // (as Windows' own shortcut does). It changes, so the badge shows the new one.
 pub fn switch_to_next() {
-  unsafe {
-    let Some(window) = typing_window() else { return };
-    let count = GetKeyboardLayoutList(0, null_mut());
-    if count < 2 {
-      return;
-    }
-    let mut list: Vec<HKL> = vec![null_mut(); count as usize];
-    let count = GetKeyboardLayoutList(count, list.as_mut_ptr()).clamp(0, list.len() as i32) as usize;
-    list.truncate(count);
-    let current = GetKeyboardLayout(GetWindowThreadProcessId(window, null_mut()));
-    let next = list.iter().position(|&layout| layout == current).map_or(0, |index| (index + 1) % list.len());
-    if let Some(&layout) = list.get(next) {
-      PostMessageW(window, WM_INPUTLANGCHANGEREQUEST, 0, layout as LPARAM);
-    }
+  let list = layouts();
+  let (Some(current), true) = (language_now(), list.len() > 1) else { return };
+  let next = list.iter().position(|&layout| layout == current).map_or(0, |index| (index + 1) % list.len());
+  if let Some(&layout) = list.get(next) {
+    ask(layout);
   }
 }
 
 fn wide(text: &str) -> Vec<u16> {
   text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  const FR: isize = 0x040C_040C;
+  const EN: isize = 0x0409_0409;
+
+  fn switcher() -> Switcher {
+    Switcher { bound: None, before: None }
+  }
+
+  #[test]
+  fn an_app_gets_its_language_and_leaving_brings_the_old_one_back() {
+    let mut apps = switcher();
+    assert_eq!(apps.next(Some(("a", EN)), FR, FR, false, true), Some(EN));
+    // Changed by hand inside it: left alone
+    assert_eq!(apps.next(Some(("a", EN)), FR, FR, false, true), None);
+    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+    apps.asked_before();
+    assert_eq!(apps.next(None, FR, FR, false, true), None);
+  }
+
+  #[test]
+  fn from_one_app_to_another_keeps_the_first_language() {
+    let mut apps = switcher();
+    apps.next(Some(("a", EN)), FR, FR, false, true);
+    assert_eq!(apps.next(Some(("b", EN)), EN, EN, false, true), None);
+    assert_eq!(apps.next(Some(("c", FR)), EN, EN, false, true), Some(FR));
+    assert_eq!(apps.next(Some(("a", EN)), FR, FR, false, true), Some(EN));
+    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+  }
+
+  #[test]
+  fn refused_by_an_administrator_app_it_comes_back_in_the_next_one() {
+    let mut apps = switcher();
+    apps.next(Some(("a", EN)), FR, FR, false, true);
+    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR)); // refused: asked_before not called
+    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+    // Or back in the first app: French is still the one to bring back
+    assert_eq!(apps.next(Some(("a", EN)), EN, EN, false, true), None);
+    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+  }
+
+  #[test]
+  fn with_one_language_per_window_nothing_is_brought_back() {
+    let mut apps = switcher();
+    assert_eq!(apps.next(Some(("a", EN)), FR, FR, true, true), Some(EN));
+    assert_eq!(apps.next(Some(("a", EN)), FR, EN, true, true), Some(EN)); // its second window
+    assert_eq!(apps.next(Some(("a", EN)), FR, EN, true, false), None); // a new title, same window
+    assert_eq!(apps.next(None, FR, EN, true, true), None);
+  }
+
+  #[test]
+  fn a_language_changed_in_the_list_counts_as_new() {
+    let mut apps = switcher();
+    apps.next(Some(("a", EN)), FR, FR, false, true);
+    assert_eq!(apps.next(Some(("a", FR)), EN, EN, false, false), Some(FR));
+  }
+
+  #[test]
+  fn a_matching_title_wins_over_any_title() {
+    let app = |id: &str, title: &str, exact_title| App {
+      id: id.into(), exe: "Brave.exe".into(), title: title.into(), match_title: !title.is_empty(), exact_title, on: true, layout: 0,
+    };
+    let apps = [app("any", "", false), app("docs", "google docs", false), app("exact", "Mail", true)];
+    let found = |exe: &str, title: &str| window_layout::saved_app(&apps, exe, title).map(|app| app.id.clone());
+    assert_eq!(found("brave.exe", "Plan - Google Docs").as_deref(), Some("docs"));
+    assert_eq!(found("brave.exe", "Mail").as_deref(), Some("exact"));
+    assert_eq!(found("brave.exe", "Mail (2)").as_deref(), Some("any"));
+    assert_eq!(found("other.exe", "Mail"), None);
+  }
 }

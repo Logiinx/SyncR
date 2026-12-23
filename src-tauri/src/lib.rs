@@ -722,6 +722,7 @@ pub fn run() {
       black_screen::black_screen_config,
       badge::badge_config,
       keyboard_language::keyboard_language_config,
+      keyboard_language::keyboard_language_apps,
       window_layout::window_layout_config,
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,

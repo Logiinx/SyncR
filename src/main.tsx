@@ -29,7 +29,7 @@ import { startShortcuts } from './shortcuts'
 import { startBadge } from './badge'
 import { lockQuickCard, startQuickCard } from './quickCardSave'
 import { startSharedCards } from './sharedCards'
-import { startKeyboardLanguage } from './keyboardLanguage'
+import { followLanguageApps, startKeyboardLanguage } from './keyboardLanguage'
 import { followWindowLayout } from './windowLayout'
 import { startHardware } from './hardware'
 import { startSpotify } from './spotify'
@@ -106,6 +106,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followSectionOrder()
     followLinkSites()
     followWindowLayout()
+    followLanguageApps()
     void startPhoneLink()
     void startPhoneClipboard() // follows the pairing once startPhoneLink has read it
     void startPhoneFiles()

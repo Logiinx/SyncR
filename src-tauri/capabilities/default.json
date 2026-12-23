@@ -60,6 +60,7 @@
     "allow-black-screen-config",
     "allow-badge-config",
     "allow-keyboard-language-config",
+    "allow-keyboard-language-apps",
     "allow-window-layout-config",
     "allow-mouse-battery-config",
     "allow-mouse-battery-status",

@@ -1,24 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { AdminHelperRow } from './AdminHelperSettings'
-import AppRuleLine from './AppRuleLine'
+import { ICON_SIZES } from './appIcons'
+import AppRuleLine, { AppIcon, TitleRows, appColor } from './AppRuleLine'
 import ContextMenu from './ContextMenu'
-import { firstLetter } from './MailCards'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import ShortcutRow, { CornersRow } from './ShortcutRow'
 import { retryTakenShortcuts, shortcutName, useShortcutText } from './shortcuts'
 import { t } from './i18n'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
-import { FillSwitch } from './tabLines'
-import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, setHideBorders, setWindowLayoutOn, useWindowLayout, type WindowApp } from './windowLayout'
+import { appOn, changeWindowApp, checkIconSizes, deleteWindowApp, setHideBorders, setWindowLayoutOn, useWindowLayout, type WindowApp } from './windowLayout'
 
 // Settings → Window Layout (PC; mockup .claude/mockups/window-layout.html, option C): on or off,
 // its shortcuts (the same rows as on the Shortcuts page), then the saved windows (windowLayout.ts): the picture of the screens with
 // each saved window drawn where it goes, and a line per app that opens its settings under it
-
-// Each saved app's color, in the list's order (its window on the picture, its letter until it has an icon)
-const COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'red'] // i18n-ok
-const appColor = (index: number) => `var(--text-${COLORS[index % COLORS.length]})`
 
 export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: () => void }) {
   const settings = useWindowLayout()
@@ -51,7 +46,7 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
         {settings.apps.length ? (
           <SavedWindows apps={settings.apps} />
         ) : (
-          <p className="window-layout-empty">{saveKeys
+          <p className="app-rule-empty">{saveKeys
             ? t('No saved windows yet. Press {keys} on a window to save it.', { keys: saveKeys })
             : t('No saved windows yet. To save one, first give “{name}” its keys above.', { name: shortcutName('saveWindow') })}</p>
         )}
@@ -146,15 +141,6 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
   onMenu: (e: React.MouseEvent) => void
 }) {
   const saveKeys = useShortcutText('saveWindow')
-  const [title, setTitle] = useState(app.title) // typed, saved when the box is left
-  const saveTitle = () => {
-    if (title.trim() && title.trim() !== app.title) changeWindowApp(app.id, { title: title.trim() })
-    else setTitle(app.title) // emptied: back to the saved text
-  }
-  const matchOptions = [
-    { value: 'part', label: t('Title contains'), disabled: !app.matchTitle },
-    { value: 'exact', label: t('Exact title'), disabled: !app.matchTitle },
-  ]
   const turn = (on: boolean) => changeWindowApp(app.id, { on, ...(on && !app.position && !app.size && { position: true, size: true }) })
   const part = (change: { position: boolean } | { size: boolean }) => {
     const { position, size } = { ...app, ...change }
@@ -187,39 +173,11 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
       <SettingRow sub label={t('Size')} desc={t('Gives it back its size.')}>
         <input type="checkbox" checked={app.size} onChange={(e) => part({ size: e.target.checked })} />
       </SettingRow>
-      <SettingRow
-        sub
-        label={t('Match the title')}
-        desc={t('Only windows with this title.')}
+      <TitleRows
+        app={app}
         about={t('Only the app’s windows with this title are put back, like a browser’s picture-in-picture next to its main window. Off: any window of the app. Its title when saved: “{title}”', { title: app.savedTitle })}
-      >
-        <input type="checkbox" checked={app.matchTitle} onChange={(e) => changeWindowApp(app.id, { matchTitle: e.target.checked })} />
-      </SettingRow>
-      <div className={`settings-row settings-row-sub window-layout-title${app.matchTitle ? '' : ' settings-row-off'}`}>
-        <input
-          type="text"
-          aria-label={t('Match the title')}
-          value={title}
-          disabled={!app.matchTitle}
-          spellCheck={false}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={saveTitle}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-            if (e.key === 'Escape' && title !== app.title) {
-              e.stopPropagation() // only undoes the typing, the window stays
-              setTitle(app.title)
-            }
-          }}
-        />
-        <FillSwitch
-          className="window-layout-match"
-          label={t('Match the title')}
-          options={matchOptions}
-          value={app.exactTitle ? 'exact' : 'part'}
-          onChange={(value) => changeWindowApp(app.id, { exactTitle: value === 'exact' })}
-        />
-      </div>
+        onChange={(change) => changeWindowApp(app.id, change)}
+      />
     </AppRuleLine>
   )
 }
@@ -246,12 +204,4 @@ function windowStyle(app: WindowApp, screen: Drawn): React.CSSProperties {
     width: percent(app.place.width / size.width),
     height: percent(app.place.height / size.height),
   }
-}
-
-// The app's icon, saved at exactly the screen pixels it's drawn at (windowLayout.ts iconFor). None
-// yet (saved before icons, filled when the app next opens): its colored letter in the list.
-function AppIcon({ app, size, letter }: { app: WindowApp; size: number; letter?: boolean }) {
-  const icon = iconFor(app, size)
-  if (icon) return <img className="app-rule-icon" src={icon} alt="" width={size} height={size} draggable={false} />
-  return letter ? <span className="app-rule-letter">{firstLetter(app.name)}</span> : null
 }

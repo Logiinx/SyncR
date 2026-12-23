@@ -12,6 +12,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** avec un code PIN, Ctrl+Alt+L verrouille SyncR et cache le texte des pop-ups (PC uniquement)
 - **Nouveau :** SyncR peut se verrouiller seul, en votre absence ou avec Win+L (PC uniquement)
 - **Nouveau :** choisissez vos raccourcis clavier : Paramètres → Raccourcis (PC uniquement)
+- **Nouveau :** une langue de clavier par application : Paramètres → Langue du clavier (PC uniquement)
 - **Nouveau :** Disposition des fenêtres : un interrupteur par application, sans la supprimer (PC uniquement)
 - **Nouveau :** message avec Redémarrer si SyncR plante, plus de fenêtre vide
 - **Amélioré :** graphique de la batterie souris : plus grand, avec pourcentages, jours et estimation (PC uniquement)
