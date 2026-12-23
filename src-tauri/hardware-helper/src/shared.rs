@@ -2,7 +2,7 @@
 
 // Raise it on every change to the helper: SyncR then offers to update the installed one (one admin
 // prompt). The same number means the same helper, so an unchanged helper never asks again.
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 // The local pipe SyncR asks through: one byte asks for one reading, the answer is one line
 // "<VERSION> ok <°C> <W>" ("-" for a number it couldn't read) or "<VERSION> <problem>" (problems below).
@@ -26,6 +26,16 @@ pub const MOVE_PIPE: &str = r"\\.\pipe\SyncR-windows";
 pub const MOVE_BYTES: usize = 32;
 pub const MOVED: u8 = 1;
 pub const REFUSED: u8 = 0;
+
+// The third pipe, for the Performance overlay: how many pictures a second a game shows (frames.rs).
+// One question is FRAMES_BYTES long (the version, then the program's id), the answer is one line:
+// "<VERSION> ok <shown> <real> <1 % low> <0.1 % low> <graph>" ("-" for a number not known; the graph:
+// the longest wait in each tenth of a second of the last 10 s, in tenths of a ms, with commas), or
+// "<VERSION> none" (that program shows nothing right now) or "<VERSION> failed" (can't listen, or
+// asked by another version). It listens from the first question until SyncR closes the pipe.
+pub const FRAMES_PIPE: &str = r"\\.\pipe\SyncR-frames";
+pub const FRAMES_BYTES: usize = 8;
+pub const NONE: &str = "none";
 
 // Everything that can be asked: nothing here closes, hides, reads or types into a window
 #[derive(Clone, Copy, PartialEq)]

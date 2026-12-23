@@ -1,10 +1,12 @@
-// SyncR's admin helper (PC). SyncR itself stays a normal program, so this small one does the two
+// SyncR's admin helper (PC). SyncR itself stays a normal program, so this small one does the three
 // things that need admin rights, only when SyncR asks, each through its own local pipe:
 // - Hardware: the CPU temperature and power need the PawnIO driver, which only answers admin
 //   programs. One byte from SyncR asks for one reading, it answers with one line.
 // - Window Layout: moves, sizes, restores or maximizes the window of an app run as administrator,
 //   nothing else (shared.rs Action). Only for SyncR's own program, checked at each question. That
 //   makes misuse harder, not impossible: SyncR's file is in a folder the user's programs can change.
+// - Performance overlay: counts the pictures a second one program shows, from Windows' own events
+//   (frames.rs), which only admin programs may read. Also only for SyncR's own program.
 //
 // Three ways it's started (SyncR, src/hardware_helper.rs, starts the first two through an admin
 // prompt, from a copy it writes in a fresh temp folder):
@@ -20,6 +22,7 @@
 
 #![windows_subsystem = "windows"]
 
+mod frames;
 #[allow(dead_code)] // SyncR uses some of these that the helper doesn't
 mod shared;
 
@@ -53,6 +56,7 @@ fn install(syncr: &OsStr) -> i32 {
   let (Some(folder), Some(user), Ok(me)) = (install_folder(), user_sid(), std::env::current_exe()) else { return 3 };
   let exe = folder.join(EXE);
   stop_running(&exe);
+  frames::stop_session();
   if std::fs::create_dir_all(&folder).is_err() {
     return 4;
   }
@@ -91,6 +95,7 @@ fn uninstall() -> i32 {
   let Some(folder) = install_folder() else { return 3 };
   schtasks(&["/Delete".as_ref(), "/F".as_ref(), "/TN".as_ref(), TASK.as_ref()]); // fails if it was never made: fine
   stop_running(&folder.join(EXE));
+  frames::stop_session();
   let removed = (0..20).any(|_| !folder.exists() || std::fs::remove_dir_all(&folder).is_ok() || pause(100));
   if removed { 0 } else { 7 }
 }
@@ -121,7 +126,7 @@ fn task_xml(user: &str, exe: &Path, syncr: &OsStr) -> String {
     r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Reads the CPU temperature and moves the windows of apps run as administrator, only when SyncR asks. Removes itself when SyncR is uninstalled.</Description>
+    <Description>Reads the CPU temperature, moves the windows of apps run as administrator and counts a game's frames per second, only when SyncR asks. Removes itself when SyncR is uninstalled.</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -237,9 +242,11 @@ fn run(syncr: &OsStr) -> i32 {
     return 0;
   }
   let Some(pipe) = Pipe::create(PIPE) else { return 8 }; // already running
-  let syncr = PathBuf::from(syncr);
-  // Its own thread, so a slow window never holds up the temperature. Couldn't start: no moves.
-  let _ = std::thread::Builder::new().spawn(move || answer_moves(&syncr));
+  frames::stop_session(); // left by a helper that was stopped while it listened
+  // Their own threads, so a slow window never holds up the temperature. Couldn't start: no moves, no frames.
+  let (moves, counts) = (PathBuf::from(syncr), PathBuf::from(syncr));
+  let _ = std::thread::Builder::new().spawn(move || answer_moves(&moves));
+  let _ = std::thread::Builder::new().spawn(move || answer_frames(&counts));
   loop {
     if !pipe.connect() {
       // SyncR opened and closed the pipe before this waited for it (module off and on quickly):
@@ -284,7 +291,7 @@ fn answer_moves(syncr: &Path) {
       continue;
     }
     if pipe.asked_by(syncr) {
-      while let Some(bytes) = pipe.read_move() {
+      while let Some(bytes) = pipe.read_exact::<MOVE_BYTES>() {
         let done = Move::from_bytes(&bytes).is_some_and(|asked| may_move(&asked) && asked.perform());
         if !pipe.write(&[if done { MOVED } else { REFUSED }]) {
           break;
@@ -293,6 +300,49 @@ fn answer_moves(syncr: &Path) {
     }
     pipe.disconnect();
   }
+}
+
+// The Performance overlay's questions, on their own pipe
+fn answer_frames(syncr: &Path) {
+  let Some(pipe) = Pipe::create(FRAMES_PIPE) else { return };
+  loop {
+    if !pipe.connect() {
+      pipe.disconnect(); // as in run
+      pause(200);
+      continue;
+    }
+    // Windows writes these events only while this is alive: until SyncR goes
+    let mut listener: Option<frames::Listener> = None;
+    if pipe.asked_by(syncr) {
+      while let Some(bytes) = pipe.read_exact::<FRAMES_BYTES>() {
+        let [v0, v1, v2, v3, p0, p1, p2, p3] = bytes;
+        let program = u32::from_le_bytes([p0, p1, p2, p3]);
+        let answer = if u32::from_le_bytes([v0, v1, v2, v3]) != VERSION || program == 0 {
+          FAILED.to_string()
+        } else {
+          if !listener.as_ref().is_some_and(|listener| listener.hears(program)) {
+            drop(listener.take()); // the old one ends before the new one starts: they share a name
+            listener = frames::Listener::start(program);
+          }
+          match &listener {
+            None => FAILED.to_string(),
+            Some(listener) => listener.stats().map_or(NONE.to_string(), |stats| frames_text(&stats)),
+          }
+        };
+        if !pipe.write(format!("{VERSION} {answer}\n").as_bytes()) {
+          break;
+        }
+      }
+    }
+    drop(listener);
+    pipe.disconnect();
+  }
+}
+
+fn frames_text(stats: &frames::Stats) -> String {
+  let number = |n: Option<f64>| n.map_or("-".to_string(), |n| format!("{n:.1}"));
+  let graph: Vec<String> = stats.graph.iter().map(u32::to_string).collect();
+  format!("ok {} {} {} {} {}", number(Some(stats.shown)), number(stats.real), number(stats.low1), number(stats.low01), graph.join(","))
 }
 
 // Only an app's own window that is already shown, never a part of one or a hidden one; it must
@@ -351,8 +401,8 @@ impl Pipe {
         PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
         1,
-        128,
-        128,
+        1024,
+        1024,
         0,
         &attributes,
       )
@@ -379,12 +429,12 @@ impl Pipe {
     unsafe { ReadFile(self.0, &mut byte, 1, &mut read, null_mut()) != 0 && read == 1 }
   }
 
-  // Waits for one whole Move; None once SyncR is gone
-  fn read_move(&self) -> Option<[u8; MOVE_BYTES]> {
+  // Waits for one whole question of this length; None once SyncR is gone
+  fn read_exact<const LENGTH: usize>(&self) -> Option<[u8; LENGTH]> {
     use windows_sys::Win32::Storage::FileSystem::ReadFile;
-    let mut bytes = [0u8; MOVE_BYTES];
+    let mut bytes = [0u8; LENGTH];
     let mut got = 0;
-    while got < MOVE_BYTES {
+    while got < LENGTH {
       let rest = &mut bytes[got..];
       let mut read = 0u32;
       // the pipe is open; rest has room for its length

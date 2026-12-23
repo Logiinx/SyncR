@@ -1,0 +1,489 @@
+// Counts the pictures one program shows (the Performance overlay), from the events Windows itself
+// writes at each picture, the ones Intel's PresentMon reads. Nothing is put inside the game and its
+// memory isn't opened. Only while SyncR asks, and only for the program it asks about.
+// - Pictures shown: DirectX 10 to 12 (DXGI) and DirectX 9.
+// - Real frames: the frame numbers games with NVIDIA Reflex write, or the marks XeSS and AMD's
+//   frame generation put on the pictures they made. A game with neither: unknown.
+// All times are the ones written in the events, never when they arrive: Windows hands events over
+// late and in uneven batches (65 in one second, 254 in the next). One buffer for all processor
+// cores keeps them in order, so everything before the newest picture is already here.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::ptr::null;
+use std::sync::Mutex;
+use std::thread::JoinHandle;
+use windows_sys::core::GUID;
+use windows_sys::Win32::Foundation::{ERROR_SUCCESS, FILETIME};
+use windows_sys::Win32::System::Diagnostics::Etw::*;
+use windows_sys::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
+
+const SESSION: &str = "SyncR-Frames";
+const DXGI: GUID = GUID::from_u128(0xCA11C036_0102_4A2D_A6AD_F03CFED5D3C9);
+const DXGI_PRESENT: u16 = 42;
+const DXGI_PRESENT_OVERLAY: u16 = 55;
+const DXGI_KEYWORD: u64 = 0x2;
+const DXGI_TEST: u32 = 1; // a question whether a picture could be shown, shows none
+const D3D9: GUID = GUID::from_u128(0x783ACA0A_790E_4D7F_8451_AA850511C6B9);
+const D3D9_PRESENT: u16 = 1;
+const D3D9_KEYWORD: u64 = 0x2;
+const REFLEX: GUID = GUID::from_u128(0x0D216F06_82A6_4D49_BC4F_8F38AE56EFAB);
+// Where frame generation says which pictures it made
+const MADE: GUID = GUID::from_u128(0xECAA4712_4644_442F_B94C_A32F6CF8A499);
+const MADE_KEYWORD: u64 = 0x1;
+const FIRST_MADE: u8 = 50; // kinds of picture: 1 the game's own, 2 shown again, 50 XeSS, 100-101 AMD
+
+const SECOND: u64 = 10_000_000; // the events count time in 100 ns steps
+const KEPT: u64 = 60 * SECOND; // the lows are over the last minute
+const RECENT: u64 = 2 * SECOND; // the real frames are only needed over the last second
+// No picture for this long (a loading screen, Alt+Tab): no numbers, then everything starts afresh
+const PAUSE: u64 = 2 * SECOND;
+const GRAPH_STEP: u64 = SECOND / 10;
+const GRAPH_POINTS: u64 = 100;
+// Any program can write such events: never more than this is kept
+const MOST_CHAINS: usize = 16;
+const MOST_TIMES: usize = 120_000; // a minute at 2000 pictures a second
+
+#[derive(Default)]
+struct Seen {
+  program: u32,
+  chains: HashMap<u64, VecDeque<u64>>, // when each picture was shown, per window drawn into (swap chain)
+  real: VecDeque<(u64, u64)>,          // Reflex: when each real frame began, and its number
+  made: VecDeque<(u64, u16)>,          // when a generated picture was marked, and by which event
+}
+
+static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
+
+#[derive(Debug, PartialEq)]
+pub struct Stats {
+  pub shown: f64,         // pictures a second
+  pub real: Option<f64>,  // of which real frames
+  pub low1: Option<f64>,  // the slowest 1 % of the last minute, as pictures a second
+  pub low01: Option<f64>, // the slowest 0.1 %
+  pub graph: Vec<u32>, // the last 10 s: the longest wait in each tenth, in tenths of a ms (0: nothing yet)
+}
+
+impl Seen {
+  fn picture(&mut self, time: u64, chain: u64) {
+    if self.chains.len() >= MOST_CHAINS && !self.chains.contains_key(&chain) {
+      // A game that makes a new one at each change of size: the longest quiet one goes
+      let quiet = self.chains.iter().min_by_key(|(_, times)| times.back().copied()).map(|(chain, _)| *chain);
+      quiet.and_then(|quiet| self.chains.remove(&quiet));
+    }
+    let times = self.chains.entry(chain).or_default();
+    if times.back().is_some_and(|last| time.saturating_sub(*last) >= PAUSE) {
+      times.clear();
+    }
+    if times.back().is_none_or(|last| time > *last) {
+      times.push_back(time);
+    }
+    while times.len() > MOST_TIMES || times.front().is_some_and(|first| time.saturating_sub(*first) > KEPT) {
+      times.pop_front();
+    }
+  }
+
+  // None: this program shows nothing right now
+  fn stats(&self, now: u64) -> Option<Stats> {
+    let newest = self.chains.values().filter_map(|times| times.back().copied()).max()?;
+    if now.saturating_sub(newest) >= PAUSE {
+      return None;
+    }
+    // A program can draw into several windows (a launcher, tools): the busiest one is the game
+    let since = newest.saturating_sub(SECOND);
+    let last_second = |times: &VecDeque<u64>| times.len() - times.partition_point(|time| *time <= since);
+    let times = self.chains.values().max_by_key(|times| last_second(times))?;
+    let count = last_second(times);
+    let shown = per_second(times.range(times.len() - count..).copied())?;
+
+    let within = |time: u64| time > since && time <= newest;
+    let made = |event: u16| self.made.iter().filter(|(time, by)| *by == event && within(*time)).count();
+    let made = made(1).max(made(2)); // both events can speak of the same picture: never their sum
+    let real = if made > 0 {
+      Some(shown * (1.0 - made as f64 / count as f64).max(0.0))
+    } else {
+      let mut numbers = HashSet::new();
+      per_second(self.real.iter().filter(|(time, number)| within(*time) && numbers.insert(*number)).map(|(time, _)| *time))
+    };
+
+    let mut waits: Vec<u64> = times.iter().zip(times.iter().skip(1)).map(|(before, after)| after - before).collect();
+    waits.sort_unstable();
+    // The wait that only the slowest one in `part` goes past, once there are enough to say so
+    let low = |part: usize| (waits.len() >= part).then(|| SECOND as f64 / waits[waits.len() - 1 - waits.len() / part] as f64);
+    Some(Stats { shown, real, low1: low(100), low01: low(1000), graph: graph(times) })
+  }
+}
+
+// How many a second, from the first to the last
+fn per_second(times: impl Iterator<Item = u64>) -> Option<f64> {
+  let (mut first, mut last, mut count) = (None, 0, 0u32);
+  for time in times {
+    first.get_or_insert(time);
+    last = time;
+    count += 1;
+  }
+  let span = last.checked_sub(first?)?;
+  (count >= 2 && span > 0).then(|| (count - 1) as f64 * SECOND as f64 / span as f64)
+}
+
+// Its steps start at round tenths of a second, so the line moves along without changing shape
+fn graph(times: &VecDeque<u64>) -> Vec<u32> {
+  let mut points = vec![0; GRAPH_POINTS as usize];
+  let Some(newest) = times.back() else { return points };
+  let first = (newest / GRAPH_STEP + 1).saturating_sub(GRAPH_POINTS);
+  for (before, after) in times.iter().zip(times.iter().skip(1)) {
+    let wait = ((after - before) / 1000) as u32; // at most PAUSE
+    // A long wait fills every step it covers
+    for step in (before / GRAPH_STEP + 1).min(after / GRAPH_STEP).max(first)..=after / GRAPH_STEP {
+      let point = &mut points[(step - first) as usize];
+      *point = wait.max(*point);
+    }
+  }
+  points
+}
+
+// --- Listening ---
+
+pub struct Listener {
+  program: u32,
+  session: CONTROLTRACE_HANDLE,
+  thread: Option<JoinHandle<()>>,
+}
+
+impl Listener {
+  // None: Windows refuses (without admin rights it always does)
+  pub fn start(program: u32) -> Option<Listener> {
+    stop_session();
+    *lock() = Some(Seen { program, ..Default::default() });
+    let name = wide(SESSION);
+    let mut session = CONTROLTRACE_HANDLE { Value: 0 };
+    let mut properties = Properties::new();
+    properties.base.Wnode.ClientContext = 1; // the precise clock
+    properties.base.LogFileMode = EVENT_TRACE_REAL_TIME_MODE | EVENT_TRACE_NO_PER_PROCESSOR_BUFFERING;
+    properties.base.BufferSize = 64; // KB
+    properties.base.MinimumBuffers = 8;
+    properties.base.MaximumBuffers = 128;
+    properties.base.FlushTimer = 1; // seconds; stats() asks for the events itself
+    // name ends in 0; properties has room for it after its base
+    if unsafe { StartTraceW(&mut session, name.as_ptr(), &mut properties.base) } != ERROR_SUCCESS {
+      *lock() = None;
+      return None;
+    }
+    // From here on, dropping it ends the session
+    let mut listener = Listener { program, session, thread: None };
+    let mut log = EVENT_TRACE_LOGFILEW { LoggerName: name.as_ptr().cast_mut(), ..Default::default() };
+    log.Anonymous1.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
+    log.Anonymous2.EventRecordCallback = Some(on_event);
+    // log's name outlives the call, on_event has the type Windows asks
+    let trace = unsafe { OpenTraceW(&mut log) };
+    if trace.Value == u64::MAX {
+      return None;
+    }
+    listener.thread = std::thread::Builder::new()
+      .spawn(move || {
+        // Gives the events to on_event until the session ends; trace is open and closed only here
+        unsafe {
+          ProcessTrace(&trace, 1, null(), null());
+          CloseTrace(trace);
+        }
+      })
+      .ok();
+    listener.thread.as_ref()?;
+    let heard = listener.hear(&DXGI, DXGI_KEYWORD, &[DXGI_PRESENT, DXGI_PRESENT_OVERLAY]) | listener.hear(&D3D9, D3D9_KEYWORD, &[D3D9_PRESENT]);
+    // Without these two the pictures still count, only the real frames stay unknown
+    listener.hear(&REFLEX, 0, &[]);
+    listener.hear(&MADE, MADE_KEYWORD, &[]);
+    heard.then_some(listener)
+  }
+
+  // Asks Windows for one kind of event, only from the program: the others then don't even write
+  // them (and other games' Reflex isn't woken). ids: only these events (none given: all).
+  fn hear(&self, provider: &GUID, keyword: u64, ids: &[u16]) -> bool {
+    // As Windows reads it (EVENT_FILTER_EVENT_ID): keep these, a spare byte, how many, the ids
+    let wanted: Vec<u16> = [1, ids.len() as u16].iter().chain(ids).copied().collect();
+    let filter = |start: u64, size: usize, kind: u32| EVENT_FILTER_DESCRIPTOR { Ptr: start, Size: size as u32, Type: kind };
+    let mut filters = [
+      filter(&self.program as *const u32 as u64, size_of::<u32>(), EVENT_FILTER_TYPE_PID),
+      filter(wanted.as_ptr() as u64, size_of_val(wanted.as_slice()), EVENT_FILTER_TYPE_EVENT_ID),
+    ];
+    let parameters = ENABLE_TRACE_PARAMETERS {
+      Version: ENABLE_TRACE_PARAMETERS_VERSION_2,
+      EnableFilterDesc: filters.as_mut_ptr(),
+      FilterDescCount: if ids.is_empty() { 1 } else { 2 },
+      ..Default::default()
+    };
+    // The session is running; the filters and what they point to outlive the call
+    let result = unsafe {
+      EnableTraceEx2(self.session, provider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_VERBOSE as u8, keyword, 0, 0, &parameters)
+    };
+    result == ERROR_SUCCESS
+  }
+
+  // Still listening, and to this program
+  pub fn hears(&self, program: u32) -> bool {
+    self.program == program && self.thread.as_ref().is_some_and(|thread| !thread.is_finished())
+  }
+
+  // The numbers right now; None while the program shows nothing
+  pub fn stats(&self) -> Option<Stats> {
+    let mut properties = Properties::new();
+    // Windows holds events back for up to a second: it hands them over now. The session is running.
+    unsafe { ControlTraceW(self.session, null(), &mut properties.base, EVENT_TRACE_CONTROL_FLUSH) };
+    std::thread::sleep(std::time::Duration::from_millis(60)); // they arrive on the other thread
+    lock().as_ref()?.stats(now())
+  }
+}
+
+impl Drop for Listener {
+  fn drop(&mut self) {
+    stop_session();
+    if let Some(thread) = self.thread.take() {
+      let _ = thread.join(); // ends with the session
+    }
+    *lock() = None;
+  }
+}
+
+// Also ends one left behind by a helper that was stopped: Windows would keep it until a restart
+pub fn stop_session() {
+  let name = wide(SESSION);
+  let mut properties = Properties::new();
+  // name ends in 0; properties has room for the session's name after its base
+  unsafe { ControlTraceW(CONTROLTRACE_HANDLE { Value: 0 }, name.as_ptr(), &mut properties.base, EVENT_TRACE_CONTROL_STOP) };
+}
+
+// EVENT_TRACE_PROPERTIES with the room Windows wants after it, for the session's name
+#[repr(C)]
+struct Properties {
+  base: EVENT_TRACE_PROPERTIES,
+  name: [u16; 128],
+}
+
+impl Properties {
+  fn new() -> Properties {
+    let mut properties = Properties { base: Default::default(), name: [0; 128] };
+    properties.base.Wnode.BufferSize = size_of::<Properties>() as u32;
+    properties.base.Wnode.Flags = WNODE_FLAG_TRACED_GUID;
+    properties.base.LoggerNameOffset = size_of::<EVENT_TRACE_PROPERTIES>() as u32;
+    properties
+  }
+}
+
+unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
+  // Windows gives a whole record, alive during the call
+  let record = unsafe { &*record };
+  let header = &record.EventHeader;
+  let data: &[u8] = if record.UserData.is_null() {
+    &[]
+  } else {
+    // UserData has UserDataLength bytes
+    unsafe { std::slice::from_raw_parts(record.UserData as *const u8, record.UserDataLength as usize) }
+  };
+  let mut seen = lock();
+  let Some(seen) = seen.as_mut().filter(|seen| seen.program == header.ProcessId) else { return };
+  let (time, id) = (header.TimeStamp as u64, header.EventDescriptor.Id);
+  let provider = |guid: &GUID| {
+    let from = &header.ProviderId;
+    (from.data1, from.data2, from.data3, from.data4) == (guid.data1, guid.data2, guid.data3, guid.data4)
+  };
+  if provider(&DXGI) || provider(&D3D9) {
+    // The swap chain (4 bytes from a 32-bit program, else 8), then the flags (4)
+    let size = if header.Flags as u32 & EVENT_HEADER_FLAG_32_BIT_HEADER != 0 { 4 } else { 8 };
+    let (Some(chain), Some(flags)) = (number(data, 0, size), number(data, size, 4)) else { return };
+    let picture = if provider(&DXGI) {
+      (id == DXGI_PRESENT || id == DXGI_PRESENT_OVERLAY) && flags as u32 & DXGI_TEST == 0
+    } else {
+      id == D3D9_PRESENT
+    };
+    if picture {
+      seen.picture(time, chain);
+    }
+  } else if provider(&MADE) {
+    // 1: about a picture shown (its number 4, its kind 1) · 2: about a screen change (4, 4, 8, its kind 1)
+    let at = match id {
+      1 => 4,
+      2 => 16,
+      _ => return,
+    };
+    if data.get(at).is_some_and(|kind| *kind >= FIRST_MADE) {
+      seen.made.push_back((time, id));
+      forget(&mut seen.made, time);
+    }
+  } else if provider(&REFLEX) {
+    // Which moment of the frame (4), the frame's number (8). 0: its simulation begins, once per real frame
+    let name = unsafe { event_name(record) };
+    if name.is_some_and(|name| name.starts_with(b"PCLStatsEvent") || name == b"ReflexStatsEvent") && number(data, 0, 4) == Some(0) {
+      if let Some(frame) = number(data, 4, 8) {
+        seen.real.push_back((time, frame));
+        forget(&mut seen.real, time);
+      }
+    }
+  }
+}
+
+fn forget<T>(list: &mut VecDeque<(u64, T)>, now: u64) {
+  while list.len() > MOST_TIMES || list.front().is_some_and(|(time, _)| now.saturating_sub(*time) > RECENT) {
+    list.pop_front();
+  }
+}
+
+// A number of `size` bytes (at most 8), the smallest part first
+fn number(data: &[u8], at: usize, size: usize) -> Option<u64> {
+  Some(data.get(at..at + size)?.iter().rev().fold(0, |number, byte| number << 8 | *byte as u64))
+}
+
+// The name an event carries with it: a size (2 bytes), tags (up to a byte without its top bit), the
+// name, ending in 0. The record must be one Windows gave.
+unsafe fn event_name(record: &EVENT_RECORD) -> Option<&[u8]> {
+  for index in 0..record.ExtendedDataCount as usize {
+    // ExtendedData has ExtendedDataCount items, each with DataSize bytes at DataPtr
+    let item = unsafe { &*record.ExtendedData.add(index) };
+    if item.ExtType as u32 != EVENT_HEADER_EXT_TYPE_EVENT_SCHEMA_TL || item.DataPtr == 0 {
+      continue;
+    }
+    let data = unsafe { std::slice::from_raw_parts(item.DataPtr as *const u8, item.DataSize as usize) };
+    let tags = data.get(2..)?.iter().position(|byte| byte & 0x80 == 0)?;
+    let name = data.get(2 + tags + 1..)?;
+    return name.get(..name.iter().position(|byte| *byte == 0)?);
+  }
+  None
+}
+
+fn lock() -> std::sync::MutexGuard<'static, Option<Seen>> {
+  SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn now() -> u64 {
+  let mut time = FILETIME::default();
+  // time receives the moment
+  unsafe { GetSystemTimePreciseAsFileTime(&mut time) };
+  (time.dwHighDateTime as u64) << 32 | time.dwLowDateTime as u64
+}
+
+fn wide(text: &str) -> Vec<u16> {
+  text.encode_utf16().chain(Some(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  const START: u64 = 1000 * SECOND;
+
+  fn event(provider: GUID, id: u16, program: u32, time: u64, data: &mut [u8]) {
+    let mut record = EVENT_RECORD::default();
+    record.EventHeader.ProviderId = provider;
+    record.EventHeader.EventDescriptor.Id = id;
+    record.EventHeader.ProcessId = program;
+    record.EventHeader.TimeStamp = time as i64;
+    record.UserData = data.as_mut_ptr().cast();
+    record.UserDataLength = data.len() as u16;
+    unsafe { on_event(&mut record) };
+  }
+
+  fn picture(program: u32, time: u64, chain: u8, flags: u8) {
+    let mut data = [0u8; 16];
+    (data[0], data[8]) = (chain, flags);
+    event(DXGI, DXGI_PRESENT, program, time, &mut data);
+  }
+
+  fn near(value: Option<f64>, wanted: f64) -> bool {
+    value.is_some_and(|value| (value - wanted).abs() < 1.0)
+  }
+
+  // One test, as they share what was seen
+  #[test]
+  fn events_become_numbers() {
+    let stats = |now: u64| lock().as_ref().unwrap().stats(now);
+    let watch = |program: u32| *lock() = Some(Seen { program, ..Default::default() });
+
+    // 160 a second for 20 s; another program, a tool window and tests of a picture don't count
+    watch(5);
+    assert_eq!(stats(START), None);
+    let end = START + 3199 * SECOND / 160;
+    for index in 0..3200 {
+      let time = START + index * SECOND / 160;
+      picture(5, time, 1, 0);
+      picture(5, time + 10, 1, DXGI_TEST as u8);
+      picture(6, time, 1, 0);
+      if index % 8 == 0 {
+        picture(5, time, 2, 0);
+      }
+    }
+    let seen = stats(end).unwrap();
+    assert!(near(Some(seen.shown), 160.0) && near(seen.low1, 160.0) && near(seen.low01, 160.0), "{seen:?}");
+    assert_eq!(seen.real, None);
+    assert_eq!(seen.graph.len(), 100);
+    assert!(seen.graph.iter().all(|wait| (62..=63).contains(wait)), "{:?}", seen.graph);
+    assert!(stats(end + PAUSE - 1).is_some());
+    assert_eq!(stats(end + PAUSE), None);
+
+    // After a loading screen everything starts afresh: no lows before enough pictures
+    for index in 0..50 {
+      picture(5, end + 3 * SECOND + index * SECOND / 50, 1, 0);
+    }
+    let seen = stats(end + 4 * SECOND).unwrap();
+    assert!(near(Some(seen.shown), 50.0) && seen.low1.is_none() && seen.low01.is_none(), "{seen:?}");
+    assert_eq!(seen.graph.iter().filter(|wait| **wait > 0).count(), 10);
+
+    // 2 % of the pictures take 20 ms instead of 10, one 200 ms: the lows and the graph show it
+    watch(5);
+    let mut time = START;
+    for index in 0..2000 {
+      time += if index == 1900 { SECOND / 5 } else if index % 50 == 0 { SECOND / 50 } else { SECOND / 100 };
+      picture(5, time, 1, 0);
+    }
+    let seen = stats(time).unwrap();
+    assert!(near(seen.low1, 50.0) && near(seen.low01, 50.0), "{seen:?}");
+    assert_eq!(seen.graph.iter().filter(|wait| **wait == 2000).count(), 2, "{:?}", seen.graph);
+
+    // XeSS: every other picture marked as generated, by both events
+    watch(7);
+    for index in 0..160 {
+      let time = START + index * SECOND / 80;
+      picture(7, time, 1, 0);
+      let mut data = [0u8; 17];
+      (data[4], data[16]) = if index % 2 == 0 { (1, 1) } else { (50, 50) };
+      event(MADE, 1, 7, time, &mut data);
+      event(MADE, 2, 7, time, &mut data);
+    }
+    let seen = stats(START + 2 * SECOND).unwrap();
+    assert!(near(Some(seen.shown), 80.0) && near(seen.real, 40.0), "{seen:?}");
+
+    // Reflex: a frame's number can come twice, it's still one frame
+    watch(8);
+    for index in 0..240 {
+      picture(8, START + index * SECOND / 120, 1, 0);
+    }
+    if let Some(seen) = lock().as_mut() {
+      seen.real = (0..120).map(|index| (START + index * SECOND / 60, index)).flat_map(|frame| [frame, frame]).collect();
+    }
+    assert!(near(stats(START + 2 * SECOND).unwrap().real, 60.0));
+
+    // Broken or endless events: skipped, and never more kept than allowed
+    watch(9);
+    event(DXGI, DXGI_PRESENT, 9, START, &mut [0; 9]);
+    event(MADE, 1, 9, START, &mut []);
+    event(REFLEX, 0, 9, START, &mut [0; 12]); // no name
+    assert_eq!(stats(START), None);
+    for chain in 0..100 {
+      picture(9, START + chain as u64, chain, 0);
+    }
+    let seen = lock();
+    let seen = seen.as_ref().unwrap();
+    assert!(seen.chains.len() == MOST_CHAINS && seen.chains.contains_key(&99) && seen.real.is_empty() && seen.made.is_empty());
+  }
+
+  #[test]
+  fn names_are_read_safely() {
+    let name = |data: &[u8]| {
+      let mut item = EVENT_HEADER_EXTENDED_DATA_ITEM { ExtType: EVENT_HEADER_EXT_TYPE_EVENT_SCHEMA_TL as u16, ..Default::default() };
+      (item.DataPtr, item.DataSize) = (data.as_ptr() as u64, data.len() as u16);
+      let record = EVENT_RECORD { ExtendedDataCount: 1, ExtendedData: &mut item, ..Default::default() };
+      unsafe { event_name(&record) }.map(<[u8]>::to_vec)
+    };
+    assert_eq!(name(b"\x10\x00\x00PCLStatsEventV2\0rest"), Some(b"PCLStatsEventV2".to_vec()));
+    assert_eq!(name(b"\x10\x00\x81\x82\x03Name\0"), Some(b"Name".to_vec()));
+    for broken in [&b""[..], b"\x10", b"\x10\x00", b"\x10\x00\x81\x82", b"\x10\x00\x00no end"] {
+      assert_eq!(name(broken), None);
+    }
+  }
+}
