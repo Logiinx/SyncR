@@ -6,7 +6,7 @@
 // It lives inside the desktop: a child of the desktop's icon view (Explorer's), so it sits under
 // every window, never comes to the front, and stays on Win+D. "Always on top": a window of its own
 // instead, above the others. Dragged anywhere to move it (not when locked); where it's left goes
-// back to the page, which saves it. Right-click: its menu (widget_menu.rs). First time: top left of the 2nd monitor (the
+// back to the page, which saves it. Right-click: its menu (widget_menu.rs). Left click: its graph. First time: top left of the 2nd monitor (the
 // main one if there's only one); while the saved place's monitor is gone, that same corner, then
 // back where it was once the monitor returns (widget_place::place_now).
 // "Hide during full screen" (on by default, only when always on top): gone while a full-screen app
@@ -23,6 +23,7 @@ use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use windows::core::Interface;
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -44,14 +45,14 @@ use windows_numerics::Matrix3x2;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HDC, HMONITOR};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyState, VK_CONTROL, VK_LBUTTON};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor,
   GetCursorPos, GetMessageW, GetParent, GetWindow, GetWindowLongPtrW, GetWindowRect, IsWindow, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage,
   RegisterClassExW, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
   UpdateLayeredWindow, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GW_HWNDPREV, HC_ACTION, HHOOK, MSLLHOOKSTRUCT, HTCAPTION,
-  HTCLIENT, HWND_TOP, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, ULW_ALPHA, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY,
-  WM_DISPLAYCHANGE, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_MOUSEACTIVATE, WM_MOUSEWHEEL, WM_NCHITTEST, WM_NCRBUTTONDOWN, WM_NCRBUTTONUP, WM_RBUTTONDOWN,
+  HTCLIENT, HWND_TOP, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, ULW_ALPHA, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY,
+  WM_DISPLAYCHANGE, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEWHEEL, WM_NCHITTEST, WM_NCRBUTTONDOWN, WM_NCRBUTTONUP, WM_RBUTTONDOWN,
   WM_RBUTTONUP, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_LAYERED, WS_EX_NOACTIVATE,
   WS_EX_NOPARENTNOTIFY, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WH_MOUSE_LL, WHEEL_DELTA,
 };
@@ -347,8 +348,8 @@ thread_local! {
   static AWAY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
   // A full-screen app in front on its monitor (checked each second): stepped aside
   static FULL_SCREEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-  // Where a drag started (a click starts one too)
-  static DRAG_FROM: std::cell::Cell<Option<(i32, i32)>> = const { std::cell::Cell::new(None) };
+  // Where and when a drag started (a click starts one too)
+  static DRAG_FROM: std::cell::Cell<Option<((i32, i32), Instant)>> = const { std::cell::Cell::new(None) };
 }
 
 fn run(start: u64) {
@@ -476,20 +477,38 @@ unsafe extern "system" fn widget_proc(window: HWND, message: u32, wparam: WPARAM
       0
     }
     WM_NCRBUTTONDOWN | WM_RBUTTONDOWN | WM_CONTEXTMENU => 0,
+    // Left click while locked: its graph (not locked, a click is a drag that goes nowhere:
+    // WM_EXITSIZEMOVE)
+    WM_LBUTTONUP => {
+      widget_menu::open_popup(Owner::Hardware, window);
+      0
+    }
     // A click never takes the focus from the app in front
     WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
     // Click-through: a drag started with Ctrl held goes on after Ctrl is let go (follow_mouse)
     WM_ENTERSIZEMOVE => {
       DRAGGING.store(true, Ordering::SeqCst);
-      DRAG_FROM.set(window_place(window));
+      DRAG_FROM.set(window_place(window).map(|place| (place, Instant::now())));
       0
     }
     // Let go after a drag: kept here and saved by the page; another monitor may need another
     // scale. A plain click (Windows starts a drag on it too) isn't a new place: one waiting away
-    // from its gone monitor (place_now) stays away.
+    // from its gone monitor (place_now) stays away. It opens the graph.
     WM_EXITSIZEMOVE => {
       DRAGGING.store(false, Ordering::SeqCst);
-      let from = DRAG_FROM.take();
+      let start = DRAG_FROM.take();
+      let from = start.map(|(place, _)| place);
+      // The button still down: Escape ended the drag, not a click
+      let let_go = unsafe { GetKeyState(VK_LBUTTON as i32) } >= 0;
+      if let (Some((from, at)), Some(now)) = (start, window_place(window)) {
+        if let_go && is_click(from, now, at.elapsed()) {
+          if now != from {
+            let corner = to_parent(unsafe { GetParent(window) }, from);
+            unsafe { SetWindowPos(window, null_mut(), corner.x, corner.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) };
+          }
+          widget_menu::open_popup(Owner::Hardware, window);
+        }
+      }
       if let Some(place) = keep_inside(window).filter(|&place| Some(place) != from) {
         if let Some(content) = lock(&CONTENT).as_mut() {
           content.place = Some(place); // a widget made again before the page sends it comes back here
@@ -507,6 +526,14 @@ unsafe extern "system" fn widget_proc(window: HWND, message: u32, wparam: WPARAM
     }
     _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
   }
+}
+
+// A press that didn't drag the widget anywhere: a click. A quick one may slip by a few pixels (it's
+// then put back); a slow one that moved it even a little is a small, wanted move.
+fn is_click(from: (i32, i32), to: (i32, i32), held: Duration) -> bool {
+  const SLIP: i32 = 4; // pixels, as Windows counts a drag elsewhere
+  let slip = (to.0 - from.0).abs().max((to.1 - from.1).abs());
+  slip == 0 || (slip <= SLIP && held < Duration::from_millis(300))
 }
 
 // Notches add up (a smooth wheel sends small steps): each full one is a size step

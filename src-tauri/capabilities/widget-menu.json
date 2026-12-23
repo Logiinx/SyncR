@@ -2,12 +2,13 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "widget-menu",
   "platforms": ["windows"],
-  "description": "the right-click menu of the Hardware widget and the Spotify strip, and the mouse battery pop-up (widget-menu.html): its own command and the latest mouse battery reading, nothing else.",
+  "description": "the right-click menu of the Hardware widget and the Spotify strip, the mouse battery pop-up and the hardware graph (widget-menu.html): its own command, the latest mouse battery reading and the latest hardware readings, nothing else.",
   "windows": [
     "widget-menu"
   ],
   "permissions": [
     "allow-widget-menu",
-    "allow-mouse-battery-status"
+    "allow-mouse-battery-status",
+    "allow-hardware-readings"
   ]
 }

@@ -200,6 +200,7 @@ export function startHardware() {
     }
     if (payload.hide) toggleHardware(false)
     if (payload.resetPeaks) resetPeaks()
+    if (payload.saveHistory) saveHistory()
   })
   // Ctrl + mouse wheel over the widget: one size up or down per notch (Rust ignores it when locked)
   void listen<number>('hardware-widget-zoom', ({ payload: step }) => {
@@ -224,6 +225,7 @@ export interface MenuChoice {
   change?: Partial<HardwareSettings>
   hide?: boolean
   resetPeaks?: boolean
+  saveHistory?: boolean // the graph opened: it reads the history saved
   preview?: Partial<HardwareSettings> | null // shown on the widget, not saved (null: back to the saved one)
 }
 

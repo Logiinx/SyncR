@@ -87,3 +87,40 @@ test('something broken in the storage is ignored', () => {
   store.set(history.HISTORY_KEY, '[null,3,["x"]]')
   expect(history.loadHistory(at(0))).toEqual([])
 })
+
+test('adding a reading leaves the rows it was given alone', () => {
+  const before = history.addReading([], { ...none, cpuTemp: 60, at: at(0) }, both)
+  const after = history.addReading(before, { ...none, cpuTemp: 70, at: at(0, 30) }, both)
+  expect(before[0][1]).toBe(60)
+  expect(after[0][1]).toBe(70)
+  expect(history.addReading(after, { ...none, at: at(1) }, both)).toBe(after) // nothing read: the same list
+})
+
+test('the graph: the highest of each 5 minutes, holes stay holes', () => {
+  // START is a multiple of 5, so minutes 0-4 are one slice
+  const rows = [[0, 50], [2, 80], [4, 60], [15, 40]].map(([m, n]) => [START + m, n, null, null, null, null]) as Parameters<typeof history.slices>[0]
+  const cut = history.slices(rows, 'cpuTemp', at(17))
+  expect(cut).toHaveLength(288)
+  expect(cut.slice(-4)).toEqual([80, null, null, 40])
+  expect(cut.slice(0, -4).every((n) => n === null)).toBe(true)
+  expect(history.slices(rows, 'gpuTemp', at(17)).every((n) => n === null)).toBe(true)
+  expect(history.sliceTime(287, at(17))).toBe(at(15))
+  expect(history.sliceTime(284, at(17))).toBe(at(0))
+  // A day later the first ones left on the left
+  expect(history.slices(rows, 'cpuTemp', at(24 * 60 + 5)).filter((n) => n !== null)).toEqual([40])
+})
+
+test('the peak: the highest, the first time it got there', () => {
+  const rows = [[0, 50], [2, 80], [4, 80]].map(([m, n]) => [START + m, n, null, null, null, null]) as Parameters<typeof history.highest>[0]
+  expect(history.highest(rows, 'cpuTemp')).toEqual({ value: 80, at: at(2) })
+  expect(history.highest(rows, 'gpuPower')).toBeNull()
+})
+
+test('the lines of the graph fall on round numbers', () => {
+  expect(history.scale([38, 82], [20], false)).toEqual({ low: 20, high: 100, step: 20 })
+  expect(history.scale([40, 40], [20], false)).toEqual({ low: 40, high: 60, step: 20 }) // one flat value
+  expect(history.scale([28, 78], [20, 50, 100, 200], true)).toEqual({ low: 0, high: 80, step: 20 })
+  expect(history.scale([28, 268], [20, 50, 100, 200], true)).toEqual({ low: 0, high: 300, step: 100 })
+  expect(history.scale([0, 0], [20, 50, 100, 200], true)).toEqual({ low: 0, high: 20, step: 20 })
+  expect(history.scale([0, 1400], [20, 50, 100, 200], true)).toEqual({ low: 0, high: 1400, step: 200 })
+})

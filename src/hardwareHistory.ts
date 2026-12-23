@@ -26,22 +26,28 @@ export function loadHistory(now = Date.now()): Row[] {
   return (stored as Row[]).filter((row) => Array.isArray(row) && row[0] > minute - KEEP && row[0] <= minute)
 }
 
-export function recordReading(r: Pick<HardwareReadings, HistorySensor | 'at'>, shown: readonly Sensor[]) {
+// These rows with this reading added (a new list: the old one and its rows stay as they were)
+export function addReading(before: Row[], r: Pick<HardwareReadings, HistorySensor | 'at'>, shown: readonly Sensor[]): Row[] {
   const values = HISTORY_SENSORS.map((sensor) => (shown.includes(sensor) && r[sensor] !== null ? Math.round(r[sensor] * 10) / 10 : null))
-  if (values.every((n) => n === null)) return
+  if (values.every((n) => n === null)) return before
   const minute = Math.floor(r.at / MINUTE)
-  rows ??= loadHistory(r.at)
-  while (rows.length > 0 && rows[rows.length - 1][0] > minute) rows.pop() // the clock was set back
-  while (rows.length > 0 && rows[0][0] <= minute - KEEP) rows.shift()
-  const last = rows[rows.length - 1]
-  if (last?.[0] === minute) {
-    values.forEach((n, i) => {
-      const before = last[i + 1] ?? null
-      last[i + 1] = n === null ? before : before === null ? n : Math.max(before, n)
-    })
-  } else {
-    rows.push([minute, ...values])
-  }
+  // Too old, or ahead (the clock was set back)
+  const kept = before.filter((row) => row[0] > minute - KEEP && row[0] <= minute)
+  const last = kept[kept.length - 1]
+  if (last?.[0] !== minute) return [...kept, [minute, ...values]]
+  const highest = values.map((n, i) => {
+    const old = last[i + 1] ?? null
+    return n === null ? old : old === null ? n : Math.max(old, n)
+  })
+  return [...kept.slice(0, -1), [minute, ...highest]]
+}
+
+export function recordReading(r: Pick<HardwareReadings, HistorySensor | 'at'>, shown: readonly Sensor[]) {
+  const before = rows ?? loadHistory(r.at)
+  const next = addReading(before, r, shown)
+  if (next === before) return
+  rows = next
+  const minute = Math.floor(r.at / MINUTE)
   if (Math.abs(minute - savedAt) >= SAVE_EVERY) saveHistory(minute)
 }
 
@@ -50,4 +56,49 @@ export function saveHistory(minute = Math.floor(Date.now() / MINUTE)) {
   if (!rows) return
   savedAt = minute
   write(HISTORY_KEY, rows)
+}
+
+// The graph (HardwareGraph.tsx): 24 hours in slices of 5 minutes, about one pixel each
+
+export const SLICE = 5 // minutes
+export const SLICES = KEEP / SLICE
+
+// When a slice starts, the last one being the one we're in (index SLICES - 1)
+export const sliceTime = (index: number, now: number) => (Math.floor(now / MINUTE / SLICE) - (SLICES - 1) + index) * SLICE * MINUTE
+
+// A sensor's highest in each slice, so a short peak never disappears; null: nothing recorded
+export function slices(all: Row[], sensor: HistorySensor, now: number): (number | null)[] {
+  const column = HISTORY_SENSORS.indexOf(sensor) + 1
+  const first = Math.floor(now / MINUTE / SLICE) - (SLICES - 1)
+  const out: (number | null)[] = Array(SLICES).fill(null)
+  for (const row of all) {
+    const index = Math.floor(row[0] / SLICE) - first
+    const n = row[column] ?? null
+    if (n === null || index < 0 || index >= SLICES) continue
+    out[index] = Math.max(out[index] ?? n, n)
+  }
+  return out
+}
+
+// A sensor's highest of all, and when (the first time it got there); null: nothing recorded
+export function highest(all: Row[], sensor: HistorySensor): { value: number; at: number } | null {
+  const column = HISTORY_SENSORS.indexOf(sensor) + 1
+  let best: { value: number; at: number } | null = null
+  for (const row of all) {
+    const n = row[column] ?? null
+    if (n !== null && (best === null || n > best.value)) best = { value: n, at: row[0] * MINUTE }
+  }
+  return best
+}
+
+// The graph's horizontal lines: from the lowest to the highest value, on round numbers, with the
+// smallest of these steps that needs at most 5 spaces
+export function scale(values: number[], steps: number[], fromZero: boolean) {
+  const top = Math.max(...values)
+  const bottom = fromZero ? 0 : Math.min(...values)
+  const fit = (step: number) => {
+    const low = Math.floor(bottom / step) * step
+    return { low, high: Math.max(Math.ceil(top / step) * step, low + step), step }
+  }
+  return steps.map(fit).find(({ low, high, step }) => (high - low) / step <= 5) ?? fit(steps[steps.length - 1])
 }

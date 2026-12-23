@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Blend, EyeOff, Flame, Fullscreen, RotateCcw, LayoutList, ListChecks, Lock, MousePointerClick, Palette, Pin, Scaling, Settings, Square, Thermometer, Timer } from 'lucide-react'
+import { Blend, ChartLine, EyeOff, Flame, Fullscreen, RotateCcw, LayoutList, ListChecks, Lock, MousePointerClick, Palette, Pin, Scaling, Settings, Square, Thermometer, Timer } from 'lucide-react'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { decimal, percentText, t } from './i18n'
 import { BACKGROUNDS, CLICK_THROUGH, FRAMES, type HardwareSettings, LOOKS, type MenuChoice, SIZES, SPEEDS, THEMES, WIDGET_GROUPS, clickThroughAbout, groupName, peaksAbout, sensorLabel, storedHardware } from './hardware'
@@ -8,7 +8,7 @@ import type { MenuProps } from './widgetMenu'
 // The Hardware widget's right-click menu, in the widgets' menu page (widgetMenu.tsx). It reads the
 // settings saved on this device (same origin as the main window) and sends each change to the
 // main window, which saves it (hardware.ts).
-export default function HardwareMenu({ x, y, send, onClose }: MenuProps<MenuChoice>) {
+export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps<MenuChoice> & { onGraph: () => void }) {
   const [settings, setSettings] = useState<HardwareSettings>(storedHardware)
 
   const change = (part: Partial<HardwareSettings>) => {
@@ -53,7 +53,8 @@ export default function HardwareMenu({ x, y, send, onClose }: MenuProps<MenuChoi
         })),
       },
     },
-    { label: t('What to show'), icon: ListChecks, divider: true, section: t('Readings'), submenu: { title: t('What to show'), items: shown } },
+    { label: t('Graph'), icon: ChartLine, divider: true, section: t('Readings'), hint: t('The last 24 hours. A left click on the widget opens it too.'), onClick: onGraph },
+    { label: t('What to show'), icon: ListChecks, submenu: { title: t('What to show'), items: shown } },
     {
       label: t('Refresh every'),
       icon: Timer,

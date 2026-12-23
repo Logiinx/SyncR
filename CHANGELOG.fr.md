@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** graphique matériel des dernières 24 h : clic gauche sur le widget (PC uniquement)
 - **Nouveau :** Spotify en pause pendant les vidéos, jusqu’à leur fermeture (PC uniquement)
 - **Nouveau :** alerte le soir si la souris doit être rechargée (PC uniquement)
 - **Nouveau :** encore Ctrl+Alt+Fin, Début… : ce coin, écran suivant (PC uniquement)

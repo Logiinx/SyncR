@@ -8,6 +8,7 @@ import { applyAppearance, loadAppearance } from './appearance'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { onFocusLost } from './focusLost'
 import { t, useLanguage } from './i18n'
+import HardwareGraph from './HardwareGraph'
 import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
 import MouseBatteryPopup from './MouseBatteryPopup'
@@ -24,12 +25,12 @@ import { loadLive } from './airPurifier'
 // The mouse battery strip's left click shows its pop-up here too (MouseBatteryPopup), above the strip.
 // Its right-click shows a one-item menu (its settings…). The air purifier strip's right-click:
 // Turn off / Turn on (grayed before any reading) and its settings…; its left click, its remote
-// (PurifierRemote).
+// (PurifierRemote). The Hardware widget's left click, or "Graph" in its menu: its graph (HardwareGraph).
 
 // Whose menu, where to open: the mouse, and the window's size, in screen pixels
 interface OpenAt {
   for: 'hardware' | 'spotify-strip' | 'spotify-widget' | 'mouse-battery' | 'air-purifier'
-  popup?: boolean // the strip's pop-up (mouse battery, air purifier's remote), not a menu
+  popup?: boolean // its pop-up (mouse battery, air purifier's remote, hardware graph), not a menu
   anchor?: { left: number; top: number; right: number; bottom: number } | null // the pop-up's owner, screen pixels
   x: number
   y: number
@@ -143,7 +144,13 @@ function WidgetMenu() {
     }
     return <MouseBatteryPopup anchor={at.anchor ?? null} x={props.x} y={props.y} onSettings={settings} onClose={props.onClose} />
   }
-  return at.for === 'hardware' ? <HardwareMenu {...props} /> : <SpotifyMenu {...props} widget={at.for === 'spotify-widget'} monitors={at.monitors ?? 1} />
+  if (at.for === 'hardware' && at.popup) return <HardwareGraph anchor={at.anchor ?? null} {...props} onSettings={settings} />
+  // Its menu closes as "Graph" is pressed (onClose first): the window stays, for the graph
+  const graph = () => {
+    setClosing(false)
+    setAt({ ...at, popup: true })
+  }
+  return at.for === 'hardware' ? <HardwareMenu {...props} onGraph={graph} /> : <SpotifyMenu {...props} widget={at.for === 'spotify-widget'} monitors={at.monitors ?? 1} />
 }
 
 applyAppearance(loadAppearance()) // the app's scale, font and animations setting

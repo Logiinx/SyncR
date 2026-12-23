@@ -1,5 +1,6 @@
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify strip,
-// the Spotify widget and the air purifier strip), and the mouse battery strip's pop-up: a page of its own (widget-menu.html) in a see-through window over (all but one
+// the Spotify widget and the air purifier strip), and their pop-ups (the mouse battery strip's, the
+// air purifier strip's, the Hardware widget's graph): a page of its own (widget-menu.html) in a see-through window over (all but one
 // column of) the monitor, so the menu and its side lists can open anywhere on it, and a click elsewhere
 // lands on it and closes the menu, like the app's own menus. Making that window and loading its
 // page takes ~0.1 s (measured), which showed as a pause before the menu, so it's made hidden as
@@ -147,7 +148,7 @@ pub fn open(owner: Owner, window: HWND) {
   open_as(owner, window, false);
 }
 
-// Left click on the mouse battery or air purifier strip: its pop-up just above it, in the same window as the menus
+// Left click on the mouse battery or air purifier strip, or the Hardware widget: its pop-up by it, in the same window as the menus
 // (ready as soon as the mouse is over the strip; a click anywhere else, the strip too, lands on
 // the window and closes it)
 pub fn open_popup(owner: Owner, window: HWND) {
@@ -279,7 +280,8 @@ fn place(menu: &tauri::WebviewWindow, area: RECT) {
 // Tells its page whose menu it is, where the mouse is and the window's size in screen pixels
 // (moved first if the right-click is on another monitor than the one it was made for); the page
 // draws the menu once the window has that size, then asks to be shown (widget_menu "ready").
-// The pop-up also gets its owner's place (screen pixels, from the window's corner): it opens above it.
+// It also gets its owner's place (screen pixels, from the window's corner): a pop-up opens by it
+// (a menu can lead to one: "Graph" in the Hardware widget's).
 fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT, popup: bool) {
   let Some(app) = lock(&APP).clone() else { return };
   std::thread::spawn(move || {
@@ -293,7 +295,7 @@ fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT, popup: bool) {
     let mut owner_rect = NO_AREA;
     let owner_window = lock(&STATE).window as HWND;
     // The owner's window may be gone meanwhile: then no place, and the page uses the mouse
-    let anchor = (popup && !owner_window.is_null() && unsafe { GetWindowRect(owner_window, &mut owner_rect) } != 0).then(|| {
+    let anchor = (!owner_window.is_null() && unsafe { GetWindowRect(owner_window, &mut owner_rect) } != 0).then(|| {
       serde_json::json!({
         "left": owner_rect.left - area.left,
         "top": owner_rect.top - area.top,

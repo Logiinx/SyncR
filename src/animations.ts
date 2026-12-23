@@ -443,7 +443,7 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
   // (one opened over its button, .above, folds back down to it)
   ['.menu-backdrop', (el) => [play(el.firstElementChild, el.firstElementChild?.matches('.above') ? FOLD_DOWN : FOLD, TIMING.closeSmall)]],
   ['.color-popover', (el) => [play(el, el.matches('.above') ? FOLD_DOWN : FOLD, TIMING.closeSmall)]],
-  ['.strip-popup-backdrop', (el) => [play(el.firstElementChild, FOLD_DOWN, TIMING.closeSmall)]],
+  ['.strip-popup-backdrop', (el) => [play(el.firstElementChild, el.firstElementChild?.matches('.downward') ? FOLD : FOLD_DOWN, TIMING.closeSmall)]],
   // Side panels (index.css): the Board glides out to the right, the sidebar to the left. PC: it
   // keeps its room meanwhile, the page takes it back at the end. Phone: over the page, the shade
   // fades.

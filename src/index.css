@@ -5853,11 +5853,11 @@ button {
 }
 
 .battery-popup-lines .dim,
-.battery-popup-empty {
+.strip-popup-empty {
   color: var(--text-dim);
 }
 
-.battery-popup-view {
+.strip-popup-view {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5867,22 +5867,22 @@ button {
   font-size: 12px;
 }
 
-.battery-popup .fill-switch {
+.strip-popup-view .fill-switch {
   background: var(--bg);
 }
 
-.battery-popup-view > span {
+.strip-popup-view > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.battery-popup-switch {
+.strip-popup-switch {
   flex-shrink: 0;
 }
 
-.battery-popup-switch.fill-switch > button {
+.strip-popup-switch.fill-switch > button {
   padding: 0 7px;
   font-size: 12px;
   white-space: nowrap;
@@ -5980,8 +5980,115 @@ button {
   color: var(--text-orange);
 }
 
-.battery-popup-empty {
+.strip-popup-empty {
   font-size: 12px;
+}
+
+/* ---------- Hardware graph (HardwareGraph.tsx, PC): by the Hardware widget ----------
+   Mockup: .claude/mockups/hardware-graph.html, look A. */
+
+.strip-popup.hardware-graph {
+  --hardware-cpu: #5b95e6; /* told apart by color-blind eyes too */
+  --hardware-gpu: #5fb374;
+  --hardware-memory: #b07ef0;
+  width: 340px;
+}
+
+.hardware-graph .cpuTemp,
+.hardware-graph .cpuPower {
+  --reading: var(--hardware-cpu);
+}
+
+.hardware-graph .gpuTemp,
+.hardware-graph .gpuPower {
+  --reading: var(--hardware-gpu);
+}
+
+.hardware-graph .gpuMemTemp {
+  --reading: var(--hardware-memory);
+}
+
+.hardware-graph-values {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.hardware-graph-values th,
+.hardware-graph-values td {
+  padding: 2px 0;
+  text-align: right;
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.hardware-graph-values th {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.hardware-graph-values :is(th, td):first-child {
+  text-align: left;
+}
+
+.hardware-graph-values td:nth-child(2) {
+  font-weight: 600;
+}
+
+.hardware-graph-values :is(th, td):last-child {
+  width: 52px;
+  color: var(--text-dim);
+}
+
+.hardware-graph-values .warm {
+  color: var(--text-orange);
+}
+
+.hardware-graph-values .hot {
+  color: var(--text-red);
+}
+
+.hardware-graph-values .key {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 8px;
+  border-radius: 1px;
+  background: var(--reading);
+  vertical-align: middle;
+}
+
+.hardware-graph-plot {
+  display: block;
+  overflow: visible;
+}
+
+.hardware-graph-plot text {
+  fill: var(--text-dim);
+  font-size: 11px;
+}
+
+.hardware-graph-plot .grid {
+  stroke: var(--border);
+}
+
+.hardware-graph-plot .line {
+  fill: none;
+  stroke: var(--reading);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hardware-graph-plot .hover {
+  stroke: var(--text-dim);
+}
+
+.hardware-graph-plot .dot {
+  fill: var(--reading);
+  stroke: var(--bg-overlay);
+  stroke-width: 2;
 }
 
 /* ---------- Air purifier remote (PurifierRemote.tsx, PC): over its taskbar strip ----------
@@ -6900,12 +7007,13 @@ button {
    unfold from the top. Their shadow (up to 24px around) stays visible. */
 .context-menu,
 .color-popover,
-.slash-menu {
+.slash-menu,
+.strip-popup.downward {
   animation: menu-in var(--open-small) var(--ease-open);
 }
 
 /* What opens upward: the taskbar strips' pop-ups (StripPopup.tsx), menus over their button */
-.strip-popup,
+.strip-popup:not(.downward),
 .context-menu.above,
 .color-popover.above {
   animation: popup-up-in var(--open-small) var(--ease-open);

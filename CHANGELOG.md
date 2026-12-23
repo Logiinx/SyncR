@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** hardware graph of the last 24 h: left click on the widget (PC only)
 - **New:** Spotify pauses during videos, until the player closes (PC only)
 - **New:** evening warning when the mouse needs charging for tomorrow (PC only)
 - **New:** Ctrl+Alt+End, Home… again: that corner on the next screen (PC only)

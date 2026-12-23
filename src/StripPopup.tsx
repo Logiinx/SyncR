@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { placeMenu } from './menuPlace'
+import { placeBy, placeMenu } from './menuPlace'
 
 // The frame of a taskbar strip's pop-up (PC: the mouse battery's, the air purifier's remote),
 // shown in the widget menu's window (widgetMenu.tsx, widget_menu.rs): a raised box like the menus,
 // just above the strip, right edges lined up, unfolding upward. A click elsewhere (the strip too)
 // or Esc closes it; the window losing the focus too (widgetMenu.tsx).
+// Also the Hardware widget's graph (HardwareGraph.tsx), `below`: a widget can be anywhere on the
+// screen, so it opens under it, unfolding downward, or where there's room.
 
 const GAP = 8 // between the strip's top and the pop-up (CSS pixels)
 
@@ -20,11 +22,12 @@ interface Props {
   x: number // the mouse, CSS pixels
   y: number
   className: string
+  below?: boolean
   onClose: () => void
   children: ReactNode
 }
 
-export default function StripPopup({ anchor, x, y, className, onClose, children }: Props) {
+export default function StripPopup({ anchor, x, y, className, below, onClose, children }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', onKey)
@@ -35,7 +38,11 @@ export default function StripPopup({ anchor, x, y, className, onClose, children 
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!box.current) return
-    if (anchor) placeMenu(box.current, anchor.right / devicePixelRatio, anchor.top / devicePixelRatio - GAP, true, true)
+    if (below) {
+      const screen = anchor ?? { left: x * devicePixelRatio, right: x * devicePixelRatio, top: y * devicePixelRatio, bottom: y * devicePixelRatio }
+      const [left, top, right, bottom] = [screen.left, screen.top, screen.right, screen.bottom].map((n) => n / devicePixelRatio)
+      box.current.classList.toggle('downward', placeBy(box.current, { left, top, right, bottom }, GAP) !== 'above')
+    } else if (anchor) placeMenu(box.current, anchor.right / devicePixelRatio, anchor.top / devicePixelRatio - GAP, true, true)
     else placeMenu(box.current, x, y, true, true)
   })
 

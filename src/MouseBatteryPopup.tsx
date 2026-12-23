@@ -142,10 +142,10 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
           </div>
         ))}
       </div>
-      <div className="battery-popup-view">
+      <div className="strip-popup-view">
         <span title={title}>{title}</span>
         <FillSwitch
-          className="battery-popup-switch"
+          className="strip-popup-switch"
           label={t('Shown')}
           value={view}
           onChange={choose}
@@ -274,7 +274,7 @@ function guessText(days: number) {
 // and how much the percent fell right after unplugging. Orange: drained much faster than usual.
 function Charges({ history }: { history: History }) {
   const cycles = history.cycles
-  if (!cycles.length) return <div className="battery-popup-empty">{t('No charge seen yet: shown after the mouse is next unplugged')}</div>
+  if (!cycles.length) return <div className="strip-popup-empty">{t('No charge seen yet: shown after the mouse is next unplugged')}</div>
   return (
     <table className="battery-popup-charges">
       <thead>
