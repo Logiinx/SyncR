@@ -304,6 +304,9 @@ export const settings = {
   'A FR or EN badge each time the language changes.': 'Un badge FR ou EN à chaque changement de langue.',
   'For a moment, in a corner of a screen (Alerts → Badges). A click on it switches to the next language. Off: nothing shows. This device only.':
     'Un instant, dans un coin d’écran (Alertes → Badges). Un clic dessus passe à la langue suivante. Désactivé : rien ne s’affiche. Cet appareil uniquement.',
+  'Switches to the next language, in any app.': 'Passe à la langue suivante, dans toutes les applications.',
+  'The next one in Windows’ list. Works with the badge off too. Not in apps run as administrator: Windows refuses.':
+    'La suivante dans la liste de Windows. Fonctionne aussi sans le badge. Pas dans les applications lancées en administrateur : Windows refuse.',
   Apps: 'Applications',
   'A language for each app': 'Une langue par application',
   'Turned on when you go to the app. Leaving it brings back the language from before.':
@@ -806,6 +809,9 @@ export const settings = {
   'Esc: keep {keys}.': 'Échap : garder {keys}.',
   'Esc: leave it off.': 'Échap : le laisser désactivé.',
   'Off|shortcut': 'Désactivé',
+  'Switch the keyboard language': 'Changer la langue du clavier',
+  'The next one in Windows’ list.': 'La suivante dans la liste de Windows.',
+  'This key changes place from one language to the other.': 'Cette touche change de place d’une langue à l’autre.',
   'Back to default: {keys}': 'Par défaut : {keys}',
   'All shortcuts': 'Tous les raccourcis',
   'Puts back the ones you changed or turned off.': 'Rétablit ceux que vous avez changés ou désactivés.',

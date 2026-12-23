@@ -4,6 +4,7 @@ import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, TitleRows, appColor } from './AppRuleLine'
 import ContextMenu from './ContextMenu'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
+import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
 import {
   addLanguageApp, changeLanguageApp, deleteLanguageApp, installedLanguage, languageName, readOpenApps, saveKeyboardLanguage, useKeyboardLanguage,
@@ -11,8 +12,9 @@ import {
 } from './keyboardLanguage'
 
 // Settings → Keyboard language (PC; mockup .claude/mockups/keyboard-language-apps.html, option B): the
-// badge on or off (where it shows and its size: Alerts → Badges, BadgeSettings.tsx), then a language
-// for each app: its own switch, a line per app that opens its settings under it, and Add.
+// badge on or off (where it shows and its size: Alerts → Badges, BadgeSettings.tsx), the shortcut that
+// switches the language (works with the rest off too), then a language for each app: its own switch, a
+// line per app that opens its settings under it, and Add.
 
 export default function KeyboardLanguageSection() {
   const settings = useKeyboardLanguage()
@@ -24,6 +26,12 @@ export default function KeyboardLanguageSection() {
         about={t('For a moment, in a corner of a screen (Alerts → Badges). A click on it switches to the next language. Off: nothing shows. This device only.')}
         on={settings.on}
         onChange={(on) => saveKeyboardLanguage({ on })}
+      />
+      <ShortcutRow
+        id="switchLanguage"
+        label={t('Shortcut')}
+        desc={t('Switches to the next language, in any app.')}
+        about={t('The next one in Windows’ list. Works with the badge off too. Not in apps run as administrator: Windows refuses.')}
       />
       <h4 className="settings-card-sub">{t('Apps')}</h4>
       <SettingRow

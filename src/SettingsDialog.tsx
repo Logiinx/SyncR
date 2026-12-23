@@ -239,6 +239,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const quickCard = useQuickCard()
   const quickCardKeys = useShortcutText('quickCard')
   const keyboardLanguage = useKeyboardLanguage()
+  const languageKeys = useShortcutText('switchLanguage')
   const windowLayout = useWindowLayout()
   const hardware = useHardware()
   const spotify = useSpotify()
@@ -852,7 +853,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     // PC and Android apps (VeSync's servers refuse the phone's web version)
     { id: 'air-purifier', icon: Fan, name: t('Air purifier'), content: (isTauri() || import.meta.env.DEV) && <AirPurifierSection />, module: true, off: !airPurifier.on },
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
-    { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on && !keyboardLanguage.appsOn },
+    { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on && !keyboardLanguage.appsOn && !languageKeys },
     { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection onShowHelper={showHelper} />, module: true, off: !windowLayout.on },
     { id: 'sync', icon: Cloud, name: t('Sync'), content: <SyncSection />, connection: true },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version

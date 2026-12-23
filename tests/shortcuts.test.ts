@@ -11,7 +11,8 @@ const { sent, events } = vi.hoisted(() => ({
   sent: [] as { keys: Record<string, { code: number }>; waiting: boolean }[],
   events: new Map<string, (event: { payload: unknown }) => void>(),
 }))
-vi.mock('@tauri-apps/api/core', () => ({ invoke: async (_: string, args: (typeof sent)[number]) => void sent.push(args) }))
+const MOVING = [65, 81] // A and Q, between French and English
+vi.mock('@tauri-apps/api/core', () => ({ invoke: async (_: string, args: (typeof sent)[number]) => (sent.push(args), MOVING) }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, run: (event: { payload: unknown }) => void) => (events.set(name, run), () => {}) }))
 vi.stubGlobal('window', new EventTarget())
 const stored = new Map<string, string>()
@@ -133,6 +134,25 @@ describe('anywhere in Windows', () => {
     off()
     events.get('shortcut-refused')!({ payload: null })
     expect(refused).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no keys at first for the language: off again is back to default', () => {
+    const kept = () => Object.keys(JSON.parse(stored.get('syncr.shortcuts')!))
+    expect(shortcutKeys('switchLanguage')).toBeNull()
+    expect(sent.at(-1)!.keys.switchLanguage).toBeUndefined()
+    choose('switchLanguage', press('Ctrl+Alt', 'k', 75))
+    expect(sent.at(-1)!.keys.switchLanguage.code).toBe(75)
+    expect(refused(checkKeys('lock', press('Ctrl+Alt', 'k', 75)))).toContain('Switch the keyboard language')
+    setShortcut('switchLanguage', null)
+    expect(kept()).toEqual([])
+    choose('switchLanguage', press('', 'F9', 120))
+    expect(resetShortcut('switchLanguage')).toBe('')
+    expect(shortcutKeys('switchLanguage')).toBeNull()
+  })
+
+  it('refuses keys that change place with the language, for that one only', () => {
+    expect(refused(checkKeys('switchLanguage', press('Ctrl+Alt', 'a', 65)))).toContain('changes place')
+    expect(refused(checkKeys('quickCard', press('Ctrl+Alt', 'a', 65)))).toBe('')
   })
 
   it('puts the four corners back together, also when two swapped keys', () => {

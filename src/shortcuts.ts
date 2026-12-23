@@ -47,7 +47,8 @@ const DEFAULTS = {
   blackScreen: keys('CAS', 'B', 66),
   videoLink: keys('CAS', 'V', 86),
   sendToPhone: keys('CA', 'C', 67),
-} satisfies Record<string, Keys>
+  switchLanguage: null, // no keys until you choose some (user, 2026-12-23)
+} satisfies Record<string, Keys | null>
 
 export type ShortcutId = keyof typeof DEFAULTS
 const IDS = Object.keys(DEFAULTS) as ShortcutId[]
@@ -67,6 +68,7 @@ export function shortcutName(id: ShortcutId) {
     case 'blackScreen': return t('Black screen')
     case 'videoLink': return t('Add a copied video link')
     case 'sendToPhone': return t('Send the copied text to the phone')
+    case 'switchLanguage': return t('Switch the keyboard language')
     default: return t('Move it to a corner')
   }
 }
@@ -104,19 +106,22 @@ function subscribe(listener: () => void) {
 export const useChangedShortcuts = () => useSyncExternalStore(subscribe, () => changed)
 export const onShortcutsChange = subscribe
 
-export const defaultKeys = (id: ShortcutId): Keys => DEFAULTS[id]
+export const defaultKeys = (id: ShortcutId): Keys | null => DEFAULTS[id]
 export const shortcutKeys = (id: ShortcutId): Keys | null => (changed[id] === undefined ? DEFAULTS[id] : changed[id])
 
 export function setShortcut(id: ShortcutId, next: Keys | null) {
-  save({ ...changed, [id]: next })
+  const all = { ...changed, [id]: next }
+  if (!next && !DEFAULTS[id]) delete all[id] // off is its default: nothing to put back
+  save(all)
 }
 
 // Back to their default keys. Another shortcut has one of them now: nothing changes, and why is returned
 export function resetShortcut(...ids: ShortcutId[]) {
   const next = { ...changed }
   for (const id of ids) {
-    const other = usedBy(ids, DEFAULTS[id])
-    if (other) return alreadyUsed(DEFAULTS[id], other)
+    const first = defaultKeys(id)
+    const other = first && usedBy(ids, first)
+    if (other) return alreadyUsed(first, other)
     delete next[id]
   }
   save(next)
@@ -203,6 +208,8 @@ export function checkKeys(id: ShortcutId, e: KeyboardEvent): { keys: Keys } | { 
     return { refused: inSyncr ? t('Use Ctrl or Alt with a key, or F1 to F24.') : t('Use two of Ctrl, Alt and Shift with a key, or F1 to F24.') }
   }
   if (alt && !ctrl && (code === 115 || code === 32)) return { refused: t('Windows keeps {keys} for itself.', { keys: keysText(pressed) }) }
+  // Chosen on one language, it would be another key on the next: no way back with the same keys
+  if (id === 'switchLanguage' && moving.includes(code)) return { refused: t('This key changes place from one language to the other.') }
   if (moves(code) && !alt) return { refused: t('{keys} is used in text.', { keys: keysText(pressed) }) }
   const other = usedBy([id], pressed)
   return other ? { refused: alreadyUsed(pressed, other) } : { keys: pressed }
@@ -281,11 +288,12 @@ export function onKeysRefused(listener: () => void) {
 
 let started = false // the main window of the PC app
 let taken: ShortcutId[] = [] // not working: another app has their keys
+let moving: number[] = [] // the keys that aren't in the same place in all of Windows' keyboard languages (A and Q…)
 
 function send() {
   if (!started) return
   const keys = Object.fromEntries(IDS.filter((id) => !IN_SYNCR.includes(id) && shortcutKeys(id)).map((id) => [id, shortcutKeys(id)]))
-  invoke('shortcut_keys', { keys, waiting: waiting > 0 }).catch(console.error)
+  invoke<number[]>('shortcut_keys', { keys, waiting: waiting > 0 }).then((codes) => (moving = codes), console.error)
 }
 
 // Main window only (main.tsx)

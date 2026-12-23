@@ -41,6 +41,7 @@ pub enum Shortcut {
   BlackScreen,
   VideoLink,
   SendToPhone,
+  SwitchLanguage,
 }
 
 impl Shortcut {
@@ -70,7 +71,7 @@ impl Keys {
 // What the page and the modules last said
 struct Wanted {
   keys: BTreeMap<Shortcut, Keys>, // the ones turned off aren't in it
-  on: BTreeSet<Shortcut>,
+  on: BTreeSet<Shortcut>, // the language's isn't in it: no module, it works once it has keys
   waiting: bool, // Settings waits for new keys
 }
 
@@ -79,7 +80,8 @@ impl Wanted {
     if self.waiting {
       return BTreeMap::new();
     }
-    self.keys.iter().filter(|(shortcut, _)| self.on.contains(shortcut)).map(|(shortcut, keys)| (*shortcut, *keys)).collect()
+    let on = |shortcut: &Shortcut| *shortcut == Shortcut::SwitchLanguage || self.on.contains(shortcut);
+    self.keys.iter().filter(|(shortcut, _)| on(shortcut)).map(|(shortcut, keys)| (*shortcut, *keys)).collect()
   }
 }
 
@@ -94,15 +96,17 @@ fn wanted() -> MutexGuard<'static, Wanted> {
 }
 
 /// From the page: at start, when keys change, when Settings starts or stops waiting for new ones,
-/// and when a page showing them opens (the ones another app had are tried again)
+/// and when a page showing them opens (the ones another app had are tried again). Gives the keys
+/// that change place with the language, refused for the one that switches it.
 #[tauri::command]
-pub fn shortcut_keys(app: AppHandle, keys: BTreeMap<Shortcut, Keys>, waiting: bool) {
+pub fn shortcut_keys(app: AppHandle, keys: BTreeMap<Shortcut, Keys>, waiting: bool) -> Vec<u32> {
   {
     let mut wanted = wanted();
     wanted.keys = keys;
     wanted.waiting = waiting;
   }
   changed(&app);
+  crate::keyboard_language::moving_keys()
 }
 
 /// From the modules: these work from now on, or their keys go back to the other apps
@@ -219,6 +223,7 @@ fn run(app: &AppHandle, shortcut: Shortcut) {
     Shortcut::BlackScreen => crate::black_screen::pressed(),
     Shortcut::VideoLink => crate::link_shortcut::pressed(app),
     Shortcut::SendToPhone => crate::phone_clipboard::pc::send_copied(app),
+    Shortcut::SwitchLanguage => crate::keyboard_language::switch_to_next(),
   }
 }
 
@@ -297,6 +302,8 @@ mod tests {
       waiting: false,
     };
     assert_eq!(wanted.to_hold().into_keys().collect::<Vec<_>>(), [Shortcut::Lock]);
+    wanted.keys.insert(Shortcut::SwitchLanguage, keys(false, false, false, 120));
+    assert!(wanted.to_hold().contains_key(&Shortcut::SwitchLanguage)); // no module to turn on
     wanted.waiting = true;
     assert!(wanted.to_hold().is_empty());
   }

@@ -125,6 +125,7 @@ function Row({ ids, desc, about, label }: { ids: ShortcutId[]; desc?: string; ab
     )
   })
 
+  const first = defaultKeys(ids[0])
   let icon: ReactNode = null
   if (waiting && shortcutKeys(waiting)) {
     icon = (
@@ -134,7 +135,7 @@ function Row({ ids, desc, about, label }: { ids: ShortcutId[]; desc?: string; ab
     )
   } else if (!waiting && changed) {
     icon = (
-      <button className="icon-button" title={several ? t('Back to default') : t('Back to default: {keys}', { keys: keysText(defaultKeys(ids[0])) })} onClick={reset}>
+      <button className="icon-button" title={several ? t('Back to default') : t('Back to default: {keys}', { keys: first ? keysText(first) : t('Off|shortcut') })} onClick={reset}>
         <RotateCcw size={14} />
       </button>
     )

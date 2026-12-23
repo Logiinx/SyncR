@@ -19,7 +19,7 @@ use windows_sys::Win32::Globalization::LCIDToLocaleName;
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, HKL};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, MapVirtualKeyExW, HKL, MAPVK_VK_TO_VSC_EX};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
   GetWindowThreadProcessId, IsWindowVisible, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SystemParametersInfoW, TranslateMessage,
@@ -470,8 +470,19 @@ fn locale_name(layout: HKL) -> Option<String> {
   (!name.is_empty()).then(|| String::from_utf16_lossy(name))
 }
 
-// A click on the badge (badge.rs): the next language in Windows' list, for the part you type in
-// (as Windows' own shortcut does). It changes, so the badge shows the new one.
+// The keys (Windows' numbers) that aren't in the same place in every language set up, like A and Q
+// between French and English
+pub fn moving_keys() -> Vec<u32> {
+  moving(&layouts())
+}
+
+fn moving(layouts: &[HKL]) -> Vec<u32> {
+  let place = |code, layout: HKL| unsafe { MapVirtualKeyExW(code, MAPVK_VK_TO_VSC_EX, layout) };
+  (1..255).filter(|&code| layouts.windows(2).any(|pair| place(code, pair[0]) != place(code, pair[1]))).collect()
+}
+
+// A click on the badge (badge.rs), or the shortcut (hotkeys.rs): the next language in Windows' list,
+// for the part you type in (as Windows' own shortcut does). It changes, so the badge shows the new one.
 pub fn switch_to_next() {
   let list = layouts();
   let (Some(current), true) = (language_now(), list.len() > 1) else { return };
@@ -542,6 +553,21 @@ mod tests {
     let mut apps = switcher();
     apps.next(Some(("a", EN)), FR, FR, false, true);
     assert_eq!(apps.next(Some(("a", FR)), EN, EN, false, false), Some(FR));
+  }
+
+  // With this PC's own languages: only what's true of any of them
+  #[test]
+  fn keys_that_never_move_can_be_chosen() {
+    let moving = moving_keys();
+    assert!(!moving.contains(&0x78)); // F9
+    assert!(!moving.contains(&0x20)); // Space
+    let (french, english) = (0x040C_040C as HKL, 0x0409_0409 as HKL);
+    let list = layouts();
+    if list.contains(&french) && list.contains(&english) {
+      assert!(moving.contains(&0x41) && moving.contains(&0x51)); // A, Q
+      assert!(!moving.contains(&0x4B) && !moving.contains(&0x31)); // K, 1
+    }
+    assert!(super::moving(&list[..list.len().min(1)]).is_empty());
   }
 
   #[test]
