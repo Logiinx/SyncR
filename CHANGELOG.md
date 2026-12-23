@@ -9,7 +9,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Spotify pauses during videos, until the player closes (PC only)
 - **New:** evening warning when the mouse needs charging for tomorrow (PC only)
 - **New:** Ctrl+Alt+End, Home… again: that corner on the next screen (PC only)
-- **New:** Ctrl+Alt+L locks SyncR, pop-ups then hide their words (with a PIN, PC only)
+- **New:** with a PIN, Ctrl+Alt+L locks SyncR and hides the pop-ups’ words (PC only)
 - **New:** SyncR can lock by itself, when you’re away or with Win+L (PC only)
 - **New:** choose your own keyboard shortcuts: Settings → Shortcuts (PC only)
 - **New:** a message with Restart when SyncR crashes, no more empty window

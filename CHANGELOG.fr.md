@@ -9,7 +9,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** Spotify en pause pendant les vidéos, jusqu’à leur fermeture (PC uniquement)
 - **Nouveau :** alerte le soir si la souris doit être rechargée (PC uniquement)
 - **Nouveau :** encore Ctrl+Alt+Fin, Début… : ce coin, écran suivant (PC uniquement)
-- **Nouveau :** Ctrl+Alt+L verrouille SyncR, les pop-ups cachent alors leur texte (avec un code PIN, PC uniquement)
+- **Nouveau :** avec un code PIN, Ctrl+Alt+L verrouille SyncR et cache le texte des pop-ups (PC uniquement)
 - **Nouveau :** SyncR peut se verrouiller seul, en votre absence ou avec Win+L (PC uniquement)
 - **Nouveau :** choisissez vos raccourcis clavier : Paramètres → Raccourcis (PC uniquement)
 - **Nouveau :** message avec Redémarrer si SyncR plante, plus de fenêtre vide
