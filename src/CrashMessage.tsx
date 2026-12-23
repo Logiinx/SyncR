@@ -1,9 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { usePage } from './animations'
 import CrashBoundary, { type Crash } from './CrashBoundary'
 import { savePendingEdits, savesDone } from './db'
 import { t, useLanguage } from './i18n'
+import { restartIfInTray } from './trayRestart'
 import UpdateBanner from './UpdateBanner'
 import { useCopy } from './useCopy'
 import Window from './Window'
@@ -89,6 +90,7 @@ export function CrashScreen({ crash }: { crash: Crash }) {
   useLanguage()
   const [again] = useState(() => crash.ranFor < AGAIN_MS && restartedBefore())
   const [restarting, setRestarting] = useState(false)
+  useEffect(() => restartIfInTray(() => void restart(false)), [])
   const go = (closeTabs: boolean) => {
     setRestarting(true)
     void restart(closeTabs)

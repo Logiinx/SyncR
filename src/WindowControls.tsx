@@ -6,6 +6,7 @@ import { finalSync } from './autoSync'
 import { loadBackground, startedHidden } from './desktop'
 import { endTransfers } from './phoneFiles'
 import { isPcApp } from './platform'
+import { takeQuietStart } from './trayRestart'
 
 // The last sync (max 5 s), and files with the phone stopped cleanly (max 3 s)
 const beforeClosing = async () => void (await Promise.all([finalSync(), endTransfers()]))
@@ -25,7 +26,7 @@ function WindowControls() {
     // show it now that the app has drawn its first screen, so it appears in one go.
     // Started by Windows at sign-in ("Start with Windows") with "Start hidden"
     // on: stay hidden, only the tray icon shows.
-    if (!shownAtStart) startedHidden().then((byWindows) => {
+    if (!shownAtStart && !takeQuietStart()) startedHidden().then((byWindows) => {
       if (!(byWindows && loadBackground().startHidden)) win.show().then(() => win.setFocus())
     })
     shownAtStart = true
