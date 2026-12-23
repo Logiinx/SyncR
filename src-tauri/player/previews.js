@@ -2,7 +2,7 @@
 // timeline.js's previewsKnown, controls.js's $ and showPicture). Twitch makes its own list only once
 // a stream is over, so a stream still live has none; timeline.js asks for it again then, and drops
 // these (dropOwnPictures). Light on Twitch: one small download at a time, OWN.gap apart. By default
-// only while the bar is hovered; with "Live previews ahead" on (⚙️ → Miscellaneous, off by default:
+// only while the bar is hovered; with "Live previews ahead" on (⚙️ → Progress bar, off by default:
 // a slow connection or little room) every spot is made in the background once the video opens,
 // nearest the playing time first, then new spots as a live grows. A piece starts with a whole
 // picture: the first ~6 KB of a 160p piece is enough.
@@ -160,7 +160,7 @@ function ownAheadLater(ms) {
   return null
 }
 
-// Its switch, in ⚙️ → Miscellaneous (timeline.js, timelineMenu)
+// Its switch, in ⚙️ → Progress bar (timeline.js, timelineMenu)
 function toggleOwnAhead() {
   ownAhead = !ownAhead
   try { localStorage.setItem(AHEAD_KEY, ownAhead ? '1' : '0') } catch {}

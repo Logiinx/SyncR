@@ -45,14 +45,15 @@ function playerControls(env, media) {
     check: '<path d="M20 6 9 17l-5-5"/>',
     chevronLeft: '<path d="m15 18-6-6 6-6"/>',
     subtitles: '<rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>',
-    // The ⚙️ menu's rows (Lucide SlidersHorizontal, Gauge, Ellipsis for Miscellaneous); chat = Lucide
+    // The ⚙️ menu's rows (Lucide SlidersHorizontal, Gauge); chat = Lucide
     // MessageSquare, also the chat button's
     quality: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
     compressor: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>', // Lucide AudioLines
     speed: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
     keyboard: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>', // Lucide Keyboard
     chat: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
-    misc: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+    progress: '<path d="M2 12h20"/><path d="M9 7v10"/>', // ours: the bar and where you are on it
+    picture: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 9h20"/><path d="M2 15h20"/>', // ours: the black bars
     minus: '<path d="M5 12h14"/>',
     // The right-click menu's lines (Lucide Copy, Clock, PenLine)
     copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
@@ -136,7 +137,7 @@ function playerControls(env, media) {
     return { left: area.left + (area.width - width) / 2, top: area.top + (area.height - height) * ((Number.isFinite(place) ? place : 50) / 100), width, height }
   }
   // The progress while the controls are hidden (mockup video-black-bars.html, 2B and 3A): right under
-  // the picture, over its last pixels when there's no black below. A switch in ⚙️ → Miscellaneous, off
+  // the picture, over its last pixels when there's no black below. A switch in ⚙️ → Progress bar, off
   // by default, kept per player like Preview stretch. Not on a live: its end isn't known.
   const LINE_KEY = 'syncr-thin-line'
   const LINE_HEIGHT = 3 // px
@@ -516,7 +517,7 @@ function playerControls(env, media) {
   // showPicture). A shown picture that tells its stretch (picture.from / .to, seconds) turns it into
   // the stretch's start and draws that stretch on the bar as a white band, so it's clear the picture
   // is the start of it and how long it lasts. Twitch's own pictures while live have no stretch.
-  // Its switch in ⚙️ → Miscellaneous, in each player's own part of the menu (on by default; off:
+  // Its switch in ⚙️ → Progress bar, in each player's own part of the menu (on by default; off:
   // the hovered time only, as before). Each player keeps its own (Twitch's page and YouTube's).
   const STRETCH_KEY = 'syncr-preview-stretch'
   let stretchOn = true
@@ -556,7 +557,7 @@ function playerControls(env, media) {
   }
   // Over the loaded part ahead: how much is there, so it's clear how far it plays without internet,
   // and where it ends (the drawn part and its hover zone are at least 12 px wide, minutes past the
-  // real end on a long video: user 2026-12-15). Behind a switch in ⚙️ → Miscellaneous, off by
+  // real end on a long video: user 2026-12-15). Behind a switch in ⚙️ → Progress bar, off by
   // default (user 2026-12-16), kept per player like Preview stretch.
   const LOADED_KEY = 'syncr-tip-loaded'
   let loadedOn = false
@@ -1507,12 +1508,37 @@ function playerControls(env, media) {
     return button
   }
 
-  // What fills the list or a panel: titles, rows, a sliding switch
+  // A small drawing at the top of a panel, showing what the row under the mouse does (mockup
+  // video-misc-menu.html, C). Everything is in it, its data-shows picks what's seen (the styles below):
+  // games, heat, line, stretch, loaded, ahead, or where the picture sits: middle, top, bottom.
+  let drawnRow = null // the row shown last: drawing the menu again keeps it
+  function sketch() {
+    const drawing = document.createElement('div')
+    drawing.className = 'menu-drawing'
+    drawing.setAttribute('aria-hidden', 'true')
+    drawing.innerHTML = html(`<div class="drawn-picture"></div><div class="drawn-shade"></div>
+      <svg class="drawn-heat" viewBox="0 0 100 26" preserveAspectRatio="none"><path d="M0 26V20C8 18 12 6 20 5S32 19 42 18 56 1 64 2 74 20 84 19 94 14 100 16V26Z"/><path d="M0 20C8 18 12 6 20 5S32 19 42 18 56 1 64 2 74 20 84 19 94 14 100 16"/></svg>
+      <div class="drawn-bar"><i></i><i></i><i></i></div><div class="drawn-line"><i></i></div>
+      <div class="drawn-tip"><b></b><span></span><em></em></div><div class="drawn-tip"><b></b><span></span></div><div class="drawn-tip"><b></b><span></span></div>`)
+    return drawing
+  }
+  function showInDrawing(drawing, shows) {
+    drawing.dataset.shows = shows
+    const times = { games: [5025], stretch: [7450], loaded: [5025], ahead: [1800, 5400, 9000] }[shows] || []
+    drawing.querySelectorAll('.drawn-tip').forEach((tip, index) => {
+      tip.hidden = !(index < times.length)
+      if (!tip.hidden) tip.querySelector('span').textContent = clock(times[index])
+    })
+    drawing.querySelector('em').textContent = shows === 'games' ? labels.drawnGame || ''
+      : shows === 'loaded' ? (labels.loadedUntil || '{end}').replace('{end}', clock(5480)) : ''
+  }
+
+  // What fills the list or a panel: titles, rows, a sliding switch, a drawing
   function builder(target) {
     const title = (text, aside) => { // aside: a dim note on its right
-      // A new group under another one: a thin line between them (none under "‹ Back")
+      // A new group under another one: a thin line between them (none under "‹ Back" or the drawing)
       const before = target.lastElementChild
-      if (before && !before.classList.contains('menu-back')) {
+      if (before && !before.matches('.menu-back, .menu-drawing')) {
         const separator = document.createElement('div')
         separator.className = 'menu-separator'
         target.append(separator)
@@ -1539,9 +1565,11 @@ function playerControls(env, media) {
       return button
     }
     // A choice that stays (redraws the menu), and one that's done (closes it). detail: a dim line
-    // under its name saying what it does (like the app's settings)
-    const row = (text, on, action, detail) => {
+    // under its name saying what it does (like the app's settings). shows: what the panel's drawing
+    // shows while the mouse or the keyboard is on it
+    const row = (text, on, action, detail, shows) => {
       const button = item(text, on, () => { action(); drawMenu() })
+      if (shows) button.onpointerenter = button.onfocus = () => { drawnRow = shows; drawn?.(shows) }
       return detail ? detailed(button, detail) : button
     }
     const pick = (text, on, action) => item(text, on, () => { action(); closeMenu(); drawSettings() })
@@ -1594,7 +1622,16 @@ function playerControls(env, media) {
       target.append(line)
       return line
     }
-    return { title, row, pick, choices, element: target }
+    // The panel's drawing, first in it. Gives back what changes it (its name, see sketch)
+    let drawn = null
+    const drawing = (first) => {
+      const element = sketch()
+      target.append(element)
+      drawn = (shows) => showInDrawing(element, shows)
+      drawn(first)
+      return drawn
+    }
+    return { title, row, pick, choices, drawing, element: target }
   }
 
   // A row of the list that opens a panel: its icon and name, then what's chosen there, dim
@@ -1922,6 +1959,9 @@ function playerControls(env, media) {
       side.append(back)
     }
     fill(builder(side))
+    // A low window: the rows matter more than the drawing
+    const drawing = side.querySelector('.menu-drawing')
+    if (drawing && side.scrollHeight > side.clientHeight) drawing.remove()
   }
 
   // Room beside the list for the panel, inside the player
@@ -1931,6 +1971,7 @@ function playerControls(env, media) {
     if (key === sideKey || (narrow && byHover)) return
     const before = sideKey
     sideKey = key
+    drawnRow = null
     drawSide()
     if (!narrow && !sideFits()) {
       // A hover never takes the list away from under the mouse: that needs a click
@@ -2348,7 +2389,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, picture, placeLine, thinLineOn: () => lineOn, toggleThinLine, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, drawnRow: () => drawnRow, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, picture, placeLine, thinLineOn: () => lineOn, toggleThinLine, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
@@ -2599,6 +2640,36 @@ const CONTROLS_CSS = `
   #menu-side.unfold { animation: unfold 0.16s cubic-bezier(0.32, 0.72, 0, 1); /* the app's menus: 0.16 s, --ease-open */ }
   @keyframes unfold { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
   .no-animations #menu-side { animation: none; }
+  /* The drawing at the top of a panel (sketch): plain boxes, no words but the tip's */
+  .menu-drawing { position: relative; height: 124px; margin-bottom: 4px; border-radius: 4px; overflow: hidden; background: #000; }
+  .menu-drawing > * { position: absolute; }
+  .drawn-picture { inset: 0; background: linear-gradient(#2c4c75, #a8644e 60%, #35432e 60%, #1f2a1d); transition: top 0.2s, bottom 0.2s; }
+  .menu-drawing[data-shows="line"] .drawn-picture { bottom: 22px; }
+  .menu-drawing[data-shows="middle"] .drawn-picture { top: 16px; bottom: 16px; }
+  .menu-drawing[data-shows="top"] .drawn-picture { bottom: 32px; }
+  .menu-drawing[data-shows="bottom"] .drawn-picture { top: 32px; }
+  .drawn-shade { inset: auto 0 0; height: 50px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.75)); }
+  .drawn-bar { left: 12px; right: 12px; bottom: 14px; height: 5px; background: rgba(255, 255, 255, 0.25); }
+  .menu-drawing[data-shows="games"] .drawn-bar { /* three pieces, one layer each */
+    mask: linear-gradient(#000, #000) 0 0 / 28% 100% no-repeat, linear-gradient(#000, #000) 43.3% 0 / 33% 100% no-repeat, linear-gradient(#000, #000) 100% 0 / 37% 100% no-repeat;
+  }
+  .drawn-bar i, .drawn-line i { position: absolute; top: 0; bottom: 0; left: 0; width: 38%; background: var(--text-blue, #6ea8fe); }
+  .drawn-bar i:nth-child(1) { width: 52%; background: rgba(255, 255, 255, 0.55); }
+  .drawn-bar i:nth-child(3) { left: 66%; width: 9%; background: #fff; }
+  .drawn-line { left: 0; right: 0; bottom: 19px; height: 3px; background: rgba(255, 255, 255, 0.2); }
+  .menu-drawing .drawn-heat { left: 12px; bottom: 19px; width: calc(100% - 24px); height: 26px; }
+  .drawn-heat path:first-child { fill: rgba(255, 255, 255, 0.28); }
+  .drawn-heat path:last-child { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+  .menu-drawing:is([data-shows="line"], [data-shows="middle"], [data-shows="top"], [data-shows="bottom"]) :is(.drawn-shade, .drawn-bar),
+  .menu-drawing:not([data-shows="line"]) .drawn-line, .menu-drawing:not([data-shows="heat"]) .drawn-heat,
+  .menu-drawing:not([data-shows="stretch"]) .drawn-bar i:nth-child(3), .drawn-tip[hidden], .drawn-tip em:empty { display: none; }
+  .drawn-tip { bottom: 26px; left: 46%; display: grid; justify-items: center; padding: 3px; border-radius: 4px; background: #000; color: #fff; font-size: 10px; line-height: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; translate: -50%; }
+  .drawn-tip b { width: 66px; height: 37px; margin-bottom: 2px; border-radius: 2px; background: linear-gradient(#456fa3, #c98a5b 62%, #51653f 62%); }
+  .drawn-tip em { font-style: normal; color: #c8c8c8; }
+  .menu-drawing[data-shows="stretch"] .drawn-tip { left: 68%; }
+  .menu-drawing[data-shows="ahead"] .drawn-tip { left: 18%; }
+  .menu-drawing[data-shows="ahead"] .drawn-tip + .drawn-tip { left: 50%; }
+  .menu-drawing[data-shows="ahead"] .drawn-tip + .drawn-tip + .drawn-tip { left: 82%; }
   .menu-panel.open { background: var(--hover, #262626); }
   .menu-value { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--text-dim, #9a9a9a); }
   .menu-value span { min-width: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

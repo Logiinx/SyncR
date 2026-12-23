@@ -87,7 +87,7 @@ function stillSwitching() {
 
 // ---- Where the picture sits when it's less high than its box -----------------------------------
 // The chat beside it makes black bars above and below in a maximized window: in the middle, or all
-// the black on one side (⚙️ → Miscellaneous, in timeline.js; mockup video-black-bars.html, 1)
+// the black on one side (⚙️ → Picture, in timeline.js; mockup video-black-bars.html, 1)
 const PICTURE_PLACES = { middle: '50%', top: '0%', bottom: '100%' }
 let picturePlace = localStorage.getItem('player.picturePlace')
 if (!Object.hasOwn(PICTURE_PLACES, picturePlace)) picturePlace = 'middle'

@@ -302,22 +302,37 @@ function fillTip(seconds) {
   tipLines(gameAt(seconds), part && { color: part.color, text: `${part.name} · ${clock(part.end - part.start)}` })
 }
 
-// ---- Its part of the player's menu (player.js, drawMenu): a Miscellaneous row under Chat --------
+// ---- Its part of the player's menu (player.js, drawMenu): Progress bar and Picture, under Chat --
 function timelineMenu({ panel }) {
-  panel('misc', labels.miscTitle, '', ({ row, title, choices }) => {
-    title(labels.barTitle)
+  panel('progress', labels.barTitle, '', ({ row, title, drawing }) => {
+    drawing(controls.drawnRow() || 'games')
+    title(labels.barAlways)
     row(labels.gameChanges, showGames, () => {
       showGames = !showGames
       localStorage.setItem('player.gameChanges', showGames ? 1 : 0)
       drawMarks()
-    }, labels.gameChangesDetail)
-    row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail)
-    row(labels.tipLoaded, controls.tipLoadedOn(), controls.toggleTipLoaded, labels.tipLoadedDetail)
-    row(labels.livePreviews, ownAhead, toggleOwnAhead, labels.livePreviewsDetail)
-    row(labels.thinLine, controls.thinLineOn(), controls.toggleThinLine, labels.thinLineDetail)
-    title(labels.picturePlace)
-    choices([{ value: 'middle', text: labels.pictureMiddle }, { value: 'top', text: labels.pictureTop }, { value: 'bottom', text: labels.pictureBottom }], picturePlace, setPicturePlace)
-  }, 'misc')
+    }, labels.gameChangesDetail, 'games')
+    row(labels.thinLine, controls.thinLineOn(), controls.toggleThinLine, labels.thinLineDetail, 'line')
+    title(labels.barPointing)
+    row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail, 'stretch')
+    row(labels.tipLoaded, controls.tipLoadedOn(), controls.toggleTipLoaded, labels.tipLoadedDetail, 'loaded')
+    row(labels.livePreviews, ownAhead, toggleOwnAhead, labels.livePreviewsDetail, 'ahead')
+  }, 'progress')
+  const places = [{ value: 'middle', text: labels.pictureMiddle }, { value: 'top', text: labels.pictureTop }, { value: 'bottom', text: labels.pictureBottom }]
+  const placeName = () => places.find((one) => one.value === picturePlace).text
+  panel('picture', labels.pictureTitle, placeName(), ({ title, choices, drawing, element }) => {
+    const show = drawing(picturePlace)
+    title(labels.pictureBlack)
+    choices(places, picturePlace, (place) => {
+      setPicturePlace(place)
+      show(place)
+      $('menu').querySelector('[data-panel="picture"] .menu-value span').textContent = placeName()
+    }, (place) => show(place ?? picturePlace))
+    const note = document.createElement('div')
+    note.className = 'menu-note'
+    note.textContent = labels.pictureNote
+    element.append(note)
+  }, 'picture')
 }
 
 // ---- Asking Twitch -------------------------------------------------------------------------------

@@ -21,8 +21,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** téléphone : le clavier fermé revenait au retour dans SyncR
 
 **Vidéo** (PC uniquement)
-- **Nouveau :** fine ligne de progression sous l’image : ⚙️ → Divers
-- **Nouveau :** Twitch, bandes noires : image au milieu, en haut ou en bas (⚙️)
+- **Nouveau :** fine ligne de progression sous l’image : ⚙️ → Barre de progression
+- **Nouveau :** Twitch, bandes noires : image au milieu, en haut ou en bas : ⚙️ → Image
+- **Amélioré :** ⚙️ → Barre de progression : un petit dessin montre l’effet de chaque option
+- **Changé :** ⚙️ → Divers s’appelle Barre de progression, avec des noms plus clairs
 
 **Synchronisation**
 - **Nouveau :** Paramètres → Synchronisation : son état, et la dernière synchro de chaque appareil

@@ -21,8 +21,10 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** phone: the keyboard you closed came back when returning to SyncR
 
 **Video** (PC only)
-- **New:** thin progress line under the picture: ⚙️ → Miscellaneous
-- **New:** Twitch, black bars: picture in the middle, at the top or bottom (⚙️)
+- **New:** thin progress line under the picture: ⚙️ → Progress bar
+- **New:** Twitch, black bars: picture in the middle, top or bottom: ⚙️ → Picture
+- **Better:** ⚙️ → Progress bar: a small drawing shows what each option does
+- **Changed:** ⚙️ → Miscellaneous is now Progress bar, with clearer names
 
 **Sync**
 - **New:** Settings → Sync: how it’s doing, and each device’s last sync

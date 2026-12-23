@@ -765,7 +765,7 @@
       }
       return null
     }
-    // Its switch in ⚙️ → Miscellaneous (on by default); off = not even asked
+    // Its switch in ⚙️ → Progress bar (on by default); off = not even asked
     const HEAT_KEY = 'syncr-most-replayed'
     let heatOn = true
     try { heatOn = localStorage.getItem(HEAT_KEY) !== '0' } catch {}
@@ -897,14 +897,16 @@
         // "Note at 12:34…" (video_window.rs /moment)
         noteMoment: (at) => fetch(`https://syncr-video.localhost/moment?t=${at}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => controls.momentDone()),
         rememberStart: () => rememberStart(),
-        // Like the Twitch player's Miscellaneous panel (timeline.js)
-        menu: ({ panel }) => panel('misc', labels.miscTitle, '', ({ row, title }) => {
-          title(labels.barTitle)
-          row(labels.mostReplayed, heatOn, toggleHeat, labels.mostReplayedDetail)
-          row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail)
-          row(labels.tipLoaded, controls.tipLoadedOn(), controls.toggleTipLoaded, labels.tipLoadedDetail)
-          row(labels.thinLine, controls.thinLineOn(), controls.toggleThinLine, labels.thinLineDetail)
-        }, 'misc'),
+        // Like the Twitch player's Progress bar panel (timeline.js)
+        menu: ({ panel }) => panel('progress', labels.barTitle, '', ({ row, title, drawing }) => {
+          drawing(controls.drawnRow() || 'heat')
+          title(labels.barAlways)
+          row(labels.mostReplayed, heatOn, toggleHeat, labels.mostReplayedDetail, 'heat')
+          row(labels.thinLine, controls.thinLineOn(), controls.toggleThinLine, labels.thinLineDetail, 'line')
+          title(labels.barPointing)
+          row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail, 'stretch')
+          row(labels.tipLoaded, controls.tipLoadedOn(), controls.toggleTipLoaded, labels.tipLoadedDetail, 'loaded')
+        }, 'progress'),
       },
     }, media)
     root.getElementById('chat-button').hidden = true
