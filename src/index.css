@@ -9330,16 +9330,28 @@ button {
   padding: 16px;
 }
 
+/* No box around it, like the phone's fingerprint lock (AppLock.kt) */
 .dialog.lock-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(320px, 100%);
+  width: min(264px, 100%);
+  padding: 2px; /* room for the fields' focus line (this scrolls in a low window) */
+  border: 0;
+  background: none;
   text-align: center;
+  text-wrap: balance;
+}
+
+.lock-card h2 {
+  margin-bottom: 16px;
+  font-size: 20px;
+  font-weight: 400;
 }
 
 .lock-card .lock-icon {
-  margin-bottom: 8px;
+  flex-shrink: 0;
+  margin-bottom: 10px;
   color: var(--text-dim);
 }
 
@@ -9350,6 +9362,10 @@ button {
 .lock-card .secret-field,
 .lock-card input {
   width: 100%;
+}
+
+.lock-card input {
+  border-color: var(--border-strong); /* straight on the page */
 }
 
 .lock-card .dialog-buttons {

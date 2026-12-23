@@ -110,15 +110,14 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
         >
           {step === 'pin' && (
             <>
-              <Lock className="lock-icon" size={22} strokeWidth={1.5} />
+              <Lock className="lock-icon" size={34} strokeWidth={1.5} />
               <h2>{t('SyncR is locked')}</h2>
-              <p>{t('Enter your PIN to open your notes.')}</p>
               <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('PIN')} autoComplete="current-password" visible={visible} onToggle={toggle} />
             </>
           )}
           {step === 'passphrase' && (
             <>
-              <KeyRound className="lock-icon" size={22} strokeWidth={1.5} />
+              <KeyRound className="lock-icon" size={34} strokeWidth={1.5} />
               <h2>{t('Enter your passphrase')}</h2>
               <p>{pinsLeft > 0 ? t('Your sync passphrase opens your notes too.') : t('Too many wrong PINs. Your sync passphrase opens your notes.')}</p>
               <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('Passphrase')} autoComplete="current-password" visible={visible} onToggle={toggle} />
@@ -126,7 +125,7 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
           )}
           {step === 'new-pin' && (
             <>
-              <LockOpen className="lock-icon open" size={22} strokeWidth={1.5} />
+              <LockOpen className="lock-icon open" size={34} strokeWidth={1.5} />
               <h2>{t('Choose a new PIN')}</h2>
               <p>{t('At least {n} characters, digits or letters.', { n: MIN_PIN_LENGTH })}</p>
               <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('New PIN')} autoComplete="new-password" visible={visible} onToggle={toggle} />

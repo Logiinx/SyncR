@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** evening warning when the mouse needs charging for tomorrow (PC only)
 - **New:** Ctrl+Alt+End, Home… again: that corner on the next screen (PC only)
 - **New:** a message with Restart when SyncR crashes, no more empty window
+- **Better:** the PIN lock screen is lighter, like the phone’s (PC only)
 - **Better:** Settings search knows other words, like “zoom” or “dark”
 - **Better:** Hardware and Window Layout settings show the admin helper (PC only)
 

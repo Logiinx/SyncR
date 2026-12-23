@@ -91,7 +91,6 @@ export const app = {
   'Wrong PIN · {n} try left': 'Code PIN incorrect · {n} essai restant',
   'Wrong PIN · {n} tries left': 'Code PIN incorrect · {n} essais restants',
   'SyncR is locked': 'SyncR est verrouillé',
-  'Enter your PIN to open your notes.': 'Saisissez votre code PIN pour ouvrir vos notes.',
   PIN: 'Code PIN',
   'Enter your passphrase': 'Saisissez votre phrase secrète',
   'Your sync passphrase opens your notes too.': 'Votre phrase secrète de synchronisation ouvre aussi vos notes.',
