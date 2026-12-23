@@ -538,6 +538,12 @@ export const settings = {
   'Frame time': 'Temps d’image',
   'Real frames': 'Images réelles',
   'A second number, when a game generates frames.': 'Un second nombre, quand un jeu génère des images.',
+  'Detailed line': 'Ligne détaillée',
+  'A longer line, with the 1% and 0.1% low and the frame time.': 'Une ligne plus longue, avec les 1 % et 0,1 % low et le temps d’image.',
+  'CPU and GPU': 'Processeur et carte graphique',
+  'When unfolded, and on the detailed line.': 'Une fois déplié, et sur la ligne détaillée.',
+  'Unfolded: their temperature and load. On the detailed line: the temperature only. The GPU needs an NVIDIA card.':
+    'Déplié : leur température et leur charge. Sur la ligne détaillée : la température seulement. La carte graphique doit être une NVIDIA.',
   'Slower is calmer to look at.': 'Plus lent, c’est plus calme à regarder.',
   'Show “FPS”': 'Afficher « FPS »',
   'After the number.': 'Après le nombre.',

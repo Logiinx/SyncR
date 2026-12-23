@@ -14,6 +14,9 @@
 // Unfolded (Ctrl + click or its shortcut; look: .claude/mockups/performance-overlay-unfolded.html, B):
 // the slowest pictures and the last 10 s under it, until the same again or the next game. Another
 // shortcut hides it, also until the next game.
+// Two choices on the page: the detailed line (the mockup's C: the slowest pictures and the time between two
+// on the line itself), and the CPU and GPU, on that line and unfolded (hardware.rs reads them, only
+// while they show).
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -21,6 +24,7 @@
 use crate::drawing_process::drawing_process;
 use crate::hardware::helper::{Count, Frames};
 use crate::hardware::widget::{color, text_baseline};
+use crate::hardware::{ForOverlay, ForOverlayReadings};
 use crate::hotkeys::{self, Shortcut};
 use crate::keyboard_language::{app_of, OpenApp};
 use crate::mouse_battery::gdi::Canvas;
@@ -89,7 +93,10 @@ const PAD_SIDE: f32 = 9.0;
 const GAP: f32 = 7.0; // on each side of the thin line, and before the word
 const SEPARATOR: f32 = 12.0; // its height
 const RADIUS: f32 = 8.0;
-const LEAST_WIDTHS: [f32; 2] = [26.0, 17.0]; // three digits, two digits
+const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "62°", "58°"
+const DETAIL_GAP: f32 = 4.0; // between a detail's name and its value
+const CPU: &str = "CPU"; // like "FPS", the same in every language
+const GPU: &str = "GPU";
 const FROM_EDGE: f32 = 12.0; // from the screen's corner, at any size
 const BACKGROUND: u32 = 0x161616; // --bg
 const TEXT: u32 = 0xe4e4e4;
@@ -99,12 +106,14 @@ const LINE: (u32, f32) = (0xffffff, 0.28);
 // Unfolded, under the line (over it in the bottom corners): a thin rule, three small columns (their
 // name, their value), then the last 10 s
 const OPEN_WIDTH: f32 = 226.0; // inside
-const OPEN_HEIGHT: f32 = 96.0; // all of it, the line too
+const OPEN_HEIGHT: f32 = 96.0; // all of it, the line too, without the rows below
 const RULE: (u32, f32) = (0xffffff, 0.12);
 const NAME: (f32, f32) = (11.0, 14.0); // its letters, its height
 const VALUE: (f32, f32) = (13.0, 17.0);
 const GRAPH_HEIGHT: f32 = 22.0;
 const GRAPH: (u32, f32) = (0x6fa9f2, 1.2); // its color and thickness
+const ROWS_RULE: f32 = 11.0; // the CPU's and GPU's rows, under the graph: a rule and the room around it
+const ROW: (f32, f32) = (12.0, 18.0); // its letters, its height
 const GRAPH_TOP: f64 = 3.0; // the graph's top: this many times the usual wait, so an even game stays low and a stutter stands out
 
 // The settings from the page (performanceOverlay.ts)
@@ -115,6 +124,9 @@ pub struct Config {
   size: u32, // in %, on top of Windows' scaling of the screen
   word: bool, // "FPS" after the number
   real: bool, // the real frames too, when some are generated
+  detailed: bool, // the longer line
+  hardware: bool, // the CPU and GPU, on the longer line and unfolded
+  fahrenheit: bool,
   every_ms: u32, // between two numbers
   corner: Corner,
   background: u32, // how solid its box is, in %
@@ -131,6 +143,10 @@ struct Words {
   low01: String,
   time: String,
   point: String, // between a number and its decimals
+  short1: String, // on the detailed line: "1%", "0.1%"
+  short01: String,
+  degrees: String, // "{n} °C", or °F
+  percent: String, // "{percent}%"
 }
 
 #[derive(serde::Deserialize, Clone)]
@@ -194,7 +210,7 @@ pub fn performance_overlay_config(app: tauri::AppHandle, config: Config) {
   shared.starts += 1;
   if on {
     let start = shared.starts;
-    std::thread::spawn(move || run(start));
+    std::thread::spawn(move || run(app, start));
     return;
   }
   let controller = std::mem::take(&mut shared.controller);
@@ -240,8 +256,11 @@ struct Game {
   playing: bool, // it has shown enough pictures once
   split: Split,
   numbers: Option<Numbers>, // on the line now (None: nothing yet, or a loading screen)
-  widths: [f32; 2], // the widest each number has been (DIPs), so the box stays still
+  widths: Widths,
 }
+
+// The widest each number has been (DIPs), so the box stays still: all, real, then the details
+type Widths = [f32; 7];
 
 // What you chose for the game being played, forgotten at the next one. Kept apart from Game: that one
 // goes each time another window covers the game.
@@ -360,6 +379,8 @@ fn not_a_game(exe: &str) -> bool {
 // Only the overlay's thread touches it
 struct Local {
   controller: HWND,
+  app: tauri::AppHandle,
+  hardware: Option<ForOverlay>, // while the CPU and GPU show
   every: u32, // the timer's ms
   frames: Frames,
   game: Option<Game>,
@@ -385,15 +406,31 @@ struct Look {
   total: String,
   real: Option<String>,
   word: bool,
+  details: Vec<Detail>, // empty: the short line
   background: u32,
   scale: f32,
   open: Option<Open>, // None: folded
 }
 
 #[derive(Clone, PartialEq)]
+struct Detail {
+  room: usize, // its place in Widths
+  name: String, // may be empty
+  value: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Form {
+  Open,
+  Detailed,
+  Short,
+}
+
+#[derive(Clone, PartialEq)]
 struct Open {
   columns: [(String, String); 3], // name, value
   graph: Vec<f32>, // from the oldest: 0 at the bottom, 1 at the top
+  rows: Vec<(&'static str, String)>, // the CPU and GPU: name, value
   right: bool, // the line stays in its corner of the box
   bottom: bool,
 }
@@ -402,7 +439,7 @@ thread_local! {
   static LOCAL: RefCell<Option<Local>> = const { RefCell::new(None) };
 }
 
-fn run(start: u64) {
+fn run(app: tauri::AppHandle, start: u64) {
   unsafe {
     let instance = GetModuleHandleW(null());
     let (controller_class, overlay_class) = (wide(CONTROLLER_CLASS), wide(OVERLAY_CLASS));
@@ -425,7 +462,7 @@ fn run(start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, every: 0, frames: Frames::default(), game: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, app, hardware: None, every: 0, frames: Frames::default(), game: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -519,6 +556,7 @@ fn tick() {
     if !local.count(&config, count_every) {
       local.hide();
     }
+    local.watch_hardware(&config);
     local.watch_mouse();
     let every = if local.game.is_some() { count_every } else { LOOK_EVERY };
     if every != local.every {
@@ -553,6 +591,14 @@ impl Choice {
 }
 
 impl Local {
+  // The CPU and GPU are read only while they show
+  fn watch_hardware(&mut self, config: &Config) {
+    let shows = config.hardware && self.shown.as_ref().is_some_and(|shown| shown.look.open.is_some() || !shown.look.details.is_empty());
+    if shows != self.hardware.is_some() {
+      self.hardware = shows.then(|| ForOverlay::new(&self.app));
+    }
+  }
+
   // Looks at the mouse only while the line shows
   fn watch_mouse(&mut self) {
     self.take_clicks();
@@ -679,25 +725,29 @@ impl Local {
     game.playing && self.show(window, config).is_some()
   }
 
-  // Unfolded only where it fits: a small window keeps the line alone
+  // Unfolded or detailed only where it fits: a small window keeps the short line alone
   fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
-    (self.choice.open && self.show_as(window, config, true).is_some()).then_some(()).or_else(|| self.show_as(window, config, false))
+    let forms = [self.choice.open.then_some(Form::Open), config.detailed.then_some(Form::Detailed), Some(Form::Short)];
+    forms.into_iter().flatten().find_map(|form| self.show_as(window, config, form))
   }
 
-  fn show_as(&mut self, window: HWND, config: &Config, open: bool) -> Option<()> {
+  fn show_as(&mut self, window: HWND, config: &Config, form: Form) -> Option<()> {
     let monitor = monitor_of(window);
     let screen = monitor_dpi(monitor) as f32 / 96.0;
     let edge = edge_on(monitor);
     let game = self.game.as_mut()?;
     let area = area_of(window, game.added)?;
     let numbers = game.numbers.as_ref()?;
+    // Not read yet: "–"
+    let hardware = config.hardware.then(|| self.hardware.as_ref().and_then(ForOverlay::readings).unwrap_or(ForOverlayReadings { gpu: Some((None, None)), ..Default::default() }));
     let look = Look {
       total: format!("{:.0}", numbers.count.shown),
       real: numbers.real.map(|real| format!("{real:.0}")),
       word: config.word,
+      details: if form == Form::Detailed { details(&numbers.count, hardware.as_ref(), config) } else { Vec::new() },
       background: config.background.min(100),
       scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
-      open: open.then(|| Open::new(&numbers.count, config)),
+      open: (form == Form::Open).then(|| Open::new(&numbers.count, hardware.as_ref(), config)),
     };
 
     if self.overlay.is_null() {
@@ -756,18 +806,58 @@ impl Local {
 
 // --- Drawing ---
 
+const UNKNOWN: &str = "–";
+
+fn whole(number: Option<f64>) -> String {
+  number.map_or(UNKNOWN.to_string(), |number| format!("{number:.0}"))
+}
+
+// ms from one picture to the next
+fn usual_wait(count: &Count) -> f64 {
+  1000.0 / count.shown.max(0.1)
+}
+
+fn wait_text(count: &Count, words: &Words) -> String {
+  format!("{:.1} ms", usual_wait(count)).replace('.', &words.point)
+}
+
+fn in_unit(celsius: Option<f64>, config: &Config) -> Option<f64> {
+  celsius.map(|celsius| if config.fahrenheit { celsius * 9.0 / 5.0 + 32.0 } else { celsius })
+}
+
+// The detailed line, after the frames per second
+fn details(count: &Count, hardware: Option<&ForOverlayReadings>, config: &Config) -> Vec<Detail> {
+  let words = &config.words;
+  let detail = |room: usize, name: &str, value: String| Detail { room, name: name.to_string(), value };
+  let degrees = |celsius: Option<f64>| in_unit(celsius, config).map_or(UNKNOWN.to_string(), |n| format!("{n:.0}°"));
+  let mut details = vec![detail(2, &words.short1, whole(count.low1)), detail(3, &words.short01, whole(count.low01)), detail(4, "", wait_text(count, words))];
+  if let Some(hardware) = hardware {
+    details.push(detail(5, CPU, degrees(hardware.cpu.1)));
+    details.extend(hardware.gpu.map(|gpu| detail(6, GPU, degrees(gpu.1))));
+  }
+  details
+}
+
+// "62 °C · 41 %"
+fn hardware_text((load, celsius): (Option<f64>, Option<f64>), config: &Config) -> String {
+  let degrees = in_unit(celsius, config).map(|n| config.words.degrees.replace("{n}", &format!("{n:.0}")));
+  let load = load.map(|n| config.words.percent.replace("{percent}", &format!("{n:.0}")));
+  let known: Vec<String> = [degrees, load].into_iter().flatten().collect();
+  if known.is_empty() { UNKNOWN.to_string() } else { known.join(" · ") }
+}
+
 impl Open {
-  fn new(count: &Count, config: &Config) -> Open {
+  fn new(count: &Count, hardware: Option<&ForOverlayReadings>, config: &Config) -> Open {
     let words = &config.words;
-    let low = |low: Option<f64>| low.map_or("–".to_string(), |low| format!("{low:.0}"));
-    let usual = 1000.0 / count.shown.max(0.1); // ms from one picture to the next
-    let columns = [
-      (words.low1.clone(), low(count.low1)),
-      (words.low01.clone(), low(count.low01)),
-      (words.time.clone(), format!("{usual:.1} ms").replace('.', &words.point)),
-    ];
+    let usual = usual_wait(count);
+    let columns = [(words.low1.clone(), whole(count.low1)), (words.low01.clone(), whole(count.low01)), (words.time.clone(), wait_text(count, words))];
+    let mut rows = Vec::new();
+    if let Some(hardware) = hardware {
+      rows.push((CPU, hardware_text(hardware.cpu, config)));
+      rows.extend(hardware.gpu.map(|gpu| (GPU, hardware_text(gpu, config))));
+    }
     let graph = count.waits.iter().skip_while(|wait| **wait == 0).map(|wait| (f64::from(*wait) / 10.0 / usual / GRAPH_TOP).min(1.0) as f32).collect();
-    Open { columns, graph, right: !config.corner.left(), bottom: !config.corner.top() }
+    Open { columns, graph, rows, right: !config.corner.left(), bottom: !config.corner.top() }
   }
 }
 
@@ -779,6 +869,7 @@ struct Painter {
   real: IDWriteTextFormat,
   word: IDWriteTextFormat,
   value: IDWriteTextFormat,
+  row: IDWriteTextFormat,
 }
 
 struct Text {
@@ -799,7 +890,8 @@ impl Painter {
       };
       let (total, real) = (format(DWRITE_FONT_WEIGHT_SEMI_BOLD, FONT_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, FONT_SIZE)?);
       let (word, value) = (format(DWRITE_FONT_WEIGHT_NORMAL, WORD_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, VALUE.0)?);
-      Some(Painter { d2d, write, total, real, word, value })
+      let row = format(DWRITE_FONT_WEIGHT_NORMAL, ROW.0)?;
+      Some(Painter { d2d, write, total, real, word, value, row })
     }
   }
 
@@ -817,7 +909,7 @@ impl Painter {
   }
 
   // The line as a see-through picture. widths: each number's room, which grows with it.
-  fn draw(&self, look: &Look, widths: &mut [f32; 2]) -> Option<Canvas> {
+  fn draw(&self, look: &Look, widths: &mut Widths) -> Option<Canvas> {
     let scale = look.scale;
     let snap = |dips: f32| (dips * scale).round() / scale;
     let baseline = |size: f32| text_baseline(size, HEIGHT, scale, true) / scale;
@@ -825,7 +917,7 @@ impl Painter {
     let left_of = |right: f32, text: &Text| ((right - text.width) * scale - 0.5).ceil() / scale;
     // Each number at the right end of its room: its left side, baseline and color
     let mut texts: Vec<(Text, f32, f32, u32)> = Vec::new();
-    let mut line = None; // the thin line's left side
+    let mut lines = Vec::new(); // the thin lines' left sides
     let mut x = PAD_SIDE;
     let total = self.text(&look.total, &self.total)?;
     widths[0] = widths[0].max(total.width);
@@ -840,17 +932,33 @@ impl Painter {
     }
     if let Some(real) = &look.real {
       let real = self.text(real, &self.real)?;
-      line = Some(snap(x + GAP));
+      lines.push(snap(x + GAP));
       widths[1] = widths[1].max(real.width);
       x += GAP + 1.0 + GAP + widths[1];
       let left = left_of(x, &real);
       texts.push((real, left, baseline(FONT_SIZE), REAL));
     }
+    for Detail { room, name, value } in &look.details {
+      lines.push(snap(x + GAP));
+      x += GAP + 1.0 + GAP;
+      if !name.is_empty() {
+        let name = self.text(name, &self.word)?;
+        let left = snap(x);
+        x += name.width + DETAIL_GAP;
+        texts.push((name, left, baseline(WORD_SIZE), REAL));
+      }
+      let value = self.text(value, &self.value)?;
+      widths[*room] = widths[*room].max(value.width);
+      let left = snap(x); // next to its name: its spare room is after it
+      x += widths[*room];
+      texts.push((value, left, baseline(VALUE.0), TEXT));
+    }
     let pixels = |dips: f32| (dips * scale - 0.001).ceil() as usize; // up to a whole pixel
     let folded = (pixels(x + PAD_SIDE), pixels(HEIGHT));
-    let size = look.open.as_ref().map_or(folded, |_| (folded.0.max(pixels(OPEN_WIDTH + 2.0 * PAD_SIDE)), pixels(OPEN_HEIGHT)));
+    let rows_height = |open: &Open| if open.rows.is_empty() { 0.0 } else { ROWS_RULE + ROW.1 * open.rows.len() as f32 };
+    let size = look.open.as_ref().map_or(folded, |open| (folded.0.max(pixels(OPEN_WIDTH + 2.0 * PAD_SIDE)), pixels(OPEN_HEIGHT + rows_height(open))));
     let mut line_top = snap((HEIGHT - SEPARATOR) / 2.0);
-    let mut rule = None; // its top
+    let mut rules = Vec::new(); // their tops
     let mut graph = None; // the line of the last 10 s
     if let Some(open) = &look.open {
       // The line stays in its corner
@@ -859,10 +967,12 @@ impl Painter {
       for (_, left, baseline, _) in &mut texts {
         (*left, *baseline) = (*left + across, *baseline + down);
       }
-      line = line.map(|left| left + across);
+      for left in &mut lines {
+        *left += across;
+      }
       line_top += down;
       let top = if open.bottom { 6.0 } else { HEIGHT + 7.0 };
-      rule = Some(snap(if open.bottom { OPEN_HEIGHT - HEIGHT - 2.0 } else { HEIGHT + 1.0 }));
+      rules.push(snap(if open.bottom { OPEN_HEIGHT + rows_height(open) - HEIGHT - 2.0 } else { HEIGHT + 1.0 }));
       let inside = size.0 as f32 / scale - 2.0 * PAD_SIDE;
       for (index, (name, value)) in open.columns.iter().enumerate() {
         let left = snap(PAD_SIDE + inside / 3.0 * index as f32);
@@ -870,7 +980,19 @@ impl Painter {
         texts.push((self.text(name, &self.word)?, left, baseline(NAME, top), REAL));
         texts.push((self.text(value, &self.value)?, left, baseline(VALUE, top + NAME.1), TEXT));
       }
-      graph = self.graph(&open.graph, (PAD_SIDE, top + NAME.1 + VALUE.1 + 5.0, inside));
+      let graph_top = top + NAME.1 + VALUE.1 + 5.0;
+      graph = self.graph(&open.graph, (PAD_SIDE, graph_top, inside));
+      let under = graph_top + GRAPH_HEIGHT + 1.0;
+      if !open.rows.is_empty() {
+        rules.push(snap(under + 5.0));
+      }
+      for (index, (name, value)) in open.rows.iter().enumerate() {
+        let baseline = snap(under + ROWS_RULE + ROW.1 * index as f32) + text_baseline(ROW.0, ROW.1, scale, true) / scale;
+        let (name, value) = (self.text(name, &self.row)?, self.text(value, &self.row)?);
+        let left = left_of(PAD_SIDE + inside, &value);
+        texts.push((name, PAD_SIDE, baseline, REAL));
+        texts.push((value, left, baseline, TEXT));
+      }
     }
     let canvas = Canvas::new(size.0, size.1)?;
     let (width, height) = (canvas.width as f32 / scale, canvas.height as f32 / scale);
@@ -893,12 +1015,12 @@ impl Painter {
       target.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
       let rect = D2D_RECT_F { left: 0.0, top: 0.0, right: width, bottom: height };
       target.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect, radiusX: RADIUS, radiusY: RADIUS }, &background);
-      if let Some(left) = line {
+      for left in lines {
         let top = line_top;
         // Whole pixels, or it would be blurry: one, two from twice the size
         target.FillRectangle(&D2D_RECT_F { left, top, right: left + scale.floor().max(1.0) / scale, bottom: top + snap(SEPARATOR) }, &thin);
       }
-      if let Some(top) = rule {
+      for top in rules {
         let rect = D2D_RECT_F { left: PAD_SIDE, top, right: width - PAD_SIDE, bottom: top + scale.floor().max(1.0) / scale };
         target.FillRectangle(&rect, &brush(RULE.0, RULE.1)?);
       }
@@ -985,7 +1107,7 @@ mod tests {
     let painter = Painter::new().unwrap();
     let mut widths = LEAST_WIDTHS;
     let mut size = |total: &str, real: Option<&str>, word: bool, scale: f32| {
-      let look = Look { total: total.into(), real: real.map(Into::into), word, background: 80, scale, open: None };
+      let look = Look { total: total.into(), real: real.map(Into::into), word, details: Vec::new(), background: 80, scale, open: None };
       let picture = painter.draw(&look, &mut widths).unwrap();
       (picture.width, picture.height)
     };
@@ -1011,8 +1133,8 @@ mod tests {
     }
     for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
       for points in [0, 1, 40, 100, 200] {
-        let open = Open { columns: columns.clone(), graph: vec![0.3; points], right, bottom };
-        let look = Look { total: "160".into(), real: Some("80".into()), word: true, background: 80, scale: 1.5, open: Some(open) };
+        let open = Open { columns: columns.clone(), graph: vec![0.3; points], rows: Vec::new(), right, bottom };
+        let look = Look { total: "160".into(), real: Some("80".into()), word: true, details: Vec::new(), background: 80, scale: 1.5, open: Some(open) };
         let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
         assert_eq!((picture.width, picture.height), (366, 144));
         let wide = Look { total: "1".repeat(40), ..look };
@@ -1051,11 +1173,55 @@ mod tests {
   }
 
   // As the page sends it (performanceOverlay.ts)
+  fn config() -> Config {
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%"}}"#;
+    serde_json::from_str(sent).unwrap()
+  }
+
   #[test]
   fn reads_the_settings() {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":"."}}"#;
-    let config: Config = serde_json::from_str(sent).unwrap();
+    let config = config();
     assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight);
     assert_eq!((listed(&config.apps, "game.EXE"), listed(&config.apps, "other.exe")), (Some(false), None));
+  }
+
+  const COUNT: Count = Count { shown: 160.0, real: Some(80.0), low1: Some(128.4), low01: None, waits: Vec::new() };
+
+  #[test]
+  fn writes_the_details() {
+    let mut config = config();
+    let hardware = ForOverlayReadings { cpu: (Some(41.2), Some(61.6)), gpu: Some((Some(97.0), Some(58.0))) };
+    let written = |details: Vec<Detail>| details.into_iter().map(|detail| format!("{}={}", detail.name, detail.value)).collect::<Vec<_>>().join(" ");
+    assert_eq!(written(details(&COUNT, None, &config)), "1%=128 0.1%=– =6.2 ms");
+    assert_eq!(written(details(&COUNT, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=62° GPU=58°");
+    assert_eq!(Open::new(&COUNT, None, &config).rows, []);
+    assert_eq!(Open::new(&COUNT, Some(&hardware), &config).rows, [("CPU", "62 °C · 41%".to_string()), ("GPU", "58 °C · 97%".to_string())]);
+    config.fahrenheit = true;
+    assert_eq!(written(details(&COUNT, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=143° GPU=136°");
+    // No NVIDIA card: its part is left out. The CPU not read (yet): "–"
+    let unread = ForOverlayReadings::default();
+    assert_eq!(written(details(&COUNT, Some(&unread), &config)), "1%=128 0.1%=– =6.2 ms CPU=–");
+    assert_eq!(Open::new(&COUNT, Some(&unread), &config).rows, [("CPU", "–".to_string())]);
+    assert_eq!(hardware_text((Some(41.0), None), &config), "41%");
+  }
+
+  // Longer than the short line, the same height, still while its numbers change; two rows make the box 47 higher
+  #[test]
+  fn details_and_rows_have_their_room() {
+    let (painter, config) = (Painter::new().unwrap(), config());
+    let hardware = |celsius: f64| ForOverlayReadings { cpu: (Some(100.0), Some(celsius)), gpu: Some((Some(100.0), Some(celsius))) };
+    let look = |details: Vec<Detail>, open: Option<Open>, scale: f32| Look { total: "160".into(), real: Some("80".into()), word: true, details, background: 80, scale, open };
+    let mut widths = LEAST_WIDTHS;
+    let mut size = |look: Look| painter.draw(&look, &mut widths).map(|picture| (picture.width, picture.height)).unwrap();
+    let short = size(look(Vec::new(), None, 1.0));
+    let first = size(look(details(&COUNT, Some(&hardware(62.0)), &config), None, 1.0));
+    assert!(first.1 == 24 && (350..=460).contains(&first.0) && short.0 < 110, "{short:?} {first:?}");
+    assert_eq!(size(look(details(&Count { low01: Some(91.0), ..COUNT }, Some(&hardware(58.0)), &config), None, 1.0)), first);
+    for (scale, height) in [(1.0, 143), (1.5, 215), (2.0, 286)] {
+      for (right, bottom) in [(false, false), (true, true)] {
+        let open = Open { right, bottom, ..Open::new(&COUNT, Some(&hardware(62.0)), &config) };
+        assert_eq!(size(look(Vec::new(), Some(open), scale)).1, height);
+      }
+    }
   }
 }

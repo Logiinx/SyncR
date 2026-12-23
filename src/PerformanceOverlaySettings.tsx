@@ -42,6 +42,12 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
         <SettingRow label={t('Real frames')} desc={t('A second number, when a game generates frames.')}>
           <input type="checkbox" checked={settings.real} onChange={(e) => savePerformanceOverlay({ real: e.target.checked })} />
         </SettingRow>
+        <SettingRow label={t('Detailed line')} desc={t('A longer line, with the 1% and 0.1% low and the frame time.')}>
+          <input type="checkbox" checked={settings.detailed} onChange={(e) => savePerformanceOverlay({ detailed: e.target.checked })} />
+        </SettingRow>
+        <SettingRow label={t('CPU and GPU')} desc={t('When unfolded, and on the detailed line.')} about={t('Unfolded: their temperature and load. On the detailed line: the temperature only. The GPU needs an NVIDIA card.')}>
+          <input type="checkbox" checked={settings.hardware} onChange={(e) => savePerformanceOverlay({ hardware: e.target.checked })} />
+        </SettingRow>
         <SettingRow label={t('Refresh every')} desc={t('Slower is calmer to look at.')}>
           <select value={settings.everyMs} onChange={(e) => savePerformanceOverlay({ everyMs: Number(e.target.value) })}>
             {SPEEDS.map((ms) => (

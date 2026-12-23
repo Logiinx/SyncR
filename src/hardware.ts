@@ -149,6 +149,9 @@ function subscribe(listener: () => void) {
   }
 }
 
+// For another module that follows one of these settings (performanceOverlay.ts: the unit)
+export const onHardwareChange = (listener: (settings: HardwareSettings) => void) => subscribe(() => listener(current))
+
 export function useHardware() {
   return useSyncExternalStore(subscribe, () => current)
 }

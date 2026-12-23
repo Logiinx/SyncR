@@ -5,7 +5,8 @@ import { setUpHelper } from './adminHelper'
 import { pngs, validIcons, type Icons } from './appIcons'
 import { changed, db } from './db'
 import type { PopupCorner } from './desktop'
-import { decimal, subscribe as onLanguageChange, t } from './i18n'
+import { onHardwareChange, storedHardware } from './hardware'
+import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { read, write } from './localState'
 import { askOpenApps, listSizes, withNewIcons, type OpenApp, type RawApp } from './openApps'
 import { isPcApp } from './platform'
@@ -20,6 +21,8 @@ export interface PerformanceOverlaySettings {
   size: number // in %, on top of Windows' scaling of the screen (SIZES)
   word: boolean // "FPS" after the number
   real: boolean // the real frames too, when some are generated
+  detailed: boolean // the longer line: the lows and the frame time too
+  hardware: boolean // the CPU and GPU, on the longer line and unfolded
   everyMs: number // between two numbers (SPEEDS)
   corner: PopupCorner
   background: number // how solid its box is, in % (BACKGROUNDS)
@@ -52,6 +55,8 @@ const DEFAULTS: PerformanceOverlaySettings = {
   size: 150,
   word: true,
   real: true,
+  detailed: false,
+  hardware: false,
   everyMs: 1000,
   corner: 'top-left',
   background: 80,
@@ -79,9 +84,19 @@ export function useOverlayApps() {
 
 function send() {
   if (!isPcApp()) return
-  // Unfolded, it has words and decimals
-  const words = { low1: t('1% low'), low01: t('0.1% low'), time: t('Frame time'), point: decimal(1.5, 1)[1] }
-  const config = { ...current, apps: apps.map(({ exe, on }) => ({ exe, on })), words }
+  const { fahrenheit } = storedHardware() // the unit chosen for the hardware widget
+  // Detailed or unfolded, it has words and decimals. Rust fills {n} and {percent}.
+  const words = {
+    low1: t('1% low'),
+    low01: t('0.1% low'),
+    time: t('Frame time'),
+    point: decimal(1.5, 1)[1],
+    short1: percentText(1),
+    short01: percentText(decimal(0.1, 1)),
+    degrees: fahrenheit ? t('{n} °F') : t('{n} °C'),
+    percent: t('{percent}%'),
+  }
+  const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), words }
   invoke('performance_overlay_config', { config }).catch(console.error)
 }
 
@@ -155,5 +170,11 @@ function validApps(value: unknown): OverlayApp[] {
 export function startPerformanceOverlay() {
   if (!isPcApp()) return
   onLanguageChange(() => current.on && send())
+  let { fahrenheit } = storedHardware()
+  onHardwareChange((now) => {
+    if (now.fahrenheit === fahrenheit) return
+    fahrenheit = now.fahrenheit
+    if (current.on) send()
+  })
   liveQuery(() => db.settings.get(SETTING)).subscribe((row) => showApps(validApps(row?.value)))
 }
