@@ -181,15 +181,25 @@ pub fn full_screen_on(monitor: HMONITOR) -> bool {
   if crate::black_screen::covers(&info.rcMonitor) {
     return true;
   }
-  let mut look = FullScreen { area: info.rcMonitor, found: false };
+  full_screen_window(monitor).is_some()
+}
+
+// The full-screen app's window in front on this monitor
+pub fn full_screen_window(monitor: HMONITOR) -> Option<HWND> {
+  let mut look = FullScreen { area: monitor_info(monitor)?.rcMonitor, found: null_mut() };
   // look outlives the call, which calls each_window once per window, front to back
   unsafe { EnumWindows(Some(each_window), &mut look as *mut FullScreen as LPARAM) };
-  look.found
+  (!look.found.is_null()).then_some(look.found)
+}
+
+// The whole monitor (screen pixels)
+pub fn whole_area(monitor: HMONITOR) -> Option<RECT> {
+  monitor_info(monitor).map(|info| info.rcMonitor)
 }
 
 struct FullScreen {
   area: RECT, // the monitor
-  found: bool,
+  found: HWND, // null: none
 }
 
 // Front to back: the first window on the monitor that covers all of it, before any ordinary one.
@@ -227,7 +237,7 @@ unsafe extern "system" fn each_window(window: HWND, lparam: LPARAM) -> BOOL {
     let covers = rect.left <= area.left && rect.top <= area.top && rect.right >= area.right && rect.bottom >= area.bottom;
     let titled = GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION;
     if covers && !(IsZoomed(window) != 0 && titled) {
-      look.found = true;
+      look.found = window;
       return 0;
     }
     if !covers && extended & WS_EX_TOPMOST != 0 {

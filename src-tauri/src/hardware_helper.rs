@@ -2,7 +2,8 @@
 // by build.rs and carried in SyncR). The CPU temperature and power need admin rights SyncR doesn't have:
 // the helper, set up once through an admin prompt, answers one reading per question over a local
 // pipe. Here: asking it, knowing why it can't answer, and setting it up or removing it. It also
-// moves the windows of apps run as administrator for Window Layout (move_window).
+// moves the windows of apps run as administrator for Window Layout (move_window), and counts a
+// game's pictures for the Performance overlay (Frames).
 // Nothing here may panic (panic = "abort").
 
 use super::{registry, wide};
@@ -171,6 +172,58 @@ pub fn move_window(asked: &shared::Move) -> bool {
   Client::connect(shared::MOVE_PIPE).is_some_and(|client| client.ask_move(asked))
 }
 
+// Asks the helper how many pictures a game shows (performance_overlay.rs). It listens to that game from
+// the first question until `rest` (or until this is dropped).
+#[derive(Default)]
+pub struct Frames {
+  client: Option<Client>,
+  missing: Option<Instant>, // no helper to ask, since when
+}
+
+pub struct Count {
+  pub shown: f64,        // pictures a second
+  pub real: Option<f64>, // of which the game's own; None: not known
+}
+
+impl Frames {
+  // None: that program shows nothing right now, or no helper of this version answers
+  pub fn count(&mut self, program: u32) -> Option<Count> {
+    if self.client.is_none() {
+      if self.missing.is_some_and(|since| since.elapsed() < RETRY) {
+        return None;
+      }
+      self.client = Client::connect(shared::FRAMES_PIPE);
+      self.missing = self.client.is_none().then(Instant::now);
+    }
+    let mut question = [0u8; shared::FRAMES_BYTES];
+    question[..4].copy_from_slice(&shared::VERSION.to_le_bytes());
+    question[4..].copy_from_slice(&program.to_le_bytes());
+    let Some(answer) = self.client.as_ref()?.line(&mut question, FRAMES_LONGEST) else {
+      self.rest(); // gone (stopped, or being updated)
+      self.missing = Some(Instant::now());
+      return None;
+    };
+    count_from(&answer)
+  }
+
+  // No game any more: closes the pipe, so the helper stops listening
+  pub fn rest(&mut self) {
+    self.client = None;
+  }
+}
+
+const FRAMES_LONGEST: usize = 1024; // 100 waits of the graph, at most 6 characters each, and the numbers
+
+// "<VERSION> ok <shown> <real> <1 % low> <0.1 % low> <graph>" (shared.rs)
+fn count_from(answer: &str) -> Option<Count> {
+  let mut words = answer.split(' ');
+  if words.next()? != shared::VERSION.to_string() || words.next()? != "ok" {
+    return None;
+  }
+  let number = |word: &str| word.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0);
+  Some(Count { shown: number(words.next()?)?, real: number(words.next()?) })
+}
+
 // The helper as Settings → App shows it, also while Hardware is off. Asked on the window pipe, which
 // only answers the SyncR that set it up: refused there counts as outdated, as Update fixes both.
 fn state() -> &'static str {
@@ -246,16 +299,20 @@ impl Client {
 
   // One reading: the helper's answer line, without its end
   fn ask(&self) -> Option<String> {
-    let mut question = *b"?";
-    if self.transfer(true, &mut question)? != 1 {
+    self.line(&mut [b'?'], 64)
+  }
+
+  // The answer line to a question, without its end; None when it's longer than `longest`
+  fn line(&self, question: &mut [u8], longest: usize) -> Option<String> {
+    if self.transfer(true, question)? != question.len() {
       return None;
     }
     let mut answer = Vec::new();
     let mut chunk = [0u8; 64];
     while !answer.contains(&b'\n') {
       let read = self.transfer(false, &mut chunk)?;
-      if read == 0 || answer.len() + read > 64 {
-        return None; // the answer is never that long
+      if read == 0 || answer.len() + read > longest {
+        return None;
       }
       answer.extend_from_slice(&chunk[..read]);
     }
@@ -410,4 +467,20 @@ fn run_as_admin(window: &tauri::WebviewWindow, arguments: &OsStr) -> &'static st
     std::thread::sleep(std::time::Duration::from_millis(100));
   }
   result.unwrap_or("failed")
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn reads_the_frames_answer() {
+    let count = |answer: &str| count_from(&format!("{} {answer}", shared::VERSION)).map(|count| (count.shown, count.real));
+    assert_eq!(count("ok 160.2 80.1 128.0 - 62,63,62"), Some((160.2, Some(80.1))));
+    assert_eq!(count("ok 60.0 - - - 0,0"), Some((60.0, None)));
+    for nothing in ["none", "failed", "ok", "ok -", "ok NaN - - - 0", "ok -5 - - - 0"] {
+      assert_eq!(count(nothing), None, "{nothing}");
+    }
+    assert!(count_from("1 ok 60.0 - - - 0").is_none()); // another version's
+  }
 }

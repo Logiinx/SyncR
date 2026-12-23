@@ -4,7 +4,7 @@ import { t } from './i18n'
 import { askAdmin, useAdminHelper, type HelperState } from './adminHelper'
 
 // The admin helper in Settings: its own group on the App page with its state in color, and the same
-// row at the top of the pages that need it, Hardware and Window Layout (mockups
+// row at the top of the pages that need it, Hardware, Performance overlay and Window Layout (mockups
 // .claude/mockups/admin-helper-place.html, admin-helper-state.html and admin-helper-pages.html, A in all)
 
 // Can't be set up on this PC (no Ryzen, or no PawnIO), or not known yet: nothing about it
@@ -26,15 +26,19 @@ export function AdminHelperGroup() {
   )
 }
 
-// Under the switch of Hardware and Window Layout: what it does for that page. All fine: "Show" goes
-// to its group on the App page.
-export function AdminHelperRow({ page, onShow }: { page: 'hardware' | 'windows'; onShow: () => void }) {
+const PAGES = {
+  hardware: { fine: () => t('For the CPU temperature and power.'), needed: () => t('Needed for the CPU temperature and power.') },
+  overlay: { fine: () => t('To count a game’s frames.'), needed: () => t('Needed to count a game’s frames.') },
+  windows: { fine: () => t('To move the windows of administrator apps.'), needed: () => t('Needed to move the windows of administrator apps.') },
+}
+
+// Under the switch of those pages: what it does for that page. All fine: "Show" goes to its group on
+// the App page.
+export function AdminHelperRow({ page, onShow }: { page: keyof typeof PAGES; onShow: () => void }) {
   const { state } = useAdminHelper()
   if (hidden(state)) return null
-  const fine = page === 'hardware' ? t('For the CPU temperature and power.') : t('To move the windows of administrator apps.')
-  const needed = page === 'hardware' ? t('Needed for the CPU temperature and power.') : t('Needed to move the windows of administrator apps.')
   return (
-    <HelperRow desc={state === 'ok' ? fine : needed}>
+    <HelperRow desc={state === 'ok' ? PAGES[page].fine() : PAGES[page].needed()}>
       <button className="setting-button" title={t('Show it in Settings → App')} onClick={onShow}>
         {t('Show|place')}
       </button>
@@ -81,10 +85,10 @@ function stateName(state: HelperState) {
 
 // What the helper is for, or what doesn't work without it
 function stateEffect(state: HelperState) {
-  if (state === 'noHelper') return t('Needed for the CPU temperature and administrator apps.')
-  if (state === 'notRunning') return t('CPU temperature and moving administrator apps don’t work.')
-  if (state === 'outdated') return t('CPU temperature and moving administrator apps may not work until then.')
-  return t('For the CPU temperature and administrator apps.')
+  if (state === 'noHelper') return t('Needed for the CPU temperature, game frames and administrator apps.')
+  if (state === 'notRunning') return t('CPU temperature, game frames and moving administrator apps don’t work.')
+  if (state === 'outdated') return t('CPU temperature, game frames and moving administrator apps may not work until then.')
+  return t('For the CPU temperature, game frames and administrator apps.')
 }
 
 // Green: fine · orange: needs you · red: the set-up failed · gray: never set up, or no PawnIO
@@ -95,4 +99,4 @@ export function helperTone(state: HelperState | null, failed: boolean): StateTon
 }
 
 const helperAbout = () =>
-  t('Reading the CPU temperature and power (Hardware monitor), and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.')
+  t('Reading the CPU temperature and power (Hardware monitor), counting a game’s frames (Performance overlay) and moving the windows of apps run as administrator (Window Layout) need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.')

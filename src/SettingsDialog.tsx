@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Cloud, Command, Cpu, Fan, Gamepad2, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, NotebookPen, Palette, Play, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Cloud, Command, Cpu, Fan, Gamepad2, Gauge, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, NotebookPen, Palette, Play, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -35,6 +35,7 @@ import { useVideoEnabled } from './video'
 import VideoSection from './VideoSettings'
 import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
+import PerformanceOverlaySection from './PerformanceOverlaySettings'
 import { AdminHelperGroup } from './AdminHelperSettings'
 import { ScreenWindowsIcon, SpotifyIcon } from './settingsIcons'
 import SpotifySection from './SpotifySettings'
@@ -55,6 +56,7 @@ import WindowLayoutSection from './WindowLayoutSettings'
 import ShortcutsSection from './ShortcutsSettings'
 import { useWindowLayout } from './windowLayout'
 import { useHardware } from './hardware'
+import { usePerformanceOverlay } from './performanceOverlay'
 import { useSpotify } from './spotify'
 import { useAirPurifier } from './airPurifier'
 import { useVesyncAccount } from './vesync'
@@ -242,6 +244,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const languageKeys = useShortcutText('switchLanguage')
   const windowLayout = useWindowLayout()
   const hardware = useHardware()
+  const performanceOverlay = usePerformanceOverlay()
   const spotify = useSpotify()
   const airPurifier = useAirPurifier()
   const vesync = useVesyncAccount()
@@ -848,6 +851,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
     { id: 'hardware', icon: Cpu, name: t('Hardware monitor'), content: isPcApp() && <HardwareSection onShowHelper={showHelper} />, module: true, off: !hardware.on },
+    { id: 'performance-overlay', icon: Gauge, name: t('Performance overlay'), content: isPcApp() && <PerformanceOverlaySection onShowHelper={showHelper} />, module: true, off: !performanceOverlay.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: SpotifyIcon, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
     // PC and Android apps (VeSync's servers refuse the phone's web version)

@@ -519,6 +519,14 @@ export const settings = {
   'Off: the tab closes and nothing is checked. This device only.':
     'Désactivé : l’onglet se ferme et rien n’est vérifié. Cet appareil uniquement.',
   'CPU and GPU temperatures and loads, on your desktop.': 'Températures et charges de votre PC, sur le bureau.',
+  // Module: Performance overlay (PerformanceOverlaySettings.tsx)
+  'Performance overlay': 'Overlay de performances',
+  'Frames per second, over your full screen games.': 'Les images par seconde, sur vos jeux en plein écran.',
+  'Needs the admin helper, which can’t run on this PC.': 'Requiert l’assistant administrateur, impossible sur ce PC.',
+  'Two numbers when a game generates frames (DLSS and others): all of them, then the real ones. It can’t show over a game in exclusive full screen: choose borderless in the game’s settings.':
+    'Deux nombres quand un jeu génère des images (DLSS et autres) : toutes, puis les vraies. Il ne peut pas s’afficher sur un jeu en plein écran exclusif : choisissez « sans bordure » dans les réglages du jeu.',
+  'To count a game’s frames.': 'Pour compter les images d’un jeu.',
+  'Needed to count a game’s frames.': 'Requis pour compter les images d’un jeu.',
   Readings: 'Mesures',
   'Refresh every': 'Actualiser toutes les',
   'How often the ticked readings are measured.': 'La fréquence de relevé des mesures cochées.',
@@ -592,15 +600,15 @@ export const settings = {
   '{used} / {total} GB': '{used} / {total} Go',
   'Admin helper': 'Assistant administrateur',
   'Administrator rights': 'Droits administrateur',
-  'For the CPU temperature and administrator apps.': 'Pour la température du processeur et les applications administrateur.',
-  'Needed for the CPU temperature and administrator apps.': 'Requis pour la température du processeur et les applications administrateur.',
-  'CPU temperature and moving administrator apps don’t work.':
-    'La température du processeur et le déplacement des applications administrateur ne marchent pas.',
-  'CPU temperature and moving administrator apps may not work until then.':
-    'D’ici là, la température du processeur et le déplacement des applications administrateur peuvent ne pas marcher.',
+  'For the CPU temperature, game frames and administrator apps.': 'Pour la température du processeur, les images des jeux et les applications administrateur.',
+  'Needed for the CPU temperature, game frames and administrator apps.': 'Requis pour la température du processeur, les images des jeux et les applications administrateur.',
+  'CPU temperature, game frames and moving administrator apps don’t work.':
+    'Température du processeur, images des jeux et applications administrateur ne marchent pas.',
+  'CPU temperature, game frames and moving administrator apps may not work until then.':
+    'Température du processeur, images des jeux et applications administrateur peuvent ne pas marcher.',
   'Something went wrong. Try again.': 'Un problème est survenu. Réessayez.',
-  'Reading the CPU temperature and power (Hardware monitor), and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.':
-    'Lire la température et la consommation du processeur (Moniteur matériel), et déplacer les fenêtres des applications lancées en administrateur (Disposition des fenêtres), demande des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne le fait que quand SyncR le demande.',
+  'Reading the CPU temperature and power (Hardware monitor), counting a game’s frames (Performance overlay) and moving the windows of apps run as administrator (Window Layout) need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.':
+    'Lire la température et la consommation du processeur (Moniteur matériel), compter les images d’un jeu (Overlay de performances) et déplacer les fenêtres des applications lancées en administrateur (Disposition des fenêtres) demande des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne le fait que quand SyncR le demande.',
   Running: 'En marche',
   Stopped: 'Arrêté',
   'Update needed': 'Mise à jour nécessaire',

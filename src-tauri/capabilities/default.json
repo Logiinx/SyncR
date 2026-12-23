@@ -75,6 +75,7 @@
     "allow-hardware-helper-remove",
     "allow-hardware-helper-state",
     "allow-hardware-widget",
+    "allow-performance-overlay-config",
     "allow-google-sign-in",
     "allow-protect-secret",
     "allow-unprotect-secret",
