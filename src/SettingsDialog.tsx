@@ -833,7 +833,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
-    { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection onShowHelper={showHelper} />, module: true, off: !hardware.on },
+    { id: 'hardware', icon: Cpu, name: t('Hardware monitor'), content: isPcApp() && <HardwareSection onShowHelper={showHelper} />, module: true, off: !hardware.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: SpotifyIcon, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
     // PC and Android apps (VeSync's servers refuse the phone's web version)

@@ -65,7 +65,7 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
   return (
     <>
       <ModuleSwitch
-        name={t('Hardware widget')}
+        name={t('Hardware monitor')}
         desc={t('CPU and GPU temperatures and loads, on your desktop.')}
         on={settings.on}
         onChange={toggleHardware}

@@ -108,8 +108,8 @@ export default function HardwareGraph({ anchor, x, y, send, onSettings, onClose 
     <StripPopup anchor={anchor} x={x} y={y} className="hardware-graph" below onClose={onClose}>
       <div className="strip-popup-head">
         <Cpu size={16} />
-        <span>{t('Hardware')}</span>
-        <button className="icon-button" title={t('Hardware settings')} onClick={onSettings}>
+        <span>{t('Hardware monitor')}</span>
+        <button className="icon-button" title={t('Hardware monitor settings')} onClick={onSettings}>
           <Settings size={15} />
         </button>
       </div>

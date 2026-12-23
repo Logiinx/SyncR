@@ -95,4 +95,4 @@ export function helperTone(state: HelperState | null, failed: boolean): StateTon
 }
 
 const helperAbout = () =>
-  t('Reading the CPU temperature and power (Hardware), and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.')
+  t('Reading the CPU temperature and power (Hardware monitor), and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.')

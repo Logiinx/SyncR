@@ -147,7 +147,7 @@ export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps
         })),
       },
     },
-    { label: t('Hardware settings…'), icon: Settings, divider: true, onClick: () => void send('settings') },
+    { label: t('Hardware monitor settings…'), icon: Settings, divider: true, onClick: () => void send('settings') },
     { label: t('Hide widget'), icon: EyeOff, onClick: () => void send('choice', { hide: true }) },
   ]
 

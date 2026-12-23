@@ -15,7 +15,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** message avec Redémarrer si SyncR plante, plus de fenêtre vide
 - **Amélioré :** écran du code PIN plus léger, comme sur le téléphone (PC uniquement)
 - **Amélioré :** recherche des paramètres : d’autres mots, comme « zoom » ou « sombre »
-- **Amélioré :** paramètres Matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)
+- **Amélioré :** paramètres Moniteur matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)
+- **Changé :** Matériel s’appelle maintenant Moniteur matériel (PC uniquement)
+- **Corrigé :** téléphone : le clavier fermé revenait au retour dans SyncR
 
 **Synchronisation**
 - **Nouveau :** Paramètres → Synchronisation : son état, et la dernière synchro de chaque appareil

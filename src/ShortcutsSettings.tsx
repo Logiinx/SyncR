@@ -115,7 +115,7 @@ export default function ShortcutsSection() {
         pc && blackScreen.on && { id: 'blackScreen' },
         pc && video && { id: 'videoLink' },
         pc && paired && { id: 'sendToPhone' },
-        widgets && { name: t('Widget size'), desc: t('Over the Hardware or Spotify widget.'), keys: [keys('Ctrl', t('Wheel|mouse'))] }, // i18n-ok
+        widgets && { name: t('Widget size'), desc: t('Over the Hardware monitor or Spotify widget.'), keys: [keys('Ctrl', t('Wheel|mouse'))] }, // i18n-ok
       ],
     },
   ]

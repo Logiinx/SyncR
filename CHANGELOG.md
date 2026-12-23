@@ -15,7 +15,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** a message with Restart when SyncR crashes, no more empty window
 - **Better:** the PIN lock screen is lighter, like the phone’s (PC only)
 - **Better:** Settings search knows other words, like “zoom” or “dark”
-- **Better:** Hardware and Window Layout settings show the admin helper (PC only)
+- **Better:** Hardware monitor and Window Layout settings show the admin helper (PC only)
+- **Changed:** Hardware is now called Hardware monitor (PC only)
+- **Fixed:** phone: the keyboard you closed came back when returning to SyncR
 
 **Sync**
 - **New:** Settings → Sync: how it’s doing, and each device’s last sync

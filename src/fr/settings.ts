@@ -486,9 +486,8 @@ export const settings = {
   '{n} d': '{n} j',
   '{n} h': '{n} h',
   '{length} (now)': '{length} (en cours)',
-  // Modules: Hardware (HardwareSettings.tsx, hardware.ts)
-  Hardware: 'Matériel',
-  'Hardware widget': 'Widget Matériel',
+  // Modules: Hardware monitor (HardwareSettings.tsx, hardware.ts)
+  'Hardware monitor': 'Moniteur matériel',
   'Your Gmail inboxes, and new emails in the pop-up.': 'Vos boîtes Gmail, et les nouveaux e-mails en pop-up.',
   'Off: the tab closes and no mail is checked. This device only.':
     'Désactivé : l’onglet se ferme et aucun e-mail n’est vérifié. Cet appareil uniquement.',
@@ -524,7 +523,7 @@ export const settings = {
   // The widget's graph (HardwareGraph.tsx)
   Graph: 'Graphique',
   'The last 24 hours. A left click on the widget opens it too.': 'Les dernières 24 heures. Un clic gauche sur le widget l’ouvre aussi.',
-  'Hardware settings': 'Paramètres Matériel',
+  'Hardware monitor settings': 'Paramètres Moniteur matériel',
   Peak: 'Pic',
   'at|time': 'à',
   Temperatures: 'Températures',
@@ -561,7 +560,7 @@ export const settings = {
   'Celsius (°C)': 'Celsius (°C)',
   'Fahrenheit (°F)': 'Fahrenheit (°F)',
   'What to show': 'Mesures affichées',
-  'Hardware settings…': 'Paramètres Matériel…',
+  'Hardware monitor settings…': 'Paramètres Moniteur matériel…',
   'Spotify settings…': 'Paramètres Spotify…',
   'Mouse battery settings…': 'Paramètres Batterie souris…',
   'Hide widget': 'Masquer le widget',
@@ -586,8 +585,8 @@ export const settings = {
   'CPU temperature and moving administrator apps may not work until then.':
     'D’ici là, la température du processeur et le déplacement des applications administrateur peuvent ne pas marcher.',
   'Something went wrong. Try again.': 'Un problème est survenu. Réessayez.',
-  'Reading the CPU temperature and power (Hardware), and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.':
-    'Lire la température et la consommation du processeur (Matériel), et déplacer les fenêtres des applications lancées en administrateur (Disposition des fenêtres), demande des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne le fait que quand SyncR le demande.',
+  'Reading the CPU temperature and power (Hardware monitor), and moving the windows of apps run as administrator (Window Layout), need admin rights, which SyncR doesn’t have. This small helper has them: it starts with Windows and does this only when SyncR asks.':
+    'Lire la température et la consommation du processeur (Moniteur matériel), et déplacer les fenêtres des applications lancées en administrateur (Disposition des fenêtres), demande des droits administrateur, que SyncR n’a pas. Ce petit assistant les a : il démarre avec Windows et ne le fait que quand SyncR le demande.',
   Running: 'En marche',
   Stopped: 'Arrêté',
   'Update needed': 'Mise à jour nécessaire',
@@ -840,7 +839,7 @@ export const settings = {
   'Anywhere in Windows': 'Partout dans Windows',
   'Enter saves it. Shift+Enter: new line. Tab: into a note.': 'Entrée l’enregistre. Maj+Entrée : nouvelle ligne. Tab : dans une note.',
   'Widget size': 'Taille du widget',
-  'Over the Hardware or Spotify widget.': 'Sur le widget Matériel ou Spotify.',
+  'Over the Hardware monitor or Spotify widget.': 'Sur le widget Moniteur matériel ou Spotify.',
   // Air purifier (AirPurifierSettings.tsx, airPurifier.ts)
   'Air purifier': 'Purificateur d’air',
   'Control a Levoit Core 300S, as in the VeSync app.': 'Contrôlez un Levoit Core 300S, comme dans l’app VeSync.',
