@@ -23,6 +23,7 @@ import { isNarrowScreen, isTouchScreen, onePanelOnly, onPhoneFolded, useOnePanel
 import { setPendingSearch } from './noteSearch'
 import SettingsDialog from './SettingsDialog'
 import { listenOpenSettings, openSettings, type SettingsStart } from './openSettings'
+import { onShortcut, shortcutText } from './shortcuts'
 import { KEYBOARD_BAR } from './phoneKeyboard'
 import TabBar, { type Tab } from './TabBar'
 import GamesView from './GamesView'
@@ -145,32 +146,23 @@ function App() {
     return () => window.removeEventListener('open-note', onOpenNote)
   }, [setOpenTabs, setActiveId])
 
-  // Ctrl+Shift+F: open the sidebar with the cursor in its search box
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'f') return
-      e.preventDefault()
-      if (onePanelOnly()) setBoardOpen(false)
-      setSidebarOpen(true)
-      setFocusSearch(true)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [setBoardOpen, setSidebarOpen])
+  // Ctrl+Shift+F (or the keys chosen in Settings → Shortcuts, like the two below): open the
+  // sidebar with the cursor in its search box
+  useEffect(
+    () =>
+      onShortcut('search', () => {
+        if (onePanelOnly()) setBoardOpen(false)
+        setSidebarOpen(true)
+        setFocusSearch(true)
+      }),
+    [setBoardOpen, setSidebarOpen],
+  )
 
-  // Ctrl+, (PC): open Settings from anywhere. Ctrl+/: Settings on its Shortcuts page ("/" needs
-  // Shift on a French keyboard, so Shift is allowed there)
+  // Ctrl+, (PC): open Settings from anywhere. Ctrl+/: Settings on its Shortcuts page
   useEffect(() => {
     if (!(isPcApp() || import.meta.env.DEV)) return
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey) return
-      if (e.key === ',' && !e.shiftKey) setSettingsOpen(true)
-      else if (e.key === '/') openSettings('shortcuts')
-      else return
-      e.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const stops = [onShortcut('settings', () => setSettingsOpen(true)), onShortcut('shortcuts', () => openSettings('shortcuts'))]
+    return () => stops.forEach((stop) => stop())
   }, [])
 
   // "Pin" in the toolbar: show the Board so the new card is visible
@@ -596,7 +588,7 @@ function App() {
           y={barMenu.y}
           onClose={() => setBarMenu(null)}
           items={[
-            { label: t('Settings'), icon: Settings, detail: 'Ctrl+,', onClick: () => setSettingsOpen(true) }, // i18n-ok
+            { label: t('Settings'), icon: Settings, detail: shortcutText('settings'), onClick: () => setSettingsOpen(true) },
           ]}
         />
       )}

@@ -1,4 +1,6 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
+import Dialog from './Dialog'
+import ShortcutRow from './ShortcutRow'
 import { SettingRow } from './SettingsCard'
 import { t } from './i18n'
 import { hasVideo, isPcApp } from './platform'
@@ -11,15 +13,17 @@ import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
 import { usePairing } from './phoneLink'
 import { usePinLock } from './appLock'
+import { resetShortcuts, useChangedShortcuts, type ShortcutId } from './shortcuts'
 
 // Settings → Shortcuts (user, 2026-12-16; mockup shortcuts-page.html 1A): every SyncR shortcut,
-// view only, in groups by where it works. Only what works here: a module turned off, or one this
+// in groups by where it works. The ones with an id can be changed (ShortcutRow.tsx, on the PC; user,
+// 2026-12-23, mockup rebind-shortcuts.html), the others are plain dim text, without a box. Only what works here: a module turned off, or one this
 // device doesn't have (the phone, the Android app), hides its lines, and a group left empty goes.
 // Rows are Settings' own (SettingRow + the key box Window Layout uses), so Settings' search finds
-// them by name or group. Ctrl+/ opens Settings here (App.tsx). Rebinding: an idea for later.
+// them by name or group. Ctrl+/ opens Settings here (App.tsx).
 
 // keys: each box, e.g. ['Space', 'K']; corners: the 2 × 2 grid of Window Layout's page (its keys in corner order)
-type Line = { name: string; desc?: string; keys: string[]; corners?: boolean }
+type Line = { name: string; desc?: string; keys: string[]; corners?: boolean } | { id: ShortcutId; desc?: string }
 type Group = { title: string; lines: (Line | false)[] | false } // false: the whole group isn't here
 
 export default function ShortcutsSection() {
@@ -43,9 +47,9 @@ export default function ShortcutsSection() {
     {
       title: t('Anywhere in SyncR'),
       lines: [
-        pc && { name: t('Settings'), keys: [keys('Ctrl', ',')] }, // i18n-ok
-        pc && { name: t('Keyboard shortcuts'), desc: t('This page.'), keys: [keys('Ctrl', '/')] }, // i18n-ok
-        { name: t('Search notes'), keys: [keys('Ctrl', shift, 'F')] }, // i18n-ok
+        pc && { id: 'settings' },
+        pc && { id: 'shortcuts', desc: t('This page.') },
+        pc ? { id: 'search' } : { name: t('Search notes'), keys: [keys('Ctrl', shift, 'F')] }, // i18n-ok
         { name: t('Close a window or menu'), keys: [t('Esc|key')] },
       ],
     },
@@ -128,20 +132,52 @@ export default function ShortcutsSection() {
         return (
           <Fragment key={title}>
             <h4 className="settings-card-sub">{title}</h4>
-            {shown.map(({ name, desc, keys, corners }) => (
-              <SettingRow key={name} label={name} desc={desc}>
-                <span className={corners ? 'settings-keys-corners' : 'settings-keys'}>
-                  {keys.map((key) => (
-                    <kbd key={key} className="settings-key">
-                      {key}
-                    </kbd>
-                  ))}
-                </span>
-              </SettingRow>
-            ))}
+            {shown.map((line) =>
+              'id' in line ? (
+                <ShortcutRow key={line.id} id={line.id} desc={line.desc} />
+              ) : (
+                <SettingRow key={line.name} label={line.name} desc={line.desc}>
+                  <span className={line.corners ? 'settings-keys-corners' : 'settings-keys'}>
+                    {line.keys.map((key) => (
+                      <kbd key={key} className="settings-key fixed">
+                        {key}
+                      </kbd>
+                    ))}
+                  </span>
+                </SettingRow>
+              ),
+            )}
           </Fragment>
         )
       })}
+      {pc && <BackToDefault />}
+    </>
+  )
+}
+
+// Every changed shortcut at once. Gray with nothing to put back: aria-disabled, as `disabled` would
+// drop the cursor right after the click, and Escape would no longer close Settings
+function BackToDefault() {
+  const nothing = !Object.keys(useChangedShortcuts()).length
+  const [asking, setAsking] = useState(false)
+  return (
+    <>
+      <SettingRow label={t('All shortcuts')} desc={t('Puts back the ones you changed or turned off.')}>
+        <button className="setting-button" aria-disabled={nothing} onClick={() => !nothing && setAsking(true)}>
+          {t('Back to default')}
+        </button>
+      </SettingRow>
+      {asking && (
+        <Dialog
+          request={{
+            title: t('All shortcuts back to default?'),
+            message: t('The ones you changed or turned off get their first keys again.'),
+            confirmLabel: t('Back to default'),
+            onConfirm: resetShortcuts,
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </>
   )
 }

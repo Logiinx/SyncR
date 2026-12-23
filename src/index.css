@@ -8657,6 +8657,7 @@ button {
    wrapping right-aligned when there are many (a window's corners) */
 .settings-keys {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
@@ -8667,6 +8668,31 @@ button {
   grid-template-columns: auto auto;
   gap: 4px;
   text-align: center;
+}
+
+/* A shortcut that can be changed (ShortcutRow.tsx): its box is a button; the others, just dim text */
+.settings-key.fixed {
+  color: var(--text-dim);
+  background: none;
+  border-color: transparent;
+}
+
+.settings-row:hover button.settings-key:not(.waiting) {
+  border-color: var(--text-dim);
+}
+
+.settings-key.waiting {
+  min-width: 138px; /* the same while only "Ctrl+" shows; with its icon, one control wide */
+  padding-inline: 4px;
+  color: var(--link);
+  background: none;
+  border-color: var(--link);
+}
+
+.settings-key.none {
+  color: var(--text-off);
+  background: none;
+  border-style: dashed;
 }
 
 .settings-part:disabled .settings-key {

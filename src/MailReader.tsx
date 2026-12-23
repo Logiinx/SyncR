@@ -99,8 +99,8 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
     blockBrowserMenu(frameDoc) // Refresh, Back… in the email too (browserMenu.ts)
     // After a click in the mail, the keys go to the frame: passed on to SyncR (Escape, shortcuts)
     frameDoc.addEventListener('keydown', (e) => {
-      const { key, code, ctrlKey, shiftKey, altKey, metaKey, repeat } = e
-      const passed = new KeyboardEvent('keydown', { key, code, ctrlKey, shiftKey, altKey, metaKey, repeat, bubbles: true, cancelable: true })
+      const { key, code, keyCode, ctrlKey, shiftKey, altKey, metaKey, repeat } = e
+      const passed = new KeyboardEvent('keydown', { key, code, keyCode, ctrlKey, shiftKey, altKey, metaKey, repeat, bubbles: true, cancelable: true })
       if (!frameRef.current?.dispatchEvent(passed)) e.preventDefault()
     })
     if (dark) {

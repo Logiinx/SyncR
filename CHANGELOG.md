@@ -11,6 +11,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Ctrl+Alt+End, Home… again: that corner on the next screen (PC only)
 - **New:** Ctrl+Alt+L locks SyncR, pop-ups then hide their words (with a PIN, PC only)
 - **New:** SyncR can lock by itself, when you’re away or with Win+L (PC only)
+- **New:** choose your own keyboard shortcuts: Settings → Shortcuts (PC only)
 - **New:** a message with Restart when SyncR crashes, no more empty window
 - **Better:** the PIN lock screen is lighter, like the phone’s (PC only)
 - **Better:** Settings search knows other words, like “zoom” or “dark”
