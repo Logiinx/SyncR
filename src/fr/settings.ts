@@ -213,7 +213,8 @@ export const settings = {
   'Close to the tray': 'Fermer dans la zone de notification',
   'Start and close': 'Démarrer et fermer',
   'Quick card': 'Carte rapide',
-  'Ctrl+Alt+N writes a Board card, or in a note, from any app.': 'Ctrl+Alt+N partout : une carte du Board, ou dans une note.',
+  '{keys} writes a Board card, or in a note, from any app.': '{keys} partout : une carte du Board, ou dans une note.',
+  'Its shortcut is off: see the Shortcuts page.': 'Son raccourci est désactivé : voir la page Raccourcis.',
   'A small box opens over the app you’re in. Enter saves the text, Tab picks a note instead of the Board, Escape closes the box and keeps the text. Off: other apps can use these keys.':
     'Une petite boîte s’ouvre par-dessus l’application en cours. Entrée enregistre le texte, Tab choisit une note au lieu du Board, Échap ferme la boîte et garde le texte. Désactivé : ces touches restent libres pour les autres applications.',
   '✕ hides SyncR, so reminders keep working.': '✕ masque SyncR, pour que les rappels continuent.',
@@ -239,8 +240,10 @@ export const settings = {
   'Asks for a PIN when SyncR starts.': 'Demande un code PIN au démarrage de SyncR.',
   'Until you type it, your notes, sign-ins and sync key stay locked.':
     'Tant que vous ne l’avez pas tapé, vos notes, vos connexions et votre clé de synchronisation restent verrouillées.',
-  'To lock SyncR while it runs: Ctrl+Alt+L, or the tray icon’s menu.':
-    'Pour verrouiller SyncR sans le quitter : Ctrl+Alt+L, ou le menu de son icône dans la zone de notification.',
+  'To lock SyncR while it runs: {keys}, or the tray icon’s menu.':
+    'Pour verrouiller SyncR sans le quitter : {keys}, ou le menu de son icône dans la zone de notification.',
+  'To lock SyncR while it runs: the tray icon’s menu.':
+    'Pour verrouiller SyncR sans le quitter : le menu de son icône dans la zone de notification.',
   'Change PIN…': 'Changer le PIN…',
   'Lock when you’re away': 'Verrouiller en votre absence',
   'Once the mouse and keyboard rest this long.': 'Après ce temps sans souris ni clavier.',
@@ -308,8 +311,10 @@ export const settings = {
   // Window Layout (WindowLayoutSettings.tsx)
   'Window Layout': 'Disposition des fenêtres',
   'Puts your windows back where you want them.': 'Remet vos fenêtres là où vous les voulez.',
-  'Save a window’s place with Ctrl+Alt+S: it goes back there by itself each time the app opens. Off: windows are left alone.':
-    'Enregistrez la place d’une fenêtre avec Ctrl+Alt+S : elle y revient d’elle-même à chaque ouverture de l’application. Désactivé : les fenêtres ne sont pas touchées.',
+  'Save a window’s place with {keys}: it goes back there by itself each time the app opens. Off: windows are left alone.':
+    'Enregistrez la place d’une fenêtre avec {keys} : elle y revient d’elle-même à chaque ouverture de l’application. Désactivé : les fenêtres ne sont pas touchées.',
+  'A saved window goes back to its place by itself each time the app opens. Off: windows are left alone.':
+    'Une fenêtre enregistrée revient d’elle-même à sa place à chaque ouverture de l’application. Désactivé : les fenêtres ne sont pas touchées.',
   Shortcuts: 'Raccourcis',
   'Save the window in front': 'Enregistrer la fenêtre au premier plan',
   'Works in any app.': 'Fonctionne dans toutes les applications.',
@@ -332,8 +337,10 @@ export const settings = {
   'End|key': 'Fin',
   'PgDn|key': 'Pg suiv',
   'Saved windows': 'Fenêtres enregistrées',
-  'No saved windows yet. Press Ctrl+Alt+S on a window to save it.':
-    'Aucune fenêtre enregistrée. Appuyez sur Ctrl+Alt+S sur une fenêtre pour l’enregistrer.',
+  'No saved windows yet. Press {keys} on a window to save it.':
+    'Aucune fenêtre enregistrée. Appuyez sur {keys} sur une fenêtre pour l’enregistrer.',
+  'No saved windows yet. To save one, first give “{name}” its keys above.':
+    'Aucune fenêtre enregistrée. Pour en enregistrer une, donnez d’abord ses touches à « {name} » ci-dessus.',
   'Puts it back in its place.': 'La remet à sa place.',
   'Gives it back its size.': 'Lui rend sa taille.',
   'Match the title': 'Selon le titre',
@@ -365,7 +372,8 @@ export const settings = {
   'Fixed|window layout': 'Fixe',
   'Where I left it': 'Là où je l’ai laissée',
   'Saved each time you move or close it.': 'Enregistrée à chaque déplacement ou fermeture.',
-  'Changes only with Ctrl+Alt+S.': 'Ne change qu’avec Ctrl+Alt+S.',
+  'Changes only with {keys}.': 'Ne change qu’avec {keys}.',
+  'Changes only when you save it again.': 'Ne change que si vous l’enregistrez à nouveau.',
   Spotify: 'Spotify',
   'The song playing in Spotify, in the taskbar or a widget.': 'Le morceau en cours, en barre des tâches ou en widget.',
   'SyncR reads it from Windows, so no Spotify sign-in is needed.': 'SyncR le lit depuis Windows : aucune connexion à Spotify n’est nécessaire.',

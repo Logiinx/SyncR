@@ -5,7 +5,7 @@ import { isPcApp } from './platform'
 import { animationsOn } from './animations'
 
 // Black screen module (PC, Settings → Black screen): covers the screens picked here with black,
-// turned on and off by Ctrl+Alt+Shift+B anywhere in Windows. Kept on this device, never synced
+// turned on and off by its shortcut (shortcuts.ts) anywhere in Windows. Kept on this device, never synced
 // (the screens are this PC's). The black windows are in Rust (black_screen.rs).
 
 export interface BlackScreenSettings {
@@ -27,7 +27,6 @@ export const MOVING_DEFAULT = DEFAULTS.movingDarkness
 export const DARKEN_AFTER_MIN = 0 // as soon as the mouse stops
 export const DARKEN_AFTER_MAX = 5000
 export const DARKEN_AFTER_DEFAULT = DEFAULTS.darkenAfter
-export const SHORTCUT = 'Ctrl+Alt+Shift+B' // i18n-ok: key names stay the same in every language
 
 let current: BlackScreenSettings = { ...DEFAULTS, ...read<Partial<BlackScreenSettings>>(KEY, {}) }
 const listeners = new Set<() => void>()

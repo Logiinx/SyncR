@@ -97,6 +97,7 @@ import CloseButton from './CloseButton'
 import { PhoneLockSettings } from './PhoneLockSettings'
 import PinDialog, { type PinDialogMode } from './PinDialog'
 import { usePinLock } from './appLock'
+import { useShortcutText } from './shortcuts'
 import { getKey } from './crypto'
 import { ALL_DAY_ALERTS, allDayAlertText, saveAllDayAlert, useAllDayAlert } from './eventAlerts'
 import PostponeSetting from './PostponeSetting'
@@ -235,6 +236,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const mouseBattery = useMouseBattery()
   const blackScreen = useBlackScreen()
   const quickCard = useQuickCard()
+  const quickCardKeys = useShortcutText('quickCard')
   const keyboardLanguage = useKeyboardLanguage()
   const windowLayout = useWindowLayout()
   const hardware = useHardware()
@@ -256,6 +258,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
 
   // PIN lock (PC, pinLock.ts): needs sync set up (its passphrase opens a forgotten PIN)
   const pinOn = usePinLock()
+  const lockKeys = useShortcutText('lock')
   const [pinDialog, setPinDialog] = useState<PinDialogMode | null>(null)
   const [syncReady, setSyncReady] = useState<boolean | null>(null)
   // Phone (PhoneSettings.tsx): pairing with the PC opens in place of Settings
@@ -741,7 +744,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <h4 className="settings-card-sub">{t('Board')}</h4>
       <SettingRow
         label={t('Quick card')}
-        desc={t('Ctrl+Alt+N writes a Board card, or in a note, from any app.')}
+        desc={quickCardKeys ? t('{keys} writes a Board card, or in a note, from any app.', { keys: quickCardKeys }) : t('Its shortcut is off: see the Shortcuts page.')}
         about={t('A small box opens over the app you’re in. Enter saves the text, Tab picks a note instead of the Board, Escape closes the box and keeps the text. Off: other apps can use these keys.')}
       >
         <input type="checkbox" checked={quickCard.on} onChange={(e) => saveQuickCard({ on: e.target.checked })} />
@@ -774,7 +777,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           <>
             {!pinOn && syncReady === false && `${t('Set up sync first.')} `}
             {t('Until you type it, your notes, sign-ins and sync key stay locked.')}{' '}
-            {t('To lock SyncR while it runs: Ctrl+Alt+L, or the tray icon’s menu.')}
+            {lockKeys ? t('To lock SyncR while it runs: {keys}, or the tray icon’s menu.', { keys: lockKeys }) : t('To lock SyncR while it runs: the tray icon’s menu.')}
           </>
         }
       >

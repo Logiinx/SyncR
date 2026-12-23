@@ -7,12 +7,13 @@ import {
   useTakenShortcuts, waitForKeys, type ShortcutId,
 } from './shortcuts'
 
-// A shortcut you can change (Settings → Shortcuts and Window Layout, mockup rebind-shortcuts.html
+// A shortcut you can change (Settings → Shortcuts, Window Layout and Black screen, mockup rebind-shortcuts.html
 // 1A): click its keys, press the new ones, saved at once. Refused ones say why under the name, and
 // the box still waits.
 
-export default function ShortcutRow({ id, desc }: { id: ShortcutId; desc?: string }) {
-  return <Row ids={[id]} desc={desc} />
+// label: on its module's own page, where its name would say the page's title again
+export default function ShortcutRow({ id, desc, about, label }: { id: ShortcutId; desc?: string; about?: string; label?: string }) {
+  return <Row ids={[id]} desc={desc} about={about} label={label} />
 }
 
 // The four corners in one row (mockup 2B): click the one to change, ↺ puts all four back
@@ -20,7 +21,7 @@ export function CornersRow({ about }: { about?: string }) {
   return <Row ids={CORNERS} desc={t('Again: the next screen.')} about={about} />
 }
 
-function Row({ ids, desc, about }: { ids: ShortcutId[]; desc?: string; about?: string }) {
+function Row({ ids, desc, about, label }: { ids: ShortcutId[]; desc?: string; about?: string; label?: string }) {
   const all = useChangedShortcuts()
   const changed = ids.some((id) => all[id] !== undefined)
   const takenNow = useTakenShortcuts()
@@ -146,7 +147,7 @@ function Row({ ids, desc, about }: { ids: ShortcutId[]; desc?: string; about?: s
   else if (waiting) line = shortcutKeys(waiting) ? t('Esc: keep {keys}.', { keys: text(waiting) }) : t('Esc: leave it off.')
   else if (taken.length) line = red(several ? t('{keys}: taken by another app', { keys: taken.map(text).join(', ') }) : t('Taken by another app'))
   return (
-    <SettingRow label={name} desc={line} about={about}>
+    <SettingRow label={label ?? name} desc={line} about={about}>
       <span className="settings-keys" ref={controls}>
         {/* The icons after the boxes: they stay lined up, and don't move when clicked */}
         {several ? <span className="settings-keys-corners">{boxes}</span> : boxes}

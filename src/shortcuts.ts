@@ -102,6 +102,7 @@ function subscribe(listener: () => void) {
 }
 
 export const useChangedShortcuts = () => useSyncExternalStore(subscribe, () => changed)
+export const onShortcutsChange = subscribe
 
 export const defaultKeys = (id: ShortcutId): Keys => DEFAULTS[id]
 export const shortcutKeys = (id: ShortcutId): Keys | null => (changed[id] === undefined ? DEFAULTS[id] : changed[id])
@@ -152,6 +153,13 @@ export function heldText({ ctrl, alt, shift }: { ctrl: boolean; alt: boolean; sh
 export function shortcutText(id: ShortcutId) {
   const now = shortcutKeys(id)
   return now ? keysText(now) : undefined
+}
+
+// The same for a text that stays on screen, as its keys can change under it. Turned off: it needs
+// other words
+export function useShortcutText(id: ShortcutId) {
+  useChangedShortcuts()
+  return shortcutText(id)
 }
 
 // ---------- Choosing new keys ----------

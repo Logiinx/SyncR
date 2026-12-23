@@ -103,6 +103,7 @@ fn quit_after_last_sync(app: &tauri::AppHandle) {
 #[derive(serde::Deserialize)]
 struct TrayLock {
   text: String,
+  keys: Option<String>, // none: its shortcut is turned off
   on: bool,
 }
 
@@ -121,8 +122,12 @@ fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String, send: Optio
     if let Some(send) = &send {
       items.push(send);
     }
-    // Only with the PIN lock on. Its keys only show here: app_lock.rs holds them.
-    let lock = lock.map(|lock| MenuItem::with_id(&app, "lock-now", lock.text, lock.on, Some("Ctrl+Alt+L"))).transpose().map_err(|e| e.to_string())?;
+    // Only with the PIN lock on. Its keys only show here: hotkeys.rs holds them. After a tab Windows
+    // puts them on the right; given as an accelerator, names like "Maj" or "é" would be refused.
+    let lock = lock.map(|lock| {
+      let text = lock.keys.map_or(lock.text.clone(), |keys| format!("{}\t{keys}", lock.text));
+      MenuItem::with_id(&app, "lock-now", text, lock.on, None::<&str>)
+    }).transpose().map_err(|e| e.to_string())?;
     if let Some(lock) = &lock {
       items.push(lock);
     }

@@ -19,6 +19,7 @@ import { deleteMutedSound, mutedSoundSpace } from './mutedSound'
 import { fileSize } from './mailFiles'
 import { saveSectionColors, sectionColor, useSectionColors, type SectionName } from './videoSections'
 import { isPcApp } from './platform'
+import { useShortcutText } from './shortcuts'
 
 const FOREVER = 'forever' // i18n-ok: the dropdown's value for "Forever"
 
@@ -45,6 +46,7 @@ function problemText(problem: unknown): string {
 // Settings → Video (also the Video tab's gear): the list, hover cards, player, YouTube and the
 // video window's extensions. The extensions' files and everything else: video_extensions.rs
 export default function VideoSection() {
+  const linkKeys = useShortcutText('videoLink')
   const [player, setPlayer] = useState(loadPlayerSettings)
   // The app's black background makes the player black too (playerBlack): the switch shows it, grayed
   const appBlack = loadAppearance().background !== 'gray' // i18n-ok
@@ -237,7 +239,7 @@ export default function VideoSection() {
         <SettingRow
           label={t('Pasted video link')}
           desc={t('What Ctrl+V does with a copied video link.')}
-          about={t('In the Video tab. Ctrl+Alt+Shift+V does the same anywhere in Windows.')}
+          about={linkKeys ? t('In the Video tab. {keys} does the same anywhere in Windows.', { keys: linkKeys }) : t('In the Video tab.')}
         >
           <select value={player.copiedLink} onChange={(e) => updatePlayer({ copiedLink: e.target.value as PlayerSettings['copiedLink'] })}>
             <option value="queue">{t('First in the Queue')}</option>

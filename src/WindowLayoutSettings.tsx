@@ -5,7 +5,7 @@ import ContextMenu from './ContextMenu'
 import { firstLetter } from './MailCards'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import ShortcutRow, { CornersRow } from './ShortcutRow'
-import { retryTakenShortcuts } from './shortcuts'
+import { retryTakenShortcuts, shortcutName, useShortcutText } from './shortcuts'
 import { t } from './i18n'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 import { FillSwitch } from './tabLines'
@@ -21,6 +21,7 @@ const appColor = (index: number) => `var(--text-${COLORS[index % COLORS.length]}
 
 export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: () => void }) {
   const settings = useWindowLayout()
+  const saveKeys = useShortcutText('saveWindow')
   useEffect(checkIconSizes, [])
   useEffect(retryTakenShortcuts, [])
   return (
@@ -28,7 +29,9 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
       <ModuleSwitch
         name={t('Window Layout')}
         desc={t('Puts your windows back where you want them.')}
-        about={t('Save a window’s place with Ctrl+Alt+S: it goes back there by itself each time the app opens. Off: windows are left alone.')}
+        about={saveKeys
+          ? t('Save a window’s place with {keys}: it goes back there by itself each time the app opens. Off: windows are left alone.', { keys: saveKeys })
+          : t('A saved window goes back to its place by itself each time the app opens. Off: windows are left alone.')}
         on={settings.on}
         onChange={setWindowLayoutOn}
       />
@@ -47,7 +50,9 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
         {settings.apps.length ? (
           <SavedWindows apps={settings.apps} />
         ) : (
-          <p className="window-layout-empty">{t('No saved windows yet. Press Ctrl+Alt+S on a window to save it.')}</p>
+          <p className="window-layout-empty">{saveKeys
+            ? t('No saved windows yet. Press {keys} on a window to save it.', { keys: saveKeys })
+            : t('No saved windows yet. To save one, first give “{name}” its keys above.', { name: shortcutName('saveWindow') })}</p>
         )}
       </fieldset>
     </>
@@ -127,7 +132,7 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
 }
 
 // One saved app: its line (icon, name, where it goes), and once opened its settings under it.
-// Right-click: Delete (no question: Ctrl+Alt+S saves it again).
+// Right-click: Delete (no question: its shortcut saves it again).
 function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
   app: WindowApp
   color: string
@@ -138,6 +143,7 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
   onHot: (on: boolean) => void
   onMenu: (e: React.MouseEvent) => void
 }) {
+  const saveKeys = useShortcutText('saveWindow')
   const [title, setTitle] = useState(app.title) // typed, saved when the box is left
   const saveTitle = () => {
     if (title.trim() && title.trim() !== app.title) changeWindowApp(app.id, { title: title.trim() })
@@ -170,7 +176,7 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
       </button>
       {open && (
         <>
-          <SettingRow sub label={t('Mode')} desc={app.remember ? t('Saved each time you move or close it.') : t('Changes only with Ctrl+Alt+S.')}>
+          <SettingRow sub label={t('Mode')} desc={app.remember ? t('Saved each time you move or close it.') : saveKeys ? t('Changes only with {keys}.', { keys: saveKeys }) : t('Changes only when you save it again.')}>
             <select value={app.remember ? 'left' : 'fixed'} onChange={(e) => changeWindowApp(app.id, { remember: e.target.value === 'left' })}>
               <option value="fixed">{t('Fixed|window layout')}</option>
               <option value="left">{t('Where I left it')}</option>

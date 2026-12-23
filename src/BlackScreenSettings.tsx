@@ -1,4 +1,7 @@
+import { useEffect } from 'react'
 import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
+import ShortcutRow from './ShortcutRow'
+import { retryTakenShortcuts } from './shortcuts'
 import { decimal, percentText, t } from './i18n'
 import {
   DARKEN_AFTER_DEFAULT,
@@ -8,7 +11,6 @@ import {
   DARKNESS_MIN,
   MOVING_DARKNESS_MIN,
   MOVING_DEFAULT,
-  SHORTCUT,
   saveBlackScreen,
   useBlackScreen,
 } from './blackScreen'
@@ -20,6 +22,7 @@ export default function BlackScreenSection() {
   const settings = useBlackScreen()
   const { monitors, main, names } = useMonitors()
   const { screens, ratio } = layout(monitors, main, names)
+  useEffect(retryTakenShortcuts, [])
 
   // The first time it's turned on, every screen but the main one is picked
   function toggle(on: boolean) {
@@ -43,9 +46,7 @@ export default function BlackScreenSection() {
         onChange={toggle}
       />
       <fieldset className="settings-part" disabled={!settings.on}>
-        <SettingRow label={t('Shortcut')} desc={t('Turns the black on or off from anywhere in Windows.')} about={t('Even while a video or game is full screen. Works while SyncR runs.')}>
-          <span className="settings-status">{SHORTCUT}</span>
-        </SettingRow>
+        <ShortcutRow id="blackScreen" label={t('Shortcut')} desc={t('Turns the black on or off from anywhere in Windows.')} about={t('Even while a video or game is full screen. Works while SyncR runs.')} />
         <SettingRow className="settings-row-tall settings-row-picture" label={t('Screens to cover')} desc={t('Click a screen to cover it, again to leave it.')}>
           <div className="screens-picture" style={pictureStyle(ratio)}>
             {screens.map((screen) => {
