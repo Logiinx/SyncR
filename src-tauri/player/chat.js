@@ -302,6 +302,35 @@ function addLines(all) {
   showNote('')
 }
 
+// ---- Still emotes while paused --------------------------------------------------------------------
+// Moving emotes make the browser draw the window again and again: 15 to 20 % of a processor core on
+// a busy chat, video paused. A page can't pause a picture, so a drawn copy takes its place.
+function stillEmote(image) {
+  if (!image.complete || !image.naturalWidth) return // still loading: done once it's in (below)
+  const copy = document.createElement('canvas')
+  copy.width = image.naturalWidth * 2 // the 2x picture's own pixels
+  copy.height = image.naturalHeight * 2
+  copy.getContext('2d').drawImage(image, 0, 0, copy.width, copy.height)
+  // What the hover card reads
+  copy.className = image.className
+  copy.alt = image.alt
+  Object.assign(copy.dataset, image.dataset)
+  copy.moving = image
+  image.replaceWith(copy)
+  if (tipOn === image) tipOn = copy
+}
+video.addEventListener('pause', () => chatList.querySelectorAll('img.chat-emote').forEach(stillEmote))
+video.addEventListener('play', () => {
+  for (const copy of chatList.querySelectorAll('canvas.chat-emote')) {
+    copy.replaceWith(copy.moving)
+    if (tipOn === copy) tipOn = copy.moving
+  }
+})
+// Emotes that arrive while paused (after a jump)
+chatList.addEventListener('load', (event) => {
+  if (video.paused && event.target.matches('img.chat-emote')) stillEmote(event.target)
+}, true)
+
 // ---- Hover card on emotes and badges: at once, unlike the browser's tooltip -----------------------
 const tip = document.createElement('div')
 tip.id = 'chat-tip'

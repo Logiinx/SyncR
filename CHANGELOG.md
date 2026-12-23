@@ -32,6 +32,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** thin progress line under the picture: ⚙️ → Progress bar
 - **New:** Twitch, black bars: picture in the middle, top or bottom: ⚙️ → Picture
 - **Better:** ⚙️ → Progress bar: a small drawing shows what each option does
+- **Better:** Twitch chat: emotes stay still while paused, much lighter for the PC
 - **Changed:** ⚙️ → Miscellaneous is now Progress bar, with clearer names
 
 **Sync**
