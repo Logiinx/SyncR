@@ -108,6 +108,8 @@
     "allow-muted-sound-space",
     "allow-delete-muted-sound",
     "allow-start-link-shortcut",
+    "allow-app-locked",
+    "allow-lock-shortcut",
     "allow-quick-card-config",
     "allow-quick-card-saved",
     "allow-quick-card-notes",

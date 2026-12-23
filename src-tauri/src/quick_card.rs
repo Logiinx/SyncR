@@ -98,7 +98,12 @@ fn step(from: Stage, to: Stage) -> bool {
 #[tauri::command]
 pub fn quick_card_config(app: AppHandle, config: Config) {
   let on = config.on;
+  let locks = config.locked.is_some();
   *lock(&CONFIG) = config;
+  // Locked with the box open: it can list the notes' names. What was typed stays in it.
+  if locks {
+    close_box(&app);
+  }
   if !on && SHORTCUT_THREAD.get().is_none() {
     return;
   }
@@ -169,6 +174,12 @@ fn pressed(app: &AppHandle) {
   // Off: turned off just now
   if lock(&CONFIG).on && !locked() {
     open(app, false);
+  }
+}
+
+fn close_box(app: &AppHandle) {
+  if step(Stage::Open, Stage::Closing) {
+    tell_page(app, "closeQuickCard", "");
   }
 }
 
@@ -419,6 +430,10 @@ pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Op
     "ready" => {
       if !step(Stage::Opening, Stage::Open) {
         return;
+      }
+      // Locked while it was being drawn
+      if lock(&CONFIG).locked.is_some() {
+        return close_box(&app);
       }
       if let Some(window) = app.get_webview_window(QUICK_CARD) {
         place(&window, width.unwrap_or(464.0), height.unwrap_or(400.0));

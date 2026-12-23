@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { isLocked } from './appLock'
 import { t } from './i18n'
 import { currentZoom } from './appearance'
 
@@ -12,6 +13,7 @@ export const GOOGLE_MESSAGES = 'com.google.android.apps.messaging' // i18n-ok
 const BAR_HEIGHT = 36 // as the video window's bar (videoPlayer.ts)
 
 export async function openGoogleMessages() {
+  if (isLocked()) return // hidden while SyncR is locked (messages_window.rs)
   const css = getComputedStyle(document.documentElement)
   const colors = Object.fromEntries(['--bg', '--border', '--hover', '--text', '--text-dim'].map((name) => [name, css.getPropertyValue(name).trim()]))
   const zoom = currentZoom()

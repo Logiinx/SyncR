@@ -239,6 +239,8 @@ export const settings = {
   'Asks for a PIN when SyncR starts.': 'Demande un code PIN au démarrage de SyncR.',
   'Until you type it, your notes, sign-ins and sync key stay locked.':
     'Tant que vous ne l’avez pas tapé, vos notes, vos connexions et votre clé de synchronisation restent verrouillées.',
+  'To lock SyncR while it runs: Ctrl+Alt+L, or the tray icon’s menu.':
+    'Pour verrouiller SyncR sans le quitter : Ctrl+Alt+L, ou le menu de son icône dans la zone de notification.',
   'Change PIN…': 'Changer le PIN…',
   // The phone's (PhoneLockSettings.tsx)
   'Lock with your fingerprint': 'Verrouiller par empreinte',
@@ -665,6 +667,8 @@ export const settings = {
   // The phone clipboard (phoneClipboard.ts): the 📱 list's icon, Settings → Shortcuts, the pop-up's line
   'Send the clipboard to the phone': 'Envoyer le presse-papiers au téléphone',
   'Send the copied text to the phone': 'Envoyer le texte copié au téléphone',
+  'Lock SyncR': 'Verrouiller SyncR',
+  'Asks for the PIN. Reminders and sync go on.': 'Demande le code PIN. Rappels et synchro continuent.',
   'Sent to {name}': 'Envoyé à {name}',
   'Text from {name} copied': 'Texte de {name} copié',
   'Link from {name} opened': 'Lien de {name} ouvert',

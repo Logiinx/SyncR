@@ -49,6 +49,8 @@ fn main() {
     "muted_sound_space",
     "delete_muted_sound",
     "start_link_shortcut",
+    "app_locked",
+    "lock_shortcut",
     "quick_card_config",
     "quick_card",
     "quick_card_save",

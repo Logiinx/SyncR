@@ -39,6 +39,16 @@ const saving = new Map<string, number>() // per key: this window's saves not on 
 // With the PIN lock on, LOCAL_KEY_SECRET holds its lockboxes (JSON, pinLock.ts) instead of the key
 export const pinLockOn = () => getSecret(LOCAL_KEY_SECRET)?.startsWith('{') ?? false
 
+// The PIN lock was turned on or off (pinLock.ts)
+const pinLockListeners = new Set<() => void>()
+export function onPinLockChange(listener: () => void) {
+  pinLockListeners.add(listener)
+  return () => {
+    pinLockListeners.delete(listener)
+  }
+}
+export const pinLockChanged = () => pinLockListeners.forEach((listener) => listener())
+
 async function decrypt(key: string, stored: string | null) {
   if (stored === null || !stored.startsWith(MARK)) return stored // not encrypted (yet)
   try {

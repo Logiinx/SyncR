@@ -4,6 +4,7 @@
 // only), above Google's page. Both keep their own storage (google-messages in the app's data), so
 // the phone is paired once and SyncR's own storage stays apart. Closing it ends it (memory freed).
 use super::window_place;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 
 pub const MESSAGES_WINDOW: &str = "google-messages";
@@ -165,6 +166,32 @@ pub async fn open_messages_window(app: tauri::AppHandle, bar: String, bar_height
   let _ = window.set_focus();
   let _ = site.set_focus();
   Ok(())
+}
+
+// Hidden by hide_while_locked: shown again once unlocked
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+// SyncR locked (appLock.ts): the chats aren't left on screen. Hidden, not closed: a message being
+// written stays. Windows' own calls: shown again without taking the keyboard, and Tauri still
+// counts it as shown.
+pub fn hide_while_locked(app: &tauri::AppHandle, locked: bool) {
+  use windows_sys::Win32::Foundation::HWND;
+  use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindowVisible, ShowWindow, SW_HIDE, SW_SHOWNA};
+  let Some(hwnd) = app.get_window(MESSAGES_WINDOW).and_then(|window| window.hwnd().ok()) else {
+    HIDDEN.store(false, Ordering::SeqCst); // closed
+    return;
+  };
+  let hwnd = hwnd.0 as HWND;
+  unsafe {
+    if !locked {
+      if HIDDEN.swap(false, Ordering::SeqCst) {
+        ShowWindow(hwnd, SW_SHOWNA);
+      }
+    } else if IsWindowVisible(hwnd) != 0 {
+      HIDDEN.store(true, Ordering::SeqCst);
+      ShowWindow(hwnd, SW_HIDE);
+    }
+  }
 }
 
 // The clicks on its bar: the window's buttons and moving it

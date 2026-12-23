@@ -10,6 +10,7 @@ import { useQuickCard } from './quickCardSave'
 import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
 import { usePairing } from './phoneLink'
+import { usePinLock } from './appLock'
 
 // Settings → Shortcuts (user, 2026-12-16; mockup shortcuts-page.html 1A): every SyncR shortcut,
 // view only, in groups by where it works. Only what works here: a module turned off, or one this
@@ -31,6 +32,7 @@ export default function ShortcutsSection() {
   const hardware = useHardware()
   const spotify = useSpotify()
   const paired = usePairing() !== null // Ctrl+Alt+C exists only then (phoneClipboard.ts)
+  const pinLock = usePinLock() // Ctrl+Alt+L too (appLock.ts)
   const video = hasVideo() && videoAllowed && videoModule
   const widgets = pc && (hardware.on || spotify.on)
 
@@ -100,6 +102,7 @@ export default function ShortcutsSection() {
       title: t('Anywhere in Windows'),
       lines: [
         pc && quickCard.on && { name: t('Quick card'), desc: t('Enter saves it. Shift+Enter: new line. Tab: into a note.'), keys: [keys('Ctrl', 'Alt', 'N')] }, // i18n-ok
+        pc && pinLock && { name: t('Lock SyncR'), desc: t('Asks for the PIN. Reminders and sync go on.'), keys: [keys('Ctrl', 'Alt', 'L')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Save the window in front'), keys: [keys('Ctrl', 'Alt', 'S')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Put it back'), keys: [keys('Ctrl', 'Alt', 'R')] }, // i18n-ok
         pc && windowLayout.on && { name: t('Put back every saved window'), keys: [keys('Ctrl', 'Alt', shift, 'R')] }, // i18n-ok

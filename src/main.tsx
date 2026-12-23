@@ -17,6 +17,8 @@ import CrashBoundary from './CrashBoundary'
 import { CrashScreen } from './CrashMessage'
 import { appSignInLink } from './signIn'
 import LockScreen from './LockScreen'
+import LockCover from './LockCover'
+import { startAppLock, unlocked } from './appLock'
 import { followLanguageChoice, startTrayTexts } from './language'
 import { followTabColors } from './tabColors'
 import { followSectionColors, followSectionOrder } from './videoSections'
@@ -34,6 +36,7 @@ import { startAirPurifier } from './purifierLive'
 import { startPurifierStrip } from './purifierStrip'
 import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
+import { isPcApp } from './platform'
 import { startPhoneLink } from './phoneLink'
 import { startPhoneClipboard } from './phoneClipboard'
 import { startPhoneFiles } from './phoneFiles'
@@ -108,10 +111,19 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     startQuickCard().catch(console.error)
     startSharedCards().catch(console.error)
     root.render(page('app', <App />))
+    if (isPcApp()) {
+      const cover = document.createElement('div')
+      cover.className = 'lock-cover'
+      document.body.append(cover)
+      createRoot(cover).render(page('cover', <LockCover />))
+    }
     ready()
   }
-  if (state === 'locked') lockQuickCard()
-  if (state === 'locked') root.render(page('locked', <LockScreen onUnlocked={showApp} />))
+  if (!isPopup) startAppLock(state === 'locked')
+  if (state === 'locked') {
+    lockQuickCard()
+    root.render(page('locked', <LockScreen onUnlocked={() => { unlocked(); showApp() }} />))
+  }
   else if (state === 'key-missing') root.render(page('key-missing', <KeyMissing />))
   else if (isPopup) {
     followLanguageChoice()

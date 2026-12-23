@@ -1,10 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
 import { liveQuery } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { isLocked, onLockChange } from './appLock'
 import { changed, db } from './db'
 import { setLanguageChoice, subscribe, t, validChoice, type LanguageChoice } from './i18n'
 import { isPcApp } from './platform'
 import { currentPairing, onPairingChange } from './phoneLink'
+import { onPinLockChange, pinLockOn } from './secrets'
 
 // The language picked in Settings: synced, so every device follows it. "device" lets each one
 // follow its own system language. Nothing saved yet: same as "device".
@@ -31,14 +33,18 @@ export function followLanguageChoice() {
 
 // The tray menu is drawn by Windows, not by the page, so it gets its words sent over: at start
 // (before the PIN lock, the language is known by then) and when the language changes. "Send
-// clipboard to phone" only while a phone is paired (phoneClipboard.ts): sent again when that changes.
+// clipboard to phone" only while a phone is paired (phoneClipboard.ts), "Lock now" only with the PIN
+// lock on, gray while locked (appLock.ts): sent again when that changes.
 export function startTrayTexts() {
   if (!isPcApp()) return
   const send = () => {
     const phone = currentPairing() ? t('Send clipboard to phone') : null
-    invoke('set_tray_texts', { open: t('Open SyncR'), quit: t('Quit SyncR'), send: phone }).catch(console.error)
+    const lock = pinLockOn() ? { text: t('Lock now'), on: !isLocked() } : null
+    invoke('set_tray_texts', { open: t('Open SyncR'), quit: t('Quit SyncR'), send: phone, lock }).catch(console.error)
   }
   void send()
   subscribe(() => void send())
   onPairingChange(() => void send())
+  onPinLockChange(send)
+  onLockChange(send)
 }

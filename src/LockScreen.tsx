@@ -12,11 +12,12 @@ import { changePin, MAX_TRIES, MIN_PIN_LENGTH, turnPinOff, unlockWithPassphrase,
 // An empty page on purpose: nothing about the notes shows, not even the tabs. Only the window
 // buttons, which also show the window at start (or keep it in the tray) like the app's.
 // PIN → app. Forgot it, or MAX_TRIES wrong ones → passphrase → a new PIN (or the lock off) → app.
+// Also over the running app (`running`, LockCover.tsx): the notes are open behind it then.
 // No way back if both are forgotten: sync needs the passphrase too (the phone keeps the notes).
 
 type Step = 'pin' | 'passphrase' | 'new-pin'
 
-function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
+function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?: boolean }) {
   useLanguage()
   const [step, setStep] = useState<Step>(wrongTries() >= MAX_TRIES ? 'passphrase' : 'pin')
   const [value, setValue] = useState('')
@@ -71,7 +72,7 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
         setBusy(false)
         return go('passphrase')
       }
-      openWithKey(key, false)
+      if (!running) openWithKey(key, false)
       setBusy(false)
       if (step === 'passphrase') go('new-pin')
       else onUnlocked()
@@ -98,7 +99,7 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
   return (
     <div className="lock-screen">
       <header className="lock-screen-bar" data-tauri-drag-region>
-        <WindowControls />
+        <WindowControls buttonsOnly={running} />
       </header>
       <div className="lock-screen-body" data-tauri-drag-region>
         <form

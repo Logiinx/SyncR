@@ -96,7 +96,7 @@ import Spinner from './Spinner'
 import CloseButton from './CloseButton'
 import { PhoneLockSettings } from './PhoneLockSettings'
 import PinDialog, { type PinDialogMode } from './PinDialog'
-import { pinLockOn } from './secrets'
+import { usePinLock } from './appLock'
 import { getKey } from './crypto'
 import { ALL_DAY_ALERTS, allDayAlertText, saveAllDayAlert, useAllDayAlert } from './eventAlerts'
 import PostponeSetting from './PostponeSetting'
@@ -255,7 +255,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const [showWhatsNew, setShowWhatsNew] = useState(false)
 
   // PIN lock (PC, pinLock.ts): needs sync set up (its passphrase opens a forgotten PIN)
-  const [pinOn, setPinOn] = useState(pinLockOn)
+  const pinOn = usePinLock()
   const [pinDialog, setPinDialog] = useState<PinDialogMode | null>(null)
   const [syncReady, setSyncReady] = useState<boolean | null>(null)
   // Phone (PhoneSettings.tsx): pairing with the PC opens in place of Settings
@@ -303,7 +303,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   useBack(() => (searching ? search('') : setPhoneOpen(false)), !replaced && (searching || (narrow && phoneOpen)), bodyRef)
 
   if (showRules) return <ColorRulesDialog onClose={() => setShowRules(false)} />
-  if (pinDialog) return <PinDialog mode={pinDialog} onClose={() => { setPinDialog(null); setPinOn(pinLockOn()) }} />
+  if (pinDialog) return <PinDialog mode={pinDialog} onClose={() => setPinDialog(null)} />
   if (showWhatsNew) return <WhatsNewDialog releases={recentReleases()} onClose={() => setShowWhatsNew(false)} />
   if (pcPair) return <PcPairWindow onClose={() => setPcPair(false)} />
 
@@ -773,7 +773,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         about={
           <>
             {!pinOn && syncReady === false && `${t('Set up sync first.')} `}
-            {t('Until you type it, your notes, sign-ins and sync key stay locked.')}
+            {t('Until you type it, your notes, sign-ins and sync key stay locked.')}{' '}
+            {t('To lock SyncR while it runs: Ctrl+Alt+L, or the tray icon’s menu.')}
           </>
         }
       >

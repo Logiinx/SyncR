@@ -11,6 +11,7 @@ export const app = {
   // The tray icon's menu (language.ts)
   'Open SyncR': 'Ouvrir SyncR',
   'Quit SyncR': 'Quitter SyncR',
+  'Lock now': 'Verrouiller maintenant', // the tray menu, with the PIN lock on
   'Send clipboard to phone': 'Envoyer le presse-papiers au téléphone',
   Color: 'Couleur',
   Remove: 'Retirer',

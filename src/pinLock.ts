@@ -1,7 +1,7 @@
 import { scryptAsync } from '@noble/hashes/scrypt.js'
 import { t } from './i18n'
 import { decrypt, encrypt, fromBase64, getKey, passphraseKey, passphraseSettings, toBase64 } from './crypto'
-import { getSecret, LOCAL_KEY_SECRET, pinLockOn, saveSignInsAgain, setSecret } from './secrets'
+import { getSecret, LOCAL_KEY_SECRET, pinLockChanged, pinLockOn, saveSignInsAgain, setSecret } from './secrets'
 import { currentSealKey } from './sealing'
 import { sealedDb } from './db'
 
@@ -57,7 +57,7 @@ async function openBox(key: CryptoKey, box: string) {
 const openPinBox = (lock: Lock, pin: string) =>
   pinKey(pin, lock.pin.salt, lock.pin).then((key) => openBox(key, lock.pin.box))
 
-// ---------- Unlocking (lock screen) ----------
+// ---------- Unlocking (lock screen, and the cover while SyncR runs: LockCover.tsx) ----------
 
 // The local key, or null (wrong PIN, counted; or too many wrong tries: passphrase only)
 export async function unlockWithPin(pin: string) {
@@ -140,5 +140,6 @@ async function saveLock(value: string, before: string) {
     await setSecret(LOCAL_KEY_SECRET, before)
     throw new Error(t('Windows couldn’t store it, nothing changed'))
   }
+  pinLockChanged()
   await saveSignInsAgain()
 }

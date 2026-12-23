@@ -9330,6 +9330,22 @@ button {
   padding: 16px;
 }
 
+/* Locked while SyncR runs (LockCover.tsx): over everything, the app hidden behind it */
+.lock-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--bg);
+}
+
+.lock-cover:empty {
+  display: none;
+}
+
+.app-locked body > :not(.lock-cover) {
+  visibility: hidden;
+}
+
 /* No box around it, like the phone's fingerprint lock (AppLock.kt) */
 .dialog.lock-card {
   display: flex;

@@ -17,6 +17,8 @@ mod link_shortcut;
 #[cfg(windows)]
 mod quick_card;
 #[cfg(windows)]
+mod app_lock;
+#[cfg(windows)]
 mod win_clipboard;
 #[cfg(windows)]
 mod mouse_battery;
@@ -94,10 +96,18 @@ fn quit_after_last_sync(app: &tauri::AppHandle) {
   });
 }
 
+// "Lock now" (appLock.ts). on: false = gray, locked already
+#[cfg(windows)]
+#[derive(serde::Deserialize)]
+struct TrayLock {
+  text: String,
+  on: bool,
+}
+
 // The tray menu's words, in the app's language: the page sends them at start and when it changes
 #[cfg(windows)]
 #[tauri::command]
-fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String, send: Option<String>) -> Result<(), String> {
+fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String, send: Option<String>, lock: Option<TrayLock>) -> Result<(), String> {
   #[cfg(desktop)]
   {
     use tauri::menu::{IsMenuItem, Menu, MenuItem};
@@ -108,6 +118,11 @@ fn set_tray_texts(app: tauri::AppHandle, open: String, quit: String, send: Optio
     let mut items: Vec<&dyn IsMenuItem<tauri::Wry>> = vec![&open];
     if let Some(send) = &send {
       items.push(send);
+    }
+    // Only with the PIN lock on. Its keys only show here: app_lock.rs holds them.
+    let lock = lock.map(|lock| MenuItem::with_id(&app, "lock-now", lock.text, lock.on, Some("Ctrl+Alt+L"))).transpose().map_err(|e| e.to_string())?;
+    if let Some(lock) = &lock {
+      items.push(lock);
     }
     items.push(&quit);
     let menu = Menu::with_items(&app, &items).map_err(|e| e.to_string())?;
@@ -687,6 +702,8 @@ pub fn run() {
       muted_sound::muted_sound_space,
       muted_sound::delete_muted_sound,
       link_shortcut::start_link_shortcut,
+      app_lock::app_locked,
+      app_lock::lock_shortcut,
       quick_card::quick_card_config,
       quick_card::quick_card,
       quick_card::quick_card_save,
@@ -820,6 +837,7 @@ pub fn run() {
             "open" => show_main(app),
             "quit" => quit_after_last_sync(app),
             "phone-clipboard" => phone_clipboard::pc::send_copied(app),
+            "lock-now" => app_lock::lock_now(app),
             _ => {}
           })
           .on_tray_icon_event(|tray, event| {

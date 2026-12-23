@@ -16,12 +16,17 @@ let shownAtStart = false // once: a crash while SyncR is in the tray (CrashScree
 // Minimize / maximize / close, drawn by us because the Windows title bar is hidden.
 // Icons: 10×10, same line weight, drawn fully inside the box so nothing gets clipped.
 // Only in the desktop app; the browser/phone version shows nothing.
-function WindowControls() {
+// buttonsOnly: over the app (LockCover.tsx), whose own ones already show the window and handle closing.
+function WindowControls({ buttonsOnly }: { buttonsOnly?: boolean }) {
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
     if (!isPcApp()) return
     const win = getCurrentWindow()
+    const refresh = () => win.isMaximized().then(setMaximized)
+    refresh()
+    const stopResize = win.onResized(refresh)
+    if (buttonsOnly) return () => void stopResize.then((unlisten) => unlisten())
     // The window starts hidden and was already moved to its saved place (lib.rs):
     // show it now that the app has drawn its first screen, so it appears in one go.
     // Started by Windows at sign-in ("Start with Windows") with "Start hidden"
@@ -30,9 +35,6 @@ function WindowControls() {
       if (!(byWindows && loadBackground().startHidden)) win.show().then(() => win.setFocus())
     })
     shownAtStart = true
-    const refresh = () => win.isMaximized().then(setMaximized)
-    refresh()
-    const stopResize = win.onResized(refresh)
     // Every way of closing (✕, Alt+F4, taskbar):
     // - "Close to the tray" on: hide instead; SyncR keeps running (sync, reminders).
     //   Quit is in the tray icon's menu.
@@ -56,7 +58,7 @@ function WindowControls() {
       stopClose.then((unlisten) => unlisten())
       stopQuit.then((unlisten) => unlisten())
     }
-  }, [])
+  }, [buttonsOnly])
 
   if (!isPcApp()) return null
   const win = getCurrentWindow()
