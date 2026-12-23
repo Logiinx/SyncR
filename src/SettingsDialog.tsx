@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Command, Cpu, Fan, Gamepad2, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, NotebookPen, Palette, Play, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Cloud, Command, Cpu, Fan, Gamepad2, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, NotebookPen, Palette, Play, Smartphone, Video } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -37,6 +37,8 @@ import HardwareSection from './HardwareSettings'
 import { AdminHelperGroup } from './AdminHelperSettings'
 import { ScreenWindowsIcon, SpotifyIcon } from './settingsIcons'
 import SpotifySection from './SpotifySettings'
+import SyncSection from './SyncSettings'
+import { useSync } from './useSync'
 import AirPurifierSection from './AirPurifierSettings'
 import MouseBatterySection from './MouseBatterySettings'
 import BlackScreenSection from './BlackScreenSettings'
@@ -283,6 +285,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     ...(videoOn ? (['video'] as const) : []),
   ]
   const instant = useInstantStatus()
+  const dropbox = useSync()
   const proxyStatus = useProxyStatus(useConnection() ?? null)
   const steam = useSteamProfile()
   const [calendar, setCalendar] = useState(isGoogleConnected)
@@ -529,6 +532,12 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <ProxyRows status={proxyStatus} />
       <h4 className="settings-card-sub">{t('Other accounts')}</h4>
       <JumpRow
+        label="Dropbox"
+        ok={dropbox.connected && !dropbox.locked}
+        text={!dropbox.connected ? t('Not connected') : dropbox.locked ? t('Passphrase needed') : connectedText(dropbox.account)}
+        onClick={() => openSection('sync')}
+      />
+      <JumpRow
         label="Steam"
         ok={!!steam?.name}
         text={steam?.name ?? (steam?.link ? t('Not checked yet') : t('Not set up'))}
@@ -537,7 +546,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <JumpRow
         label={t('Google Calendar')}
         ok={calendar}
-        text={calendar ? connectedText() : t('Not connected')}
+        text={calendar ? connectedText(googleName()) : t('Not connected')}
         onClick={() => openSection('alerts', '.calendar-part')}
       />
       {mail && (
@@ -786,7 +795,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const showHelper = () => openSection('window', '.admin-helper-title')
   // The sidebar's sections, in the user's order (Phone, Mail and Hardware: PC only; App: its own rows in each app; PC:
   // the Android app only; Video where the Worker allows it), the modules under their heading;
-  // Phone (or PC) and Accounts at the bottom under "Connections". off: a module turned off, grayed.
+  // Sync, Phone (or PC) and Accounts at the bottom under "Connections". off: a module turned off, grayed.
   // Shortcuts last, alone under a line (apart: it's a list, not settings; user 2026-12-16).
   const sections = [
     { id: 'notes', icon: NotebookPen, name: t('Notes'), content: notesCard },
@@ -805,6 +814,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
     { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on },
     { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection onShowHelper={showHelper} />, module: true, off: !windowLayout.on },
+    { id: 'sync', icon: Cloud, name: t('Sync'), content: <SyncSection />, connection: true },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
     { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} />, connection: true },
@@ -909,11 +919,8 @@ function saveSection(id: string) {
   else write(SECTION_KEY, id)
 }
 
-// Google Calendar's state when signed in
-const connectedText = () => {
-  const name = googleName()
-  return name ? t('Connected as {name}', { name }) : t('Connected')
-}
+// A connection that works, with whose it is when known (Dropbox, Google Calendar)
+const connectedText = (name: string | null | undefined) => (name ? t('Connected as {name}', { name }) : t('Connected'))
 
 // A connection's state in the Accounts card: green when it works, cut with … if long
 function Status({ ok, text }: { ok: boolean; text: string }) {
@@ -1062,7 +1069,7 @@ function CalendarRow() {
   }, [])
 
   const status = connected
-    ? connectedText()
+    ? connectedText(googleName())
     : (message ?? (!isComplete(proxy) ? t('Needs the proxy (Accounts)') : t('Not connected')))
 
   async function toggle() {

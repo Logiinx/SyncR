@@ -12,6 +12,10 @@ All notable changes to SyncR. Newest version first.
 - **New:** a message with Restart when SyncR crashes, no more empty window
 - **Better:** Hardware and Window Layout settings show the admin helper (PC only)
 
+**Sync**
+- **New:** Settings → Sync: how it’s doing, and each device’s last sync
+- **Better:** disconnecting Dropbox asks first
+
 ## [2.13.0] - 2026-12-22
 
 **Reminders**

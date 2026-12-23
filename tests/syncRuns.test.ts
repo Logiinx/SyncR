@@ -116,7 +116,8 @@ const { db, deleteNote, registerFlush, saveNoteContent } = await import('../src/
 const { decrypt, encrypt } = await import('../src/crypto')
 const { waitForChanges } = await import('../src/dropbox')
 const { syncNow } = await import('../src/sync')
-const { otherDevices } = await import('../src/devices')
+const { leaveSync, otherDevices } = await import('../src/devices')
+const { isConnected } = await import('../src/dropbox')
 
 const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
@@ -443,5 +444,22 @@ describe('last sync of each device', () => {
       { id: 'phone', device: 'phone', syncedAt: now - MINUTE },
       { id: 'pc', device: 'PC', syncedAt: now - day },
     ])
+  })
+
+  test('disconnected: its own file goes, the others stay, and it is signed out', async () => {
+    await putJson('/devices/other', { id: 'other', device: 'phone', syncedAt: now })
+    await sync()
+    expect(mine()).toHaveLength(2)
+    await leaveSync()
+    expect(mine()).toEqual(['/devices/other'])
+    expect(isConnected()).toBe(false)
+  })
+
+  test('disconnected while offline: signed out all the same', async () => {
+    await sync()
+    before = async () => { throw new TypeError('Failed to fetch') }
+    await leaveSync()
+    expect(isConnected()).toBe(false)
+    expect(mine()).toHaveLength(1)
   })
 })

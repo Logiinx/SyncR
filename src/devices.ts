@@ -1,6 +1,6 @@
-import { decrypt, encrypt, getKey } from './crypto'
+import { decrypt, encrypt, forgetKey, getKey } from './crypto'
 import { deviceName } from './device'
-import { download, listFolder, upload } from './dropbox'
+import { deleteFile, disconnect, download, listFolder, upload } from './dropbox'
 import { read, write } from './localState'
 
 // When each device last synced, for Settings → Sync: /devices/<id> in Dropbox, one small encrypted
@@ -20,6 +20,7 @@ const MINUTE_MS = 60_000
 const AFTER_CHANGES_MS = MINUTE_MS // the page shows minutes: more often would only wake the other devices
 const IDLE_MS = 60 * MINUTE_MS
 const HIDDEN_AFTER_MS = 30 * 24 * 60 * MINUTE_MS
+const LEAVE_MS = 3000 // Disconnect waits this long at most for this device's file to go
 
 function deviceId() {
   let id = read<string | null>(ID_KEY, null)
@@ -50,6 +51,16 @@ export async function otherDevices(): Promise<Device[]> {
     .filter((device) => device !== null)
     .filter((device) => Date.now() - device.syncedAt < HIDDEN_AFTER_MS)
     .sort((a, b) => b.syncedAt - a.syncedAt)
+}
+
+// Disconnect: this device's file goes first, so the others stop showing it (no answer, or offline:
+// they hide it after 30 days), then the sign-in and the key. The notes stay on this device.
+export async function leaveSync() {
+  write(NOTED_KEY, Date.now()) // so a sync still running doesn't write it again
+  const removed = deleteFile(`${FOLDER}/${deviceId()}`).catch((e) => console.warn('Could not remove this device from Dropbox', e))
+  await Promise.race([removed, new Promise((resolve) => window.setTimeout(resolve, LEAVE_MS))])
+  await disconnect()
+  await forgetKey()
 }
 
 // null: gone, unreadable (another passphrase), or another device's file copied over it

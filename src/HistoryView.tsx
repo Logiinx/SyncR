@@ -8,6 +8,7 @@ import { clockTime, nearDay, shortDate } from './dates'
 import { noteTitle, type Note } from './db'
 import Dialog, { type DialogRequest } from './Dialog'
 import { listVersions, loadVersion, NeedsPassphraseError, type VersionInfo, type VersionText } from './historySync'
+import { deviceLabel } from './device'
 import { hashOf, restoreVersion } from './noteHistory'
 import { extensions } from './NoteEditor'
 import { diffNotes } from './noteDiff'
@@ -20,8 +21,6 @@ import { useNarrow } from './useNarrow'
 // the list stays on the left, on the phone the comparison replaces the list ("‹ Back" returns).
 // "Full text" shows the version alone (read only), to select and copy parts of it; "Restore this
 // version" puts it back into the note (noteHistory.ts restoreVersion), after asking.
-
-const deviceName = (device: string) => (device === 'pc' ? 'PC' : device === 'phone' ? t('Phone') : device === 'browser' ? t('Browser') : device)
 
 const dayLabel = (time: number) => nearDay(time) ?? shortDate(time)
 
@@ -283,7 +282,7 @@ function VersionRow(props: {
     <button {...markProps} className={`history-row${selected ? ' selected' : ''}${hovered ? ' hovered' : ''}`} onClick={onClick}>
       <TabLines mark />
       <span className="history-time">{clockTime(version.savedAt)}</span>
-      <span className="history-device">{deviceName(version.device)}</span>
+      <span className="history-device">{deviceLabel(version.device)}</span>
       <span
         className="history-change"
         title={plural(added, '{n} word added, {removed} removed since the version before', '{n} words added, {removed} removed since the version before', { removed })}

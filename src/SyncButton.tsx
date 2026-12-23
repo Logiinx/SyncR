@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { lowerFirst, plural, t } from './i18n'
 import { Check, RefreshCw, Unplug } from 'lucide-react'
-import { getStatus, startAutoSync, stopAutoSync, subscribe, syncByUser } from './autoSync'
+import { startAutoSync, stopAutoSync, syncByUser } from './autoSync'
 import { currentZoom } from './appearance'
 import ContextMenu from './ContextMenu'
-import { dropOldKey, forgetKey, getKey } from './crypto'
-import { connect, disconnect, finishConnect, isConnected, isDropboxReturn } from './dropbox'
+import { dropOldKey } from './crypto'
+import Dialog from './Dialog'
+import { finishConnect, isDropboxReturn } from './dropbox'
 import { finishConnect as finishGoogleConnect } from './google'
 import { onAppSignIn } from './signIn'
 import { finishGmailConnect } from './gmail'
 import PassphraseDialog from './PassphraseDialog'
 import type { SyncResult } from './sync'
+import { Cloud, Padlock, Ring } from './syncCloud'
+import { connectDropbox, disconnectQuestion, setSignInError, useSync } from './useSync'
 import { ageText } from './dates'
 import { isPcApp } from './platform'
 
@@ -48,24 +52,14 @@ function placeUnder(button: HTMLElement) {
 // "just now", "5 min ago", "3 h ago", "yesterday", "3 days ago" (a clock set back since: "just now")
 const timeAgo = (time: number) => lowerFirst(ageText(time) ?? t('just now'))
 
-// Drawn twice: a thicker copy in the background color first, so a gap separates it from the cloud
-const padlock = (
-  <>
-    <rect x="15" y="16" width="8" height="6" rx="1.2" />
-    <path d="M16.75 16v-1.5a2.25 2.25 0 0 1 4.5 0V16" />
-  </>
-)
-
 function SyncButton() {
-  const [connected, setConnected] = useState(isConnected)
-  const [unlocked, setUnlocked] = useState(false)
-  const [signInError, setSignInError] = useState<string | null>(null)
+  const { connected, unlocked, locked, status, errorMessage, lastSuccessAt, signInError } = useSync()
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [askPassphrase, setAskPassphrase] = useState(false)
+  const [askDisconnect, setAskDisconnect] = useState(false)
   const [keyMoved, setKeyMoved] = useState(false) // the app's old sync key was removed (crypto.ts, dropOldKey)
   const [message, setMessage] = useState<Message | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const { status, errorMessage, lastSuccessAt } = useSyncExternalStore(subscribe, getStatus)
   // Hover info under the button (mouse only: phones can't hover)
   const [hover, setHover] = useState<{ right: number; top: number } | null>(null)
   const hoverTimer = useRef<number | undefined>(undefined)
@@ -105,13 +99,10 @@ function SyncButton() {
   }, [messageKey])
 
   useEffect(() => {
-    const refreshConnected = () => setConnected(isConnected())
-    const refreshKey = () => getKey().then((key) => setUnlocked(key !== undefined))
+    const onAskPassphrase = () => setAskPassphrase(true) // Settings → Sync
     const onNotice = (e: Event) => showMessage((e as CustomEvent<string>).detail)
-    window.addEventListener('dropbox-change', refreshConnected)
-    window.addEventListener('sync-key-change', refreshKey)
+    window.addEventListener('ask-passphrase', onAskPassphrase)
     window.addEventListener('sync-notice', onNotice)
-    refreshKey()
     dropOldKey().then((dropped) => {
       if (!dropped) return
       setKeyMoved(true)
@@ -125,7 +116,7 @@ function SyncButton() {
       finishConnect(params)
         .then((error) => {
           setSignInError(error)
-          if (justConnected && !error) refreshKey().then(() => setAskPassphrase(true))
+          if (justConnected && !error) setAskPassphrase(true) // (shows if there's no key here yet)
         })
         .catch((e) => setSignInError(String(e)))
       // Just came back from Google Calendar's or a Gmail account's sign-in (Settings): its
@@ -141,8 +132,7 @@ function SyncButton() {
     const stopAppSignIns = onAppSignIn(finishSignIns)
 
     return () => {
-      window.removeEventListener('dropbox-change', refreshConnected)
-      window.removeEventListener('sync-key-change', refreshKey)
+      window.removeEventListener('ask-passphrase', onAskPassphrase)
       window.removeEventListener('sync-notice', onNotice)
       stopAppSignIns()
     }
@@ -158,7 +148,7 @@ function SyncButton() {
   async function onClick() {
     hideHover()
     setSignInError(null)
-    if (!connected) connect().catch((e) => setSignInError(String(e)))
+    if (!connected) connectDropbox()
     else if (!unlocked) setAskPassphrase(true)
     else {
       const result = await syncByUser()
@@ -175,12 +165,6 @@ function SyncButton() {
     setMenu({ x: rect.right - 170 * currentZoom(), y: rect.bottom })
   }
 
-  async function onDisconnect() {
-    await disconnect()
-    await forgetKey()
-  }
-
-  const locked = connected && !unlocked
   const ago = lastSuccessAt ? timeAgo(lastSuccessAt) : null
   // Hover info: what's going on, then a dim hint about what a click does
   const [info, hint] = signInError
@@ -213,25 +197,15 @@ function SyncButton() {
         aria-label={info}
       >
         <svg viewBox="0 0 24 24">
-          <path className="cloud" d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+          <Cloud />
           {/* Status in the corner: a colored dot (green synced, blue waiting, red error), a turning
               ring while syncing, an empty dot offline, an orange padlock when locked */}
           {signInError && !connected && <circle className="badge error" cx="19" cy="18" r="3.75" />}
-          {locked && (
-            <>
-              <g className="lock-gap">{padlock}</g>
-              <g className="lock">{padlock}</g>
-            </>
-          )}
+          {locked && <Padlock />}
           {!locked && connected && ['synced', 'pending', 'error', 'offline'].includes(status) && (
             <circle className={`badge ${status}`} cx="19" cy="18" r={status === 'offline' ? 3.25 : 3.75} />
           )}
-          {!locked && connected && status === 'syncing' && (
-            <>
-              <circle className="ring-gap" cx="19" cy="18" r="4.25" />
-              <circle className="ring" cx="19" cy="18" r="2.6" />
-            </>
-          )}
+          {!locked && connected && status === 'syncing' && <Ring />}
         </svg>
       </button>
       {hover && !menu && !message && (
@@ -253,7 +227,7 @@ function SyncButton() {
               hint: unlocked ? undefined : t('Enter your passphrase first'),
               onClick,
             },
-            { label: t('Disconnect Dropbox'), icon: Unplug, danger: true, onClick: onDisconnect },
+            { label: t('Disconnect Dropbox…'), icon: Unplug, danger: true, onClick: () => setAskDisconnect(true) },
           ]}
         />
       )}
@@ -269,11 +243,15 @@ function SyncButton() {
           {message.text}
         </div>
       )}
-      {askPassphrase && !unlocked && connected && (
+      {askDisconnect && <Dialog request={disconnectQuestion()} onClose={() => setAskDisconnect(false)} />}
+      {/* On the page itself: over Settings when it's open (Settings → Sync asks for it, or an Android
+          sign-in just came back to it) */}
+      {askPassphrase && locked && createPortal(
         <PassphraseDialog
           note={keyMoved ? (isPcApp() ? t('SyncR now keeps the sync key encrypted by Windows. Enter your passphrase once to set it up.') : t('SyncR now keeps the sync key encrypted by Android. Enter your passphrase once to set it up.')) : undefined}
           onClose={() => setAskPassphrase(false)}
-        />
+        />,
+        document.body,
       )}
     </>
   )

@@ -33,8 +33,11 @@ export const sync = {
   'Retrying every minute. Click to try now.': 'Nouvel essai chaque minute. Cliquez pour essayer maintenant.',
   'Click to sync · right-click for more': 'Cliquez pour synchroniser · clic droit pour plus',
   'Sync now': 'Synchroniser maintenant',
+  'Sync now|settings': 'Synchroniser', // its button is narrower
   'Enter your passphrase first': 'Saisissez d’abord votre phrase secrète',
-  'Disconnect Dropbox': 'Déconnecter Dropbox',
+  'Disconnect Dropbox…': 'Déconnecter Dropbox…',
+  'Disconnect Dropbox?': 'Déconnecter Dropbox ?',
+  'Your notes stay on this device but stop syncing. To connect again, you’ll need your passphrase.': 'Vos notes restent sur cet appareil, mais ne se synchronisent plus. Pour vous reconnecter, il faudra votre phrase secrète.',
   'SyncR now keeps the sync key encrypted by Windows. Enter your passphrase once to set it up.': 'SyncR garde maintenant la clé de synchronisation chiffrée par Windows. Saisissez votre phrase secrète une fois pour la configurer.',
   'SyncR now keeps the sync key encrypted by Android. Enter your passphrase once to set it up.': 'SyncR garde maintenant la clé de synchronisation chiffrée par Android. Saisissez votre phrase secrète une fois pour la configurer.',
 
@@ -51,6 +54,34 @@ export const sync = {
   'Unlocked for now, but Android couldn’t store the sync key: SyncR will ask for the passphrase again at the next start.': 'Déverrouillé pour l’instant, mais Android n’a pas pu enregistrer la clé de synchronisation : SyncR redemandera la phrase secrète au prochain démarrage.',
   'A passphrase was just created on another device. Close this and enter that one.': 'Une phrase secrète vient d’être créée sur un autre appareil. Fermez ceci et saisissez celle-là.',
   'No passphrase found in Dropbox': 'Aucune phrase secrète trouvée dans Dropbox',
+
+  // Settings → Sync (SyncSettings.tsx)
+  Sync: 'Synchronisation',
+  'This PC': 'Ce PC',
+  'This phone': 'Ce téléphone',
+  'This browser': 'Ce navigateur',
+  'Not synced': 'Non synchronisé',
+  'Not synced yet': 'Pas encore synchronisé',
+  'Syncing…|short': 'Synchro…', // fits beside “Ce téléphone” on a phone
+  'Waiting|sync': 'En attente',
+  'Error|sync': 'Erreur',
+  'Locked|sync': 'Verrouillé',
+  'Other devices': 'Autres appareils',
+  'None yet|devices': 'Aucun pour l’instant',
+  'Runs by itself after each change.': 'Se lance toute seule après chaque modification.',
+  'Changes on this PC are waiting to be sent.': 'Des modifications sur ce PC attendent d’être envoyées.',
+  'Changes on this phone are waiting to be sent.': 'Des modifications sur ce téléphone attendent d’être envoyées.',
+  'Changes in this browser are waiting to be sent.': 'Des modifications dans ce navigateur attendent d’être envoyées.',
+  'Changes will sync when you’re back online.': 'Les modifications partiront à votre retour en ligne.',
+  'Tries again every minute.': 'Nouvel essai chaque minute.',
+  'The one you created on your other device.': 'Celle créée sur votre autre appareil.',
+  'Your notes are encrypted with it before they go to Dropbox.': 'Vos notes sont chiffrées avec elle avant d’aller sur Dropbox.',
+  'Enter it…': 'La saisir…',
+  'Create…': 'Créer…',
+  'Connect Dropbox': 'Connecter Dropbox',
+  'Your notes on all your devices, encrypted.': 'Vos notes sur tous vos appareils, chiffrées.',
+  'Dropbox account': 'Compte Dropbox',
+  'Disconnect…': 'Déconnecter…',
 
   // Sync messages
   '{n} conflict copy created.': '{n} copie de conflit créée.',

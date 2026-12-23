@@ -336,32 +336,31 @@ button {
   stroke-width: 1.5;
 }
 
-/* Locked (passphrase needed): an orange padlock */
-.sync-button .lock {
+/* Locked (passphrase needed): an orange padlock (also in Settings → Sync's picture) */
+:is(.sync-button, .sync-picture) .lock {
   fill: var(--warn);
   stroke: var(--warn);
   stroke-width: 1.6;
 }
 
-.sync-button .lock-gap {
+:is(.sync-button, .sync-picture) .lock-gap {
   fill: var(--gap);
   stroke: var(--gap);
   stroke-width: 4;
 }
 
-.sync-button .lock path,
-.sync-button .lock-gap path {
+:is(.sync-button, .sync-picture) :is(.lock, .lock-gap) path {
   fill: none;
 }
 
 /* Syncing: a turning ring in the corner. Its dashes slide around it (drawn in place), like the
    spinner's arc: a rotation would soften the text around it (see spin-arc). */
-.sync-button .ring-gap {
+:is(.sync-button, .sync-picture) .ring-gap {
   fill: var(--gap);
   stroke: none;
 }
 
-.sync-button .ring {
+:is(.sync-button, .sync-picture) .ring {
   stroke: var(--link);
   stroke-width: 1.5;
   stroke-dasharray: 9.6 6.74; /* together once around the circle (2π × 2.6 ≈ 16.34) */
@@ -378,7 +377,7 @@ button {
    so code waiting for an animation's end goes on. Kept: what shows that something is loading
    (spinners, the pulsing trailer button, loading placeholders) and the flash on a block you jumped to. */
 .no-animations
-  :not(.sync-button .ring, .spinner circle, .trailer-toggle.loading, .skeleton, .link-flash, .search-flash),
+  :not(.sync-button .ring, .sync-picture .ring, .spinner circle, .trailer-toggle.loading, .skeleton, .link-flash, .search-flash),
 .no-animations ::before,
 .no-animations ::after {
   transition: none !important;
@@ -6469,7 +6468,7 @@ button {
   background: var(--bg);
 }
 
-.setting-button:hover:not(:disabled),
+.setting-button:hover:not(:disabled, [aria-disabled='true']),
 .compare-actions button:hover:not(:disabled),
 .games-views button:hover:not(:disabled),
 .dialog-buttons button:not(.primary, .danger):hover:not(:disabled) {
@@ -6494,7 +6493,7 @@ button {
 }
 
 /* Not available now (no proxy yet, a module turned off): dim text, like the grayed names */
-.setting-button:disabled {
+.setting-button:is(:disabled, [aria-disabled='true']) {
   color: var(--text-dim);
   cursor: default;
 }
@@ -7379,7 +7378,7 @@ button {
   color: var(--text-dim);
 }
 
-/* "Modules" over Games … Spotify, "Connections" over Phone (or PC) and Accounts: like a
+/* "Modules" over Games … Spotify, "Connections" over Sync, Phone (or PC) and Accounts: like a
    section's small headings */
 .settings-nav-heading {
   margin: 14px 10px 4px;
@@ -7388,7 +7387,7 @@ button {
   font-weight: 600;
 }
 
-/* "Connections" (Phone or PC, Accounts): pushed to the bottom of the sidebar, the version line
+/* "Connections" (Sync, Phone or PC, Accounts): pushed to the bottom of the sidebar, the version line
    under it; its heading keeps its gap when the list fills the sidebar */
 /* Above Shortcuts: it sits apart from the settings (a list, not settings) */
 .settings-nav-line {
@@ -7585,6 +7584,127 @@ button {
   color: var(--text-faint);
 }
 
+/* Settings → Sync: this device – Dropbox – the other devices (SyncSettings.tsx, mockup
+   sync-page.html B). The lines are at the middle of the icons. */
+.sync-picture {
+  --gap: var(--bg-raised);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 18px 0 8px;
+}
+
+.sync-place {
+  flex: 0 1 120px;
+  min-width: min-content;
+  text-align: center;
+}
+
+.sync-place > svg {
+  display: block;
+  height: 34px;
+  margin: 0 auto 7px;
+}
+
+.sync-picture small {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+
+.sync-picture svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sync-picture .busy {
+  color: var(--link);
+}
+
+/* Nothing there yet: a dashed drawing */
+.sync-place.none,
+.sync-place.none small {
+  color: var(--text-off);
+}
+
+.sync-place.none svg {
+  stroke-dasharray: 2.5 2.5;
+}
+
+.sync-picture > i {
+  --line: var(--border-strong);
+  flex: 0 1000 70px; /* they give way first when it's narrow */
+  min-width: 14px;
+  height: 2px;
+  margin-top: 16px;
+  background: var(--line);
+}
+
+.sync-picture > i.blue,
+.sync-picture > i.waiting {
+  --line: var(--link);
+}
+
+.sync-picture > i.red {
+  --line: var(--text-red);
+}
+
+.sync-picture > i:is(.cut, .waiting) {
+  background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 10px);
+}
+
+.sync-picture > i.gone {
+  background: none;
+}
+
+/* Two other devices or more: a list, the lines at its middle */
+.sync-picture.several {
+  align-items: center;
+}
+
+.sync-picture.several > i {
+  margin-top: 0;
+}
+
+.sync-devices {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 9px;
+  align-items: center;
+  min-width: 120px;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 699px) {
+  .sync-picture {
+    font-size: 0.9em;
+  }
+
+  /* Beside the icons, over the empty sides of the names' columns */
+  .sync-picture:not(.several) > i {
+    margin-inline: -22px;
+  }
+
+  .sync-devices {
+    column-gap: 7px;
+    min-width: 0;
+    padding-left: 6px;
+  }
+}
+
+/* What went wrong, over the row's dim line */
+.sync-problem {
+  display: block;
+  color: var(--text-red);
+  overflow-wrap: anywhere;
+}
+
 /* What a setting does, under its name (SettingRow's `desc`) */
 .settings-row-desc {
   display: block;
@@ -7593,6 +7713,7 @@ button {
   font-size: 0.85em;
   line-height: 1.35;
   text-wrap: pretty; /* no lone word on a second line */
+  overflow-wrap: break-word; /* a long email address */
 }
 
 .settings-row {

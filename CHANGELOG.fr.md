@@ -12,6 +12,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** message avec Redémarrer si SyncR plante, plus de fenêtre vide
 - **Amélioré :** paramètres Matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)
 
+**Synchronisation**
+- **Nouveau :** Paramètres → Synchronisation : son état, et la dernière synchro de chaque appareil
+- **Amélioré :** déconnecter Dropbox demande d’abord confirmation
+
 ## [2.13.0] - 2026-12-22
 
 **Rappels**
