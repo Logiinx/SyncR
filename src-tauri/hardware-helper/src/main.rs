@@ -324,7 +324,7 @@ fn answer_frames(syncr: &Path) {
             drop(listener.take()); // the old one ends before the new one starts: they share a name
             listener = frames::Listener::start(program);
           }
-          match &listener {
+          match &mut listener {
             None => FAILED.to_string(),
             Some(listener) => listener.stats().map_or(NONE.to_string(), |stats| frames_text(&stats)),
           }

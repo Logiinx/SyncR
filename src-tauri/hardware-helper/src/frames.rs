@@ -1,7 +1,8 @@
 // Counts the pictures one program shows (the Performance overlay), from the events Windows itself
 // writes at each picture, the ones Intel's PresentMon reads. Nothing is put inside the game and its
 // memory isn't opened. Only while SyncR asks, and only for the program it asks about.
-// - Pictures shown: DirectX 10 to 12 (DXGI) and DirectX 9.
+// - Pictures shown: DirectX 10 to 12 (DXGI) and DirectX 9. A game that shows none that way (some
+//   Vulkan, OpenGL): the graphics kernel's events, asked for only then, as every program writes those.
 // - Real frames: the frame numbers games with NVIDIA Reflex write, or the marks XeSS and AMD's
 //   frame generation put on the pictures they made. A game with neither: unknown.
 // All times are the ones written in the events, never when they arrive: Windows hands events over
@@ -26,6 +27,10 @@ const DXGI_TEST: u32 = 1; // a question whether a picture could be shown, shows 
 const D3D9: GUID = GUID::from_u128(0x783ACA0A_790E_4D7F_8451_AA850511C6B9);
 const D3D9_PRESENT: u16 = 1;
 const D3D9_KEYWORD: u64 = 0x2;
+// The graphics kernel: every picture handed to the graphics card, whatever the game is made with
+const KERNEL: GUID = GUID::from_u128(0x802EC45A_1E99_4B83_9920_87C98277BA9D);
+const KERNEL_PRESENT: u16 = 184;
+const KERNEL_KEYWORD: u64 = 0x8000000;
 const REFLEX: GUID = GUID::from_u128(0x0D216F06_82A6_4D49_BC4F_8F38AE56EFAB);
 // Where frame generation says which pictures it made
 const MADE: GUID = GUID::from_u128(0xECAA4712_4644_442F_B94C_A32F6CF8A499);
@@ -43,10 +48,14 @@ const GRAPH_POINTS: u64 = 100;
 const MOST_CHAINS: usize = 16;
 const MOST_TIMES: usize = 120_000; // a minute at 2000 pictures a second
 
+// When each picture was shown, per window drawn into (DirectX: its swap chain)
+type Chains = HashMap<u64, VecDeque<u64>>;
+
 #[derive(Default)]
 struct Seen {
   program: u32,
-  chains: HashMap<u64, VecDeque<u64>>, // when each picture was shown, per window drawn into (swap chain)
+  directx: Chains,
+  kernel: Chains, // the same pictures seen from the graphics kernel: only used without DirectX ones
   real: VecDeque<(u64, u64)>,          // Reflex: when each real frame began, and its number
   made: VecDeque<(u64, u16)>,          // when a generated picture was marked, and by which event
 }
@@ -62,35 +71,35 @@ pub struct Stats {
   pub graph: Vec<u32>, // the last 10 s: the longest wait in each tenth, in tenths of a ms (0: nothing yet)
 }
 
-impl Seen {
-  fn picture(&mut self, time: u64, chain: u64) {
-    if self.chains.len() >= MOST_CHAINS && !self.chains.contains_key(&chain) {
-      // A game that makes a new one at each change of size: the longest quiet one goes
-      let quiet = self.chains.iter().min_by_key(|(_, times)| times.back().copied()).map(|(chain, _)| *chain);
-      quiet.and_then(|quiet| self.chains.remove(&quiet));
-    }
-    let times = self.chains.entry(chain).or_default();
-    if times.back().is_some_and(|last| time.saturating_sub(*last) >= PAUSE) {
-      times.clear();
-    }
-    if times.back().is_none_or(|last| time > *last) {
-      times.push_back(time);
-    }
-    while times.len() > MOST_TIMES || times.front().is_some_and(|first| time.saturating_sub(*first) > KEPT) {
-      times.pop_front();
-    }
+fn picture(chains: &mut Chains, time: u64, chain: u64) {
+  if chains.len() >= MOST_CHAINS && !chains.contains_key(&chain) {
+    // A game that makes a new one at each change of size: the longest quiet one goes
+    let quiet = chains.iter().min_by_key(|(_, times)| times.back().copied()).map(|(chain, _)| *chain);
+    quiet.and_then(|quiet| chains.remove(&quiet));
   }
+  let times = chains.entry(chain).or_default();
+  if times.back().is_some_and(|last| time.saturating_sub(*last) >= PAUSE) {
+    times.clear();
+  }
+  if times.back().is_none_or(|last| time > *last) {
+    times.push_back(time);
+  }
+  while times.len() > MOST_TIMES || times.front().is_some_and(|first| time.saturating_sub(*first) > KEPT) {
+    times.pop_front();
+  }
+}
 
-  // None: this program shows nothing right now
-  fn stats(&self, now: u64) -> Option<Stats> {
-    let newest = self.chains.values().filter_map(|times| times.back().copied()).max()?;
+impl Seen {
+  // None: no pictures there right now
+  fn stats(&self, chains: &Chains, now: u64) -> Option<Stats> {
+    let newest = chains.values().filter_map(|times| times.back().copied()).max()?;
     if now.saturating_sub(newest) >= PAUSE {
       return None;
     }
     // A program can draw into several windows (a launcher, tools): the busiest one is the game
     let since = newest.saturating_sub(SECOND);
     let last_second = |times: &VecDeque<u64>| times.len() - times.partition_point(|time| *time <= since);
-    let times = self.chains.values().max_by_key(|times| last_second(times))?;
+    let times = chains.values().max_by_key(|times| last_second(times))?;
     let count = last_second(times);
     let shown = per_second(times.range(times.len() - count..).copied())?;
 
@@ -146,6 +155,8 @@ pub struct Listener {
   program: u32,
   session: CONTROLTRACE_HANDLE,
   thread: Option<JoinHandle<()>>,
+  since: u64,   // when it began
+  kernel: bool, // the graphics kernel's events are asked for too
 }
 
 impl Listener {
@@ -168,7 +179,7 @@ impl Listener {
       return None;
     }
     // From here on, dropping it ends the session
-    let mut listener = Listener { program, session, thread: None };
+    let mut listener = Listener { program, session, thread: None, since: now(), kernel: false };
     let mut log = EVENT_TRACE_LOGFILEW { LoggerName: name.as_ptr().cast_mut(), ..Default::default() };
     log.Anonymous1.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
     log.Anonymous2.EventRecordCallback = Some(on_event);
@@ -222,13 +233,39 @@ impl Listener {
     self.program == program && self.thread.as_ref().is_some_and(|thread| !thread.is_finished())
   }
 
+  // Asks for the graphics kernel's events, or no longer. Windows can't limit those to one program:
+  // on_event leaves the others out.
+  fn hear_kernel(&mut self, on: bool) {
+    let wanted = [1u16, 1, KERNEL_PRESENT]; // as in hear
+    let mut filter = EVENT_FILTER_DESCRIPTOR { Ptr: wanted.as_ptr() as u64, Size: size_of_val(&wanted) as u32, Type: EVENT_FILTER_TYPE_EVENT_ID };
+    let parameters =
+      ENABLE_TRACE_PARAMETERS { Version: ENABLE_TRACE_PARAMETERS_VERSION_2, EnableFilterDesc: &mut filter, FilterDescCount: 1, ..Default::default() };
+    let (code, parameters) = if on { (EVENT_CONTROL_CODE_ENABLE_PROVIDER, &raw const parameters) } else { (EVENT_CONTROL_CODE_DISABLE_PROVIDER, null()) };
+    // The session is running; the filter and what it points to outlive the call
+    let result = unsafe { EnableTraceEx2(self.session, &KERNEL, code, TRACE_LEVEL_VERBOSE as u8, KERNEL_KEYWORD, 0, 0, parameters) };
+    if result == ERROR_SUCCESS {
+      self.kernel = on;
+    }
+  }
+
   // The numbers right now; None while the program shows nothing
-  pub fn stats(&self) -> Option<Stats> {
+  pub fn stats(&mut self) -> Option<Stats> {
     let mut properties = Properties::new();
     // Windows holds events back for up to a second: it hands them over now. The session is running.
     unsafe { ControlTraceW(self.session, null(), &mut properties.base, EVENT_TRACE_CONTROL_FLUSH) };
     std::thread::sleep(std::time::Duration::from_millis(60)); // they arrive on the other thread
-    lock().as_ref()?.stats(now())
+    let now = now();
+    let (directx, kernel) = {
+      let seen = lock();
+      let seen = seen.as_ref()?;
+      (seen.stats(&seen.directx, now), seen.stats(&seen.kernel, now))
+    };
+    // Nothing through DirectX for a while: a game made with something else, or a loading screen
+    let needed = directx.is_none() && now.saturating_sub(self.since) >= PAUSE;
+    if needed != self.kernel {
+      self.hear_kernel(needed);
+    }
+    directx.or(kernel)
   }
 }
 
@@ -294,7 +331,13 @@ unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
       id == D3D9_PRESENT
     };
     if picture {
-      seen.picture(time, chain);
+      self::picture(&mut seen.directx, time, chain);
+    }
+  } else if provider(&KERNEL) {
+    // Something (4), the window (8), three numbers (4 each), then how it went (4): an error shows nothing
+    let (Some(window), Some(result)) = (number(data, 4, 8), number(data, 24, 4)) else { return };
+    if id == KERNEL_PRESENT && (result as u32 as i32) >= 0 {
+      self::picture(&mut seen.kernel, time, window);
     }
   } else if provider(&MADE) {
     // 1: about a picture shown (its number 4, its kind 1) · 2: about a screen change (4, 4, 8, its kind 1)
@@ -392,7 +435,7 @@ mod tests {
   // One test, as they share what was seen
   #[test]
   fn events_become_numbers() {
-    let stats = |now: u64| lock().as_ref().unwrap().stats(now);
+    let stats = |now: u64| lock().as_ref().map(|seen| seen.stats(&seen.directx, now)).unwrap();
     let watch = |program: u32| *lock() = Some(Seen { program, ..Default::default() });
 
     // 160 a second for 20 s; another program, a tool window and tests of a picture don't count
@@ -458,6 +501,29 @@ mod tests {
     }
     assert!(near(stats(START + 2 * SECOND).unwrap().real, 60.0));
 
+    // The graphics kernel: apart from DirectX, per window, failed pictures and other programs left out
+    watch(10);
+    let kernel = |program: u32, time: u64, window: u8, result: u32| {
+      let mut data = [0u8; 44];
+      data[4] = window;
+      data[24..28].copy_from_slice(&result.to_le_bytes());
+      event(KERNEL, KERNEL_PRESENT, program, time, &mut data);
+    };
+    for index in 0..300 {
+      let time = START + index * SECOND / 100;
+      kernel(10, time, 1, 0);
+      kernel(10, time + 10, 1, 0xC000_000D);
+      kernel(11, time + 20, 1, 0);
+      if index % 4 == 0 {
+        kernel(10, time, 2, 0);
+      }
+    }
+    event(KERNEL, KERNEL_PRESENT, 10, START + 3 * SECOND, &mut [0; 20]);
+    event(KERNEL, KERNEL_PRESENT + 1, 10, START + 3 * SECOND, &mut [0; 44]);
+    assert_eq!(stats(START + 3 * SECOND), None);
+    let seen = lock().as_ref().map(|seen| seen.stats(&seen.kernel, START + 3 * SECOND)).unwrap().unwrap();
+    assert!(near(Some(seen.shown), 100.0) && near(seen.low1, 100.0), "{seen:?}");
+
     // Broken or endless events: skipped, and never more kept than allowed
     watch(9);
     event(DXGI, DXGI_PRESENT, 9, START, &mut [0; 9]);
@@ -469,7 +535,7 @@ mod tests {
     }
     let seen = lock();
     let seen = seen.as_ref().unwrap();
-    assert!(seen.chains.len() == MOST_CHAINS && seen.chains.contains_key(&99) && seen.real.is_empty() && seen.made.is_empty());
+    assert!(seen.directx.len() == MOST_CHAINS && seen.directx.contains_key(&99) && seen.real.is_empty() && seen.made.is_empty());
   }
 
   #[test]
