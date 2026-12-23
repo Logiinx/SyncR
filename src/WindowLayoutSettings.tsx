@@ -4,41 +4,25 @@ import { AdminHelperRow } from './AdminHelperSettings'
 import ContextMenu from './ContextMenu'
 import { firstLetter } from './MailCards'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
+import ShortcutRow, { CornersRow } from './ShortcutRow'
+import { retryTakenShortcuts } from './shortcuts'
 import { t } from './i18n'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 import { FillSwitch } from './tabLines'
-import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, retryTakenKeys, setHideBorders, setWindowLayoutOn, useTakenKeys, useWindowLayout, type WindowApp } from './windowLayout'
+import { ICON_SIZES, appOn, changeWindowApp, checkIconSizes, deleteWindowApp, iconFor, setHideBorders, setWindowLayoutOn, useWindowLayout, type WindowApp } from './windowLayout'
 
 // Settings → Window Layout (PC; mockup .claude/mockups/window-layout.html, option C): on or off,
-// the three shortcuts, then the saved windows (windowLayout.ts): the picture of the screens with
+// its shortcuts (the same rows as on the Shortcuts page), then the saved windows (windowLayout.ts): the picture of the screens with
 // each saved window drawn where it goes, and a line per app that opens its settings under it
-
-// Set in window_layout.rs; the same names in every language
-const SAVE_KEY = 'Ctrl+Alt+S' // i18n-ok
-const RESTORE_KEY = 'Ctrl+Alt+R' // i18n-ok
-const RESTORE_ALL_KEY = 'Ctrl+Alt+Shift+R' // i18n-ok
 
 // Each saved app's color, in the list's order (its window on the picture, its letter until it has an icon)
 const COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'red'] // i18n-ok
 const appColor = (index: number) => `var(--text-${COLORS[index % COLORS.length]})`
 
-// The corner keys, by the name window_layout.rs gives them, in the order shown
-const cornerKeys = () => [
-  { name: 'home', label: t('Home|key') }, // i18n-ok
-  { name: 'pageUp', label: t('PgUp|key') }, // i18n-ok
-  { name: 'end', label: t('End|key') }, // i18n-ok
-  { name: 'pageDown', label: t('PgDn|key') }, // i18n-ok
-]
-
 export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: () => void }) {
   const settings = useWindowLayout()
-  const taken = useTakenKeys() // shortcuts another app already has: tried again each time this opens
   useEffect(checkIconSizes, [])
-  useEffect(retryTakenKeys, [])
-  const key = (name: string) => `settings-key${taken.includes(name) ? ' taken' : ''}`
-  const takenLine = (text: string) => <span className="settings-key-taken">{text}</span>
-  const corners = cornerKeys().filter(({ name }) => taken.includes(name)).map(({ label }) => label)
-  const takenCorners = t('{keys}: taken by another app', { keys: corners.join(', ') }) // i18n-ok
+  useEffect(retryTakenShortcuts, [])
   return (
     <>
       <ModuleSwitch
@@ -51,23 +35,10 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
       <fieldset className="settings-part" disabled={!settings.on}>
         <AdminHelperRow page="windows" onShow={onShowHelper} />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
-        <SettingRow label={t('Save the window in front')} desc={taken.includes('save') ? takenLine(t('Taken by another app')) : t('Works in any app.')}>
-          <kbd className={key('save')}>{SAVE_KEY}</kbd>
-        </SettingRow>
-        <SettingRow label={t('Put it back')} desc={taken.includes('restore') && takenLine(t('Taken by another app'))}>
-          <kbd className={key('restore')}>{RESTORE_KEY}</kbd>
-        </SettingRow>
-        <SettingRow label={t('Put back every saved window')} desc={taken.includes('restoreAll') ? takenLine(t('Taken by another app')) : t('One window of each saved app.')}>
-          <kbd className={key('restoreAll')}>{RESTORE_ALL_KEY}</kbd>
-        </SettingRow>
-        <SettingRow label={t('Move it to a corner')} desc={corners.length ? takenLine(takenCorners) : t('Ctrl+Alt and the key at that corner. Again: the next screen.')}
-          about={t('On the screen it’s on, then on the next one each time you press again. Just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.')}>
-          <span className="settings-keys-corners">
-            {cornerKeys().map(({ name, label }) => (
-              <kbd key={name} className={key(name)}>{label}</kbd>
-            ))}
-          </span>
-        </SettingRow>
+        <ShortcutRow id="saveWindow" desc={t('Works in any app.')} />
+        <ShortcutRow id="restoreWindow" />
+        <ShortcutRow id="restoreAll" desc={t('One window of each saved app.')} />
+        <CornersRow about={t('On the screen it’s on, then on the next one each time you press again. Just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.')} />
         <SettingRow label={t('Hide the border off-screen')} desc={t('No gap when a tool hides window borders.')} sub
           about={t('Windows keeps a thin border around each window. If a tool hides it, a 1–2 px gap shows at the screen edge: this moves the border just past it. Off: the border touches the edge, as Windows does.')}>
           <input type="checkbox" checked={settings.hideBorders} onChange={(e) => setHideBorders(e.target.checked)} />

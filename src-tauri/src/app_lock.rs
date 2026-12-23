@@ -1,8 +1,8 @@
 // Locking SyncR while it runs (appLock.ts): the page shows the cover, this has the rest. "Lock now"
-// comes from the tray menu (lib.rs) or Ctrl+Alt+L anywhere in Windows, held only while the PIN lock
-// is on, so the keys go back to other apps otherwise. SyncR also locks by itself, if chosen in
-// Settings: when nobody touched the PC for a while, or when Windows locks. One thread does it all:
-// it gets the key press, Windows' news (through a hidden window) and the page's changes as messages.
+// comes from the tray menu (lib.rs) or its shortcut (hotkeys.rs), held only while the PIN lock is on.
+// SyncR also locks by itself, if chosen in Settings: when nobody touched the PC for a while, or when
+// Windows locks. One thread does that: it gets Windows' news (through a hidden window) and the
+// page's changes as messages.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use crate::badge::{Badge, Click, Mark};
@@ -16,15 +16,12 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
 use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-  GetLastInputInfo, RegisterHotKey, UnregisterHotKey, LASTINPUTINFO, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
-};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, KillTimer, PeekMessageW, PostThreadMessageW, SetTimer, MSG, PBT_APMRESUMEAUTOMATIC,
-  PM_NOREMOVE, WM_APP, WM_HOTKEY, WM_POWERBROADCAST, WM_TIMER, WM_WTSSESSION_CHANGE, WS_EX_TOOLWINDOW, WS_POPUP, WTS_SESSION_LOCK,
+  PM_NOREMOVE, WM_APP, WM_POWERBROADCAST, WM_TIMER, WM_WTSSESSION_CHANGE, WS_EX_TOOLWINDOW, WS_POPUP, WTS_SESSION_LOCK,
 };
 
-const SHORTCUT: i32 = 1;
 const WM_CONFIG: u32 = WM_APP + 1; // the settings changed
 const WM_WINDOWS_LOCKED: u32 = WM_APP + 2;
 const WM_WOKE_UP: u32 = WM_APP + 3; // the PC, from sleep
@@ -70,6 +67,7 @@ pub fn lock_config(app: AppHandle, on: bool, away: u32, with_windows: bool) {
   ON.store(on, Ordering::Relaxed);
   AWAY_MINUTES.store(away, Ordering::Relaxed);
   WITH_WINDOWS.store(with_windows, Ordering::Relaxed);
+  crate::hotkeys::set_on(&app, &[crate::hotkeys::Shortcut::Lock], on);
   if !on && LOCK_THREAD.get().is_none() {
     return;
   }
@@ -90,26 +88,13 @@ fn listen(app: AppHandle, started: mpsc::Sender<u32>) {
     PeekMessageW(&mut message, null_mut(), 0, 0, PM_NOREMOVE);
     let _ = started.send(GetCurrentThreadId());
     let window = hidden_window();
-    let mut held = false;
     let mut told = false; // Windows tells this window when it locks
     let mut timer = 0;
     let mut away = Away::new(GetTickCount64());
     while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
       let on = ON.load(Ordering::Relaxed);
       match message.message {
-        WM_CONFIG => {
-          if on && !held {
-            held = RegisterHotKey(null_mut(), SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'L')) != 0;
-            if !held {
-              log::warn!("Lock now: Ctrl+Alt+L is already taken by another app");
-            }
-          } else if !on && held {
-            UnregisterHotKey(null_mut(), SHORTCUT);
-            held = false;
-          }
-          away = Away::new(GetTickCount64());
-        }
-        WM_HOTKEY => lock_now(&app),
+        WM_CONFIG => away = Away::new(GetTickCount64()),
         WM_WINDOWS_LOCKED if on && WITH_WINDOWS.load(Ordering::Relaxed) => lock_by_itself(&app),
         WM_TIMER | WM_WOKE_UP if message.hwnd.is_null() => {
           let limit = u64::from(AWAY_MINUTES.load(Ordering::Relaxed)) * 60_000;

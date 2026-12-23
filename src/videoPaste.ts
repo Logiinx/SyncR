@@ -189,8 +189,8 @@ export function pasteActionDone() {
 
 // ---------- The shortcut (PC) ----------
 
-// Ctrl+Alt+Shift+V anywhere in Windows: Rust reads the copied text (the page can't while SyncR is
-// hidden) and sends it here. Started once the Video tab is on; it stays until SyncR closes.
+// Ctrl+Alt+Shift+V (unless changed) anywhere in Windows: Rust reads the copied text (the page can't while SyncR is
+// hidden) and sends it here. Only while the Video tab is on: its keys go back to the other apps after.
 export function startLinkShortcut() {
   if (!isPcApp()) return
   let stop: (() => void) | null = null
@@ -199,8 +199,10 @@ export function startLinkShortcut() {
     if (stopped) unlisten()
     else stop = unlisten
   })
-  invoke('start_link_shortcut').catch((error) => console.error('Link shortcut failed', error))
+  const turn = (on: boolean) => invoke('link_shortcut', { on }).catch((error) => console.error('Link shortcut failed', error))
+  void turn(true)
   return () => {
+    void turn(false)
     stopped = true
     stop?.()
   }

@@ -319,7 +319,7 @@ export const settings = {
   'Put back every saved window': 'Remettre toutes les fenêtres enregistrées',
   'One window of each saved app.': 'Une fenêtre de chaque application enregistrée.',
   'Move it to a corner': 'La placer dans un coin',
-  'Ctrl+Alt and the key at that corner. Again: the next screen.': 'Ctrl+Alt et la touche de ce coin. Encore : l’écran suivant.',
+  'Again: the next screen.': 'Encore : l’écran suivant.',
   'On the screen it’s on, then on the next one each time you press again. Just above the taskbar. It keeps its size, shrunk only if it doesn’t fit.':
     'Sur l’écran où elle se trouve, puis sur le suivant à chaque nouvel appui. Juste au-dessus de la barre des tâches. Elle garde sa taille, réduite seulement si elle ne tient pas.',
   'Hide the border off-screen': 'Cacher la bordure hors de l’écran',

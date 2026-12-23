@@ -1,5 +1,5 @@
 // Window Layout module (Settings → Window Layout, PC; DECISIONS.md "App: window resizer in SyncR"):
-// saved places for other apps' windows. Ctrl+Alt+S saves the window in front (sent to the page,
+// saved places for other apps' windows. Ctrl+Alt+S (these keys can be changed: hotkeys.rs) saves the window in front (sent to the page,
 // windowLayout.ts, which keeps the list and syncs it), Ctrl+Alt+R puts it back, Ctrl+Alt+Shift+R
 // puts back one window of each saved app. A saved app's first window goes back by itself when it
 // shows; more windows of it stay where the app puts them. A "Where I left it" app's place is saved
@@ -14,6 +14,7 @@
 
 use crate::badge::{Badge, Click, Mark};
 use crate::hardware::helper::shared::{Action, Move};
+use crate::hotkeys::{self, Shortcut};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
@@ -33,37 +34,19 @@ use windows_sys::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVe
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, VK_END, VK_HOME, VK_NEXT, VK_PRIOR};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, GetClientRect, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, TranslateMessage, CHILDID_SELF,
   EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW,
-  MONITORINFOF_PRIMARY, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+  MONITORINFOF_PRIMARY, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const CONTROLLER_CLASS: &str = "SyncRWindowLayoutControl";
-const SAVE_KEY: i32 = 1; // Ctrl+Alt+S
-const RESTORE_KEY: i32 = 2; // Ctrl+Alt+R
-const RESTORE_ALL_KEY: i32 = 3; // Ctrl+Alt+Shift+R
-// Ctrl+Alt+End, Page Down, Home, Page Up: to the corner where the key sits on the keyboard
-const CORNER_KEYS: [(i32, u16, Corner); 4] = [
-  (4, VK_END, Corner::BottomLeft),
-  (5, VK_NEXT, Corner::BottomRight),
-  (6, VK_HOME, Corner::TopLeft),
-  (7, VK_PRIOR, Corner::TopRight),
+// Its shortcuts (hotkeys.rs), held while the module is on
+const SHORTCUTS: [Shortcut; 7] = [
+  Shortcut::SaveWindow, Shortcut::RestoreWindow, Shortcut::RestoreAll, Shortcut::TopLeft, Shortcut::TopRight, Shortcut::BottomLeft, Shortcut::BottomRight,
 ];
-// Every shortcut: its number, keys, and the name the page knows it by (window-layout-taken)
-fn shortcuts() -> Vec<(i32, u32, u16, &'static str)> {
-  let mut keys = vec![
-    (SAVE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'S'), "save"),
-    (RESTORE_KEY, MOD_CONTROL | MOD_ALT, u16::from(b'R'), "restore"),
-    (RESTORE_ALL_KEY, MOD_CONTROL | MOD_ALT | MOD_SHIFT, u16::from(b'R'), "restoreAll"),
-  ];
-  let names = ["end", "pageDown", "home", "pageUp"];
-  keys.extend(CORNER_KEYS.iter().zip(names).map(|((id, key, _), name)| (*id, MOD_CONTROL | MOD_ALT, *key, name)));
-  keys
-}
 const RECHECK_TIMER: usize = 1;
 const RECHECK_MS: u32 = 250;
 const RECHECKS: u32 = 4; // a window that just showed is checked again for 1 s: many apps put themselves back right after showing
@@ -72,7 +55,7 @@ const MOVED_TIMER: usize = 2;
 const MOVED_MS: u32 = 1000; // a "Where I left it" window's place is sent this long after its moves stop
 const QUIET: Duration = Duration::from_secs(5); // after a screen change, moves are Windows' (or a game's), not the user's
 const RETRACK: u32 = WM_APP + 1; // the list changed: which windows are followed
-const RETRY_KEYS: u32 = WM_APP + 2; // Settings opened: the shortcuts another app had are tried again
+const PRESSED: u32 = WM_APP + 2; // a shortcut: its place in SHORTCUTS
 
 // One saved app (windowLayout.ts sends them; unknown fields are left out)
 #[derive(serde::Deserialize, Clone)]
@@ -230,7 +213,7 @@ pub fn window_layout_config(app: AppHandle, config: Config) {
   if let Some(hwnd) = app.get_webview_window("main").and_then(|window| window.hwnd().ok()) {
     MAIN_WINDOW.store(hwnd.0 as isize, Ordering::SeqCst);
   }
-  let _ = APP.set(app);
+  let _ = APP.set(app.clone());
   let was_on = {
     let mut now = lock(&CONFIG);
     let was_on = now.is_some();
@@ -238,6 +221,9 @@ pub fn window_layout_config(app: AppHandle, config: Config) {
     was_on
   };
   let on = lock(&CONFIG).is_some();
+  if on != was_on {
+    hotkeys::set_on(&app, &SHORTCUTS, on);
+  }
   if on && !was_on {
     let start = STARTS.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || run(start));
@@ -266,7 +252,6 @@ struct Local {
   dragging: isize, // the followed window the user is moving or sizing (0: none)
   screens: Vec<(i32, i32, i32, i32)>, // every monitor's rectangle, to see when they change
   quiet_until: Option<Instant>, // right after a screen change: moves aren't saved until then
-  taken: Vec<i32>, // the shortcuts Windows refused (another app has them), tried again when Settings opens
   cornered: Option<Cornered>, // the last window a corner shortcut moved
 }
 
@@ -280,7 +265,7 @@ struct Tracked {
 
 thread_local! {
   static LOCAL: RefCell<Local> = const {
-    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None, taken: Vec::new(), cornered: None })
+    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None, cornered: None })
   };
 }
 
@@ -302,7 +287,6 @@ fn run(start: u64) {
       }
       *registered = controller as isize;
     }
-    register_keys(controller, shortcuts().iter().map(|(id, ..)| *id).collect());
     // Windows that show, from every app; called on this thread while it reads its messages
     let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT);
     LOCAL.with_borrow_mut(|local| local.hook = hook);
@@ -321,16 +305,16 @@ fn run(start: u64) {
 
 unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
   match message {
-    WM_HOTKEY => {
-      match wparam as i32 {
-        SAVE_KEY => save_front(),
-        RESTORE_KEY => restore_front(),
-        RESTORE_ALL_KEY => restore_all(),
-        id => {
-          if let Some((_, _, corner)) = CORNER_KEYS.iter().find(|(key, _, _)| *key == id) {
-            to_corner(*corner);
-          }
-        }
+    PRESSED => {
+      match SHORTCUTS.get(wparam) {
+        Some(Shortcut::SaveWindow) => save_front(),
+        Some(Shortcut::RestoreWindow) => restore_front(),
+        Some(Shortcut::RestoreAll) => restore_all(),
+        Some(Shortcut::TopLeft) => to_corner(Corner::TopLeft),
+        Some(Shortcut::TopRight) => to_corner(Corner::TopRight),
+        Some(Shortcut::BottomLeft) => to_corner(Corner::BottomLeft),
+        Some(Shortcut::BottomRight) => to_corner(Corner::BottomRight),
+        _ => {}
       }
       0
     }
@@ -345,11 +329,6 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
     }
     RETRACK => {
       retrack();
-      0
-    }
-    RETRY_KEYS => {
-      let taken = LOCAL.with_borrow(|local| local.taken.clone());
-      register_keys(window, taken);
       0
     }
     WM_DISPLAYCHANGE => {
@@ -373,9 +352,6 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
         }
         KillTimer(window, RECHECK_TIMER);
         KillTimer(window, MOVED_TIMER);
-        for (id, ..) in shortcuts() {
-          UnregisterHotKey(window, id);
-        }
         DestroyWindow(window);
       }
       0
@@ -388,31 +364,11 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
   }
 }
 
-// Asks Windows for these shortcuts, on the controller's thread (the only one that may). The ones
-// another app already has are kept, and their names sent to the page (Settings shows them)
-fn register_keys(controller: HWND, ids: Vec<i32>) {
-  let all = shortcuts();
-  let taken: Vec<i32> = ids
-    .into_iter()
-    .filter(|id| {
-      let Some((_, modifiers, key, _)) = all.iter().find(|(key_id, ..)| key_id == id) else { return false };
-      // controller is this thread's window
-      unsafe { RegisterHotKey(controller, *id, modifiers | MOD_NOREPEAT, u32::from(*key)) == 0 }
-    })
-    .collect();
-  let names: Vec<&str> = all.iter().filter(|(id, ..)| taken.contains(id)).map(|(.., name)| *name).collect();
-  LOCAL.with_borrow_mut(|local| local.taken = taken);
-  if let Some(app) = APP.get() {
-    let _ = app.emit("window-layout-taken", names);
-  }
-}
-
-// Settings → Window Layout opened: the shortcuts another app had are tried again (it may have let go)
-#[tauri::command]
-pub fn window_layout_retry_keys() {
+/// One of its shortcuts (hotkeys.rs)
+pub fn pressed(shortcut: Shortcut) {
   let controller = *lock(&CONTROLLER);
-  if controller != 0 {
-    unsafe { PostMessageW(controller as HWND, RETRY_KEYS, 0, 0) };
+  if let (Some(which), true) = (SHORTCUTS.iter().position(|other| *other == shortcut), controller != 0) {
+    unsafe { PostMessageW(controller as HWND, PRESSED, which, 0) };
   }
 }
 

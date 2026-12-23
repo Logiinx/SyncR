@@ -1,10 +1,10 @@
-// The quick card (PC): Ctrl+Alt+N anywhere in Windows opens a small box over the app you're in, to
+// The quick card (PC): Ctrl+Alt+N (unless changed) anywhere in Windows opens a small box over the app you're in, to
 // write a Board card, or a few lines at the end of a note. The box is a page of its own (quick-card.html, quickCard.tsx) in a see-through
 // window, in the upper middle of the screen the mouse is on. It closes by itself when another window
 // takes the focus; closed by its own keys, the focus goes back to the window it came from.
 // Made at the first press, then kept hidden: the next presses show it at once, and what was typed
 // is still in it. The box can't open the notes: its text goes to the main window, which saves it and
-// answers (quickCardSave.ts). The shortcut has a thread of its own and is held only while the setting is on.
+// answers (quickCardSave.ts). The shortcut (hotkeys.rs) is held only while the setting is on.
 // The player's "Note at 12:34…" opens the same box about a moment of the video (quick_card_moment),
 // also with the shortcut's setting off; the video waits until the box closes.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -12,23 +12,17 @@
 use crate::badge::{Badge, Click, Mark};
 use crate::widget_place::{monitor_dpi, work_area};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use windows_sys::Win32::Foundation::{HWND, POINT};
 use windows_sys::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST};
-use windows_sys::Win32::System::Threading::GetCurrentThreadId;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  GetCursorPos, GetForegroundWindow, GetMessageW, GetWindowLongPtrW, IsWindow, PeekMessageW, PostThreadMessageW, SetForegroundWindow,
-  SetWindowLongPtrW, GWL_EXSTYLE, MSG, PM_NOREMOVE, WM_APP, WM_HOTKEY, WS_EX_TOOLWINDOW,
+  GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, IsWindow, SetForegroundWindow, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
 };
 
 pub const QUICK_CARD: &str = "quick-card";
 const PAGE: &str = "quick-card.html";
-const SHORTCUT: i32 = 1;
-const WM_ON: u32 = WM_APP + 1;
-const WM_OFF: u32 = WM_APP + 2;
 // A page that hasn't answered by then never will: the next press makes the box again
 const ANSWER_LIMIT: Duration = Duration::from_secs(10);
 const FROM_TOP: f64 = 0.22; // of the screen's height
@@ -66,7 +60,6 @@ struct BoxState {
 
 static CONFIG: Mutex<Config> = Mutex::new(Config { on: false, locked: None });
 static STATE: Mutex<BoxState> = Mutex::new(BoxState { stage: Stage::None, since: None, before: 0 });
-static SHORTCUT_THREAD: OnceLock<u32> = OnceLock::new();
 static MOMENT: Mutex<Option<Moment>> = Mutex::new(None); // for the box's page, once it opens
 static VIDEO_WAITS: AtomicBool = AtomicBool::new(false); // paused until the box closes
 
@@ -99,54 +92,16 @@ fn step(from: Stage, to: Stage) -> bool {
 pub fn quick_card_config(app: AppHandle, config: Config) {
   let on = config.on;
   let locks = config.locked.is_some();
-  *lock(&CONFIG) = config;
+  let was_on = std::mem::replace(&mut *lock(&CONFIG), config).on;
   // Locked with the box open: it can list the notes' names. What was typed stays in it.
   if locks {
     close_box(&app);
   }
-  if !on && SHORTCUT_THREAD.get().is_none() {
-    return;
-  }
-  let handle = app.clone();
-  let thread = *SHORTCUT_THREAD.get_or_init(|| {
-    let (started, id) = mpsc::channel();
-    std::thread::spawn(move || listen(handle, started));
-    id.recv().unwrap_or(0)
-  });
-  if thread != 0 {
-    unsafe { PostThreadMessageW(thread, if on { WM_ON } else { WM_OFF }, 0, 0) };
-  }
-  if !on {
+  crate::hotkeys::set_on(&app, &[crate::hotkeys::Shortcut::QuickCard], on);
+  if !on && was_on {
     lock(&STATE).go(Stage::None);
     remove(&app);
     video_goes_on(&app, false);
-  }
-}
-
-// Windows sends the key press to the thread that asked for it
-fn listen(app: AppHandle, started: mpsc::Sender<u32>) {
-  unsafe {
-    let mut message: MSG = std::mem::zeroed();
-    // Makes the thread's message queue, so the on/off messages posted to it aren't lost
-    PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
-    let _ = started.send(GetCurrentThreadId());
-    let mut held = false;
-    while GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) > 0 {
-      match message.message {
-        WM_ON if !held => {
-          held = RegisterHotKey(std::ptr::null_mut(), SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'N')) != 0;
-          if !held {
-            log::warn!("Quick card: Ctrl+Alt+N is already taken by another app");
-          }
-        }
-        WM_OFF if held => {
-          UnregisterHotKey(std::ptr::null_mut(), SHORTCUT);
-          held = false;
-        }
-        WM_HOTKEY => pressed(&app),
-        _ => {}
-      }
-    }
   }
 }
 
@@ -170,7 +125,8 @@ fn press(stage: Stage, waited: Duration) -> Press {
   }
 }
 
-fn pressed(app: &AppHandle) {
+// On a thread of its own (hotkeys.rs)
+pub fn pressed(app: &AppHandle) {
   // Off: turned off just now
   if lock(&CONFIG).on && !locked() {
     open(app, false);

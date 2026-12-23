@@ -1,32 +1,51 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ban, RotateCcw } from 'lucide-react'
 import { t } from './i18n'
 import { SettingRow } from './SettingsCard'
-import { checkKeys, defaultKeys, heldText, keysText, resetShortcut, setShortcut, shortcutKeys, shortcutName, useChangedShortcuts, waitForKeys, type ShortcutId } from './shortcuts'
+import {
+  CORNERS, checkKeys, cornerName, defaultKeys, heldText, keysText, onKeysRefused, resetShortcut, setShortcut, shortcutKeys, shortcutName, useChangedShortcuts,
+  useTakenShortcuts, waitForKeys, type ShortcutId,
+} from './shortcuts'
 
-// A shortcut you can change (Settings → Shortcuts, mockup rebind-shortcuts.html 1A): click its keys,
-// press the new ones, saved at once. Refused ones say why under the name, and the box still waits.
+// A shortcut you can change (Settings → Shortcuts and Window Layout, mockup rebind-shortcuts.html
+// 1A): click its keys, press the new ones, saved at once. Refused ones say why under the name, and
+// the box still waits.
 
 export default function ShortcutRow({ id, desc }: { id: ShortcutId; desc?: string }) {
-  const changed = useChangedShortcuts()[id] !== undefined
-  const keys = shortcutKeys(id)
-  const [waiting, setWaiting] = useState(false)
+  return <Row ids={[id]} desc={desc} />
+}
+
+// The four corners in one row (mockup 2B): click the one to change, ↺ puts all four back
+export function CornersRow({ about }: { about?: string }) {
+  return <Row ids={CORNERS} desc={t('Again: the next screen.')} about={about} />
+}
+
+function Row({ ids, desc, about }: { ids: ShortcutId[]; desc?: string; about?: string }) {
+  const all = useChangedShortcuts()
+  const changed = ids.some((id) => all[id] !== undefined)
+  const takenNow = useTakenShortcuts()
+  const [waiting, setWaiting] = useState<ShortcutId | null>(null)
   const [held, setHeld] = useState('') // "Ctrl+Alt+" while only those are down
   const [refused, setRefused] = useState('')
-  const box = useRef<HTMLButtonElement>(null)
   const controls = useRef<HTMLSpanElement>(null)
-  const name = shortcutName(id)
+  const name = shortcutName(ids[0])
+  const several = ids.length > 1
 
   useEffect(() => {
     if (!waiting) return
     const resume = waitForKeys()
+    let chosen = false
     const stop = () => {
-      setWaiting(false)
+      setWaiting(null)
       setRefused('')
     }
     const showHeld = (e: KeyboardEvent) => {
       const down = heldText({ ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey })
       setHeld(down.length ? `${down.join('+')}+` : '')
+    }
+    const refuse = (why: string) => {
+      setHeld('')
+      setRefused(why)
     }
     const onDown = (e: KeyboardEvent) => {
       e.preventDefault()
@@ -34,12 +53,10 @@ export default function ShortcutRow({ id, desc }: { id: ShortcutId; desc?: strin
       if (['Control', 'Alt', 'Shift', 'AltGraph', 'Meta'].includes(e.key)) return showHeld(e) // i18n-ok
       if (e.repeat) return
       if (e.key === 'Escape') return stop()
-      const answer = checkKeys(id, e)
-      if ('refused' in answer) {
-        setHeld('')
-        return setRefused(answer.refused)
-      }
-      setShortcut(id, answer.keys)
+      const answer = checkKeys(waiting, e)
+      if ('refused' in answer) return refuse(answer.refused)
+      chosen = true
+      setShortcut(waiting, answer.keys)
       stop()
     }
     const onUp = (e: KeyboardEvent) => {
@@ -49,19 +66,21 @@ export default function ShortcutRow({ id, desc }: { id: ShortcutId; desc?: strin
     const onPointer = (e: PointerEvent) => {
       if (!controls.current?.contains(e.target as Node)) stop()
     }
+    const offRefused = onKeysRefused(() => refuse(t('Taken by another app')))
     window.addEventListener('keydown', onDown, true)
     window.addEventListener('keyup', onUp, true)
     window.addEventListener('pointerdown', onPointer, true)
     window.addEventListener('blur', stop)
     return () => {
-      resume()
+      resume(chosen)
+      offRefused()
       setHeld('')
       window.removeEventListener('keydown', onDown, true)
       window.removeEventListener('keyup', onUp, true)
       window.removeEventListener('pointerdown', onPointer, true)
       window.removeEventListener('blur', stop)
     }
-  }, [waiting, id])
+  }, [waiting])
 
   // ↺ refused: its red line goes at the next click anywhere
   useEffect(() => {
@@ -72,44 +91,66 @@ export default function ShortcutRow({ id, desc }: { id: ShortcutId; desc?: strin
   }, [waiting, refused])
 
   // The icon clicked goes away: the cursor moves to the box, or Escape would no longer close Settings
-  const turnOff = () => {
+  const focusBox = (id: ShortcutId) => controls.current?.querySelectorAll<HTMLButtonElement>('button.settings-key')[ids.indexOf(id)]?.focus()
+  const turnOff = (id: ShortcutId) => {
     setShortcut(id, null)
-    setWaiting(false)
+    setWaiting(null)
     setRefused('')
-    box.current?.focus()
+    focusBox(id)
   }
   const reset = () => {
-    setRefused(resetShortcut(id))
-    box.current?.focus()
+    setRefused(resetShortcut(...ids))
+    focusBox(ids[0])
   }
 
-  const text = keys ? keysText(keys) : t('Off|shortcut')
-  const hint = waiting ? (keys ? t('Esc: keep {keys}.', { keys: text }) : t('Esc: leave it off.')) : desc
+  const text = (id: ShortcutId) => {
+    const keys = shortcutKeys(id)
+    return keys ? keysText(keys) : t('Off|shortcut')
+  }
+  const boxes = ids.map((id) => {
+    const look = waiting === id ? ' waiting' : !shortcutKeys(id) ? ' none' : takenNow.includes(id) ? ' taken' : ''
+    return (
+      <button
+        key={id}
+        className={`settings-key${look}`}
+        aria-label={`${several ? cornerName(id) : name}: ${waiting === id ? t('Press new keys…') : text(id)}`}
+        onClick={() => {
+          setRefused('')
+          setWaiting(waiting === id ? null : id)
+        }}
+      >
+        {waiting === id ? held || t('Press new keys…') : text(id)}
+      </button>
+    )
+  })
+
+  let icon: ReactNode = null
+  if (waiting && shortcutKeys(waiting)) {
+    icon = (
+      <button className="icon-button" title={t('Turn off')} onClick={() => turnOff(waiting)}>
+        <Ban size={14} />
+      </button>
+    )
+  } else if (!waiting && changed) {
+    icon = (
+      <button className="icon-button" title={several ? t('Back to default') : t('Back to default: {keys}', { keys: keysText(defaultKeys(ids[0])) })} onClick={reset}>
+        <RotateCcw size={14} />
+      </button>
+    )
+  }
+
+  const taken = ids.filter((id) => takenNow.includes(id))
+  const red = (why: string) => <span className="settings-key-taken" role="alert">{why}</span>
+  let line: ReactNode = desc
+  if (refused) line = red(refused)
+  else if (waiting) line = shortcutKeys(waiting) ? t('Esc: keep {keys}.', { keys: text(waiting) }) : t('Esc: leave it off.')
+  else if (taken.length) line = red(several ? t('{keys}: taken by another app', { keys: taken.map(text).join(', ') }) : t('Taken by another app'))
   return (
-    <SettingRow label={name} desc={refused ? <span className="settings-key-taken" role="alert">{refused}</span> : hint}>
+    <SettingRow label={name} desc={line} about={about}>
       <span className="settings-keys" ref={controls}>
-        {/* The icons after it: the boxes stay lined up, and this one doesn't move when clicked */}
-        <button
-          ref={box}
-          className={`settings-key${waiting ? ' waiting' : keys ? '' : ' none'}`}
-          aria-label={`${name}: ${waiting ? t('Press new keys…') : text}`}
-          onClick={() => {
-            setRefused('')
-            setWaiting(!waiting)
-          }}
-        >
-          {waiting ? held || t('Press new keys…') : text}
-        </button>
-        {waiting && keys && (
-          <button className="icon-button" title={t('Turn off')} onClick={turnOff}>
-            <Ban size={14} />
-          </button>
-        )}
-        {!waiting && changed && (
-          <button className="icon-button" title={t('Back to default: {keys}', { keys: keysText(defaultKeys(id)) })} onClick={reset}>
-            <RotateCcw size={14} />
-          </button>
-        )}
+        {/* The icons after the boxes: they stay lined up, and don't move when clicked */}
+        {several ? <span className="settings-keys-corners">{boxes}</span> : boxes}
+        {several ? <span className="settings-keys-icon">{icon}</span> : icon}
       </span>
     </SettingRow>
   )

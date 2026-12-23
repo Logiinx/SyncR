@@ -73,7 +73,6 @@ export function useWindowLayout() {
 
 export function setWindowLayoutOn(on: boolean) {
   write(KEY, { on, hideBorders: current.hideBorders })
-  if (!on) setTaken([])
   update({ on })
 }
 
@@ -82,24 +81,6 @@ export function setWindowLayoutOn(on: boolean) {
 export function setHideBorders(hideBorders: boolean) {
   write(KEY, { on: current.on, hideBorders })
   update({ hideBorders })
-}
-
-// The shortcuts another app already has (window_layout.rs register_keys), by name: "save",
-// "restore", "restoreAll", "home", "pageUp", "end", "pageDown". Memory only.
-let takenKeys: string[] = []
-
-function setTaken(keys: string[]) {
-  takenKeys = keys
-  listeners.forEach((listener) => listener())
-}
-
-export function useTakenKeys() {
-  return useSyncExternalStore(subscribe, () => takenKeys)
-}
-
-// Settings → Window Layout opened: the taken ones are tried again (the other app may have let go)
-export function retryTakenKeys() {
-  if (isPcApp() && current.on) invoke('window_layout_retry_keys').catch(console.error)
 }
 
 export function changeWindowApp(id: string, change: Partial<WindowApp>) {
@@ -263,7 +244,6 @@ export function followWindowLayout() {
     void listen<Saved>('window-layout-saved', (event) => saved(event.payload))
     void listen<{ id: string; place: WindowPlace }>('window-layout-moved', (event) => moved(event.payload))
     void listen<{ id: string; icons: Icon[]; wanted: number[] }>('window-layout-icons', (event) => moreIcons(event.payload))
-    void listen<string[]>('window-layout-taken', (event) => setTaken(current.on ? event.payload : []))
   }
   onLanguageChange(send)
 }

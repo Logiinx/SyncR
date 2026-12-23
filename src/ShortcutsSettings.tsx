@@ -1,6 +1,6 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import Dialog from './Dialog'
-import ShortcutRow from './ShortcutRow'
+import ShortcutRow, { CornersRow } from './ShortcutRow'
 import { SettingRow } from './SettingsCard'
 import { t } from './i18n'
 import { hasVideo, isPcApp } from './platform'
@@ -13,7 +13,7 @@ import { useHardware } from './hardware'
 import { useSpotify } from './spotify'
 import { usePairing } from './phoneLink'
 import { usePinLock } from './appLock'
-import { resetShortcuts, useChangedShortcuts, type ShortcutId } from './shortcuts'
+import { resetShortcuts, retryTakenShortcuts, useChangedShortcuts, type ShortcutId } from './shortcuts'
 
 // Settings → Shortcuts (user, 2026-12-16; mockup shortcuts-page.html 1A): every SyncR shortcut,
 // in groups by where it works. The ones with an id can be changed (ShortcutRow.tsx, on the PC; user,
@@ -22,8 +22,8 @@ import { resetShortcuts, useChangedShortcuts, type ShortcutId } from './shortcut
 // Rows are Settings' own (SettingRow + the key box Window Layout uses), so Settings' search finds
 // them by name or group. Ctrl+/ opens Settings here (App.tsx).
 
-// keys: each box, e.g. ['Space', 'K']; corners: the 2 × 2 grid of Window Layout's page (its keys in corner order)
-type Line = { name: string; desc?: string; keys: string[]; corners?: boolean } | { id: ShortcutId; desc?: string }
+// keys: one text for each, e.g. ['Space', 'K']; corners: Window Layout's four, 2 × 2
+type Line = { name: string; desc?: string; keys: string[] } | { id: ShortcutId | 'corners'; desc?: string }
 type Group = { title: string; lines: (Line | false)[] | false } // false: the whole group isn't here
 
 export default function ShortcutsSection() {
@@ -35,10 +35,11 @@ export default function ShortcutsSection() {
   const quickCard = useQuickCard()
   const hardware = useHardware()
   const spotify = useSpotify()
-  const paired = usePairing() !== null // Ctrl+Alt+C exists only then (phoneClipboard.ts)
-  const pinLock = usePinLock() // Ctrl+Alt+L too (appLock.ts)
+  const paired = usePairing() !== null // its shortcut exists only then (phoneClipboard.ts)
+  const pinLock = usePinLock() // Lock SyncR too (appLock.ts)
   const video = hasVideo() && videoAllowed && videoModule
   const widgets = pc && (hardware.on || spotify.on)
+  useEffect(retryTakenShortcuts, [])
 
   // Key names in the page's language (French: Maj, Espace, Entrée, Échap…), joined by "+"
   const shift = t('Shift|key')
@@ -105,20 +106,15 @@ export default function ShortcutsSection() {
     {
       title: t('Anywhere in Windows'),
       lines: [
-        pc && quickCard.on && { name: t('Quick card'), desc: t('Enter saves it. Shift+Enter: new line. Tab: into a note.'), keys: [keys('Ctrl', 'Alt', 'N')] }, // i18n-ok
-        pc && pinLock && { name: t('Lock SyncR'), desc: t('Asks for the PIN. Reminders and sync go on.'), keys: [keys('Ctrl', 'Alt', 'L')] }, // i18n-ok
-        pc && windowLayout.on && { name: t('Save the window in front'), keys: [keys('Ctrl', 'Alt', 'S')] }, // i18n-ok
-        pc && windowLayout.on && { name: t('Put it back'), keys: [keys('Ctrl', 'Alt', 'R')] }, // i18n-ok
-        pc && windowLayout.on && { name: t('Put back every saved window'), keys: [keys('Ctrl', 'Alt', shift, 'R')] }, // i18n-ok
-        pc && windowLayout.on && {
-          name: t('Move it to a corner'),
-          desc: t('Ctrl+Alt and the key at that corner. Again: the next screen.'),
-          keys: [t('Home|key'), t('PgUp|key'), t('End|key'), t('PgDn|key')], // as on Window Layout's page
-          corners: true,
-        },
-        pc && blackScreen.on && { name: t('Black screen'), keys: [keys('Ctrl', 'Alt', shift, 'B')] }, // i18n-ok
-        pc && video && { name: t('Add a copied video link'), keys: [keys('Ctrl', 'Alt', shift, 'V')] }, // i18n-ok
-        pc && paired && { name: t('Send the copied text to the phone'), keys: [keys('Ctrl', 'Alt', 'C')] }, // i18n-ok
+        pc && quickCard.on && { id: 'quickCard', desc: t('Enter saves it. Shift+Enter: new line. Tab: into a note.') },
+        pc && pinLock && { id: 'lock', desc: t('Asks for the PIN. Reminders and sync go on.') },
+        pc && windowLayout.on && { id: 'saveWindow' },
+        pc && windowLayout.on && { id: 'restoreWindow' },
+        pc && windowLayout.on && { id: 'restoreAll' },
+        pc && windowLayout.on && { id: 'corners' },
+        pc && blackScreen.on && { id: 'blackScreen' },
+        pc && video && { id: 'videoLink' },
+        pc && paired && { id: 'sendToPhone' },
         widgets && { name: t('Widget size'), desc: t('Over the Hardware or Spotify widget.'), keys: [keys('Ctrl', t('Wheel|mouse'))] }, // i18n-ok
       ],
     },
@@ -134,10 +130,10 @@ export default function ShortcutsSection() {
             <h4 className="settings-card-sub">{title}</h4>
             {shown.map((line) =>
               'id' in line ? (
-                <ShortcutRow key={line.id} id={line.id} desc={line.desc} />
+                line.id === 'corners' ? <CornersRow key="corners" /> : <ShortcutRow key={line.id} id={line.id} desc={line.desc} />
               ) : (
                 <SettingRow key={line.name} label={line.name} desc={line.desc}>
-                  <span className={line.corners ? 'settings-keys-corners' : 'settings-keys'}>
+                  <span className="settings-keys">
                     {line.keys.map((key) => (
                       <kbd key={key} className="settings-key fixed">
                         {key}

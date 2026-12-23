@@ -1,5 +1,5 @@
-// The Black screen module (Settings → Black screen, blackScreen.ts): Ctrl+Alt+Shift+B anywhere in
-// Windows covers the picked screens with black, pressed again it takes the black away.
+// The Black screen module (Settings → Black screen, blackScreen.ts): Ctrl+Alt+Shift+B (unless changed)
+// anywhere in Windows covers the picked screens with black, pressed again it takes the black away.
 // Each screen gets two black windows side by side (left half, right half): Windows never sees one
 // app full screen there, so it doesn't turn on Do not disturb. They stay on top (raised again at
 // every switch to another window, so over the taskbar too), aren't in alt-tab or the taskbar and
@@ -13,8 +13,8 @@
 // the pointer decides how it looks); the first move or click lets it through again (that click is lost).
 // SyncR's own pop-ups (reminders and mail, phone notifications) stay above the black: raised again
 // right after it each time.
-// Its own thread, with a hidden window that gets the shortcut: it runs only while the module is on,
-// so the shortcut takes its keys from other apps only then.
+// Its own thread, with a hidden window told of each press (hotkeys.rs): it runs, and the shortcut
+// is held, only while the module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use std::cell::{Cell, RefCell};
@@ -26,19 +26,18 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor, GetCursorPos, GetMessageW, GetWindowLongPtrW, KillTimer, LoadCursorW,
   PostMessageW, PostQuitMessage, RegisterClassExW, SetCursor, SetCursorPos, SetLayeredWindowAttributes, SetTimer, SetWindowLongPtrW, SetWindowPos,
   ShowWindow, TranslateMessage, WindowFromPoint, EVENT_SYSTEM_FOREGROUND, GA_ROOT, GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA,
   MA_NOACTIVATE, MSG, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE,
-  WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEACTIVATE,
+  WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEACTIVATE,
   WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SETCURSOR, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE,
   WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 const WM_REFRESH: u32 = WM_APP + 1; // new settings
-const SHORTCUT: i32 = 1;
+const WM_PRESSED: u32 = WM_APP + 2; // the shortcut
 const POINTER_TIMER: usize = 1;
 const POINTER_HIDES_AFTER: u32 = 1500; // ms, the video player's (controls.js, QUIET_AFTER)
 const MOUSE_TIMER: usize = 2; // click-through: where the mouse is
@@ -106,6 +105,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 #[tauri::command]
 pub fn black_screen_config(app: tauri::AppHandle, config: Config) {
+  crate::hotkeys::set_on(&app, &[crate::hotkeys::Shortcut::BlackScreen], config.on);
   *lock(&APP) = Some(app);
   let mut shared = lock(&SHARED);
   let was_on = shared.config.as_ref().is_some_and(|c| c.on);
@@ -130,6 +130,14 @@ pub fn black_screen_config(app: tauri::AppHandle, config: Config) {
   shared.starts += 1;
   let start = shared.starts;
   std::thread::spawn(move || run(start));
+}
+
+/// The shortcut (hotkeys.rs)
+pub fn pressed() {
+  let controller = lock(&SHARED).controller;
+  if controller != 0 {
+    unsafe { PostMessageW(controller as HWND, WM_PRESSED, 0, 0) };
+  }
 }
 
 fn config() -> Option<Config> {
@@ -175,7 +183,7 @@ fn run(start: u64) {
     let black_class = wide(BLACK_CLASS);
     register(instance, &controller_class, Some(controller_proc));
     register(instance, &black_class, Some(black_proc));
-    // Hidden and never shown: gets the shortcut, the new settings and screen changes
+    // Hidden and never shown: told of the shortcut, the new settings and screen changes
     let controller = CreateWindowExW(WS_EX_TOOLWINDOW, controller_class.as_ptr(), null(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), instance, null());
     if controller.is_null() {
       return;
@@ -190,9 +198,6 @@ fn run(start: u64) {
       shared.controller = controller as isize;
     }
     LOCAL.with_borrow_mut(|local| local.controller = controller);
-    if RegisterHotKey(controller, SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, u32::from(b'B')) == 0 {
-      log::warn!("Black screen: Ctrl+Alt+Shift+B is already taken by another app");
-    }
     let mut message: MSG = std::mem::zeroed();
     while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
       TranslateMessage(&message);
@@ -203,7 +208,7 @@ fn run(start: u64) {
 
 unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
   match message {
-    WM_HOTKEY => {
+    WM_PRESSED => {
       if is_on() {
         turn_off();
       } else {
@@ -233,10 +238,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
     }
     WM_CLOSE => {
       turn_off();
-      unsafe {
-        UnregisterHotKey(window, SHORTCUT);
-        DestroyWindow(window);
-      }
+      unsafe { DestroyWindow(window) };
       0
     }
     WM_DESTROY => {

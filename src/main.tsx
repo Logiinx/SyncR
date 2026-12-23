@@ -25,6 +25,7 @@ import { followSectionColors, followSectionOrder } from './videoSections'
 import { followLinkSites } from './linkPreviews'
 import { startMouseBattery } from './mouseBattery'
 import { startBlackScreen } from './blackScreen'
+import { startShortcuts } from './shortcuts'
 import { startBadge } from './badge'
 import { lockQuickCard, startQuickCard } from './quickCardSave'
 import { startSharedCards } from './sharedCards'
@@ -64,6 +65,7 @@ if (!isPopup) startClosingAnimations()
 if (!isPopup) startTrayTexts()
 if (!isPopup) showTray()
 if (!isPopup) startMouseBattery()
+if (!isPopup) startShortcuts()
 if (!isPopup) startBlackScreen()
 if (!isPopup) startBadge()
 if (!isPopup) startKeyboardLanguage()

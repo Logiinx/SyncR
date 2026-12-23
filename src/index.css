@@ -8652,7 +8652,6 @@ button {
   white-space: nowrap;
 }
 
-/* Window Layout's corner keys, placed like the corners they send the window to */
 /* Settings → Shortcuts (ShortcutsSettings.tsx): a row's other keys for the same thing side by side,
    wrapping right-aligned when there are many (a window's corners) */
 .settings-keys {
@@ -8663,11 +8662,40 @@ button {
   gap: 4px;
 }
 
+/* Window Layout's corner shortcuts, placed like the corners they send the window to, all as wide */
 .settings-keys-corners {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: 1fr 1fr;
   gap: 4px;
   text-align: center;
+}
+
+/* Wider than the controls' column: it takes room from its short name, up to the same right edge */
+.settings-page .settings-row:has(.settings-keys-corners) .settings-row-label {
+  flex: 1;
+}
+
+.settings-page .settings-row:has(.settings-keys-corners) .settings-row-control {
+  flex: none;
+  max-width: none;
+}
+
+.settings-keys:has(> .settings-keys-corners) {
+  flex-wrap: nowrap;
+}
+
+/* As wide as a waiting one, so nothing moves when it waits */
+@media (min-width: 700px) {
+  .settings-keys-corners {
+    grid-template-columns: repeat(2, minmax(136px, 1fr));
+  }
+}
+
+/* Room for its icon also without one, so the boxes don't move */
+.settings-keys-icon {
+  display: flex;
+  justify-content: center;
+  width: 26px;
 }
 
 /* A shortcut that can be changed (ShortcutRow.tsx): its box is a button; the others, just dim text */
@@ -8687,6 +8715,10 @@ button {
   color: var(--link);
   background: none;
   border-color: var(--link);
+}
+
+.settings-keys-corners .settings-key.waiting {
+  min-width: 0;
 }
 
 .settings-key.none {

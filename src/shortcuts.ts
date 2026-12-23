@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { isLocked } from './appLock'
 import { t } from './i18n'
 import { read, write } from './localState'
+import { isPcApp } from './platform'
 
 // The shortcuts you can change in Settings → Shortcuts (user, 2026-12-23; ShortcutRow.tsx): their
-// keys now, new keys checked before they're kept, and the ones that work in SyncR's window. Kept on
-// this device, never synced: which keys are free depends on the PC's other apps.
+// keys now, new keys checked before they're kept, and the ones that work in SyncR's window; those
+// that work anywhere in Windows are held by hotkeys.rs, which gets their keys from here. Kept on this device, never synced: which keys are free depends on the PC's other apps.
 
 export interface Keys {
   ctrl: boolean
@@ -49,6 +52,7 @@ const DEFAULTS = {
 export type ShortcutId = keyof typeof DEFAULTS
 const IDS = Object.keys(DEFAULTS) as ShortcutId[]
 const IN_SYNCR: ShortcutId[] = ['settings', 'shortcuts', 'search']
+export const CORNERS: ShortcutId[] = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] // in the order they're shown, 2 × 2
 
 export function shortcutName(id: ShortcutId) {
   switch (id) {
@@ -67,6 +71,15 @@ export function shortcutName(id: ShortcutId) {
   }
 }
 
+export function cornerName(id: ShortcutId) {
+  switch (id) {
+    case 'topLeft': return t('Top left')
+    case 'topRight': return t('Top right')
+    case 'bottomLeft': return t('Bottom left')
+    default: return t('Bottom right')
+  }
+}
+
 // ---------- Their keys now ----------
 
 const KEY = 'syncr.shortcuts'
@@ -78,6 +91,7 @@ function save(next: Changed) {
   changed = next
   write(KEY, changed)
   listeners.forEach((listener) => listener())
+  send()
 }
 
 function subscribe(listener: () => void) {
@@ -96,12 +110,14 @@ export function setShortcut(id: ShortcutId, next: Keys | null) {
   save({ ...changed, [id]: next })
 }
 
-// Back to its default keys. Another shortcut has them now: nothing changes, and why is returned
-export function resetShortcut(id: ShortcutId) {
-  const other = usedBy(id, DEFAULTS[id])
-  if (other) return alreadyUsed(DEFAULTS[id], other)
+// Back to their default keys. Another shortcut has one of them now: nothing changes, and why is returned
+export function resetShortcut(...ids: ShortcutId[]) {
   const next = { ...changed }
-  delete next[id]
+  for (const id of ids) {
+    const other = usedBy(ids, DEFAULTS[id])
+    if (other) return alreadyUsed(DEFAULTS[id], other)
+    delete next[id]
+  }
   save(next)
   return ''
 }
@@ -180,14 +196,14 @@ export function checkKeys(id: ShortcutId, e: KeyboardEvent): { keys: Keys } | { 
   }
   if (alt && !ctrl && (code === 115 || code === 32)) return { refused: t('Windows keeps {keys} for itself.', { keys: keysText(pressed) }) }
   if (moves(code) && !alt) return { refused: t('{keys} is used in text.', { keys: keysText(pressed) }) }
-  const other = usedBy(id, pressed)
+  const other = usedBy([id], pressed)
   return other ? { refused: alreadyUsed(pressed, other) } : { keys: pressed }
 }
 
 const alreadyUsed = (keys: Keys, name: string) => t('{keys} is already used by “{name}”.', { keys: keysText(keys), name })
 
-function usedBy(id: ShortcutId, wanted: Keys) {
-  const other = IDS.find((other) => other !== id && same(shortcutKeys(other), wanted))
+function usedBy(ids: ShortcutId[], wanted: Keys) {
+  const other = IDS.find((other) => !ids.includes(other) && same(shortcutKeys(other), wanted))
   return other ? shortcutName(other) : builtIn(wanted)
 }
 
@@ -219,18 +235,72 @@ function builtIn({ ctrl, alt, shift, name }: Keys) {
   }
 }
 
-// ---------- In SyncR's window ----------
+// ---------- While a box waits for keys ----------
 
-// A box is waiting for keys: SyncR's own shortcuts do nothing meanwhile
+// SyncR's own shortcuts do nothing meanwhile, or pressing one would run it
 let waiting = 0
 
+// Gives how to stop waiting. held: the chosen keys are still down, so it stops once they're let
+// go: held a bit longer, they would already run the shortcut
 export function waitForKeys() {
   waiting++
+  if (waiting === 1) send()
   void (navigator as WithKeyboard).keyboard?.getLayoutMap().then((map) => (written = map)).catch(() => {})
-  return () => {
+  const stop = () => {
+    window.removeEventListener('keyup', stop, true)
+    window.removeEventListener('blur', stop)
     waiting--
+    if (waiting === 0) send()
+  }
+  return (held = false) => {
+    if (!held) return stop()
+    window.addEventListener('keyup', stop, true)
+    window.addEventListener('blur', stop)
   }
 }
+
+// Keys another app has never get here (Windows gives them to that app): hotkeys.rs tells
+const refusals = new Set<() => void>()
+
+export function onKeysRefused(listener: () => void) {
+  refusals.add(listener)
+  return () => {
+    refusals.delete(listener)
+  }
+}
+
+// ---------- Anywhere in Windows (hotkeys.rs) ----------
+
+let started = false // the main window of the PC app
+let taken: ShortcutId[] = [] // not working: another app has their keys
+
+function send() {
+  if (!started) return
+  const keys = Object.fromEntries(IDS.filter((id) => !IN_SYNCR.includes(id) && shortcutKeys(id)).map((id) => [id, shortcutKeys(id)]))
+  invoke('shortcut_keys', { keys, waiting: waiting > 0 }).catch(console.error)
+}
+
+// Main window only (main.tsx)
+export function startShortcuts() {
+  if (!isPcApp()) return
+  void listen('shortcut-refused', () => refusals.forEach((listener) => listener()))
+  void listen<ShortcutId[]>('shortcuts-taken', ({ payload }) => {
+    taken = payload
+    listeners.forEach((listener) => listener())
+  }).finally(() => {
+    started = true
+    send()
+  })
+}
+
+export const useTakenShortcuts = () => useSyncExternalStore(subscribe, () => taken)
+
+// A page showing them opened: tried again, the other app may have let go
+export function retryTakenShortcuts() {
+  if (taken.length) send()
+}
+
+// ---------- In SyncR's window ----------
 
 export function pressed(id: ShortcutId, e: KeyboardEvent) {
   const now = shortcutKeys(id)

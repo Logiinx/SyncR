@@ -13,6 +13,8 @@ mod badge;
 #[cfg(windows)]
 mod keyboard_language;
 #[cfg(windows)]
+mod hotkeys;
+#[cfg(windows)]
 mod link_shortcut;
 #[cfg(windows)]
 mod quick_card;
@@ -701,7 +703,8 @@ pub fn run() {
       muted_sound::tidy_muted_sound,
       muted_sound::muted_sound_space,
       muted_sound::delete_muted_sound,
-      link_shortcut::start_link_shortcut,
+      hotkeys::shortcut_keys,
+      link_shortcut::link_shortcut,
       app_lock::app_locked,
       app_lock::lock_config,
       quick_card::quick_card_config,
@@ -715,7 +718,6 @@ pub fn run() {
       badge::badge_config,
       keyboard_language::keyboard_language_config,
       window_layout::window_layout_config,
-      window_layout::window_layout_retry_keys,
       mouse_battery::mouse_battery_config,
       mouse_battery::mouse_battery_status,
       mouse_battery::mouse_battery_tip,

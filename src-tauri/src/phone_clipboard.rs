@@ -157,10 +157,7 @@ pub fn is_link(text: &str) -> bool {
 pub mod pc {
   use super::*;
   use crate::win_clipboard::{self, Clip};
-  use std::sync::OnceLock;
   use tauri::{AppHandle, Emitter, Manager};
-  use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT};
-  use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, PeekMessageW, PostThreadMessageW, MSG, PM_NOREMOVE, WM_APP, WM_HOTKEY};
 
   /// What the page shows: `what` = sent, not-sent (with `reason`), copied, not-copied, link,
   /// link-failed
@@ -216,50 +213,11 @@ pub mod pc {
     send_copied(&app);
   }
 
-  // Ctrl+Alt+C anywhere in Windows, only while a phone is paired (the page says: at start and when
-  // pairing or forgetting), so the keys go back to other apps otherwise. Its own thread, which
-  // gets the key press and the page's on/off as messages.
-  const SHORTCUT: i32 = 1;
-  const WM_ON: u32 = WM_APP + 1;
-  const WM_OFF: u32 = WM_APP + 2;
-  static SHORTCUT_THREAD: OnceLock<u32> = OnceLock::new();
-
+  /// Its shortcut, only while a phone is paired (the page says: at start and when pairing or
+  /// forgetting), so the keys go back to other apps otherwise
   #[tauri::command]
   pub fn phone_clipboard_shortcut(app: AppHandle, on: bool) {
-    let thread = *SHORTCUT_THREAD.get_or_init(|| {
-      let (started, id) = mpsc::channel();
-      std::thread::spawn(move || listen(app, started));
-      id.recv().unwrap_or(0)
-    });
-    if thread != 0 {
-      unsafe { PostThreadMessageW(thread, if on { WM_ON } else { WM_OFF }, 0, 0) };
-    }
-  }
-
-  fn listen(app: AppHandle, started: mpsc::Sender<u32>) {
-    unsafe {
-      let mut message: MSG = std::mem::zeroed();
-      // Makes the thread's message queue, so the on/off messages posted to it aren't lost
-      PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
-      let _ = started.send(windows_sys::Win32::System::Threading::GetCurrentThreadId());
-      let mut on = false;
-      while GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) > 0 {
-        match message.message {
-          WM_ON if !on => {
-            on = RegisterHotKey(std::ptr::null_mut(), SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'C')) != 0;
-            if !on {
-              log::warn!("Phone clipboard: Ctrl+Alt+C is already taken by another app");
-            }
-          }
-          WM_OFF if on => {
-            UnregisterHotKey(std::ptr::null_mut(), SHORTCUT);
-            on = false;
-          }
-          WM_HOTKEY => send_copied(&app),
-          _ => {}
-        }
-      }
-    }
+    crate::hotkeys::set_on(&app, &[crate::hotkeys::Shortcut::SendToPhone], on);
   }
 }
 
