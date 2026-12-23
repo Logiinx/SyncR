@@ -9,6 +9,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Spotify pauses during videos, until the player closes (PC only)
 - **New:** evening warning when the mouse needs charging for tomorrow (PC only)
 - **New:** Ctrl+Alt+End, Home… again: that corner on the next screen (PC only)
+- **Better:** Hardware and Window Layout settings show the admin helper (PC only)
 
 ## [2.13.0] - 2026-12-22
 

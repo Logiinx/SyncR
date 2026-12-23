@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAdminHelper, type HelperState } from './adminHelper'
-import { HelperButton, fixName, helperTone } from './AdminHelperSettings'
+import { AdminHelperRow, helperTone } from './AdminHelperSettings'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
@@ -33,7 +33,7 @@ import {
 
 // Settings → Hardware: the widget on or off, every reading as it is now, which ones the widget
 // shows, and how often they're read (hardware.ts); then the mouse battery
-export default function HardwareSection() {
+export default function HardwareSection({ onShowHelper }: { onShowHelper: () => void }) {
   const settings = useHardware()
   const readings = useHardwareReadings(settings.on)
   const { failed } = useAdminHelper()
@@ -42,18 +42,14 @@ export default function HardwareSection() {
   const peaks = usePeaks()
 
   // One reading: its name, its value now, and whether the widget shows it. The CPU temperature
-  // needs the admin helper: why it's missing, next to its name, and the button that fixes it.
+  // needs the admin helper: why it's missing, next to its name (the row at the top fixes it).
   const row = (sensor: Sensor) => (
     <SettingRow
       key={sensor}
       label={sensorLabel(sensor)}
       value={(sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperNote(helper, failed) : undefined) ?? (isPeakSensor(sensor) ? peakText(sensor, peaks) : undefined)}
     >
-      {sensor === 'cpuTemp' && fixName(helper) ? (
-        <HelperButton state={helper} />
-      ) : (
-        <span className={`settings-status${HEAT_CLASS[heatLevel(sensor)] ?? ''}`}>{readings ? (valueText(sensor, readings) ?? '—') : '…'}</span>
-      )}
+      <span className={`settings-status${HEAT_CLASS[heatLevel(sensor)] ?? ''}`}>{readings ? (valueText(sensor, readings) ?? '—') : '…'}</span>
       <input
         type="checkbox"
         aria-label={t('Show in the widget')}
@@ -76,6 +72,7 @@ export default function HardwareSection() {
       />
       {/* Off: everything about the widget grayed */}
       <fieldset className="settings-part" disabled={!settings.on}>
+        <AdminHelperRow page="hardware" onShow={onShowHelper} />
         <h4 className="settings-card-sub">{t('Readings')}</h4>
         <SettingRow
           label={t('Refresh every')}

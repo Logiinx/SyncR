@@ -783,6 +783,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <AdminHelperGroup />
     </>
   )
+  const showHelper = () => openSection('window', '.admin-helper-title')
   // The sidebar's sections, in the user's order (Phone, Mail and Hardware: PC only; App: its own rows in each app; PC:
   // the Android app only; Video where the Worker allows it), the modules under their heading;
   // Phone (or PC) and Accounts at the bottom under "Connections". off: a module turned off, grayed.
@@ -796,14 +797,14 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
-    { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection />, module: true, off: !hardware.on },
+    { id: 'hardware', icon: Cpu, name: t('Hardware'), content: isPcApp() && <HardwareSection onShowHelper={showHelper} />, module: true, off: !hardware.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: SpotifyIcon, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
     // PC and Android apps (VeSync's servers refuse the phone's web version)
     { id: 'air-purifier', icon: Fan, name: t('Air purifier'), content: (isTauri() || import.meta.env.DEV) && <AirPurifierSection />, module: true, off: !airPurifier.on },
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
     { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on },
-    { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection />, module: true, off: !windowLayout.on },
+    { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection onShowHelper={showHelper} />, module: true, off: !windowLayout.on },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
     { id: 'pc', icon: MonitorIcon, name: t('PC'), content: isAndroidApp() && <PcSection onPair={() => setPcPair(true)} />, connection: true },

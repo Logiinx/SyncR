@@ -1,73 +1,75 @@
+import type { ReactNode } from 'react'
 import { SettingRow, type StateTone } from './SettingsCard'
 import { t } from './i18n'
 import { askAdmin, useAdminHelper, type HelperState } from './adminHelper'
 
-// The admin helper in Settings (mockups .claude/mockups/admin-helper-place.html and
-// admin-helper-state.html, A in both): its own group on the App page with its state in color, and
-// the button that fixes it on the pages that need it
+// The admin helper in Settings: its own group on the App page with its state in color, and the same
+// row at the top of the pages that need it, Hardware and Window Layout (mockups
+// .claude/mockups/admin-helper-place.html, admin-helper-state.html and admin-helper-pages.html, A in all)
 
-// The App page's group. Not shown where it can't be set up (no Ryzen, or no PawnIO)
+// Can't be set up on this PC (no Ryzen, or no PawnIO), or not known yet: nothing about it
+const hidden = (state: HelperState | null) => !state || state === 'unsupported' || state === 'noPawnio'
+
+// The App page's group
 export function AdminHelperGroup() {
-  const { state, asking, failed } = useAdminHelper()
-  if (!state || state === 'unsupported' || state === 'noPawnio') return null
+  const { state, asking } = useAdminHelper()
+  if (!state || hidden(state)) return null
   return (
     <>
-      <h4 className="settings-card-sub">{t('Administrator rights')}</h4>
-      <SettingRow
-        label={t('Admin helper')}
-        state={{ tone: helperTone(state, failed), text: failed ? t('Setup failed') : stateName(state) }}
-        desc={failed ? t('Something went wrong. Try again.') : stateEffect(state)}
-        about={helperAbout()}
-      >
-        {state === 'ok' ? (
-          <button className="setting-button" disabled={asking} onClick={() => void askAdmin(false)}>
-            {t('Remove')}
-          </button>
-        ) : (
-          <HelperButton state={state} />
-        )}
-      </SettingRow>
+      <h4 className="settings-card-sub admin-helper-title">{t('Administrator rights')}</h4>
+      <HelperRow desc={stateEffect(state)}>
+        <button className="setting-button" disabled={asking} onClick={() => void askAdmin(false)}>
+          {t('Remove')}
+        </button>
+      </HelperRow>
     </>
   )
 }
 
-// The button the helper needs in that state, if any: blue, as there's something to do
-export function HelperButton({ state }: { state: HelperState | null }) {
-  const { asking } = useAdminHelper()
-  const name = fixName(state)
-  if (!name) return null
+// Under the switch of Hardware and Window Layout: what it does for that page. All fine: "Show" goes
+// to its group on the App page.
+export function AdminHelperRow({ page, onShow }: { page: 'hardware' | 'windows'; onShow: () => void }) {
+  const { state } = useAdminHelper()
+  if (hidden(state)) return null
+  const fine = page === 'hardware' ? t('For the CPU temperature and power.') : t('To move the windows of administrator apps.')
+  const needed = page === 'hardware' ? t('Needed for the CPU temperature and power.') : t('Needed to move the windows of administrator apps.')
   return (
-    <button className="setting-button primary" title={helperAbout()} disabled={asking} onClick={() => void askAdmin(true)}>
-      {name}
-    </button>
+    <HelperRow desc={state === 'ok' ? fine : needed}>
+      <button className="setting-button" title={t('Show it in Settings → App')} onClick={onShow}>
+        {t('Show|place')}
+      </button>
+    </HelperRow>
   )
 }
 
-export function fixName(state: HelperState | null) {
-  if (state === 'noHelper') return t('Set up')
-  if (state === 'notRunning') return t('Start')
-  if (state === 'outdated') return t('Update')
-  return null
-}
-
-// Window Layout's row, only while the helper needs something
-export function AdminWindowsRow() {
-  const { state, failed } = useAdminHelper()
-  if (!fixName(state)) return null
+// children: its button when all is fine; else the one that fixes it, blue, as there's something to do
+function HelperRow({ desc, children }: { desc: string; children: ReactNode }) {
+  const { state, asking, failed } = useAdminHelper()
+  if (!state) return null
+  const fix = fixName(state)
   return (
     <SettingRow
-      label={t('Administrator apps')}
-      state={{ tone: helperTone(state, failed), text: failed ? t('Can’t be moved: setup failed.') : whyNot(state) }}
+      label={t('Admin helper')}
+      state={{ tone: helperTone(state, failed), text: failed ? t('Setup failed') : stateName(state) }}
+      desc={failed ? t('Something went wrong. Try again.') : desc}
+      about={helperAbout()}
     >
-      <HelperButton state={state} />
+      {fix ? (
+        <button className="setting-button primary" title={helperAbout()} disabled={asking} onClick={() => void askAdmin(true)}>
+          {fix}
+        </button>
+      ) : (
+        children
+      )}
     </SettingRow>
   )
 }
 
-function whyNot(state: HelperState | null) {
-  if (state === 'noHelper') return t('Can’t be moved without the admin helper.')
-  if (state === 'notRunning') return t('Can’t be moved: helper stopped.')
-  return t('Can’t be moved: the helper needs an update.')
+function fixName(state: HelperState) {
+  if (state === 'noHelper') return t('Set up')
+  if (state === 'notRunning') return t('Start')
+  if (state === 'outdated') return t('Update')
+  return null
 }
 
 function stateName(state: HelperState) {

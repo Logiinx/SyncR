@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, Trash2 } from 'lucide-react'
-import { AdminWindowsRow } from './AdminHelperSettings'
+import { AdminHelperRow } from './AdminHelperSettings'
 import ContextMenu from './ContextMenu'
 import { firstLetter } from './MailCards'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
@@ -30,7 +30,7 @@ const cornerKeys = () => [
   { name: 'pageDown', label: t('PgDn|key') }, // i18n-ok
 ]
 
-export default function WindowLayoutSection() {
+export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: () => void }) {
   const settings = useWindowLayout()
   const taken = useTakenKeys() // shortcuts another app already has: tried again each time this opens
   useEffect(checkIconSizes, [])
@@ -49,7 +49,7 @@ export default function WindowLayoutSection() {
         onChange={setWindowLayoutOn}
       />
       <fieldset className="settings-part" disabled={!settings.on}>
-        <AdminWindowsRow />
+        <AdminHelperRow page="windows" onShow={onShowHelper} />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
         <SettingRow label={t('Save the window in front')} desc={taken.includes('save') ? takenLine(t('Taken by another app')) : t('Works in any app.')}>
           <kbd className={key('save')}>{SAVE_KEY}</kbd>

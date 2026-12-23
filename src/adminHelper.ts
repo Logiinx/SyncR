@@ -4,8 +4,8 @@ import { isPcApp } from './platform'
 
 // The admin helper (PC, hardware_helper.rs): a small program with the admin rights SyncR doesn't
 // have. Hardware (CPU temperature and power) and Window Layout (windows of apps run as
-// administrator) use it. Its place is Settings → App; those two pages only offer the button that
-// fixes it (AdminHelperSettings.tsx).
+// administrator) use it. Its place is Settings → App; those two pages show its state too
+// (AdminHelperSettings.tsx).
 
 // ok · unsupported (not a Ryzen: not offered) · noPawnio · noHelper (not set up) · notRunning ·
 // outdated (set up by an older SyncR) · failed (Hardware only: this reading)
