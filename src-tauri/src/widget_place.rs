@@ -197,6 +197,15 @@ pub fn whole_area(monitor: HMONITOR) -> Option<RECT> {
   monitor_info(monitor).map(|info| info.rcMonitor)
 }
 
+// A window is on this monitor, by its visible frame. Its invisible borders reach 7 to 12 pixels onto
+// the next monitor, and some frames 1 pixel: counted, a window beside a game would cover it.
+fn is_on(frame: &RECT, monitor: &RECT) -> bool {
+  const LEAST: i32 = 8;
+  let wide = frame.right.min(monitor.right) - frame.left.max(monitor.left);
+  let high = frame.bottom.min(monitor.bottom) - frame.top.max(monitor.top);
+  wide >= LEAST && high >= LEAST
+}
+
 struct FullScreen {
   area: RECT, // the monitor
   found: HWND, // null: none
@@ -225,7 +234,7 @@ unsafe extern "system" fn each_window(window: HWND, lparam: LPARAM) -> BOOL {
       return 1;
     }
     let area = look.area;
-    if rect.right <= area.left || rect.left >= area.right || rect.bottom <= area.top || rect.top >= area.bottom {
+    if !is_on(&crate::window_layout::frame(window).unwrap_or(rect), &area) {
       return 1;
     }
     let mut class = [0u16; 16];
@@ -270,4 +279,22 @@ pub fn monitor_dpi(monitor: HMONITOR) -> u32 {
 
 fn wide(text: &str) -> Vec<u16> {
   text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn a_window_beside_a_monitor_is_not_on_it() {
+    let rect = |left, top, right, bottom| RECT { left, top, right, bottom };
+    let monitor = rect(0, 0, 3840, 2160);
+    // On the next monitor: exactly beside, or 1 pixel over
+    assert!(!is_on(&rect(3840, 0, 6400, 1380), &monitor));
+    assert!(!is_on(&rect(3839, 302, 5598, 1381), &monitor));
+    // Half over, inside, and full screen
+    assert!(is_on(&rect(3000, 302, 5598, 1381), &monitor));
+    assert!(is_on(&rect(100, 100, 700, 500), &monitor));
+    assert!(is_on(&monitor, &monitor));
+  }
 }

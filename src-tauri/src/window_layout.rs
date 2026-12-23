@@ -1291,7 +1291,7 @@ fn move_frame(window: HWND, target: &RECT) {
 }
 
 // The visible frame, without the invisible borders
-fn frame(window: HWND) -> Option<RECT> {
+pub fn frame(window: HWND) -> Option<RECT> {
   let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
   // rect is as big as Windows writes for this attribute
   let got = unsafe { DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS as u32, &mut rect as *mut RECT as *mut _, size_of::<RECT>() as u32) } == 0;

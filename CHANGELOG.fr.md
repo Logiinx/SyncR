@@ -27,6 +27,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** Matériel s’appelle maintenant Moniteur matériel (PC uniquement)
 - **Changé :** pics du matériel : seulement dans le graphique, sur 24 h (PC uniquement)
 - **Corrigé :** téléphone : le clavier fermé revenait au retour dans SyncR
+- **Corrigé :** widgets masqués en plein écran : ils revenaient en utilisant un autre écran (PC uniquement)
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** sauté trop loin dans le lecteur ? Un bouton, ou Retour arrière, vous ramène
