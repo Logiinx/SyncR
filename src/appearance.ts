@@ -92,15 +92,16 @@ followDevicePixel()
 
 // The background (also in the pop-up, which takes nothing else from here). The phone's bars
 // follow: through theme-color for the web app (index.html reads the setting too, so the start is
-// black already), through the Android side for the Android app (it keeps it for the next start).
-export function applyBackground({ background }: Appearance) {
+// black already), through the Android side for the Android app (it keeps it for the next start,
+// with Animations, for its own lock page).
+export function applyBackground({ background, animations }: Appearance) {
   const root = document.documentElement
   root.classList.toggle('oled-black', background === 'black')
   root.classList.toggle('oled-all-black', background === 'all-black')
   const color = getComputedStyle(root).getPropertyValue('--bg').trim()
   if (!color) return
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
-  if (isAndroidApp()) invoke('phone_background', { color }).catch((error) => console.error('Background:', error))
+  if (isAndroidApp()) invoke('phone_background', { color, animations }).catch((error) => console.error('Background:', error))
 }
 
 // The colors as they are with the dark gray background, whatever the setting: for the video

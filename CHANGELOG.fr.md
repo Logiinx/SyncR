@@ -13,6 +13,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** SyncR peut se verrouiller seul, en votre absence ou avec Win+L (PC uniquement)
 - **Nouveau :** choisissez vos raccourcis clavier : Paramètres → Raccourcis (PC uniquement)
 - **Nouveau :** message avec Redémarrer si SyncR plante, plus de fenêtre vide
+- **Amélioré :** téléphone : le cadenas s’ouvre et disparaît avec votre empreinte
 - **Amélioré :** écran du code PIN plus léger, comme sur le téléphone (PC uniquement)
 - **Amélioré :** recherche des paramètres : d’autres mots, comme « zoom » ou « sombre »
 - **Amélioré :** paramètres Moniteur matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)

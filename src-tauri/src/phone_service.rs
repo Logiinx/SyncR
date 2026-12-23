@@ -555,10 +555,11 @@ pub mod phone {
     run_with(&plugin, "sharedCardSaved", json!({ "id": id })).await.map(|_| ())
   }
 
-  /// The page's background (--bg, e.g. "#000"), painted behind the phone's bars (appearance.ts)
+  /// The page's background (--bg, e.g. "#000"), painted behind the phone's bars, and
+  /// Settings → Animations, for what Android draws itself (appearance.ts)
   #[tauri::command]
-  pub async fn phone_background(plugin: State<'_, PhonePlugin>, color: String) -> Result<(), String> {
-    run_with(&plugin, "backgroundColor", json!({ "color": color })).await.map(|_| ())
+  pub async fn phone_background(plugin: State<'_, PhonePlugin>, color: String, animations: bool) -> Result<(), String> {
+    run_with(&plugin, "backgroundColor", json!({ "color": color, "animations": animations })).await.map(|_| ())
   }
 
   /// The fingerprint lock (AppLock.kt): { on, supported, screenLock }

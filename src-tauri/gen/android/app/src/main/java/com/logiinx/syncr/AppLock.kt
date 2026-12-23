@@ -1,11 +1,13 @@
 package com.logiinx.syncr
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.hardware.biometrics.BiometricManager.Authenticators
@@ -39,8 +41,12 @@ import androidx.core.view.WindowInsetsCompat
 class AppLock(private val activity: MainActivity) {
   companion object {
     private const val AWAY = 60_000L
+    // Unlocked (mockup unlock-animation.html, B): the lock opens (lock_opens.xml), then the page fades
+    private const val FADE_AFTER = 300L
+    private const val FADE = 220L
     private const val PREFS = "lock"
     private const val ON = "on"
+    private const val BUTTON = "unlock"
 
     // Kept while the process lives, so Android remaking the window doesn't ask again
     private var locked = true
@@ -52,6 +58,7 @@ class AppLock(private val activity: MainActivity) {
 
   private val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
   private var cover: View? = null
+  private var lockIcon: ImageView? = null
   private var askWhenShown = false
   private var question: CancellationSignal? = null
   private var onBack: Any? = null // OnBackInvokedCallback (Android 13+)
@@ -155,11 +162,26 @@ class AppLock(private val activity: MainActivity) {
     leftAt = 0L
     val view = cover ?: return
     cover = null
-    (view.parent as? ViewGroup)?.removeView(view)
+    leave(view)
     content().descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
     content().importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     content().getChildAt(0)?.requestFocus()
     if (Build.VERSION.SDK_INT >= 33) releaseBack()
+  }
+
+  // The note takes over at once: the cover leaving is only a picture, touches go through it.
+  // With Animations off in SyncR, or on the phone, it goes at once.
+  private fun leave(view: View) {
+    val remove = { (view.parent as? ViewGroup)?.removeView(view); Unit }
+    val icon = lockIcon
+    lockIcon = null
+    if (!savedAnimations(activity) || !ValueAnimator.areAnimatorsEnabled()) return remove()
+    view.setOnTouchListener(null)
+    view.isFocusableInTouchMode = false
+    view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    view.findViewWithTag<View>(BUTTON)?.isClickable = false
+    (icon?.drawable as? Animatable)?.start()
+    view.animate().alpha(0f).setStartDelay(FADE_AFTER).setDuration(FADE).withLayer().withEndAction(remove)
   }
 
   // Back leaves SyncR instead of moving in the page behind (before Android 13:
@@ -203,11 +225,12 @@ class AppLock(private val activity: MainActivity) {
       insets
     }
     val lock = ImageView(activity).apply {
-      setImageResource(R.drawable.ic_lock)
-      imageTintList = ColorStateList.valueOf(Color.parseColor("#808080")) // --text-dim
+      setImageResource(R.drawable.lock_opens) // still until it's unlocked
     }
+    lockIcon = lock
     val title = text(R.string.lock_title, 20f).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
     val button = text(R.string.lock_unlock, 16f).apply {
+      tag = BUTTON
       val accent = GradientDrawable().apply {
         cornerRadius = dp(8).toFloat()
         setColor(Color.parseColor("#2d4f7c")) // --accent

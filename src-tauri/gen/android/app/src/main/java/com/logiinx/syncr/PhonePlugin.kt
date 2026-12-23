@@ -43,6 +43,7 @@ class PurifierLinkArgs {
 @InvokeArg
 class BackgroundArgs {
   lateinit var color: String // "#rgb" or "#rrggbb"
+  var animations = true
 }
 
 @InvokeArg
@@ -248,10 +249,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     activity.runOnUiThread { lock.turn(on) { answerLock(invoke, lock) } }
   }
 
-  // The page's background color, painted behind the phone's bars and kept (MainActivity.kt)
+  // The page's background color, painted behind the phone's bars and kept (MainActivity.kt), with
+  // Settings → Animations
   @Command
   fun backgroundColor(invoke: Invoke) {
-    val text = invoke.parseArgs(BackgroundArgs::class.java).color.trim()
+    val look = invoke.parseArgs(BackgroundArgs::class.java)
+    saveAnimations(activity, look.animations)
+    val text = look.color.trim()
     val long = if (text.length == 4) "#" + text.drop(1).map { "$it$it" }.joinToString("") else text
     val color = try {
       Color.parseColor(long)

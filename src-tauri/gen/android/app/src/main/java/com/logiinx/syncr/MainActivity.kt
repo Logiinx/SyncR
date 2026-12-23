@@ -19,12 +19,20 @@ import androidx.core.view.WindowInsetsCompat
 // and it's kept for the next start.
 private const val LOOK = "look"
 private const val BACKGROUND = "background"
+private const val ANIMATIONS = "animations"
 
 fun savedBackground(context: Context) =
   context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).getInt(BACKGROUND, Color.parseColor("#161616"))
 
 fun saveBackground(context: Context, color: Int) =
   context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).edit().putInt(BACKGROUND, color).apply()
+
+// Settings → Animations, sent and kept the same way: for what Android draws itself (AppLock.kt)
+fun savedAnimations(context: Context) =
+  context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).getBoolean(ANIMATIONS, true)
+
+fun saveAnimations(context: Context, on: Boolean) =
+  context.getSharedPreferences(LOOK, Context.MODE_PRIVATE).edit().putBoolean(ANIMATIONS, on).apply()
 
 class MainActivity : TauriActivity() {
   companion object {

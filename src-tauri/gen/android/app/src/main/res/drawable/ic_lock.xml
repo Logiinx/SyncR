@@ -1,14 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The locked page (AppLock.kt), tinted there: Lucide's Lock, like the PC's lock screen -->
+<!-- The locked page (AppLock.kt): Lucide's Lock, like the PC's lock screen, in the dim text color. In parts,
+     so it can open (lock_opens.xml) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M5,11h14a2,2 0,0 1,2 2v7a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2v-7a2,2 0,0 1,2 -2zM7,11V7a5,5 0,0 1,10 0v4"
-        android:strokeColor="#FFFFFFFF"
+        android:name="body"
+        android:pathData="M5,11h14a2,2 0,0 1,2 2v7a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2v-7a2,2 0,0 1,2 -2z"
+        android:strokeColor="#808080"
         android:strokeWidth="1.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
+    <group
+        android:name="shackle"
+        android:pivotX="7"
+        android:pivotY="11">
+        <path
+            android:name="bow"
+            android:pathData="M7,11V7a5,5 0,0 1,10 0v4"
+            android:strokeColor="#808080"
+            android:strokeWidth="1.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
 </vector>
