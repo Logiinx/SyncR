@@ -44,7 +44,8 @@ export function unlocked() {
   change(false)
 }
 
-// What the app behind the cover must not get: its shortcuts, a paste, a dropped file
+// What the app behind the cover must not get: its shortcuts, a paste, a dropped file (the browser's
+// Undo: hiddenUndo.ts)
 const BLOCKED = ['keydown', 'keyup', 'keypress', 'copy', 'cut', 'paste', 'dragenter', 'dragover', 'drop'] // i18n-ok
 
 function block(event: Event) {
@@ -55,20 +56,11 @@ function block(event: Event) {
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'none'
 }
 
-// The browser's own Undo (Ctrl+Z, a box's right-click menu) goes to the last thing typed on the
-// page: from the PIN's box, that's the note behind
-function blockUndo(event: Event) {
-  if (!covered || (event.target instanceof Element && event.target.closest('.lock-cover'))) return
-  event.preventDefault()
-  event.stopImmediatePropagation()
-}
-
 // Main window only (main.tsx), before the app shows: its key listeners come after this one.
 // atStart: the lock screen shows first.
 export function startAppLock(atStart: boolean) {
   if (!isPcApp()) return
   for (const name of BLOCKED) window.addEventListener(name, block, true)
-  window.addEventListener('beforeinput', blockUndo, true)
   change(atStart)
   void listen('lock-now', lockNow)
   // The shortcut's keys are taken only while the PIN lock is on

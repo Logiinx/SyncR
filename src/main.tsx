@@ -36,6 +36,7 @@ import { startAirPurifier } from './purifierLive'
 import { startPurifierStrip } from './purifierStrip'
 import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
+import { blockHiddenUndo } from './hiddenUndo'
 import { isPcApp } from './platform'
 import { startPhoneLink } from './phoneLink'
 import { startPhoneClipboard } from './phoneClipboard'
@@ -56,6 +57,7 @@ else {
 }
 setUpScrollbars()
 blockBrowserMenu()
+if (!isPopup) blockHiddenUndo()
 setUpBoardTab()
 // Not in the pop-up: it sizes its window from its cards, a closing one would still count
 if (!isPopup) startClosingAnimations()

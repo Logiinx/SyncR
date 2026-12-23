@@ -19,6 +19,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** Settings → Sync: how it’s doing, and each device’s last sync
 - **Better:** disconnecting Dropbox asks first
 
+**Notes**
+- **Fixed:** Ctrl+Z with Settings or a window open changed the note behind it
+
 ## [2.13.0] - 2026-12-22
 
 **Reminders**

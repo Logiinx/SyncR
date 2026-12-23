@@ -19,6 +19,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** Paramètres → Synchronisation : son état, et la dernière synchro de chaque appareil
 - **Amélioré :** déconnecter Dropbox demande d’abord confirmation
 
+**Notes**
+- **Corrigé :** Ctrl+Z avec les Paramètres ou une fenêtre ouverte modifiait la note derrière
+
 ## [2.13.0] - 2026-12-22
 
 **Rappels**
