@@ -20,6 +20,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** Matériel s’appelle maintenant Moniteur matériel (PC uniquement)
 - **Corrigé :** téléphone : le clavier fermé revenait au retour dans SyncR
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** fine ligne de progression sous l’image : ⚙️ → Divers
+- **Nouveau :** Twitch, bandes noires : image au milieu, en haut ou en bas (⚙️)
+
 **Synchronisation**
 - **Nouveau :** Paramètres → Synchronisation : son état, et la dernière synchro de chaque appareil
 - **Amélioré :** déconnecter Dropbox demande d’abord confirmation

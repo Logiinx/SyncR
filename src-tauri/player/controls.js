@@ -110,6 +110,7 @@ function playerControls(env, media) {
       </div>
     </div>
   </div>
+  <div id="thin-line" hidden><div></div></div>
   <button id="skip" hidden></button>
   <button id="start-skip" hidden>${icon('skipStart')}<span id="start-skip-time"></span></button>
   <button id="start-back" hidden>${icon('skipBack')}<span id="start-back-text"></span></button>
@@ -121,6 +122,67 @@ function playerControls(env, media) {
   <div id="spinner"><span></span></div>
   <div id="flash"></div>
   <div id="message" hidden><div id="message-text"></div><button id="retry"></button></div>`))
+
+  // ---- Where the picture is, and the thin line under it ------------------------------------------
+  // The picture inside the video's box (object-fit: contain, at its object-position), on screen; null
+  // before the first frame. Also for the chat's frosted glass (chat.js).
+  function picture() {
+    if (!video.videoWidth) return null
+    const area = video.getBoundingClientRect()
+    const fit = Math.min(area.width / video.videoWidth, area.height / video.videoHeight)
+    const width = video.videoWidth * fit
+    const height = video.videoHeight * fit
+    const place = parseFloat(getComputedStyle(video).objectPosition.split(' ')[1])
+    return { left: area.left + (area.width - width) / 2, top: area.top + (area.height - height) * ((Number.isFinite(place) ? place : 50) / 100), width, height }
+  }
+  // The progress while the controls are hidden (mockup video-black-bars.html, 2B and 3A): right under
+  // the picture, over its last pixels when there's no black below. A switch in ⚙️ → Miscellaneous, off
+  // by default, kept per player like Preview stretch. Not on a live: its end isn't known.
+  const LINE_KEY = 'syncr-thin-line'
+  const LINE_HEIGHT = 3 // px
+  let lineOn = false
+  try { lineOn = localStorage.getItem(LINE_KEY) === '1' } catch {}
+  let lineWidth = 0 // in the screen's pixels, so its edges are sharp
+  let lineFilled = -1
+  function toggleThinLine() {
+    lineOn = !lineOn
+    try { localStorage.setItem(LINE_KEY, lineOn ? '1' : '0') } catch {}
+    placeLine()
+  }
+  function placeLine() {
+    const shape = picture()
+    const area = box.getBoundingClientRect()
+    if (!shape || !area.width) return
+    const bar = $('bottom').getBoundingClientRect() // as wide as the chat over the video leaves
+    const below = shape.top + shape.height
+    // The controls fit in the black part: no shade then, it would only darken the picture's end
+    box.classList.toggle('bar-in-black', area.bottom - below >= bar.height)
+    if (!lineOn) return drawTime()
+    const scale = box.currentCSSZoom || 1 // the page's own zoom (offsetWidth is rounded: a blurred edge)
+    const snap = (at) => Math.round(at * devicePixelRatio) / devicePixelRatio
+    const height = Math.max(1, Math.round(LINE_HEIGHT * scale * devicePixelRatio)) / devicePixelRatio
+    const left = snap(Math.max(shape.left, bar.left))
+    const right = snap(Math.min(shape.left + shape.width, bar.right))
+    const top = Math.min(snap(below), snap(area.bottom) - height)
+    const line = $('thin-line').style
+    line.left = `${(left - area.left) / scale}px`
+    line.top = `${(top - area.top) / scale}px`
+    line.width = `${Math.max(0, right - left) / scale}px`
+    line.height = `${height / scale}px`
+    lineWidth = Math.max(0, Math.round((right - left) * devicePixelRatio))
+    lineFilled = -1
+    drawTime()
+  }
+  // Several times a second, but touched only when it grows by a pixel
+  function drawLine(part, length) {
+    const line = $('thin-line')
+    line.hidden = !lineOn || !length || !!media.live?.()
+    if (line.hidden || !lineWidth) return
+    const filled = Math.round(Math.min(part, 1) * lineWidth)
+    if (filled === lineFilled) return
+    lineFilled = filled
+    line.firstElementChild.style.width = `${(filled / lineWidth) * 100}%`
+  }
 
   // ---- Time -----------------------------------------------------------------------------------
   function clock(seconds) {
@@ -160,6 +222,7 @@ function playerControls(env, media) {
     $('played').style.width = `${part * 100}%`
     $('track').style.setProperty('--played', `${part * 100}%`)
     $('knob').style.left = `${part * 100}%`
+    drawLine(part, length)
     $('time-now').textContent = `${clock(shown)} / ${clock(length)}`
     const day = dayAt(shown)
     $('time-beside').textContent = day ? `· ${day}` : ''
@@ -602,13 +665,17 @@ function playerControls(env, media) {
   // ---- Controls that fade -----------------------------------------------------------------------
   // Paused too (user, 2026-11-16): they and the big play button fade the same way
   let quietTimer
+  function rest() {
+    if (!box.classList.contains('quiet')) placeLine()
+    box.classList.add('quiet')
+  }
   const keepShowing = () => dragging !== null || jumpTip || !$('menu').hidden || !$('context').hidden || !$('parts-box').hidden || !$('goto').hidden || $('bottom').matches(':hover') || !!hooks.keepShowing?.()
   function wake() {
     box.classList.remove('quiet')
     clearTimeout(quietTimer)
     quietTimer = setTimeout(() => {
       if (keepShowing()) return wake()
-      box.classList.add('quiet')
+      rest()
       // The pointer hides with them (cursor: none), but the window sometimes only shows that once
       // the mouse moves: the app hides it too (video_window.rs), when it rests on the video (not on
       // the chat over it in full screen)
@@ -618,8 +685,12 @@ function playerControls(env, media) {
   box.addEventListener('pointermove', wake)
   box.addEventListener('pointerdown', wake)
   document.documentElement.addEventListener('pointerleave', () => {
-    if (!keepShowing()) box.classList.add('quiet')
+    if (!keepShowing()) rest()
   })
+
+  const lineMoves = new ResizeObserver(placeLine)
+  for (const element of [box, video, $('bottom')]) lineMoves.observe(element)
+  video.addEventListener('resize', placeLine) // the picture's own shape
 
   let flashTimer
   function flash(text, showFor = 500) {
@@ -2277,7 +2348,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, picture, placeLine, thinLineOn: () => lineOn, toggleThinLine, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
@@ -2297,6 +2368,12 @@ const CONTROLS_CSS = `
   #player.quiet #ui { opacity: 0; }
   #player.quiet #ui * { pointer-events: none !important; }
   #shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent 130px); }
+
+  #player.bar-in-black #shade { display: none; }
+  /* A layer of its own like #ui, for the same reason */
+  #thin-line { position: absolute; background: rgba(255, 255, 255, 0.2); pointer-events: none; opacity: 0; transition: opacity 0.2s ease; will-change: opacity; }
+  #player.quiet #thin-line { opacity: 1; }
+  #thin-line div { width: 0; height: 100%; background: var(--text-blue, #6ea8fe); }
 
   #big {
     position: absolute; top: 50%; left: 50%; width: 68px; height: 68px; margin: -34px 0 0 -34px;

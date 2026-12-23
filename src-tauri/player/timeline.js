@@ -304,7 +304,7 @@ function fillTip(seconds) {
 
 // ---- Its part of the player's menu (player.js, drawMenu): a Miscellaneous row under Chat --------
 function timelineMenu({ panel }) {
-  panel('misc', labels.miscTitle, '', ({ row, title }) => {
+  panel('misc', labels.miscTitle, '', ({ row, title, choices }) => {
     title(labels.barTitle)
     row(labels.gameChanges, showGames, () => {
       showGames = !showGames
@@ -314,6 +314,9 @@ function timelineMenu({ panel }) {
     row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail)
     row(labels.tipLoaded, controls.tipLoadedOn(), controls.toggleTipLoaded, labels.tipLoadedDetail)
     row(labels.livePreviews, ownAhead, toggleOwnAhead, labels.livePreviewsDetail)
+    row(labels.thinLine, controls.thinLineOn(), controls.toggleThinLine, labels.thinLineDetail)
+    title(labels.picturePlace)
+    choices([{ value: 'middle', text: labels.pictureMiddle }, { value: 'top', text: labels.pictureTop }, { value: 'bottom', text: labels.pictureBottom }], picturePlace, setPicturePlace)
   }, 'misc')
 }
 

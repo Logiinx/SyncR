@@ -85,6 +85,22 @@ function stillSwitching() {
   return switchingTo !== null
 }
 
+// ---- Where the picture sits when it's less high than its box -----------------------------------
+// The chat beside it makes black bars above and below in a maximized window: in the middle, or all
+// the black on one side (⚙️ → Miscellaneous, in timeline.js; mockup video-black-bars.html, 1)
+const PICTURE_PLACES = { middle: '50%', top: '0%', bottom: '100%' }
+let picturePlace = localStorage.getItem('player.picturePlace')
+if (!Object.hasOwn(PICTURE_PLACES, picturePlace)) picturePlace = 'middle'
+const placePicture = () => { video.style.objectPosition = `50% ${PICTURE_PLACES[picturePlace]}` }
+placePicture()
+function setPicturePlace(place) {
+  picturePlace = place
+  localStorage.setItem('player.picturePlace', place)
+  placePicture()
+  controls.placeLine()
+  placeChat() // its glass, also while paused
+}
+
 // ---- What the shared controls act on --------------------------------------------------------
 // Muted or not is remembered in the player's own storage; the volume by the app, for each channel
 // (controls.js, setChannelVolume). player.volume: from before that, the normal volume's start.

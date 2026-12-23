@@ -594,6 +594,7 @@ function placeChat() {
   for (const spot of SPOTS) $('stage').classList.toggle(`chat-${spot}`, over && showing && at === spot)
   setGlass(over && showing)
   if (!own) chatPanel.style.width = over ? '' : `${Math.round(Math.min(Math.max(chatWidth, CHAT_MIN), CHAT_MAX, Math.max(room - VIDEO_MIN, CHAT_MIN)))}px`
+  controls.placeLine() // the thin progress line stops at the chat
   const button = $('chat-button')
   button.classList.toggle('on', showing)
   button.classList.toggle('off', !fits)
@@ -806,18 +807,11 @@ function drawGlass() {
   const k = width / box.width
   const left = box.left - GLASS_MARGIN / k
   const top = box.top - GLASS_MARGIN / k
-  // Black around the picture (the stage's), then the picture where object-fit: contain shows it
+  // Black around the picture (the stage's), then the picture where it shows
   sourcePen.fillStyle = '#000'
   sourcePen.fillRect(0, 0, sourceWidth, sourceHeight)
-  if (video.videoWidth) {
-    const shown = video.getBoundingClientRect()
-    const fit = Math.min(shown.width / video.videoWidth, shown.height / video.videoHeight)
-    const pictureWidth = video.videoWidth * fit
-    const pictureHeight = video.videoHeight * fit
-    const x = shown.left + (shown.width - pictureWidth) / 2
-    const y = shown.top + (shown.height - pictureHeight) / 2
-    sourcePen.drawImage(video, (x - left) * k, (y - top) * k, pictureWidth * k, pictureHeight * k)
-  }
+  const shown = controls.picture()
+  if (shown) sourcePen.drawImage(video, (shown.left - left) * k, (shown.top - top) * k, shown.width * k, shown.height * k)
   // Past the screen's edges there's nothing to blur in: stretch the last line, like the backdrop
   // blur's edges (otherwise black would seep in along a chat touching the edge)
   const stage = $('stage').getBoundingClientRect()

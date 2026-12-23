@@ -421,7 +421,7 @@ function controlsData() {
       jumpTenths: t('Jump to 0%–90% of the video'),
       closeMenu: t('Close the menu'),
       // ⚙️ → Miscellaneous: Twitch's Game changes (timeline.js), YouTube's Most replayed (video-watch.js),
-      // both players' Preview stretch (controls.js, drawStretch), Twitch's Live previews ahead (previews.js)
+      // both players' Preview stretch (controls.js, drawStretch) and Thin line, Twitch's Live previews ahead (previews.js)
       miscTitle: t('Miscellaneous'),
       barTitle: t('Progress bar'),
       mostReplayed: t('Most replayed'),
@@ -430,6 +430,8 @@ function controlsData() {
       previewStretchDetail: t('White band: the part of the video the preview covers'),
       tipLoaded: t('Loaded until'),
       tipLoadedDetail: t('Over the loaded part: where loading ends'),
+      thinLine: t('Thin line'),
+      thinLineDetail: t('Progress under the picture while the controls are hidden'),
       livePreviews: t('Live previews ahead'),
       livePreviewsDetail: t('While live: all made in the background (~3 MB)'),
       // SponsorBlock's categories, named in the tip over the bar
@@ -482,6 +484,10 @@ function twitchPlayerAddress(video: PlayableVideo) {
       soundBack: t('Sound back in {time}'),
       gameChanges: t('Game changes'),
       gameChangesDetail: t('Gaps in the bar and the game’s name in the tip'),
+      picturePlace: t('Picture, when there are black bars'),
+      pictureMiddle: t('Middle|picture'),
+      pictureTop: t('Top|picture'),
+      pictureBottom: t('Bottom|picture'),
       games: t('Games'),
       chatShow: t('Show chat'),
       chatHide: t('Hide chat'),

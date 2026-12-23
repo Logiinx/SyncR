@@ -903,6 +903,7 @@
           row(labels.mostReplayed, heatOn, toggleHeat, labels.mostReplayedDetail)
           row(labels.previewStretch, controls.previewStretch(), controls.togglePreviewStretch, labels.previewStretchDetail)
           row(labels.tipLoaded, controls.tipLoadedOn(), controls.toggleTipLoaded, labels.tipLoadedDetail)
+          row(labels.thinLine, controls.thinLineOn(), controls.toggleThinLine, labels.thinLineDetail)
         }, 'misc'),
       },
     }, media)

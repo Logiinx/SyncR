@@ -20,6 +20,10 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** Hardware is now called Hardware monitor (PC only)
 - **Fixed:** phone: the keyboard you closed came back when returning to SyncR
 
+**Video** (PC only)
+- **New:** thin progress line under the picture: ⚙️ → Miscellaneous
+- **New:** Twitch, black bars: picture in the middle, at the top or bottom (⚙️)
+
 **Sync**
 - **New:** Settings → Sync: how it’s doing, and each device’s last sync
 - **Better:** disconnecting Dropbox asks first
