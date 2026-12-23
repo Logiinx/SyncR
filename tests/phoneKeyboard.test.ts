@@ -1,10 +1,12 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 // A phone's page: its size, whether the cursor is in a text field, and what listens to its size
 const page = { innerWidth: 411, innerHeight: 840 }
 let inField = false
 let touch = true
 let resized = () => {}
+let inFront = true // false: another app is
+let selected = false
 
 vi.mock('../src/useNarrow', () => ({ isTouchScreen: () => touch }))
 
@@ -20,13 +22,24 @@ function resize(innerWidth: number, innerHeight: number) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers()
+  inFront = true
+  selected = false
   inField = false
   touch = true
   resized = () => {}
   resize(411, 840)
-  vi.stubGlobal('document', { activeElement: { matches: () => inField } })
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('document', {
+    activeElement: { matches: () => inField, isContentEditable: true, blur: () => (inField = false) },
+    addEventListener: () => {},
+    hasFocus: () => inFront,
+    get hidden() { return !inFront },
+  })
+  vi.stubGlobal('getSelection', () => ({ isCollapsed: !selected }))
   vi.stubGlobal('addEventListener', (_: string, run: () => void) => (resized = run))
 })
+afterEach(() => vi.useRealTimers())
 
 test('opens and closes with the cursor in a field', async () => {
   const open = await start()
@@ -34,7 +47,7 @@ test('opens and closes with the cursor in a field', async () => {
   inField = true
   resize(411, 520)
   expect(open()).toBe(true)
-  resize(411, 840) // closed with Back: the cursor stays in the field
+  resize(411, 840) // closed with Back: the cursor goes a moment later (below)
   expect(open()).toBe(false)
 })
 
@@ -68,4 +81,39 @@ test('the icon row shown with a real keyboard, and a PC window, do not count', a
   touch = false
   resize(411, 400)
   expect(open()).toBe(false)
+})
+
+async function openThenClose() {
+  await start()
+  inField = true
+  resize(411, 520)
+  resize(411, 840)
+}
+
+test('closing it takes the cursor out of the field', async () => {
+  await openThenClose()
+  vi.advanceTimersByTime(1000)
+  expect(inField).toBe(false)
+})
+
+test('leaving SyncR, or text selected: the cursor stays', async () => {
+  await openThenClose()
+  inFront = false
+  vi.advanceTimersByTime(1000)
+  expect(inField).toBe(true)
+  inFront = true
+  selected = true
+  await openThenClose()
+  vi.advanceTimersByTime(1000)
+  expect(inField).toBe(true)
+})
+
+test('another keyboard right after, or folding: the cursor stays', async () => {
+  await openThenClose()
+  resize(411, 480)
+  vi.advanceTimersByTime(1000)
+  expect(inField).toBe(true)
+  resize(750, 800)
+  vi.advanceTimersByTime(1000)
+  expect(inField).toBe(true)
 })

@@ -23,13 +23,32 @@ function measure() {
   open = isTouchScreen() && inField() && innerHeight < heights.get(innerWidth)! - KEYBOARD_MIN
 }
 
+// Closing the keyboard takes the cursor out too (user, 2026-12-23): left there, Android opens the
+// keyboard again each time you come back to SyncR. Not when it closes because you're leaving: hence
+// the wait, as the keyboard may go before the page knows. Text selected: kept, or it would be lost.
+const LEAVING = 300 // ms
+let closing = 0
+
+function takeCursorOut() {
+  if (open || document.hidden || !document.hasFocus() || !inField()) return
+  const field = document.activeElement as HTMLElement
+  if (field.isContentEditable && !getSelection()?.isCollapsed) return
+  field.blur()
+}
+
 const watchers = new Set<() => void>()
 measure()
+let width = innerWidth
 // Not measured when a field gets the cursor: the last field's keyboard can still be there
 addEventListener('resize', () => {
+  const was = open && width === innerWidth // another width: folded or turned, not closed
+  width = innerWidth
   measure()
+  if (open || was) clearTimeout(closing)
+  if (was && !open) closing = window.setTimeout(takeCursorOut, LEAVING)
   for (const tell of watchers) tell()
 })
+document.addEventListener('visibilitychange', () => clearTimeout(closing))
 
 export const keyboardOpen = () => open
 
