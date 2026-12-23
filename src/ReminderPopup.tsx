@@ -39,12 +39,16 @@ import { CallCards, ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, Phone
 import { CLIP_FADE_SECONDS, clipAtOf, clipFadeKey, closeClipNote, useClipNote } from './phoneClipboard'
 import { fadeReceived, receivedFadeCards, receivedIdOf, useReceived, type Received } from './phoneReceived'
 import { ReceivedCards } from './ReceivedCards'
+import { useLocked } from './appLock'
+import LockedCards from './LockedCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's and the air
 // purifier filter's low warnings,
 // new emails, the phone's notifications (phase 3) and new videos of bell channels, plays a sound
 // for new ones, sizes the window to fit them, and sends button clicks to the main window.
+// While SyncR is locked: one line each, without their words (LockedCards.tsx). The cards stay behind,
+// hidden (index.css .popup-locked): a reply being typed isn't lost.
 function ReminderPopup() {
   useLanguage()
   const due = useDueReminders()
@@ -59,6 +63,7 @@ function ReminderPopup() {
   const { calls, others } = splitCalls(phone.notices)
   const clipNote = useClipNote()
   const clip = phoneOwn ? null : clipNote // with the phone's cards (phoneClipboard.ts)
+  const locked = useLocked()
   const receivedCards = useReceived()
   const received = phoneOwn ? NO_RECEIVED : receivedCards // files from the phone, with its cards (phoneReceived.ts)
   useGmailAccounts() // redraws the cards when an account's color changes
@@ -113,6 +118,13 @@ function ReminderPopup() {
     setReaderSize({ width: wider, height })
     return wider - width
   }
+
+  // Locked while an email is open: back to the cards at once
+  useEffect(() => {
+    if (!locked) return
+    setOpenKey(null)
+    setReaderSize(null)
+  }, [locked])
 
   // A spinner on the card, only if preparing takes a moment (not downloaded yet)
   const [slow, setSlow] = useState(false)
@@ -222,7 +234,20 @@ function ReminderPopup() {
   // phone's, looking like the phone's own window. An empty box isn't drawn (index.css).
   return (
     <>
-    <div ref={stackRef} className="popup-stack">
+    <div ref={stackRef} className={locked ? 'popup-stack popup-locked' : 'popup-stack'}>
+    {locked && (
+      <LockedCards
+        due={due}
+        battery={battery}
+        filter={filter}
+        mails={mails}
+        videos={videos.map(({ alert }) => alert)}
+        queued={queued}
+        notices={phone.notices}
+        received={received}
+        clip={clip}
+      />
+    )}
     <div
       ref={listRef}
       className={`reminder-popup${reading ? ' reading' : ''}`}
@@ -299,7 +324,7 @@ function ReminderPopup() {
     )}
     </div>
     {/* A picture clicked in the email, full size over the whole pop-up (outside its clip) */}
-    <ImageViewer />
+    {!locked && <ImageViewer />}
     </>
   )
 }
@@ -325,6 +350,7 @@ export function PhonePopup() {
   const clip = useClipNote()
   const received = useReceived()
   const moving = usePhoneMoving()
+  const locked = useLocked() && !moving // the frame to drag has no words
   const listRef = useRef<HTMLDivElement>(null)
   const movingRef = useRef(moving)
   const placedRef = useRef(false) // moving: placed already
@@ -375,7 +401,9 @@ export function PhonePopup() {
   )
   const { fading } = useFade(fadeCards, moving)
   return (
-    <div ref={listRef} className={`reminder-popup${moving ? ' moving' : ''}`} role="alert">
+    <div ref={listRef} className={locked ? 'popup-stack popup-locked' : 'popup-stack'}>
+    {locked && <LockedCards notices={phone.notices} received={received} clip={clip} />}
+    <div className={`reminder-popup${moving ? ' moving' : ''}`} role="alert">
       {!moving && <CallCards calls={calls} apps={phone.apps} onClose={closePhonePopped} />}
       {moving ? (
         <PhoneMoveFrame onDone={() => void saveMovedPhonePopup()} onCancel={() => setPhoneMoving(false)} />
@@ -391,6 +419,7 @@ export function PhonePopup() {
       )}
       {!moving && <ReceivedCards cards={received} fading={fading} />}
       {!moving && clip && <ClipLine note={clip} fading={fading.has(clipFadeKey(clip.at))} />}
+    </div>
     </div>
   )
 }

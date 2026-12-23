@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { t } from './i18n'
+import { read, write } from './localState'
 import { isPcApp } from './platform'
 import { onPinLockChange, pinLockOn } from './secrets'
 
@@ -10,7 +11,10 @@ import { onPinLockChange, pinLockOn } from './secrets'
 // the app (LockCover.tsx), which goes on behind it: sync, reminders, mail. So it stops someone at
 // the PC; the key stays in memory (at start, the lock screen shows before anything is opened).
 
-let locked = false // the cover, or the lock screen at start
+// The cover, or the lock screen at start. Kept in this device's storage for the pop-ups' windows, which
+// then show no words (LockedCards.tsx); the main window sets it right at each start.
+const LOCKED_KEY = 'syncr.locked'
+let locked = read(LOCKED_KEY, false)
 let covered = false
 const listeners = new Set<() => void>()
 
@@ -23,12 +27,20 @@ export function onLockChange(listener: () => void) {
   }
 }
 
+window.addEventListener('storage', (event) => {
+  if (event.key !== LOCKED_KEY) return
+  locked = read(LOCKED_KEY, false)
+  listeners.forEach((listener) => listener())
+})
+
+export const useLocked = () => useSyncExternalStore(onLockChange, isLocked)
 export const useCovered = () => useSyncExternalStore(onLockChange, () => covered)
 export const usePinLock = () => useSyncExternalStore(onPinLockChange, pinLockOn)
 
 // badge: the words it says for a moment (the shortcut may be pressed over any app)
 function change(now: boolean, badge: string | null = null) {
   locked = now
+  write(LOCKED_KEY, locked)
   listeners.forEach((listener) => listener())
   invoke('app_locked', { locked, badge }).catch(console.error)
 }

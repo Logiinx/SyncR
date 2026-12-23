@@ -3856,6 +3856,53 @@ button {
   display: none;
 }
 
+/* While SyncR is locked (LockedCards.tsx, mockup lock-running.html, pop-ups A): only these lines, the
+   cards hidden behind */
+.popup-locked > :not(.locked-cards) {
+  display: none;
+}
+
+.reminder-alert.locked-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px 11px 15px;
+  text-align: left;
+}
+
+.locked-line:hover {
+  background: color-mix(in srgb, var(--text) 5%, var(--bg-overlay));
+}
+
+.locked-line svg {
+  flex-shrink: 0;
+  color: var(--card-edge);
+}
+
+.locked-line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.locked-foot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.locked-foot button {
+  margin-left: auto;
+}
+
 /* The phone pop-up while moved by hand (PhoneMoveFrame): a dashed blue frame, dragged anywhere */
 .reminder-popup.moving {
   border: 2px dashed var(--link);

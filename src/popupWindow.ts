@@ -64,9 +64,11 @@ export type QueuedAction = 'queued-open' | 'queued-watch' | 'queued-done'
 // A click on a phone chat's card (mockup phone-messages.html 5A): SyncR comes up, the 📱 list
 // opens on that chat (PhoneButton.tsx, OPEN_PHONE_CHAT)
 export type PhoneAction = 'phone-chat'
+// A click on a line while SyncR is locked (LockedCards.tsx): SyncR comes up, asking for the PIN
+export type LockAction = 'unlock'
 export interface PopupMessage {
-  id: string // an event alert's key (DueItem.key), an email's (MailAlert.key, "mail:…"), LOW_ALERT_ID, FILTER_ALERT_ID, a video's id, the queued card's time or a chat's (chatId)
-  action: ReminderAction | MailAction | BatteryAction | FilterAction | VideoAlertAction | QueuedAction | PhoneAction
+  id: string // an event alert's key (DueItem.key), an email's (MailAlert.key, "mail:…"), LOW_ALERT_ID, FILTER_ALERT_ID, a video's id, the queued card's time, a chat's (chatId) or none (unlock)
+  action: ReminderAction | MailAction | BatteryAction | FilterAction | VideoAlertAction | QueuedAction | PhoneAction | LockAction
 }
 export const OPEN_PHONE_CHAT = 'open-phone-chat' // i18n-ok
 const EVENT = 'reminder-popup-action'
@@ -337,6 +339,7 @@ export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[],
   useEffect(() => {
     if (!isPcApp()) return
     return onPopupMessage(({ id, action }) => {
+      if (action === 'unlock') return void showMainWindow()
       if (action === 'battery-open') {
         showMainWindow()
         emit('mouse-battery-open') // App opens Settings on the Mouse battery window

@@ -39,6 +39,13 @@ function LowCard({ icon, at, device, title, text, fading, onOpen, onDone }: {
   )
 }
 
+// Also their lines while SyncR is locked (LockedCards.tsx)
+export const lowText = ({ evening, percent }: LowAlert) =>
+  evening
+    ? t('Charge the mouse tonight: {percent} left', { percent: percentText(percent) })
+    : t('Mouse battery low: {percent}', { percent: percentText(percent) })
+export const filterText = ({ percent }: FilterAlert) => t('Purifier filter low: {percent} · time to replace it', { percent: percentText(percent) })
+
 type CardProps = { fading: boolean; onOpen: () => void; onDone: () => void }
 
 export function BatteryCard({ alert, ...rest }: CardProps & { alert: LowAlert }) {
@@ -48,11 +55,7 @@ export function BatteryCard({ alert, ...rest }: CardProps & { alert: LowAlert })
       at={alert.at}
       device={t('Teevolution Terra Pro')}
       title={t('Mouse battery')}
-      text={
-        alert.evening
-          ? t('Charge the mouse tonight: {percent} left', { percent: percentText(alert.percent) })
-          : t('Mouse battery low: {percent}', { percent: percentText(alert.percent) })
-      }
+      text={lowText(alert)}
       {...rest}
     />
   )
@@ -65,7 +68,7 @@ export function FilterCard({ alert, ...rest }: CardProps & { alert: FilterAlert 
       at={alert.at}
       device={PURIFIER_NAME}
       title={t('Air purifier')}
-      text={t('Purifier filter low: {percent} · time to replace it', { percent: percentText(alert.percent) })}
+      text={filterText(alert)}
       {...rest}
     />
   )
