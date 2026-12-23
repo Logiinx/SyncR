@@ -375,7 +375,6 @@ export const settings = {
   maximized: 'agrandie',
   'size only': 'taille seulement',
   'place only': 'place seulement',
-  'off|window layout': 'désactivée',
   'where I left it': 'là où je l’ai laissée',
   Mode: 'Mode',
   'Fixed|window layout': 'Fixe',

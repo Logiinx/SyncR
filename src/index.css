@@ -9159,7 +9159,7 @@ button {
 }
 
 /* An app's real icon, saved at exactly the screen pixels it's drawn at (WindowLayoutSettings.tsx) */
-.window-layout-icon {
+.app-rule-icon {
   flex-shrink: 0;
   display: block;
 }
@@ -9175,35 +9175,42 @@ button {
   background: color-mix(in srgb, var(--app-color) 28%, var(--bg));
 }
 
-.window-layout-line {
+/* An app's line in a list of apps (AppRuleLine.tsx): a settings row, its name a button that opens it */
+.settings-page .app-rule-line.settings-row {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* Lit too while the mouse is on its window in the picture */
+.settings-page .app-rule-line.hot::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -8px;
+  border-radius: 6px;
+  background: var(--hover);
+}
+
+.app-rule-open {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: calc(100% + 16px);
-  min-height: 44px;
-  margin: 0 -8px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  color: inherit;
+  padding: 0;
   font: inherit;
   text-align: left;
 }
 
-.window-layout-line.hot:not(:disabled) {
-  background: var(--hover);
-}
-
-.window-layout-chevron {
+.app-rule-chevron {
   flex-shrink: 0;
   color: var(--text-dim);
 }
 
-.window-layout-chevron.closed {
+.app-rule-chevron.closed {
   rotate: -90deg;
 }
 
 /* The app's first letter in its color, standing in for its icon */
-.window-layout-letter {
+.app-rule-letter {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -9216,22 +9223,23 @@ button {
   font-weight: 600;
 }
 
-.window-layout-who {
+.app-rule-who {
   display: grid;
   min-width: 0;
 }
 
-.window-layout-name,
-.window-layout-where {
+.app-rule-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.window-layout-where {
+.app-rule-detail {
   margin-top: 2px;
   color: var(--text-dim);
   font-size: 0.85em;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
 .window-layout-empty {
@@ -9272,21 +9280,21 @@ button {
   font-size: 13px;
 }
 
-/* Both switches off: kept in the list, dim */
-.window-layout-app.turned-off .window-layout-line {
+/* Turned off: kept in the list, dim */
+.settings-page .app-rule.turned-off .app-rule-open {
   color: var(--text-off);
 }
 
-.window-layout-app.turned-off :is(.window-layout-letter, .window-layout-icon) {
+.app-rule.turned-off .app-rule-line :is(.app-rule-letter, .app-rule-icon) {
   filter: grayscale(1);
 }
 
-.settings-part:disabled :is(.window-layout-line, .window-layout-window) {
+.settings-part:disabled :is(.app-rule-line, .window-layout-window) {
   color: var(--text-off);
   cursor: default;
 }
 
-.settings-part:disabled :is(.window-layout-letter, .window-layout-icon, .window-layout-window) {
+.settings-part:disabled :is(.app-rule-letter, .app-rule-icon, .window-layout-window) {
   filter: grayscale(1);
 }
 

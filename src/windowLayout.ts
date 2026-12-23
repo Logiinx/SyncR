@@ -30,8 +30,9 @@ export interface WindowApp {
   matchTitle: boolean // off: any title
   exactTitle: boolean // the whole title, else a part of it
   savedTitle: string // the window's title when last saved (shown in the ⓘ)
+  on: boolean // off: its windows are left alone, everything stays saved (its line's switch)
   position: boolean // put back in its place
-  size: boolean // given back its size (both off: turned off, kept in the list)
+  size: boolean // given back its size
   remember: boolean // "Where I left it": saved each time the user moves or closes it (window_layout.rs), else fixed
   place: WindowPlace
   icons: Record<string, string> // its icon, a PNG data URL per pixel size (none yet: its letter)
@@ -104,7 +105,10 @@ let sentZoom = 0 // SyncR's scale in the last config (the icon sizes follow it)
 function send() {
   if (!isPcApp() || !loaded) return
   sentZoom = currentZoom()
-  const apps = current.apps.map(({ icons, ...app }) => ({ ...app, iconSizes: Object.keys(icons).map(Number) }))
+  // Turned off = neither its place nor its size there (window_layout.rs)
+  const apps = current.apps.map(({ icons, on, ...app }) => ({
+    ...app, position: on && app.position, size: on && app.size, iconSizes: Object.keys(icons).map(Number),
+  }))
   const iconSizes = Object.values(ICON_SIZES).map((size) => size * sentZoom)
   invoke('window_layout_config', { config: { on: current.on, hideBorders: current.hideBorders, apps, words: badgeWords(), iconSizes } }).catch(console.error)
 }
@@ -170,19 +174,22 @@ function validApps(value: unknown): WindowApp[] {
 
 // Saved before step 1d (2026-12-14): "size only" became the Position and Size switches, and a typed
 // title (matched when not empty) the "Match the title" switch, the box filled in with the title
-// when it was saved
+// when it was saved. Before 2026-12-23: no switch of its own, both Position and Size off meant off.
 function upgraded(app: WindowApp & { sizeOnly?: boolean }): WindowApp {
   const { sizeOnly, ...rest } = app
   const title = typeof app.title === 'string' ? app.title.trim() : ''
   const savedTitle = typeof app.savedTitle === 'string' ? app.savedTitle : ''
+  const position = typeof app.position === 'boolean' ? app.position : !sizeOnly
+  const size = typeof app.size === 'boolean' ? app.size : true
   return {
     ...rest,
     title: title || savedTitle,
     matchTitle: typeof app.matchTitle === 'boolean' ? app.matchTitle : title !== '',
     exactTitle: app.exactTitle === true,
     savedTitle,
-    position: typeof app.position === 'boolean' ? app.position : !sizeOnly,
-    size: typeof app.size === 'boolean' ? app.size : true,
+    on: app.on !== false && (position || size),
+    position,
+    size,
     remember: app.remember === true, // before step 2: all fixed
     icons: validIcons(app.icons),
   }
@@ -194,8 +201,8 @@ function validIcons(value: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(value).filter(([size, url]) => Number(size) > 0 && typeof url === 'string' && url.startsWith('data:image/png'))) // i18n-ok
 }
 
-// Not turned off (both switches off: kept in the list, its windows left alone)
-export const appOn = (app: WindowApp) => app.position || app.size
+// Not turned off (kept in the list, its windows left alone)
+export const appOn = (app: WindowApp) => app.on
 
 // What Ctrl+Alt+S sends (window_layout.rs Saved)
 interface Saved {
@@ -213,7 +220,7 @@ function saved({ id, exe, name, title, place, icons: taken }: Saved) {
   // Saved again: the box follows the new title, unless it's being matched
   const box = (app: WindowApp) => (app.matchTitle ? app.title : title)
   if (known) return void saveApps(current.apps.map((app) => (app === known ? { ...app, name, title: box(app), savedTitle: title, place, icons } : app)))
-  const app: WindowApp = { id: crypto.randomUUID(), exe, name, title, matchTitle: false, exactTitle: false, savedTitle: title, position: true, size: true, remember: false, place, icons }
+  const app: WindowApp = { id: crypto.randomUUID(), exe, name, title, matchTitle: false, exactTitle: false, savedTitle: title, on: true, position: true, size: true, remember: false, place, icons }
   void saveApps([...current.apps, app])
 }
 

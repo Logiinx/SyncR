@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { AdminHelperRow } from './AdminHelperSettings'
+import AppRuleLine from './AppRuleLine'
 import ContextMenu from './ContextMenu'
 import { firstLetter } from './MailCards'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
@@ -132,7 +133,8 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
 }
 
 // One saved app: its line (icon, name, where it goes), and once opened its settings under it.
-// Right-click: Delete (no question: its shortcut saves it again).
+// Right-click: Delete (no question: its shortcut saves it again). Its switch leaves the app's windows
+// alone and keeps the rest; Position and Size both turned off do nothing, so they turn it off too.
 function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
   app: WindowApp
   color: string
@@ -153,77 +155,72 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
     { value: 'part', label: t('Title contains'), disabled: !app.matchTitle },
     { value: 'exact', label: t('Exact title'), disabled: !app.matchTitle },
   ]
+  const turn = (on: boolean) => changeWindowApp(app.id, { on, ...(on && !app.position && !app.size && { position: true, size: true }) })
+  const part = (change: { position: boolean } | { size: boolean }) => {
+    const { position, size } = { ...app, ...change }
+    changeWindowApp(app.id, { ...change, on: position || size })
+  }
   return (
-    <div className={`window-layout-app${appOn(app) ? '' : ' turned-off'}`} style={{ '--app-color': color } as React.CSSProperties}>
-      <button
-        type="button"
-        className={`window-layout-line${hot ? ' hot' : ''}`}
-        aria-expanded={open}
-        onClick={onOpen}
-        onContextMenu={onMenu}
-        onMouseEnter={() => onHot(true)}
-        onMouseLeave={() => onHot(false)}
+    <AppRuleLine
+      icon={<AppIcon app={app} size={ICON_SIZES.list} letter />}
+      name={app.name}
+      title={app.matchTitle ? app.title : undefined}
+      detail={where(app, screen)}
+      on={appOn(app)}
+      onChange={turn}
+      open={open}
+      onOpen={onOpen}
+      hot={hot}
+      onHot={onHot}
+      onMenu={onMenu}
+      color={color}
+    >
+      <SettingRow sub label={t('Mode')} desc={app.remember ? t('Saved each time you move or close it.') : saveKeys ? t('Changes only with {keys}.', { keys: saveKeys }) : t('Changes only when you save it again.')}>
+        <select value={app.remember ? 'left' : 'fixed'} onChange={(e) => changeWindowApp(app.id, { remember: e.target.value === 'left' })}>
+          <option value="fixed">{t('Fixed|window layout')}</option>
+          <option value="left">{t('Where I left it')}</option>
+        </select>
+      </SettingRow>
+      <SettingRow sub label={t('Position')} desc={t('Puts it back in its place.')}>
+        <input type="checkbox" checked={app.position} onChange={(e) => part({ position: e.target.checked })} />
+      </SettingRow>
+      <SettingRow sub label={t('Size')} desc={t('Gives it back its size.')}>
+        <input type="checkbox" checked={app.size} onChange={(e) => part({ size: e.target.checked })} />
+      </SettingRow>
+      <SettingRow
+        sub
+        label={t('Match the title')}
+        desc={t('Only windows with this title.')}
+        about={t('Only the app’s windows with this title are put back, like a browser’s picture-in-picture next to its main window. Off: any window of the app. Its title when saved: “{title}”', { title: app.savedTitle })}
       >
-        <ChevronDown size={14} className={`window-layout-chevron${open ? '' : ' closed'}`} />
-        <AppIcon app={app} size={ICON_SIZES.list} letter />
-        <span className="window-layout-who">
-          <span className="window-layout-name">
-            {app.name}
-            {app.matchTitle && app.title && <span className="tag-dim">{t('“{word}”', { word: app.title })}</span>}
-          </span>
-          <span className="window-layout-where">{where(app, screen)}</span>
-        </span>
-      </button>
-      {open && (
-        <>
-          <SettingRow sub label={t('Mode')} desc={app.remember ? t('Saved each time you move or close it.') : saveKeys ? t('Changes only with {keys}.', { keys: saveKeys }) : t('Changes only when you save it again.')}>
-            <select value={app.remember ? 'left' : 'fixed'} onChange={(e) => changeWindowApp(app.id, { remember: e.target.value === 'left' })}>
-              <option value="fixed">{t('Fixed|window layout')}</option>
-              <option value="left">{t('Where I left it')}</option>
-            </select>
-          </SettingRow>
-          <SettingRow sub label={t('Position')} desc={t('Puts it back in its place.')}>
-            <input type="checkbox" checked={app.position} onChange={(e) => changeWindowApp(app.id, { position: e.target.checked })} />
-          </SettingRow>
-          <SettingRow sub label={t('Size')} desc={t('Gives it back its size.')}>
-            <input type="checkbox" checked={app.size} onChange={(e) => changeWindowApp(app.id, { size: e.target.checked })} />
-          </SettingRow>
-          <SettingRow
-            sub
-            label={t('Match the title')}
-            desc={t('Only windows with this title.')}
-            about={t('Only the app’s windows with this title are put back, like a browser’s picture-in-picture next to its main window. Off: any window of the app. Its title when saved: “{title}”', { title: app.savedTitle })}
-          >
-            <input type="checkbox" checked={app.matchTitle} onChange={(e) => changeWindowApp(app.id, { matchTitle: e.target.checked })} />
-          </SettingRow>
-          <div className={`settings-row settings-row-sub window-layout-title${app.matchTitle ? '' : ' settings-row-off'}`}>
-            <input
-              type="text"
-              aria-label={t('Match the title')}
-              value={title}
-              disabled={!app.matchTitle}
-              spellCheck={false}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={saveTitle}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur()
-                if (e.key === 'Escape' && title !== app.title) {
-                  e.stopPropagation() // only undoes the typing, the window stays
-                  setTitle(app.title)
-                }
-              }}
-            />
-            <FillSwitch
-              className="window-layout-match"
-              label={t('Match the title')}
-              options={matchOptions}
-              value={app.exactTitle ? 'exact' : 'part'}
-              onChange={(value) => changeWindowApp(app.id, { exactTitle: value === 'exact' })}
-            />
-          </div>
-        </>
-      )}
-    </div>
+        <input type="checkbox" checked={app.matchTitle} onChange={(e) => changeWindowApp(app.id, { matchTitle: e.target.checked })} />
+      </SettingRow>
+      <div className={`settings-row settings-row-sub window-layout-title${app.matchTitle ? '' : ' settings-row-off'}`}>
+        <input
+          type="text"
+          aria-label={t('Match the title')}
+          value={title}
+          disabled={!app.matchTitle}
+          spellCheck={false}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={saveTitle}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Escape' && title !== app.title) {
+              e.stopPropagation() // only undoes the typing, the window stays
+              setTitle(app.title)
+            }
+          }}
+        />
+        <FillSwitch
+          className="window-layout-match"
+          label={t('Match the title')}
+          options={matchOptions}
+          value={app.exactTitle ? 'exact' : 'part'}
+          onChange={(value) => changeWindowApp(app.id, { exactTitle: value === 'exact' })}
+        />
+      </div>
+    </AppRuleLine>
   )
 }
 
@@ -231,8 +228,8 @@ function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
 function where(app: WindowApp, screen: Drawn | undefined) {
   const parts = [screen ? screen.name : t('Screen not connected')]
   parts.push(app.place.maximized ? t('maximized') : `${app.place.width} × ${app.place.height}`) // i18n-ok
-  if (!appOn(app)) return [...parts, t('off|window layout')].join(' · ') // i18n-ok
   if (app.remember) parts.push(t('where I left it'))
+  if (!app.position && !app.size) return parts.join(' · ') // i18n-ok (turned off)
   if (!app.position) parts.push(t('size only'))
   else if (!app.size) parts.push(t('place only'))
   return parts.join(' · ') // i18n-ok
@@ -255,6 +252,6 @@ function windowStyle(app: WindowApp, screen: Drawn): React.CSSProperties {
 // yet (saved before icons, filled when the app next opens): its colored letter in the list.
 function AppIcon({ app, size, letter }: { app: WindowApp; size: number; letter?: boolean }) {
   const icon = iconFor(app, size)
-  if (icon) return <img className="window-layout-icon" src={icon} alt="" width={size} height={size} draggable={false} />
-  return letter ? <span className="window-layout-letter">{firstLetter(app.name)}</span> : null
+  if (icon) return <img className="app-rule-icon" src={icon} alt="" width={size} height={size} draggable={false} />
+  return letter ? <span className="app-rule-letter">{firstLetter(app.name)}</span> : null
 }
