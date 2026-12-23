@@ -1,7 +1,7 @@
 // The Performance overlay module (PC, Settings → Performance overlay, performanceOverlay.ts): over a
 // full-screen game, one small line with its frames per second, "160 | 80": all the pictures shown,
 // then, when some are generated (DLSS and such), only the game's real ones.
-// Look: .claude/mockups/performance-overlay.html, A.
+// Look: .claude/mockups/performance-overlay.html, A and "Size and settings".
 // The admin helper counts the pictures (hardware-helper/src/frames.rs, asked through helper::Frames):
 // nothing is put inside the game. It listens only while a game is there.
 // A game: the app that fills its screen, isn't a browser or a video player (NOT_GAMES), and shows
@@ -21,6 +21,7 @@ use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F};
 use windows::Win32::Graphics::Direct2D::{
   D2D1CreateFactory, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
@@ -32,21 +33,21 @@ use windows::Win32::Graphics::DirectWrite::{
   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_LINE_METRICS, DWRITE_TEXT_METRICS,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HMONITOR, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetForegroundWindow, GetMessageW,
-  GetWindowThreadProcessId, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowPos, ShowWindow, TranslateMessage, UpdateLayeredWindow,
-  GA_ROOT, HWND_TOPMOST, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WM_CLOSE, WM_DESTROY, WM_TIMER, WNDCLASSEXW,
-  WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+  GetWindowThreadProcessId, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, TranslateMessage,
+  UpdateLayeredWindow, GA_ROOT, HWND_TOPMOST, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+  WM_CLOSE, WM_DESTROY, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 const TIMER: usize = 1;
 const LOOK_EVERY: u32 = 1000; // ms between looks for a game
-const COUNT_EVERY: u32 = 500; // ms between two numbers, while there is one
-const RAISE_EVERY: u32 = 4; // numbers between two times it's put back on top (2 s)
+const COUNT_EVERY: u32 = 500; // ms at most between two counts, while there is one: it leaves with the game, even when its numbers change slowly
+const RAISE_EVERY: Duration = Duration::from_secs(2); // between two times it's put back on top
 const LEAST: f64 = 10.0; // pictures a second to count as a game: a still page shows almost none
 const CONTROLLER_CLASS: &str = "SyncROverlayControl";
 const OVERLAY_CLASS: &str = "SyncROverlay";
@@ -63,36 +64,64 @@ const NOT_GAMES: [&str; 47] = [
   "steamwebhelper.exe", "discord.exe", "spotify.exe", "powerpnt.exe", "code.exe", "obs64.exe",
 ];
 
-// The look, in CSS pixels (DIPs)
+// The look at 100 %, in CSS pixels (DIPs)
 const FONT: &str = "Segoe UI";
 const FONT_SIZE: f32 = 15.0;
+const WORD: &str = "FPS";
+const WORD_SIZE: f32 = 11.0;
 const HEIGHT: f32 = 24.0;
 const PAD_SIDE: f32 = 9.0;
-const GAP: f32 = 7.0; // on each side of the thin line
+const GAP: f32 = 7.0; // on each side of the thin line, and before the word
 const SEPARATOR: f32 = 12.0; // its height
 const RADIUS: f32 = 8.0;
 const LEAST_WIDTHS: [f32; 2] = [26.0, 17.0]; // three digits, two digits
-const FROM_EDGE: f32 = 12.0; // from the screen's corner
-const BACKGROUND: (u32, f32) = (0x161616, 0.8); // --bg
+const FROM_EDGE: f32 = 12.0; // from the screen's corner, at any size
+const BACKGROUND: u32 = 0x161616; // --bg
 const TEXT: u32 = 0xe4e4e4;
 const REAL: u32 = 0x9a9a9a;
 const LINE: (u32, f32) = (0xffffff, 0.28);
 
 // The settings from the page (performanceOverlay.ts)
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
 pub struct Config {
   on: bool,
+  size: u32, // in %, on top of Windows' scaling of the screen
+  word: bool, // "FPS" after the number
+  real: bool, // the real frames too, when some are generated
+  every_ms: u32, // between two numbers
+  corner: Corner,
+  background: u32, // how solid its box is, in %
+  hide_from_capture: bool, // recordings and screenshots don't see it
 }
 
-// The thread's hidden window (0: none yet), and the number of the latest start or stop (a thread
-// that comes up after a newer one closes itself)
+#[derive(serde::Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+enum Corner {
+  TopLeft,
+  TopRight,
+  BottomLeft,
+  BottomRight,
+}
+
+impl Corner {
+  // Where a box of this size goes on the screen, `edge` pixels from its sides
+  fn place(self, area: &RECT, size: (i32, i32), edge: i32) -> (i32, i32) {
+    let left = matches!(self, Corner::TopLeft | Corner::BottomLeft);
+    let top = matches!(self, Corner::TopLeft | Corner::TopRight);
+    (if left { area.left + edge } else { area.right - edge - size.0 }, if top { area.top + edge } else { area.bottom - edge - size.1 })
+  }
+}
+
+// The settings (None: off), the thread's hidden window (0: none yet), and the number of the latest
+// start or stop (a thread that comes up after a newer one closes itself)
 struct Shared {
-  on: bool,
+  config: Option<Config>,
   controller: isize,
   starts: u64,
 }
 
-static SHARED: Mutex<Shared> = Mutex::new(Shared { on: false, controller: 0, starts: 0 });
+static SHARED: Mutex<Shared> = Mutex::new(Shared { config: None, controller: 0, starts: 0 });
 
 fn lock() -> MutexGuard<'static, Shared> {
   SHARED.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -101,10 +130,11 @@ fn lock() -> MutexGuard<'static, Shared> {
 #[tauri::command]
 pub fn performance_overlay_config(config: Config) {
   let mut shared = lock();
-  if shared.on == config.on {
+  let was_on = shared.config.is_some();
+  shared.config = config.on.then_some(config); // while it runs, the next count reads it
+  if was_on == config.on {
     return;
   }
-  shared.on = config.on;
   shared.starts += 1;
   if config.on {
     let start = shared.starts;
@@ -124,7 +154,14 @@ struct Game {
   program: u32,
   playing: bool, // it has shown enough pictures once
   split: Split,
+  numbers: Option<Numbers>, // on the line now (None: nothing yet, or a loading screen)
   widths: [f32; 2], // the widest each number has been (DIPs), so the box stays still
+}
+
+struct Numbers {
+  total: f64,
+  real: Option<f64>,
+  since: Instant,
 }
 
 // Whether the real frames have their own number: only when some are generated. Two answers in a row
@@ -198,21 +235,25 @@ struct Local {
   frames: Frames,
   game: Option<Game>,
   overlay: HWND, // null: not made yet
+  uncaptured: bool, // hidden from recordings now
   painter: Option<Painter>,
   shown: Option<Shown>, // None: hidden
 }
 
 struct Shown {
   look: Look,
+  size: (i32, i32), // pixels
   corner: (i32, i32),
   front: isize, // the window in front when it was last put on top
-  age: u32,     // numbers since then
+  raised: Instant, // when that was
 }
 
 #[derive(Clone, PartialEq)]
 struct Look {
   total: String,
   real: Option<String>,
+  word: bool,
+  background: u32,
   scale: f32,
 }
 
@@ -243,7 +284,7 @@ fn run(start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, every: 0, frames: Frames::default(), game: None, overlay: null_mut(), painter: Painter::new(), shown: None });
+        Some(Local { controller, every: 0, frames: Frames::default(), game: None, overlay: null_mut(), uncaptured: false, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -291,10 +332,12 @@ fn tick() {
     // Busy already (Windows can call in while a window is made or moved): the next one does it
     let Ok(mut local) = local.try_borrow_mut() else { return };
     let Some(local) = local.as_mut() else { return };
-    if !local.count() {
+    let Some(config) = lock().config else { return }; // turned off: its WM_CLOSE is on the way
+    let count_every = config.every_ms.clamp(100, COUNT_EVERY);
+    if !local.count(&config, count_every) {
       local.hide();
     }
-    let every = if local.game.is_some() { COUNT_EVERY } else { LOOK_EVERY };
+    let every = if local.game.is_some() { count_every } else { LOOK_EVERY };
     if every != local.every {
       unsafe { SetTimer(local.controller, TIMER, every, None) };
       local.every = every;
@@ -303,31 +346,48 @@ fn tick() {
 }
 
 impl Local {
-  // false: nothing to show now
-  fn count(&mut self) -> bool {
+  // false: nothing to show now. count_every: ms until the next call.
+  fn count(&mut self, config: &Config, count_every: u32) -> bool {
     let Some((window, program)) = find_game(self.game.as_ref().map(|game| game.window)) else {
       self.game = None;
       self.frames.rest();
       return false;
     };
     if !self.game.as_ref().is_some_and(|game| (game.window, game.program) == (window, program)) {
-      self.game = Some(Game { window, program, playing: false, split: Split::default(), widths: LEAST_WIDTHS });
+      self.game = Some(Game { window, program, playing: false, split: Split::default(), numbers: None, widths: LEAST_WIDTHS });
     }
-    // None: a loading screen, or the helper isn't there (its row in Settings says so)
-    let Some(count) = self.frames.count(program) else { return false };
+    let count = self.frames.count(program);
     let Some(game) = self.game.as_mut() else { return false };
-    let real = game.split.real(&count);
+    // None: a loading screen, or the helper isn't there (its row in Settings says so)
+    let Some(count) = count else {
+      game.numbers = None;
+      return false;
+    };
+    let real = game.split.real(&count).filter(|_| config.real);
     game.playing |= count.shown >= LEAST;
-    game.playing && self.show(window, count.shown, real).is_some()
+    // Counted more often than the numbers change; the second one still comes and goes at once. Half a
+    // count early is on time: the timer is never exact.
+    let wait = Duration::from_millis(u64::from(config.every_ms.saturating_sub(count_every / 2)));
+    if !game.numbers.as_ref().is_some_and(|numbers| numbers.real.is_some() == real.is_some() && numbers.since.elapsed() < wait) {
+      game.numbers = Some(Numbers { total: count.shown, real, since: Instant::now() });
+    }
+    game.playing && self.show(window, config).is_some()
   }
 
-  fn show(&mut self, window: HWND, total: f64, real: Option<f64>) -> Option<()> {
+  fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
     let monitor = monitor_of(window);
     let area = whole_area(monitor)?;
-    let scale = monitor_dpi(monitor) as f32 / 96.0;
-    let edge = (FROM_EDGE * scale).round() as i32;
-    let corner = (area.left + edge, area.top + edge);
-    let look = Look { total: format!("{total:.0}"), real: real.map(|real| format!("{real:.0}")), scale };
+    let screen = monitor_dpi(monitor) as f32 / 96.0;
+    let edge = (FROM_EDGE * screen).round() as i32;
+    let game = self.game.as_mut()?;
+    let numbers = game.numbers.as_ref()?;
+    let look = Look {
+      total: format!("{:.0}", numbers.total),
+      real: numbers.real.map(|real| format!("{real:.0}")),
+      word: config.word,
+      background: config.background.min(100),
+      scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
+    };
 
     if self.overlay.is_null() {
       let class = wide(OVERLAY_CLASS);
@@ -339,24 +399,36 @@ impl Local {
         return None;
       }
     }
-    if !self.shown.as_ref().is_some_and(|shown| shown.look == look && shown.corner == corner) {
-      let picture = self.painter.as_ref()?.draw(&look, &mut self.game.as_mut()?.widths)?;
-      let size = SIZE { cx: picture.width as i32, cy: picture.height as i32 };
+    if self.uncaptured != config.hide_from_capture {
+      let who = if config.hide_from_capture { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+      // Refused: asked again at the next count
+      if unsafe { SetWindowDisplayAffinity(self.overlay, who) } != 0 {
+        self.uncaptured = config.hide_from_capture;
+      }
+    }
+    let same = self.shown.as_ref().filter(|shown| shown.look == look && shown.corner == config.corner.place(&area, shown.size, edge));
+    let (size, corner) = if let Some(shown) = same {
+      (shown.size, shown.corner)
+    } else {
+      let picture = self.painter.as_ref()?.draw(&look, &mut game.widths)?;
+      let size = (picture.width as i32, picture.height as i32);
+      let corner = config.corner.place(&area, size, edge);
       let (place, source) = (POINT { x: corner.0, y: corner.1 }, POINT { x: 0, y: 0 });
       let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
       // picture lives until after the call; the window is this thread's
-      if unsafe { UpdateLayeredWindow(self.overlay, null_mut(), &place, &size, picture.dc, &source, 0, &blend, ULW_ALPHA) } == 0 {
+      if unsafe { UpdateLayeredWindow(self.overlay, null_mut(), &place, &SIZE { cx: size.0, cy: size.1 }, picture.dc, &source, 0, &blend, ULW_ALPHA) } == 0 {
         return None;
       }
-    }
+      (size, corner)
+    };
     // Windows keeps all "on top" windows in one layer, where the latest one shown wins: back to its
     // top when another window came to the front, and now and then
     let front = unsafe { GetForegroundWindow() } as isize;
-    let age = self.shown.as_ref().filter(|shown| shown.front == front && shown.age < RAISE_EVERY).map(|shown| shown.age);
-    if age.is_none() {
+    let raised = self.shown.as_ref().filter(|shown| shown.front == front && shown.raised.elapsed() < RAISE_EVERY).map(|shown| shown.raised);
+    if raised.is_none() {
       unsafe { SetWindowPos(self.overlay, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW) };
     }
-    self.shown = Some(Shown { look, corner, front, age: age.unwrap_or(0) + 1 });
+    self.shown = Some(Shown { look, size, corner, front, raised: raised.unwrap_or_else(Instant::now) });
     Some(())
   }
 
@@ -375,6 +447,7 @@ struct Painter {
   write: IDWriteFactory,
   total: IDWriteTextFormat,
   real: IDWriteTextFormat,
+  word: IDWriteTextFormat,
 }
 
 struct Text {
@@ -389,12 +462,13 @@ impl Painter {
       let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok()?;
       let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
       let (font, locale) = (wide(FONT), wide("en-us"));
-      let format = |weight: DWRITE_FONT_WEIGHT| {
+      let format = |weight: DWRITE_FONT_WEIGHT, size: f32| {
         let (font, locale) = (windows::core::PCWSTR(font.as_ptr()), windows::core::PCWSTR(locale.as_ptr()));
-        write.CreateTextFormat(font, None, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, FONT_SIZE, locale).ok()
+        write.CreateTextFormat(font, None, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, locale).ok()
       };
-      let (total, real) = (format(DWRITE_FONT_WEIGHT_SEMI_BOLD)?, format(DWRITE_FONT_WEIGHT_NORMAL)?);
-      Some(Painter { d2d, write, total, real })
+      let (total, real) = (format(DWRITE_FONT_WEIGHT_SEMI_BOLD, FONT_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, FONT_SIZE)?);
+      let word = format(DWRITE_FONT_WEIGHT_NORMAL, WORD_SIZE)?;
+      Some(Painter { d2d, write, total, real, word })
     }
   }
 
@@ -415,26 +489,30 @@ impl Painter {
   fn draw(&self, look: &Look, widths: &mut [f32; 2]) -> Option<Canvas> {
     let scale = look.scale;
     let snap = |dips: f32| (dips * scale).round() / scale;
-    // Each number at the right end of its room
-    let mut texts: Vec<(Text, f32, u32)> = Vec::new();
+    let baseline = |size: f32| text_baseline(size, HEIGHT, scale, true) / scale;
+    // Each number at the right end of its room: its right side, baseline and color
+    let mut texts: Vec<(Text, f32, f32, u32)> = Vec::new();
     let mut line = None; // the thin line's left side
     let mut x = PAD_SIDE;
-    let numbers = [Some((&look.total, &self.total, TEXT)), look.real.as_ref().map(|real| (real, &self.real, REAL))];
-    for (index, (number, format, ink)) in numbers.into_iter().flatten().enumerate() {
-      if index > 0 {
-        line = Some(snap(x + GAP));
-        x += GAP + 1.0 + GAP;
-      }
-      let text = self.text(number, format)?;
-      let width = widths.get_mut(index)?;
-      *width = width.max(text.width);
-      x += *width;
-      texts.push((text, x, ink));
+    let total = self.text(&look.total, &self.total)?;
+    widths[0] = widths[0].max(total.width);
+    x += widths[0];
+    texts.push((total, x, baseline(FONT_SIZE), TEXT));
+    if look.word {
+      let word = self.text(WORD, &self.word)?;
+      x += GAP + word.width;
+      texts.push((word, x, baseline(WORD_SIZE), REAL));
+    }
+    if let Some(real) = &look.real {
+      let real = self.text(real, &self.real)?;
+      line = Some(snap(x + GAP));
+      widths[1] = widths[1].max(real.width);
+      x += GAP + 1.0 + GAP + widths[1];
+      texts.push((real, x, baseline(FONT_SIZE), REAL));
     }
     let pixels = |dips: f32| (dips * scale - 0.001).ceil() as usize; // up to a whole pixel
     let canvas = Canvas::new(pixels(x + PAD_SIDE), pixels(HEIGHT))?;
     let (width, height) = (canvas.width as f32 / scale, canvas.height as f32 / scale);
-    let baseline = text_baseline(FONT_SIZE, HEIGHT, scale, true) / scale;
     unsafe {
       let properties = D2D1_RENDER_TARGET_PROPERTIES {
         r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE,
@@ -448,7 +526,7 @@ impl Painter {
       let area = windows::Win32::Foundation::RECT { left: 0, top: 0, right: canvas.width as i32, bottom: canvas.height as i32 };
       target.BindDC(windows::Win32::Graphics::Gdi::HDC(canvas.dc), &area).ok()?;
       let brush = |rgb: u32, alpha: f32| target.CreateSolidColorBrush(&color(rgb, alpha), None).ok();
-      let (background, thin) = (brush(BACKGROUND.0, BACKGROUND.1)?, brush(LINE.0, LINE.1)?);
+      let (background, thin) = (brush(BACKGROUND, look.background as f32 / 100.0)?, brush(LINE.0, LINE.1)?);
       target.BeginDraw();
       target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
       target.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
@@ -456,10 +534,10 @@ impl Painter {
       target.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect, radiusX: RADIUS, radiusY: RADIUS }, &background);
       if let Some(left) = line {
         let top = snap((HEIGHT - SEPARATOR) / 2.0);
-        // One pixel wide at any scale
-        target.FillRectangle(&D2D_RECT_F { left, top, right: left + 1.0 / scale, bottom: top + snap(SEPARATOR) }, &thin);
+        // Whole pixels, or it would be blurry: one, two from twice the size
+        target.FillRectangle(&D2D_RECT_F { left, top, right: left + scale.floor().max(1.0) / scale, bottom: top + snap(SEPARATOR) }, &thin);
       }
-      for (text, right, ink) in &texts {
+      for (text, right, baseline, ink) in &texts {
         // On a whole pixel, an exact half going left, as the browser does
         let left = ((right - text.width) * scale - 0.5).ceil() / scale;
         let origin = windows_numerics::Vector2 { X: left, Y: baseline - text.baseline };
@@ -504,20 +582,44 @@ mod tests {
     assert!(NOT_GAMES.iter().all(|exe| *exe == exe.to_lowercase()));
   }
 
-  // 76 × 24 with both numbers, 44 alone (the mockup), and a box that never gets narrower in a game
+  // 76 × 24 with both numbers, 44 alone (the mockup), "FPS" in between, and a box that never gets
+  // narrower in a game
   #[test]
   fn is_as_big_as_the_mockup() {
     let painter = Painter::new().unwrap();
     let mut widths = LEAST_WIDTHS;
-    let mut size = |total: &str, real: Option<&str>, scale: f32| {
-      let picture = painter.draw(&Look { total: total.into(), real: real.map(Into::into), scale }, &mut widths).unwrap();
+    let mut size = |total: &str, real: Option<&str>, word: bool, scale: f32| {
+      let look = Look { total: total.into(), real: real.map(Into::into), word, background: 80, scale };
+      let picture = painter.draw(&look, &mut widths).unwrap();
       (picture.width, picture.height)
     };
-    assert_eq!(size("160", Some("80"), 1.0), (76, 24));
-    assert_eq!(size("160", None, 1.0), (44, 24));
-    assert_eq!(size("9", None, 1.5), (66, 36));
-    let wide = size("1240", None, 1.0);
+    assert_eq!(size("160", Some("80"), false, 1.0), (76, 24));
+    assert_eq!(size("160", None, false, 1.0), (44, 24));
+    assert_eq!(size("9", None, false, 1.5), (66, 36));
+    let word = size("160", None, true, 1.0);
+    assert!((69..=72).contains(&word.0), "{word:?}");
+    assert_eq!(size("160", Some("80"), true, 1.0), (word.0 + 32, 24));
+    let wide = size("1240", None, false, 1.0);
     assert!(wide.0 > 44);
-    assert_eq!(size("60", None, 1.0), wide);
+    assert_eq!(size("60", None, false, 1.0), wide);
+  }
+
+  // A second screen, at the left of the main one
+  #[test]
+  fn sits_in_its_corner() {
+    let area = RECT { left: -1920, top: 100, right: 0, bottom: 1180 };
+    let place = |corner: Corner| corner.place(&area, (114, 36), 12);
+    assert_eq!(place(Corner::TopLeft), (-1908, 112));
+    assert_eq!(place(Corner::TopRight), (-126, 112));
+    assert_eq!(place(Corner::BottomLeft), (-1908, 1132));
+    assert_eq!(place(Corner::BottomRight), (-126, 1132));
+  }
+
+  // As the page sends it (performanceOverlay.ts)
+  #[test]
+  fn reads_the_settings() {
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false}"#;
+    let config: Config = serde_json::from_str(sent).unwrap();
+    assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight);
   }
 }

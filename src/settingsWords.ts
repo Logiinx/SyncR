@@ -76,6 +76,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   'Always on top': 'foreground premier plan',
   'Hide during full screen': 'fullscreen',
   'Other screen in full screen': 'fullscreen monitor moniteur',
+  'Hide from recordings': 'capture screenshot obs shadowplay stream',
   Theme: 'dark light sombre clair',
   Opacity: 'transparency transparence',
   'Temperatures in': 'celsius fahrenheit units unités',
