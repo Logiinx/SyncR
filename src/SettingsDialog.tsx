@@ -790,6 +790,29 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onChange={(e) => setPinDialog(e.target.checked ? 'on' : 'off')}
         />
       </SettingRow>
+      <SettingRow
+        label={t('Lock when you’re away')}
+        desc={t('Once the mouse and keyboard rest this long.')}
+        about={t('A video playing in SyncR doesn’t count as away.')}
+        sub
+        off={!pinOn}
+      >
+        <select value={background.lockAway} disabled={!pinOn} onChange={(e) => updateBackground({ lockAway: Number(e.target.value) })}>
+          {AWAY_CHOICES.map(({ minutes, name }) => (
+            <option key={minutes} value={minutes}>
+              {minutes ? t('After {time}', { time: name }) : t('Never')}
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+      <SettingRow label={t('Lock with Windows')} desc={t('Also when Windows locks (Win+L).')} sub off={!pinOn}>
+        <input
+          type="checkbox"
+          checked={background.lockWithWindows}
+          disabled={!pinOn}
+          onChange={(e) => updateBackground({ lockWithWindows: e.target.checked })}
+        />
+      </SettingRow>
       <AdminHelperGroup />
     </>
   )
@@ -1139,6 +1162,15 @@ const FADE_CHOICES = [
   { seconds: 10, name: '10 s' },
   { seconds: 30, name: '30 s' },
   { seconds: 60, name: '1 min' },
+]
+
+// SyncR locks once the PC wasn't touched for… (0: never)
+const AWAY_CHOICES = [
+  { minutes: 0, name: '' },
+  { minutes: 5, name: '5 min' },
+  { minutes: 15, name: '15 min' },
+  { minutes: 30, name: '30 min' },
+  { minutes: 60, name: '1 h' },
 ]
 
 // A choice of sounds (sounds.ts): a dropdown, and ▶ to hear it again (picking one plays it)

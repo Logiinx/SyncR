@@ -242,6 +242,11 @@ export const settings = {
   'To lock SyncR while it runs: Ctrl+Alt+L, or the tray icon’s menu.':
     'Pour verrouiller SyncR sans le quitter : Ctrl+Alt+L, ou le menu de son icône dans la zone de notification.',
   'Change PIN…': 'Changer le PIN…',
+  'Lock when you’re away': 'Verrouiller en votre absence',
+  'Once the mouse and keyboard rest this long.': 'Après ce temps sans souris ni clavier.',
+  'A video playing in SyncR doesn’t count as away.': 'Une vidéo en cours dans SyncR ne compte pas comme une absence.',
+  'Lock with Windows': 'Verrouiller avec Windows',
+  'Also when Windows locks (Win+L).': 'Aussi quand Windows se verrouille (Win+L).',
   // The phone's (PhoneLockSettings.tsx)
   'Lock with your fingerprint': 'Verrouiller par empreinte',
   'Asks for it when you open SyncR.': 'La demande à l’ouverture de SyncR.',

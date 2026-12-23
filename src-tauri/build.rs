@@ -50,7 +50,7 @@ fn main() {
     "delete_muted_sound",
     "start_link_shortcut",
     "app_locked",
-    "lock_shortcut",
+    "lock_config",
     "quick_card_config",
     "quick_card",
     "quick_card_save",

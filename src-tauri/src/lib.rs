@@ -703,7 +703,7 @@ pub fn run() {
       muted_sound::delete_muted_sound,
       link_shortcut::start_link_shortcut,
       app_lock::app_locked,
-      app_lock::lock_shortcut,
+      app_lock::lock_config,
       quick_card::quick_card_config,
       quick_card::quick_card,
       quick_card::quick_card_save,

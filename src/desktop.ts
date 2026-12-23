@@ -27,6 +27,8 @@ export interface Background {
   phonePopupScreenSpot: ScreenSpot | null
   phonePopupHand: HandPlace | null // where it was moved by hand (phonePopupPlace 'by-hand')
   updateCheck: number // minutes between quiet looks for a new version (0: only at start-up, UpdateBanner.tsx)
+  lockAway: number // minutes without touching the PC before SyncR locks (0: never; needs the PIN lock, appLock.ts)
+  lockWithWindows: boolean // also locks when Windows does
 }
 
 // read: Mark as read, or Mark as unread when it's read already
@@ -56,6 +58,8 @@ const DEFAULTS: Background = {
   phonePopupScreenSpot: null,
   phonePopupHand: null,
   updateCheck: 60,
+  lockAway: 0,
+  lockWithWindows: false,
 }
 
 export function loadBackground(): Background {

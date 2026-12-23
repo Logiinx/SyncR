@@ -88,6 +88,8 @@ const WORDS: Partial<Record<TextKey, string>> = {
   'Phone notifications': 'sms messages',
   'Save received files in': 'downloads folder téléchargements dossier',
   'Lock with your fingerprint': 'biometric pin biométrie',
+  'Lock when you’re away': 'idle inactivity automatic timeout inactivité automatique',
+  'Lock with Windows': 'session screen écran',
   'Create a passphrase': 'password encryption mot de passe chiffrement',
   'Passphrase needed': 'password encryption mot de passe chiffrement',
   'Dropbox account': 'disconnect logout déconnecter',

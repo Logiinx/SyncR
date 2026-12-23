@@ -242,6 +242,10 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
     }
     return answer(204, "text/plain", Vec::new());
   }
+  // A video moves forward: SyncR doesn't lock as if you were away (app_lock.rs)
+  if path == "/position" && (from == super::trailer_player::TRAILER || from == VIDEO_SITE) {
+    super::app_lock::video_plays();
+  }
   // A game's trailer (trailer_player.rs) only hides the pointer, goes back and gives its shape (to
   // its own box): its position, subtitles or ⏭ would land on the video window's video
   if from == super::trailer_player::TRAILER {
