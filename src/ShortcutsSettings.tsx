@@ -98,6 +98,7 @@ export default function ShortcutsSection() {
         { name: t('Full screen'), keys: ['F', t('Double-click')] }, // i18n-ok
         { name: t('Next video'), keys: [keys(shift, 'N')] }, // i18n-ok
         { name: t('Jump to 0%–90% of the video'), keys: ['0–9'] }, // i18n-ok
+        { name: t('Back to where you were'), desc: t('After a big jump in the video.'), keys: [t('Backspace|key')] },
         { name: t('Chat or subtitles'), desc: t('Twitch: the chat. Other videos: subtitles.'), keys: ['C'] }, // i18n-ok
         { name: t('Sound|player'), keys: ['A'] }, // i18n-ok
         { name: t('On the bar: −{seconds} s or +{seconds} s', { seconds: 10 }), keys: [t('Wheel|mouse')] },

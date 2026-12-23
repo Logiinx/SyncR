@@ -400,6 +400,7 @@ function controlsData() {
       // "● LIVE" after the time while a stream is still live; its tooltip when behind (controls.js)
       live: t('LIVE'),
       backToLive: t('Back to live'),
+      jumpBack: t('Back to where you were'), // the button after a far jump (controls.js)
       liveBadge: t('Live'), // on the full-screen header's picture
       rememberLate: t('Only in the first 30 minutes'),
       rememberNoPicturesYet: t('No preview pictures from YouTube yet'), // a past live, for some hours (video-watch.js)
@@ -412,6 +413,7 @@ function controlsData() {
       keySpace: t('Space|key'),
       keyShift: t('Shift|key'),
       keyEscape: t('Esc|key'),
+      keyBackspace: t('Backspace|key'),
       wheel: t('Wheel|mouse'),
       wheelOnBar: t('On the bar: −{seconds} s or +{seconds} s', { seconds: 10 }), // WHEEL_JUMP in controls.js
       doubleClick: t('Double-click'),

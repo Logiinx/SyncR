@@ -23,6 +23,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** phone: the keyboard you closed came back when returning to SyncR
 
 **Video** (PC only)
+- **New:** jumped too far in the player? A button, or Backspace, takes you back
 - **New:** thin progress line under the picture: ⚙️ → Progress bar
 - **New:** Twitch, black bars: picture in the middle, top or bottom: ⚙️ → Picture
 - **Better:** ⚙️ → Progress bar: a small drawing shows what each option does

@@ -325,6 +325,7 @@ export const video = {
   'Space|key': 'Espace',
   'Shift|key': 'Maj',
   'Esc|key': 'Échap',
+  'Backspace|key': 'Retour arrière',
   'Wheel|mouse': 'Molette',
   'On the bar: −{seconds} s or +{seconds} s': 'Sur la barre : −{seconds} s ou +{seconds} s', // one line in the panel (a wording with words wrapped)
   'Double-click': 'Double-clic',
@@ -403,6 +404,8 @@ export const video = {
   'Go to a time': 'Aller à un moment',
   'LIVE': 'EN DIRECT',
   'Back to live': 'Revenir au direct',
+  'Back to where you were': 'Revenir où vous étiez',
+  'After a big jump in the video.': 'Après un grand saut dans la vidéo.',
   'Twitch answered {status}': 'Twitch a répondu {status}',
   'A place in the video, like 1:23:45, then Enter': 'Un moment de la vidéo, comme 1:23:45, puis Entrée',
   'A time of day like 21:30, or a place in the video like 1:23:45, then Enter': 'Une heure comme 21:30, ou un moment de la vidéo comme 1:23:45, puis Entrée',

@@ -86,6 +86,7 @@ function playerControls(env, media) {
       <div id="progress">
         <svg id="heat" viewBox="0 0 1000 100" preserveAspectRatio="none" hidden><path></path><path vector-effect="non-scaling-stroke"></path></svg>
         <div id="track"><div id="buffer"></div><div id="played"></div><div id="marked"></div><div id="marked-played"></div><div id="stretch" hidden></div></div>
+        <div id="old-place" hidden></div>
         <div id="knob"></div>
         <div id="tip" hidden><div id="tip-picture" hidden></div><div id="tip-time"></div><div id="tip-info" hidden><span id="tip-day" hidden>${icon('clock')}<span></span></span><span id="tip-game" hidden></span></div><div id="tip-part" hidden><i></i><span></span></div><div id="tip-loaded" hidden></div></div>
       </div>
@@ -113,6 +114,7 @@ function playerControls(env, media) {
   </div>
   <div id="thin-line" hidden><div></div></div>
   <button id="skip" hidden></button>
+  <button id="jump-back" hidden>${icon('skipBack')}<span id="jump-back-time"></span></button>
   <button id="start-skip" hidden>${icon('skipStart')}<span id="start-skip-time"></span></button>
   <button id="start-back" hidden>${icon('skipBack')}<span id="start-back-text"></span></button>
   <div id="start-skip-card" hidden><div id="start-skip-picture"></div><div id="start-skip-label"></div></div>
@@ -281,6 +283,7 @@ function playerControls(env, media) {
 
   $('live').onclick = () => {
     if (!$('live').classList.contains('behind')) return
+    rememberPlace(media.duration() || 0)
     clearTimeout(gatherTimer)
     gatherTimer = pending = null
     fadeIn() // a jump that was fading out is dropped
@@ -614,7 +617,7 @@ function playerControls(env, media) {
     const part = dragging
     dragging = null
     box.classList.remove('dragging')
-    if (apply) jumpTo(part * media.duration())
+    if (apply) farJump(part * media.duration())
     if (!$('progress').matches(':hover')) $('tip').hidden = true
   }
   $('progress').addEventListener('pointerup', () => endDrag(true))
@@ -883,6 +886,75 @@ function playerControls(env, media) {
     jumpTo(used.from)
     used.onBack?.()
   }
+
+  // ---- Back to where you were, after a far jump (user 2026-12-23, mockup video-back-after-jump.html C)
+  // A slip on a long video (1 px of the bar can be 45 s) loses the place. After a jump of FAR or more
+  // by the bar, 0–9, Go to, a chapter, a game or LIVE: a button with the old time and a dot there on
+  // the bar for BACK_SHOWS; Backspace works until the next far jump, and once more returns. Jumps in a
+  // row lead back to the last place really watched (WATCHED seconds played there), not to the jump before.
+  // While the button shows, <html data-syncr-jumped> holds back what the app is told (video-watch.js):
+  // the kept place, watched near the end, closed at the end.
+  const FAR = 60 // seconds
+  const WATCHED = 10 // seconds played
+  const BACK_SHOWS = 8000 // ms
+  let oldPlace = null // seconds, or none
+  let watchedHere = 0 // seconds played since the last far jump
+  let playedTo = 0
+  let jumpBackTimer
+  video.addEventListener('timeupdate', () => {
+    const now = media.time()
+    if (now > playedTo && now - playedTo < 2) watchedHere += now - playedTo // more: a jump
+    playedTo = now
+    if (!$('jump-back').hidden) placeOldMark() // a live's bar grows
+  })
+  function placeOldMark() {
+    $('old-place').style.left = `${(oldPlace / (media.duration() || 1)) * 100}%`
+  }
+  function showJumpBack(on) {
+    clearTimeout(jumpBackTimer)
+    $('jump-back').hidden = $('old-place').hidden = !on
+    if (on) {
+      $('jump-back-time').textContent = clock(oldPlace)
+      placeOldMark()
+      jumpBackTimer = setTimeout(() => showJumpBack(false), BACK_SHOWS)
+    }
+    if (document.documentElement.hasAttribute('data-syncr-jumped') === on) return
+    document.documentElement.toggleAttribute('data-syncr-jumped', on)
+    if (!on) dispatchEvent(new Event('syncr-jump-over'))
+  }
+  function rememberPlace(to) {
+    const skimming = oldPlace !== null && watchedHere < WATCHED
+    const from = skimming ? oldPlace : target()
+    if (Math.abs(to - from) < FAR) {
+      if (skimming) forgetPlace() // found the way back by hand
+      return
+    }
+    if (from < WATCHED) return // nothing watched yet to go back to
+    oldPlace = from
+    watchedHere = 0
+    showJumpBack(true)
+  }
+  function forgetPlace() {
+    oldPlace = null
+    watchedHere = 0
+    showJumpBack(false)
+  }
+  function farJump(seconds, gathered) {
+    if (media.duration()) rememberPlace(Math.min(Math.max(seconds, 0), media.duration()))
+    jumpTo(seconds, gathered)
+  }
+  function jumpBackThere() {
+    if (oldPlace === null) return
+    const place = oldPlace
+    oldPlace = target() // Backspace again: there and back
+    watchedHere = Infinity // the place gone back to is the one watched
+    // The end had stopped it. Only once there: play() at the end starts from 0:00
+    if (video.ended) video.addEventListener('seeked', () => media.play(), { once: true })
+    jumpTo(place)
+    showJumpBack(false)
+  }
+  $('jump-back').onclick = jumpBackThere
+  $('jump-back').title = `${labels.jumpBack} (${labels.keyBackspace})`
 
   // A new video in the same page (video-watch.js): its own end card again
   function setNext(shown) {
@@ -1926,6 +1998,7 @@ function playerControls(env, media) {
     line(['F'], labels.fullscreen)
     if (next) line([`${labels.keyShift}+N`], labels.nextVideo)
     line(['0–9'], labels.jumpTenths)
+    line([labels.keyBackspace], labels.jumpBack)
     if (!help.c && subtitles?.tracks().length) line(['C'], labels.subtitles)
     if (labels.compressor) line(['A'], labels.compressor)
     for (const [key, text] of Object.entries(help)) line([key.toUpperCase()], text)
@@ -2156,7 +2229,7 @@ function playerControls(env, media) {
     const moment = findMoment($('goto-text').value.trim().toLowerCase())
     if (moment === null) return drawGoToNote(true)
     closeGoTo()
-    jumpTo(moment)
+    farJump(moment)
   })
 
   // ---- A list of the video's parts: Twitch's games, YouTube's chapters ----------------------------
@@ -2206,7 +2279,7 @@ function playerControls(env, media) {
       line.append(name, length, progress)
       line.onclick = () => {
         closeParts()
-        jumpTo(part.at)
+        farJump(part.at)
       }
       list.append(line)
     })
@@ -2311,11 +2384,12 @@ function playerControls(env, media) {
     m: () => $('mute').click(),
     f: toggleFull,
     N: playNext, // Shift+N, as on YouTube
+    Backspace: jumpBackThere,
     ...(subtitles ? { c: toggleSubtitles } : {}),
     ...(labels.compressor ? { a: toggleCompressor } : {}),
     ...hooks.keys,
   }
-  const NO_REPEAT = [' ', 'k', 'm', 'f', 'c', 'a', 'N', ...Object.keys(hooks.keys || {})]
+  const NO_REPEAT = [' ', 'k', 'm', 'f', 'c', 'a', 'N', 'Backspace', ...Object.keys(hooks.keys || {})]
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return
     if (typing()) {
@@ -2329,7 +2403,7 @@ function playerControls(env, media) {
     const plain = event.key.length === 1 ? event.key.toLowerCase() : event.key
     const key = plain === 'n' && event.shiftKey ? 'N' : plain
     if (/^[0-9]$/.test(key)) {
-      jumpTo((media.duration() || 0) * (Number(key) / 10), true)
+      farJump((media.duration() || 0) * (Number(key) / 10), true)
       return event.preventDefault()
     }
     const action = KEYS[key]
@@ -2389,7 +2463,7 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, drawnRow: () => drawnRow, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, picture, placeLine, thinLineOn: () => lineOn, toggleThinLine, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, forgetPlace, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, drawnRow: () => drawnRow, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, picture, placeLine, thinLineOn: () => lineOn, toggleThinLine, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each
@@ -2489,6 +2563,11 @@ const CONTROLS_CSS = `
     position: absolute; top: 50%; left: 0; width: 2px; height: 14px; margin: -7px 0 0 -1px;
     border-radius: 1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); pointer-events: none;
   }
+  /* Where you were before a far jump: a dot, as the line beside is where you are */
+  #old-place {
+    position: absolute; top: 50%; left: 0; width: 8px; height: 8px; margin: -4px 0 0 -4px;
+    border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); pointer-events: none;
+  }
   /* The tip and the cards over the video (⏭'s, the end card, the waiting screen's): 96% black, as
      big white text in a video showed through 85% as gray as the dim lines (user 2026-12-18, option C);
      the tip's lines under the time a lighter gray than --text-dim, still dimmer than the time */
@@ -2542,17 +2621,22 @@ const CONTROLS_CSS = `
   #skip.counting:hover { background: var(--accent, #2d4f7c); color: #fff; }
   /* Past the waiting screen: small, bottom left, as high as the end card on the right; stays when
      the controls fade. Its card above it, like ⏭'s. */
-  #start-skip, #start-back {
+  #start-skip, #start-back, #jump-back {
     position: absolute; z-index: 5; left: 12px; bottom: 80px; height: 28px; padding: 0 10px 0 6px;
     display: flex; align-items: center; gap: 4px; border-radius: 6px;
     background: rgba(0, 0, 0, 0.7); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; transition: background 0.15s;
   }
-  #start-skip:hover, #start-back:hover { background: var(--accent, #2d4f7c); }
-  #start-skip svg, #start-back svg { width: 16px; height: 16px; }
+  #start-skip:hover, #start-back:hover, #jump-back:hover { background: var(--accent, #2d4f7c); }
+  #start-skip svg, #start-back svg, #jump-back svg { width: 16px; height: 16px; }
+  /* The same place: the way back first, the waiting screen's button once it's gone */
+  #jump-back:not([hidden]) ~ :is(#start-skip, #start-back, #start-skip-card) { display: none; }
   #start-skip-card {
     position: absolute; z-index: 5; left: 12px; bottom: 114px; width: 176px; padding: 6px 8px 7px;
     border-radius: 6px; background: rgba(0, 0, 0, 0.96); font-size: 12px; line-height: 1.35; pointer-events: none;
   }
+  /* Above YouTube's most replayed curve */
+  #player:has(#heat:not([hidden])) :is(#start-skip, #start-back, #jump-back) { bottom: 98px; }
+  #player:has(#heat:not([hidden])) #start-skip-card { bottom: 132px; }
   #start-skip-picture { margin: 0 0 5px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.08); background-repeat: no-repeat; }
   #start-skip-label { color: var(--text-dim, #9a9a9a); }
 

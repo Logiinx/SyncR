@@ -22,6 +22,16 @@
     const twitch = location.hostname === 'www.twitch.tv' && location.pathname.match(/^\/videos\/(\d+)/)
     return twitch ? `twitch-${twitch[1]}` : ''
   }
+  // Just after a far jump, while the way back shows (controls.js, farJump): nothing is told, so a slip
+  // changes nothing (the kept place, watched near the end, closed at the end). An end reached then is
+  // told once it's over, if the video is still there.
+  const justJumped = () => document.documentElement?.hasAttribute('data-syncr-jumped')
+  let endHeld = null
+  addEventListener('syncr-jump-over', () => {
+    const video = endHeld
+    endHeld = null
+    if (video?.ended) report(video.duration, video.duration)
+  })
   const report = (t, length) => {
     fetch(`https://syncr-video.localhost/position?t=${Math.floor(t)}&length=${Math.floor(length)}&video=${encodeURIComponent(videoOf())}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
   }
@@ -40,7 +50,9 @@
   // Its end at once, as the next video of a playlist follows. Caught on the way down: this event
   // doesn't bubble up.
   addEventListener('ended', ({ target }) => {
-    if (target.duration > 0 && !adPlaying()) report(target.duration, target.duration)
+    if (!(target.duration > 0) || adPlaying()) return
+    if (justJumped()) endHeld = target
+    else report(target.duration, target.duration)
   }, true)
   // Whether the video is heard (playing, not muted), and which one, told when that changes: Spotify
   // pauses for it (spotify/video_pause.rs). Also looked at below every 5 s, as the next video can
@@ -60,7 +72,7 @@
     tellHeard()
     // The longest, as an ad can come first
     const video = [...document.querySelectorAll('video')].sort((a, b) => (b.duration || 0) - (a.duration || 0))[0]
-    if (!video || !(video.duration > 0) || video.currentTime < 1 || video.currentTime === sent || adPlaying()) return
+    if (!video || !(video.duration > 0) || video.currentTime < 1 || video.currentTime === sent || adPlaying() || justJumped()) return
     sent = video.currentTime
     report(video.currentTime, video.duration)
   }, 5000)
@@ -849,6 +861,7 @@
         controls.setHeat([])
         controls.setStartSkip(null)
         controls.setStartBack(null)
+        controls.forgetPlace()
         startKind = startPictures = null
         startLive = startPastLive = false
         controls.closeParts()
