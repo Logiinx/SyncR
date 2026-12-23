@@ -31,8 +31,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** sauté trop loin dans le lecteur ? Un bouton, ou Retour arrière, vous ramène
 - **Nouveau :** fine ligne de progression sous l’image : ⚙️ → Barre de progression
 - **Nouveau :** Twitch, bandes noires : image au milieu, en haut ou en bas : ⚙️ → Image
+- **Nouveau :** chat Twitch : choisissez quand les emotes bougent : ⚙️ → Chat
 - **Amélioré :** ⚙️ → Barre de progression : un petit dessin montre l’effet de chaque option
-- **Amélioré :** chat Twitch : emotes immobiles en pause, bien plus léger pour le PC
+- **Amélioré :** chat Twitch, plus léger pour le PC : emotes immobiles en pause ou en arrière-plan
 - **Changé :** ⚙️ → Divers s’appelle Barre de progression, avec des noms plus clairs
 
 **Synchronisation**

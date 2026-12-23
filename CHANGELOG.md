@@ -31,8 +31,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** jumped too far in the player? A button, or Backspace, takes you back
 - **New:** thin progress line under the picture: ⚙️ → Progress bar
 - **New:** Twitch, black bars: picture in the middle, top or bottom: ⚙️ → Picture
+- **New:** Twitch chat: choose when emotes move: ⚙️ → Chat
 - **Better:** ⚙️ → Progress bar: a small drawing shows what each option does
-- **Better:** Twitch chat: emotes stay still while paused, much lighter for the PC
+- **Better:** Twitch chat, lighter for the PC: emotes still when paused or in the background
 - **Changed:** ⚙️ → Miscellaneous is now Progress bar, with clearer names
 
 **Sync**

@@ -524,6 +524,13 @@ function twitchPlayerAddress(video: PlayableVideo) {
       chatBotNames: t('More bot names, separated by spaces'),
       chatTimes: t('Message times'),
       chatTimesDetail: t('The moment in the video each message was sent'),
+      chatEmotes: t('Moving emotes'),
+      chatEmotesMove: { always: t('Always|moving emotes'), 'in-use': t('Player in use'), never: t('Never|moving emotes') },
+      chatEmotesDetail: {
+        always: t('Also while you use another window'),
+        'in-use': t('Still while you use another window, like a game'),
+        never: t('Always still, the lightest for the PC'),
+      },
       chatBlack: t('Black background|chat'),
       chatBlackDetail: t('Pure black behind the messages, not dark gray'),
       chatSoft: t('Softer text|chat'),

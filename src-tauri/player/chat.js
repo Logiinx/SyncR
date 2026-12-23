@@ -187,6 +187,8 @@ function drawChatLook() {
 }
 const CHAT_SIZES = [1, 1.1, 1.25, 1.5]
 let chatSize = CHAT_SIZES.includes(stored('player.chatSize', 1)) ? stored('player.chatSize', 1) : 1
+// When emotes move while the video plays: 'always', 'in-use' (the player is the window in use), 'never'
+let emotesMove = localStorage.getItem('player.chatEmotes') || 'in-use'
 let ownBots = localStorage.getItem('player.botNames') || ''
 let botNames = new Set()
 function readBotNames() {
@@ -302,9 +304,12 @@ function addLines(all) {
   showNote('')
 }
 
-// ---- Still emotes while paused --------------------------------------------------------------------
+// ---- Still emotes ---------------------------------------------------------------------------------
 // Moving emotes make the browser draw the window again and again: 15 to 20 % of a processor core on
-// a busy chat, video paused. A page can't pause a picture, so a drawn copy takes its place.
+// a busy chat, video paused (10 more while playing). A page can't pause a picture, so a drawn copy
+// takes its place: while paused, and while playing as chosen in the menu (emotesMove).
+let inUse = document.hasFocus()
+const emotesStill = () => video.paused || emotesMove === 'never' || (emotesMove === 'in-use' && !inUse)
 function stillEmote(image) {
   if (!image.complete || !image.naturalWidth) return // still loading: done once it's in (below)
   const copy = document.createElement('canvas')
@@ -319,16 +324,25 @@ function stillEmote(image) {
   image.replaceWith(copy)
   if (tipOn === image) tipOn = copy
 }
-video.addEventListener('pause', () => chatList.querySelectorAll('img.chat-emote').forEach(stillEmote))
-video.addEventListener('play', () => {
+function settleEmotes() {
+  if (emotesStill()) return chatList.querySelectorAll('img.chat-emote').forEach(stillEmote)
   for (const copy of chatList.querySelectorAll('canvas.chat-emote')) {
     copy.replaceWith(copy.moving)
     if (tipOn === copy) tipOn = copy.moving
   }
-})
-// Emotes that arrive while paused (after a jump)
+}
+video.addEventListener('pause', settleEmotes)
+video.addEventListener('play', settleEmotes)
+// The window came to the front or left it (video_window.rs). Not this page's own blur: a click on
+// the window's bar, a page of its own, takes the focus from here too.
+window.syncrInUse = (now) => {
+  inUse = now
+  settleEmotes()
+}
+addEventListener('focus', () => window.syncrInUse(true))
+// Emotes that arrive while they're still
 chatList.addEventListener('load', (event) => {
-  if (video.paused && event.target.matches('img.chat-emote')) stillEmote(event.target)
+  if (event.target.matches('img.chat-emote') && emotesStill()) stillEmote(event.target)
 }, true)
 
 // ---- Hover card on emotes and badges: at once, unlike the browser's tooltip -----------------------
@@ -921,6 +935,18 @@ function drawChatPanel({ title, row, choices, element: menu }) {
     localStorage.setItem('player.chatTimes', showTimes ? 1 : 0)
     redrawChat()
   }, labels.chatTimesDetail)
+  title(labels.chatEmotes)
+  const showEmotesNote = (value) => { emotesNote.textContent = labels.chatEmotesDetail[value ?? emotesMove] }
+  choices(['always', 'in-use', 'never'].map((value) => ({ value, text: labels.chatEmotesMove[value] })), emotesMove, (value) => {
+    emotesMove = value
+    localStorage.setItem('player.chatEmotes', value)
+    settleEmotes()
+    showEmotesNote()
+  }, showEmotesNote)
+  const emotesNote = document.createElement('div')
+  emotesNote.className = 'menu-note'
+  menu.append(emotesNote)
+  showEmotesNote()
   drawTiming(title, menu)
   title(labels.chatWindowTitle)
   choices([{ value: false, text: labels.chatBeside }, { value: true, text: labels.chatOver }], chatOver, (on) => {

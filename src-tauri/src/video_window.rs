@@ -961,6 +961,13 @@ pub async fn open_video_player(
       }
       // Closed without that (the app quitting), or forced shut after a site's "leave this page?"
       WindowEvent::Destroyed => VIDEO_PLACE.save(&closing),
+      // The Twitch chat's emotes can stay still while another window is in use (chat.js). Going from
+      // one of the window's own pages to another (its bar, its menu) sends nothing.
+      WindowEvent::Focused(in_use) => {
+        if let Some(site) = moved.get_webview(VIDEO_SITE) {
+          let _ = site.eval(format!("window.syncrInUse?.({in_use})"));
+        }
+      }
       _ => {}
     }
     match event {
