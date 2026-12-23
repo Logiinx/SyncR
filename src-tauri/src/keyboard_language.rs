@@ -125,7 +125,7 @@ struct Language {
 }
 
 #[derive(serde::Serialize)]
-struct OpenApp {
+pub struct OpenApp {
   exe: String,
   name: String, // the program's own name, "Brave Browser"
   title: String, // its front window's
@@ -134,6 +134,18 @@ struct OpenApp {
 
 // sizes: the ones Settings draws icons at, in the page's pixels times SyncR's scale. Off the main
 // thread (async): it reads every open app's file.
+impl OpenApp {
+  // From its program's file: for one that isn't open
+  pub fn from_file(path: &std::path::Path, sizes: &[f64]) -> Option<OpenApp> {
+    use std::os::windows::ffi::OsStrExt;
+    let exe = path.file_name()?.to_string_lossy().into_owned();
+    let path: Vec<u16> = path.as_os_str().encode_wide().collect();
+    let name = window_layout::shown_name(null_mut(), &exe, &path);
+    Some(OpenApp { icons: window_layout::icons(&path, &window_layout::sizes_on_screens(sizes)), exe, name, title: String::new() })
+  }
+}
+
+// Also for the Performance overlay's list of apps
 #[tauri::command(async)]
 pub fn keyboard_language_apps(sizes: Vec<f64>) -> Open {
   let languages = layouts().into_iter().filter_map(|layout| Some(Language { layout: number(layout), name: locale_name(layout)? })).collect();
@@ -163,7 +175,7 @@ fn hidden_by_windows(window: HWND) -> bool {
 
 // The app a window belongs to: its main window (a dialog counts as its app's), file name and path.
 // None for what isn't an app: the desktop, the taskbar, Start, Alt+Tab, SyncR's own small windows.
-fn app_of(window: HWND) -> Option<(HWND, String, Vec<u16>)> {
+pub fn app_of(window: HWND) -> Option<(HWND, String, Vec<u16>)> {
   let owner = unsafe { GetAncestor(window, GA_ROOTOWNER) };
   // Some apps hide the window that owns their real one
   let window = if !owner.is_null() && unsafe { IsWindowVisible(owner) } != 0 { owner } else { window };

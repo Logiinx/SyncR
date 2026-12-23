@@ -78,6 +78,7 @@ fn main() {
     "hardware_helper_state",
     "hardware_widget",
     "performance_overlay_config",
+    "performance_overlay_pick_app",
     "widget_menu",
     "phone_pair_start",
     "phone_pair_cancel",

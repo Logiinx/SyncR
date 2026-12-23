@@ -17,6 +17,8 @@ mod hotkeys;
 #[cfg(windows)]
 mod link_shortcut;
 #[cfg(windows)]
+mod drawing_process;
+#[cfg(windows)]
 mod performance_overlay;
 #[cfg(windows)]
 mod quick_card;
@@ -740,6 +742,7 @@ pub fn run() {
       hardware::helper::hardware_helper_state,
       hardware::widget::hardware_widget,
       performance_overlay::performance_overlay_config,
+      performance_overlay::performance_overlay_pick_app,
       widget_menu::widget_menu,
       phone_service::pc::phone_pair_start,
       phone_service::pc::phone_pair_cancel,

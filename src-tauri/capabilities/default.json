@@ -76,6 +76,7 @@
     "allow-hardware-helper-state",
     "allow-hardware-widget",
     "allow-performance-overlay-config",
+    "allow-performance-overlay-pick-app",
     "allow-google-sign-in",
     "allow-protect-secret",
     "allow-unprotect-secret",

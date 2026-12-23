@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { invoke } from '@tauri-apps/api/core'
-import { ICON_SIZES, pngs, validIcons, type Icon, type Icons } from './appIcons'
-import { currentZoom } from './appearance'
+import { validIcons, type Icons } from './appIcons'
 import { changed, db } from './db'
 import { capitalize, locale } from './i18n'
 import { read, write } from './localState'
+import { askOpenApps, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
 
 // Keyboard language module (PC, Settings → Keyboard language). The work is in Rust
@@ -33,14 +33,6 @@ export interface LanguageApp {
   savedTitle: string // the window's title when added (shown in the ⓘ)
   on: boolean // off: as if it wasn't in the list
   language: KeyboardLanguage
-  icons: Icons
-}
-
-// An app open now, to add
-export interface OpenApp {
-  exe: string
-  name: string
-  title: string
   icons: Icons
 }
 
@@ -114,19 +106,10 @@ export function addLanguageApp({ exe, name, title, icons }: OpenApp, language: K
 // Windows' languages and the apps open now, by name. Also takes the icon sizes a listed app doesn't
 // have yet (SyncR's scale or a screen changed), if it's open; sizes no longer needed are dropped.
 export async function readOpenApps(): Promise<{ languages: KeyboardLanguage[]; apps: OpenApp[] }> {
-  const open = await invoke<{ languages: KeyboardLanguage[]; apps: (Omit<OpenApp, 'icons'> & { icons: Icon[] })[]; wanted: number[] }>(
-    'keyboard_language_apps', { sizes: [ICON_SIZES.list * currentZoom()] },
-  )
-  const apps = open.apps.map((app) => ({ ...app, icons: pngs(app.icons) })).sort((a, b) => a.name.localeCompare(b.name, locale()))
-  let filled = false
-  const list = current.apps.map((app) => {
-    const icons = apps.find((other) => other.exe === app.exe && other.name === app.name)?.icons
-    if (!icons || open.wanted.every((size) => app.icons[size])) return app
-    filled = true
-    return { ...app, icons }
-  })
-  if (filled) void saveApps(list)
-  return { languages: open.languages, apps }
+  const open = await askOpenApps()
+  const filled = withNewIcons(current.apps, open)
+  if (filled) void saveApps(filled)
+  return open
 }
 
 // The language of a listed app among Windows' own (as keyboard_language.rs installed): the same keys,

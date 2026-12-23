@@ -1,14 +1,22 @@
+import { useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import AddAppRow from './AddAppRow'
 import { useAdminHelper } from './adminHelper'
 import { AdminHelperRow } from './AdminHelperSettings'
+import { ICON_SIZES } from './appIcons'
+import AppRuleLine, { AppIcon, appColor } from './AppRuleLine'
+import ContextMenu from './ContextMenu'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
-  BACKGROUNDS, CORNERS, SIZES, SPEEDS, savePerformanceOverlay, togglePerformanceOverlay, usePerformanceOverlay,
+  BACKGROUNDS, CORNERS, SIZES, SPEEDS, addOverlayApp, addOverlayFile, deleteOverlayApp, readAppsToAdd, savePerformanceOverlay, switchOverlayApp,
+  togglePerformanceOverlay, useOverlayApps, usePerformanceOverlay,
   type PerformanceOverlaySettings,
 } from './performanceOverlay'
 
 // Settings → Performance overlay (PC): on or off, the admin helper it needs, what its
-// line shows and how it looks (performanceOverlay.ts)
+// line shows and how it looks, then the apps added by hand (performanceOverlay.ts; mockup
+// .claude/mockups/performance-overlay-apps.html)
 export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelper: () => void }) {
   const settings = usePerformanceOverlay()
   const { state } = useAdminHelper()
@@ -65,7 +73,50 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
         <SettingRow label={t('Hide from recordings')} desc={t('Videos and screenshots don’t show it.')}>
           <input type="checkbox" checked={settings.hideFromCapture} onChange={(e) => savePerformanceOverlay({ hideFromCapture: e.target.checked })} />
         </SettingRow>
+        <h4 className="settings-card-sub">{t('Apps')}</h4>
+        <OverlayApps />
       </fieldset>
+    </>
+  )
+}
+
+// The exceptions, both ways: a line per app, its switch, and Add. Right-click: Delete (no question:
+// quickly added again).
+function OverlayApps() {
+  const apps = useOverlayApps()
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  return (
+    <>
+      {apps.map((app, index) => (
+        <AppRuleLine
+          key={app.id}
+          icon={<AppIcon app={app} size={ICON_SIZES.list} letter />}
+          name={app.name}
+          detail={app.on ? t('Shows, even in a window') : t('Never shows')}
+          on={app.on}
+          onChange={(on) => switchOverlayApp(app.id, on)}
+          onMenu={(e) => {
+            e.preventDefault()
+            setMenu({ id: app.id, x: e.clientX, y: e.clientY })
+          }}
+          color={appColor(index)}
+        />
+      ))}
+      <AddAppRow
+        desc={t('To always show it there, or never.')}
+        about={t('Full screen games are found on their own: this list is for the others, and for games where you don’t want it (switch off). In a window, it sits in the window’s corner. For a file, choose the game’s own program, not its launcher. The list is synced, as a backup.')}
+        read={readAppsToAdd}
+        onPick={addOverlayApp}
+        onFile={() => void addOverlayFile().catch(console.error)}
+      />
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[{ label: t('Delete'), icon: Trash2, danger: true, onClick: () => deleteOverlayApp(menu.id) }]}
+        />
+      )}
     </>
   )
 }

@@ -536,6 +536,13 @@ export const settings = {
   'Of the screen the game is on.': 'De l’écran où se trouve le jeu.',
   'Hide from recordings': 'Masquer des enregistrements',
   'Videos and screenshots don’t show it.': 'Ni les vidéos ni les captures d’écran ne le montrent.',
+  'Shows, even in a window': 'S’affiche, même dans une fenêtre',
+  'Never shows': 'Ne s’affiche jamais',
+  'To always show it there, or never.': 'Pour toujours l’y afficher, ou jamais.',
+  'Full screen games are found on their own: this list is for the others, and for games where you don’t want it (switch off). In a window, it sits in the window’s corner. For a file, choose the game’s own program, not its launcher. The list is synced, as a backup.':
+    'Les jeux en plein écran sont trouvés tout seuls : cette liste est pour les autres, et pour les jeux où vous n’en voulez pas (interrupteur désactivé). Dans une fenêtre, il se place dans le coin de celle-ci. Pour un fichier, choisissez le programme du jeu, pas son lanceur. La liste est synchronisée, comme sauvegarde.',
+  'Choose a file…': 'Choisir un fichier…',
+  Programs: 'Programmes',
   Readings: 'Mesures',
   'Refresh every': 'Actualiser toutes les',
   'How often the ticked readings are measured.': 'La fréquence de relevé des mesures cochées.',

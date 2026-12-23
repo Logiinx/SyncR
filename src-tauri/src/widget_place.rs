@@ -206,6 +206,49 @@ fn is_on(frame: &RECT, monitor: &RECT) -> bool {
   wide >= LEAST && high >= LEAST
 }
 
+const LOOKED_PAST: u32 = WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT;
+
+// Not hidden, minimized or on another virtual desktop
+pub fn on_screen(window: HWND) -> bool {
+  let mut cloaked: u32 = 0;
+  // cloaked has room for the u32 Windows writes; Windows checks the window's handle itself
+  unsafe {
+    IsWindowVisible(window) != 0
+      && IsIconic(window) == 0
+      && !(DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as *mut _, size_of::<u32>() as u32) == 0 && cloaked != 0)
+  }
+}
+
+// Whether another window hides this part of a window (screen pixels). Looked past: tool windows and
+// click-through ones, as for full screen.
+pub fn covered(window: HWND, part: &RECT) -> bool {
+  let mut look = Cover { window, part: *part, found: false };
+  // look outlives the call, which calls each_above once per window, front to back
+  unsafe { EnumWindows(Some(each_above), &mut look as *mut Cover as LPARAM) };
+  look.found
+}
+
+struct Cover {
+  window: HWND,
+  part: RECT,
+  found: bool,
+}
+
+unsafe extern "system" fn each_above(window: HWND, lparam: LPARAM) -> BOOL {
+  // lparam is the Cover above, alive for the whole EnumWindows call
+  let look = unsafe { &mut *(lparam as *mut Cover) };
+  if window == look.window {
+    return 0;
+  }
+  if !on_screen(window) || unsafe { GetWindowLongW(window, GWL_EXSTYLE) } as u32 & LOOKED_PAST != 0 {
+    return 1;
+  }
+  let part = look.part;
+  look.found = crate::window_layout::frame(window)
+    .is_some_and(|frame| frame.left < part.right && frame.right > part.left && frame.top < part.bottom && frame.bottom > part.top);
+  BOOL::from(!look.found)
+}
+
 struct FullScreen {
   area: RECT, // the monitor
   found: HWND, // null: none
@@ -220,13 +263,9 @@ struct FullScreen {
 unsafe extern "system" fn each_window(window: HWND, lparam: LPARAM) -> BOOL {
   // lparam is the FullScreen above, alive for the whole EnumWindows call
   let look = unsafe { &mut *(lparam as *mut FullScreen) };
-  let mut cloaked: u32 = 0;
   unsafe {
-    let hidden = IsWindowVisible(window) == 0
-      || IsIconic(window) != 0
-      || (DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as *mut _, size_of::<u32>() as u32) == 0 && cloaked != 0);
     let extended = GetWindowLongW(window, GWL_EXSTYLE) as u32;
-    if hidden || extended & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT) != 0 {
+    if !on_screen(window) || extended & LOOKED_PAST != 0 {
       return 1;
     }
     let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };

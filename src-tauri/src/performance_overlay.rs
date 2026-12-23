@@ -7,16 +7,20 @@
 // A game: the app that fills its screen, isn't a browser or a video player (NOT_GAMES), and shows
 // pictures all the time. It stays the game while the user works on another screen, as long as
 // nothing covers it.
+// The page's list of apps wins over that: on, the line shows over the app whatever it is, in the
+// corner of its window; off, never (nothing listens to it).
 // The line is a window of its own above the others, see-through, that lets every click through and
 // never takes the focus.
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
+use crate::drawing_process::drawing_process;
 use crate::hardware::helper::{Count, Frames};
 use crate::hardware::widget::{color, text_baseline};
+use crate::keyboard_language::{app_of, OpenApp};
 use crate::mouse_battery::gdi::Canvas;
-use crate::widget_place::{full_screen_window, monitor_dpi, whole_area};
+use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, whole_area};
 use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
@@ -34,14 +38,15 @@ use windows::Win32::Graphics::DirectWrite::{
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
-use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HMONITOR, MONITOR_DEFAULTTONEAREST};
+use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, MonitorFromWindow, AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HMONITOR, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetForegroundWindow, GetMessageW,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetClientRect, GetForegroundWindow, GetMessageW,
   GetWindowThreadProcessId, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, TranslateMessage,
-  UpdateLayeredWindow, GA_ROOT, HWND_TOPMOST, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
-  WM_CLOSE, WM_DESTROY, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+  UpdateLayeredWindow, EVENT_OBJECT_LOCATIONCHANGE, GA_ROOT, HWND_TOPMOST, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+  WINEVENT_OUTOFCONTEXT, WM_CLOSE, WM_DESTROY, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 const TIMER: usize = 1;
@@ -82,7 +87,7 @@ const REAL: u32 = 0x9a9a9a;
 const LINE: (u32, f32) = (0xffffff, 0.28);
 
 // The settings from the page (performanceOverlay.ts)
-#[derive(serde::Deserialize, Clone, Copy)]
+#[derive(serde::Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
   on: bool,
@@ -93,6 +98,18 @@ pub struct Config {
   corner: Corner,
   background: u32, // how solid its box is, in %
   hide_from_capture: bool, // recordings and screenshots don't see it
+  apps: Vec<App>, // added by hand
+}
+
+#[derive(serde::Deserialize, Clone)]
+struct App {
+  exe: String, // the program's file name
+  on: bool, // the line shows over it; off: never
+}
+
+fn listed(apps: &[App], exe: &str) -> Option<bool> {
+  let exe = exe.to_lowercase();
+  apps.iter().find(|app| app.exe.to_lowercase() == exe).map(|app| app.on)
 }
 
 #[derive(serde::Deserialize, Clone, Copy, PartialEq)]
@@ -130,13 +147,13 @@ fn lock() -> MutexGuard<'static, Shared> {
 #[tauri::command]
 pub fn performance_overlay_config(config: Config) {
   let mut shared = lock();
-  let was_on = shared.config.is_some();
-  shared.config = config.on.then_some(config); // while it runs, the next count reads it
-  if was_on == config.on {
+  let (was_on, on) = (shared.config.is_some(), config.on);
+  shared.config = on.then_some(config); // while it runs, the next count reads it
+  if was_on == on {
     return;
   }
   shared.starts += 1;
-  if config.on {
+  if on {
     let start = shared.starts;
     std::thread::spawn(move || run(start));
     return;
@@ -147,11 +164,32 @@ pub fn performance_overlay_config(config: Config) {
   }
 }
 
+// "Choose a file…" on the page: Windows' file picker, for a game that isn't open. None: cancelled.
+// kind: the files' name in the picker ("Programs").
+#[tauri::command]
+pub async fn performance_overlay_pick_app(app: tauri::AppHandle, window: tauri::WebviewWindow, sizes: Vec<f64>, kind: String) -> Result<Option<OpenApp>, String> {
+  use tauri_plugin_dialog::DialogExt;
+  crate::phone_service::off_main(move || {
+    let picked = app.dialog().file().add_filter(kind, &["exe"]).set_parent(&window).blocking_pick_file()?;
+    OpenApp::from_file(&picked.into_path().ok()?, &sizes)
+  })
+  .await
+}
+
 // --- The game ---
+
+struct Target {
+  window: HWND,
+  program: u32, // the window's process
+  added: bool, // from the page's list
+}
 
 struct Game {
   window: HWND,
   program: u32,
+  added: bool,
+  draws: u32, // the process whose pictures are counted
+  size: (i32, i32), // the box's, last time it was drawn (pixels)
   playing: bool, // it has shown enough pictures once
   split: Split,
   numbers: Option<Numbers>, // on the line now (None: nothing yet, or a loading screen)
@@ -186,23 +224,58 @@ impl Split {
   }
 }
 
-// The game on screen and its program: the window in front, else the one already followed
-fn find_game(followed: Option<HWND>) -> Option<(HWND, u32)> {
+// The game on screen: the window in front, else the one already followed
+fn find_game(followed: Option<HWND>, apps: &[App]) -> Option<Target> {
   let front = unsafe { GetForegroundWindow() };
   [Some(front), followed].into_iter().flatten().filter(|window| !window.is_null()).find_map(|window| {
+    if !apps.is_empty() {
+      if let Some((window, on)) = app_of(window).and_then(|(window, exe, _)| Some((window, listed(apps, &exe)?))) {
+        return if on && on_screen(window) { Some(Target { window, program: game_program(window, true)?, added: true }) } else { None };
+      }
+    }
     // Windows checks the window's handle itself
     let window = unsafe { GetAncestor(window, GA_ROOT) };
     (!window.is_null() && full_screen_window(monitor_of(window)) == Some(window)).then_some(())?;
-    Some((window, game_program(window)?))
+    Some(Target { window, program: game_program(window, false)?, added: false })
   })
+}
+
+// Where the line may go: the whole screen, or the inside of an added app's window (without its title
+// bar and borders; a maximized one reaches a few pixels past the screen)
+fn area_of(window: HWND, added: bool) -> Option<RECT> {
+  let screen = whole_area(monitor_of(window))?;
+  if !added {
+    return Some(screen);
+  }
+  let mut inside = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+  let mut corner = POINT { x: 0, y: 0 };
+  // Both have room for what Windows writes
+  if unsafe { GetClientRect(window, &mut inside) == 0 || ClientToScreen(window, &mut corner) == 0 } {
+    return None;
+  }
+  let area = RECT {
+    left: corner.x.max(screen.left),
+    top: corner.y.max(screen.top),
+    right: (corner.x + inside.right).min(screen.right),
+    bottom: (corner.y + inside.bottom).min(screen.bottom),
+  };
+  (area.right > area.left && area.bottom > area.top).then_some(area)
+}
+
+fn fits(area: &RECT, size: (i32, i32), edge: i32) -> bool {
+  area.right - area.left >= size.0 + edge && area.bottom - area.top >= size.1 + edge
+}
+
+fn edge_on(monitor: HMONITOR) -> i32 {
+  (FROM_EDGE * monitor_dpi(monitor) as f32 / 96.0).round() as i32
 }
 
 fn monitor_of(window: HWND) -> HMONITOR {
   unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) }
 }
 
-// None: SyncR itself, or an app that is no game
-fn game_program(window: HWND) -> Option<u32> {
+// None: SyncR itself, or an app that is no game (unless it was added by hand)
+fn game_program(window: HWND, added: bool) -> Option<u32> {
   // A Windows app: another program draws its frame, the app is inside
   let inside = if class_name(window) == "ApplicationFrameWindow" {
     // both names end in 0
@@ -217,7 +290,7 @@ fn game_program(window: HWND) -> Option<u32> {
     return None;
   }
   // No name: a game whose anti-cheat refuses to say (the apps of the list always do)
-  let excluded = program(inside).is_some_and(|(exe, _)| not_a_game(&exe));
+  let excluded = !added && program(inside).is_some_and(|(exe, _)| not_a_game(&exe));
   (!excluded).then_some(id)
 }
 
@@ -236,6 +309,7 @@ struct Local {
   game: Option<Game>,
   overlay: HWND, // null: not made yet
   uncaptured: bool, // hidden from recordings now
+  hook: Option<(HWND, HWINEVENTHOOK)>, // tells when this window (an added app's) moves
   painter: Option<Painter>,
   shown: Option<Shown>, // None: hidden
 }
@@ -284,7 +358,7 @@ fn run(start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, every: 0, frames: Frames::default(), game: None, overlay: null_mut(), uncaptured: false, painter: Painter::new(), shown: None });
+        Some(Local { controller, every: 0, frames: Frames::default(), game: None, overlay: null_mut(), uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -312,8 +386,11 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       // Also closes the pipe: the helper stops listening
       let local = LOCAL.with(|local| local.try_borrow_mut().ok().and_then(|mut local| local.take()));
       unsafe {
-        if let Some(local) = local.filter(|local| !local.overlay.is_null()) {
-          DestroyWindow(local.overlay);
+        if let Some(mut local) = local {
+          local.watch_moves(None);
+          if !local.overlay.is_null() {
+            DestroyWindow(local.overlay);
+          }
         }
         DestroyWindow(window);
       }
@@ -332,7 +409,7 @@ fn tick() {
     // Busy already (Windows can call in while a window is made or moved): the next one does it
     let Ok(mut local) = local.try_borrow_mut() else { return };
     let Some(local) = local.as_mut() else { return };
-    let Some(config) = lock().config else { return }; // turned off: its WM_CLOSE is on the way
+    let Some(config) = lock().config.clone() else { return }; // turned off: its WM_CLOSE is on the way
     let count_every = config.every_ms.clamp(100, COUNT_EVERY);
     if !local.count(&config, count_every) {
       local.hide();
@@ -345,26 +422,90 @@ fn tick() {
   });
 }
 
+// An added app's window moved or was resized. Called on this thread while it reads its messages.
+unsafe extern "system" fn moved(_hook: HWINEVENTHOOK, _event: u32, window: HWND, object: i32, _child: i32, _thread: u32, _time: u32) {
+  if object != 0 {
+    return; // not the window itself: its text cursor, a scroll bar
+  }
+  LOCAL.with(|local| {
+    let Ok(mut local) = local.try_borrow_mut() else { return };
+    let Some(local) = local.as_mut().filter(|local| local.game.as_ref().is_some_and(|game| game.window == window)) else { return };
+    let Some(corner) = lock().config.as_ref().map(|config| config.corner) else { return };
+    local.follow(corner);
+  });
+}
+
 impl Local {
+  // Follows this window's moves (None: no window any more)
+  fn watch_moves(&mut self, window: Option<HWND>) {
+    if self.hook.map(|(watched, _)| watched) == window {
+      return;
+    }
+    if let Some((_, hook)) = self.hook.take() {
+      unsafe { UnhookWinEvent(hook) };
+    }
+    let Some(window) = window else { return };
+    let mut process = 0u32;
+    // process receives a number; the hook is only told about that thread's windows
+    let hook = unsafe {
+      let thread = GetWindowThreadProcessId(window, &mut process);
+      SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, null_mut(), Some(moved), process, thread, WINEVENT_OUTOFCONTEXT)
+    };
+    // Refused: the line catches up at the next count
+    if !hook.is_null() {
+      self.hook = Some((window, hook));
+    }
+  }
+
+  // The line back in its corner of the window that moved
+  fn follow(&mut self, corner: Corner) {
+    let (Some(game), Some(shown)) = (&self.game, &mut self.shown) else { return };
+    let spot = area_of(game.window, game.added).filter(|_| on_screen(game.window));
+    let Some(area) = spot.filter(|area| fits(area, shown.size, edge_on(monitor_of(game.window)))) else {
+      self.hide();
+      return;
+    };
+    let corner = corner.place(&area, shown.size, edge_on(monitor_of(game.window)));
+    if corner != shown.corner && unsafe { SetWindowPos(self.overlay, null_mut(), corner.0, corner.1, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) } != 0 {
+      shown.corner = corner;
+    }
+  }
+
   // false: nothing to show now. count_every: ms until the next call.
   fn count(&mut self, config: &Config, count_every: u32) -> bool {
-    let Some((window, program)) = find_game(self.game.as_ref().map(|game| game.window)) else {
+    let Some(Target { window, program, added }) = find_game(self.game.as_ref().map(|game| game.window), &config.apps) else {
       self.game = None;
+      self.watch_moves(None);
       self.frames.rest();
       return false;
     };
-    if !self.game.as_ref().is_some_and(|game| (game.window, game.program) == (window, program)) {
-      self.game = Some(Game { window, program, playing: false, split: Split::default(), numbers: None, widths: LEAST_WIDTHS });
+    if !self.game.as_ref().is_some_and(|game| (game.window, game.program, game.added) == (window, program, added)) {
+      let draws = drawing_process(program);
+      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing: false, split: Split::default(), numbers: None, widths: LEAST_WIDTHS });
+      self.watch_moves(added.then_some(window));
     }
-    let count = self.frames.count(program);
+    let Some(game) = self.game.as_mut() else { return false };
+    // Another window over the line's place: it waits. (A full-screen game is found only while
+    // nothing covers it.)
+    if added {
+      let place = area_of(window, true).map(|area| config.corner.place(&area, game.size, edge_on(monitor_of(window))));
+      let part = place.map(|(x, y)| RECT { left: x, top: y, right: x + game.size.0, bottom: y + game.size.1 });
+      if part.is_none_or(|part| covered(window, &part)) {
+        game.numbers = None;
+        self.frames.rest();
+        return false;
+      }
+    }
+    let count = self.frames.count(game.draws);
     let Some(game) = self.game.as_mut() else { return false };
     // None: a loading screen, or the helper isn't there (its row in Settings says so)
     let Some(count) = count else {
       game.numbers = None;
+      game.draws = drawing_process(program); // it may have started since, or again
       return false;
     };
     let real = game.split.real(&count).filter(|_| config.real);
-    game.playing |= count.shown >= LEAST;
+    game.playing |= added || count.shown >= LEAST;
     // Counted more often than the numbers change; the second one still comes and goes at once. Half a
     // count early is on time: the timer is never exact.
     let wait = Duration::from_millis(u64::from(config.every_ms.saturating_sub(count_every / 2)));
@@ -376,10 +517,10 @@ impl Local {
 
   fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
     let monitor = monitor_of(window);
-    let area = whole_area(monitor)?;
     let screen = monitor_dpi(monitor) as f32 / 96.0;
-    let edge = (FROM_EDGE * screen).round() as i32;
+    let edge = edge_on(monitor);
     let game = self.game.as_mut()?;
+    let area = area_of(window, game.added)?;
     let numbers = game.numbers.as_ref()?;
     let look = Look {
       total: format!("{:.0}", numbers.total),
@@ -412,6 +553,10 @@ impl Local {
     } else {
       let picture = self.painter.as_ref()?.draw(&look, &mut game.widths)?;
       let size = (picture.width as i32, picture.height as i32);
+      if !fits(&area, size, edge) {
+        return None; // a tiny window
+      }
+      game.size = size;
       let corner = config.corner.place(&area, size, edge);
       let (place, source) = (POINT { x: corner.0, y: corner.1 }, POINT { x: 0, y: 0 });
       let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
@@ -618,8 +763,9 @@ mod tests {
   // As the page sends it (performanceOverlay.ts)
   #[test]
   fn reads_the_settings() {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}]}"#;
     let config: Config = serde_json::from_str(sent).unwrap();
     assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight);
+    assert_eq!((listed(&config.apps, "game.EXE"), listed(&config.apps, "other.exe")), (Some(false), None));
   }
 }

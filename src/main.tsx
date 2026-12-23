@@ -71,7 +71,6 @@ if (!isPopup) startBlackScreen()
 if (!isPopup) startBadge()
 if (!isPopup) startKeyboardLanguage()
 if (!isPopup) startHardware()
-if (!isPopup) startPerformanceOverlay()
 if (!isPopup) startSpotify()
 if (!isPopup) endLeftoverMoving() // the phone pop-up's Move by hand frame, left from a crash
 // The sign-ins are decrypted first, both windows read them. On the PC that can take a moment
@@ -109,6 +108,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followLinkSites()
     followWindowLayout()
     followLanguageApps()
+    startPerformanceOverlay()
     void startPhoneLink()
     void startPhoneClipboard() // follows the pairing once startPhoneLink has read it
     void startPhoneFiles()

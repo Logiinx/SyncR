@@ -1,14 +1,19 @@
 import { useSyncExternalStore } from 'react'
+import { liveQuery } from 'dexie'
 import { invoke } from '@tauri-apps/api/core'
 import { setUpHelper } from './adminHelper'
+import { pngs, validIcons, type Icons } from './appIcons'
+import { changed, db } from './db'
 import type { PopupCorner } from './desktop'
 import { t } from './i18n'
 import { read, write } from './localState'
+import { askOpenApps, listSizes, withNewIcons, type OpenApp, type RawApp } from './openApps'
 import { isPcApp } from './platform'
 
 // Performance overlay module (PC, Settings → Performance overlay): over a full-screen game, a small
 // line with its frames per second (performance_overlay.rs, which finds the game and draws the line;
-// the admin helper counts). Kept on this device, never synced.
+// the admin helper counts). Kept on this device, except the list of apps: a synced setting, as a backup for a new PC
+// or a Windows reinstall (the phone ignores it), like Keyboard language's.
 
 export interface PerformanceOverlaySettings {
   on: boolean
@@ -19,6 +24,15 @@ export interface PerformanceOverlaySettings {
   corner: PopupCorner
   background: number // how solid its box is, in % (BACKGROUNDS)
   hideFromCapture: boolean // recordings and screenshots don't see it
+}
+
+// An app added by hand: over it whatever it is (on), or never (off)
+export interface OverlayApp {
+  id: string
+  exe: string // the program's file name
+  name: string
+  on: boolean
+  icons: Icons
 }
 
 export const SIZES = [100, 125, 150, 175, 200]
@@ -32,6 +46,7 @@ export const CORNERS: [PopupCorner, () => string][] = [
 ]
 
 const KEY = 'syncr.performanceOverlay'
+const SETTING = 'performanceoverlay' // the list (lower case: Dropbox lists file names in lower case)
 const DEFAULTS: PerformanceOverlaySettings = {
   on: false,
   size: 150,
@@ -44,6 +59,7 @@ const DEFAULTS: PerformanceOverlaySettings = {
 }
 
 let current: PerformanceOverlaySettings = { ...DEFAULTS, ...read<Partial<PerformanceOverlaySettings>>(KEY, {}) }
+let apps: OverlayApp[] = []
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void) {
@@ -57,8 +73,14 @@ export function usePerformanceOverlay() {
   return useSyncExternalStore(subscribe, () => current)
 }
 
+export function useOverlayApps() {
+  return useSyncExternalStore(subscribe, () => apps)
+}
+
 function send() {
-  if (isPcApp()) invoke('performance_overlay_config', { config: current }).catch(console.error)
+  if (!isPcApp()) return
+  const config = { ...current, apps: apps.map(({ exe, on }) => ({ exe, on })) }
+  invoke('performance_overlay_config', { config }).catch(console.error)
 }
 
 export function savePerformanceOverlay(change: Partial<PerformanceOverlaySettings>) {
@@ -75,7 +97,60 @@ export function togglePerformanceOverlay(on: boolean) {
   if (on) void setUpHelper(true)
 }
 
-// Main window only (main.tsx), once at start
-export function startPerformanceOverlay() {
+async function saveApps(list: OverlayApp[]) {
+  showApps(list)
+  const change = { value: list, updatedAt: Date.now() }
+  if (!(await db.settings.update(SETTING, change))) await db.settings.put({ name: SETTING, ...change })
+  changed()
+}
+
+function showApps(list: OverlayApp[]) {
+  apps = list
+  listeners.forEach((listener) => listener())
   if (current.on) send()
+}
+
+const sameExe = (a: { exe: string }, b: { exe: string }) => a.exe.toLowerCase() === b.exe.toLowerCase()
+
+// Starts on. One line per program: in the list already, it stays as it is.
+export function addOverlayApp({ exe, name, icons }: OpenApp) {
+  if (!apps.some((app) => sameExe(app, { exe }))) void saveApps([...apps, { id: crypto.randomUUID(), exe, name, on: true, icons }])
+}
+
+export function switchOverlayApp(id: string, on: boolean) {
+  void saveApps(apps.map((app) => (app.id === id ? { ...app, on } : app)))
+}
+
+export function deleteOverlayApp(id: string) {
+  void saveApps(apps.filter((app) => app.id !== id))
+}
+
+// The apps open now that aren't in the list yet (nor SyncR, or its test app: the line never shows
+// over SyncR itself)
+export async function readAppsToAdd(): Promise<OpenApp[]> {
+  const open = await askOpenApps()
+  const filled = withNewIcons(apps, open)
+  if (filled) void saveApps(filled)
+  return open.apps.filter((app) => !/^syncr(-test)?\.exe$/i.test(app.exe) && !apps.some((listed) => sameExe(listed, app)))
+}
+
+// Windows' file picker, for a program that isn't open
+export async function addOverlayFile() {
+  const app = await invoke<RawApp | null>('performance_overlay_pick_app', { sizes: listSizes(), kind: t('Programs') })
+  if (app) addOverlayApp({ ...app, icons: pngs(app.icons) })
+}
+
+// What was saved, without anything broken (an older or newer version)
+function validApps(value: unknown): OverlayApp[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((app) => typeof app?.id === 'string' && typeof app.exe === 'string')
+    .map((app) => ({ id: app.id, exe: app.exe, name: typeof app.name === 'string' ? app.name : app.exe, on: app.on !== false, icons: validIcons(app.icons) }))
+}
+
+// Main window, once the database is open (main.tsx): turns it on, then follows the list, also when
+// sync brings it. Not before: a game turned off in the list would be listened to for a moment.
+export function startPerformanceOverlay() {
+  if (!isPcApp()) return
+  liveQuery(() => db.settings.get(SETTING)).subscribe((row) => showApps(validApps(row?.value)))
 }

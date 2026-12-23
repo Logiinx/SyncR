@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { ICON_SIZES } from './appIcons'
+import AddAppRow from './AddAppRow'
 import AppRuleLine, { AppIcon, TitleRows, appColor } from './AppRuleLine'
 import ContextMenu from './ContextMenu'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
@@ -8,8 +9,9 @@ import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
 import {
   addLanguageApp, changeLanguageApp, deleteLanguageApp, installedLanguage, languageName, readOpenApps, saveKeyboardLanguage, useKeyboardLanguage,
-  type KeyboardLanguage, type LanguageApp, type OpenApp,
+  type KeyboardLanguage, type LanguageApp,
 } from './keyboardLanguage'
+import type { OpenApp } from './openApps'
 
 // Settings → Keyboard language (PC; mockup .claude/mockups/keyboard-language-apps.html, option B): the
 // badge on or off (where it shows and its size: Alerts → Badges, BadgeSettings.tsx), the shortcut that
@@ -52,8 +54,6 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
   const [languages, setLanguages] = useState<KeyboardLanguage[] | null>(null) // Windows' own (null: not read yet)
   const [open, setOpen] = useState<string | null>(null) // the app whose settings show
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null) // right-click: Delete
-  const [adding, setAdding] = useState<{ apps: OpenApp[]; x: number; y: number } | null>(null)
-  const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     let gone = false
     readOpenApps().then((found) => !gone && setLanguages(found.languages), console.error)
@@ -62,13 +62,10 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
     }
   }, [])
 
-  // Read again at each press: the apps open now
-  async function add() {
-    const found = await readOpenApps().catch(console.error)
-    const box = button.current?.getBoundingClientRect() // none: Settings was closed meanwhile
-    if (!found || !box) return
+  async function readApps() {
+    const found = await readOpenApps()
     setLanguages(found.languages)
-    setAdding({ apps: found.apps, x: box.right, y: box.bottom + 4 })
+    return found.apps
   }
   // Starts on a language that isn't the usual one (Windows' first)
   const pick = (app: OpenApp) => languages?.length && setOpen(addLanguageApp(app, languages[1] ?? languages[0]))
@@ -90,22 +87,12 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
           }}
         />
       ))}
-      <SettingRow label={t('Add an app')} desc={single ? t('Windows has only one keyboard language: add another one in its settings.') : t('Pick it from the apps open now.')} off={single}>
-        <button type="button" ref={button} className="setting-button" disabled={!languages || single} onClick={() => void add()}>
-          {t('Add app…')}
-        </button>
-      </SettingRow>
-      {adding && (
-        <ContextMenu
-          x={adding.x}
-          y={adding.y}
-          alignRight
-          onClose={() => setAdding(null)}
-          items={adding.apps.length
-            ? adding.apps.map((app) => ({ label: app.name, hint: app.title, iconNode: <AppIcon app={app} size={ICON_SIZES.list} letter />, onClick: () => pick(app) }))
-            : [{ label: t('No other app is open'), disabled: true }]}
-        />
-      )}
+      <AddAppRow
+        desc={single ? t('Windows has only one keyboard language: add another one in its settings.') : t('Pick it from the apps open now.')}
+        disabled={!languages || single}
+        read={readApps}
+        onPick={pick}
+      />
       {menu && (
         <ContextMenu
           x={menu.x}

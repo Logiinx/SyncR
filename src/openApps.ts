@@ -1,0 +1,38 @@
+import { invoke } from '@tauri-apps/api/core'
+import { ICON_SIZES, pngs, type Icon, type Icons } from './appIcons'
+import { currentZoom } from './appearance'
+import { locale } from './i18n'
+import type { KeyboardLanguage } from './keyboardLanguage'
+
+// The apps open now, to pick one in Settings (Keyboard language, Performance overlay)
+
+export interface OpenApp {
+  exe: string // the program's file name, "Discord.exe"
+  name: string // its own name, "Discord"
+  title: string // its window's title
+  icons: Icons
+}
+
+export type RawApp = Omit<OpenApp, 'icons'> & { icons: Icon[] }
+
+export const listSizes = () => [ICON_SIZES.list * currentZoom()]
+
+// By name. wanted: every icon size needed now; languages: Windows' own (asked in the same go).
+export async function askOpenApps(): Promise<{ languages: KeyboardLanguage[]; apps: OpenApp[]; wanted: number[] }> {
+  const open = await invoke<{ languages: KeyboardLanguage[]; apps: RawApp[]; wanted: number[] }>('keyboard_language_apps', { sizes: listSizes() })
+  const apps = open.apps.map((app) => ({ ...app, icons: pngs(app.icons) })).sort((a, b) => a.name.localeCompare(b.name, locale()))
+  return { ...open, apps }
+}
+
+// A saved list with the icon sizes it doesn't have yet (SyncR's scale or a screen changed), for the
+// apps open now; sizes no longer needed are dropped. None: nothing to change.
+export function withNewIcons<T extends { exe: string; name: string; icons: Icons }>(list: T[], { apps, wanted }: { apps: OpenApp[]; wanted: number[] }): T[] | null {
+  let filled = false
+  const filledList = list.map((app) => {
+    const icons = apps.find((other) => other.exe === app.exe && other.name === app.name)?.icons
+    if (!icons || wanted.every((size) => app.icons[size])) return app
+    filled = true
+    return { ...app, icons }
+  })
+  return filled ? filledList : null
+}
