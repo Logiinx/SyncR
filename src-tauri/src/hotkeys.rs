@@ -42,6 +42,8 @@ pub enum Shortcut {
   VideoLink,
   SendToPhone,
   SwitchLanguage,
+  UnfoldOverlay,
+  HideOverlay,
 }
 
 impl Shortcut {
@@ -224,6 +226,8 @@ fn run(app: &AppHandle, shortcut: Shortcut) {
     Shortcut::VideoLink => crate::link_shortcut::pressed(app),
     Shortcut::SendToPhone => crate::phone_clipboard::pc::send_copied(app),
     Shortcut::SwitchLanguage => crate::keyboard_language::switch_to_next(),
+    Shortcut::UnfoldOverlay => crate::performance_overlay::pressed(false),
+    Shortcut::HideOverlay => crate::performance_overlay::pressed(true),
   }
 }
 

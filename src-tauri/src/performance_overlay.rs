@@ -10,7 +10,10 @@
 // The page's list of apps wins over that: on, the line shows over the app whatever it is, in the
 // corner of its window; off, never (nothing listens to it).
 // The line is a window of its own above the others, see-through, that lets every click through and
-// never takes the focus.
+// never takes the focus. Only Ctrl + click stays with it, while the mouse pointer shows (take_clicks).
+// Unfolded (Ctrl + click or its shortcut; look: .claude/mockups/performance-overlay-unfolded.html, B):
+// the slowest pictures and the last 10 s under it, until the same again or the next game. Another
+// shortcut hides it, also until the next game.
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -18,6 +21,7 @@
 use crate::drawing_process::drawing_process;
 use crate::hardware::helper::{Count, Frames};
 use crate::hardware::widget::{color, text_baseline};
+use crate::hotkeys::{self, Shortcut};
 use crate::keyboard_language::{app_of, OpenApp};
 use crate::mouse_battery::gdi::Canvas;
 use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, whole_area};
@@ -26,9 +30,11 @@ use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F};
+use windows::Win32::Graphics::Direct2D::Common::{
+  D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN, D2D1_PIXEL_FORMAT, D2D_RECT_F,
+};
 use windows::Win32::Graphics::Direct2D::{
-  D2D1CreateFactory, ID2D1Factory, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
+  D2D1CreateFactory, ID2D1Factory, ID2D1PathGeometry, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
   D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
   D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
 };
@@ -41,15 +47,19 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, W
 use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, MonitorFromWindow, AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HMONITOR, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetClientRect, GetForegroundWindow, GetMessageW,
-  GetWindowThreadProcessId, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, TranslateMessage,
-  UpdateLayeredWindow, EVENT_OBJECT_LOCATIONCHANGE, GA_ROOT, HWND_TOPMOST, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
-  WINEVENT_OUTOFCONTEXT, WM_CLOSE, WM_DESTROY, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetClientRect, GetCursorInfo, GetForegroundWindow, GetMessageW,
+  GetWindowLongPtrW, GetWindowThreadProcessId, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
+  UpdateLayeredWindow, CURSORINFO, CURSOR_SHOWING, EVENT_OBJECT_LOCATIONCHANGE, GA_ROOT, GWL_EXSTYLE, HWND_TOPMOST, IDC_HAND, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+  WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 const TIMER: usize = 1;
+const MOUSE_TIMER: usize = 2;
+const MOUSE_EVERY: u32 = 50; // ms between looks at the mouse and Ctrl, only while the line shows
+const WM_PRESSED: u32 = WM_APP + 1; // one of the two shortcuts: 1 hides, 0 unfolds
 const LOOK_EVERY: u32 = 1000; // ms between looks for a game
 const COUNT_EVERY: u32 = 500; // ms at most between two counts, while there is one: it leaves with the game, even when its numbers change slowly
 const RAISE_EVERY: Duration = Duration::from_secs(2); // between two times it's put back on top
@@ -86,6 +96,17 @@ const TEXT: u32 = 0xe4e4e4;
 const REAL: u32 = 0x9a9a9a;
 const LINE: (u32, f32) = (0xffffff, 0.28);
 
+// Unfolded, under the line (over it in the bottom corners): a thin rule, three small columns (their
+// name, their value), then the last 10 s
+const OPEN_WIDTH: f32 = 226.0; // inside
+const OPEN_HEIGHT: f32 = 96.0; // all of it, the line too
+const RULE: (u32, f32) = (0xffffff, 0.12);
+const NAME: (f32, f32) = (11.0, 14.0); // its letters, its height
+const VALUE: (f32, f32) = (13.0, 17.0);
+const GRAPH_HEIGHT: f32 = 22.0;
+const GRAPH: (u32, f32) = (0x6fa9f2, 1.2); // its color and thickness
+const GRAPH_TOP: f64 = 3.0; // the graph's top: this many times the usual wait, so an even game stays low and a stutter stands out
+
 // The settings from the page (performanceOverlay.ts)
 #[derive(serde::Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +120,17 @@ pub struct Config {
   background: u32, // how solid its box is, in %
   hide_from_capture: bool, // recordings and screenshots don't see it
   apps: Vec<App>, // added by hand
+  words: Words,
+}
+
+// In the app's language
+#[derive(serde::Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Words {
+  low1: String,
+  low01: String,
+  time: String,
+  point: String, // between a number and its decimals
 }
 
 #[derive(serde::Deserialize, Clone)]
@@ -122,11 +154,17 @@ enum Corner {
 }
 
 impl Corner {
+  fn left(self) -> bool {
+    matches!(self, Corner::TopLeft | Corner::BottomLeft)
+  }
+
+  fn top(self) -> bool {
+    matches!(self, Corner::TopLeft | Corner::TopRight)
+  }
+
   // Where a box of this size goes on the screen, `edge` pixels from its sides
   fn place(self, area: &RECT, size: (i32, i32), edge: i32) -> (i32, i32) {
-    let left = matches!(self, Corner::TopLeft | Corner::BottomLeft);
-    let top = matches!(self, Corner::TopLeft | Corner::TopRight);
-    (if left { area.left + edge } else { area.right - edge - size.0 }, if top { area.top + edge } else { area.bottom - edge - size.1 })
+    (if self.left() { area.left + edge } else { area.right - edge - size.0 }, if self.top() { area.top + edge } else { area.bottom - edge - size.1 })
   }
 }
 
@@ -145,13 +183,14 @@ fn lock() -> MutexGuard<'static, Shared> {
 }
 
 #[tauri::command]
-pub fn performance_overlay_config(config: Config) {
+pub fn performance_overlay_config(app: tauri::AppHandle, config: Config) {
   let mut shared = lock();
   let (was_on, on) = (shared.config.is_some(), config.on);
   shared.config = on.then_some(config); // while it runs, the next count reads it
   if was_on == on {
     return;
   }
+  hotkeys::set_on(&app, &[Shortcut::UnfoldOverlay, Shortcut::HideOverlay], on);
   shared.starts += 1;
   if on {
     let start = shared.starts;
@@ -161,6 +200,14 @@ pub fn performance_overlay_config(config: Config) {
   let controller = std::mem::take(&mut shared.controller);
   if controller != 0 {
     unsafe { PostMessageW(controller as HWND, WM_CLOSE, 0, 0) };
+  }
+}
+
+// One of its shortcuts (hotkeys.rs)
+pub fn pressed(hide: bool) {
+  let controller = lock().controller;
+  if controller != 0 {
+    unsafe { PostMessageW(controller as HWND, WM_PRESSED, WPARAM::from(hide), 0) };
   }
 }
 
@@ -196,9 +243,18 @@ struct Game {
   widths: [f32; 2], // the widest each number has been (DIPs), so the box stays still
 }
 
+// What you chose for the game being played, forgotten at the next one. Kept apart from Game: that one
+// goes each time another window covers the game.
+#[derive(Default)]
+struct Choice {
+  program: u32,
+  open: bool,
+  hidden: bool,
+}
+
 struct Numbers {
-  total: f64,
-  real: Option<f64>,
+  count: Count,
+  real: Option<f64>, // shown as the second number
   since: Instant,
 }
 
@@ -307,7 +363,9 @@ struct Local {
   every: u32, // the timer's ms
   frames: Frames,
   game: Option<Game>,
+  choice: Choice,
   overlay: HWND, // null: not made yet
+  taking: bool, // its clicks don't go through it now (Ctrl held over it)
   uncaptured: bool, // hidden from recordings now
   hook: Option<(HWND, HWINEVENTHOOK)>, // tells when this window (an added app's) moves
   painter: Option<Painter>,
@@ -329,6 +387,15 @@ struct Look {
   word: bool,
   background: u32,
   scale: f32,
+  open: Option<Open>, // None: folded
+}
+
+#[derive(Clone, PartialEq)]
+struct Open {
+  columns: [(String, String); 3], // name, value
+  graph: Vec<f32>, // from the oldest: 0 at the bottom, 1 at the top
+  right: bool, // the line stays in its corner of the box
+  bottom: bool,
 }
 
 thread_local! {
@@ -340,7 +407,7 @@ fn run(start: u64) {
     let instance = GetModuleHandleW(null());
     let (controller_class, overlay_class) = (wide(CONTROLLER_CLASS), wide(OVERLAY_CLASS));
     register(instance, &controller_class, Some(controller_proc));
-    register(instance, &overlay_class, Some(DefWindowProcW));
+    register(instance, &overlay_class, Some(overlay_proc));
     // Hidden and never shown
     let controller =
       CreateWindowExW(WS_EX_TOOLWINDOW, controller_class.as_ptr(), null(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), instance, null());
@@ -358,7 +425,7 @@ fn run(start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, every: 0, frames: Frames::default(), game: None, overlay: null_mut(), uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, every: 0, frames: Frames::default(), game: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -372,14 +439,26 @@ fn run(start: u64) {
 // Fails harmlessly when an earlier start already registered it
 unsafe fn register(instance: windows_sys::Win32::Foundation::HMODULE, class: &[u16], procedure: WNDPROC) {
   let info =
-    WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: procedure, hInstance: instance, lpszClassName: class.as_ptr(), ..Default::default() };
+    WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: procedure, hInstance: instance, lpszClassName: class.as_ptr(), hCursor: unsafe { LoadCursorW(null_mut(), IDC_HAND) }, ..Default::default() };
   unsafe { RegisterClassExW(&info) };
 }
 
 unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
   match message {
+    WM_TIMER if wparam == MOUSE_TIMER => {
+      LOCAL.with(|local| {
+        if let Some(local) = local.try_borrow_mut().ok().as_mut().and_then(|local| local.as_mut()) {
+          local.take_clicks();
+        }
+      });
+      0
+    }
     WM_TIMER => {
       tick();
+      0
+    }
+    WM_PRESSED => {
+      change(wparam != 0);
       0
     }
     WM_CLOSE => {
@@ -404,6 +483,32 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
   }
 }
 
+// The line gets the mouse only while Ctrl is held over it (take_clicks)
+unsafe extern "system" fn overlay_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+  match message {
+    WM_LBUTTONUP => {
+      change(false);
+      0
+    }
+    WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
+    _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+  }
+}
+
+// Hides the line or shows it again, or unfolds or folds it, over the game in front
+fn change(hide: bool) {
+  let changed = LOCAL.with(|local| {
+    let mut local = local.try_borrow_mut().ok()?;
+    let local = local.as_mut()?;
+    local.game.as_ref()?;
+    local.choice.press(hide);
+    Some(())
+  });
+  if changed.is_some() {
+    tick();
+  }
+}
+
 fn tick() {
   LOCAL.with(|local| {
     // Busy already (Windows can call in while a window is made or moved): the next one does it
@@ -414,6 +519,7 @@ fn tick() {
     if !local.count(&config, count_every) {
       local.hide();
     }
+    local.watch_mouse();
     let every = if local.game.is_some() { count_every } else { LOOK_EVERY };
     if every != local.every {
       unsafe { SetTimer(local.controller, TIMER, every, None) };
@@ -435,7 +541,57 @@ unsafe extern "system" fn moved(_hook: HWINEVENTHOOK, _event: u32, window: HWND,
   });
 }
 
+impl Choice {
+  fn press(&mut self, hide: bool) {
+    if hide {
+      self.hidden = !self.hidden;
+    } else {
+      self.open = self.hidden || !self.open; // unfolding also brings a hidden one back
+      self.hidden = false;
+    }
+  }
+}
+
 impl Local {
+  // Looks at the mouse only while the line shows
+  fn watch_mouse(&mut self) {
+    self.take_clicks();
+    unsafe {
+      if self.shown.is_some() {
+        SetTimer(self.controller, MOUSE_TIMER, MOUSE_EVERY, None);
+      } else {
+        KillTimer(self.controller, MOUSE_TIMER);
+      }
+    }
+  }
+
+  // Clicks go through the line, except with Ctrl held over it while the mouse pointer shows: a game
+  // that hides it uses Ctrl and the clicks for itself. A button already down stays with whoever has it.
+  fn take_clicks(&mut self) {
+    let down = |key: u16| unsafe { GetAsyncKeyState(i32::from(key)) } < 0;
+    let take = match &self.shown {
+      None => false,
+      Some(_) if down(VK_LBUTTON) || down(VK_RBUTTON) || down(VK_MBUTTON) => self.taking,
+      Some(shown) => {
+        down(VK_CONTROL)
+          && mouse_pointer().is_some_and(|at| {
+            let (x, y) = (at.x - shown.corner.0, at.y - shown.corner.1);
+            x >= 0 && y >= 0 && x < shown.size.0 && y < shown.size.1
+          })
+      }
+    };
+    if take == self.taking {
+      return;
+    }
+    self.taking = take;
+    let transparent = WS_EX_TRANSPARENT as isize;
+    // The window is this thread's
+    unsafe {
+      let style = GetWindowLongPtrW(self.overlay, GWL_EXSTYLE);
+      SetWindowLongPtrW(self.overlay, GWL_EXSTYLE, if take { style & !transparent } else { style | transparent });
+    }
+  }
+
   // Follows this window's moves (None: no window any more)
   fn watch_moves(&mut self, window: Option<HWND>) {
     if self.hook.map(|(watched, _)| watched) == window {
@@ -484,7 +640,15 @@ impl Local {
       self.game = Some(Game { window, program, added, draws, size: (1, 1), playing: false, split: Split::default(), numbers: None, widths: LEAST_WIDTHS });
       self.watch_moves(added.then_some(window));
     }
+    if self.choice.program != program {
+      self.choice = Choice { program, ..Default::default() };
+    }
     let Some(game) = self.game.as_mut() else { return false };
+    if self.choice.hidden {
+      game.numbers = None;
+      self.frames.rest();
+      return false;
+    }
     // Another window over the line's place: it waits. (A full-screen game is found only while
     // nothing covers it.)
     if added {
@@ -510,12 +674,17 @@ impl Local {
     // count early is on time: the timer is never exact.
     let wait = Duration::from_millis(u64::from(config.every_ms.saturating_sub(count_every / 2)));
     if !game.numbers.as_ref().is_some_and(|numbers| numbers.real.is_some() == real.is_some() && numbers.since.elapsed() < wait) {
-      game.numbers = Some(Numbers { total: count.shown, real, since: Instant::now() });
+      game.numbers = Some(Numbers { count, real, since: Instant::now() });
     }
     game.playing && self.show(window, config).is_some()
   }
 
+  // Unfolded only where it fits: a small window keeps the line alone
   fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
+    (self.choice.open && self.show_as(window, config, true).is_some()).then_some(()).or_else(|| self.show_as(window, config, false))
+  }
+
+  fn show_as(&mut self, window: HWND, config: &Config, open: bool) -> Option<()> {
     let monitor = monitor_of(window);
     let screen = monitor_dpi(monitor) as f32 / 96.0;
     let edge = edge_on(monitor);
@@ -523,11 +692,12 @@ impl Local {
     let area = area_of(window, game.added)?;
     let numbers = game.numbers.as_ref()?;
     let look = Look {
-      total: format!("{:.0}", numbers.total),
+      total: format!("{:.0}", numbers.count.shown),
       real: numbers.real.map(|real| format!("{real:.0}")),
       word: config.word,
       background: config.background.min(100),
       scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
+      open: open.then(|| Open::new(&numbers.count, config)),
     };
 
     if self.overlay.is_null() {
@@ -586,6 +756,21 @@ impl Local {
 
 // --- Drawing ---
 
+impl Open {
+  fn new(count: &Count, config: &Config) -> Open {
+    let words = &config.words;
+    let low = |low: Option<f64>| low.map_or("–".to_string(), |low| format!("{low:.0}"));
+    let usual = 1000.0 / count.shown.max(0.1); // ms from one picture to the next
+    let columns = [
+      (words.low1.clone(), low(count.low1)),
+      (words.low01.clone(), low(count.low01)),
+      (words.time.clone(), format!("{usual:.1} ms").replace('.', &words.point)),
+    ];
+    let graph = count.waits.iter().skip_while(|wait| **wait == 0).map(|wait| (f64::from(*wait) / 10.0 / usual / GRAPH_TOP).min(1.0) as f32).collect();
+    Open { columns, graph, right: !config.corner.left(), bottom: !config.corner.top() }
+  }
+}
+
 // Direct2D and DirectWrite, made once per thread
 struct Painter {
   d2d: ID2D1Factory,
@@ -593,6 +778,7 @@ struct Painter {
   total: IDWriteTextFormat,
   real: IDWriteTextFormat,
   word: IDWriteTextFormat,
+  value: IDWriteTextFormat,
 }
 
 struct Text {
@@ -612,8 +798,8 @@ impl Painter {
         write.CreateTextFormat(font, None, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, locale).ok()
       };
       let (total, real) = (format(DWRITE_FONT_WEIGHT_SEMI_BOLD, FONT_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, FONT_SIZE)?);
-      let word = format(DWRITE_FONT_WEIGHT_NORMAL, WORD_SIZE)?;
-      Some(Painter { d2d, write, total, real, word })
+      let (word, value) = (format(DWRITE_FONT_WEIGHT_NORMAL, WORD_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, VALUE.0)?);
+      Some(Painter { d2d, write, total, real, word, value })
     }
   }
 
@@ -635,28 +821,58 @@ impl Painter {
     let scale = look.scale;
     let snap = |dips: f32| (dips * scale).round() / scale;
     let baseline = |size: f32| text_baseline(size, HEIGHT, scale, true) / scale;
-    // Each number at the right end of its room: its right side, baseline and color
+    // On a whole pixel, an exact half going left, as the browser does
+    let left_of = |right: f32, text: &Text| ((right - text.width) * scale - 0.5).ceil() / scale;
+    // Each number at the right end of its room: its left side, baseline and color
     let mut texts: Vec<(Text, f32, f32, u32)> = Vec::new();
     let mut line = None; // the thin line's left side
     let mut x = PAD_SIDE;
     let total = self.text(&look.total, &self.total)?;
     widths[0] = widths[0].max(total.width);
     x += widths[0];
-    texts.push((total, x, baseline(FONT_SIZE), TEXT));
+    let left = left_of(x, &total);
+    texts.push((total, left, baseline(FONT_SIZE), TEXT));
     if look.word {
       let word = self.text(WORD, &self.word)?;
       x += GAP + word.width;
-      texts.push((word, x, baseline(WORD_SIZE), REAL));
+      let left = left_of(x, &word);
+      texts.push((word, left, baseline(WORD_SIZE), REAL));
     }
     if let Some(real) = &look.real {
       let real = self.text(real, &self.real)?;
       line = Some(snap(x + GAP));
       widths[1] = widths[1].max(real.width);
       x += GAP + 1.0 + GAP + widths[1];
-      texts.push((real, x, baseline(FONT_SIZE), REAL));
+      let left = left_of(x, &real);
+      texts.push((real, left, baseline(FONT_SIZE), REAL));
     }
     let pixels = |dips: f32| (dips * scale - 0.001).ceil() as usize; // up to a whole pixel
-    let canvas = Canvas::new(pixels(x + PAD_SIDE), pixels(HEIGHT))?;
+    let folded = (pixels(x + PAD_SIDE), pixels(HEIGHT));
+    let size = look.open.as_ref().map_or(folded, |_| (folded.0.max(pixels(OPEN_WIDTH + 2.0 * PAD_SIDE)), pixels(OPEN_HEIGHT)));
+    let mut line_top = snap((HEIGHT - SEPARATOR) / 2.0);
+    let mut rule = None; // its top
+    let mut graph = None; // the line of the last 10 s
+    if let Some(open) = &look.open {
+      // The line stays in its corner
+      let shift = |on: bool, room: usize| if on { room as f32 / scale } else { 0.0 };
+      let (across, down) = (shift(open.right, size.0 - folded.0), shift(open.bottom, size.1 - folded.1));
+      for (_, left, baseline, _) in &mut texts {
+        (*left, *baseline) = (*left + across, *baseline + down);
+      }
+      line = line.map(|left| left + across);
+      line_top += down;
+      let top = if open.bottom { 6.0 } else { HEIGHT + 7.0 };
+      rule = Some(snap(if open.bottom { OPEN_HEIGHT - HEIGHT - 2.0 } else { HEIGHT + 1.0 }));
+      let inside = size.0 as f32 / scale - 2.0 * PAD_SIDE;
+      for (index, (name, value)) in open.columns.iter().enumerate() {
+        let left = snap(PAD_SIDE + inside / 3.0 * index as f32);
+        let baseline = |(size, height): (f32, f32), top: f32| snap(top) + text_baseline(size, height, scale, true) / scale;
+        texts.push((self.text(name, &self.word)?, left, baseline(NAME, top), REAL));
+        texts.push((self.text(value, &self.value)?, left, baseline(VALUE, top + NAME.1), TEXT));
+      }
+      graph = self.graph(&open.graph, (PAD_SIDE, top + NAME.1 + VALUE.1 + 5.0, inside));
+    }
+    let canvas = Canvas::new(size.0, size.1)?;
     let (width, height) = (canvas.width as f32 / scale, canvas.height as f32 / scale);
     unsafe {
       let properties = D2D1_RENDER_TARGET_PROPERTIES {
@@ -678,20 +894,55 @@ impl Painter {
       let rect = D2D_RECT_F { left: 0.0, top: 0.0, right: width, bottom: height };
       target.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect, radiusX: RADIUS, radiusY: RADIUS }, &background);
       if let Some(left) = line {
-        let top = snap((HEIGHT - SEPARATOR) / 2.0);
+        let top = line_top;
         // Whole pixels, or it would be blurry: one, two from twice the size
         target.FillRectangle(&D2D_RECT_F { left, top, right: left + scale.floor().max(1.0) / scale, bottom: top + snap(SEPARATOR) }, &thin);
       }
-      for (text, right, baseline, ink) in &texts {
-        // On a whole pixel, an exact half going left, as the browser does
-        let left = ((right - text.width) * scale - 0.5).ceil() / scale;
-        let origin = windows_numerics::Vector2 { X: left, Y: baseline - text.baseline };
+      if let Some(top) = rule {
+        let rect = D2D_RECT_F { left: PAD_SIDE, top, right: width - PAD_SIDE, bottom: top + scale.floor().max(1.0) / scale };
+        target.FillRectangle(&rect, &brush(RULE.0, RULE.1)?);
+      }
+      if let Some(path) = &graph {
+        target.DrawGeometry(path, &brush(GRAPH.0, 1.0)?, GRAPH.1, None);
+      }
+      for (text, left, baseline, ink) in &texts {
+        let origin = windows_numerics::Vector2 { X: *left, Y: baseline - text.baseline };
         target.DrawTextLayout(origin, &text.layout, &brush(*ink, 1.0)?, D2D1_DRAW_TEXT_OPTIONS_NONE);
       }
       target.EndDraw(None, None).ok()?;
     }
     Some(canvas)
   }
+
+  // The last 10 s as one line, its end at the right. place: left, top and width. None: too short yet.
+  fn graph(&self, points: &[f32], (left, top, width): (f32, f32, f32)) -> Option<ID2D1PathGeometry> {
+    const STEPS: f32 = 99.0; // between the 100 points of a whole one
+    let point = |index: usize| windows_numerics::Vector2 {
+      X: left + width - (points.len() - 1 - index) as f32 * width / STEPS,
+      Y: top + GRAPH_HEIGHT - 1.0 - points[index] * (GRAPH_HEIGHT - 2.0),
+    };
+    if !(2..=100).contains(&points.len()) {
+      return None;
+    }
+    let rest: Vec<_> = (1..points.len()).map(point).collect();
+    unsafe {
+      let path = self.d2d.CreatePathGeometry().ok()?;
+      let sink = path.Open().ok()?;
+      sink.BeginFigure(point(0), D2D1_FIGURE_BEGIN_HOLLOW);
+      sink.AddLines(&rest);
+      sink.EndFigure(D2D1_FIGURE_END_OPEN);
+      sink.Close().ok()?;
+      Some(path)
+    }
+  }
+}
+
+// Where the mouse pointer is; None while a program hides it (most games while you play)
+fn mouse_pointer() -> Option<POINT> {
+  let mut info = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
+  // info has its size set, as Windows asks
+  let known = unsafe { GetCursorInfo(&mut info) } != 0;
+  (known && info.flags & CURSOR_SHOWING != 0 && !info.hCursor.is_null()).then_some(info.ptScreenPos)
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -705,7 +956,7 @@ mod tests {
   #[test]
   fn real_frames_show_only_when_some_are_generated() {
     let mut split = Split::default();
-    let mut real = |shown: f64, real: Option<f64>| split.real(&Count { shown, real });
+    let mut real = |shown: f64, real: Option<f64>| split.real(&Count { shown, real, low1: None, low01: None, waits: Vec::new() });
     // Not known, or as many as shown (the two counts differ a little)
     assert_eq!(real(60.0, None), None);
     assert_eq!(real(41.0, Some(40.0)), None);
@@ -734,7 +985,7 @@ mod tests {
     let painter = Painter::new().unwrap();
     let mut widths = LEAST_WIDTHS;
     let mut size = |total: &str, real: Option<&str>, word: bool, scale: f32| {
-      let look = Look { total: total.into(), real: real.map(Into::into), word, background: 80, scale };
+      let look = Look { total: total.into(), real: real.map(Into::into), word, background: 80, scale, open: None };
       let picture = painter.draw(&look, &mut widths).unwrap();
       (picture.width, picture.height)
     };
@@ -747,6 +998,45 @@ mod tests {
     let wide = size("1240", None, false, 1.0);
     assert!(wide.0 > 44);
     assert_eq!(size("60", None, false, 1.0), wide);
+  }
+
+  // 244 × 96 whatever the corner, wider only for a line that is; the French names stay in their column
+  #[test]
+  fn unfolds_as_big_as_the_mockup() {
+    let painter = Painter::new().unwrap();
+    let columns = [("1 % low", "128"), ("0,1 % low", "–"), ("Temps d’image", "100,0 ms")].map(|(name, value)| (name.to_string(), value.to_string()));
+    for (name, value) in &columns {
+      let widest = painter.text(name, &painter.word).unwrap().width.max(painter.text(value, &painter.value).unwrap().width);
+      assert!(widest <= OPEN_WIDTH / 3.0, "{name}: {widest}");
+    }
+    for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
+      for points in [0, 1, 40, 100, 200] {
+        let open = Open { columns: columns.clone(), graph: vec![0.3; points], right, bottom };
+        let look = Look { total: "160".into(), real: Some("80".into()), word: true, background: 80, scale: 1.5, open: Some(open) };
+        let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
+        assert_eq!((picture.width, picture.height), (366, 144));
+        let wide = Look { total: "1".repeat(40), ..look };
+        assert!(painter.draw(&wide, &mut LEAST_WIDTHS.clone()).unwrap().width > 366);
+      }
+    }
+  }
+
+  #[test]
+  fn shortcuts_hide_and_unfold() {
+    let mut choice = Choice::default();
+    let mut press = |hide: bool| {
+      choice.press(hide);
+      (choice.hidden, choice.open)
+    };
+    assert_eq!(press(false), (false, true));
+    assert_eq!(press(false), (false, false));
+    // Hidden and back as it was, or unfolded by the other one
+    assert_eq!(press(true), (true, false));
+    assert_eq!(press(true), (false, false));
+    assert_eq!(press(true), (true, false));
+    assert_eq!(press(false), (false, true));
+    assert_eq!(press(true), (true, true));
+    assert_eq!(press(false), (false, true));
   }
 
   // A second screen, at the left of the main one
@@ -763,7 +1053,7 @@ mod tests {
   // As the page sends it (performanceOverlay.ts)
   #[test]
   fn reads_the_settings() {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}]}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":"."}}"#;
     let config: Config = serde_json::from_str(sent).unwrap();
     assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight);
     assert_eq!((listed(&config.apps, "game.EXE"), listed(&config.apps, "other.exe")), (Some(false), None));

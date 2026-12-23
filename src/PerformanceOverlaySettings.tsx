@@ -6,6 +6,7 @@ import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor } from './AppRuleLine'
 import ContextMenu from './ContextMenu'
+import ShortcutRow from './ShortcutRow'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
@@ -34,6 +35,9 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
       />
       <fieldset className="settings-part" disabled={!settings.on}>
         <AdminHelperRow page="overlay" onShow={onShowHelper} />
+        <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
+        <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it.')} about={t('Shows more for a moment: how low it drops (the slowest 1% and 0.1% of the last minute), the time between two frames, and the last 10 seconds as a line, where a spike is a stutter. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
+        <ShortcutRow id="hideOverlay" label={t('Hide it')} desc={t('Until you press again, or the next game.')} />
         <h4 className="settings-card-sub">{t('Readings')}</h4>
         <SettingRow label={t('Real frames')} desc={t('A second number, when a game generates frames.')}>
           <input type="checkbox" checked={settings.real} onChange={(e) => savePerformanceOverlay({ real: e.target.checked })} />

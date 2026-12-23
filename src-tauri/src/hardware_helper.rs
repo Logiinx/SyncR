@@ -180,9 +180,13 @@ pub struct Frames {
   missing: Option<Instant>, // no helper to ask, since when
 }
 
+#[derive(Clone)]
 pub struct Count {
   pub shown: f64,        // pictures a second
   pub real: Option<f64>, // of which the game's own; None: not known
+  pub low1: Option<f64>,  // the slowest 1 % of the last minute, as pictures a second; None: too few pictures
+  pub low01: Option<f64>, // the slowest 0.1 %
+  pub waits: Vec<u32>, // the longest wait in each tenth of a second of the last 10 s, in tenths of a ms (0: nothing yet)
 }
 
 impl Frames {
@@ -212,6 +216,7 @@ impl Frames {
   }
 }
 
+const MOST_WAITS: usize = 100;
 const FRAMES_LONGEST: usize = 1024; // 100 waits of the graph, at most 6 characters each, and the numbers
 
 // "<VERSION> ok <shown> <real> <1 % low> <0.1 % low> <graph>" (shared.rs)
@@ -221,7 +226,10 @@ fn count_from(answer: &str) -> Option<Count> {
     return None;
   }
   let number = |word: &str| word.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0);
-  Some(Count { shown: number(words.next()?)?, real: number(words.next()?) })
+  let (shown, real) = (number(words.next()?)?, number(words.next()?));
+  let (low1, low01) = (number(words.next()?), number(words.next()?));
+  let waits = words.next()?.split(',').take(MOST_WAITS).map(|wait| wait.parse().unwrap_or(0)).collect();
+  Some(Count { shown, real, low1, low01, waits })
 }
 
 // The helper as Settings → App shows it, also while Hardware is off. Asked on the window pipe, which
@@ -481,6 +489,8 @@ mod tests {
     for nothing in ["none", "failed", "ok", "ok -", "ok NaN - - - 0", "ok -5 - - - 0"] {
       assert_eq!(count(nothing), None, "{nothing}");
     }
+    let count = count_from(&format!("{} ok 160.2 80.1 128.0 - 62,63,0", shared::VERSION)).unwrap();
+    assert_eq!((count.low1, count.low01, count.waits), (Some(128.0), None, vec![62, 63, 0]));
     assert!(count_from("1 ok 60.0 - - - 0").is_none()); // another version's
   }
 }

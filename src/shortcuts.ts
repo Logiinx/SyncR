@@ -47,6 +47,8 @@ const DEFAULTS = {
   blackScreen: keys('CAS', 'B', 66),
   videoLink: keys('CAS', 'V', 86),
   sendToPhone: keys('CA', 'C', 67),
+  unfoldOverlay: keys('CA', 'F', 70),
+  hideOverlay: keys('CAS', 'F', 70),
   switchLanguage: null, // no keys until you choose some (user, 2026-12-23)
 } satisfies Record<string, Keys | null>
 
@@ -68,6 +70,8 @@ export function shortcutName(id: ShortcutId) {
     case 'blackScreen': return t('Black screen')
     case 'videoLink': return t('Add a copied video link')
     case 'sendToPhone': return t('Send the copied text to the phone')
+    case 'unfoldOverlay': return t('Unfold the performance overlay')
+    case 'hideOverlay': return t('Hide the performance overlay')
     case 'switchLanguage': return t('Switch the keyboard language')
     default: return t('Move it to a corner')
   }

@@ -5,7 +5,7 @@ import { setUpHelper } from './adminHelper'
 import { pngs, validIcons, type Icons } from './appIcons'
 import { changed, db } from './db'
 import type { PopupCorner } from './desktop'
-import { t } from './i18n'
+import { decimal, subscribe as onLanguageChange, t } from './i18n'
 import { read, write } from './localState'
 import { askOpenApps, listSizes, withNewIcons, type OpenApp, type RawApp } from './openApps'
 import { isPcApp } from './platform'
@@ -79,7 +79,9 @@ export function useOverlayApps() {
 
 function send() {
   if (!isPcApp()) return
-  const config = { ...current, apps: apps.map(({ exe, on }) => ({ exe, on })) }
+  // Unfolded, it has words and decimals
+  const words = { low1: t('1% low'), low01: t('0.1% low'), time: t('Frame time'), point: decimal(1.5, 1)[1] }
+  const config = { ...current, apps: apps.map(({ exe, on }) => ({ exe, on })), words }
   invoke('performance_overlay_config', { config }).catch(console.error)
 }
 
@@ -152,5 +154,6 @@ function validApps(value: unknown): OverlayApp[] {
 // sync brings it. Not before: a game turned off in the list would be listened to for a moment.
 export function startPerformanceOverlay() {
   if (!isPcApp()) return
+  onLanguageChange(() => current.on && send())
   liveQuery(() => db.settings.get(SETTING)).subscribe((row) => showApps(validApps(row?.value)))
 }
