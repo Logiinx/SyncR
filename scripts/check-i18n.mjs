@@ -13,7 +13,7 @@ import ts from 'typescript'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PENDING_FILE = join(ROOT, 'scripts/i18n-pending.txt')
-const SKIPPED = /^src\/(fr\/|i18n\.ts$)|\.d\.ts$/
+const SKIPPED = /^src\/(fr\/|i18n\.ts$|settingsWords\.ts$)|\.d\.ts$/
 
 // Names that are the same in both languages
 const NAMES = /^(SyncR|Dropbox|Google|Gmail|Steam|IGDB|GG\.deals|Cloudflare|Pub\/Sub|Windows|Android|Twitter|Reddit|YouTube|Twitch|Notesnook|Inter|Literata|JetBrains Mono|Google Sans Flex|Sans-serif|Français|English|PIN|URL|OK|by Logiinx|HTML|PDF)$/

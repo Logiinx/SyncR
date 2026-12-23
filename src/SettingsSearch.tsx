@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Search, X } from 'lucide-react'
 import { t } from './i18n'
+import { fold, otherWords } from './settingsWords'
 
 // Settings' search (SettingsDialog.tsx): the box, and the results: every section's real rows
 // (usable right there) under its name, the ones that don't match hidden. Searched: section names,
-// subheadings and setting names (not the ⓘ texts or the choices in lists), case and accents
-// ignored, every word typed must appear. A subheading or section name matching shows its whole
+// subheadings and setting names, with their other words (settingsWords.ts: "zoom" finds App size),
+// not the ⓘ texts or the choices in lists; case and accents ignored, every word typed must appear.
+// Nothing found that way: the dim line under each setting is searched too. A subheading or section name matching shows its whole
 // group; a matching row shows its subheading above it, and a module's switch row with it.
 
 // The box: in the title row (PC) or above the list (phone). Escape clears it first, then (empty)
@@ -79,38 +81,38 @@ export function SettingsResults({ query, sections }: { query: string; sections: 
   )
 }
 
-// Lower case, without accents ("Réglé" → "regle")
-function fold(text: string) {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-}
-
 function words(query: string) {
   return fold(query).split(/\s+/).filter(Boolean)
 }
 
 // Hides what doesn't match (data-unmatched, display: none); true when something is left
 function filterSections(groups: HTMLElement, wanted: string[]) {
+  return filterGroups(groups, wanted, false) || filterGroups(groups, wanted, true)
+}
+
+function filterGroups(groups: HTMLElement, wanted: string[], descriptions: boolean) {
   let anyFound = false
   for (const group of groups.querySelectorAll<HTMLElement>('.settings-result-group')) {
-    const found = filterGroup(group, wanted)
+    const found = filterGroup(group, wanted, descriptions)
     group.toggleAttribute('data-unmatched', !found)
     anyFound ||= found
   }
   return anyFound
 }
 
-function filterGroup(group: HTMLElement, wanted: string[]) {
-  const section = group.dataset.name ?? ''
-  const has = (text: string) => {
-    const folded = fold(text)
-    return wanted.every((word) => folded.includes(word))
+function filterGroup(group: HTMLElement, wanted: string[], descriptions: boolean) {
+  // A name is found by any part of it, its other words by their start
+  const has = (names: Name[]) => {
+    const folded = fold(names.map((name) => name.text).join(' '))
+    return wanted.every((word) => folded.includes(word) || names.some((name) => name.others.some((other) => other.startsWith(word))))
   }
+  const section: Name = { text: group.dataset.name ?? '', others: otherWords(group.dataset.name ?? '') }
   const rows = group.querySelector('.settings-result-rows')
   if (!rows) return false
   const shown: HTMLElement[] = []
   let heading: HTMLElement | null = null
-  let headingText = ''
-  let wholeBlock = has(section) // the section's name matches: all of it
+  let headingName: Name = { text: '', others: [] }
+  let wholeBlock = has([section]) // the section's name matches: all of it
   let previousShown = wholeBlock
   let moduleSwitch: HTMLElement | null = null
   const all = pieces(rows)
@@ -118,12 +120,11 @@ function filterGroup(group: HTMLElement, wanted: string[]) {
     let show: boolean
     if (piece.matches('.settings-card-sub')) {
       heading = piece
-      headingText = piece.textContent ?? ''
-      wholeBlock = has(`${section} ${headingText}`)
+      headingName = nameOf(piece)
+      wholeBlock = has([section, headingName])
       show = wholeBlock
     } else if (piece.matches('.settings-row')) {
-      const label = rowName(piece)
-      show = wholeBlock || has(`${section} ${headingText} ${label}`)
+      show = wholeBlock || has([section, headingName, rowName(piece, descriptions)])
       if (piece.matches('.module-switch')) moduleSwitch = piece
       // Its subheading above it
       if (show && heading && !shown.includes(heading)) {
@@ -146,11 +147,20 @@ function filterGroup(group: HTMLElement, wanted: string[]) {
   return shown.length > 0
 }
 
-// A row's name as searched: its label without the dim line under it (that line isn't searched)
-function rowName(row: HTMLElement) {
+type Name = { text: string; others: string[] }
+
+// A name on the page. Its first text is the name alone, what its other words are listed under (a
+// tag, a value or the ⓘ may follow it).
+function nameOf(element: Element | null | undefined): Name {
+  return { text: element?.textContent ?? '', others: otherWords(element?.firstChild?.textContent ?? '') }
+}
+
+// A row's name as searched: its label, with the dim line under it only when asked
+function rowName(row: HTMLElement, withDescription: boolean): Name {
   const label = row.querySelector('.settings-row-label')
+  const name = nameOf(label)
   const desc = label?.querySelector('.settings-row-desc')?.textContent ?? ''
-  return (label?.textContent ?? '').replace(desc, '')
+  return withDescription ? name : { ...name, text: name.text.replace(desc, '') }
 }
 
 // A section's rows, subheadings and the rest, in order, looking inside what only holds them (a

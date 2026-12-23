@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** alerte le soir si la souris doit être rechargée (PC uniquement)
 - **Nouveau :** encore Ctrl+Alt+Fin, Début… : ce coin, écran suivant (PC uniquement)
 - **Nouveau :** message avec Redémarrer si SyncR plante, plus de fenêtre vide
+- **Amélioré :** recherche des paramètres : d’autres mots, comme « zoom » ou « sombre »
 - **Amélioré :** paramètres Matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)
 
 **Synchronisation**
