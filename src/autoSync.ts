@@ -95,7 +95,9 @@ function schedule(delay: number) {
 
 // manual = the user clicked: problems are always reported. Automatic syncs report an error
 // only the first time, not on every retry.
-async function run(manual = false): Promise<SyncResult | undefined> {
+// heard = Dropbox reported a change: maybe only the other device noting its time (devices.ts) or
+// a note's history, so a green cloud stays green until there's something to receive.
+async function run(manual = false, heard = false): Promise<SyncResult | undefined> {
   if (!enabled) return
   if (running) {
     changedDuringSync = true
@@ -105,12 +107,15 @@ async function run(manual = false): Promise<SyncResult | undefined> {
   window.clearTimeout(timer)
   running = true
   changedDuringSync = false
-  setStatus('syncing')
+  if (!heard || status !== 'synced') setStatus('syncing')
+  const news = () => {
+    if (status === 'synced') setStatus('syncing')
+  }
   try {
     // Green as soon as everything is sent (sync.ts): the tidy-up steps after it still run, so
     // `running` stays true until they end (markChanged turns the cloud blue again meanwhile)
     // A click on the cloud always asks Dropbox what changed
-    const result = await syncNow((sent) => synced(sent, manual), manual ? null : quietCursor())
+    const result = await syncNow((sent) => synced(sent, manual), manual ? null : quietCursor(), news)
     cursor = result.cursor // moved past our own writes by the tidy-up
     poll()
     return result
@@ -315,7 +320,7 @@ async function poll() {
       if (changes) {
         // A successful sync starts a new poll. If one is running already, its poll will
         // report this change again, so nothing is lost.
-        if (!running) await run().catch(() => {})
+        if (!running) await run(false, true).catch(() => {})
         return
       }
     } catch {

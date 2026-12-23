@@ -92,6 +92,7 @@ function saveAuth(auth: Auth | null) {
   // Another account, or none: the saved file list of the old one no longer applies (sync.ts)
   if (auth?.refreshToken !== loadAuth()?.refreshToken) {
     forgetRemoteListing().catch((e) => console.warn('Could not forget the Dropbox file list', e))
+    localStorage.removeItem('syncr.deviceNotedAt') // the next sync notes its time in that one (devices.ts)
   }
   void setSecret(DROPBOX_SECRET, auth ? JSON.stringify(auth) : null)
   window.dispatchEvent(new Event('dropbox-change'))

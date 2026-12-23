@@ -116,6 +116,7 @@ const { db, deleteNote, registerFlush, saveNoteContent } = await import('../src/
 const { decrypt, encrypt } = await import('../src/crypto')
 const { waitForChanges } = await import('../src/dropbox')
 const { syncNow } = await import('../src/sync')
+const { otherDevices } = await import('../src/devices')
 
 const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
@@ -354,5 +355,93 @@ describe('Board, Games and settings', () => {
     await sync()
     expect(await db.cards.count()).toBe(2)
     expect([...files.keys()].sort()).toEqual(['/cards/a', '/cards/b', '/notes/n', '/settings/color-rules'])
+  })
+})
+
+// /devices/<id>: when each device last synced (devices.ts), for Settings → Sync
+describe('last sync of each device', () => {
+  const MINUTE = 60_000
+  const mine = () => [...files.keys()].filter((path) => path.startsWith('/devices/'))
+  const writes = () => log.filter((path) => path.startsWith('/devices/')).length
+  let now = 0
+  beforeEach(() => {
+    now = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    return () => vi.restoreAllMocks()
+  })
+
+  test('sent something: its file says when, encrypted, and the next sync still skips asking Dropbox', async () => {
+    await db.notes.add(note('n', 'one', 1000))
+    const { cursor } = await sync()
+    expect(mine()).toHaveLength(1)
+    const [path] = mine()
+    expect(path).toBe(path.toLowerCase())
+    expect(await inDropbox(path)).toEqual({ id: path.split('/')[2], device: 'browser', syncedAt: now })
+    const asked: string[] = []
+    before = async (endpoint) => void asked.push(endpoint)
+    await sync(cursor)
+    expect(asked).toEqual([])
+  })
+
+  test('many changes in a row: once a minute at most', async () => {
+    for (let i = 0; i < 5; i++) {
+      await db.notes.add(note(`n${i}`, 'one', 1000 + i))
+      await sync()
+    }
+    expect(writes()).toBe(1)
+    now += MINUTE
+    await db.notes.add(note('later', 'one', 5000))
+    await sync()
+    expect(writes()).toBe(2)
+  })
+
+  test('nothing sent or received: once an hour at most', async () => {
+    await sync()
+    expect(writes()).toBe(1)
+    now += 59 * MINUTE
+    await sync()
+    expect(writes()).toBe(1)
+    now += MINUTE
+    await sync()
+    expect(writes()).toBe(2)
+  })
+
+  test('the other device noting its time: no answer to it, and no news to show', async () => {
+    await db.notes.add(note('n', 'one', 1000))
+    await sync()
+    now += 5 * MINUTE
+    await putJson('/devices/other', { id: 'other', device: 'phone', syncedAt: now })
+    const news = vi.fn()
+    await syncNow(() => {}, null, news)
+    expect(writes()).toBe(2) // the first one, and theirs
+    expect(news).not.toHaveBeenCalled()
+    await theirNote('theirs', 'theirs', 1000)
+    await syncNow(() => {}, null, news)
+    expect(news).toHaveBeenCalledOnce()
+  })
+
+  test('it cannot be written: the sync still works, and the next one tries again', async () => {
+    before = async (endpoint, path) => { if (path.startsWith('/devices/')) return new Response('', { status: 500 }) }
+    await db.notes.add(note('n', 'one', 1000))
+    await sync()
+    expect(files.has('/notes/n')).toBe(true)
+    expect(writes()).toBe(0)
+    before = async () => {}
+    await sync()
+    expect(writes()).toBe(1)
+  })
+
+  test('the list: the others, newest first; not this one, old ones, or files that are not theirs', async () => {
+    const day = 24 * 60 * MINUTE
+    await sync()
+    await putJson('/devices/old', { id: 'old', device: 'phone', syncedAt: now - 31 * day })
+    await putJson('/devices/pc', { id: 'pc', device: 'PC', syncedAt: now - day })
+    await putJson('/devices/phone', { id: 'phone', device: 'phone', syncedAt: now - MINUTE })
+    await putJson('/devices/copied', { id: 'phone', device: 'phone', syncedAt: now })
+    put('/devices/broken', new Uint8Array([1, 2, 3]))
+    expect(await otherDevices()).toEqual([
+      { id: 'phone', device: 'phone', syncedAt: now - MINUTE },
+      { id: 'pc', device: 'PC', syncedAt: now - day },
+    ])
   })
 })

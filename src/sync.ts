@@ -14,6 +14,7 @@ import {
 import { decrypt, encrypt, getKey } from './crypto'
 import { clockTime, yearDate } from './dates'
 import { deviceName } from './device'
+import { noteDeviceSync } from './devices'
 import { read, write } from './localState'
 import { hasVideo } from './platform'
 import { syncHistory } from './historySync'
@@ -40,6 +41,7 @@ import {
 //   /videoplaylists/<id> one file per playlist in the Video tab (same as cards; its videos stay local)
 //   /videoplaces/<id>  one file per video moved to a folder (same, unless in a folder)
 //   /history/<note id>/<details>  older versions of notes (noteHistory.ts, historySync.ts)
+//   /devices/<id>      when each device last synced (devices.ts), for Settings → Sync
 // (/reminders/ held SyncR's own reminders, replaced by Google Calendar events in v0.16; syncs up to
 // v0.38 removed it.)
 // Rules (see DECISIONS.md, "Sync plan"):
@@ -133,7 +135,7 @@ const recordFolders = (): RecordFolder[] => [
     : []),
 ]
 
-// The folders sync reads each time (not history/: see noteHistory.ts)
+// The folders sync reads each time (not history/: see noteHistory.ts, nor devices/: devices.ts)
 const NOTE_FOLDERS = ['/notes', '/deleted', '/attachments']
 
 // ---------- What's in Dropbox ----------
@@ -297,13 +299,17 @@ let listComplete = false // the saved file list has everything this device wrote
 // sent() is called once everything is sent and received (the cloud turns green); the promise
 // ends after the steps that only tidy up (images no longer used, skipping our own writes). They
 // never fail the sync: what they leave undone, the next sync does.
-// quiet: see remoteListing.
-export async function syncNow(sent: (result: SyncResult) => void = () => {}, quiet: string | null = null): Promise<SyncResult> {
+// quiet: see remoteListing. news() is called early on if Dropbox has changes in the synced folders.
+export async function syncNow(
+  sent: (result: SyncResult) => void = () => {},
+  quiet: string | null = null,
+  news: () => void = () => {},
+): Promise<SyncResult> {
   if (running) throw new Error(t('Sync is already running'))
   running = true
   askedLess = false
   try {
-    return await runSync(sent, quiet)
+    return await runSync(sent, quiet, news)
   } catch (e) {
     // Dropbox wasn't as expected: the next sync fetches the whole file list, in case the saved one
     // is wrong. Not when this sync didn't ask: a change not reported yet explains it.
@@ -314,7 +320,7 @@ export async function syncNow(sent: (result: SyncResult) => void = () => {}, qui
   }
 }
 
-async function runSync(sent: (result: SyncResult) => void, quiet: string | null): Promise<SyncResult> {
+async function runSync(sent: (result: SyncResult) => void, quiet: string | null, news: () => void): Promise<SyncResult> {
   const key = await getKey()
   if (!key) throw new Error(t('Enter your passphrase first'))
   const result: SyncResult = { uploaded: 0, downloaded: 0, deleted: 0, conflicts: 0, unreadable: 0, cursor: '' }
@@ -423,6 +429,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
   ownWrites.clear()
   const syncedFolders = [...NOTE_FOLDERS, ...folders.map(({ folder }) => `/${folder}`)]
   const listing = await remoteListing(syncedFolders, quiet)
+  if (listing.full || listing.changes.length) news()
   listComplete = false // until step 7 has added what this sync writes
   const cursor = listing.cursor
   result.cursor = cursor
@@ -705,6 +712,15 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null)
     }
     // Dates of images that are gone
     await db.unusedImages.bulkDelete([...unused.keys()].filter((id) => !localAttachments.has(id)))
+
+    // ---------- 6b. When this device last synced, for the others' Sync page (devices.ts) ----------
+    // Before step 7, so this write is skipped like the others. Not written: the next sync tries again.
+
+    try {
+      await noteDeviceSync(key!, result.uploaded + result.downloaded + result.deleted + result.conflicts > 0)
+    } catch (e) {
+      console.warn('Could not note the time of this sync', e)
+    }
 
     // ---------- 7. Skip our own changes when waiting for the next ones ----------
     // The cursor is from the listing, before this sync wrote anything, so Dropbox would report
