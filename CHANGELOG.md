@@ -23,6 +23,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** Settings search knows other words, like “zoom” or “dark”
 - **Better:** Hardware monitor and Window Layout settings show the admin helper (PC only)
 - **Changed:** Hardware is now called Hardware monitor (PC only)
+- **Changed:** hardware peaks are only in the graph now, over the last 24 h (PC only)
 - **Fixed:** phone: the keyboard you closed came back when returning to SyncR
 
 **Video** (PC only)

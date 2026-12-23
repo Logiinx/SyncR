@@ -23,6 +23,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** recherche des paramètres : d’autres mots, comme « zoom » ou « sombre »
 - **Amélioré :** paramètres Moniteur matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)
 - **Changé :** Matériel s’appelle maintenant Moniteur matériel (PC uniquement)
+- **Changé :** pics du matériel : seulement dans le graphique, sur 24 h (PC uniquement)
 - **Corrigé :** téléphone : le clavier fermé revenait au retour dans SyncR
 
 **Vidéo** (PC uniquement)

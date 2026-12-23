@@ -536,11 +536,6 @@ export const settings = {
   'Memory used': 'Mémoire utilisée',
   Power: 'Consommation',
   '{n} W': '{n} W',
-  Peaks: 'Pics',
-  'The highest since SyncR started, next to each one.': 'Le maximum de chacune depuis le démarrage de SyncR.',
-  'Reset peaks': 'Remettre les pics à zéro',
-  Reset: 'Remettre à zéro',
-  'max {value}': 'max {value}',
   // The widget's graph (HardwareGraph.tsx)
   Graph: 'Graphique',
   'The last 24 hours. A left click on the widget opens it too.': 'Les dernières 24 heures. Un clic gauche sur le widget l’ouvre aussi.',
@@ -551,8 +546,6 @@ export const settings = {
   'Nothing recorded yet': 'Rien d’enregistré pour l’instant',
   'Nothing yet: tick a temperature in the widget’s menu, What to show.': 'Rien pour l’instant : cochez une température dans le menu du widget, Mesures affichées.',
   'Nothing yet: tick a Power line in the widget’s menu, What to show.': 'Rien pour l’instant : cochez une ligne Consommation dans le menu du widget, Mesures affichées.',
-  'Shows the highest temperature and power since SyncR started, next to each one shown in the widget.':
-    'Affiche la température et la consommation les plus hautes depuis le démarrage de SyncR, à côté de chacune affichée dans le widget.',
   Fan: 'Ventilateur',
   Memory: 'Mémoire',
   'RAM used': 'RAM utilisée',

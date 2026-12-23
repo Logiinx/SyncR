@@ -19,14 +19,10 @@ import {
   groupName,
   heatLevel,
   hasMemTemp,
-  isPeakSensor,
-  peakText,
-  resetPeaks,
   saveHardware,
   toggleHardware,
   useHardware,
   useHardwareReadings,
-  usePeaks,
   sensorLabel,
   valueText,
 } from './hardware'
@@ -39,7 +35,6 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
   const { failed } = useAdminHelper()
   const helper = readings?.cpuTempState ?? null
   const memTemp = hasMemTemp()
-  const peaks = usePeaks()
 
   // One reading: its name, its value now, and whether the widget shows it. The CPU temperature
   // needs the admin helper: why it's missing, next to its name (the row at the top fixes it).
@@ -47,7 +42,7 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
     <SettingRow
       key={sensor}
       label={sensorLabel(sensor)}
-      value={(sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperNote(helper, failed) : undefined) ?? (isPeakSensor(sensor) ? peakText(sensor, peaks) : undefined)}
+      value={sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperNote(helper, failed) : undefined}
     >
       <span className={`settings-status${HEAT_CLASS[heatLevel(sensor)] ?? ''}`}>{readings ? (valueText(sensor, readings) ?? '—') : '…'}</span>
       <input
@@ -86,11 +81,6 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
               </option>
             ))}
           </select>
-        </SettingRow>
-        <SettingRow label={t('Peaks')} desc={t('The highest since SyncR started, next to each one.')}>
-          <button className="setting-button" disabled={Object.keys(peaks).length === 0} onClick={resetPeaks}>
-            {t('Reset')}
-          </button>
         </SettingRow>
         <h4 className="settings-card-sub">{t('Widget: behavior')}</h4>
         <SettingRow label={t('Always on top')}>

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Blend, ChartLine, EyeOff, Flame, Fullscreen, RotateCcw, LayoutList, ListChecks, Lock, MousePointerClick, Palette, Pin, Scaling, Settings, Square, Thermometer, Timer } from 'lucide-react'
+import { Blend, ChartLine, EyeOff, Flame, Fullscreen, LayoutList, ListChecks, Lock, MousePointerClick, Palette, Pin, Scaling, Settings, Square, Thermometer, Timer } from 'lucide-react'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { decimal, percentText, t } from './i18n'
-import { BACKGROUNDS, CLICK_THROUGH, FRAMES, type HardwareSettings, LOOKS, type MenuChoice, SIZES, SPEEDS, THEMES, WIDGET_GROUPS, clickThroughAbout, groupName, peaksAbout, sensorLabel, storedHardware } from './hardware'
+import { BACKGROUNDS, CLICK_THROUGH, FRAMES, type HardwareSettings, LOOKS, type MenuChoice, SIZES, SPEEDS, THEMES, WIDGET_GROUPS, clickThroughAbout, groupName, sensorLabel, storedHardware } from './hardware'
 import type { MenuProps } from './widgetMenu'
 
 // The Hardware widget's right-click menu, in the widgets' menu page (widgetMenu.tsx). It reads the
@@ -79,7 +79,6 @@ export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps
       },
     },
     { label: t('Hot colors'), icon: Flame, checked: settings.hot, onClick: () => change({ hot: !settings.hot }) },
-    { label: t('Reset peaks'), icon: RotateCcw, hint: peaksAbout(), onClick: () => void send('choice', { resetPeaks: true }) },
     {
       label: t('Layout'),
       icon: LayoutList,
