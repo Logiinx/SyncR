@@ -5,6 +5,7 @@ import { ChevronDown, FileText, Play, Search, StickyNote, X } from 'lucide-react
 import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'
 import { blockBrowserMenu } from './browserMenu'
+import CrashBoundary from './CrashBoundary'
 import { onFocusLost } from './focusLost'
 import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
@@ -344,11 +345,22 @@ function PlaceList({ notes, onPick, onClose }: { notes: NoteName[]; onPick: (not
   )
 }
 
+// The box crashed: its window goes, and the next shortcut opens a fresh one
+function Crashed({ retry }: { retry: () => void }) {
+  useEffect(() => {
+    send('close')
+    retry()
+  }, [retry])
+  return null
+}
+
 applyAppearance(loadAppearance())
 setUpScrollbars()
 blockBrowserMenu()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QuickCard />
+    <CrashBoundary fallback={(crash) => <Crashed retry={crash.retry} />}>
+      <QuickCard />
+    </CrashBoundary>
   </StrictMode>,
 )

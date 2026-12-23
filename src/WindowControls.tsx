@@ -10,6 +10,8 @@ import { isPcApp } from './platform'
 // The last sync (max 5 s), and files with the phone stopped cleanly (max 3 s)
 const beforeClosing = async () => void (await Promise.all([finalSync(), endTransfers()]))
 
+let shownAtStart = false // once: a crash while SyncR is in the tray (CrashScreen) must not bring the window up
+
 // Minimize / maximize / close, drawn by us because the Windows title bar is hidden.
 // Icons: 10×10, same line weight, drawn fully inside the box so nothing gets clipped.
 // Only in the desktop app; the browser/phone version shows nothing.
@@ -23,9 +25,10 @@ function WindowControls() {
     // show it now that the app has drawn its first screen, so it appears in one go.
     // Started by Windows at sign-in ("Start with Windows") with "Start hidden"
     // on: stay hidden, only the tray icon shows.
-    startedHidden().then((byWindows) => {
+    if (!shownAtStart) startedHidden().then((byWindows) => {
       if (!(byWindows && loadBackground().startHidden)) win.show().then(() => win.setFocus())
     })
+    shownAtStart = true
     const refresh = () => win.isMaximized().then(setMaximized)
     refresh()
     const stopResize = win.onResized(refresh)

@@ -694,6 +694,7 @@ export function watchNoteEdits(watcher: EditWatcher) {
 
 // Saves under way, also the last one of an editor that was just closed
 const saves = new Set<Promise<void>>()
+export const savesDone = () => Promise.allSettled(saves)
 
 export function saveNoteContent(id: string, content: JSONContent, text: string) {
   const save = writeNote(id, content, text)
@@ -714,7 +715,7 @@ async function writeNote(id: string, content: JSONContent, text: string) {
 // Changes a note that isn't open in an editor: its newest version, read and written in one go.
 // change: what it becomes, null = leave it as it is. False: nothing written (or no such note).
 export async function changeSavedNote(id: string, change: (note: Note) => { content: JSONContent; text: string } | null) {
-  await Promise.allSettled(saves) // or an editor just closed could write its text over this
+  await savesDone() // or an editor just closed could write its text over this
   const written = await db.transaction('rw', db.notes, async () => {
     const before = await db.notes.get(id)
     const after = before && change(before)

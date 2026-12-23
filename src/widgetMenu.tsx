@@ -6,6 +6,7 @@ import './index.css'
 import { animationsOn, startClosingAnimations, TIMING } from './animations'
 import { applyAppearance, loadAppearance } from './appearance'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import CrashBoundary from './CrashBoundary'
 import { onFocusLost } from './focusLost'
 import { t, useLanguage } from './i18n'
 import HardwareGraph from './HardwareGraph'
@@ -153,10 +154,18 @@ function WidgetMenu() {
   return at.for === 'hardware' ? <HardwareMenu {...props} onGraph={graph} /> : <SpotifyMenu {...props} widget={at.for === 'spotify-widget'} monitors={at.monitors ?? 1} />
 }
 
+// It crashed: the window goes. Left there, see-through over the whole monitor, it would take every click.
+function Crashed() {
+  useEffect(() => void send('close'), [])
+  return null
+}
+
 applyAppearance(loadAppearance()) // the app's scale, font and animations setting
 startClosingAnimations()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <WidgetMenu />
+    <CrashBoundary fallback={() => <Crashed />}>
+      <WidgetMenu />
+    </CrashBoundary>
   </StrictMode>,
 )

@@ -1,11 +1,11 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './fonts.css'
 import './index.css'
 import App from './App.tsx'
 import { applyAppearance, applyBackground, loadAppearance } from './appearance'
 import { endLeftoverMoving, popupPageOf } from './popupWindow'
-import ReminderPopup, { PhonePopup } from './ReminderPopup'
+import ReminderPopup, { PhonePopup, PopupCrash } from './ReminderPopup'
 import { setUpScrollbars } from './scrollbars'
 import { setUpBoardTab } from './boardTab'
 import { startClosingAnimations } from './animations'
@@ -13,6 +13,8 @@ import { loadSecrets } from './secrets'
 import { prepareLocalDb, receiveLocalKey } from './localDb'
 import KeyMissing from './KeyMissing'
 import BackToApp from './BackToApp'
+import CrashBoundary from './CrashBoundary'
+import { CrashScreen } from './CrashMessage'
 import { appSignInLink } from './signIn'
 import LockScreen from './LockScreen'
 import { followLanguageChoice, startTrayTexts } from './language'
@@ -70,7 +72,13 @@ if (!isPopup) endLeftoverMoving() // the phone pop-up's Move by hand frame, left
 // The pop-up gets the key from the main window instead (PIN lock on, receiveLocalKey).
 // A sign-in started by the Android app came back to this web page: it only hands it to the app.
 const backToApp = appSignInLink()
-if (backToApp) createRoot(document.getElementById('root')!).render(<StrictMode><BackToApp link={backToApp} /></StrictMode>)
+// A page crashed while drawing: a message with Restart, not an empty window (CrashMessage.tsx)
+const page = (name: string, content: ReactNode) => (
+  <StrictMode>
+    <CrashBoundary key={name} fallback={(crash) => <CrashScreen crash={crash} />}>{content}</CrashBoundary>
+  </StrictMode>
+)
+if (backToApp) createRoot(document.getElementById('root')!).render(page('back-to-app', <BackToApp link={backToApp} />))
 else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) => {
   if (state === 'moved') return location.reload() // opens the new database
   if (state === 'key-missing' && isPopup) return
@@ -99,16 +107,22 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     startPurifierStrip()
     startQuickCard().catch(console.error)
     startSharedCards().catch(console.error)
-    root.render(<StrictMode><App /></StrictMode>)
+    root.render(page('app', <App />))
     ready()
   }
   if (state === 'locked') lockQuickCard()
-  if (state === 'locked') root.render(<StrictMode><LockScreen onUnlocked={showApp} /></StrictMode>)
-  else if (state === 'key-missing') root.render(<StrictMode><KeyMissing /></StrictMode>)
+  if (state === 'locked') root.render(page('locked', <LockScreen onUnlocked={showApp} />))
+  else if (state === 'key-missing') root.render(page('key-missing', <KeyMissing />))
   else if (isPopup) {
     followLanguageChoice()
     followTabColors() // the ✉ / 📱 icons above the cards
-    root.render(<StrictMode>{popupPage === 'phone' ? <PhonePopup /> : <ReminderPopup />}</StrictMode>)
+    root.render(
+      <StrictMode>
+        <CrashBoundary fallback={(crash) => <PopupCrash crash={crash} of={popupPage} />}>
+          {popupPage === 'phone' ? <PhonePopup /> : <ReminderPopup />}
+        </CrashBoundary>
+      </StrictMode>,
+    )
   }
   if (state === 'ready' && !isPopup) showApp()
   else if (state !== 'locked') ready()

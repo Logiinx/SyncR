@@ -9070,6 +9070,122 @@ button {
 }
 
 /* PIN lock screen (LockScreen.tsx): an empty page with the window buttons and a card */
+/* ---------- Something crashed (CrashMessage.tsx, mockup crash-message.html A) ---------- */
+
+.crash-message {
+  max-width: 340px;
+  text-wrap: balance;
+  text-align: center;
+}
+
+.crash-message .crash-icon {
+  display: block;
+  margin: 0 auto 10px;
+  color: var(--warn);
+}
+
+.crash-message h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.crash-message p {
+  margin: 0 0 16px;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+.crash-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.crash-buttons .setting-button {
+  padding: 6px 14px;
+}
+
+.crash-buttons .setting-button.primary {
+  border-color: var(--accent-edge);
+  background: var(--accent);
+  color: var(--text);
+}
+
+.crash-buttons .setting-button.primary:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+.crash-buttons .setting-button:disabled {
+  opacity: 0.6;
+}
+
+.crash-copy {
+  display: inline-grid;
+}
+
+.crash-copy > span {
+  grid-area: 1 / 1;
+}
+
+.crash-copy > .away {
+  visibility: hidden;
+}
+
+.crash-page {
+  display: flex;
+  padding: 16px;
+}
+
+.crash-page .crash-message {
+  margin: auto;
+}
+
+/* A side panel is narrow: smaller, its buttons one under the other */
+.crash-panel {
+  justify-content: center;
+  align-items: center;
+}
+
+.crash-message.small {
+  max-width: 180px;
+}
+
+.crash-message.small h2 {
+  font-size: 14px;
+}
+
+.crash-message.small p {
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+
+.crash-message.small .crash-buttons {
+  flex-direction: column;
+}
+
+.crash-message.small .setting-button {
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.dialog > .crash-message,
+.crash-popup > .crash-message {
+  margin: 0 auto;
+}
+
+.crash-popup {
+  position: relative;
+  padding: 18px 16px;
+}
+
+.crash-popup > .close-button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
 .lock-screen {
   display: flex;
   flex-direction: column;

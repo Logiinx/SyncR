@@ -2,10 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useLanguage } from './i18n'
 import { LogicalSize } from '@tauri-apps/api/dpi'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { loadBackground, onBackgroundChange } from './desktop'
+import { loadBackground, onBackgroundChange, type ScreenFor } from './desktop'
 import { useDueReminders, type DueItem } from './dueReminders'
 import { useMailAlerts, type MailAction, type MailAlert } from './mailAlerts'
 import MailReader from './MailReader'
+import CloseButton from './CloseButton'
+import type { Crash } from './CrashBoundary'
+import { CrashCard } from './CrashMessage'
 import ImageViewer from './ImageViewer'
 import { loadMailBody, prefetchMails } from './mailPrefetch'
 import { useGmailAccounts } from './gmail'
@@ -543,6 +546,29 @@ function stageStyle({ width, height }: Size): CSSProperties {
     visibility: 'hidden',
     pointerEvents: 'none',
   }
+}
+
+// One of the two pop-ups crashed: a message in its place, with a ✕ as it stays over every window.
+// Closed, it opens again with the next alert.
+export function PopupCrash({ crash, of }: { crash: Crash; of: ScreenFor }) {
+  useLanguage()
+  const boxRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const observer = new ResizeObserver(() => {
+      const height = Math.ceil(box.getBoundingClientRect().height)
+      if (height) popupPlacer(of).then((place) => placeWindow({ width: POPUP_WIDTH, height }, place)).catch(console.error)
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [of])
+  return (
+    <div ref={boxRef} className="reminder-popup crash-popup">
+      <CloseButton onClick={() => void getCurrentWindow().destroy().catch(console.error)} />
+      <CrashCard crash={crash} />
+    </div>
+  )
 }
 
 // Size first (in the scale of the screen it's on now), then the place for that height. Moving

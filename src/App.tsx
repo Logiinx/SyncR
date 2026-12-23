@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t, useLanguage } from './i18n'
-import { BellPlus, ChevronLeft, Fan, Menu, Pencil, Pin, PinOff, Plus, Settings, Trash2, X } from 'lucide-react'
+import { BellPlus, ChevronLeft, ChevronRight, Fan, Menu, Pencil, Pin, PinOff, Plus, Settings, Trash2, X } from 'lucide-react'
 import { SpecialIcon } from './tabIcons'
 import { CountBadge } from './CountBadge'
 import { useLiveQuery } from 'dexie-react-hooks'
 import ContextMenu from './ContextMenu'
+import CrashBoundary, { type Crash } from './CrashBoundary'
+import { CrashPage, CrashPanel, CrashWindow, type CrashPart } from './CrashMessage'
 import { createNote, db, deleteNote, noteTitle, renameNote } from './db'
 import Dialog, { type DialogRequest } from './Dialog'
 import { forgetScroll, read, useLocalState, write } from './localState'
@@ -65,6 +67,17 @@ tidyPanels()
 
 // Tabs that show a page instead of a note (their ids never look like a note id)
 const isPageTab = (id: string) => id === GAMES_TAB || id === REMINDERS_TAB || id === MAIL_TAB || id === VIDEO_TAB || id === PURIFIER_TAB
+
+// A tab's page, for its crash message
+const PAGE_PARTS: Record<string, CrashPart> = {
+  [GAMES_TAB]: 'games',
+  [REMINDERS_TAB]: 'reminders',
+  [MAIL_TAB]: 'mail',
+  [VIDEO_TAB]: 'video',
+  [PURIFIER_TAB]: 'purifier',
+}
+
+const windowCrash = (crash: Crash) => <CrashWindow crash={crash} part="window" />
 
 function App() {
   useLanguage()
@@ -398,6 +411,11 @@ function App() {
   }
 
   const showNote = activeNote && openTabs.includes(activeNote.id)
+  const closeSettings = () => {
+    setSettingsOpen(false)
+    setSettingsStart((start) => ({ key: start.key }))
+  }
+  const crashedPart = (activeId && PAGE_PARTS[activeId]) || (showNote ? 'note' : 'page')
 
   return (
     <div className="app">
@@ -449,59 +467,87 @@ function App() {
           <div className="sidebar-edge" onPointerEnter={(e) => hoverStart(e, 60)} onPointerLeave={() => hoverSidebar(false)} />
         )}
         {(sidebarOpen || sidebarPeek) && (
-          <Sidebar
-            peek={!sidebarOpen}
-            onHover={hoverSidebar}
-            activeId={activeId}
-            onOpen={(id) => {
-              openNote(id)
-              // A search result: the note jumps to the first match (noteSearch.ts)
-              if (searchQuery.trim()) setPendingSearch(id, searchQuery)
-            }}
-            onClose={() => {
-              setSidebarOpen(false)
-              endPeek()
-            }}
-            onMenu={(noteId, x, y) => setMenu({ noteId, x, y })}
-            onSettings={() => setSettingsOpen(true)}
-            onGames={gamesOn ? () => openNote(GAMES_TAB) : null}
-            onReminders={() => openNote(REMINDERS_TAB)}
-            onMail={mailOn ? () => openNote(MAIL_TAB) : null}
-            onVideo={videoOn ? () => openNote(VIDEO_TAB) : null}
-            onPurifier={purifierOn ? () => openNote(PURIFIER_TAB) : null}
-            query={searchQuery}
-            onQuery={setSearchQuery}
-            focusSearch={focusSearch}
-            onSearchFocused={() => setFocusSearch(false)}
-          />
+          <CrashBoundary
+            fallback={(crash) => (
+              <CrashPanel
+                crash={crash}
+                part="notes-list"
+                className={sidebarOpen ? 'sidebar' : 'sidebar peek'}
+                onHover={hoverSidebar}
+                onClose={() => {
+                  setSidebarOpen(false)
+                  endPeek()
+                }}
+              />
+            )}
+          >
+            <Sidebar
+              peek={!sidebarOpen}
+              onHover={hoverSidebar}
+              activeId={activeId}
+              onOpen={(id) => {
+                openNote(id)
+                // A search result: the note jumps to the first match (noteSearch.ts)
+                if (searchQuery.trim()) setPendingSearch(id, searchQuery)
+              }}
+              onClose={() => {
+                setSidebarOpen(false)
+                endPeek()
+              }}
+              onMenu={(noteId, x, y) => setMenu({ noteId, x, y })}
+              onSettings={() => setSettingsOpen(true)}
+              onGames={gamesOn ? () => openNote(GAMES_TAB) : null}
+              onReminders={() => openNote(REMINDERS_TAB)}
+              onMail={mailOn ? () => openNote(MAIL_TAB) : null}
+              onVideo={videoOn ? () => openNote(VIDEO_TAB) : null}
+              onPurifier={purifierOn ? () => openNote(PURIFIER_TAB) : null}
+              query={searchQuery}
+              onQuery={setSearchQuery}
+              focusSearch={focusSearch}
+              onSearchFocused={() => setFocusSearch(false)}
+            />
+          </CrashBoundary>
         )}
-        {activeId === REMINDERS_TAB && openTabs.includes(REMINDERS_TAB) ? (
-          <RemindersView />
-        ) : activeId === GAMES_TAB && gamesOn && openTabs.includes(GAMES_TAB) ? (
-          <GamesView />
-        ) : activeId === MAIL_TAB && mailOn && openTabs.includes(MAIL_TAB) ? (
-          <MailView />
-        ) : activeId === VIDEO_TAB && videoOn && openTabs.includes(VIDEO_TAB) ? (
-          <VideoView boardOpen={boardOpen} />
-        ) : activeId === PURIFIER_TAB && purifierOn && openTabs.includes(PURIFIER_TAB) ? (
-          <PurifierView />
-        ) : showNote ? (
-          // key: a fresh view and editor for each note
-          <NoteView key={activeNote.id} note={activeNote} autoFocus={activeNote.id === newNoteId} />
-        ) : (
-          <EmptyPage>
-            <div className="empty">
-              <button className="empty-new" onClick={newNote}>
-                <Plus size={16} /> {t('New note')}
-              </button>
-              <p>
-                {t('or open one with')} <Menu size={15} className="empty-icon" aria-label={t('the notes button')} />
-              </p>
-            </div>
-          </EmptyPage>
-        )}
+        {/* key: another tab chosen, a crashed one's message goes */}
+        <CrashBoundary key={activeId} fallback={(crash) => <CrashPage crash={crash} part={crashedPart} />}>
+          {activeId === REMINDERS_TAB && openTabs.includes(REMINDERS_TAB) ? (
+            <RemindersView />
+          ) : activeId === GAMES_TAB && gamesOn && openTabs.includes(GAMES_TAB) ? (
+            <GamesView />
+          ) : activeId === MAIL_TAB && mailOn && openTabs.includes(MAIL_TAB) ? (
+            <MailView />
+          ) : activeId === VIDEO_TAB && videoOn && openTabs.includes(VIDEO_TAB) ? (
+            <VideoView boardOpen={boardOpen} />
+          ) : activeId === PURIFIER_TAB && purifierOn && openTabs.includes(PURIFIER_TAB) ? (
+            <PurifierView />
+          ) : showNote ? (
+            // key: a fresh view and editor for each note
+            <NoteView key={activeNote.id} note={activeNote} autoFocus={activeNote.id === newNoteId} />
+          ) : (
+            <EmptyPage>
+              <div className="empty">
+                <button className="empty-new" onClick={newNote}>
+                  <Plus size={16} /> {t('New note')}
+                </button>
+                <p>
+                  {t('or open one with')} <Menu size={15} className="empty-icon" aria-label={t('the notes button')} />
+                </p>
+              </div>
+            </EmptyPage>
+          )}
+        </CrashBoundary>
         {boardOpen ? (
-          <Board onClose={() => setBoardOpen(false)} />
+          <CrashBoundary
+            fallback={(crash) => (
+              <CrashPanel crash={crash} part="board" className="board" width={read('syncr.boardWidth', 280)} onClose={() => setBoardOpen(false)}>
+                <button className="board-toggle" onClick={() => setBoardOpen(false)} title={t('Hide the Board')}>
+                  <ChevronRight size={14} />
+                </button>
+              </CrashPanel>
+            )}
+          >
+            <Board onClose={() => setBoardOpen(false)} />
+          </CrashBoundary>
         ) : (
           // Small tab in the middle of the right edge: opens the Board
           <button
@@ -554,21 +600,24 @@ function App() {
           ]}
         />
       )}
-      <ReminderAlerts />
-      <RemindWindow />
-      <ImageViewer />
+      <CrashBoundary fallback={windowCrash}>
+        <ReminderAlerts />
+      </CrashBoundary>
+      <CrashBoundary fallback={windowCrash}>
+        <RemindWindow />
+      </CrashBoundary>
+      <CrashBoundary fallback={windowCrash}>
+        <ImageViewer />
+      </CrashBoundary>
       {dialog && <Dialog request={dialog} onClose={() => setDialog(null)} />}
       {settingsOpen && (
-        <SettingsDialog
-          key={settingsStart.key}
-          start={settingsStart.start}
-          onClose={() => {
-            setSettingsOpen(false)
-            setSettingsStart((start) => ({ key: start.key }))
-          }}
-        />
+        <CrashBoundary key={settingsStart.key} fallback={(crash) => <CrashWindow crash={crash} part="settings" onClose={closeSettings} />}>
+          <SettingsDialog start={settingsStart.start} onClose={closeSettings} />
+        </CrashBoundary>
       )}
-      <WhatsNew />
+      <CrashBoundary fallback={windowCrash}>
+        <WhatsNew />
+      </CrashBoundary>
     </div>
   )
 }

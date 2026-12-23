@@ -511,6 +511,9 @@ export function startClosingAnimations() {
         const exit = EXITS.find(([selector]) => node.matches(selector))
         const parent = record.target
         if (!exit || !parent.isConnected) continue
+        // A side panel that crashed, or drawn anew after that (CrashPanel): swapped, not closed
+        const panel = ['.board', '.sidebar'].find((one) => node.matches(one))
+        if (panel && [...parent.childNodes].some((el) => el instanceof Element && el.matches(`${panel}:not(.closing)`))) continue
         const next = record.nextSibling?.parentNode === parent ? record.nextSibling : null
         animateOut(node, parent, next, exit[1])
       }
