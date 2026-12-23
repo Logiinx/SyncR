@@ -13,9 +13,11 @@ import {
   drainedFast,
   drainRate,
   fullAt,
+  graphParts,
   jump,
   lastCharged,
   perDay,
+  percentScale,
   shownReadings,
   type History,
 } from '../src/mouseBatteryHistory'
@@ -215,5 +217,42 @@ describe('full around', () => {
     expect(fullAt(off, { percent: 40, at: DAY })).toBeNull()
     const plateau = feed(empty(), [[0, 30], ...ramp(MIN, 90), [MIN + 60 * MIN, 90, true], [MIN + 70 * MIN, 90, true], [MIN + 80 * MIN, 85]])
     expect(fullAt(plateau, { percent: 40, at: DAY })).not.toBeNull()
+  })
+})
+
+describe('the graph', () => {
+  const reading = (minute: number, percent: number, charging = false) => ({ at: minute * MIN, percent, charging, mv: 3800 })
+
+  test('a hole of more than 30 min cuts the line', () => {
+    const { stretches } = graphParts([reading(0, 60), reading(10, 59), reading(41, 58), reading(50, 57)], 0, HOUR)
+    expect(stretches.map((list) => list.map((r) => r.percent))).toEqual([[60, 59], [58, 57]])
+  })
+
+  test('a line already running starts at the edge, with the percent it had there', () => {
+    const { stretches } = graphParts([reading(0, 60), reading(20, 50)], 10 * MIN, HOUR)
+    expect(stretches).toEqual([[{ ...reading(10, 55) }, reading(20, 50)]])
+    // The same across a hole: apart, only the thin line joins them
+    const far = graphParts([reading(0, 60), reading(100, 50)], 50 * MIN, 2 * HOUR).stretches
+    expect(far.map((list) => list.map((r) => [r.at / MIN, r.percent]))).toEqual([[[50, 55]], [[100, 50]]])
+  })
+
+  test('nothing since then: nothing drawn', () => {
+    expect(graphParts([reading(0, 60)], HOUR, DAY)).toEqual({ stretches: [], charging: [] })
+    expect(graphParts([], 0, DAY)).toEqual({ stretches: [], charging: [] })
+  })
+
+  test('charging times: one run together, from the edge, up to now at most', () => {
+    const list = [reading(0, 40, true), reading(10, 50, true), reading(20, 60), reading(100, 30, true)]
+    expect(graphParts(list, 0, 110 * MIN).charging).toEqual([[0, 20 * MIN], [100 * MIN, 110 * MIN]])
+    expect(graphParts(list, 5 * MIN, 110 * MIN).charging[0]).toEqual([5 * MIN, 20 * MIN])
+  })
+
+  test('zoomed in on round percents, at least two spaces, within 0 to 100', () => {
+    expect(percentScale([64, 73])).toEqual({ low: 60, high: 75, step: 5 })
+    expect(percentScale([71, 72])).toEqual({ low: 65, high: 75, step: 5 })
+    expect(percentScale([100])).toEqual({ low: 90, high: 100, step: 5 })
+    expect(percentScale([2, 3])).toEqual({ low: 0, high: 10, step: 5 })
+    expect(percentScale([31, 100])).toEqual({ low: 25, high: 100, step: 25 })
+    expect(percentScale([])).toEqual({ low: 0, high: 100, step: 25 })
   })
 })

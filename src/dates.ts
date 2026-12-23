@@ -12,6 +12,9 @@ export function shortDate(time: number) {
   return new Date(time).getFullYear() === new Date().getFullYear() ? dayMonth(time) : yearDate(time)
 }
 
+// "Sat 19" ("sam. 19"): a day close by, under a graph
+export const weekdayDay = (time: number) => new Date(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })
+
 // "21 Oct 2026", always with its year: text that's kept (a conflict copy's title), both ends of
 // a stretch across two years
 export const yearDate = (time: number) => dayText(time, 'short')

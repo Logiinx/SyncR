@@ -1,4 +1,5 @@
 import { read, write } from './localState'
+import { scale } from './hardwareHistory'
 import type { MouseBatteryStatus } from './mouseBattery'
 
 // The mouse battery's history (PC, this device only, never synced), for the pop-up over the strip:
@@ -236,6 +237,54 @@ export function shownReadings(history: History): Reading[] {
     })
   }
   return shown
+}
+
+// What the graph shows of the readings (shown: as shownReadings gives them) since that time (ms):
+// the unbroken stretches of the line, and when it was charging. A stretch ends where nothing was
+// read for BREAK (PC off, mouse asleep). A line already running then starts at the edge, at the
+// percent it had there.
+const BREAK = 30 * 60 * 1000
+export function graphParts(shown: Reading[], from: number, now: number): { stretches: Reading[][]; charging: [number, number][] } {
+  const first = shown.findIndex((r) => r.at >= from)
+  if (first < 0) return { stretches: [], charging: [] }
+  const readings = shown.slice(first)
+  const before = shown[first - 1]
+  const stretches: Reading[][] = []
+  if (before) {
+    const after = readings[0]
+    const percent = before.percent + ((after.percent - before.percent) * (from - before.at)) / (after.at - before.at)
+    stretches.push([{ ...before, at: from, percent }])
+  }
+  const charging: [number, number][] = []
+  const all = before ? [before, ...readings] : readings
+  all.forEach((reading, index) => {
+    const previous = all[index - 1]
+    if (reading !== before) {
+      if (!previous || reading.at - previous.at > BREAK) stretches.push([])
+      stretches[stretches.length - 1].push(reading)
+    }
+    if (!reading.charging) return
+    const next = all[index + 1]
+    const end = next && next.at - reading.at <= BREAK ? next.at : Math.min(now, reading.at + BREAK)
+    if (end <= from) return
+    const open = charging[charging.length - 1]
+    if (open && open[1] === reading.at) open[1] = end
+    else charging.push([Math.max(from, reading.at), end])
+  })
+  return { stretches, charging }
+}
+
+// The graph's horizontal lines around these percents, zoomed in: every 5, 10 or 25 %, at least two
+// spaces (one point lost isn't a cliff), never under 0 or over 100
+export function percentScale(percents: number[]) {
+  if (!percents.length) return { low: 0, high: 100, step: 25 }
+  let { low, high, step } = scale(percents.map((n) => Math.max(0, Math.min(100, n))), [5, 10, 25], false)
+  if (high - low === step) {
+    if (low >= step) low -= step
+    else high += step
+  }
+  if (high > 100) [low, high] = [low - step, high - step]
+  return { low, high, step }
 }
 
 // While charging: when it should be full (ms; 0: probably full now; null: no past charge to tell).

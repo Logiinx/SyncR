@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Mouse, Settings, Zap } from 'lucide-react'
-import { decimal, lowerFirst, percentText, plural, t } from './i18n'
-import { ageText, clockTime, dayMonth, nearDay } from './dates'
+import { decimal, lowerFirst, percentText, t } from './i18n'
+import { ageText, clockTime, dayMonth, nearDay, weekdayDay } from './dates'
 import { read, write } from './localState'
 import StripPopup, { type Anchor } from './StripPopup'
 import { FillSwitch } from './tabLines'
+import { DayTimes, GRAPH_H, GRAPH_PAD, GRAPH_W, levelY, TimeGraph, TimeLabel } from './TimeGraph'
 import { readingTime, savedLow, timeLeftText, type MouseBatteryStatus } from './mouseBattery'
 import {
   chargingSince,
@@ -14,30 +15,32 @@ import {
   drainedFast,
   drainRate,
   fullAt,
+  graphParts,
   HISTORY_KEY,
   jump,
   lastCharged,
   loadHistory,
   perDay,
+  percentScale,
   shownReadings,
   type History,
   type Reading,
 } from './mouseBatteryHistory'
 
 // The mouse battery strip's pop-up (PC; mockup .claude/mockups/mouse-battery-flyout.html, part 3):
-// opened by a left click on the strip, in the widget menu's window (widgetMenu.tsx, widget_menu.rs),
+// the graph: mouse-battery-graph.html, B): opened by a left click on the strip, in the widget menu's window (widgetMenu.tsx, widget_menu.rs),
 // just above the strip (StripPopup). Name and ⚙ (Settings → Mouse battery), the percent
-// and its bar, time left and drain, then a remembered switch: the last 7 days, the last 24 h with
-// a guess ahead, or one row per charge. The history comes from localStorage (the main window writes it).
+// and its bar, time left and drain, then a remembered switch: the last 7 days with a guess ahead,
+// the last 24 h, or one row per charge. The mouse over a graph: the percent and its bar are those of
+// that moment. The history comes from localStorage (the main window writes it).
 
 type View = 'week' | 'day' | 'charges'
 const VIEW_KEY = 'syncr.mouseBattery.view' // this PC only
 const HOUR = 3600 * 1000
 const DAY = 24 * HOUR
-const W = 268 // the graph, as wide as the pop-up's inside
-const H = 70
-const PAD = 5 // above 100 % and below 0 %, so the line and its dot aren't cut
-const BREAK = 30 * 60 * 1000 // no reading for this long (PC off, mouse asleep): the line stops
+const MINUTE = 60 * 1000
+const LEFT = 38 // the graph's room for "100 %"
+const DAY_ROOM = 50 // from one day's name to the next, at least
 const ROWS = 6 // charges shown
 
 interface Props {
@@ -52,6 +55,7 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   const [history, setHistory] = useState(loadHistory)
   const [status, setStatus] = useState<MouseBatteryStatus | null>(null)
   const [view, setView] = useState<View>(() => read<View>(VIEW_KEY, 'week'))
+  const [hover, setHover] = useState<number | null>(null) // the time of the reading under the mouse
   const low = useRef(savedLow()).current
 
   // The latest check (asleep or not), now and every 30 s; the history as the main window adds to it
@@ -75,6 +79,7 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
 
   function choose(next: View) {
     setView(next)
+    setHover(null)
     write(VIEW_KEY, next)
   }
 
@@ -93,6 +98,13 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   const full = charging && last ? fullAt(history, last) : null
   const shownHistory = useMemo(() => shownReadings(history), [history])
 
+  // The reading under the mouse, as the graph draws it and as the mouse said it (same order)
+  const index = hover === null ? -1 : history.readings.findIndex((r) => r.at === hover)
+  const pointed = index < 0 ? null : { ...shownHistory[index], percent: Math.round(shownHistory[index].percent) }
+  const said = index < 0 ? null : history.readings[index]
+  const percent = pointed?.percent ?? shown
+  const red = pointed ? !pointed.charging && pointed.percent <= low : isLow
+
   const lines: { text: string; dim?: boolean }[] = []
   if (!last) lines.push({ text: t('No answer yet'), dim: true })
   else if (charging) {
@@ -109,11 +121,10 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   if (last && !charging && charged) lines.push({ text: t('Last charged {when}', { when: lowerFirst(ageText(charged) ?? '') }), dim: true })
   if (last) lines.push({ text: t('Last reading {time} · {volts} V', { time: readingTime(last.at), volts: decimal(last.millivolts / 1000, 2) }), dim: true })
 
-  const guess = view === 'day' && days != null && last ? days : null
-  const title = view === 'week' ? t('Last 7 days') : view === 'charges' ? t('Last charges') : guess != null ? t('Last 24 h and guess') : t('Last 24 h')
+  const title = view === 'day' ? t('Last 24 h') : view === 'charges' ? t('Last charges') : days != null ? t('Last 7 days and guess') : t('Last 7 days')
 
   return (
-    <StripPopup anchor={anchor} x={x} y={y} className={['battery-popup', isLow && 'low', asleep && 'asleep'].filter(Boolean).join(' ')} onClose={onClose}>
+    <StripPopup anchor={anchor} x={x} y={y} className={['battery-popup', red && 'low', asleep && !pointed && 'asleep'].filter(Boolean).join(' ')} onClose={onClose}>
       <div className="strip-popup-head">
         <Mouse size={16} />
         <span>{t('Teevolution Terra Pro')}</span>
@@ -122,18 +133,30 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
         </button>
       </div>
       <div className="battery-popup-big">
-        <span className="battery-popup-percent">{last ? `${corrected != null ? '~' : ''}${percentText(shown)}` : '—'}</span>
-        {corrected != null && last && <span className="battery-popup-reads">{t('(reads {percent})', { percent: percentText(last.percent) })}</span>}
-        {/* The word is in the line below ("Charging since…"): here only the bolt, so "(reads …)" fits */}
-        {charging && (
-          <span className="battery-popup-state charging" title={t('Charging')}>
-            <Zap size={18} />
-          </span>
+        {pointed && said ? (
+          <>
+            <span className="battery-popup-percent">{`${pointed.percent !== said.percent ? '~' : ''}${percentText(pointed.percent)}`}</span>
+            <span className="battery-popup-pointed">
+              {pointed.percent !== said.percent && <div>{t('(reads {percent})', { percent: percentText(said.percent) })}</div>}
+              <div>{pointedText(said)}</div>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="battery-popup-percent">{last ? `${corrected != null ? '~' : ''}${percentText(shown)}` : '—'}</span>
+            {corrected != null && last && <span className="battery-popup-reads">{t('(reads {percent})', { percent: percentText(last.percent) })}</span>}
+            {/* The word is in the line below ("Charging since…"): here only the bolt, so "(reads …)" fits */}
+            {charging && (
+              <span className="battery-popup-state charging" title={t('Charging')}>
+                <Zap size={18} />
+              </span>
+            )}
+            {asleep && <span className="battery-popup-state">{t('Asleep or out of reach')}</span>}
+          </>
         )}
-        {asleep && <span className="battery-popup-state">{t('Asleep or out of reach')}</span>}
       </div>
       <div className="battery-popup-bar">
-        <i style={{ width: `${Math.max(0, Math.min(100, shown))}%` }} />
+        <i style={{ width: `${Math.max(0, Math.min(100, percent))}%` }} />
       </div>
       <div className="battery-popup-lines">
         {lines.map((line, index) => (
@@ -158,8 +181,10 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
       </div>
       {view === 'charges' ? (
         <Charges history={history} />
+      ) : view === 'day' && last && last.at < Date.now() - DAY ? (
+        <div className="strip-popup-empty">{t('Nothing recorded in the last 24 h')}</div>
       ) : (
-        <Graph readings={history.readings} shown={shownHistory} span={view === 'week' ? 7 * DAY : DAY} guess={guess} />
+        <Graph readings={shownHistory} week={view === 'week'} days={days} low={low} pointed={pointed} onPoint={setHover} />
       )}
     </StripPopup>
   )
@@ -168,106 +193,88 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
 // "6%", under 1 % a day "0.5%"
 const rateText = (rate: number) => (rate < 1 ? percentText(decimal(rate, 1)) : percentText(Math.round(rate)))
 
-// The percent over time: a line (broken where there's no reading), the charging times shaded,
-// a dot on the latest reading. guess (24 h only): days left, drawn dashed on the right half, from
-// now down to empty (its own time scale, written under it). The line is corrected for the charger
-// (shown, same order as readings); the mouse over it shows that reading's time, percent and voltage
-// in place of the line under it.
-function Graph({ readings: all, shown, span, guess }: { readings: Reading[]; shown: Reading[]; span: number; guess: number | null }) {
-  const [hover, setHover] = useState<number | null>(null) // index in readings below
+// The percent over time, in the frame shared with the Hardware graph: a line (thinner where nothing
+// was read), the charging times as a bar with a bolt at the bottom, your low level in red, a dot on
+// the latest reading or the one under the mouse. The 7 days always show 0 to 100 %, and a dashed
+// guess up to 7 days ahead, on the same time scale; the 24 h zoom in on the day's percents. The line
+// is corrected for the charger (shownReadings).
+function Graph({ readings, week, days, low, pointed, onPoint }: { readings: Reading[]; week: boolean; days: number | null; low: number; pointed: Reading | null; onPoint: (at: number | null) => void }) {
   const now = Date.now()
-  const left = guess != null ? W / 2 : W // where "now" is
-  const from = now - span
-  const xOf = (at: number) => ((at - from) / span) * left
-  const yOf = (percent: number) => PAD + ((100 - Math.max(0, Math.min(100, percent))) / 100) * (H - 2 * PAD)
-  const first = all.findIndex((r) => r.at >= from - BREAK)
-  const readings = first < 0 ? [] : shown.slice(first)
-  const raw = first < 0 ? [] : all.slice(first)
+  const from = now - (week ? 7 * DAY : DAY)
+  const last = readings[readings.length - 1] as Reading | undefined
+  // The guess: from the latest reading down to empty, or as far as the graph goes
+  const empty = week && last && days != null ? last.at + days * DAY : null
+  const to = empty != null ? Math.max(now, Math.min(empty, now + 7 * DAY)) : now
+  const { stretches, charging } = useMemo(() => graphParts(readings, from, now), [readings, Math.floor(from / MINUTE)])
+  const line = stretches.flat()
+  const levels = week ? { low: 0, high: 100, step: 25 } : percentScale(line.map((r) => r.percent))
+  const xOf = (at: number) => LEFT + ((at - from) / (to - from)) * (GRAPH_W - LEFT)
+  const yOf = (percent: number) => levelY(levels, Math.max(0, Math.min(100, percent)))
+  const points = (list: Reading[]) => list.map((r) => `${xOf(r.at).toFixed(1)},${yOf(r.percent).toFixed(1)}`).join(' ')
+  const bottom = GRAPH_H - GRAPH_PAD
+  const dot = pointed ?? (last && last.at >= from ? last : null)
 
-  // Unbroken stretches of the line, and the charging times
-  const stretches: Reading[][] = []
-  const charging: [number, number][] = []
-  readings.forEach((reading, index) => {
-    const before = readings[index - 1]
-    if (!before || reading.at - before.at > BREAK) stretches.push([])
-    stretches[stretches.length - 1].push(reading)
-    if (reading.charging) {
-      const next = readings[index + 1]
-      const end = next && next.at - reading.at <= BREAK ? next.at : Math.min(now, reading.at + BREAK)
-      const open = charging[charging.length - 1]
-      if (open && open[1] === reading.at) open[1] = end
-      else charging.push([reading.at, end])
-    }
-  })
-  const points = (list: Reading[]) => list.map((r) => `${xOf(Math.max(r.at, from)).toFixed(1)},${yOf(r.percent).toFixed(1)}`).join(' ')
-  const last = readings[readings.length - 1]
-
-  // The reading nearest the mouse (none on the guess, or past a gap in the line)
-  function onMove(e: React.MouseEvent<SVGSVGElement>) {
-    const box = e.currentTarget.getBoundingClientRect()
-    const x = ((e.clientX - box.left) / box.width) * W
-    let best: number | null = null
-    readings.forEach((r, index) => {
-      if (r.at < from) return
-      if (best == null || Math.abs(xOf(r.at) - x) < Math.abs(xOf(readings[best].at) - x)) best = index
-    })
-    setHover(best != null && x <= left + 4 && Math.abs(xOf(readings[best].at) - x) <= 12 ? best : null)
+  // The reading nearest the mouse (none on the guess, or far from any in a hole)
+  function onMove(place: number | null) {
+    if (place === null) return onPoint(null)
+    const at = from + place * (to - from)
+    let best: Reading | null = null
+    for (const r of readings) if (r.at >= from && (!best || Math.abs(r.at - at) < Math.abs(best.at - at))) best = r
+    onPoint(best && Math.abs(xOf(best.at) - xOf(at)) <= 12 ? best.at : null)
   }
-  const pointed = hover != null ? readings[hover] : null
 
   return (
-    <>
-      <svg className="battery-popup-graph" width={W} height={H} viewBox={`0 0 ${W} ${H}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-        {[0, 50, 100].map((percent) => (
-          <line key={percent} x1={0} x2={W} y1={yOf(percent)} y2={yOf(percent)} className="grid" />
-        ))}
-        {charging.map(([start, end]) => (
-          <rect key={start} className="charging" x={xOf(Math.max(start, from))} y={PAD} width={Math.max(1, xOf(end) - xOf(Math.max(start, from)))} height={H - 2 * PAD} />
-        ))}
-        {stretches.map((list) => (list.length > 1 ? <polyline key={list[0].at} className="line" points={points(list)} /> : null))}
-        {guess != null && last && (
-          <>
-            <line className="now" x1={left} x2={left} y1={PAD} y2={H - PAD} />
-            <line className="guess" x1={left} y1={yOf(last.percent)} x2={W} y2={yOf(0)} />
-          </>
-        )}
-        {last && <circle className="dot" cx={xOf(last.at)} cy={yOf(last.percent)} r={3} />}
-        {pointed && (
-          <>
-            <line className="hover" x1={xOf(pointed.at)} x2={xOf(pointed.at)} y1={PAD} y2={H - PAD} />
-            <circle className="dot" cx={xOf(pointed.at)} cy={yOf(pointed.percent)} r={3} />
-          </>
-        )}
-      </svg>
-      <div className="battery-popup-foot">
-        {pointed && hover != null ? (
-          <span className="battery-popup-hover">{hoverText(pointed, raw[hover])}</span>
-        ) : (
-          <>
-            <span>{span > DAY ? t('7 days ago') : t('24 h ago')}</span>
-            <span>{t('Now')}</span>
-            {guess != null && <span>{guessText(guess)}</span>}
-          </>
-        )}
-      </div>
-    </>
+    <TimeGraph left={LEFT} levels={levels} levelText={(level) => percentText(level)} onPoint={onMove}>
+      {week ? <WeekTimes from={from} to={to} /> : <DayTimes from={from} to={to} left={LEFT} />}
+      {low >= levels.low && low <= levels.high && <line className="low" x1={LEFT} x2={GRAPH_W} y1={yOf(low)} y2={yOf(low)} />}
+      {charging.map(([start, end]) => {
+        const width = Math.max(4, xOf(end) - xOf(start))
+        const x = Math.min(xOf(start), GRAPH_W - width)
+        return (
+          <g key={start}>
+            <rect className="charging" x={x} y={bottom - 4} width={width} height={4} rx={1} />
+            <Zap className="charging" size={11} strokeWidth={0} x={Math.max(LEFT, Math.min(GRAPH_W - 11, x + width / 2 - 5.5))} y={bottom - 17} />
+          </g>
+        )
+      })}
+      <polyline className="gap" points={points(line)} />
+      {stretches.map((list) => (
+        <polyline key={list[0].at} className="line" points={points(list)} />
+      ))}
+      {empty != null && last && empty > now && (
+        <line className="guess" x1={xOf(last.at)} y1={yOf(last.percent)} x2={xOf(to)} y2={yOf(last.percent * (1 - (to - last.at) / (empty - last.at)))} />
+      )}
+      {pointed && <line className="hover" x1={xOf(pointed.at)} x2={xOf(pointed.at)} y1={2} y2={GRAPH_H - 2} />}
+      {dot && <circle className="dot" cx={xOf(dot.at)} cy={yOf(dot.percent)} r={4} />}
+    </TimeGraph>
   )
 }
 
-// Under the graph, for the reading under the mouse: "yesterday, 14:32 · ~40% (reads 53%) · 3.80 V"
-function hoverText(shown: Reading, raw: Reading) {
-  const day = new Date(shown.at).toDateString() === new Date().toDateString() ? '' : `${lowerFirst(nearDay(shown.at) ?? dayMonth(shown.at))}, `
-  const percent = Math.round(shown.percent)
-  const value = percent === raw.percent ? percentText(percent) : `~${percentText(percent)} ${t('(reads {percent})', { percent: percentText(raw.percent) })}`
-  const parts = [day + clockTime(shown.at), value]
-  if (raw.mv > 0) parts.push(`${decimal(raw.mv / 1000, 2)} V`)
-  return parts.join(' · ')
+// Under the 7 days: a line at each midnight, the names in the middle of their day, as many as fit
+function WeekTimes({ from, to }: { from: number; to: number }) {
+  const xOf = (at: number) => LEFT + ((at - from) / (to - from)) * (GRAPH_W - LEFT)
+  const every = Math.ceil(DAY_ROOM / (xOf(from + DAY) - LEFT))
+  const midnights: number[] = []
+  const day = new Date(from)
+  day.setHours(24, 0, 0, 0)
+  for (; day.getTime() <= to; day.setDate(day.getDate() + 1)) midnights.push(day.getTime())
+  return midnights.map((at, index) => (
+    <g key={at}>
+      <line className="grid" x1={xOf(at)} x2={xOf(at)} y1={GRAPH_PAD} y2={GRAPH_H - GRAPH_PAD} />
+      {index % every === 0 && (
+        <TimeLabel x={xOf(at + DAY / 2)} left={LEFT}>
+          {weekdayDay(at)}
+        </TimeLabel>
+      )}
+    </g>
+  ))
 }
 
-// Under the guess's right end: "~9 days", under a day "~14 h"
-function guessText(days: number) {
-  if (days >= 1) return plural(Math.round(days), '~{n} day', '~{n} days')
-  return t('~{n} h', { n: Math.max(1, Math.round(days * 24)) })
+// Right of the percent, for the reading under the mouse: "Yesterday, 14:32 · 3.80 V"
+function pointedText({ at, mv }: Reading) {
+  const near = nearDay(at)
+  const time = near === t('Today') ? clockTime(at) : `${near ?? weekdayDay(at)}, ${clockTime(at)}`
+  return mv > 0 ? `${time} · ${decimal(mv / 1000, 2)} V` : time
 }
 
 // One row per charge, newest first: when it was unplugged, how long it lasted, its drain per day,

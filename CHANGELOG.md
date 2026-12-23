@@ -13,6 +13,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** SyncR can lock by itself, when you’re away or with Win+L (PC only)
 - **New:** choose your own keyboard shortcuts: Settings → Shortcuts (PC only)
 - **New:** a message with Restart when SyncR crashes, no more empty window
+- **Better:** mouse battery graph: bigger, with percents, days and a guess ahead (PC only)
 - **Better:** phone: the lock opens and fades away with your fingerprint
 - **Better:** the PIN lock screen is lighter, like the phone’s (PC only)
 - **Better:** Settings: small drawings show some choices: Links, Games, Alerts, Video

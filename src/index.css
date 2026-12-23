@@ -5934,67 +5934,40 @@ button {
   white-space: nowrap;
 }
 
-.battery-popup-graph {
-  display: block;
-  overflow: visible;
+/* The reading under the mouse, right of its percent; what the mouse itself said (charging) above */
+.battery-popup-pointed {
+  align-self: last baseline;
+  margin-left: auto;
+  color: var(--text-dim);
+  line-height: 16px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-.battery-popup-graph .grid {
-  stroke: var(--border);
+.battery-popup .time-graph {
+  --reading: var(--text-blue);
 }
 
-.battery-popup-graph .now {
-  stroke: var(--border-strong);
-  stroke-dasharray: 2 2;
-}
-
-.battery-popup-graph .charging {
-  fill: var(--hl-blue);
-}
-
-.battery-popup-graph .line,
-.battery-popup-graph .guess {
+/* No reading there (PC off, mouse asleep): a thinner line between the two */
+.battery-popup .time-graph .gap {
   fill: none;
-  stroke: var(--text-blue);
-  stroke-width: 2;
-  stroke-linejoin: round;
+  stroke: var(--reading);
+  stroke-opacity: 0.45;
 }
 
-.battery-popup-graph .guess {
+.battery-popup .time-graph .guess {
+  stroke: var(--reading);
+  stroke-width: 2;
   stroke-dasharray: 5 4;
 }
 
-.battery-popup-graph .dot {
-  fill: var(--text-blue);
+.battery-popup .time-graph .low {
+  stroke: var(--error);
+  stroke-opacity: 0.7;
 }
 
-.battery-popup-graph .hover {
-  stroke: var(--text-dim);
-}
-
-.battery-popup-foot {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr; /* with a guess, "Now" sits under the middle line */
-  margin-top: 4px;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
-.battery-popup-foot > :nth-child(2):last-child {
-  grid-column: 3;
-  text-align: right;
-}
-
-.battery-popup-foot > :nth-child(3) {
-  text-align: right;
-}
-
-/* The reading under the mouse, in place of the three labels */
-.battery-popup-foot > .battery-popup-hover {
-  grid-column: 1 / -1;
-  text-align: center;
-  color: var(--text);
-  white-space: nowrap;
+.battery-popup .time-graph .charging {
+  fill: var(--reading);
 }
 
 .battery-popup-charges {
@@ -6030,14 +6003,56 @@ button {
   font-size: 12px;
 }
 
+/* The graph of the mouse battery's pop-up and of the Hardware one (TimeGraph.tsx); --reading: a
+   line's color */
+.time-graph {
+  display: block;
+  overflow: visible;
+}
+
+.time-graph text {
+  fill: var(--text-dim);
+  font-size: 11px;
+}
+
+.time-graph .grid {
+  stroke: var(--border);
+}
+
+.time-graph .midnight {
+  stroke: var(--border-strong);
+}
+
+.time-graph .line {
+  fill: none;
+  stroke: var(--reading);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.time-graph .hover {
+  stroke: var(--text-dim);
+}
+
+.time-graph .dot {
+  fill: var(--reading);
+  stroke: var(--bg-overlay);
+  stroke-width: 2;
+}
+
 /* ---------- Hardware graph (HardwareGraph.tsx, PC): by the Hardware widget ----------
    Mockup: .claude/mockups/hardware-graph.html, look A. */
 
+.strip-popup.battery-popup,
 .strip-popup.hardware-graph {
+  width: 340px;
+}
+
+.hardware-graph {
   --hardware-cpu: #5b95e6; /* told apart by color-blind eyes too */
   --hardware-gpu: #5fb374;
   --hardware-memory: #b07ef0;
-  width: 340px;
 }
 
 .hardware-graph .cpuTemp,
@@ -6103,38 +6118,6 @@ button {
   border-radius: 1px;
   background: var(--reading);
   vertical-align: middle;
-}
-
-.hardware-graph-plot {
-  display: block;
-  overflow: visible;
-}
-
-.hardware-graph-plot text {
-  fill: var(--text-dim);
-  font-size: 11px;
-}
-
-.hardware-graph-plot .grid {
-  stroke: var(--border);
-}
-
-.hardware-graph-plot .line {
-  fill: none;
-  stroke: var(--reading);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.hardware-graph-plot .hover {
-  stroke: var(--text-dim);
-}
-
-.hardware-graph-plot .dot {
-  fill: var(--reading);
-  stroke: var(--bg-overlay);
-  stroke-width: 2;
 }
 
 /* ---------- Air purifier remote (PurifierRemote.tsx, PC): over its taskbar strip ----------
