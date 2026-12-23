@@ -618,7 +618,7 @@ export const settings = {
   'needs PawnIO': 'requiert PawnIO',
   'needs the helper': 'requiert l’assistant',
   'helper stopped': 'assistant arrêté',
-  'helper needs an update': 'assistant à mettre à jour',
+  'helper outdated': 'assistant obsolète',
   // The phone's notifications on the PC (PhoneButton.tsx, PhoneCards.tsx)
   'Phone notifications': 'Notifications du téléphone',
   '{n} notification on the phone': '{n} notification sur le téléphone',

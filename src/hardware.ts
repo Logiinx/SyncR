@@ -124,6 +124,7 @@ const heat: Partial<Record<HotSensor, number>> = {} // each temperature's color 
 // Whether this GPU has a memory temperature (null: not asked yet since SyncR started). Once seen it
 // stays, so one failed reading doesn't hide its rows.
 let memTemp: boolean | null = null
+let helperGone: number | null = null // since when the admin helper doesn't answer (helperGoneSince)
 
 export function saveHardware(change: Partial<HardwareSettings>) {
   current = { ...current, ...change }
@@ -180,6 +181,7 @@ export function startHardware() {
     // Only a reading that was asked for it says the GPU has none (one under an older config can come late)
     else if (memTemp === null && last.sensors.includes('gpuMemTemp')) memTemp = false
     updateHeat(last)
+    helperGone = helperGoneSince(helperGone, last)
     recordReading(last, current.shown) // the graph's history
     sendWidget(last)
   })
@@ -449,6 +451,23 @@ export function heatLevel(sensor: Sensor) {
   return (heat as Partial<Record<Sensor, number>>)[sensor] ?? 0
 }
 
+// The admin helper was set up but gives no CPU temperature or power any more: what to say in their
+// place, in the widget and Settings (null: it answers, or was never set up)
+export function helperGoneText(state: HelperState | null) {
+  if (state === 'notRunning') return t('helper stopped')
+  if (state === 'outdated') return t('helper outdated')
+  return null
+}
+
+// Since when it's gone (ms), after this reading, from the one before
+export function helperGoneSince(before: number | null, r: Pick<HardwareReadings, 'cpuTempState' | 'at'>) {
+  if (r.cpuTempState !== 'notRunning' && r.cpuTempState !== 'outdated') return null
+  return Math.min(before ?? r.at, r.at)
+}
+
+// The widget says it only after this long: the helper may start after SyncR, or be updating
+export const HELPER_WAIT = 10_000
+
 // The widget's hardware, in order, with their readings in Settings → Hardware's order
 export const WIDGET_GROUPS = [
   { icon: 'cpu', sensors: ['cpuTemp', 'cpuLoad', 'cpuPower', 'cpuClock'] },
@@ -456,21 +475,29 @@ export const WIDGET_GROUPS = [
   { icon: 'memory', sensors: ['ram'] },
 ] as const
 
+// The readings that need the admin helper. Both ticked: the widget says it's gone in the first one's place only
+const HELPER_SENSORS = ['cpuTemp', 'cpuPower'] as const
+
 // What the widget shows for these readings (hardware_widget.rs draws it): the ticked readings this
-// PC gives, under their hardware's name. Nothing to show: no widget.
+// PC gives, under their hardware's name. Nothing to show: no widget. The admin helper gone: its
+// line stays and says so (`fix`: a click on it opens Settings → Hardware monitor).
 function sendWidget(r: HardwareReadings | null) {
   if (!isPcApp()) return
   const { place, onTop, hideFullScreen, locked, look, theme, frame, size, background, clickThrough } = { ...current, ...preview }
+  const gone = r && helperGone !== null && r.at - helperGone >= HELPER_WAIT ? helperGoneText(r.cpuTempState) : null
+  const goneSensor = gone && HELPER_SENSORS.find((sensor) => current.shown.includes(sensor))
   const groups = !r || !current.on
     ? []
     : WIDGET_GROUPS.map(({ icon, sensors }) => ({
         title: groupName(icon, look === 'tiles' ? null : r), // tiles are narrow: "CPU", "GPU" (look B shows none)
         icon,
         rows: sensors.flatMap((sensor) => {
+          // In orange, like a warm temperature; counts as one in look B, so the load stays dim
+          if (gone && sensor === goneSensor) return [{ label: sensorLabel(sensor, true), value: gone, heat: 1, bar: null, temperature: true, fix: true }]
           const value = current.shown.includes(sensor) ? valueText(sensor, r) : null
           if (value === null) return []
           const temperature = (HOT_SENSORS as readonly Sensor[]).includes(sensor)
-          return [{ label: sensorLabel(sensor, true), value, heat: heatLevel(sensor), bar: barFull(sensor, r), temperature }]
+          return [{ label: sensorLabel(sensor, true), value, heat: heatLevel(sensor), bar: barFull(sensor, r), temperature, fix: false }]
         }),
       })).filter((group) => group.rows.length > 0)
   const animations = animationsOn() // its fade under the mouse while clicks go through

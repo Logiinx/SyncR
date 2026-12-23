@@ -382,6 +382,12 @@ fn close() {
   });
 }
 
+// SyncR in front, on this owner's page in Settings
+pub fn open_settings(app: &AppHandle, owner: Owner) {
+  let _ = app.emit_to("main", &format!("{}-open", owner.module()), ());
+  crate::show_main(app);
+}
+
 // From the menu's page: "loaded" (its page is in, hidden), "ready" (the menu is drawn: show it),
 // "choice" (a changed option, for the main window: hardware.ts, spotify.ts), "settings" (the
 // owner's settings…), "close". Whose menu it is comes from here, not from the page.
@@ -420,8 +426,7 @@ pub fn widget_menu(app: AppHandle, action: String, choice: Option<serde_json::Va
       let _ = app.emit_to("main", &format!("{}-menu", owner.module()), choice);
     }
     "settings" => {
-      let _ = app.emit_to("main", &format!("{}-open", owner.module()), ());
-      crate::show_main(&app);
+      open_settings(&app, owner);
     }
     "close" => {
       lock(&STATE).stage = Stage::Closing;

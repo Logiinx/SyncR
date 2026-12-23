@@ -6,7 +6,8 @@
 // It lives inside the desktop: a child of the desktop's icon view (Explorer's), so it sits under
 // every window, never comes to the front, and stays on Win+D. "Always on top": a window of its own
 // instead, above the others. Dragged anywhere to move it (not when locked); where it's left goes
-// back to the page, which saves it. Right-click: its menu (widget_menu.rs). Left click: its graph. First time: top left of the 2nd monitor (the
+// back to the page, which saves it. Right-click: its menu (widget_menu.rs). Left click: its graph; on the
+// line saying the admin helper is gone (Row::fix), Settings → Hardware monitor. First time: top left of the 2nd monitor (the
 // main one if there's only one); while the saved place's monitor is gone, that same corner, then
 // back where it was once the monitor returns (widget_place::place_now).
 // "Hide during full screen" (on by default, only when always on top): gone while a full-screen app
@@ -48,11 +49,11 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeySt
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor,
   GetCursorPos, GetMessageW, GetParent, GetWindow, GetWindowLongPtrW, GetWindowRect, IsWindow, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage,
-  RegisterClassExW, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
+  RegisterClassExW, SetCursor, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
   UpdateLayeredWindow, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GW_HWNDPREV, HC_ACTION, HHOOK, MSLLHOOKSTRUCT, HTCAPTION,
-  HTCLIENT, HWND_TOP, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, ULW_ALPHA, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY,
+  HTCLIENT, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, ULW_ALPHA, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY,
   WM_DISPLAYCHANGE, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEWHEEL, WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_NCRBUTTONUP, WM_RBUTTONDOWN,
-  WM_RBUTTONUP, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+  WM_RBUTTONUP, WM_SETCURSOR, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_LAYERED, WS_EX_NOACTIVATE,
   WS_EX_NOPARENTNOTIFY, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WH_MOUSE_LL, WHEEL_DELTA,
 };
 use windows_sys::Win32::System::SystemServices::MK_CONTROL;
@@ -208,6 +209,8 @@ pub struct Row {
   bar: Option<f32>, // how full its bar is in look D (0–1); none for readings without a top
   #[serde(default)]
   temperature: bool, // look B shows temperatures in the text color, the rest dim
+  #[serde(default)]
+  fix: bool, // says the admin helper is gone, instead of a value: a click on it opens the settings
 }
 
 #[derive(Clone, PartialEq, serde::Deserialize)]
@@ -349,6 +352,8 @@ thread_local! {
   static FULL_SCREEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
   // Where a drag started (a slow click starts one too)
   static DRAG_FROM: std::cell::Cell<Option<(i32, i32)>> = const { std::cell::Cell::new(None) };
+  // Where the line to click is (Row::fix), in pixels from the widget's corner: left, top, right, bottom
+  static FIX: std::cell::Cell<Option<[i32; 4]>> = const { std::cell::Cell::new(None) };
 }
 
 fn run(start: u64) {
@@ -452,6 +457,28 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
   }
 }
 
+// This point on screen is on the line to click (Row::fix)
+fn on_fix(window: HWND, x: i32, y: i32) -> bool {
+  let (Some([left, top, right, bottom]), Some(corner)) = (FIX.get(), window_place(window)) else { return false };
+  let (x, y) = (x - corner.0, y - corner.1);
+  x >= left && x < right && y >= top && y < bottom
+}
+
+// A left click: the settings from the line to click, the graph from anywhere else
+fn clicked(window: HWND, fix: bool) {
+  if !fix {
+    return widget_menu::open_popup(Owner::Hardware, window);
+  }
+  if let Some(app) = lock(&APP).clone() {
+    widget_menu::open_settings(&app, Owner::Hardware);
+  }
+}
+
+// A mouse message's two numbers (they can be negative: a monitor on the left)
+fn point_of(lparam: LPARAM) -> (i32, i32) {
+  ((lparam & 0xffff) as u16 as i16 as i32, ((lparam >> 16) & 0xffff) as u16 as i16 as i32)
+}
+
 unsafe extern "system" fn widget_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
   match message {
     // Anywhere on it counts as its title bar: dragging it moves it (Windows does the moving).
@@ -476,22 +503,35 @@ unsafe extern "system" fn widget_proc(window: HWND, message: u32, wparam: WPARAM
       0
     }
     WM_NCRBUTTONDOWN | WM_RBUTTONDOWN | WM_CONTEXTMENU => 0,
-    // Left click: its graph. Not locked, it's a press on the "title bar": Windows keeps it until the
+    // The hand over the line to click, else Windows' arrow
+    WM_SETCURSOR => {
+      let mut mouse = POINT { x: 0, y: 0 };
+      if unsafe { GetCursorPos(&mut mouse) } != 0 && on_fix(window, mouse.x, mouse.y) {
+        unsafe { SetCursor(LoadCursorW(null_mut(), IDC_HAND)) };
+        return 1;
+      }
+      unsafe { DefWindowProcW(window, message, wparam, lparam) }
+    }
+    // Left click: its graph, or the settings (clicked). Not locked, it's a press on the "title bar": Windows keeps it until the
     // button is let go, dragging the widget meanwhile if the mouse moves (a quick click starts no
     // drag, so no WM_EXITSIZEMOVE: measured). Still in its place then: a click. The button still
     // down: Escape ended a drag.
     WM_NCLBUTTONDOWN => {
       let from = window_place(window);
+      let (x, y) = point_of(lparam); // on screen
+      let fix = on_fix(window, x, y);
       let result = unsafe { DefWindowProcW(window, message, wparam, lparam) };
       let let_go = unsafe { GetKeyState(VK_LBUTTON as i32) } >= 0;
       if let_go && from.is_some() && window_place(window) == from {
-        widget_menu::open_popup(Owner::Hardware, window);
+        clicked(window, fix);
       }
       result
     }
     // Locked
     WM_LBUTTONUP => {
-      widget_menu::open_popup(Owner::Hardware, window);
+      let (x, y) = point_of(lparam); // from the widget's corner
+      let corner = window_place(window).unwrap_or((0, 0));
+      clicked(window, on_fix(window, corner.0 + x, corner.1 + y));
       0
     }
     // A click never takes the focus from the app in front
@@ -721,6 +761,7 @@ fn hide(local: &mut Local) {
   unhook(local);
   local.parent = null_mut();
   local.drawn = None;
+  FIX.set(None);
   local.opacity = 255;
   unsafe {
     if !widget.is_null() && IsWindow(widget) != 0 {
@@ -756,9 +797,9 @@ fn draw_and_place(local: &mut Local, content: &Content) -> bool {
   }
   let Some(painter) = local.painter.as_ref() else { return false };
 
-  // Another look starts over too
+  // Another look starts over too, and the line saying the helper is gone (wider: narrow again after)
   let labels: Vec<String> = std::iter::once(content.look.clone())
-    .chain(content.groups.iter().flat_map(|group| std::iter::once(group.title.clone()).chain(group.rows.iter().map(|row| row.label.clone()))))
+    .chain(content.groups.iter().flat_map(|group| std::iter::once(group.title.clone()).chain(group.rows.iter().map(|row| if row.fix { row.value.clone() } else { row.label.clone() }))))
     .collect();
   if local.widest.0 != labels {
     local.widest = (labels, Vec::new());
@@ -769,8 +810,9 @@ fn draw_and_place(local: &mut Local, content: &Content) -> bool {
     None
   } else {
     let look = Look::from(&style.0);
-    let Some((picture, pieces)) = painter.draw(&content.groups, look, &colors(&style.1, &style.2, style.3), scale, &local.widest.1) else { return false };
+    let Some((picture, pieces, fix)) = painter.draw(&content.groups, look, &colors(&style.1, &style.2, style.3), scale, &local.widest.1) else { return false };
     local.widest.1 = pieces;
+    FIX.set(fix.map(|area| [area.left, area.top, area.right, area.bottom].map(|side| (side * scale).round() as i32)));
     Some(picture)
   };
   let (width, height) = match (&picture, &local.drawn) {
@@ -952,9 +994,9 @@ impl Painter {
 
   // The widget as a see-through picture at this scale (Windows' scaling × the widget's size), and
   // the width of each of its pieces in DIPs (A and D: the box, C: each tile, B: each value), each
-  // at least its width in `least` (same order), so it doesn't shrink back each second. None if
-  // Windows' drawing failed.
-  fn draw(&self, groups: &[Group], look: Look, colors: &Colors, scale: f32, least: &[f32]) -> Option<(Canvas, Vec<f32>)> {
+  // at least its width in `least` (same order), so it doesn't shrink back each second. Then where
+  // the line to click is (Row::fix, DIPs). None if Windows' drawing failed.
+  fn draw(&self, groups: &[Group], look: Look, colors: &Colors, scale: f32, least: &[f32]) -> Option<(Canvas, Vec<f32>, Option<D2D_RECT_F>)> {
     let groups: Vec<&Group> = groups.iter().filter(|group| !group.rows.is_empty()).collect();
     let least = |index: usize| least.get(index).copied().unwrap_or(0.0);
     let snap = |dips: f32| (dips * scale).round() / scale;
@@ -976,6 +1018,7 @@ impl Painter {
     let mut marks: Vec<Mark> = Vec::new();
     let mut boxes: Vec<D2D_RECT_F> = Vec::new();
     let mut pieces: Vec<f32> = Vec::new();
+    let mut fix: Option<D2D_RECT_F> = None;
     let (width, height); // the whole picture's, on whole pixels
     match look {
       // A and D: one box, per hardware its icon and name, then a row per value (label left, value
@@ -1010,6 +1053,9 @@ impl Painter {
         boxes.push(D2D_RECT_F { left: 0.0, top: 0.0, right: width, bottom: height });
         for (top, value, row) in rows {
           let x = width - PAD_SIDE - value.width;
+          if row.fix {
+            fix = Some(D2D_RECT_F { left: PAD_SIDE + INDENT, top, right: width - PAD_SIDE, bottom: top + line_height });
+          }
           marks.push(Mark::Text { text: value, x, y: at(top, row_y), ink: heat_ink(row.heat, Ink::Text) });
           // D: the track across the row, then the bar over it from the left, on whole pixels
           if let Some(full) = row.bar.filter(|_| bars) {
@@ -1029,6 +1075,7 @@ impl Painter {
       Look::Tiles => {
         let big_y = baseline(BIG_SIZE, BIG_LINE, false);
         let small_y = baseline(SMALL_SIZE, SMALL_LINE, false);
+        let words_y = baseline(FONT_SIZE, BIG_LINE, false);
         let mut x = 0.0;
         let mut tallest: f32 = 0.0;
         for (index, group) in groups.iter().enumerate() {
@@ -1038,14 +1085,16 @@ impl Painter {
           let left = snap(x);
           let (first, rest) = group.rows.split_first()?;
           let title = self.text(&group.title, &self.semibold)?;
-          let big = self.text(&first.value, &self.big)?;
+          // Words instead of a number (the helper is gone): too long for the big size
+          let (big_format, big_y) = if first.fix { (&self.regular, words_y) } else { (&self.big, big_y) };
+          let big = self.text(&first.value, big_format)?;
           let mut widest = least(index).max(TILE_LEAST).max(PAD_SIDE + INDENT + title.width + PAD_SIDE).max(PAD_SIDE + big.width + PAD_SIDE);
           let mut rows = Vec::new();
           for row in rest {
             let label = self.text(&row.label, &self.small)?;
             let value = self.text(&row.value, &self.small)?;
             widest = widest.max(PAD_SIDE + label.width + SMALL_GAP + value.width + PAD_SIDE);
-            rows.push((label, value, row.heat));
+            rows.push((label, value, row));
           }
           pieces.push(widest);
           let tile = whole(widest);
@@ -1053,13 +1102,19 @@ impl Painter {
           marks.push(Mark::Icon { icon: &group.icon, x: snap(left + PAD_SIDE), y: icon_top(top, ROW) });
           marks.push(Mark::Text { text: title, x: left + PAD_SIDE + INDENT, y: at(top, title_y), ink: Ink::Text });
           top += ROW;
+          if first.fix {
+            fix = Some(D2D_RECT_F { left: left + PAD_SIDE, top, right: left + tile - PAD_SIDE, bottom: top + BIG_LINE });
+          }
           marks.push(Mark::Text { text: big, x: left + PAD_SIDE, y: at(top, big_y), ink: heat_ink(first.heat, Ink::Text) });
           top += BIG_LINE;
-          for (label, value, heat) in rows {
+          for (label, value, row) in rows {
             let y = at(top, small_y);
+            if row.fix {
+              fix = Some(D2D_RECT_F { left: left + PAD_SIDE, top, right: left + tile - PAD_SIDE, bottom: top + SMALL_LINE });
+            }
             marks.push(Mark::Text { text: label, x: left + PAD_SIDE, y, ink: Ink::Dim });
             let value_x = left + tile - PAD_SIDE - value.width;
-            marks.push(Mark::Text { text: value, x: value_x, y, ink: heat_ink(heat, Ink::Text) });
+            marks.push(Mark::Text { text: value, x: value_x, y, ink: heat_ink(row.heat, Ink::Text) });
             top += SMALL_LINE;
           }
           tallest = tallest.max(top + PAD_BOTTOM);
@@ -1097,6 +1152,9 @@ impl Painter {
             let value = self.text(&row.value, &self.regular)?;
             let place = least(pieces.len()).max(value.width);
             pieces.push(place);
+            if row.fix {
+              fix = Some(D2D_RECT_F { left: x, top: 0.0, right: x + place, bottom: LINE_HEIGHT });
+            }
             let main = row.temperature || (!has_temperature && number == 0);
             let ink = heat_ink(row.heat, if main { Ink::Text } else { Ink::Dim });
             marks.push(Mark::Text { x: x + place - value.width, y: text_y, ink, text: value });
@@ -1186,7 +1244,7 @@ impl Painter {
       }
       target.EndDraw(None, None).ok()?;
     }
-    Some((canvas, pieces))
+    Some((canvas, pieces, fix))
   }
 }
 

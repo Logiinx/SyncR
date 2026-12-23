@@ -18,6 +18,7 @@ import {
   fullScreenDesc,
   groupName,
   heatLevel,
+  helperGoneText,
   hasMemTemp,
   saveHardware,
   toggleHardware,
@@ -265,7 +266,5 @@ function helperText(state: HelperState | null, failed: boolean) {
   if (failed && state !== 'ok') return t('setup failed')
   if (state === 'noPawnio') return t('needs PawnIO')
   if (state === 'noHelper') return t('needs the helper')
-  if (state === 'notRunning') return t('helper stopped')
-  if (state === 'outdated') return t('helper needs an update')
-  return undefined
+  return helperGoneText(state) ?? undefined
 }
