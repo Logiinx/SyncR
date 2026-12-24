@@ -56,7 +56,7 @@ test('a watched playlist video copied again: not watched any more, or the Queue 
   expect(result).toMatchObject({ kind: 'queued', already: false }) // it wasn't showing there
 })
 
-test('“Already in the queue” only for one that showed there', async () => {
+test('“Already in the Queue” only for one that showed there', async () => {
   answer = { video: { id: 'youtube-a', watched: false, duration: 60 }, already: null } // played from a note's link before
   expect(await openPastedLink(new URL('https://youtu.be/aaaaaaaaaaa'))).toMatchObject({ already: false })
   answer = { ...answer, already: 'towatch' }

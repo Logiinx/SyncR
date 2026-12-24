@@ -480,7 +480,7 @@ export const settings = {
   'From this time, once, when the battery would get to the low level before the end of the next day.':
     'À partir de cette heure, une fois, quand la batterie atteindrait le niveau faible avant la fin du lendemain.',
   // The strip's pop-up (MouseBatteryPopup.tsx)
-  'Mouse battery settings': 'Paramètres de la batterie de la souris',
+  'Mouse battery settings': 'Paramètres Batterie souris',
   Charging: 'En charge',
   '(reads {percent})': '(indique {percent})',
   'Charging since {time}': 'En charge depuis {time}',

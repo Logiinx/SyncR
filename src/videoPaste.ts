@@ -240,7 +240,7 @@ export async function pasteLink(url: URL | null, fromShortcut: boolean) {
     else if (result.kind === 'queued') action = { kind: 'queue' }
     else if (result.added && !fromShortcut) action = { kind: 'show', id: result.followId }
     const queuedHere = result.kind === 'queued' && !fromShortcut
-    showLine(queuedHere ? { busy: false, done: true, message: result.already ? t('Already in the queue') : t('Added to queue') } : null, at)
+    showLine(queuedHere ? { busy: false, done: true, message: result.already ? t('Already in the Queue') : t('Added to queue') } : null, at)
     if (result.kind !== 'video' && result.kind !== 'queued') bringUp()
   } catch (e) {
     if (at !== pasteAt) return

@@ -167,18 +167,18 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
         className={`reminder-alert bar-card queued-card${fading ? ' fading' : ''}`}
         style={{ '--card-edge': color, '--queued-color': color, '--countdown': `${QUEUED_FADE_SECONDS}s` } as CSSProperties}
       >
-        <button className="reminder-alert-body" onClick={onOpen} title={t('Show the queue')}>
+        <button className="reminder-alert-body" onClick={onOpen} title={t('Show the Queue')}>
           <span className="video-alert-main">
             <span className="queued-thumb">
               {video.thumbnail ? <img className="video-alert-thumb" src={video.thumbnail} alt="" /> : <span className="video-alert-thumb" />}
               <span className="queued-badge">{note.already ? <List size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3.5} />}</span>
             </span>
             <span className="video-alert-text">
-              <span className="reminder-alert-text queued-heading">{note.already ? t('Already in the queue') : t('Added to queue')}</span>
-              <span className="queued-title">{video.title}</span>
+              <span className="reminder-alert-text queued-heading">{note.already ? t('Already in the Queue') : t('Added to queue')}</span>
+              <span className="queued-title" title={video.title}>{video.title}</span>
               <span className="queued-meta">
                 <VideoLogo platform={video.platform} size={12} />
-                <span className="mail-alert-account">{note.channel}</span>
+                <span className="mail-alert-account" title={note.channel}>{note.channel}</span>
                 {video.duration > 0 && <span className="queued-length">· {videoClock(video.duration)}</span>}
               </span>
             </span>

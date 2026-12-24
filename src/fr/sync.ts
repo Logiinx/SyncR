@@ -72,7 +72,7 @@ export const sync = {
   'Changes on this PC are waiting to be sent.': 'Des modifications sur ce PC attendent d’être envoyées.',
   'Changes on this phone are waiting to be sent.': 'Des modifications sur ce téléphone attendent d’être envoyées.',
   'Changes in this browser are waiting to be sent.': 'Des modifications dans ce navigateur attendent d’être envoyées.',
-  'Changes will sync when you’re back online.': 'Les modifications partiront à votre retour en ligne.',
+  'Changes will sync when you’re back online.': 'Les modifications seront synchronisées à votre retour en ligne.',
   'Tries again every minute.': 'Nouvel essai chaque minute.',
   'The one you created on your other device.': 'Celle créée sur votre autre appareil.',
   'Your notes are encrypted with it before they go to Dropbox.': 'Vos notes sont chiffrées avec elle avant d’aller sur Dropbox.',

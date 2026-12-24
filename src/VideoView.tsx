@@ -1367,11 +1367,11 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     onClick: () => setShowQueue(!showQueue),
   })
   const queueRewatchItem: MenuItem = {
-    label: t('Rewatch items in the queue'),
+    label: t('Rewatch items in the Queue'),
     icon: Repeat,
     checked: queueRewatch,
     disabled: list !== 'towatch' || !showQueue,
-    hint: list !== 'towatch' ? t('Only in To watch') : !showQueue ? t('Queue hidden') : t('Rewatch’s videos in To watch’s queue too'),
+    hint: list !== 'towatch' ? t('Only in To watch') : !showQueue ? t('Queue hidden') : t('Rewatch’s videos in To watch’s Queue too'),
     onClick: () => setQueueRewatch(!queueRewatch),
   }
   // A channel's waiting screen at its videos' start (the player's ⏩, DECISIONS.md "VOD start skip"):
