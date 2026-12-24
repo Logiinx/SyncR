@@ -3,7 +3,7 @@ import { Ban, RotateCcw } from 'lucide-react'
 import { t } from './i18n'
 import { SettingRow } from './SettingsCard'
 import {
-  CORNERS, checkKeys, cornerName, defaultKeys, heldText, keysText, onKeysRefused, resetShortcut, setShortcut, shortcutKeys, shortcutName, useChangedShortcuts,
+  CORNERS, checkKeys, cornerName, defaultKeys, heldText, keysText, onKeysRefused, resetShortcut, retryTakenShortcuts, setShortcut, shortcutKeys, shortcutName, useChangedShortcuts,
   useTakenShortcuts, waitForKeys, type ShortcutId,
 } from './shortcuts'
 
@@ -31,6 +31,7 @@ function Row({ ids, desc, about, label }: { ids: ShortcutId[]; desc?: string; ab
   const controls = useRef<HTMLSpanElement>(null)
   const name = shortcutName(ids[0])
   const several = ids.length > 1
+  useEffect(retryTakenShortcuts, [])
 
   useEffect(() => {
     if (!waiting) return

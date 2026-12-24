@@ -6,7 +6,7 @@ import AppRuleLine, { AppIcon, TitleRows, appColor } from './AppRuleLine'
 import ContextMenu from './ContextMenu'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import ShortcutRow, { CornersRow } from './ShortcutRow'
-import { retryTakenShortcuts, shortcutName, useShortcutText } from './shortcuts'
+import { shortcutName, useShortcutText } from './shortcuts'
 import { t } from './i18n'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 import { appOn, changeWindowApp, checkIconSizes, deleteWindowApp, setHideBorders, setWindowLayoutOn, useWindowLayout, type WindowApp } from './windowLayout'
@@ -19,7 +19,6 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
   const settings = useWindowLayout()
   const saveKeys = useShortcutText('saveWindow')
   useEffect(checkIconSizes, [])
-  useEffect(retryTakenShortcuts, [])
   return (
     <>
       <ModuleSwitch

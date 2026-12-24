@@ -120,12 +120,15 @@ describe('anywhere in Windows', () => {
     expect(sent.at(-1)!.keys.quickCard).toBeUndefined()
   })
 
-  it('tries the taken ones again, and hears about keys another app has', () => {
+  it('tries the taken ones again, and hears about keys another app has', async () => {
     const count = sent.length
     retryTakenShortcuts()
+    await Promise.resolve()
     expect(sent).toHaveLength(count)
     events.get('shortcuts-taken')!({ payload: ['lock'] })
+    retryTakenShortcuts() // one per row on the page, sent once
     retryTakenShortcuts()
+    await Promise.resolve()
     expect(sent).toHaveLength(count + 1)
     events.get('shortcuts-taken')!({ payload: [] })
     const refused = vi.fn()

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import Dialog from './Dialog'
 import ShortcutRow, { CornersRow } from './ShortcutRow'
 import { SettingRow } from './SettingsCard'
@@ -14,7 +14,7 @@ import { usePerformanceOverlay } from './performanceOverlay'
 import { useSpotify } from './spotify'
 import { usePairing } from './phoneLink'
 import { usePinLock } from './appLock'
-import { resetShortcuts, retryTakenShortcuts, useChangedShortcuts, type ShortcutId } from './shortcuts'
+import { resetShortcuts, useChangedShortcuts, type ShortcutId } from './shortcuts'
 
 // Settings → Shortcuts (user, 2026-12-16; mockup shortcuts-page.html 1A): every SyncR shortcut,
 // in groups by where it works. The ones with an id can be changed (ShortcutRow.tsx, on the PC; user,
@@ -41,7 +41,6 @@ export default function ShortcutsSection() {
   const pinLock = usePinLock() // Lock SyncR too (appLock.ts)
   const video = hasVideo() && videoAllowed && videoModule
   const widgets = pc && (hardware.on || spotify.on)
-  useEffect(retryTakenShortcuts, [])
 
   // Key names in the page's language (French: Maj, Espace, Entrée, Échap…), joined by "+"
   const shift = t('Shift|key')

@@ -1,7 +1,5 @@
-import { useEffect } from 'react'
 import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
-import { retryTakenShortcuts } from './shortcuts'
 import { percentText, secondsText, t } from './i18n'
 import {
   DARKEN_AFTER_DEFAULT,
@@ -22,7 +20,6 @@ export default function BlackScreenSection() {
   const settings = useBlackScreen()
   const { monitors, main, names } = useMonitors()
   const { screens, ratio } = layout(monitors, main, names)
-  useEffect(retryTakenShortcuts, [])
 
   // The first time it's turned on, every screen but the main one is picked
   function toggle(on: boolean) {

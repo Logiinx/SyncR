@@ -315,9 +315,16 @@ export function startShortcuts() {
 
 export const useTakenShortcuts = () => useSyncExternalStore(subscribe, () => taken)
 
-// A page showing them opened: tried again, the other app may have let go
+// A page showing some of them opened: tried again, the other app may have let go. Each row asks
+// (ShortcutRow.tsx), so it's sent once for all of them.
+let retrying = false
 export function retryTakenShortcuts() {
-  if (taken.length) send()
+  if (retrying || !taken.length) return
+  retrying = true
+  queueMicrotask(() => {
+    retrying = false
+    send()
+  })
 }
 
 // ---------- In SyncR's window ----------
