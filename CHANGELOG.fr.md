@@ -8,6 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** les dernières vidéos d’une chaîne s’ouvrent en douceur : sans flash, images d’un coup
 - **Corrigé :** YouTube : « Aller à un moment » et l’heure au survol ne faisaient rien
 - **Corrigé :** YouTube : les sous-titres lents à arriver s’éteignaient aussitôt
+- **Corrigé :** bandes noires quand la fenêtre vidéo n’était plus agrandie
 - **Corrigé :** Tout marquer comme vu prenait toutes les vidéos, pas seulement celles affichées
 - **Corrigé :** Effacer les vidéos vues ignorait la recherche et les effaçait toutes
 - **Corrigé :** le bouton Suivre des dernières vidéos d’une chaîne ne pouvait pas être validé
@@ -16,9 +17,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** une vidéo ajoutée à une file d’attente pleine en disparaissait
 - **Corrigé :** Annuler pendant la recherche d’une chaîne ou d’une playlist l’ajoutait quand même
 - **Corrigé :** vidéos Twitch prises pour réservées aux abonnés quand Twitch était surchargé
+- **Corrigé :** un double clic sur une vidéo ouvrait sa fenêtre deux fois
+- **Corrigé :** Autre POV : une recherche lente pouvait lancer le mauvais streamer
 - **Corrigé :** l’épisode suivant ne rejoignait pas toujours la file d’attente
 - **Corrigé :** les titres plus clairs repartaient dans les dernières vidéos d’une chaîne
-- **Petites corrections :** règles et noms des dossiers, nombre de vidéos glissées, jeux des lives Twitch
+- **Petites corrections :** règles et noms des dossiers, nombre de vidéos glissées, jeux des lives Twitch, noms d’Autre POV
 
 **Application**
 - **Amélioré :** téléphone : mises à jour en un appui, sans la question d’Android
@@ -50,6 +53,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** un jeu remis dans À acheter en repartait si vous l’avez sur Steam
 - **Corrigé :** pas de prix sur un jeu tout juste ajouté à À acheter
 - **Corrigé :** un jeu glissé s’écartait de la souris si l’échelle n’est pas à 100 % (PC uniquement)
+- **Corrigé :** le son d’une bande-annonce continuait avec SyncR dans la zone de notification (PC uniquement)
 - **Corrigé :** graphique des prix et prochaines soldes dépassés après des jours sans redémarrer
 - **Corrigé :** Steam restait non connecté si vous fermiez les Paramètres juste après avoir collé
 - **Corrigé :** « Pas en vente » sur tous les jeux quand Steam était en panne

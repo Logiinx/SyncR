@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** a channel’s latest videos open smoothly: no flash, pictures all at once
 - **Fixed:** YouTube: “Go to a time” and the time of day on hover did nothing
 - **Fixed:** YouTube: subtitles went back off when they were slow to arrive
+- **Fixed:** black bars once the video window was no longer maximized
 - **Fixed:** Mark all as watched took every video, not only those shown
 - **Fixed:** Clear watched videos ignored the search and cleared them all
 - **Fixed:** the Follow button of a channel’s latest videos couldn’t be confirmed
@@ -16,9 +17,11 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a video added to a full Queue disappeared from it
 - **Fixed:** Cancel while a channel or playlist was being looked up still added it
 - **Fixed:** Twitch videos taken for subscribers only when Twitch was busy
+- **Fixed:** a double click on a video opened its window twice
+- **Fixed:** Other POV: a slow search could play the wrong streamer
 - **Fixed:** the next episode sometimes didn’t join the Queue
 - **Fixed:** clearer titles went back to the originals in a channel’s latest videos
-- **Small fixes:** clearer folder rules, full folder names, drag count, games of Twitch lives
+- **Small fixes:** folder rules and names, drag count, games of lives, Other POV names
 
 **App**
 - **Better:** phone: updates install with one tap, without Android’s question
@@ -50,6 +53,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a game you put back in To buy left it again if you own it on Steam
 - **Fixed:** no price on a game you had just added to To buy
 - **Fixed:** a dragged game drifted from the mouse when the scale isn’t 100% (PC only)
+- **Fixed:** a trailer’s sound went on after closing SyncR to the tray (PC only)
 - **Fixed:** price chart and next sales out of date after days without a restart
 - **Fixed:** Steam stayed unconnected if you closed Settings right after pasting
 - **Fixed:** “Not sold” on every game while Steam was down
