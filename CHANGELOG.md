@@ -22,6 +22,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** the PIN lock screen is lighter, like the phone’s (PC only)
 - **Better:** Settings: small drawings show some choices: Links, Games, Alerts, Video
 - **Better:** Settings search knows other words, like “zoom” or “dark”
+- **Better:** squarer look: small counts, windows and the bar for picked videos
 - **Better:** hardware widget says when its admin helper stopped (PC only)
 - **Better:** Hardware monitor and Window Layout settings show the admin helper (PC only)
 - **Changed:** Hardware is now called Hardware monitor (PC only)

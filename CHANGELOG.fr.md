@@ -22,6 +22,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** écran du code PIN plus léger, comme sur le téléphone (PC uniquement)
 - **Amélioré :** Paramètres : de petits dessins montrent certains choix : Liens, Jeux, Alertes, Vidéo
 - **Amélioré :** recherche des paramètres : d’autres mots, comme « zoom » ou « sombre »
+- **Amélioré :** look plus carré : petits compteurs, fenêtres et barre des vidéos choisies
 - **Amélioré :** le widget matériel dit quand son assistant est arrêté (PC uniquement)
 - **Amélioré :** paramètres Moniteur matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)
 - **Changé :** Matériel s’appelle maintenant Moniteur matériel (PC uniquement)
