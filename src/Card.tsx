@@ -50,6 +50,7 @@ function withoutTrailingLine(content: JSONContent): JSONContent {
 interface Props {
   card: CardData
   autoFocus: boolean // just added with "+": starts in edit mode, cursor in it
+  onNewShown: () => void // it did: no longer new, or it would again each time it's drawn anew (moved into a group…)
   onDelete: () => void
   // Delete image: the card as it was before, and after (Board.tsx: Undo and Ctrl+Z)
   onImageDeleted: (before: { content: JSONContent; text: string }, after: JSONContent) => void
@@ -68,7 +69,7 @@ interface Props {
 // A card with a title but no text is kept.
 // Left empty when editing ends: removed silently, nothing to undo. (Left empty when the
 // Board closes: the Board removes it the next time it opens.)
-function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupItems }: Props) {
+function Card({ card, autoFocus, onNewShown, onDelete, onImageDeleted, onPress, moveToGroupItems }: Props) {
   // Set while a save is waiting; cleared once it's done.
   const saveTimer = useRef<number | undefined>(undefined)
   // editing: as it was when the menu opened, so
@@ -224,6 +225,7 @@ function Card({ card, autoFocus, onDelete, onImageDeleted, onPress, moveToGroupI
     editor.setEditable(true, false)
     newTitle.current = true
     setEditingTitle(true)
+    onNewShown()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, autoFocus])
 

@@ -67,7 +67,7 @@ function Board({ onClose }: Props) {
   const settle = useRef<(() => void) | null>(null)
   // True while a card is being dragged (moved, not just pressed)
   const cardMoving = useRef(false)
-  // The card just added gets the keyboard focus
+  // The card just added gets the keyboard focus, once
   const [newCardId, setNewCardId] = useState<string | null>(null)
   // The message at the bottom for a few seconds: something just deleted, with "Undo" (restore),
   // or what Ctrl+Z just brought back (no button)
@@ -237,7 +237,7 @@ function Board({ onClose }: Props) {
     let shift = 0
     let startY = 0
     let zone: HTMLElement | null = null
-    const contentY = (clientY: number) => clientY - list.getBoundingClientRect().top + list.scrollTop
+    const contentY = (clientY: number) => (clientY - list.getBoundingClientRect().top) / currentZoom() + list.scrollTop
 
     function begin() {
       const draggedEl = list!.querySelector<HTMLElement>(`[data-card-id="${id}"]`)
@@ -366,6 +366,7 @@ function Board({ onClose }: Props) {
     const holdTimer = touch ? window.setTimeout(begin, HOLD_MS) : undefined
 
     const move = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId) return // a second finger
       pointerY = e.clientY
       if (!started) {
         const distance = Math.hypot(e.clientX - start.x, e.clientY - start.y)
@@ -388,7 +389,8 @@ function Board({ onClose }: Props) {
       e.stopPropagation()
     }
 
-    function end(e?: Event) {
+    function end(e?: PointerEvent) {
+      if (e && e.pointerId !== event.pointerId) return
       window.clearTimeout(holdTimer)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', end)
@@ -478,6 +480,7 @@ function Board({ onClose }: Props) {
       <Card
         card={card}
         autoFocus={card.id === newCardId}
+        onNewShown={() => setNewCardId((id) => (id === card.id ? null : id))}
         onDelete={() => deleteCard(card.id)}
         onImageDeleted={(before, after) => imageDeleted(card.id, before, after)}
         onPress={(event) => pressCard(card.id, event)}
