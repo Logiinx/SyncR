@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Petites corrections :** overlay : cases bloquées, fenêtre étroite (PC uniquement)
+
 ## [3.0.0] - 2026-12-24
 
 **Application**

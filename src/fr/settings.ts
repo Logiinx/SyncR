@@ -538,6 +538,7 @@ export const settings = {
   'Real frames': 'Images réelles',
   'A second number, when a game generates frames.': 'Un second nombre, quand un jeu génère des images.',
   'Frames per second': 'Images par seconde',
+  'Always shown: it’s the overlay’s main number.': 'Toujours affichées : c’est le nombre principal de l’overlay.',
   Line: 'Ligne',
   Unfolded: 'Déplié',
   'How low it drops: the slowest 1% of the last minute.': 'Jusqu’où ça descend : les 1 % les plus lents de la dernière minute.',

@@ -116,7 +116,7 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
 const readingGroups = (): { name?: string; rows: { reading: Reading | 'fps'; label: string; about?: string }[] }[] => [
   {
     rows: [
-      { reading: 'fps', label: t('Frames per second') },
+      { reading: 'fps', label: t('Frames per second'), about: t('Always shown: it’s the overlay’s main number.') },
       { reading: 'real', label: t('Real frames'), about: t('A second number, when a game generates frames.') },
       { reading: 'low1', label: t('1% low'), about: t('How low it drops: the slowest 1% of the last minute.') },
       { reading: 'low01', label: t('0.1% low'), about: t('The slowest 0.1% of the last minute: the worst stutters. “–” until there are 1000 frames.') },
@@ -157,12 +157,13 @@ function ReadingTicks({ settings }: { settings: PerformanceOverlaySettings }) {
             <SettingRow key={reading} className="ticks-row" label={label} about={about}>
               {places.map(([place, placeName]) =>
                 reading === 'graph' && place === 'line' ? <span key={place} /> : (
-                  <label key={place} data-draws={place}>
+                  <label key={place} data-draws={place} className={reading === 'fps' ? 'ticks-locked' : undefined} onClick={reading === 'fps' ? (e) => e.preventDefault() : undefined}>
                     <input
                       type="checkbox"
                       aria-label={`${label}, ${placeName}`}
                       checked={reading === 'fps' || settings[place].includes(reading)}
-                      disabled={reading === 'fps'}
+                      aria-disabled={reading === 'fps' || undefined} // not `disabled`: the browser would draw it gray
+                      tabIndex={reading === 'fps' ? -1 : undefined}
                       onChange={(e) => reading !== 'fps' && tickReading(place, reading, e.target.checked)}
                     />
                     <span>{placeName}</span>

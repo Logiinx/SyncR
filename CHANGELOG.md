@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Small fixes:** overlay’s locked checkboxes, readings in a narrow window (PC only)
+
 ## [3.0.0] - 2026-12-24
 
 **App**

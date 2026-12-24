@@ -8023,7 +8023,7 @@ button {
 
 .ticks-head {
   /* The names' column, which gives way in a narrow window, then half a control's width each */
-  grid-template-columns: minmax(0, calc(var(--settings-name) + 16px)) repeat(2, 85px);
+  grid-template-columns: minmax(0, calc(var(--settings-name, 100%) + 16px)) repeat(2, 85px);
   margin: 0 -8px; /* over the rows' hover bands too */
   padding: 0 8px;
   color: var(--text-dim);
@@ -8079,6 +8079,16 @@ button {
   opacity: 0.5; /* already gray: as dim as its name */
 }
 
+/* The main number, which can't be turned off: ticked, faded (mockup performance-overlay-always-shown.html, A) */
+.ticks-row .ticks-locked {
+  cursor: default;
+}
+
+.ticks-row .ticks-locked input[type='checkbox'] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .ticks-row label > span {
   display: none;
   font-size: 0.85em;
@@ -8090,6 +8100,13 @@ button {
 
 .settings-results :is(.ticks-head, .ticks-group) {
   display: none;
+}
+
+/* In a narrow window, controls fit their content: here, still two columns */
+@media (max-width: 699px) {
+  .settings-page .ticks-row > .settings-row-control {
+    flex-basis: 170px;
+  }
 }
 
 /* Tags you pick (Reminders → Postpone choices, PostponeSetting.tsx; Links → Sites, SitesSetting.tsx): under its name, the row's whole width (in a
