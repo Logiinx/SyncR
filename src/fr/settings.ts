@@ -290,7 +290,6 @@ export const settings = {
   'Click a screen to cover it, again to leave it.': 'Cliquez sur un écran pour le couvrir, à nouveau pour le laisser.',
   Darkness: 'Obscurité',
   'Lower, you can still make out what’s under it.': 'Plus bas, on devine encore ce qu’il cache.',
-  'Click through': 'Clics à travers',
   'Clicks go to the windows under the black.': 'Les clics vont aux fenêtres sous le noir.',
   'So you can use that screen without turning the black off. The first click after the pointer hides only brings it back.': 'Vous pouvez utiliser cet écran sans retirer le noir. Le premier clic après que le pointeur s’est masqué ne fait que le réafficher.',
   'Darkness while the mouse moves': 'Obscurité quand la souris bouge',

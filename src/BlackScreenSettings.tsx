@@ -80,7 +80,7 @@ export default function BlackScreenSection() {
           />
         </SettingRow>
         <SettingRow
-          label={t('Click through')}
+          label={t('Click-through')}
           desc={t('Clicks go to the windows under the black.')}
           about={t('So you can use that screen without turning the black off. The first click after the pointer hides only brings it back.')}
         >

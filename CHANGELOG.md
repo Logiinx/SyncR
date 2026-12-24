@@ -29,6 +29,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** hardware peaks are only in the graph now, over the last 24 h (PC only)
 - **Fixed:** phone: the keyboard you closed came back when returning to SyncR
 - **Fixed:** widgets hidden during full screen came back when you used another screen (PC only)
+- **Small fixes:** “Click-through” written the same everywhere (PC only)
 
 **Video** (PC only)
 - **New:** jumped too far in the player? A button, or Backspace, takes you back
