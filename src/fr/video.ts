@@ -27,8 +27,8 @@ export const video = {
   'Less clickbait titles, picked by DeArrow’s users.': 'Des titres moins racoleurs, choisis par ceux de DeArrow.',
   'Watched videos': 'Vidéos vues',
   'How long they stay once watched.': 'Combien de temps elles restent une fois vues.',
-  'Then they’re removed, with those you removed from Watched. Videos in one of your folders or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.':
-    'Ensuite elles sont retirées, avec celles que vous avez retirées des vues. Les vidéos dans un de vos dossiers ou une playlist restent, ainsi que les dernières vidéos de vos chaînes. Toujours : aucune n’est retirée.',
+  'Then they’re removed, with those you removed from Watched. Videos you put in a folder or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.':
+    'Ensuite elles sont retirées, avec celles que vous avez retirées des vues. Les vidéos que vous avez mises dans un dossier ou une playlist restent, ainsi que les dernières vidéos de vos chaînes. Toujours : aucune n’est retirée.',
   '1 week': '1 semaine',
   '1 month': '1 mois',
   '3 months': '3 mois',
@@ -642,6 +642,11 @@ export const video = {
   'For videos in To sort, from what you sort into it.': 'Pour les vidéos d’À trier, d’après ce que vous y rangez.',
   'About suggesting this folder': 'À propos de la suggestion de ce dossier',
   'It also learns from videos once watched. Off: a holding folder, never suggested, learning nothing.': 'Il apprend aussi des vidéos une fois vues. Désactivé : un dossier de stockage, jamais suggéré, qui n’apprend rien.',
+  'File by itself': 'Ranger tout seul',
+  'New videos that clearly belong here skip To sort.': 'Les nouvelles qui vont clairement ici évitent À trier.',
+  'About filing by itself': 'À propos du rangement tout seul',
+  'Clearly: you sorted 3 videos of that channel here and almost none elsewhere, or the title has one of your words. Once watched, they’re removed like those in no folder.':
+    'Clairement : vous avez rangé ici 3 vidéos de cette chaîne et presque aucune ailleurs, ou le titre a l’un de vos mots. Une fois vues, elles sont retirées comme celles sans dossier.',
   'Your words': 'Vos mots',
   'Separate them with commas. Their other forms count too: hike also finds hiking.': 'Séparez-les par des virgules. Leurs autres formes comptent aussi : randonnée trouve aussi randonnées.',
   'A title with one of these words points here.': 'Un titre avec l’un de ces mots mène ici.',

@@ -74,7 +74,7 @@ export function clueOf(video: ShownVideo): VideoClue {
 export async function moveToFolder(video: ShownVideo, folderId: string | null) {
   const id = alertMarkId(video.id)
   const place = await db.videoPlaces.get(id)
-  await db.videoPlaces.put({ ...place, id, folderId, clue: clueOf(video), updatedAt: Date.now() })
+  await db.videoPlaces.put({ ...place, id, folderId, clue: clueOf(video), filed: undefined, updatedAt: Date.now() })
   changed()
   return place
 }
@@ -86,7 +86,7 @@ export async function putPlacesBack(before: { videoId: string; place: VideoPlace
     for (const { videoId, place } of before) {
       const id = alertMarkId(videoId)
       const now = await db.videoPlaces.get(id)
-      await db.videoPlaces.put({ ...now, id, folderId: place?.folderId ?? null, clue: place?.clue, updatedAt: Date.now() })
+      await db.videoPlaces.put({ ...now, id, folderId: place?.folderId ?? null, clue: place?.clue, filed: place?.filed, updatedAt: Date.now() })
     }
   })
   changed()
@@ -222,7 +222,7 @@ export function suggestionFolders(all: VideoFolder[]) {
 
 // What a folder's Edit window sets for suggestions (videoSuggest.ts). undefined removes it (Dexie):
 // Keep what it has learned turned off, or nothing left in a list.
-export type FolderLearning = Partial<Pick<VideoFolder, 'suggests' | 'words' | 'ignoredChannels' | 'ignoredWords' | 'frozen'>>
+export type FolderLearning = Partial<Pick<VideoFolder, 'suggests' | 'files' | 'words' | 'ignoredChannels' | 'ignoredWords' | 'frozen'>>
 
 // The folder's Edit window
 // undefined removes (Dexie): grey, not tinted, and the old emoji once it has an icon

@@ -1,12 +1,12 @@
 // Watched or cleared videos are removed after a while (Settings → Video), so the Video tab's data
 // doesn't pile up forever (user, 2026-12-16): the video, its mark, its video added by link and its
-// place, here and in Dropbox. What always stays: videos not watched yet, videos in one of your
-// folders (Rewatch too) or in a playlist, and a video its channel still lists (the next check would
-// bring it back as new and unwatched).
+// place, here and in Dropbox. What always stays: videos not watched yet, videos you put in one of your
+// folders (not those a folder filed by itself, user, 2026-12-24), any in Rewatch or in a playlist, and a
+// video its channel still lists (the next check would bring it back as new and unwatched).
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alertMarkId, changed, db, type AddedVideo, type VideoMark, type VideoPlace, type VideoRow } from './db'
 import { read, write } from './localState'
-import { ADDED, liveFolders, MUSIC, withBuiltIn } from './videoFolders'
+import { ADDED, inRewatch, liveFolders, MUSIC, withBuiltIn } from './videoFolders'
 
 const DAY = 86_400_000
 
@@ -37,6 +37,7 @@ export function oldVideos(input: {
   rows: VideoRow[]
   places: VideoPlace[]
   folderIds: Set<string> // the folders a video stays in
+  rewatchIds: Set<string> // those of them in Rewatch: also one filed by itself stays
   inPlaylist: Set<string> // mark ids
   listed: (row: VideoRow) => boolean // its channel's latest list has it (or isn't known yet)
   keepDays: number
@@ -44,7 +45,7 @@ export function oldVideos(input: {
 }) {
   const before = input.now - input.keepDays * DAY
   const listed = new Set(input.rows.filter(input.listed).map((row) => alertMarkId(row.id)))
-  const inFolder = new Set(input.places.filter((place) => place.folderId && input.folderIds.has(place.folderId)).map((place) => place.id))
+  const inFolder = new Set(input.places.filter((place) => place.folderId && (place.filed ? input.rewatchIds : input.folderIds).has(place.folderId)).map((place) => place.id))
   return input.marks
     .filter((mark) => (mark.watched || mark.cleared) && mark.updatedAt < before)
     .filter((mark) => !input.inPlaylist.has(mark.id) && !inFolder.has(mark.id) && !listed.has(mark.id))
@@ -68,10 +69,11 @@ export async function removeOldVideos(listed: (row: VideoRow) => boolean) {
       db.playlistVideos.toArray(),
     ])
     // Added by you and Music's top only sort the list: a video there counts as in no folder
-    const folderIds = new Set(liveFolders(withBuiltIn(folders)).map((folder) => folder.id).filter((id) => id !== ADDED && id !== MUSIC))
+    const live = liveFolders(withBuiltIn(folders))
+    const folderIds = new Set(live.map((folder) => folder.id).filter((id) => id !== ADDED && id !== MUSIC))
     const shownLists = new Set(playlists.filter((playlist) => !playlist.deleted).map((playlist) => playlist.id))
     const inPlaylist = new Set(lists.filter((list) => shownLists.has(list.id)).flatMap((list) => list.videos.map((video) => alertMarkId(video.id))))
-    const old = new Set(oldVideos({ marks, rows, places, folderIds, inPlaylist, listed, keepDays, now: Date.now() }))
+    const old = new Set(oldVideos({ marks, rows, places, folderIds, rewatchIds: inRewatch(live), inPlaylist, listed, keepDays, now: Date.now() }))
     if (old.size) await removeVideos(old, marks, rows, added, places)
   }
   write(TIDIED_KEY, Date.now())

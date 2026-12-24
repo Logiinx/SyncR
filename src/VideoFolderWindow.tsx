@@ -41,6 +41,7 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
   const [color, setColor] = useState(startLook.color ?? GRAY)
   const [tinted, setTinted] = useState(!!startLook.tinted)
   const [suggests, setSuggests] = useState(folder?.suggests !== false)
+  const [files, setFiles] = useState(!!folder?.files)
   const [words, setWords] = useState(folder?.words?.join(', ') ?? '')
   const [ignoredChannels, setIgnoredChannels] = useState(folder?.ignoredChannels ?? [])
   const [ignoredWords, setIgnoredWords] = useState(folder?.ignoredWords ?? [])
@@ -64,6 +65,7 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
     const learning: FolderLearning = suggestions
       ? {
           suggests: suggests ? undefined : false,
+          files: files || undefined,
           words: yours.length ? yours : undefined,
           ignoredChannels: ignoredChannels.length ? ignoredChannels : undefined,
           ignoredWords: ignoredWords.length ? ignoredWords : undefined,
@@ -143,6 +145,16 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
             aboutLabel={t('About suggesting this folder')}
             checked={suggests}
             onChange={setSuggests}
+          />
+          {/* Never suggested, it files nothing: the switch keeps its choice for later */}
+          <FormCheck
+            label={t('File by itself')}
+            desc={t('New videos that clearly belong here skip To sort.')}
+            about={t('Clearly: you sorted 3 videos of that channel here and almost none elsewhere, or the title has one of your words. Once watched, they’re removed like those in no folder.')}
+            aboutLabel={t('About filing by itself')}
+            checked={files && suggests}
+            disabled={!suggests}
+            onChange={setFiles}
           />
           {suggests && (
             <label className="video-field" htmlFor={`${fieldId}-words`}>

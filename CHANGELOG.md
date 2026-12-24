@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **New:** folders can file new videos by themselves: Edit folder → File by itself
+
 **App**
 - **New:** Spotify widget: a frame, in the cover’s color at first (PC only)
 - **Better:** “Add app…” also lists the apps next to the clock, with a search (PC only)

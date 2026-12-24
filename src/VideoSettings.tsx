@@ -201,7 +201,7 @@ export default function VideoSection() {
             label={t('Watched videos')}
             synced
             desc={t('How long they stay once watched.')}
-            about={t('Then they’re removed, with those you removed from Watched. Videos in one of your folders or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.')}
+            about={t('Then they’re removed, with those you removed from Watched. Videos you put in a folder or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.')}
           >
             {keepWatched !== undefined && (
               <select

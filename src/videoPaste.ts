@@ -102,8 +102,8 @@ export async function addVideos(links: URL[], folderId: string | null, progress:
         // To sort too, not its old folder
         const id = alertMarkId(video.id)
         const old = await db.videoPlaces.get(id)
-        if (folderId) await db.videoPlaces.put({ ...old, id, folderId, clue: null, updatedAt: Date.now() })
-        else if (old?.folderId) await db.videoPlaces.put({ ...old, folderId: null, updatedAt: Date.now() })
+        if (folderId) await db.videoPlaces.put({ ...old, id, folderId, clue: null, filed: undefined, updatedAt: Date.now() })
+        else if (old?.folderId) await db.videoPlaces.put({ ...old, folderId: null, filed: undefined, updatedAt: Date.now() })
       }
       added.unshift({ followId, videoId: video.id })
     } catch (e) {

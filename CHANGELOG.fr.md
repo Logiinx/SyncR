@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** un dossier peut ranger les nouvelles vidéos : Modifier le dossier → Ranger tout seul
+
 **Application**
 - **Nouveau :** widget Spotify : un cadre, de la couleur de la pochette au départ (PC uniquement)
 - **Amélioré :** « Ajouter… » liste aussi les applications près de l’horloge, avec une recherche (PC uniquement)

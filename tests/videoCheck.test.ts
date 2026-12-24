@@ -59,7 +59,7 @@ globalThis.fetch = (async () => {
 
 ;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
 
-const { db } = await import('../src/db')
+const { alertMarkId, db } = await import('../src/db')
 const { checkVideos, removeFollow, setFollowNotify } = await import('../src/video')
 
 const FOLLOW = 'follow-1'
@@ -84,6 +84,15 @@ test('a new video of a chosen game gets its pop-up card', async () => {
   listed = [{ id: '2', title: 'New stream' }, ...listed]
   await checkVideos()
   expect(alerted).toEqual([['twitch-2']])
+})
+
+test('a stream kept for its game, known only after it’s saved, is filed by its folder', async () => {
+  await db.videoFolders.put({ id: 'souls', name: 'Souls', parentId: null, channel: null, words: ['boss'], files: true, deleted: false, updatedAt: 1 })
+  playing.set('3', 'Chess')
+  listed = [{ id: '2', title: 'First boss' }, { id: '3', title: 'Chess boss' }, ...listed]
+  await checkVideos()
+  expect((await db.videoPlaces.toArray()).map((place) => [place.id, place.folderId])).toEqual([[alertMarkId('twitch-2'), 'souls']])
+  await Promise.all([db.videoFolders.clear(), db.videoPlaces.clear()])
 })
 
 test('a stream still live is listed with its live mark, which goes once it’s over', async () => {

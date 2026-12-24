@@ -462,6 +462,8 @@ export interface VideoPlace {
   // Moved by hand: teaches its folder. null: added straight into it, teaches nothing. Missing: from
   // before suggestions, filled once the Video tab knows the video (fillOldClues, videoFolders.ts).
   clue?: VideoClue | null
+  // Its folder filed it by itself (videoFiling.ts), and why. A move by hand removes it.
+  filed?: { sameChannel: boolean; words: string[] }
   updatedAt: number
   syncedRev?: string // Dropbox revision last synced
   syncedUpdatedAt?: number

@@ -69,6 +69,26 @@ test('only old watched or cleared videos go, with their rows and files', async (
   expect(files.videoplaces).toEqual([alertMarkId('youtube-in-deleted-folder')])
 })
 
+test('one a folder filed by itself goes like one in no folder, unless not watched yet or in Rewatch', async () => {
+  const ids = ['filed', 'filed-waiting', 'filed-rewatch', 'by-hand']
+  await db.videos.bulkPut(ids.map((id) => row(`youtube-${id}`)))
+  await db.videoMarks.bulkPut(ids.map((id) => mark(`youtube-${id}`, id === 'filed-waiting' ? { opened: true } : { watched: true }, 40)))
+  await db.videoFolders.bulkPut([
+    { id: 'f1', name: 'Mine', parentId: null, channel: null, deleted: false, updatedAt: 0 },
+    { id: 'f2', name: 'Again', parentId: 'rewatch', channel: null, deleted: false, updatedAt: 0 },
+  ])
+  const filed = { sameChannel: true, words: [] }
+  await db.videoPlaces.bulkPut([
+    { id: alertMarkId('youtube-filed'), folderId: 'f1', clue: null, filed, updatedAt: 0, syncedRev: 'rev' },
+    { id: alertMarkId('youtube-filed-waiting'), folderId: 'f1', clue: null, filed, updatedAt: 0 },
+    { id: alertMarkId('youtube-filed-rewatch'), folderId: 'f2', clue: null, filed, updatedAt: 0 },
+    { id: alertMarkId('youtube-by-hand'), folderId: 'f1', clue: null, updatedAt: 0 },
+  ])
+  await removeOldVideos(() => false)
+  expect((await db.videos.toArray()).map((video) => video.id).sort()).toEqual(['youtube-by-hand', 'youtube-filed-rewatch', 'youtube-filed-waiting'])
+  expect((stored.get('syncr.videoRemovedFiles') as Record<string, string[]>).videoplaces).toEqual([alertMarkId('youtube-filed')])
+})
+
 test('an added video goes with its mark; Forever keeps all; once a day', async () => {
   const id = alertMarkId('youtube-added')
   await db.addedVideos.put({ ...row('youtube-added'), id, videoId: 'youtube-added', channel: 'C', channelIcon: null, updatedAt: 0, syncedRev: 'rev' })

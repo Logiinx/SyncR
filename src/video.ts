@@ -7,6 +7,7 @@ import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
 import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from './videoFolders'
 import { learn, putBackOf, teachersOf } from './videoSuggest'
+import { fileNewVideos } from './videoFiling'
 import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './videoPlaylists'
 import { forgetPositions } from './videoPositions'
 import { passingStatus, showError } from './hiccups'
@@ -367,6 +368,8 @@ async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck
       const old = saved[i]
       return !old || old.gone || old.title !== row.title || old.thumbnail !== row.thumbnail || old.duration !== row.duration || !!old.live !== !!row.live || old.keep !== row.keep
     })
+  // Filed before they're saved, or they'd blink in To sort (a Twitch one kept for its games: checkFollow)
+  if (!firstCheck) await fileNewVideos(follow, rows.filter((row, i) => !saved[i] && videoKept(follow, row)))
   if (changes.length) await db.videos.bulkPut(changes)
   await endMissingLives(follow, listed)
   return {
@@ -460,6 +463,7 @@ async function checkFollow(asked: VideoFollow): Promise<{ follow: VideoFollow; f
     if (!now) return null
     follow = now
     found = await keptNewVideos(follow, fresh)
+    await fileNewVideos(follow, (await db.videos.bulkGet(found)).flatMap((row) => row ?? []))
     const marks = read<ListMarks>(LIST_MARKS_KEY, {})
     if (answer.mark) marks[follow.id] = { mark: answer.mark, at: Date.now() }
     else delete marks[follow.id]
