@@ -532,7 +532,8 @@ pub fn toggle_menu(app: &AppHandle, left: f64, at: f64) {
     .map(|state| state.closed.as_ref().is_some_and(|(_, time)| time.elapsed() < JUST_CLOSED))
     .unwrap_or(false);
   if popup_just_closed || app.get_webview_window(POPUP).is_some() {
-    close_popup(app, true);
+    close_popup(app, false);
+    focus_site(app); // also when it had closed by itself: the click left the keyboard on the bar
     return;
   }
   let was_open = MENU_STATE.lock().map(|state| state.open || state.closed.is_some_and(|time| time.elapsed() < JUST_CLOSED)).unwrap_or(false);

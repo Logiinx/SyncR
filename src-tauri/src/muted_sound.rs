@@ -120,6 +120,10 @@ fn spread(numbers: &[u32], count: usize) -> Vec<u32> {
   (0..count).map(|index| numbers[index * (numbers.len() - 1) / (count - 1)]).collect()
 }
 
+// Pieces in a row that failed for a reason that may pass (offline, too many requests): the rest waits
+// for the next check. Each can take 20 s to fail, and a long stream has thousands.
+const GIVE_UP: usize = 10;
+
 // Room for a video's sound (bytes): half the cap, and never what newer videos use (above the cap
 // tidy stops the oldest first, so older ones make way). Without it a very long stream would be saved
 // whole, then stopped whole at the next tidy, and never saved again.
@@ -175,7 +179,7 @@ async fn save(root: PathBuf, video: String) -> Result<SavedSound, String> {
   // .mp4: the spread few first (SAMPLE). .ts pieces lose their sound one by one: all in order.
   let sample = if kind == Kind::Mp4 && left.len() > SAMPLE { spread(&left, SAMPLE) } else { Vec::new() };
   let order: Vec<u32> = sample.iter().copied().chain(left.iter().copied().filter(|number| !sample.contains(number))).collect();
-  let (mut sound, mut passing) = (false, false);
+  let (mut sound, mut passing, mut in_a_row) = (false, false, 0);
   for (index, &number) in order.iter().enumerate() {
     // The spread few done, none with its sound: the rest is gone too (or asked next time, when one
     // failed for a reason that may pass)
@@ -193,13 +197,22 @@ async fn save(root: PathBuf, video: String) -> Result<SavedSound, String> {
       report.full = true;
       break;
     }
+    if in_a_row == GIVE_UP {
+      report.waiting += order.len() - index;
+      break;
+    }
+    in_a_row += 1;
     match save_piece(&here, &format!("{base}{}", kind.original(number)), &file(number), number).await? {
       Saved::Sound(size) => {
         used += size;
         report.saved += 1;
         sound = true;
+        in_a_row = 0;
       }
-      Saved::Gone => report.gone += 1,
+      Saved::Gone => {
+        report.gone += 1;
+        in_a_row = 0;
+      }
       Saved::Passing => {
         report.waiting += 1;
         passing = true;

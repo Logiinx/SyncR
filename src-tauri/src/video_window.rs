@@ -309,9 +309,9 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
       if let (Some(ratio), Some(beside)) = (number("ratio"), number("beside")) {
         if (0.2..=5.0).contains(&ratio) && (0.0..=20000.0).contains(&beside) {
           *VIDEO_SHAPE.lock().unwrap() = Some((ratio, beside));
-          // While the mouse holds an edge, letting go does it (settle_video_window)
-          if let (Some(window), false) = (app.get_window(VIDEO_WINDOW), left_button_down()) {
-            fit_video_window(&window, false);
+          // While the mouse holds something (an edge, the window, the video's bar): once let go
+          if let Some(window) = app.get_window(VIDEO_WINDOW) {
+            if left_button_down() { fit_once_let_go(&window) } else { fit_video_window(&window, false) }
           }
         }
       }
@@ -679,6 +679,8 @@ pub(crate) fn fit_video_window(window: &tauri::Window, change_width: bool) {
     return;
   };
   if window.is_fullscreen().unwrap_or(true) || window.is_maximized().unwrap_or(true) || window.is_minimized().unwrap_or(true) {
+    // Back to a normal window, it's fitted then: its size from before may be another video's
+    *VIDEO_SIZE.lock().unwrap() = (0, 0);
     return;
   }
   let (Ok(size), Ok(scale), Ok(place), Ok(Some(monitor))) = (window.inner_size(), window.scale_factor(), window.outer_position(), window.current_monitor()) else {
@@ -728,13 +730,17 @@ pub(crate) fn fit_video_window(window: &tauri::Window, change_width: bool) {
 // A size that isn't the one fitted: someone is dragging an edge. Fits once it's been let go and
 // no resize came for 300 ms.
 fn settle_video_window(window: &tauri::Window, now: tauri::PhysicalSize<u32>) {
-  use std::time::{Duration, Instant};
   if !VIDEO_FIT.load(std::sync::atomic::Ordering::SeqCst) {
     return;
   }
   if now.width == 0 || now.height == 0 || (now.width, now.height) == *VIDEO_SIZE.lock().unwrap() {
     return;
   }
+  fit_once_let_go(window);
+}
+
+fn fit_once_let_go(window: &tauri::Window) {
+  use std::time::{Duration, Instant};
   // Already waiting: it sees this resize
   if VIDEO_LAST_RESIZE.lock().unwrap().replace(Instant::now()).is_some() {
     return;
@@ -873,6 +879,10 @@ pub async fn open_video_player(
     WebviewUrl::External(url)
   };
   close_video_window(&app).await?;
+  // Before its page exists: it can tell the video's shape while the rest is still being made
+  *VIDEO_SHAPE.lock().unwrap() = None;
+  VIDEO_FIT.store(fit, Ordering::SeqCst);
+  *VIDEO_BAR_HEIGHT.lock().unwrap() = bar_height;
   let folder = video_extensions::player_folder(&app)?;
   let requests = app.clone();
   // With its border for now, removed below before its size is set
@@ -958,9 +968,6 @@ pub async fn open_video_player(
   let _ = window.set_fullscreen(false);
   let maximize = VIDEO_PLACE.restore(&app, &window);
   place_video_pages(&window, bar_height);
-  *VIDEO_SHAPE.lock().unwrap() = None;
-  VIDEO_FIT.store(fit, Ordering::SeqCst);
-  *VIDEO_BAR_HEIGHT.lock().unwrap() = bar_height;
   if let Ok(size) = window.inner_size() {
     *VIDEO_SIZE.lock().unwrap() = (size.width, size.height);
   }
@@ -1035,6 +1042,7 @@ pub async fn open_video_player(
   if maximize {
     let _ = window.maximize();
   }
+  fit_video_window(&window, false); // a shape already told (nothing yet: later, by /fit)
   let _ = window.set_focus();
   let _ = site.set_focus();
   // The site holds the extensions' storage now (video_extensions.rs)
@@ -1211,10 +1219,11 @@ pub fn video_player_live(app: tauri::AppHandle, live: bool) -> Result<(), String
 // upcoming: what the new video's ⏭ shows (controls.js), start_skip its waiting screen's search
 // (video-watch.js) compressor, volume and speed its channel's, for a page that plays it in place. site: the new video's, for the taskbar
 // button's icon (a next video can be from the other site). back: the bar's chip back to the first
-// streamer while another one's POV plays ({ text, tip }), null otherwise.
-pub fn video_player_next(app: tauri::AppHandle, address: String, video: String, start: u64, subtitles: bool, in_place: bool, upcoming: serde_json::Value, start_skip: serde_json::Value, compressor: serde_json::Value, volume: serde_json::Value, speed: serde_json::Value, site: String, title: String, live: bool, back: serde_json::Value, via: String, note: String, note_stays: bool) -> Result<(), String> {
+// streamer while another one's POV plays ({ text, tip }), null otherwise. Gives back whether the
+// window is still open.
+pub fn video_player_next(app: tauri::AppHandle, address: String, video: String, start: u64, subtitles: bool, in_place: bool, upcoming: serde_json::Value, start_skip: serde_json::Value, compressor: serde_json::Value, volume: serde_json::Value, speed: serde_json::Value, site: String, title: String, live: bool, back: serde_json::Value, via: String, note: String, note_stays: bool) -> Result<bool, String> {
   let (Some(window), Some(page), Some(bar)) = (app.get_window(VIDEO_WINDOW), app.get_webview(VIDEO_SITE), app.get_webview(VIDEO_BAR)) else {
-    return Ok(()); // closed in the meantime
+    return Ok(false); // closed in the meantime
   };
   let url = video_site_url(&bar, &address)?;
   site_icon(&window, &site);
@@ -1232,7 +1241,7 @@ pub fn video_player_next(app: tauri::AppHandle, address: String, video: String, 
   } else {
     site.navigate(url).map_err(|e| e.to_string())?;
   }
-  show_video_way(&bar, &via, &note, note_stays)
+  show_video_way(&bar, &via, &note, note_stays).map(|()| true)
 }
 
 // The main window tells the bar when a video's Watched mark changes (also from the list)

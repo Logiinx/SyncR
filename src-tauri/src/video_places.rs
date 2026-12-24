@@ -181,6 +181,9 @@ pub fn ready_for_corner(app: &AppHandle, front: isize) -> bool {
   true
 }
 
+// One place at a time: two shortcuts pressed quickly in full screen would mix, as make_normal waits
+static GOING: Mutex<()> = Mutex::new(());
+
 // The window to a place (a click in the menu, Ctrl+1…5). Its own thread: make_normal waits.
 pub fn go(app: &AppHandle, slot: usize) {
   let (Some(window), Some(place)) = (app.get_window(VIDEO_WINDOW), read(app).get(slot).cloned().flatten()) else {
@@ -190,6 +193,7 @@ pub fn go(app: &AppHandle, slot: usize) {
     return;
   }
   std::thread::spawn(move || {
+    let _going = GOING.lock();
     make_normal(&window);
     if place.maximized {
       // On that screen, two thirds of it once out of maximized again
