@@ -101,7 +101,6 @@ function send() {
     percent: t('{percent}%'),
     preset: t('Preset {letter}'),
     ownPreset: t('game’s preset'),
-    shortOwn: t('game’s'), // on the detailed line: "DLSS 310.5 game’s"
     off: t('Off'),
   }
   const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), words }

@@ -154,7 +154,6 @@ struct Words {
   percent: String, // "{percent}%"
   preset: String, // "Preset {letter}"
   own_preset: String, // the game's own: not known which
-  short_own: String, // on the detailed line
   off: String,
 }
 
@@ -868,7 +867,7 @@ fn dlss_text(dlss: Dlss, config: &Config, short: bool) -> String {
     _ if !config.dlss_preset => None,
     Preset::Forced(letter) if short => Some(letter.to_string()),
     Preset::Forced(letter) => Some(words.preset.replace("{letter}", &letter.to_string())),
-    Preset::Own => Some(if short { &words.short_own } else { &words.own_preset }.clone()),
+    Preset::Own => Some(words.own_preset.clone()),
     Preset::Unknown => None,
   };
   match (version, preset) {
@@ -1216,7 +1215,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","shortOwn":"game’s","off":"Off"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
     serde_json::from_str(sent).unwrap()
   }
 
@@ -1256,7 +1255,7 @@ mod tests {
     let (forced, own) = (on(false, Some((310, 9)), Preset::Forced('L')), on(true, Some((3, 7)), Preset::Own));
     assert_eq!((dlss_name(forced), dlss_name(own), dlss_name(Dlss::Off)), ("DLSS", "DLSS RR", "DLSS"));
     assert_eq!(both(forced, &config), texts("310.9 · Preset L", "310.9 L"));
-    assert_eq!(both(own, &config), texts("3.7 · game’s preset", "3.7 game’s"));
+    assert_eq!(both(own, &config), texts("3.7 · game’s preset", "3.7 game’s preset"));
     assert_eq!(both(Dlss::Off, &config), texts("Off", "Off"));
     // Not found (yet)
     assert_eq!(both(on(false, None, Preset::Forced('L')), &config), texts("Preset L", "L"));
@@ -1265,7 +1264,7 @@ mod tests {
     let version = Config { dlss_preset: false, ..config.clone() };
     assert_eq!((both(forced, &version), both(own, &version)), (texts("310.9", "310.9"), texts("3.7", "3.7")));
     let preset = Config { dlss_version: false, ..config.clone() };
-    assert_eq!((both(forced, &preset), both(own, &preset)), (texts("Preset L", "L"), texts("Game’s preset", "Game’s")));
+    assert_eq!((both(forced, &preset), both(own, &preset)), (texts("Preset L", "L"), texts("Game’s preset", "Game’s preset")));
     // Before the CPU, on the line and in the rows
     let hardware = ForOverlayReadings::default();
     assert_eq!(details(&COUNT, Some(forced), Some(&hardware), &config).iter().skip(3).map(|detail| detail.name.as_str()).collect::<Vec<_>>(), ["DLSS", "CPU"]);

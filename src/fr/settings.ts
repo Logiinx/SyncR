@@ -552,7 +552,6 @@ export const settings = {
     'Sa lettre, quand vous en avez choisi un dans l’application NVIDIA. Quand c’est le jeu qui choisit, NVIDIA ne dit pas lequel : « preset du jeu ». « DLSS RR » est la reconstruction de rayons, qui a ses propres presets.',
   'Preset {letter}': 'Preset {letter}',
   'game’s preset': 'preset du jeu',
-  'game’s': 'du jeu',
   'Slower is calmer to look at.': 'Plus lent, c’est plus calme à regarder.',
   'Show “FPS”': 'Afficher « FPS »',
   'After the number.': 'Après le nombre.',
