@@ -11,7 +11,7 @@
 // for, and closed when the module is turned off (the thread ends).
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -64,7 +64,7 @@ pub struct Readings {
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None);
 static LAST: Mutex<Option<Readings>> = Mutex::new(None);
 static WORKER: Mutex<Option<Sender<bool>>> = Mutex::new(None); // true: the page's readings now, false: only the overlay's
-static OVERLAYS: AtomicUsize = AtomicUsize::new(0); // ForOverlay alive; changed only with WORKER locked
+static OVERLAY: Mutex<Vec<&str>> = Mutex::new(Vec::new()); // what the overlay shows now (ForOverlay::ask); changed only with WORKER locked
 static OVERLAY_LAST: Mutex<Option<ForOverlayReadings>> = Mutex::new(None);
 // Which reading thread is the current one: a thread stopped while reading (module off, maybe on
 // again) ends without sending its last readings
@@ -89,7 +89,7 @@ pub fn hardware_config(app: AppHandle, config: Config) {
 // The thread runs while the module is on or the overlay wants its readings. page: the settings
 // changed, read now with them.
 fn start_or_stop(app: &AppHandle, worker: &mut Option<Sender<bool>>, page: bool) {
-  if lock(&CONFIG).is_none() && OVERLAYS.load(Ordering::SeqCst) == 0 {
+  if lock(&CONFIG).is_none() && lock(&OVERLAY).is_empty() {
     RUN.fetch_add(1, Ordering::SeqCst);
     worker.take(); // dropping the channel ends the thread, which closes the libraries
     return;
@@ -105,40 +105,50 @@ fn start_or_stop(app: &AppHandle, worker: &mut Option<Sender<bool>>, page: bool)
   *worker = Some(sender);
 }
 
-const OVERLAY_SENSORS: [&str; 4] = ["cpuTemp", "cpuLoad", "gpuTemp", "gpuLoad"];
 const OVERLAY_EVERY: Duration = Duration::from_secs(1);
 
-// The load (%) and temperature (°C) of each. None: not read yet, or it can't be.
+// Loads in %, temperatures in °C, memory in bytes. None: not asked for, not read yet, or it can't be.
 #[derive(Clone, Default)]
 pub struct ForOverlayReadings {
-  pub cpu: (Option<f64>, Option<f64>),
-  pub gpu: Option<(Option<f64>, Option<f64>)>, // None: no NVIDIA card
+  pub cpu_temp: Option<f64>,
+  pub cpu_load: Option<f64>,
+  pub gpu_temp: Option<f64>,
+  pub gpu_load: Option<f64>,
+  pub gpu_memory: Option<(f64, f64)>, // used, in total: the whole card's
+  pub no_gpu: bool,                   // no NVIDIA card
 }
 
-// While one is alive, the CPU and GPU are read for the Performance overlay each second
+// The Performance overlay's readings, each second while it asks for some
 pub struct ForOverlay(AppHandle);
 
 impl ForOverlay {
   pub fn new(app: &AppHandle) -> ForOverlay {
-    let mut worker = lock(&WORKER);
-    OVERLAYS.fetch_add(1, Ordering::SeqCst);
-    start_or_stop(app, &mut worker, false);
     ForOverlay(app.clone())
   }
 
-  // None: nothing read yet
-  pub fn readings(&self) -> Option<ForOverlayReadings> {
-    lock(&OVERLAY_LAST).clone()
+  // sensors: the names of the page's (hardware.ts); none: nothing is read any more. Called at each
+  // count, so it's right again even after an older overlay closed late.
+  pub fn ask(&self, sensors: Vec<&'static str>) {
+    let mut worker = lock(&WORKER);
+    if *lock(&OVERLAY) == sensors {
+      return;
+    }
+    let none = sensors.is_empty();
+    *lock(&OVERLAY) = sensors;
+    if none {
+      *lock(&OVERLAY_LAST) = None; // old numbers never come back with the next ones
+    }
+    start_or_stop(&self.0, &mut worker, false);
+  }
+
+  pub fn readings(&self) -> ForOverlayReadings {
+    lock(&OVERLAY_LAST).clone().unwrap_or_default()
   }
 }
 
 impl Drop for ForOverlay {
   fn drop(&mut self) {
-    let mut worker = lock(&WORKER);
-    if OVERLAYS.fetch_sub(1, Ordering::SeqCst) == 1 {
-      *lock(&OVERLAY_LAST) = None; // old numbers never come back with the next one
-      start_or_stop(&self.0, &mut worker, false);
-    }
+    self.ask(Vec::new());
   }
 }
 
@@ -168,13 +178,13 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
       return;
     }
     let config = lock(&CONFIG).clone();
-    let overlay = OVERLAYS.load(Ordering::SeqCst) > 0;
+    let overlay = lock(&OVERLAY).clone();
     let page_every = config.as_ref().map(|config| Duration::from_millis(config.every_ms.clamp(500, 10_000)));
     // The overlay's turns, in between, read only its own. A little early is on time: waits are never exact.
     let page = page_every.is_some_and(|every| page_now || page_read.is_none_or(|at| at.elapsed() + Duration::from_millis(100) >= every));
     let sensors = config.filter(|_| page).map_or(Vec::new(), |config| config.sensors);
     let asked = |name: &str| sensors.iter().any(|sensor| sensor == name);
-    let wants = |name: &str| asked(name) || (overlay && OVERLAY_SENSORS.contains(&name));
+    let wants = |name: &str| asked(name) || overlay.contains(&name);
     let mut readings = Readings { cpu_name: cpu_name.clone(), at: now_ms(), sensors: sensors.clone(), ..Default::default() };
 
     let gpu = ["gpuTemp", "gpuMemTemp", "gpuLoad", "gpuPower", "gpuClock", "gpuMemClock", "gpuMemUsed", "gpuFan"].iter().any(|name| wants(name));
@@ -239,11 +249,17 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
       }
     }
 
-    if overlay {
-      let gpu = nvml.as_ref().is_some_and(Option::is_some).then_some((readings.gpu_load, readings.gpu_temp));
+    if !overlay.is_empty() {
       let mut last = lock(&OVERLAY_LAST);
-      if OVERLAYS.load(Ordering::SeqCst) > 0 {
-        *last = Some(ForOverlayReadings { cpu: (readings.cpu_load, readings.cpu_temp), gpu });
+      if !lock(&OVERLAY).is_empty() {
+        *last = Some(ForOverlayReadings {
+          cpu_temp: readings.cpu_temp,
+          cpu_load: readings.cpu_load,
+          gpu_temp: readings.gpu_temp,
+          gpu_load: readings.gpu_load,
+          gpu_memory: readings.gpu_mem_used.zip(readings.gpu_mem_total),
+          no_gpu: matches!(nvml, Some(None)),
+        });
       }
     }
     if page {
@@ -254,6 +270,8 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
       readings.cpu_temp_state = readings.cpu_temp_state.filter(|_| asked("cpuTemp") || asked("cpuPower"));
       readings.gpu_load = readings.gpu_load.filter(|_| asked("gpuLoad"));
       readings.gpu_temp = readings.gpu_temp.filter(|_| asked("gpuTemp"));
+      readings.gpu_mem_used = readings.gpu_mem_used.filter(|_| asked("gpuMemUsed"));
+      readings.gpu_mem_total = readings.gpu_mem_total.filter(|_| asked("gpuMemUsed"));
       // Checked and saved under one lock, so turning off (which empties it) can't come in between
       let mut last = lock(&LAST);
       if !current() {
@@ -267,7 +285,7 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
     }
     // Until the page's next turn, or the overlay's if it comes first
     let page_wait = page_every.map(|every| every.saturating_sub(page_read.map_or(Duration::ZERO, |at| at.elapsed())));
-    let wait = page_wait.unwrap_or(OVERLAY_EVERY).min(if overlay { OVERLAY_EVERY } else { Duration::MAX });
+    let wait = page_wait.unwrap_or(OVERLAY_EVERY).min(if overlay.is_empty() { Duration::MAX } else { OVERLAY_EVERY });
     page_now = false;
     match receiver.recv_timeout(wait) {
       Ok(now) => page_now = now || receiver.try_iter().any(|now| now),

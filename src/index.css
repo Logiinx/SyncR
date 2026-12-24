@@ -7944,7 +7944,7 @@ button {
 /* Every on/off in Settings is a switch (user's pick 5.3, 2026-11-23): a dark box with square-ish
    corners like the toolbar buttons, its knob a small square sliding right, the box blue when on.
    The air purifier's remote (PurifierRemote.tsx) uses the same switches */
-.dialog .settings-row input[type='checkbox'],
+.dialog .settings-row:where(:not(.ticks-row)) input[type='checkbox'],
 .purifier-remote-toggles input[type='checkbox'] {
   appearance: none;
   position: relative;
@@ -7974,7 +7974,7 @@ button {
   border-color: var(--text-dim);
 }
 
-.dialog .settings-row input[type='checkbox']::after,
+.dialog .settings-row:where(:not(.ticks-row)) input[type='checkbox']::after,
 .purifier-remote-toggles input[type='checkbox']::after {
   content: '';
   position: absolute;
@@ -7987,28 +7987,115 @@ button {
   transition: translate 0.15s, background-color 0.15s;
 }
 
-.dialog .settings-row input[type='checkbox']:checked,
+.dialog .settings-row:where(:not(.ticks-row)) input[type='checkbox']:checked,
 .purifier-remote-toggles input[type='checkbox']:checked {
   border-color: var(--accent-edge);
   background: var(--accent);
 }
 
-.dialog .settings-row input[type='checkbox']:checked::after,
+.dialog .settings-row:where(:not(.ticks-row)) input[type='checkbox']:checked::after,
 .purifier-remote-toggles input[type='checkbox']:checked::after {
   translate: 16px 0;
   background: #fff;
 }
 
-.dialog .settings-row input[type='checkbox']:focus-visible,
+.dialog .settings-row:where(:not(.ticks-row)) input[type='checkbox']:focus-visible,
 .purifier-remote-toggles input[type='checkbox']:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
 }
 
-.dialog .settings-row input[type='checkbox']:disabled,
+.dialog .settings-row:where(:not(.ticks-row)) input[type='checkbox']:disabled,
 .purifier-remote-toggles input[type='checkbox']:disabled {
   opacity: 0.3;
   cursor: default;
+}
+
+/* A reading with two checkboxes, one per column (Performance overlay → Readings; mockup
+   performance-overlay-choose-readings.html, A): closer rows, plain checkboxes, the columns named once
+   above them; in the search's results each box says its own */
+.dialog .settings-row.ticks-row {
+  min-height: 27px;
+  padding-block: 0;
+}
+
+.ticks-head,
+.ticks-row > .settings-row-control {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  justify-items: center;
+  gap: 0;
+}
+
+.ticks-head {
+  /* The names' column, which gives way in a narrow window, then half a control's width each */
+  grid-template-columns: minmax(0, calc(var(--settings-name) + 16px)) repeat(2, 85px);
+  margin: 0 -8px; /* over the rows' hover bands too */
+  padding: 0 8px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+
+.ticks-head::before {
+  content: '';
+}
+
+.settings-page .ticks-row > .settings-row-control {
+  flex: 0 0 var(--settings-control);
+}
+
+.ticks-group {
+  margin-top: 6px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+
+.ticks-row label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 27px;
+  cursor: pointer;
+}
+
+.ticks-row label:has(:disabled) {
+  cursor: default;
+}
+
+.ticks-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+
+.ticks-row input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
+.settings-part:disabled :is(.ticks-head, .ticks-group) {
+  color: var(--text-faint);
+}
+
+.settings-part:disabled .ticks-row input[type='checkbox'] {
+  opacity: 0.5; /* already gray: as dim as its name */
+}
+
+.ticks-row label > span {
+  display: none;
+  font-size: 0.85em;
+}
+
+.settings-results .ticks-row label > span {
+  display: inline;
+}
+
+.settings-results :is(.ticks-head, .ticks-group) {
+  display: none;
 }
 
 /* Tags you pick (Reminders → Postpone choices, PostponeSetting.tsx; Links → Sites, SitesSetting.tsx): under its name, the row's whole width (in a
@@ -8409,9 +8496,17 @@ button {
     background: var(--bg-overlay);
   }
 
+  /* The two columns' names, right under it while their rows scroll */
+  .drawn-stays + div > .ticks-head {
+    position: sticky;
+    z-index: 1;
+    top: 135px; /* 1px behind the drawing's block: no hair of the rows between them */
+    background: var(--bg-overlay);
+  }
+
   /* A control reached with the keyboard doesn't stop behind it */
   .drawn-group .settings-row-control > * {
-    scroll-margin-top: 160px;
+    scroll-margin-top: 180px;
   }
 }
 
@@ -8872,7 +8967,8 @@ button {
 
 .drawn-overlay-columns {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
 }
 
 .drawn-overlay-columns small {
@@ -8882,19 +8978,25 @@ button {
 
 .drawn-overlay-open > svg {
   display: block;
-  margin-top: 5px;
   fill: none;
   stroke: #6fa9f2;
   stroke-width: 1.2;
   stroke-linejoin: round;
 }
 
+.drawn-overlay-open > * + svg {
+  margin-top: 5px;
+}
+
 .drawn-overlay-rows {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.drawn-overlay-open > * + .drawn-overlay-rows {
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px solid rgb(255 255 255 / 12%);
-  font-size: 12px;
-  line-height: 18px;
 }
 
 .drawn-overlay-rows > div {

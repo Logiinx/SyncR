@@ -18,9 +18,9 @@
 // Unfolded (Ctrl + click or its shortcut; look: .claude/mockups/performance-overlay-unfolded.html, B):
 // the slowest pictures and the last 10 s under it, until the same again or the next game. Another
 // shortcut hides it, also until the next game.
-// Two choices on the page: the detailed line (the mockup's C: the slowest pictures and the time between two
-// on the line itself), and the CPU and GPU, on that line and unfolded (hardware.rs reads them, only
-// while they show). The version and the preset of DLSS go to the same places (dlss.rs).
+// The page's two lists choose the readings of each (look: .claude/mockups/performance-overlay-choose-readings.html, A):
+// the line's and the unfolded box's. The CPU and GPU (hardware.rs) and DLSS (dlss.rs) are read only
+// while one of theirs shows.
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -97,8 +97,8 @@ const HEIGHT: f32 = 24.0;
 const PAD_SIDE: f32 = 9.0;
 const GAP: f32 = 7.0; // on each side of the thin line, and before the word
 const SEPARATOR: f32 = 12.0; // its height
-const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0, 19.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "62°", "58°", "Off"
-const DETAIL_GAP: f32 = 4.0; // between a detail's name and its value
+const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0, 25.0, 19.0, 25.0, 44.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "Off", "62°", "41%", "58°", "97%", "11.2 GB"
+const DETAIL_GAP: f32 = 4.0; // between a detail's name and its value, and between two values
 const CPU: &str = "CPU"; // like "FPS", the same in every language
 const GPU: &str = "GPU";
 const DLSS: &str = "DLSS";
@@ -112,14 +112,16 @@ const LINE: (u32, f32) = (0xffffff, 0.28);
 // Unfolded, under the line (over it in the bottom corners): a thin rule, three small columns (their
 // name, their value), then the last 10 s
 const OPEN_WIDTH: f32 = 226.0; // inside
-const OPEN_HEIGHT: f32 = 96.0; // all of it, the line too, without the rows below
+const AROUND: (f32, f32) = (7.0, 6.0); // the room next to the line (the rule is in it), and at the other end
 const RULE: (u32, f32) = (0xffffff, 0.12);
 const NAME: (f32, f32) = (11.0, 14.0); // its letters, its height
 const VALUE: (f32, f32) = (13.0, 17.0);
 const GRAPH_HEIGHT: f32 = 22.0;
+const GRAPH_GAP: f32 = 5.0; // between the columns and it
 const GRAPH: (u32, f32) = (0x6fa9f2, 1.2); // its color and thickness
-const ROWS_RULE: f32 = 11.0; // the rows of DLSS, the CPU and GPU, under the graph: a rule and the room around it
+const ROWS_RULE: f32 = 11.0; // over the rows of DLSS, the CPU and GPU, when something is above: a rule and the room around it
 const ROW: (f32, f32) = (12.0, 18.0); // its letters, its height
+const GB: f64 = 1024.0 * 1024.0 * 1024.0; // like the Hardware widget
 const GRAPH_TOP: f64 = 3.0; // the graph's top: this many times the usual wait, so an even game stays low and a stutter stands out
 
 // The settings from the page (performanceOverlay.ts)
@@ -129,11 +131,8 @@ pub struct Config {
   on: bool,
   size: u32, // in %, on top of Windows' scaling of the screen
   word: bool, // "FPS" after the number
-  real: bool, // the real frames too, when some are generated
-  detailed: bool, // the longer line
-  hardware: bool, // the CPU and GPU, on the longer line and unfolded
-  dlss_version: bool, // both in the same places
-  dlss_preset: bool,
+  line: Vec<Reading>, // on the line, after the frames per second
+  unfolded: Vec<Reading>, // in the unfolded box
   fahrenheit: bool,
   every_ms: u32, // between two numbers
   other_screen: bool, // the line goes on another screen than the game's
@@ -144,6 +143,37 @@ pub struct Config {
   hide_from_capture: bool, // recordings and screenshots don't see it
   apps: Vec<App>, // added by hand
   words: Words,
+}
+
+#[derive(serde::Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "camelCase")]
+enum Reading {
+  Real, // the real frames, when some are generated
+  Low1,
+  Low01,
+  Time,
+  Graph, // the last 10 s, unfolded only
+  DlssVersion,
+  DlssPreset,
+  CpuTemp,
+  CpuLoad,
+  GpuTemp,
+  GpuLoad,
+  GpuMemUsed,
+}
+
+impl Reading {
+  // Its name in hardware.rs. None: not one of the CPU's or GPU's.
+  fn sensor(self) -> Option<&'static str> {
+    match self {
+      Reading::CpuTemp => Some("cpuTemp"),
+      Reading::CpuLoad => Some("cpuLoad"),
+      Reading::GpuTemp => Some("gpuTemp"),
+      Reading::GpuLoad => Some("gpuLoad"),
+      Reading::GpuMemUsed => Some("gpuMemUsed"),
+      _ => None,
+    }
+  }
 }
 
 // In the app's language
@@ -158,6 +188,8 @@ struct Words {
   short01: String,
   degrees: String, // "{n} °C", or °F
   percent: String, // "{percent}%"
+  memory: String, // "{n} GB"
+  memory_of: String, // "{used} / {total} GB"
   preset: String, // "Preset {letter}"
   own_preset: String, // the game's own: not known which
   off: String,
@@ -304,7 +336,7 @@ fn still_added(added: bool, rule: Option<Option<bool>>) -> Option<bool> {
 }
 
 // The widest each number has been (DIPs), so the box stays still: all, real, then the details
-type Widths = [f32; 8];
+type Widths = [f32; 11];
 
 // What you chose for the game being played, forgotten at the next one. Kept apart from Game: that one
 // goes each time another window covers the game.
@@ -324,7 +356,7 @@ fn stopped(count: &Count) -> bool {
 
 struct Numbers {
   count: Count,
-  real: Option<f64>, // shown as the second number
+  real: Option<f64>, // the second number, where it's ticked
   since: Instant,
 }
 
@@ -453,8 +485,7 @@ fn not_a_game(exe: &str) -> bool {
 // Only the overlay's thread touches it
 struct Local {
   controller: HWND,
-  app: tauri::AppHandle,
-  hardware: Option<ForOverlay>, // while the CPU and GPU show
+  hardware: ForOverlay,
   every: u32, // the timer's ms
   frames: Frames,
   dlss: dlss::Reader,
@@ -471,6 +502,7 @@ struct Local {
 
 struct Shown {
   look: Look,
+  form: Form,
   size: (i32, i32), // pixels
   corner: (i32, i32),
   front: isize, // the window in front when it was last put on top
@@ -492,22 +524,31 @@ struct Look {
 
 #[derive(Clone, PartialEq)]
 struct Detail {
-  room: usize, // its place in Widths
   name: String, // may be empty
-  value: String,
+  values: Vec<(usize, String)>, // with each one's place in Widths
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Form {
   Open,
-  Detailed,
-  Short,
+  Line, // with all its readings
+  Short, // the frames per second, and the real ones
+}
+
+impl Form {
+  fn readings(self, config: &Config) -> &[Reading] {
+    match self {
+      Form::Open => &config.unfolded,
+      Form::Line => &config.line,
+      Form::Short => if config.line.contains(&Reading::Real) { &[Reading::Real] } else { &[] },
+    }
+  }
 }
 
 #[derive(Clone, PartialEq)]
 struct Open {
-  columns: [(String, String); 3], // name, value
-  graph: Vec<f32>, // from the oldest: 0 at the bottom, 1 at the top
+  columns: Vec<(String, String)>, // three at most: name, value
+  graph: Option<Vec<f32>>, // from the oldest: 0 at the bottom, 1 at the top
   rows: Vec<(&'static str, String)>, // DLSS, the CPU and GPU: name, value
   right: bool, // the line stays in its corner of the box
   bottom: bool,
@@ -540,7 +581,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, app, hardware: None, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, hardware: ForOverlay::new(&app), every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -673,10 +714,8 @@ impl Choice {
 impl Local {
   // The CPU and GPU are read only while they show
   fn watch_hardware(&mut self, config: &Config) {
-    let shows = config.hardware && self.shown.as_ref().is_some_and(|shown| shown.look.open.is_some() || !shown.look.details.is_empty());
-    if shows != self.hardware.is_some() {
-      self.hardware = shows.then(|| ForOverlay::new(&self.app));
-    }
+    let shows = self.shown.as_ref().map_or(&[][..], |shown| shown.form.readings(config));
+    self.hardware.ask(shows.iter().filter_map(|reading| reading.sensor()).collect());
   }
 
   // Looks at the mouse only while the line shows
@@ -797,7 +836,7 @@ impl Local {
       game.numbers = stays.then(|| Numbers { count: STOPPED, real: None, since: Instant::now() });
       return stays && self.show(window, config).is_some();
     };
-    let real = game.split.real(&count).filter(|_| config.real);
+    let real = game.split.real(&count);
     game.playing |= added || count.shown >= LEAST;
     if game.playing {
       self.kept = Some(Kept { window, owner: process_of(window), program, added });
@@ -811,16 +850,17 @@ impl Local {
     game.playing && self.show(window, config).is_some()
   }
 
-  // Unfolded or detailed only where it fits: a small window keeps the short line alone
+  // Unfolded or with all its readings only where it fits: a small window keeps the short line alone
   fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
-    let forms = [self.choice.open.then_some(Form::Open), config.detailed.then_some(Form::Detailed), Some(Form::Short)];
-    // Asked only while it shows
-    let asked = (config.dlss_version || config.dlss_preset) && (self.choice.open || config.detailed);
-    let dlss = self.game.as_ref().filter(|_| asked).and_then(|game| {
-      let path = || program(window).map(|(_, path)| String::from_utf16_lossy(&path).into());
-      self.dlss.read(game.draws, path)
-    });
-    forms.into_iter().flatten().find_map(|form| self.show_as(window, config, form, dlss))
+    let forms = [self.choice.open.then_some(Form::Open), Some(Form::Line), Some(Form::Short)];
+    forms.into_iter().flatten().find_map(|form| {
+      let asked = form.readings(config).iter().any(|reading| matches!(reading, Reading::DlssVersion | Reading::DlssPreset));
+      let dlss = self.game.as_ref().filter(|_| asked).and_then(|game| {
+        let path = || program(window).map(|(_, path)| String::from_utf16_lossy(&path).into());
+        self.dlss.read(game.draws, path)
+      });
+      self.show_as(window, config, form, dlss)
+    })
   }
 
   fn show_as(&mut self, window: HWND, config: &Config, form: Form, dlss: Option<Dlss>) -> Option<()> {
@@ -829,18 +869,18 @@ impl Local {
     let screen = monitor_dpi(monitor) as f32 / 96.0;
     let edge = edge_on(monitor, config.edge);
     let numbers = game.numbers.as_ref()?;
-    // Not read yet: "–"
-    let hardware = config.hardware.then(|| self.hardware.as_ref().and_then(ForOverlay::readings).unwrap_or(ForOverlayReadings { gpu: Some((None, None)), ..Default::default() }));
+    let readings = form.readings(config);
+    let hardware = self.hardware.readings();
     let look = Look {
       total: whole((!stopped(&numbers.count)).then_some(numbers.count.shown)),
-      real: numbers.real.map(|real| format!("{real:.0}")),
+      real: numbers.real.filter(|_| readings.contains(&Reading::Real)).map(|real| format!("{real:.0}")),
       word: config.word,
-      details: if form == Form::Detailed { details(&numbers.count, dlss, hardware.as_ref(), config) } else { Vec::new() },
+      details: if form == Form::Line { details(&numbers.count, dlss, &hardware, readings, config) } else { Vec::new() },
       background: config.background.min(100),
       scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
       radius: RADIUS * screen,
       against: (config.edge == 0).then_some(config.corner),
-      open: (form == Form::Open).then(|| Open::new(&numbers.count, dlss, hardware.as_ref(), config)),
+      open: (form == Form::Open).then(|| Open::new(&numbers.count, dlss, &hardware, readings, config)).filter(|open| !open.is_empty()),
     };
 
     if self.overlay.is_null() {
@@ -886,7 +926,7 @@ impl Local {
     if raised.is_none() {
       unsafe { SetWindowPos(self.overlay, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW) };
     }
-    self.shown = Some(Shown { look, size, corner, front, raised: raised.unwrap_or_else(Instant::now) });
+    self.shown = Some(Shown { look, form, size, corner, front, raised: raised.unwrap_or_else(Instant::now) });
     Some(())
   }
 
@@ -921,17 +961,53 @@ fn in_unit(celsius: Option<f64>, config: &Config) -> Option<f64> {
   celsius.map(|celsius| if config.fahrenheit { celsius * 9.0 / 5.0 + 32.0 } else { celsius })
 }
 
-// The detailed line, after the frames per second
-fn details(count: &Count, dlss: Option<Dlss>, hardware: Option<&ForOverlayReadings>, config: &Config) -> Vec<Detail> {
+fn degrees_text(celsius: Option<f64>, config: &Config, short: bool) -> String {
+  let shape = if short { "{n}°" } else { &config.words.degrees };
+  in_unit(celsius, config).map_or(UNKNOWN.to_string(), |n| shape.replace("{n}", &format!("{n:.0}")))
+}
+
+fn load_text(load: Option<f64>, config: &Config) -> String {
+  load.map_or(UNKNOWN.to_string(), |n| config.words.percent.replace("{percent}", &format!("{n:.0}")))
+}
+
+// "11.2 / 15.9 GB"; short: "11.2 GB"
+fn memory_text(memory: Option<(f64, f64)>, config: &Config, short: bool) -> String {
   let words = &config.words;
-  let detail = |room: usize, name: &str, value: String| Detail { room, name: name.to_string(), value };
-  let degrees = |celsius: Option<f64>| in_unit(celsius, config).map_or(UNKNOWN.to_string(), |n| format!("{n:.0}°"));
-  let mut details = vec![detail(2, &words.short1, whole(count.low1)), detail(3, &words.short01, whole(count.low01)), detail(4, "", wait_text(count, words))];
-  details.extend(dlss.map(|dlss| detail(7, dlss_name(dlss), dlss_text(dlss, config, true))));
-  if let Some(hardware) = hardware {
-    details.push(detail(5, CPU, degrees(hardware.cpu.1)));
-    details.extend(hardware.gpu.map(|gpu| detail(6, GPU, degrees(gpu.1))));
-  }
+  let Some((used, total)) = memory else { return UNKNOWN.to_string() };
+  let gb = |bytes: f64| format!("{:.1}", bytes / GB).replace('.', &words.point);
+  if short { words.memory.replace("{n}", &gb(used)) } else { words.memory_of.replace("{used}", &gb(used)).replace("{total}", &gb(total)) }
+}
+
+// The CPU's and GPU's ticked readings, each with its place in Widths. Not read (yet): "–".
+fn cpu_values(hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config, short: bool) -> Vec<(usize, String)> {
+  let values = [(Reading::CpuTemp, 6, degrees_text(hardware.cpu_temp, config, short)), (Reading::CpuLoad, 7, load_text(hardware.cpu_load, config))];
+  values.into_iter().filter(|(reading, ..)| ticked.contains(reading)).map(|(_, room, value)| (room, value)).collect()
+}
+
+// None without an NVIDIA card
+fn gpu_values(hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config, short: bool) -> Vec<(usize, String)> {
+  let values = [
+    (Reading::GpuTemp, 8, degrees_text(hardware.gpu_temp, config, short)),
+    (Reading::GpuLoad, 9, load_text(hardware.gpu_load, config)),
+    (Reading::GpuMemUsed, 10, memory_text(hardware.gpu_memory, config, short)),
+  ];
+  values.into_iter().filter(|(reading, ..)| !hardware.no_gpu && ticked.contains(reading)).map(|(_, room, value)| (room, value)).collect()
+}
+
+// The line, after the frames per second: its ticked readings
+fn details(count: &Count, dlss: Option<Dlss>, hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config) -> Vec<Detail> {
+  let words = &config.words;
+  let detail = |name: &str, values: Vec<(usize, String)>| Detail { name: name.to_string(), values };
+  let one = |reading: Reading, room: usize, value: String| if ticked.contains(&reading) { vec![(room, value)] } else { Vec::new() };
+  let mut details = vec![
+    detail(&words.short1, one(Reading::Low1, 2, whole(count.low1))),
+    detail(&words.short01, one(Reading::Low01, 3, whole(count.low01))),
+    detail("", one(Reading::Time, 4, wait_text(count, words))),
+  ];
+  details.extend(dlss.map(|dlss| detail(dlss_name(dlss), vec![(5, dlss_text(dlss, ticked, words, true))])));
+  details.push(detail(CPU, cpu_values(hardware, ticked, config, true)));
+  details.push(detail(GPU, gpu_values(hardware, ticked, config, true)));
+  details.retain(|detail| !detail.values.is_empty());
   details
 }
 
@@ -940,13 +1016,13 @@ fn dlss_name(dlss: Dlss) -> &'static str {
 }
 
 // "310.9 · Preset L", "310.5 · game's preset"; short: "310.9 L". What isn't known is left out.
-fn dlss_text(dlss: Dlss, config: &Config, short: bool) -> String {
-  let words = &config.words;
+fn dlss_text(dlss: Dlss, ticked: &[Reading], words: &Words, short: bool) -> String {
   let Dlss::On { version, preset, .. } = dlss else { return words.off.clone() };
-  let version = version.filter(|_| config.dlss_version).map(|(major, minor)| format!("{major}.{minor}"));
+  let version = version.filter(|_| ticked.contains(&Reading::DlssVersion)).map(|(major, minor)| format!("{major}.{minor}"));
   let preset = match preset {
-    _ if !config.dlss_preset => None,
-    Preset::Forced(letter) if short => Some(letter.to_string()),
+    _ if !ticked.contains(&Reading::DlssPreset) => None,
+    // Alone, a letter would say nothing
+    Preset::Forced(letter) if short && version.is_some() => Some(letter.to_string()),
     Preset::Forced(letter) => Some(words.preset.replace("{letter}", &letter.to_string())),
     Preset::Own => Some(words.own_preset.clone()),
     Preset::Unknown => None,
@@ -960,26 +1036,52 @@ fn dlss_text(dlss: Dlss, config: &Config, short: bool) -> String {
   }
 }
 
-// "62 °C · 41 %"
-fn hardware_text((load, celsius): (Option<f64>, Option<f64>), config: &Config) -> String {
-  let degrees = in_unit(celsius, config).map(|n| config.words.degrees.replace("{n}", &format!("{n:.0}")));
-  let load = load.map(|n| config.words.percent.replace("{percent}", &format!("{n:.0}")));
-  let known: Vec<String> = [degrees, load].into_iter().flatten().collect();
-  if known.is_empty() { UNKNOWN.to_string() } else { known.join(" · ") }
+// "62 °C · 41 %"; nothing read (yet): one "–"
+fn joined(values: Vec<(usize, String)>) -> String {
+  let values: Vec<String> = values.into_iter().map(|(_, value)| value).collect();
+  if values.iter().all(|value| value == UNKNOWN) { UNKNOWN.to_string() } else { values.join(" · ") }
 }
 
 impl Open {
-  fn new(count: &Count, dlss: Option<Dlss>, hardware: Option<&ForOverlayReadings>, config: &Config) -> Open {
+  fn new(count: &Count, dlss: Option<Dlss>, hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config) -> Open {
     let words = &config.words;
     let usual = usual_wait(count);
-    let columns = [(words.low1.clone(), whole(count.low1)), (words.low01.clone(), whole(count.low01)), (words.time.clone(), wait_text(count, words))];
-    let mut rows: Vec<_> = dlss.map(|dlss| (dlss_name(dlss), dlss_text(dlss, config, false))).into_iter().collect();
-    if let Some(hardware) = hardware {
-      rows.push((CPU, hardware_text(hardware.cpu, config)));
-      rows.extend(hardware.gpu.map(|gpu| (GPU, hardware_text(gpu, config))));
+    let columns = [
+      (Reading::Low1, &words.low1, whole(count.low1)),
+      (Reading::Low01, &words.low01, whole(count.low01)),
+      (Reading::Time, &words.time, wait_text(count, words)),
+    ];
+    let columns = columns.into_iter().filter(|(reading, ..)| ticked.contains(reading)).map(|(_, name, value)| (name.clone(), value)).collect();
+    let mut rows: Vec<_> = dlss.map(|dlss| (dlss_name(dlss), dlss_text(dlss, ticked, words, false))).into_iter().collect();
+    for (name, values) in [(CPU, cpu_values(hardware, ticked, config, false)), (GPU, gpu_values(hardware, ticked, config, false))] {
+      if !values.is_empty() {
+        rows.push((name, joined(values)));
+      }
     }
-    let graph = count.waits.iter().skip_while(|wait| **wait == 0).map(|wait| (f64::from(*wait) / 10.0 / usual / GRAPH_TOP).min(1.0) as f32).collect();
-    Open { columns, graph, rows, right: !config.corner.left(), bottom: !config.corner.top() }
+    let graph = || count.waits.iter().skip_while(|wait| **wait == 0).map(|wait| (f64::from(*wait) / 10.0 / usual / GRAPH_TOP).min(1.0) as f32).collect();
+    Open { columns, graph: ticked.contains(&Reading::Graph).then(graph), rows, right: !config.corner.left(), bottom: !config.corner.top() }
+  }
+
+  // Nothing ticked, or nothing to say here: only the line, not an empty box
+  fn is_empty(&self) -> bool {
+    self.columns.is_empty() && self.graph.is_none() && self.rows.is_empty()
+  }
+
+  // Where its parts start, from the top of the first one: the graph, the rows, then the end
+  fn tops(&self) -> (f32, f32, f32) {
+    let columns = if self.columns.is_empty() { 0.0 } else { NAME.1 + VALUE.1 };
+    let graph = if self.graph.is_some() && columns > 0.0 { columns + GRAPH_GAP } else { columns };
+    let under = if self.graph.is_some() { graph + GRAPH_HEIGHT + 1.0 } else { columns };
+    if self.rows.is_empty() {
+      return (graph, under, under);
+    }
+    let rows = if under > 0.0 { under + ROWS_RULE } else { 0.0 };
+    (graph, rows, rows + ROW.1 * self.rows.len() as f32)
+  }
+
+  // All of it, the line too
+  fn height(&self) -> f32 {
+    HEIGHT + AROUND.0 + self.tops().2 + AROUND.1
   }
 }
 
@@ -1060,7 +1162,7 @@ impl Painter {
       let left = left_of(x, &real);
       texts.push((real, left, baseline(FONT_SIZE), REAL));
     }
-    for Detail { room, name, value } in &look.details {
+    for Detail { name, values } in &look.details {
       lines.push(snap(x + GAP));
       x += GAP + 1.0 + GAP;
       if !name.is_empty() {
@@ -1069,16 +1171,18 @@ impl Painter {
         x += name.width + DETAIL_GAP;
         texts.push((name, left, baseline(WORD_SIZE), REAL));
       }
-      let value = self.text(value, &self.value)?;
-      widths[*room] = widths[*room].max(value.width);
-      let left = snap(x); // next to its name: its spare room is after it
-      x += widths[*room];
-      texts.push((value, left, baseline(VALUE.0), TEXT));
+      for (index, (room, value)) in values.iter().enumerate() {
+        let value = self.text(value, &self.value)?;
+        widths[*room] = widths[*room].max(value.width);
+        x += if index > 0 { DETAIL_GAP } else { 0.0 };
+        let left = snap(x); // next to its name: its spare room is after it
+        x += widths[*room];
+        texts.push((value, left, baseline(VALUE.0), TEXT));
+      }
     }
     let pixels = |dips: f32| (dips * scale - 0.001).ceil() as usize; // up to a whole pixel
     let folded = (pixels(x + PAD_SIDE), pixels(HEIGHT));
-    let rows_height = |open: &Open| if open.rows.is_empty() { 0.0 } else { ROWS_RULE + ROW.1 * open.rows.len() as f32 };
-    let size = look.open.as_ref().map_or(folded, |open| (folded.0.max(pixels(OPEN_WIDTH + 2.0 * PAD_SIDE)), pixels(OPEN_HEIGHT + rows_height(open))));
+    let size = look.open.as_ref().map_or(folded, |open| (folded.0.max(pixels(OPEN_WIDTH + 2.0 * PAD_SIDE)), pixels(open.height())));
     let mut line_top = snap((HEIGHT - SEPARATOR) / 2.0);
     let mut rules = Vec::new(); // their tops
     let mut graph = None; // the line of the last 10 s
@@ -1093,23 +1197,22 @@ impl Painter {
         *left += across;
       }
       line_top += down;
-      let top = if open.bottom { 6.0 } else { HEIGHT + 7.0 };
-      rules.push(snap(if open.bottom { OPEN_HEIGHT + rows_height(open) - HEIGHT - 2.0 } else { HEIGHT + 1.0 }));
+      let top = if open.bottom { AROUND.1 } else { HEIGHT + AROUND.0 };
+      rules.push(snap(if open.bottom { open.height() - HEIGHT - 2.0 } else { HEIGHT + 1.0 }));
+      let (graph_top, rows_top, _) = open.tops();
       let inside = size.0 as f32 / scale - 2.0 * PAD_SIDE;
       for (index, (name, value)) in open.columns.iter().enumerate() {
-        let left = snap(PAD_SIDE + inside / 3.0 * index as f32);
+        let left = snap(PAD_SIDE + inside / open.columns.len() as f32 * index as f32);
         let baseline = |(size, height): (f32, f32), top: f32| snap(top) + text_baseline(size, height, scale, true) / scale;
         texts.push((self.text(name, &self.word)?, left, baseline(NAME, top), REAL));
         texts.push((self.text(value, &self.value)?, left, baseline(VALUE, top + NAME.1), TEXT));
       }
-      let graph_top = top + NAME.1 + VALUE.1 + 5.0;
-      graph = self.graph(&open.graph, (PAD_SIDE, graph_top, inside));
-      let under = graph_top + GRAPH_HEIGHT + 1.0;
-      if !open.rows.is_empty() {
-        rules.push(snap(under + 5.0));
+      graph = open.graph.as_ref().and_then(|points| self.graph(points, (PAD_SIDE, top + graph_top, inside)));
+      if !open.rows.is_empty() && rows_top > 0.0 {
+        rules.push(snap(top + rows_top - ROWS_RULE + 5.0));
       }
       for (index, (name, value)) in open.rows.iter().enumerate() {
-        let baseline = snap(under + ROWS_RULE + ROW.1 * index as f32) + text_baseline(ROW.0, ROW.1, scale, true) / scale;
+        let baseline = snap(top + rows_top + ROW.1 * index as f32) + text_baseline(ROW.0, ROW.1, scale, true) / scale;
         let (name, value) = (self.text(name, &self.row)?, self.text(value, &self.row)?);
         let left = left_of(PAD_SIDE + inside, &value);
         texts.push((name, PAD_SIDE, baseline, REAL));
@@ -1254,14 +1357,14 @@ mod tests {
   #[test]
   fn unfolds_as_big_as_the_mockup() {
     let painter = Painter::new().unwrap();
-    let columns = [("1 % low", "128"), ("0,1 % low", "–"), ("Temps d’image", "100,0 ms")].map(|(name, value)| (name.to_string(), value.to_string()));
+    let columns = [("1 % low", "128"), ("0,1 % low", "–"), ("Temps d’image", "100,0 ms")].map(|(name, value)| (name.to_string(), value.to_string())).to_vec();
     for (name, value) in &columns {
       let widest = painter.text(name, &painter.word).unwrap().width.max(painter.text(value, &painter.value).unwrap().width);
       assert!(widest <= OPEN_WIDTH / 3.0, "{name}: {widest}");
     }
     for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
       for points in [0, 1, 40, 100, 200] {
-        let open = Open { columns: columns.clone(), graph: vec![0.3; points], rows: Vec::new(), right, bottom };
+        let open = Open { columns: columns.clone(), graph: Some(vec![0.3; points]), rows: Vec::new(), right, bottom };
         let look = Look { total: "160".into(), real: Some("80".into()), word: true, details: Vec::new(), background: 80, scale: 1.5, radius: 8.0, against: None, open: Some(open) };
         let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
         assert_eq!((picture.width, picture.height), (366, 144));
@@ -1295,7 +1398,7 @@ mod tests {
     let painter = Painter::new().unwrap();
     // Which corners of the box have a see-through pixel: top left, top right, bottom left, bottom right
     let round = |against: Option<Corner>, scale: f32, open: bool| {
-      let open = open.then(|| Open::new(&COUNT, None, None, &config()));
+      let open = open.then(|| Open::new(&COUNT, None, &NOTHING, &ALL, &config()));
       let look = Look { total: "160".into(), real: None, word: true, details: Vec::new(), background: 80, scale, radius: 8.0, against, open };
       let mut picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
       let (width, height) = (picture.width, picture.height);
@@ -1328,9 +1431,9 @@ mod tests {
   fn a_stopped_game_says_nothing() {
     let config = config();
     assert!(stopped(&STOPPED) && !stopped(&COUNT));
-    assert!(details(&STOPPED, None, None, &config).iter().all(|detail| detail.value == UNKNOWN));
-    let open = Open::new(&STOPPED, None, None, &config);
-    assert!(open.columns.iter().all(|(_, value)| value == UNKNOWN) && open.graph.is_empty());
+    assert!(details(&STOPPED, None, &NOTHING, &ALL, &config).iter().flat_map(|detail| &detail.values).all(|(_, value)| value == UNKNOWN));
+    let open = Open::new(&STOPPED, None, &NOTHING, &ALL, &config);
+    assert!(open.columns.iter().all(|(_, value)| value == UNKNOWN) && open.graph.is_some_and(|graph| graph.is_empty()));
   }
 
   // A second screen, at the left of the main one
@@ -1346,7 +1449,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
     serde_json::from_str(sent).unwrap()
   }
 
@@ -1354,76 +1457,125 @@ mod tests {
   fn reads_the_settings() {
     let config = config();
     assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight && config.edge == 4 && config.always && config.other_screen);
+    assert!(config.line == [Reading::Real, Reading::GpuMemUsed] && config.unfolded == ALL);
     assert_eq!((listed(&config.apps, "game.EXE"), listed(&config.apps, "other.exe")), (Some(false), None));
   }
 
   const COUNT: Count = Count { shown: 160.0, real: Some(80.0), low1: Some(128.4), low01: None, waits: Vec::new() };
+  const NOTHING: ForOverlayReadings = ForOverlayReadings { cpu_temp: None, cpu_load: None, gpu_temp: None, gpu_load: None, gpu_memory: None, no_gpu: false };
+  const ALL: [Reading; 12] = [
+    Reading::Real, Reading::Low1, Reading::Low01, Reading::Time, Reading::Graph, Reading::DlssVersion, Reading::DlssPreset,
+    Reading::CpuTemp, Reading::CpuLoad, Reading::GpuTemp, Reading::GpuLoad, Reading::GpuMemUsed,
+  ];
+
+  fn hardware(celsius: f64) -> ForOverlayReadings {
+    ForOverlayReadings { cpu_temp: Some(celsius), cpu_load: Some(41.2), gpu_temp: Some(celsius - 4.0), gpu_load: Some(97.0), gpu_memory: Some((11.2 * GB, 15.92 * GB)), no_gpu: false }
+  }
 
   #[test]
-  fn writes_the_details() {
+  fn writes_what_is_ticked() {
     let mut config = config();
-    let hardware = ForOverlayReadings { cpu: (Some(41.2), Some(61.6)), gpu: Some((Some(97.0), Some(58.0))) };
-    let written = |details: Vec<Detail>| details.into_iter().map(|detail| format!("{}={}", detail.name, detail.value)).collect::<Vec<_>>().join(" ");
-    assert_eq!(written(details(&COUNT, None, None, &config)), "1%=128 0.1%=– =6.2 ms");
-    assert_eq!(written(details(&COUNT, None, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=62° GPU=58°");
-    assert_eq!(Open::new(&COUNT, None, None, &config).rows, []);
-    assert_eq!(Open::new(&COUNT, None, Some(&hardware), &config).rows, [("CPU", "62 °C · 41%".to_string()), ("GPU", "58 °C · 97%".to_string())]);
+    let read = hardware(61.6);
+    let line = |hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config| {
+      let part = |detail: Detail| format!("{}={}", detail.name, detail.values.into_iter().map(|(_, value)| value).collect::<Vec<_>>().join(" "));
+      details(&COUNT, None, hardware, ticked, config).into_iter().map(part).collect::<Vec<_>>().join(" | ")
+    };
+    let rows = |hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config| {
+      Open::new(&COUNT, None, hardware, ticked, config).rows.into_iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(" | ")
+    };
+    use Reading::*;
+    assert_eq!(line(&read, &ALL, &config), "1%=128 | 0.1%=– | =6.2 ms | CPU=62° 41% | GPU=58° 97% 11.2 GB");
+    assert_eq!(line(&read, &[GpuMemUsed, Low01, CpuLoad], &config), "0.1%=– | CPU=41% | GPU=11.2 GB");
+    assert_eq!((line(&read, &[Real], &config), line(&read, &[], &config)), (String::new(), String::new()));
+    assert_eq!(rows(&read, &ALL, &config), "CPU=62 °C · 41% | GPU=58 °C · 97% · 11.2 / 15.9 GB");
+    assert_eq!((rows(&read, &[GpuMemUsed], &config), rows(&read, &[Low1], &config)), ("GPU=11.2 / 15.9 GB".into(), String::new()));
+    // Not read (yet): "–", each at its place when others are known
+    assert_eq!(line(&NOTHING, &[CpuTemp, GpuTemp, GpuMemUsed], &config), "CPU=– | GPU=– –");
+    assert_eq!(rows(&NOTHING, &ALL, &config), "CPU=– | GPU=–");
+    let no_memory = ForOverlayReadings { gpu_memory: None, ..read.clone() };
+    assert_eq!(rows(&no_memory, &[GpuTemp, GpuMemUsed], &config), "GPU=58 °C · –");
+    // No NVIDIA card: its part is left out
+    let no_gpu = ForOverlayReadings { no_gpu: true, ..NOTHING };
+    assert_eq!((line(&no_gpu, &[CpuTemp, GpuTemp, GpuMemUsed], &config), rows(&no_gpu, &ALL, &config)), ("CPU=–".into(), "CPU=–".into()));
+    assert!(Open::new(&COUNT, None, &no_gpu, &[Real, GpuTemp], &config).is_empty());
+    // °F, French
     config.fahrenheit = true;
-    assert_eq!(written(details(&COUNT, None, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=143° GPU=136°");
-    // No NVIDIA card: its part is left out. The CPU not read (yet): "–"
-    let unread = ForOverlayReadings::default();
-    assert_eq!(written(details(&COUNT, None, Some(&unread), &config)), "1%=128 0.1%=– =6.2 ms CPU=–");
-    assert_eq!(Open::new(&COUNT, None, Some(&unread), &config).rows, [("CPU", "–".to_string())]);
-    assert_eq!(hardware_text((Some(41.0), None), &config), "41%");
+    (config.words.point, config.words.memory, config.words.memory_of) = (",".into(), "{n} Go".into(), "{used} / {total} Go".into());
+    assert_eq!(line(&read, &[Time, CpuTemp, GpuMemUsed], &config), "=6,2 ms | CPU=143° | GPU=11,2 Go");
+    assert_eq!(rows(&read, &[GpuMemUsed], &config), "GPU=11,2 / 15,9 Go");
+    // The unfolded columns and graph
+    let open = |ticked: &[Reading]| Open::new(&COUNT, None, &read, ticked, &config);
+    let names = |ticked: &[Reading]| open(ticked).columns.into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+    assert_eq!((names(&[Time, Low1]), names(&[Graph])), (vec!["1% low".to_string(), "Frame time".to_string()], Vec::new()));
+    assert!(open(&[Graph]).graph.is_some() && open(&[Low1]).graph.is_none());
+  }
+
+  #[test]
+  fn reads_only_what_shows() {
+    let config = config();
+    let asked = |form: Form| form.readings(&config).iter().filter_map(|reading| reading.sensor()).collect::<Vec<_>>();
+    assert_eq!(asked(Form::Open), ["cpuTemp", "cpuLoad", "gpuTemp", "gpuLoad", "gpuMemUsed"]);
+    assert_eq!((asked(Form::Line), asked(Form::Short)), (vec!["gpuMemUsed"], Vec::new()));
+    assert!(Form::Short.readings(&config) == [Reading::Real]);
+    assert!(Form::Short.readings(&Config { line: vec![Reading::Time], ..config.clone() }).is_empty());
   }
 
   #[test]
   fn writes_dlss() {
     let config = config();
     let on = |ray_reconstruction: bool, version: Option<dlss::Version>, preset: Preset| Dlss::On { ray_reconstruction, version, preset };
-    let both = |dlss: Dlss, config: &Config| (dlss_text(dlss, config, false), dlss_text(dlss, config, true));
+    let both = |dlss: Dlss, ticked: &[Reading]| (dlss_text(dlss, ticked, &config.words, false), dlss_text(dlss, ticked, &config.words, true));
     let texts = |long: &str, short: &str| (long.to_string(), short.to_string());
     let (forced, own) = (on(false, Some((310, 9)), Preset::Forced('L')), on(true, Some((3, 7)), Preset::Own));
     assert_eq!((dlss_name(forced), dlss_name(own), dlss_name(Dlss::Off)), ("DLSS", "DLSS RR", "DLSS"));
-    assert_eq!(both(forced, &config), texts("310.9 · Preset L", "310.9 L"));
-    assert_eq!(both(own, &config), texts("3.7 · game’s preset", "3.7 game’s preset"));
-    assert_eq!(both(Dlss::Off, &config), texts("Off", "Off"));
+    assert_eq!(both(forced, &ALL), texts("310.9 · Preset L", "310.9 L"));
+    assert_eq!(both(own, &ALL), texts("3.7 · game’s preset", "3.7 game’s preset"));
+    assert_eq!(both(Dlss::Off, &ALL), texts("Off", "Off"));
     // Not found (yet)
-    assert_eq!(both(on(false, None, Preset::Forced('L')), &config), texts("Preset L", "L"));
-    assert_eq!(both(on(false, None, Preset::Unknown), &config), texts("–", "–"));
-    // One switch only
-    let version = Config { dlss_preset: false, ..config.clone() };
+    assert_eq!(both(on(false, None, Preset::Forced('L')), &ALL), texts("Preset L", "Preset L"));
+    assert_eq!(both(on(false, None, Preset::Unknown), &ALL), texts("–", "–"));
+    // One of them only
+    let (version, preset) = ([Reading::DlssVersion], [Reading::DlssPreset]);
     assert_eq!((both(forced, &version), both(own, &version)), (texts("310.9", "310.9"), texts("3.7", "3.7")));
-    let preset = Config { dlss_version: false, ..config.clone() };
-    assert_eq!((both(forced, &preset), both(own, &preset)), (texts("Preset L", "L"), texts("Game’s preset", "Game’s preset")));
+    assert_eq!((both(forced, &preset), both(own, &preset)), (texts("Preset L", "Preset L"), texts("Game’s preset", "Game’s preset")));
     // Before the CPU, on the line and in the rows
-    let hardware = ForOverlayReadings::default();
-    assert_eq!(details(&COUNT, Some(forced), Some(&hardware), &config).iter().skip(3).map(|detail| detail.name.as_str()).collect::<Vec<_>>(), ["DLSS", "CPU"]);
-    assert_eq!(Open::new(&COUNT, Some(own), Some(&hardware), &config).rows, [("DLSS RR", "3.7 · game’s preset".to_string()), ("CPU", "–".to_string())]);
+    assert_eq!(details(&COUNT, Some(forced), &NOTHING, &ALL, &config).iter().skip(3).map(|detail| detail.name.as_str()).collect::<Vec<_>>(), ["DLSS", "CPU", "GPU"]);
+    let rows = Open::new(&COUNT, Some(own), &NOTHING, &ALL, &config).rows;
+    assert_eq!(rows[..2], [("DLSS RR", "3.7 · game’s preset".to_string()), ("CPU", "–".to_string())]);
   }
 
-  // Longer than the short line, the same height, still while its numbers change; two rows make the box 47 higher, a third one 18 more
+  // Longer than the short line, the same height, still while its numbers change; each part of the box
+  // unticked takes its height away
   #[test]
   fn details_and_rows_have_their_room() {
     let (painter, config) = (Painter::new().unwrap(), config());
-    let hardware = |celsius: f64| ForOverlayReadings { cpu: (Some(100.0), Some(celsius)), gpu: Some((Some(100.0), Some(celsius))) };
     let look = |details: Vec<Detail>, open: Option<Open>, scale: f32| Look { total: "160".into(), real: Some("80".into()), word: true, details, background: 80, scale, radius: 8.0, against: None, open };
     let mut widths = LEAST_WIDTHS;
     let mut size = |look: Look| painter.draw(&look, &mut widths).map(|picture| (picture.width, picture.height)).unwrap();
     let short = size(look(Vec::new(), None, 1.0));
-    let first = size(look(details(&COUNT, None, Some(&hardware(62.0)), &config), None, 1.0));
-    assert!(first.1 == 24 && (350..=460).contains(&first.0) && short.0 < 110, "{short:?} {first:?}");
-    assert_eq!(size(look(details(&Count { low01: Some(91.0), ..COUNT }, None, Some(&hardware(58.0)), &config), None, 1.0)), first);
+    let first = size(look(details(&COUNT, None, &hardware(62.0), &ALL, &config), None, 1.0));
+    assert!(first.1 == 24 && (440..=560).contains(&first.0) && short.0 < 110, "{short:?} {first:?}");
+    assert_eq!(size(look(details(&Count { low01: Some(91.0), ..COUNT }, None, &hardware(58.0), &ALL, &config), None, 1.0)), first);
     for (scale, height) in [(1.0, 143), (1.5, 215), (2.0, 286)] {
       for (right, bottom) in [(false, false), (true, true)] {
-        let open = Open { right, bottom, ..Open::new(&COUNT, None, Some(&hardware(62.0)), &config) };
+        let open = Open { right, bottom, ..Open::new(&COUNT, None, &hardware(62.0), &ALL, &config) };
         assert_eq!(size(look(Vec::new(), Some(open), scale)).1, height);
         // The longest text, in French, fits too
-        let mut open = Open { right, bottom, ..Open::new(&COUNT, None, Some(&hardware(62.0)), &config) };
+        let mut open = Open { right, bottom, ..Open::new(&COUNT, None, &hardware(62.0), &ALL, &config) };
         open.rows.insert(0, (DLSS_RR, "310.9 · preset du jeu".to_string()));
         let three = size(look(Vec::new(), Some(open), scale));
         assert_eq!(three, ((244.0 * scale) as i32 as _, ((143.0 + ROW.1) * scale).ceil() as i32 as _));
       }
     }
+    use Reading::*;
+    for (ticked, height) in [(&[Low1, Graph][..], 96), (&[Time], 68), (&[Graph], 60), (&[CpuLoad], 55), (&[CpuLoad, GpuLoad], 73), (&[Low1, CpuLoad], 97), (&[Graph, CpuLoad], 89)] {
+      for bottom in [false, true] {
+        let open = Open { bottom, ..Open::new(&Count { waits: vec![62; 100], ..COUNT }, None, &hardware(62.0), ticked, &config) };
+        assert_eq!(size(look(Vec::new(), Some(open), 1.0)), (244, height));
+      }
+    }
+    // The longest rows, in French and °F, fit too
+    let widest = painter.text("212 °F · 100 % · 111,2 / 115,9 Go", &painter.row).unwrap().width + painter.text(GPU, &painter.row).unwrap().width;
+    assert!(widest + 10.0 < OPEN_WIDTH, "{widest}");
   }
 }

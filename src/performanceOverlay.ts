@@ -16,15 +16,18 @@ import { isPcApp } from './platform'
 // the admin helper counts). Kept on this device, except the list of apps: a synced setting, as a backup for a new PC
 // or a Windows reinstall (the phone ignores it), like Keyboard language's.
 
+// What it can show besides the frames per second, always there (performance_overlay.rs has the same
+// names). The last 10 seconds: unfolded only.
+export const READINGS = ['real', 'low1', 'low01', 'time', 'graph', 'dlssVersion', 'dlssPreset', 'cpuTemp', 'cpuLoad', 'gpuTemp', 'gpuLoad', 'gpuMemUsed'] as const
+export type Reading = (typeof READINGS)[number]
+export type OverlayPlace = 'line' | 'unfolded'
+
 export interface PerformanceOverlaySettings {
   on: boolean
   size: number // in %, on top of Windows' scaling of the screen (SIZES)
   word: boolean // "FPS" after the number
-  real: boolean // the real frames too, when some are generated
-  detailed: boolean // the longer line: the lows and the frame time too
-  hardware: boolean // the CPU and GPU, on the longer line and unfolded
-  dlssVersion: boolean // both in the same places
-  dlssPreset: boolean
+  line: Reading[] // ticked for the line
+  unfolded: Reading[] // ticked for the unfolded box
   everyMs: number // between two numbers (SPEEDS)
   otherScreen: boolean // on another screen than the game's: no delay added to the game
   corner: PopupCorner
@@ -60,11 +63,8 @@ const DEFAULTS: PerformanceOverlaySettings = {
   on: false,
   size: 150,
   word: true,
-  real: true,
-  detailed: false,
-  hardware: false,
-  dlssVersion: false,
-  dlssPreset: false,
+  line: ['real'],
+  unfolded: ['real', 'low1', 'low01', 'time', 'graph'],
   everyMs: 1000,
   otherScreen: false,
   corner: 'top-left',
@@ -74,7 +74,30 @@ const DEFAULTS: PerformanceOverlaySettings = {
   hideFromCapture: false,
 }
 
-let current: PerformanceOverlaySettings = { ...DEFAULTS, ...read<Partial<PerformanceOverlaySettings>>(KEY, {}) }
+// The switches there were before each reading had its two checkboxes (2026-12-24)
+interface Before {
+  real?: boolean
+  detailed?: boolean
+  hardware?: boolean
+  dlssVersion?: boolean
+  dlssPreset?: boolean
+}
+
+function fromSwitches({ real = true, detailed, hardware, dlssVersion, dlssPreset }: Before) {
+  const first = real ? ['real'] : []
+  const both = [...first, 'low1', 'low01', 'time', ...(dlssVersion ? ['dlssVersion'] : []), ...(dlssPreset ? ['dlssPreset'] : []), ...(hardware ? ['cpuTemp', 'gpuTemp', 'gpuMemUsed'] : [])]
+  return { line: detailed ? both : first, unfolded: [...both, 'graph', ...(hardware ? ['cpuLoad', 'gpuLoad'] : [])] }
+}
+
+// What was saved, without anything Rust wouldn't know (an older or newer version)
+export function savedOverlay(saved: Partial<PerformanceOverlaySettings> & Before): PerformanceOverlaySettings {
+  const { real, detailed, hardware, dlssVersion, dlssPreset, ...rest } = saved
+  const before = fromSwitches({ real, detailed, hardware, dlssVersion, dlssPreset })
+  const known = (list: unknown, otherwise: string[]) => READINGS.filter((reading) => (Array.isArray(list) ? list : otherwise).includes(reading))
+  return { ...DEFAULTS, ...rest, line: known(rest.line, before.line).filter((reading) => reading !== 'graph'), unfolded: known(rest.unfolded, before.unfolded) }
+}
+
+let current = savedOverlay(read(KEY, {}))
 let apps: OverlayApp[] = []
 const listeners = new Set<() => void>()
 
@@ -93,8 +116,8 @@ export function useOverlayApps() {
   return useSyncExternalStore(subscribe, () => apps)
 }
 
-// Detailed or unfolded, it has words and decimals. Rust fills {n}, {percent} and {letter}. Also for
-// the drawings in Settings (PerformanceOverlayDrawings.tsx).
+// Most readings have words or decimals. Rust fills what is between { }. Also for the drawings in
+// Settings (PerformanceOverlayDrawings.tsx).
 export function overlayWords() {
   const { fahrenheit } = storedHardware() // the unit chosen for the hardware widget
   return {
@@ -106,6 +129,8 @@ export function overlayWords() {
     short01: percentText(decimal(0.1, 1)),
     degrees: fahrenheit ? t('{n} °F') : t('{n} °C'),
     percent: t('{percent}%'),
+    memory: t('{n} GB'),
+    memoryOf: t('{used} / {total} GB'),
     preset: t('Preset {letter}'),
     ownPreset: t('game’s preset'),
     off: t('Off'),
@@ -124,6 +149,10 @@ export function savePerformanceOverlay(change: Partial<PerformanceOverlaySetting
   write(KEY, current)
   listeners.forEach((listener) => listener())
   send()
+}
+
+export function tickReading(place: OverlayPlace, reading: Reading, on: boolean) {
+  savePerformanceOverlay({ [place]: READINGS.filter((other) => (other === reading ? on : current[place].includes(other))) })
 }
 
 // Turning it on sets up the admin helper if it isn't yet (one admin prompt); said No: its row on the

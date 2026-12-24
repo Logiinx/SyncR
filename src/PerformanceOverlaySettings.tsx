@@ -1,18 +1,18 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import AddAppRow from './AddAppRow'
 import { useAdminHelper } from './adminHelper'
 import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
-import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow, type ReadingsRow } from './PerformanceOverlayDrawings'
+import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
 import ShortcutRow from './ShortcutRow'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { DrawnGroup } from './SettingsDrawings'
 import { percentText, secondsText, t } from './i18n'
 import {
   BACKGROUNDS, CORNERS, EDGES, SIZES, SPEEDS, addOverlayApp, addOverlayFile, deleteOverlayApp, readAppsToAdd, savePerformanceOverlay, switchOverlayApp,
-  togglePerformanceOverlay, useOverlayApps, usePerformanceOverlay,
-  type PerformanceOverlaySettings,
+  tickReading, togglePerformanceOverlay, useOverlayApps, usePerformanceOverlay,
+  type OverlayPlace, type PerformanceOverlaySettings, type Reading,
 } from './performanceOverlay'
 import { useMonitorCount } from './useMonitorCount'
 
@@ -38,25 +38,11 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
       <fieldset className="settings-part" disabled={!settings.on}>
         <AdminHelperRow page="overlay" onShow={onShowHelper} />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
-        <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it.')} about={t('Shows more for a moment: how low it drops (the slowest 1% and 0.1% of the last minute), the time between two frames, and the last 10 seconds as a line, where a spike is a stutter. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
+        <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it.')} about={t('Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
         <ShortcutRow id="hideOverlay" label={t('Hide it')} desc={t('Until you press again, or the next game.')} />
         <h4 className="settings-card-sub">{t('Readings')}</h4>
-        <DrawnGroup<ReadingsRow> first="line" draw={(row) => <OverlayReadingsDrawing settings={settings} row={row} />}>
-          <SettingRow label={t('Real frames')} draws="line" desc={t('A second number, when a game generates frames.')}>
-            <input type="checkbox" checked={settings.real} onChange={(e) => savePerformanceOverlay({ real: e.target.checked })} />
-          </SettingRow>
-          <SettingRow label={t('Detailed line')} draws="line" desc={t('A longer line, with the 1% and 0.1% low and the frame time.')}>
-            <input type="checkbox" checked={settings.detailed} onChange={(e) => savePerformanceOverlay({ detailed: e.target.checked })} />
-          </SettingRow>
-          <SettingRow label={t('CPU and GPU')} draws="open" desc={t('When unfolded, and on the detailed line.')} about={t('Unfolded: their temperature and load. On the detailed line: the temperature only. The GPU needs an NVIDIA card.')}>
-            <input type="checkbox" checked={settings.hardware} onChange={(e) => savePerformanceOverlay({ hardware: e.target.checked })} />
-          </SettingRow>
-          <SettingRow label={t('DLSS version')} draws="open" desc={t('When unfolded, and on the detailed line.')} about={t('“Off” when the game has DLSS but isn’t using it. Nothing shows for a game without DLSS. Needs an NVIDIA card.')}>
-            <input type="checkbox" checked={settings.dlssVersion} onChange={(e) => savePerformanceOverlay({ dlssVersion: e.target.checked })} />
-          </SettingRow>
-          <SettingRow label={t('DLSS preset')} draws="open" desc={t('When unfolded, and on the detailed line.')} about={t('Its letter, when you chose one in the NVIDIA app. When the game chooses, NVIDIA doesn’t say which: “game’s preset”. “DLSS RR” is Ray Reconstruction, which has presets of its own.')}>
-            <input type="checkbox" checked={settings.dlssPreset} onChange={(e) => savePerformanceOverlay({ dlssPreset: e.target.checked })} />
-          </SettingRow>
+        <DrawnGroup<OverlayPlace> first="line" draw={(row) => <OverlayReadingsDrawing settings={settings} row={row} />}>
+          <ReadingTicks settings={settings} />
           <SettingRow label={t('Refresh every')} desc={t('Slower is calmer to look at.')}>
             <select value={settings.everyMs} onChange={(e) => savePerformanceOverlay({ everyMs: Number(e.target.value) })}>
               {SPEEDS.map((ms) => (
@@ -122,6 +108,72 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
         <OverlayApps />
       </fieldset>
     </>
+  )
+}
+
+// Each reading's two checkboxes: on the line, in the unfolded box (user, 2026-12-24, mockup
+// performance-overlay-choose-readings.html, A). A function: the texts follow the language.
+const readingGroups = (): { name?: string; rows: { reading: Reading | 'fps'; label: string; about?: string }[] }[] => [
+  {
+    rows: [
+      { reading: 'fps', label: t('Frames per second') },
+      { reading: 'real', label: t('Real frames'), about: t('A second number, when a game generates frames.') },
+      { reading: 'low1', label: t('1% low'), about: t('How low it drops: the slowest 1% of the last minute.') },
+      { reading: 'low01', label: t('0.1% low'), about: t('The slowest 0.1% of the last minute: the worst stutters. “–” until there are 1000 frames.') },
+      { reading: 'time', label: t('Frame time'), about: t('The time between two frames.') },
+      { reading: 'graph', label: t('Last 10 seconds'), about: t('The time between frames, drawn as a line: a spike is a stutter. Only unfolded.') },
+    ],
+  },
+  {
+    name: 'DLSS',
+    rows: [
+      { reading: 'dlssVersion', label: t('DLSS version'), about: t('“Off” when the game has DLSS but isn’t using it. Nothing shows for a game without DLSS. Needs an NVIDIA card.') },
+      { reading: 'dlssPreset', label: t('DLSS preset'), about: t('Its letter, when you chose one in the NVIDIA app. When the game chooses, NVIDIA doesn’t say which: “game’s preset”. “DLSS RR” is Ray Reconstruction, which has presets of its own.') },
+    ],
+  },
+  {
+    name: t('CPU and GPU'),
+    rows: [
+      { reading: 'cpuTemp', label: t('CPU temperature') },
+      { reading: 'cpuLoad', label: t('CPU load') },
+      { reading: 'gpuTemp', label: t('GPU temperature'), about: t('Needs an NVIDIA card.') },
+      { reading: 'gpuLoad', label: t('GPU load'), about: t('Needs an NVIDIA card.') },
+      { reading: 'gpuMemUsed', label: t('Video memory'), about: t('What all your apps use together, not the game alone. Needs an NVIDIA card.') },
+    ],
+  },
+]
+
+function ReadingTicks({ settings }: { settings: PerformanceOverlaySettings }) {
+  const places: [OverlayPlace, string][] = [['line', t('Line')], ['unfolded', t('Unfolded')]]
+  return (
+    <div>
+      <div className="ticks-head" aria-hidden="true">
+        {places.map(([place, name]) => <span key={place}>{name}</span>)}
+      </div>
+      {readingGroups().map(({ name, rows }, index) => (
+        <Fragment key={index}>
+          {name && <div className="ticks-group">{name}</div>}
+          {rows.map(({ reading, label, about }) => (
+            <SettingRow key={reading} className="ticks-row" label={label} about={about}>
+              {places.map(([place, placeName]) =>
+                reading === 'graph' && place === 'line' ? <span key={place} /> : (
+                  <label key={place} data-draws={place}>
+                    <input
+                      type="checkbox"
+                      aria-label={`${label}, ${placeName}`}
+                      checked={reading === 'fps' || settings[place].includes(reading)}
+                      disabled={reading === 'fps'}
+                      onChange={(e) => reading !== 'fps' && tickReading(place, reading, e.target.checked)}
+                    />
+                    <span>{placeName}</span>
+                  </label>
+                ),
+              )}
+            </SettingRow>
+          ))}
+        </Fragment>
+      ))}
+    </div>
   )
 }
 
