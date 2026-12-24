@@ -84,8 +84,9 @@ function toEvent(event: GoogleEvent, defaults: Reminder[]): CalendarEvent {
 }
 
 let running: Promise<void> | null = null
-// Events being moved: shown on their new day before Google has it (moveEvent). before: what Google has
-const moving = new Map<string, { moved: CalendarEvent; before: CalendarEvent }>()
+// Events being moved: shown on their new day before Google has it (moveEvent). before: what Google has;
+// sent: ends once Google answered
+const moving = new Map<string, { moved: CalendarEvent; before: CalendarEvent; sent: Promise<void> }>()
 let shownChanges = 0 // changes shown here before the list was read again: a load that began before one is out of date
 
 // Loads the events again and replaces the stored ones. One at a time: a second call while one
@@ -121,7 +122,7 @@ async function showSaved(saved: GoogleEvent, alerts: number[] = []) {
   try {
     const event = toEvent(saved, alerts.map((minutes) => ({ method: 'popup', minutes })))
     const { from, to } = keptDates(new Date())
-    if (event.end > from && event.start < to) await db.events.put(event)
+    if (event.end > from && event.start < to) await db.events.put(moving.get(event.id)?.moved ?? event) // moved again meanwhile: stays there
     else await db.events.delete(event.id)
   } catch (e) {
     console.warn('Could not show the saved event yet', e)
@@ -268,7 +269,9 @@ export async function createEvent(id: string, fields: EventFields, repeat: Repea
     saved = await calendarApi('calendars/primary/events', { method: 'POST', body: JSON.stringify({ id, ...event }) })
   } catch (e) {
     if ((e as { status?: number }).status !== 409) throw e
-    saved = await calendarApi(`calendars/primary/events/${id}`, { method: 'PATCH', body: JSON.stringify(event) })
+    // The first try may have made it repeat: without a repeat now, that goes
+    const change = { ...event, recurrence: event.recurrence ?? [] }
+    saved = await calendarApi(`calendars/primary/events/${id}`, { method: 'PATCH', body: JSON.stringify(change) })
   }
   await showSaved(saved)
 }
@@ -307,15 +310,21 @@ export async function updateEvent(event: CalendarEvent, fields: EventFields, onS
 
 // Moves an event to another start; it keeps its length, and of a repeating event only this date
 // moves. Shown there at once; if Google refuses or can't be reached, it goes back and this throws.
+// Moved again before Google answered: sent after the first one, or that one could arrive last and win.
 // Returns the event as moved (to undo it).
 export async function moveEvent(event: CalendarEvent, start: number): Promise<CalendarEvent> {
   const length = event.end - event.start
   const moved = { ...event, start, end: event.allDay ? daysLater(start, Math.round(length / DAY_MS)) : start + length }
-  const move = { moved, before: moving.get(event.id)?.before ?? event }
+  const previous = moving.get(event.id)
+  const send = async () => {
+    await db.events.put(moved)
+    await previous?.sent.catch(() => {})
+    await updateEvent(event, { title: event.title, description: event.description, start, alert: 'keep' })
+  }
+  const move = { moved, before: previous?.before ?? event, sent: send() }
   moving.set(event.id, move)
   try {
-    await db.events.put(moved)
-    await updateEvent(event, { title: event.title, description: event.description, start, alert: 'keep' })
+    await move.sent
     const latest = moving.get(event.id)
     if (latest === move) moving.delete(event.id)
     else if (latest) latest.before = moved // moved again meanwhile: that one would go back here
@@ -465,19 +474,19 @@ async function fetchEvent(id: string): Promise<GoogleEvent | null> {
 }
 
 // Makes the event match (new, moved, renamed). One deleted by the user stays deleted, unless
-// the release day changed (then it comes back on the new day). Returns true if Google changed.
+// the release day changed (then it comes back on the new day). One still there keeps the color and
+// alert the user gave it. Returns true if Google changed.
 export async function saveReleaseEvent(release: ReleaseEvent): Promise<boolean> {
   const event = await fetchEvent(release.id)
   const wanted = {
     summary: release.title,
     start: googleDay(release.day),
     end: googleDay(daysLater(release.day, 1)),
-    colorId: GRAPE,
-    reminders: googleAlerts(release.alert),
   }
+  const added = { ...wanted, colorId: GRAPE, reminders: googleAlerts(release.alert) }
   const path = `calendars/primary/events/${encodeURIComponent(release.id)}`
   if (!event) {
-    await calendarApi('calendars/primary/events', { method: 'POST', body: JSON.stringify({ id: release.id, ...wanted }) })
+    await calendarApi('calendars/primary/events', { method: 'POST', body: JSON.stringify({ id: release.id, ...added }) })
     return true
   }
   const sameDay = event.start.date === wanted.start.date
@@ -486,11 +495,11 @@ export async function saveReleaseEvent(release: ReleaseEvent): Promise<boolean> 
     if (sameDay && !removedBySyncR) return false // the user deleted it
     await calendarApi(path, {
       method: 'PATCH',
-      body: JSON.stringify({ ...wanted, status: 'confirmed', extendedProperties: { private: { [REMOVED_BY_SYNCR]: '' } } }),
+      body: JSON.stringify({ ...added, status: 'confirmed', extendedProperties: { private: { [REMOVED_BY_SYNCR]: '' } } }),
     })
     return true
   }
-  if (sameDay && event.summary === release.title) return false // as wanted (the user may have changed its color or alert)
+  if (sameDay && event.summary === release.title) return false // as wanted
   await calendarApi(path, { method: 'PATCH', body: JSON.stringify(wanted) })
   return true
 }
@@ -534,7 +543,8 @@ export async function savePriceAlertEvent(alert: { id: string; title: string; de
 }
 
 // Started once by the app: keeps the events fresh in the background too, for their alerts
-// (eventAlerts.ts): at start, every 10 minutes, and when the app comes back to the front.
+// (eventAlerts.ts): at start, every 10 minutes, when the app comes back to the front, and as soon as
+// Google Calendar is connected.
 // Errors (offline…) are only logged: the stored events stay.
 const BACKGROUND_REFRESH_MS = 10 * 60 * 1000
 let checking = false
@@ -550,6 +560,12 @@ export function startCalendarChecks() {
   window.setInterval(check, BACKGROUND_REFRESH_MS)
   window.addEventListener('online', check)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
+  let connected = isConnected()
+  window.addEventListener('google-change', () => { // also sent each time the sign-in is renewed
+    const before = connected
+    connected = isConnected()
+    if (connected && !before) check()
+  })
 }
 
 // For the Reminders tab: the stored events (soonest first), refreshed when the tab opens, every

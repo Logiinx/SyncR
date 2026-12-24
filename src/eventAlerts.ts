@@ -65,6 +65,11 @@ export interface EventAlert {
   colorId?: string // the event's Google color
 }
 
+// When an event's alert comes due. An all-day event's is an hour of the clock ("On the day at 09:00"):
+// counted on the calendar, as a day with a clock change is 23 or 25 hours long
+const alertAt = (event: CalendarEvent, minutes: number) =>
+  event.allDay ? new Date(event.start).setHours(0, -minutes, 0, 0) : event.start - minutes * MINUTE_MS
+
 // Every alert of the stored events that isn't done, sorted by when they show. Which are due (and
 // not older than MISSED_MS) is decided by the caller (dueReminders.ts), which keeps the time.
 export async function listEventAlerts(): Promise<EventAlert[]> {
@@ -73,7 +78,7 @@ export async function listEventAlerts(): Promise<EventAlert[]> {
   const alerts: EventAlert[] = []
   for (const event of events) {
     for (const minutes of alertsOf(event, allDayAlert)) {
-      const at = event.start - minutes * 60 * 1000
+      const at = alertAt(event, minutes)
       const key = `${ALERT_PREFIX}${event.id}@${at}`
       const mark = byKey.get(key)
       if (mark?.doneAt) continue
@@ -121,8 +126,20 @@ export const markAlertDone = (key: string) => save(key, { doneAt: Date.now() })
 // The event is read again from Google first. If the other device has snoozed it already, this alert
 // isn't on the event anymore and nothing moves: adding this snooze on top would delay it twice.
 // A short message says so, and when the event is now.
-// until: when the alert shows again (the card works it out: postponeTime.ts)
+// until: when the alert shows again (the card works it out: postponeTime.ts). Pressed twice: the
+// first one counts (the second would find the event moved, and blame another device).
+const postponing = new Map<string, number>() // the alerts on their way, and until when
 export async function snoozeAlert(key: string, until: number) {
+  if ((postponing.get(key) ?? 0) > Date.now()) return
+  postponing.set(key, until)
+  try {
+    await postpone(key, until)
+  } finally {
+    postponing.delete(key)
+  }
+}
+
+async function postpone(key: string, until: number) {
   await save(key, { snoozedUntil: until })
   const at = alertTime(key)
   const stored = await db.events.get(eventId(key))
@@ -144,8 +161,8 @@ export async function snoozeAlert(key: string, until: number) {
     const markEarlier = async () => {
       const now = Date.now()
       for (const before of event.alerts) {
-        const alertAt = start - before * MINUTE_MS
-        if (alertAt < until - MINUTE_MS) await save(`${ALERT_PREFIX}${event.id}@${alertAt}`, { doneAt: now })
+        const ringsAt = start - before * MINUTE_MS
+        if (ringsAt < until - MINUTE_MS) await save(`${ALERT_PREFIX}${event.id}@${ringsAt}`, { doneAt: now })
       }
     }
     await updateEvent(event, { title: event.title, description: event.description, start, alert: 'keep' }, markEarlier)

@@ -12,13 +12,14 @@ interface Fake { id: string; status: string; start: { dateTime?: string; date?: 
 let google = new Map<string, Fake>()
 let listed: (event: Fake) => boolean = () => true // whether the list brings it (its dates)
 let asked: string[] = []
+let signedIn = true
 // Runs before each request; may throw (offline)
 let before: (method: string, path: string) => Promise<void> | void = () => {}
 let after: (method: string, path: string) => Promise<void> | void = () => {}
 const refused = (status: number) => Object.assign(new Error(`refused (${status})`), { status })
 
 vi.mock('../src/google', () => ({
-  isConnected: () => true,
+  isConnected: () => signedIn,
   calendarErrorPasses: () => false,
   calendarApi: async (path: string, init: { method?: string; body?: string } = {}) => {
     const method = init.method ?? 'GET'
@@ -48,7 +49,7 @@ vi.mock('../src/google', () => ({
 ;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
 
 const { db } = await import('../src/db')
-const { createEvent, deleteEvent, moveEvent, newEventId, refreshEvents, updateEvent } = await import('../src/calendarEvents')
+const { createEvent, deleteEvent, moveEvent, newEventId, refreshEvents, saveReleaseEvent, startCalendarChecks, updateEvent } = await import('../src/calendarEvents')
 const { listEventAlerts, snoozeAlert } = await import('../src/eventAlerts')
 
 const HOUR = 3_600_000
@@ -251,4 +252,87 @@ test('postponing: the earlier alert is done before the moved event shows, and on
   await snoozeAlert(key, until)
   expect(marksAtReload).toBe(1)
   expect((await listEventAlerts()).map((a) => a.at)).toEqual([until, start + HOUR])
+})
+
+test('adding again after a lost answer, now without a repeat: the event no longer repeats', async () => {
+  const id = newEventId()
+  after = (method) => { if (method === 'POST') throw new Error('timed out') }
+  await expect(createEvent(id, fields, 'WEEKLY')).rejects.toThrow('timed out')
+  after = () => {}
+  await createEvent(id, fields, 'none')
+  expect(google.get(id)!.recurrence ?? []).toEqual([])
+})
+
+test('an event moved again before Google answered: the last move wins, and never jumps back', async () => {
+  google.set('a', timed('a', at))
+  await refreshEvents()
+  const event = (await db.events.get('a'))!
+  let first = true
+  before = async (method) => {
+    if (method !== 'PATCH' || !first) return
+    first = false
+    await new Promise((resolve) => setTimeout(resolve, 60)) // the first one takes long to arrive
+  }
+  after = async (method) => { if (method === 'PATCH') await new Promise((resolve) => setTimeout(resolve, 30)) }
+  const one = moveEvent(event, at + 24 * HOUR)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  const two = moveEvent((await db.events.get('a'))!, at + 48 * HOUR)
+  const shown = new Set<number>()
+  const watch = setInterval(() => void db.events.get('a').then((e) => e && shown.add(e.start)), 2)
+  await Promise.all([one, two])
+  await settled()
+  clearInterval(watch)
+  expect(Date.parse(google.get('a')!.start.dateTime!)).toBe(new Date(at + 48 * HOUR).getTime())
+  expect([...shown]).toEqual([at + 48 * HOUR])
+})
+
+test('a game’s new release day keeps the color and alert the user gave its event', async () => {
+  const day = (date: number) => new Date(2027, 5, date).getTime()
+  await saveReleaseEvent({ id: 'game1', title: 'Game', day: day(10), alert: 2280 })
+  const own = { colorId: '5', reminders: popup(60) }
+  Object.assign(google.get('game1')!, own)
+  await saveReleaseEvent({ id: 'game1', title: 'Game', day: day(20), alert: 2280 })
+  expect(google.get('game1')).toMatchObject({ ...own, start: { date: '2027-06-20' }, end: { date: '2027-06-21' } })
+})
+
+test('an all-day alert rings at its hour, also on the days the clocks change', async () => {
+  const days = [[2, 28], [2, 29], [9, 31], [10, 1], [5, 1]].map(([month, date]) => new Date(2027, month, date))
+  await db.events.bulkPut(days.map((day, i) => ({
+    id: `d${i}`, title: '', description: '', start: day.getTime(), end: day.getTime() + 24 * HOUR, allDay: true, alerts: [-540, 2280], link: '',
+  })))
+  const hours = (await listEventAlerts()).map((alert) => new Date(alert.at).getHours()).sort((a, b) => a - b)
+  expect(hours).toEqual([9, 9, 9, 9, 9, 10, 10, 10, 10, 10])
+})
+
+test('Postpone pressed twice moves the event once, and doesn’t blame another device', async () => {
+  google.set('a', timed('a', at))
+  await refreshEvents()
+  const told: string[] = []
+  const onNotice = (e: Event) => told.push((e as CustomEvent<string>).detail)
+  window.addEventListener('sync-notice', onNotice)
+  after = async (method) => { if (method === 'PATCH') await new Promise((resolve) => setTimeout(resolve, 40)) }
+  const one = snoozeAlert(`event:a@${at}`, at + HOUR)
+  await vi.waitFor(() => expect(asked).toContain('PATCH a'), { interval: 1 })
+  await Promise.all([one, snoozeAlert(`event:a@${at}`, at + HOUR)])
+  window.removeEventListener('sync-notice', onNotice)
+  expect(told).toEqual([])
+  expect(asked.filter((request) => request === 'PATCH a')).toHaveLength(1)
+})
+
+test('connecting Google Calendar brings the events at once, for their alerts', async () => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
+  Object.assign(window, { setInterval: () => 0 })
+  google.set('a', timed('a', at))
+  signedIn = false
+  startCalendarChecks()
+  await settled()
+  expect(asked).toEqual([])
+  signedIn = true
+  window.dispatchEvent(new Event('google-change'))
+  await vi.waitFor(async () => expect(await titles()).toEqual(['a']))
+  await settled()
+  asked = []
+  window.dispatchEvent(new Event('google-change')) // the sign-in renewed: nothing to ask again
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(asked).toEqual([])
 })
