@@ -101,6 +101,16 @@ const askJson = (url) =>
     .then((response) => (response.ok ? response.json() : {}))
     .catch(() => ({}))
 
+// Steam's prices of these apps. No answer (its weekly maintenance, too many requests) is an error:
+// without them every game would look "Not sold", and the app keeps what it gets.
+async function steamAppPrices(apps) {
+  if (apps.length === 0) return {}
+  const response = await fetch(`https://store.steampowered.com/api/appdetails?appids=${apps.join(',')}&cc=fr&filters=price_overview`)
+  const answer = response.ok ? await response.json() : null
+  if (!answer) throw new Error(`Steam didn't give its prices (${response.status})`)
+  return answer
+}
+
 // GG.deals' answer, with its limit counters from the answer's headers (x-ratelimit-limit,
 // -remaining, -reset, as GG.deals sends them; limited: over the limit, no data), so the app can pace
 // its price checks
@@ -163,9 +173,7 @@ async function gamePrices(env, request) {
   const subs = cleanIds(body.subIds, 20)
   const bundles = cleanIds(body.bundleIds, 100)
   const [steamApps, steamSubs, dealsApps, dealsSubs, dealsBundles, items] = await Promise.all([
-    apps.length > 0
-      ? askJson(`https://store.steampowered.com/api/appdetails?appids=${apps.join(',')}&cc=fr&filters=price_overview`)
-      : {},
+    steamAppPrices(apps),
     // Steam answers one package per request
     Promise.all(subs.map((id) => askJson(`https://store.steampowered.com/api/packagedetails?packageids=${id}&cc=fr`))),
     askDeals(env, 'app', apps),
@@ -286,7 +294,9 @@ async function bigSales() {
 
 async function steamHistory(env, steamId) {
   if (!env.ITAD_KEY) return null
-  const found = await askJson(`${ITAD}/games/lookup/v1?key=${env.ITAD_KEY}&appid=${steamId}`)
+  const lookup = await fetch(`${ITAD}/games/lookup/v1?key=${env.ITAD_KEY}&appid=${steamId}`)
+  if (!lookup.ok) throw new Error(`IsThereAnyDeal answered ${lookup.status}`) // busy: not "unknown game"
+  const found = await lookup.json()
   if (!found.found || !found.game?.id) return null
   // As in IsThereAnyDeal's examples: "2024-11-14T10:00:00+00:00" (no milliseconds)
   const since = new Date(Date.now() - 2 * 365 * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d+Z$/, '+00:00')
@@ -607,6 +617,16 @@ async function youtubePreview(env, url, owner) {
   return { ...preview, title: data.title ?? null, author: data.author_name ?? null, image: medium, date: null, views: null }
 }
 
+const charsetIn = (text) => text?.match(/charset\s*=\s*["']?\s*([\w-]+)/i)?.[1]
+function decodeParts(parts, charset) {
+  try {
+    const decoder = new TextDecoder(charset)
+    return parts.map((part) => decoder.decode(part, { stream: true })).join('')
+  } catch {
+    return null // a character set it doesn't know
+  }
+}
+
 // A page's title, description, picture and icon from its <head> (only the first 300 KB are read)
 async function pagePreview(url) {
   const response = await fetch(url.href, { headers: { ...PREVIEW_HEADERS, Accept: 'text/html' }, redirect: 'follow' })
@@ -616,14 +636,20 @@ async function pagePreview(url) {
   if (!(response.headers.get('Content-Type') ?? '').includes('html')) return { error: 'Not a web page' }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
+  const parts = []
   let html = ''
   while (html.length < 300_000) {
     const { done, value } = await reader.read()
     if (done) break
+    parts.push(value)
     html += decoder.decode(value, { stream: true })
     if (html.includes('</head>')) break
   }
   reader.cancel().catch(() => {})
+  // An older character set (its accents came out as "�"): read again with it. Said by the site, or
+  // in the page (plain letters, so readable already).
+  const charset = charsetIn(response.headers.get('Content-Type')) ?? charsetIn(html.match(/<meta\s[^>]*charset[^>]*>/i)?.[0])
+  if (charset && !/^utf-?8$/i.test(charset)) html = decodeParts(parts, charset) ?? html
   const page = new URL(response.url || url.href)
   const meta = metaTags(html)
   const absolute = (address) => {
@@ -1135,7 +1161,8 @@ async function hltbPage(id) {
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`HowLongToBeat answered ${response.status}`)
   const data = (await response.text()).match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)
-  const game = data && JSON.parse(data[1]).props?.pageProps?.game?.data?.game?.find((entry) => entry.game_id === id)
+  if (!data) throw new Error('HowLongToBeat: a page without its data') // "back soon"…: not a missing game
+  const game = JSON.parse(data[1]).props?.pageProps?.game?.data?.game?.find((entry) => entry.game_id === id)
   if (!game) return null
   return { id, steam: Number(game.profile_steam) || 0, main: game.comp_main || 0, plus: game.comp_plus || 0, full: game.comp_100 || 0 }
 }
@@ -1156,6 +1183,7 @@ async function findPlaytime(env, igdbId) {
   const query = `fields name, first_release_date, game_type, ${links}, parent_game.name, parent_game.first_release_date, parent_game.${links.replaceAll(', ', ', parent_game.')}; where id = ${igdbId};`
   let response = await askIgdb(env, 'games', query, await getToken(env))
   if (response.status === 401) response = await askIgdb(env, 'games', query, await getToken(env, true))
+  if (!response.ok) throw new Error(`IGDB answered ${response.status}`)
   const game = (await response.json())?.[0]
   if (!game) return { id: null }
   // HowLongToBeat keeps an update on its game's page (renamed, with the game's date and Steam
