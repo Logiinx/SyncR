@@ -18,7 +18,19 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Window Layout: apps that open minimized go back to their place (PC only)
 - **Fixed:** Window Layout: File Explorer and Windows Store apps go back too (PC only)
 - **Fixed:** Window Layout: small windows hidden behind big ones on the picture (PC only)
+- **Fixed:** a file dropped outside a note could open in place of SyncR (PC only)
 - **Small fixes:** full names on hover, small buttons clearer under the mouse
+
+**Notes**
+- **Fixed:** “3.” then Enter could change the numbers of the list just above
+- **Fixed:** a section moved while a sync came in could move another line instead
+- **Fixed:** link cards missing until a restart after a moment offline
+- **Fixed:** a new note took the cursor again each time you came back to it
+- **Fixed:** code block button grayed out for lines with a line break
+
+**Board**
+- **Fixed:** dragged cards didn’t follow the mouse when the app scale isn’t 100%
+- **Fixed:** a new card moved into a group opened for editing again
 
 ## [3.1.0] - 2026-12-24
 
