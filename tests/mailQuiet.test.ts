@@ -31,7 +31,7 @@ vi.mock('../src/gmail', () => ({
     return { threadId: 't', payload: { headers: [] }, snippet: '', internalDate: String(Date.now()) }
   },
 }))
-vi.stubGlobal('window', { dispatchEvent: () => true })
+vi.stubGlobal('window', { dispatchEvent: () => true, addEventListener: () => {} })
 vi.stubGlobal('localStorage', {
   getItem: (key: string) => env.raw.get(key) ?? null,
   setItem: (key: string, value: string) => env.raw.set(key, value),
@@ -157,6 +157,9 @@ describe('a change without new mail yet', () => {
     env.unread = { 'loud@x': ['a'] }
     await vi.advanceTimersByTimeAsync(5_000)
     expect(cards()).toEqual(['mail:loud@x:a'])
+    expect(historyOf('loud@x')).toBe('1') // held again: another one may have come with it
+    await vi.advanceTimersByTimeAsync(30_000)
+    await mail.checkMail()
     expect(historyOf('loud@x')).toBe('2')
   })
 

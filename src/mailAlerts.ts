@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { t } from './i18n'
-import { gmailApi, loadAccounts } from './gmail'
+import { gmailApi, gmailDownload, loadAccounts } from './gmail'
 import { read, write } from './localState'
+import { mapLimited, MAX_PARALLEL } from './mapLimited'
 import { currentSealKey, openString, sealString } from './sealing'
 import { senderAddress } from './safeSenders'
 import { isPcApp } from './platform'
+import { moduleOn } from './modules'
 import { watchPhoneMail } from './phoneNotices'
 
 // New emails for the pop-up (PC). The main window checks each Gmail account that's on every
@@ -145,9 +147,12 @@ let checking = false
 let again = false // asked while checking (e.g. instant mail's signal): one more check after
 // Cards closed during this run of SyncR: a check that started before keeps them out
 const closed = new Set<string>()
-// A mailbox that changed without new mail in the list: Gmail may signal a new mail before its
-// search (unread, Primary) shows it. Its history id stays where it was for HOLD_MS, so the
-// checks after still look, and two more come soon (RECHECK_MS) instead of the next signal.
+// Goes up when Mail is turned on or off: a check that started before stops there
+let turns = 0
+// A mailbox that changed: Gmail may signal a new mail before its search (unread, Primary) shows
+// it, also when it shows another one that came with it. Its history id stays where it was for
+// HOLD_MS (again from each new mail), so the checks after still look, and two more come soon
+// (RECHECK_MS) instead of the next signal.
 const HOLD_MS = 30_000
 const RECHECK_MS = [5_000, 15_000]
 const holding = new Map<string, number>() // per account: since when its history id is held
@@ -173,19 +178,23 @@ async function mailboxChange(email: string, since: string | undefined) {
 // One check of all accounts: the unread list only for accounts whose mailbox changed. Errors
 // (offline, Google down) leave that account as it was: the next check tries again.
 export async function checkMail() {
+  if (!moduleOn('mail')) return // turned off meanwhile: a planned re-check, a late signal
   if (checking) {
     again = true
     return
   }
   checking = true
+  const turn = turns
   try {
     const accounts = loadAccounts().filter((a) => a.enabled && !a.expired)
     const seen = read<Record<string, string[]>>(SEEN_KEY, {})
     const history = read<Record<string, string>>(HISTORY_KEY, {})
     const checked = read<Record<string, number>>(CHECKED_KEY, {})
     // Cards of accounts that were removed, turned off or signed out go
-    let alerts = loadMailAlerts().filter((alert) => accounts.some((a) => a.email === alert.account))
-    let missed = loadMissed().filter((key) => accounts.some((a) => key.startsWith(`mail:${a.email}:`)))
+    const alertsBefore = loadMailAlerts()
+    const missedBefore = loadMissed()
+    let alerts = alertsBefore.filter((alert) => accounts.some((a) => a.email === alert.account))
+    let missed = missedBefore.filter((key) => accounts.some((a) => key.startsWith(`mail:${a.email}:`)))
     // Accounts whose alerts are off (Settings → Mail, the bell): their new mail counts as missed
     // right away instead of popping up. Cards already there go the same way (not one open to read)
     const quiet = new Set(accounts.filter((a) => a.alerts === false).map((a) => a.email))
@@ -201,10 +210,6 @@ export async function checkMail() {
           history[email] = historyId
           continue
         }
-        // Held: the same change seen again; the Mail tab reloaded for it already, and does once
-        // more when the hold ends (or the new mail shows up)
-        const held = holding.has(email)
-        if (!held) anyChange = true
         const startedAt = Date.now()
         const list = await gmailApi(email, `messages?q=${encodeURIComponent(QUERY)}&maxResults=50`)
         const unread: { id: string; threadId: string }[] = list?.messages ?? []
@@ -221,12 +226,14 @@ export async function checkMail() {
         ]
         missed = missed.filter((key) => !key.startsWith(`mail:${email}:`) || unreadIds.has(key.split(':')[2]))
         seen[email] = [...new Set([...unreadIds, ...(known ?? [])])].slice(0, MAX_SEEN)
-        if (known && fresh.length === 0 && Date.now() - (holding.get(email) ?? Date.now()) < HOLD_MS) {
-          if (!held) {
-            holding.set(email, Date.now())
-            recheck = true
-          }
-        } else {
+        // Held: the same change seen again; the Mail tab reloaded for it already, and does once
+        // more when the hold ends (or a new mail shows up)
+        const heldSince = holding.get(email)
+        if (known && (fresh.length > 0 || heldSince === undefined)) {
+          anyChange = true
+          recheck = true
+          holding.set(email, Date.now())
+        } else if (!known || Date.now() - heldSince! >= HOLD_MS) {
           anyChange = true
           holding.delete(email)
           history[email] = historyId
@@ -236,6 +243,7 @@ export async function checkMail() {
         console.error(error)
       }
     }
+    if (turn !== turns) return // Mail turned off (or off and on) meanwhile: nothing of it counts
     for (const email of Object.keys(seen)) {
       if (!loadAccounts().some((a) => a.email === email)) delete seen[email] // removed account
     }
@@ -248,7 +256,11 @@ export async function checkMail() {
     write(SEEN_KEY, seen)
     write(HISTORY_KEY, history)
     write(CHECKED_KEY, checked)
-    saveMissed(missed)
+    // Gmail took seconds to answer: what was done meanwhile (a card's button, an email opened)
+    // stays, only this check's own changes are made to it
+    saveMissed(withChanges(missedBefore, missed, loadMissed(), (key) => key))
+    alerts = withChanges(alertsBefore, alerts, loadMailAlerts(), (alert) => alert.key,
+      (alert) => !!alert.opened && accounts.some((a) => a.email === alert.account)) // opened meanwhile: open to read
     alerts = alerts.filter((alert) => !closed.has(alert.key)).sort((a, b) => b.date - a.date)
     if (JSON.stringify(alerts) !== JSON.stringify(loadMailAlerts())) saveMailAlerts(alerts)
     if (anyChange) window.dispatchEvent(new Event('mailbox-change')) // the Mail tab reloads
@@ -263,6 +275,17 @@ export async function checkMail() {
       void checkMail()
     }
   }
+}
+
+// The list as it is now, with the changes made from `before` to `after`: what was added comes
+// first, what was removed goes (unless `keep`)
+function withChanges<T>(before: T[], after: T[], now: T[], keyOf: (item: T) => string, keep?: (item: T) => boolean) {
+  const keys = (list: T[]) => new Set(list.map(keyOf))
+  const [was, wanted, here] = [keys(before), keys(after), keys(now)]
+  return [
+    ...after.filter((item) => !was.has(keyOf(item)) && !here.has(keyOf(item))),
+    ...now.filter((item) => !was.has(keyOf(item)) || wanted.has(keyOf(item)) || keep?.(item)),
+  ]
 }
 
 // A card's content: sender, subject, start of the text (Gmail's "metadata": no body). Also
@@ -349,6 +372,9 @@ export function useMailCheck(on: boolean) {
 // Mail turned off (Settings → Mail): its cards go from the pop-up. Back on: only emails arriving
 // from then on pop up, not the ones that came while it was off (they're in the Mail tab).
 export function mailTurned(on: boolean) {
+  turns++
+  rechecks.forEach(clearTimeout)
+  holding.clear()
   if (!on) {
     saveMailAlerts([])
     return
@@ -412,7 +438,19 @@ export async function changeMail(key: string, change: 'read' | 'unread' | 'archi
 const markMissed = (key: string) => saveMissed([...new Set([key, ...loadMissed()])])
 const isGone = (error: unknown) => (error as { status?: number }).status === 404
 
-async function sendChange(key: string, change: 'read' | 'unread' | 'archive' | 'trash') {
+// One mail's changes go one after the other: opened (read) then marked unread at once, Gmail
+// could take them the other way round and leave it read
+const sending = new Map<string, Promise<void>>() // per mail: its last change on the way
+function sendChange(key: string, change: 'read' | 'unread' | 'archive' | 'trash') {
+  const before = sending.get(key) ?? Promise.resolve()
+  const sent = before.catch(() => {}).then(() => postChange(key, change))
+  sending.set(key, sent)
+  const done = () => void (sending.get(key) === sent && sending.delete(key))
+  sent.then(done, done)
+  return sent
+}
+
+async function postChange(key: string, change: 'read' | 'unread' | 'archive' | 'trash') {
   const [, account, id] = key.split(':')
   if (change === 'trash') return void (await gmailApi(account, `messages/${id}/trash`, { method: 'POST' }))
   const labels =
@@ -453,33 +491,62 @@ interface Part {
   parts?: Part[]
 }
 
-// The mail's text, read in the pop-up (MailReader.tsx): its HTML part, else its plain text
+// The mail's text, read in the pop-up (MailReader.tsx): HTML if it has some, else its plain text
 export async function fetchMailBody(alert: MailAlert): Promise<MailBody> {
   const message = await gmailApi(alert.account, `messages/${alert.id}?format=full`)
   const sender = senderAddress(
     (message.payload?.headers ?? []).find((h: { name: string }) => h.name.toLowerCase() === 'from')?.value ?? '',
   )
-  const part = findPart(message.payload, 'text/html') ?? findPart(message.payload, 'text/plain')
-  if (!part) {
+  const parts = textParts(message.payload)
+  if (!parts.length) {
     const files = attachedFiles(message.payload, '')
     return { html: `<p><i>${t('This email has no text.')}</i></p>`, plain: true, remoteImages: false, sender, files }
   }
-  let data = part.body?.data
-  if (!data && part.body?.attachmentId) {
-    // A long text comes apart from the message, like an attachment
-    data = (await gmailApi(alert.account, `messages/${alert.id}/attachments/${part.body.attachmentId}`)).data
+  const texts = await Promise.all(parts.map((part) => partText(alert, part)))
+  const text = texts.map((words, i) => (isHtml(parts[i]) ? words : `<pre>${linkify(escapeHtml(words))}</pre>`)).join('\n')
+  if (!parts.some(isHtml)) return { html: text, plain: true, remoteImages: false, sender, files: attachedFiles(message.payload, '') }
+  const html = await withInlineImages(alert, message.payload, text)
+  return { html, plain: false, remoteImages: REMOTE_IMAGE.test(html), sender, files: attachedFiles(message.payload, text) }
+}
+
+const isHtml = (part: Part) => part.mimeType === 'text/html'
+
+// The parts that make the mail's text, in order. Most mails have one, but Apple Mail cuts the text
+// in two around an attached file, and mailing lists add theirs at the end.
+function textParts(payload: Part | undefined): Part[] {
+  const collect = (part: Part): Part[] => {
+    const type = part.mimeType ?? ''
+    if (type === 'text/html' || type === 'text/plain') return part.filename ? [] : [part]
+    if (type === 'message/rfc822') return [] // a whole other email inside (forwarded, returned)
+    const lists = (part.parts ?? []).map(collect).filter((list) => list.length)
+    // The same text in several versions: the HTML one
+    if (type === 'multipart/alternative') return lists.find((list) => list.some(isHtml)) ?? lists[0] ?? []
+    if (type === 'multipart/related') return lists[0] ?? [] // the text, then what it shows
+    return lists.flat()
   }
+  const found = payload ? collect(payload) : []
+  if (!found.length) {
+    const inside = findPart(payload, 'text/html') ?? findPart(payload, 'text/plain')
+    return inside ? [inside] : []
+  }
+  // Plain text before the first HTML one: its other version, in mails that don't say so
+  return found.slice(Math.max(0, found.findIndex(isHtml)))
+}
+
+async function partText(alert: MailAlert, part: Part) {
   const charset = /charset="?([^";\s]+)/i.exec(
     part.headers?.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? '',
   )?.[1]
-  const text = decodePart(data ?? '', charset)
-  if (part.mimeType === 'text/html') {
-    const html = await withInlineImages(alert, message.payload, text)
-    const files = attachedFiles(message.payload, text)
-    return { html, plain: false, remoteImages: REMOTE_IMAGE.test(html), sender, files }
+  const { data, attachmentId } = part.body ?? {}
+  // A long text comes apart from the message, like an attachment, and as it was sent
+  if (!data && attachmentId) return decodePart(await gmailDownload(alert.account, alert.id, attachmentId), charset)
+  // One in the message, Gmail already turned into UTF-8 (seen by others, not in its guide), but
+  // its label still names the first character set: that one only if it isn't UTF-8
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(partBytes(data ?? ''))
+  } catch {
+    return decodePart(data ?? '', charset)
   }
-  const files = attachedFiles(message.payload, '')
-  return { html: `<pre>${linkify(escapeHtml(text))}</pre>`, plain: true, remoteImages: false, sender, files }
 }
 
 // The mail's files: every part with a file name, except pictures the text shows (cid:, see
@@ -544,17 +611,13 @@ async function withInlineImages(alert: MailAlert, payload: Part | undefined, htm
   }
   collect(payload)
   const found = new Map<string, string>() // label → data: address
-  await Promise.all(
-    [...wanted].map(async (label) => {
-      const part = images.get(label)
-      if (!part) return
-      let data = part.body?.data
-      if (!data && part.body?.attachmentId) {
-        data = (await gmailApi(alert.account, `messages/${alert.id}/attachments/${part.body.attachmentId}`)).data
-      }
-      if (data) found.set(label, `data:${part.mimeType};base64,${data.replace(/-/g, '+').replace(/_/g, '/')}`)
-    }),
-  )
+  await mapLimited([...wanted], MAX_PARALLEL, async (label) => {
+    const part = images.get(label)
+    if (!part) return
+    let data = part.body?.data
+    if (!data && part.body?.attachmentId) data = await gmailDownload(alert.account, alert.id, part.body.attachmentId)
+    if (data) found.set(label, `data:${part.mimeType};base64,${data.replace(/-/g, '+').replace(/_/g, '/')}`)
+  })
   return html.replace(/cid:([^"'\s)>]+)/gi, (match, label) => found.get(safeDecode(label).toLowerCase()) ?? match)
 }
 
@@ -567,9 +630,11 @@ function safeDecode(text: string) {
   }
 }
 
-// Gmail gives each part as base64url bytes, in the mail's own character set
+// Gmail gives each part as base64url bytes
+const partBytes = (data: string) => Uint8Array.from(atob(data.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+
 function decodePart(data: string, charset = 'utf-8') {
-  const bytes = Uint8Array.from(atob(data.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+  const bytes = partBytes(data)
   try {
     return new TextDecoder(charset).decode(bytes)
   } catch {
@@ -577,8 +642,9 @@ function decodePart(data: string, charset = 'utf-8') {
   }
 }
 
-// An image from the web: <img src="https://…">, a CSS url(https://…), background="https://…"
-const REMOTE_IMAGE = /<img[^>]+src\s*=\s*["']?https?:|url\(\s*["']?https?:|background\s*=\s*["']?https?:/i
+// An image from the web: <img src="https://…"> (or srcset), a CSS url(https://…),
+// background="https://…"; or the short form without https:
+const REMOTE_IMAGE = /(?:<(?:img|source)[^>]+src(?:set)?\s*=|url\(|background\s*=)\s*["']?\s*(?:https?:)?\/\//i
 
 const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
