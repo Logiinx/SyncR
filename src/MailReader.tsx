@@ -19,6 +19,8 @@ import ContextMenu from './ContextMenu'
 import { imageMenuItems } from './image'
 import { currentZoom } from './appearance'
 
+const SLOW_MS = 1500 // a mail doesn't wait longer than this for its web images
+
 // A mail opened to read, in the desktop pop-up (which grows into a bigger window meanwhile,
 // ReminderPopup.tsx). Head: ‹ Back (to the list), when + account, sender, their real address,
 // subject, ✕ (= Done).
@@ -50,6 +52,7 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
   const frameRef = useRef<HTMLIFrameElement>(null)
   // Right-click on a picture: its address ('' while it loads), where the menu shows
   const [imageMenu, setImageMenu] = useState<{ x: number; y: number; src: string } | null>(null)
+  const setUpFor = useRef<Document | null>(null) // the frame's page that onFrameLoad prepared
   const readyFor = useRef<string | null>(null) // the mail onReady was called for
   const tellReady = (extra: number) => {
     if (readyFor.current === alert.key) return 0
@@ -63,10 +66,15 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
     setImages(false)
     setOriginal(false)
     setAlreadyDark(false)
-    loadBody(alert).then(setBody, (e) => {
+    let gone = false // another mail opened meanwhile: this one's text would show under its name
+    loadBody(alert).then((loaded) => !gone && setBody(loaded), (e) => {
+      if (gone) return
       setError({ text: gmailErrorText(e), details: errorDetails(e), retry: gmailErrorPasses(e) })
       tellReady(0)
     })
+    return () => {
+      gone = true
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alert.key, attempt])
 
@@ -90,12 +98,31 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
     return () => observer.disconnect()
   }, [fitWidth, doc])
 
+  // The frame is loaded once every web image has come: after SLOW_MS, the mail shows without
+  // waiting for the slow ones (they come in as they arrive)
+  useEffect(() => {
+    if (!doc) return
+    const timer = window.setInterval(() => {
+      const frameDoc = frameRef.current?.contentDocument
+      if (frameDoc?.URL !== 'about:srcdoc' || frameDoc.readyState === 'loading') return
+      window.clearInterval(timer)
+      if (frameDoc !== setUpFor.current) onFrameLoad()
+    }, SLOW_MS)
+    return () => window.clearInterval(timer)
+  }, [doc]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Links in the mail open in the browser (the frame itself never navigates). Pictures that
   // aren't links and aren't tiny (icons, small logos) open full size (ImageViewer.tsx). Any
   // picture shown (web ones once allowed) has a right-click menu: Copy image, Save image….
   function onFrameLoad() {
     const frameDoc = frameRef.current?.contentDocument
     if (!frameDoc) return
+    if (frameDoc === setUpFor.current) {
+      // Shown before its last images came: they may have made it wider
+      if (fitWidth) fitToWidth(frameDoc)
+      return
+    }
+    setUpFor.current = frameDoc
     blockBrowserMenu(frameDoc) // Refresh, Back… in the email too (browserMenu.ts)
     // After a click in the mail, the keys go to the frame: passed on to SyncR (Escape, shortcuts)
     frameDoc.addEventListener('keydown', (e) => {
@@ -289,8 +316,8 @@ function fitToWidth(doc: Document) {
 
 // The frame's page: a content policy (blocks the web unless images are shown), base styles
 // (plain text and dark HTML in the app's colors, the original HTML on white, as it's made
-// for it), then the mail, cleaned of what could act on its own (scripts, forms, refresh,
-// frames). Dark: the mail's colors are turned dark once it's loaded (onFrameLoad).
+// for it), then the mail, cleaned of what could act on its own (scripts, refresh, frames).
+// Dark: the mail's colors are turned dark once it's loaded (onFrameLoad).
 function frameDocument(body: MailBody, images: boolean, dark: boolean) {
   const { html, trackers } = cleanHtml(body.html)
   const web = images ? ' https: http:' : ''
@@ -317,12 +344,14 @@ ${html}`
   return { doc, trackers }
 }
 
-// The mail's own styles and body, without scripts, forms, frames, <meta> (refresh), <base>,
-// <link> (outside styles) and tracking pixels (counted, for "N trackers blocked"). The body's
-// own color, style and class are kept on a wrapper that fills the page.
+// The mail's own styles and body, without scripts, frames, <meta> (refresh), <base>, <link>
+// (outside styles) and tracking pixels (counted, for "N trackers blocked"). A form goes but not
+// what's in it (some newsletters are one big form). The body's own color, style and class are
+// kept on a wrapper that fills the page.
 function cleanHtml(html: string) {
   const parsed = new DOMParser().parseFromString(html, 'text/html') // scripts don't run here
-  parsed.querySelectorAll('script, noscript, form, iframe, frame, object, embed, meta, base, link').forEach((el) => el.remove())
+  parsed.querySelectorAll('script, noscript, iframe, frame, object, embed, meta, base, link').forEach((el) => el.remove())
+  parsed.querySelectorAll('form').forEach((el) => el.replaceWith(...el.childNodes))
   // Tracking pixels never load, even with images shown (safeSenders.ts)
   const trackers = [...parsed.querySelectorAll('img')].filter(isTracker)
   trackers.forEach((el) => el.remove())

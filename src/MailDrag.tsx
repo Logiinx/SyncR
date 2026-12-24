@@ -75,6 +75,8 @@ export function DragRow<A extends RowAction = DragAction>({ item, className = ''
   function onPointerMove(e: PointerEvent) {
     const d = drag.current
     if (!d || e.pointerId !== d.id) return
+    // Let go outside the row before it was a drag: the row isn't told, the mouse only comes back
+    if (!d.on && !(e.buttons & 1)) return void (drag.current = null)
     const zoom = currentZoom() // the mouse moves in screen pixels, the row in the app's
     let dx = (e.clientX - d.x) / zoom
     const dy = (e.clientY - d.y) / zoom

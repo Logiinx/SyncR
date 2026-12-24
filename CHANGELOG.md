@@ -22,6 +22,18 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a pop-up could stay missing right after another one closed (PC only)
 - **Small fixes:** full names on hover, small buttons clearer under the mouse
 
+**Mail** (PC only)
+- **Better:** emails with slow web images show without waiting for them
+- **Fixed:** the end of some emails was missing, mostly from Apple Mail
+- **Fixed:** strange signs instead of accents in some emails
+- **Fixed:** two emails opened quickly could show one under the other’s name
+- **Fixed:** an email open in the pop-up could close while you read it
+- **Fixed:** an email left with Keep unread could be absent from Missed
+- **Fixed:** the second of two emails arriving together could pop up late
+- **Fixed:** new emails could still pop up just after turning Mail off
+- **Fixed:** big attached files failed on a slow connection
+- **Small fixes:** returned emails say why, blank newsletters, quick Mark as unread
+
 **Notes**
 - **Fixed:** “3.” then Enter could change the numbers of the list just above
 - **Fixed:** a section moved while a sync came in could move another line instead

@@ -79,7 +79,7 @@ function size(img: Element, name: 'width' | 'height') {
 // in its address can't be told apart from a real one.
 export function isTracker(img: Element) {
   const src = img.getAttribute('src') ?? ''
-  if (!/^\s*https?:/i.test(src)) return false
+  if (!/^\s*(https?:)?\/\//i.test(src)) return false
   if (TRACKER_URL.test(src)) return true
   const w = size(img, 'width')
   const h = size(img, 'height')

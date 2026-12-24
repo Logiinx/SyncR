@@ -22,6 +22,18 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** une fenêtre d’alerte pouvait manquer juste après la fermeture d’une autre (PC uniquement)
 - **Petites corrections :** noms entiers au survol, petits boutons plus nets sous la souris
 
+**Mail** (PC uniquement)
+- **Amélioré :** les e-mails aux images web lentes s’affichent sans les attendre
+- **Corrigé :** la fin de certains e-mails manquait, surtout ceux d’Apple Mail
+- **Corrigé :** signes étranges à la place des accents dans certains e-mails
+- **Corrigé :** deux e-mails ouverts vite : l’un pouvait s’afficher sous le nom de l’autre
+- **Corrigé :** un e-mail ouvert dans la fenêtre d’alerte pouvait se fermer pendant la lecture
+- **Corrigé :** un e-mail gardé non lu pouvait être absent des Manqués
+- **Corrigé :** le second de deux e-mails arrivés ensemble pouvait s’afficher en retard
+- **Corrigé :** de nouveaux e-mails pouvaient encore s’afficher juste après avoir éteint Mail
+- **Corrigé :** les gros fichiers joints échouaient avec une connexion lente
+- **Petites corrections :** e-mails non remis expliqués, newsletters vides, Marquer non lu rapide
+
 **Notes**
 - **Corrigé :** « 3. » puis Entrée pouvait changer les numéros de la liste juste au-dessus
 - **Corrigé :** une section déplacée pendant une synchro pouvait déplacer une autre ligne
