@@ -17,12 +17,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Globalization::LCIDToLocaleName;
-use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, MapVirtualKeyExW, HKL, MAPVK_VK_TO_VSC_EX};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
   GetWindowThreadProcessId, IsWindowVisible, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SystemParametersInfoW, TranslateMessage,
   EVENT_SYSTEM_FOREGROUND, GA_ROOTOWNER, GUITHREADINFO, MSG, SPI_GETTHREADLOCALINPUTSETTINGS, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY,
   WM_INPUTLANGCHANGEREQUEST, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
@@ -154,7 +153,7 @@ pub fn keyboard_language_apps(sizes: Vec<f64>) -> Open {
   let wanted = window_layout::sizes_on_screens(&sizes);
   let mut apps: Vec<OpenApp> = Vec::new();
   for window in window_layout::shown_windows() {
-    if hidden_by_windows(window) {
+    if window_layout::hidden_by_windows(window) {
       continue;
     }
     let Some((root, exe, path)) = app_of(window) else { continue };
@@ -172,38 +171,18 @@ pub fn keyboard_language_apps(sizes: Vec<f64>) -> Open {
   Open { languages, apps, wanted }
 }
 
-// Not really on screen: a sleeping Windows app, or a window on another virtual desktop
-fn hidden_by_windows(window: HWND) -> bool {
-  let mut cloaked = 0u32;
-  // cloaked has room for the u32 Windows writes
-  let read = unsafe { DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as *mut _, size_of::<u32>() as u32) };
-  read == 0 && cloaked != 0
-}
-
 // The app a window belongs to: its main window (a dialog counts as its app's), file name and path.
 // None for what isn't an app: the desktop, the taskbar, Start, Alt+Tab, SyncR's own small windows.
 pub fn app_of(window: HWND) -> Option<(HWND, String, Vec<u16>)> {
   let owner = unsafe { GetAncestor(window, GA_ROOTOWNER) };
   // Some apps hide the window that owns their real one
   let window = if !owner.is_null() && unsafe { IsWindowVisible(owner) } != 0 { owner } else { window };
-  let class = window_layout::class_name(window);
-  if window_layout::side_window(window) || class == WINDOWS_APP_CLASS {
+  if window_layout::side_window(window) || window_layout::class_name(window) == window_layout::STORE_APP_CLASS {
     return None;
   }
-  let (exe, path) = window_layout::program(window)?;
-  if exe.eq_ignore_ascii_case("explorer.exe") && class != "CabinetWClass" {
-    return None; // File Explorer's own windows only
-  }
-  if exe.eq_ignore_ascii_case("ApplicationFrameHost.exe") {
-    // A Windows app (Calculator…): that program only draws its frame, the app is inside
-    let inside = unsafe { FindWindowExW(window, null_mut(), wide(WINDOWS_APP_CLASS).as_ptr(), null()) };
-    let (exe, path) = window_layout::program(inside)?;
-    return Some((window, exe, path));
-  }
+  let (exe, path) = window_layout::app_program(window)?;
   Some((window, exe, path))
 }
-
-const WINDOWS_APP_CLASS: &str = "Windows.UI.Core.CoreWindow"; // a Windows app inside its frame; without a frame: Start, search, notifications
 
 struct Local {
   controller: isize,

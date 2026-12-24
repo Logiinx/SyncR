@@ -3,7 +3,8 @@
 // windowLayout.ts, which keeps the list and syncs it), Ctrl+Alt+R puts it back, Ctrl+Alt+Shift+R
 // puts back one window of each saved app. A saved app's first window goes back by itself when it
 // shows; more windows of it stay where the app puts them. A "Where I left it" app's place is saved
-// again each time the user moves or closes its window (see "Where I left it" below). SyncR's own main window can be saved
+// again each time the user moves or closes its window (see "Where I left it" below). One that opens
+// minimized, or a Windows Store app, goes back once it's really on screen. SyncR's own main window can be saved
 // too (not its other windows); it's already open when the module starts, so it's put back then.
 // Places are the window's visible frame: most windows have invisible borders (~7 px at 100 %)
 // around it, which made WindowResizer's windows spill onto the next screen. They're kept in screen
@@ -23,7 +24,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows_sys::Win32::Graphics::Dwm::{DwmFlush, DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+use windows_sys::Win32::Graphics::Dwm::{DwmFlush, DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows_sys::Win32::Graphics::Gdi::{
   BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, MonitorFromPoint, MonitorFromRect, MonitorFromWindow, ReleaseDC, SelectObject, BITMAP, BITMAPINFO, SRCCOPY,
   BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITOR_DEFAULTTOPRIMARY,
@@ -35,10 +36,10 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, GetClientRect, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
+  CreateWindowExW, DefWindowProcW, GetClientRect, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, FindWindowExW, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, TranslateMessage, CHILDID_SELF,
-  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW,
+  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW,
   MONITORINFOF_PRIMARY, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
@@ -265,7 +266,8 @@ pub fn window_layout_config(app: AppHandle, config: Config) {
 // The thread's own state: windows that just showed, checked again a few times, and the windows of
 // "Where I left it" apps that are followed
 struct Local {
-  hook: HWINEVENTHOOK,
+  opening: Vec<HWINEVENTHOOK>, // windows that show, from every app
+  waiting: Vec<(isize, bool)>, // windows that opened minimized or hidden: put back once they're on screen (true: known to be its app's first window)
   pending: Vec<(isize, String, u32)>, // window, saved app's id, checks left
   tracked: Vec<Tracked>,
   hooks: Vec<(u32, [HWINEVENTHOOK; 3])>, // a followed window's thread, and its moves, close and hide watched there only
@@ -285,7 +287,7 @@ struct Tracked {
 
 thread_local! {
   static LOCAL: RefCell<Local> = const {
-    RefCell::new(Local { hook: null_mut(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None, cornered: None })
+    RefCell::new(Local { opening: Vec::new(), waiting: Vec::new(), pending: Vec::new(), tracked: Vec::new(), hooks: Vec::new(), dragging: 0, screens: Vec::new(), quiet_until: None, cornered: None })
   };
 }
 
@@ -307,9 +309,11 @@ fn run(start: u64) {
       }
       *registered = controller as isize;
     }
-    // Windows that show, from every app; called on this thread while it reads its messages
-    let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT);
-    LOCAL.with_borrow_mut(|local| local.hook = hook);
+    // Windows that show, or are really on screen at last, from every app; called on this thread
+    // while it reads its messages
+    let opening = [EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_MINIMIZEEND]
+      .map(|event| SetWinEventHook(event, event, null_mut(), Some(window_shown), 0, 0, WINEVENT_OUTOFCONTEXT));
+    LOCAL.with_borrow_mut(|local| local.opening = opening.to_vec());
     put_back_syncr();
     let screens = screens_now();
     LOCAL.with_borrow_mut(|local| local.screens = screens);
@@ -362,12 +366,13 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       for window in followed {
         untrack(window, false);
       }
-      let hook = LOCAL.with_borrow_mut(|local| {
+      let opening = LOCAL.with_borrow_mut(|local| {
         local.pending.clear();
-        std::mem::replace(&mut local.hook, null_mut())
+        local.waiting.clear();
+        std::mem::take(&mut local.opening)
       });
       unsafe {
-        if !hook.is_null() {
+        for hook in opening.into_iter().filter(|hook| !hook.is_null()) {
           UnhookWinEvent(hook);
         }
         KillTimer(window, RECHECK_TIMER);
@@ -394,11 +399,22 @@ pub fn pressed(shortcut: Shortcut) {
 
 // ---------- Which windows ----------
 
-// An app's own window: top level, not owned by another (dialogs, menus), not a tool window
-// (floating toolbars, tooltips), big enough, not the desktop or the taskbar. Of SyncR's own
-// windows, only the main one (the pop-up, widgets, menus and video player place themselves; the
-// player still goes to a corner, see to_corner).
+// An app's own window, on screen: one of its_own, not minimized, big enough
 fn app_window(window: HWND) -> bool {
+  if !its_own(window) || unsafe { IsIconic(window) } != 0 || asleep(window) {
+    return false;
+  }
+  frame(window).is_some_and(|frame| big_enough(&frame))
+}
+
+fn big_enough(rect: &RECT) -> bool {
+  rect.right - rect.left >= MIN_SIZE && rect.bottom - rect.top >= MIN_SIZE
+}
+
+// Top level, not owned by another (dialogs, menus), not a tool window (floating toolbars,
+// tooltips), not the desktop or the taskbar. Of SyncR's own windows, only the main one (the pop-up,
+// widgets, menus and video player place themselves; the player still goes to a corner, see to_corner).
+fn its_own(window: HWND) -> bool {
   unsafe {
     if window.is_null() || IsWindow(window) == 0 || GetAncestor(window, GA_ROOT) != window || !GetWindow(window, GW_OWNER).is_null() {
       return false;
@@ -410,11 +426,21 @@ fn app_window(window: HWND) -> bool {
   if side_window(window) {
     return false;
   }
-  if matches!(class_name(window).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
-    return false;
-  }
-  let Some(frame) = frame(window) else { return false };
-  frame.right - frame.left >= MIN_SIZE && frame.bottom - frame.top >= MIN_SIZE
+  !matches!(class_name(window).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
+}
+
+// A Windows Store app's frame that isn't on screen: still opening, or kept ready by Windows. (Other
+// windows hidden the same way are on another virtual desktop: those are really open.)
+fn asleep(window: HWND) -> bool {
+  hidden_by_windows(window) && class_name(window) == STORE_FRAME_CLASS
+}
+
+// Not really on screen: a sleeping Windows app, or a window on another virtual desktop
+pub fn hidden_by_windows(window: HWND) -> bool {
+  let mut cloaked = 0u32;
+  // cloaked has room for the u32 Windows writes
+  let read = unsafe { DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as *mut _, size_of::<u32>() as u32) };
+  read == 0 && cloaked != 0
 }
 
 // One of SyncR's own windows, but not the main one
@@ -464,16 +490,20 @@ pub fn saved_app<'a, R: AppRule>(apps: &'a [R], exe: &str, title: &str) -> Optio
 }
 
 fn app_of(window: HWND, apps: &[App]) -> Option<App> {
-  let (exe, _) = program(window)?;
+  let (exe, _) = app_program(window)?;
   saved_app(apps, &exe, &title(window)).cloned()
 }
 
 // The app windows shown now, front to back
 pub fn shown_windows() -> Vec<HWND> {
+  visible_windows().into_iter().filter(|window| app_window(*window)).collect()
+}
+
+fn visible_windows() -> Vec<HWND> {
   unsafe extern "system" fn each(window: HWND, lparam: LPARAM) -> BOOL {
     // lparam is the Vec below, alive for the whole EnumWindows call
     let found = unsafe { &mut *(lparam as *mut Vec<HWND>) };
-    if unsafe { IsWindowVisible(window) } != 0 && app_window(window) {
+    if unsafe { IsWindowVisible(window) } != 0 {
       found.push(window);
     }
     1
@@ -483,6 +513,11 @@ pub fn shown_windows() -> Vec<HWND> {
   found
 }
 
+// An app window that's open but minimized
+fn minimized_window(window: HWND) -> bool {
+  its_own(window) && unsafe { IsIconic(window) } != 0 && !asleep(window) && normal_rect(window).is_some_and(|normal| big_enough(&normal))
+}
+
 // ---------- Shortcuts ----------
 
 fn save_front() {
@@ -490,7 +525,7 @@ fn save_front() {
   if !app_window(window) {
     return;
   }
-  let Some((exe, path)) = program(window) else { return };
+  let Some((exe, path)) = app_program(window) else { return };
   let Some(place) = place_of(window) else { return };
   let title = title(window);
   let known = saved_app(&apps(), &exe, &title).cloned();
@@ -523,7 +558,7 @@ pub fn shown_name(window: HWND, exe: &str, path: &[u16]) -> String {
 }
 
 fn name_of(window: HWND) -> String {
-  program(window).map(|(exe, path)| shown_name(window, &exe, &path)).unwrap_or_default()
+  app_program(window).map(|(exe, path)| shown_name(window, &exe, &path)).unwrap_or_default()
 }
 
 fn restore_front() {
@@ -874,10 +909,47 @@ fn borders(window: HWND, frame: &RECT) -> RECT {
 
 // ---------- A window shows ----------
 
-unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window: HWND, object: i32, child: i32, _thread: u32, _time: u32) {
-  if object != OBJID_WINDOW || child != CHILDID_SELF as i32 || !app_window(window) {
+// A window that shows minimized, or a Windows Store app's frame (Windows shows it hidden, before the
+// app is inside), waits: it's put back when it comes on screen. Those two later events also come for
+// windows that were only minimized, or on another virtual desktop: only the waiting ones count.
+unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, event: u32, window: HWND, object: i32, child: i32, _thread: u32, _time: u32) {
+  if object != OBJID_WINDOW || child != CHILDID_SELF as i32 {
     return;
   }
+  let key = window as isize;
+  let waited = LOCAL.with_borrow(|local| local.waiting.iter().find(|(waiting, _)| *waiting == key).map(|(_, first)| *first));
+  if (event != EVENT_OBJECT_SHOW && waited.is_none()) || !its_own(window) {
+    return;
+  }
+  let first = waited == Some(true);
+  if unsafe { IsIconic(window) } != 0 || asleep(window) {
+    // First now, still first later: windows its app opens meanwhile don't count
+    let apps = apps();
+    wait_for(window, first || app_of(window, &apps).is_some_and(|app| only_window(window, &app, &apps)));
+    return;
+  }
+  LOCAL.with_borrow_mut(|local| local.waiting.retain(|(waiting, _)| *waiting != key));
+  if app_window(window) {
+    opened(window, first);
+  }
+}
+
+// Closed windows leave the list on the way
+fn wait_for(window: HWND, first: bool) {
+  LOCAL.with_borrow_mut(|local| {
+    local.waiting.retain(|(waiting, _)| *waiting != window as isize && unsafe { IsWindow(*waiting as HWND) } != 0);
+    local.waiting.push((window as isize, first));
+  });
+}
+
+// No other window of its saved app is open, also minimized
+fn only_window(window: HWND, app: &App, apps: &[App]) -> bool {
+  let open = |other: HWND| other != window && (app_window(other) || minimized_window(other));
+  !visible_windows().into_iter().any(|other| open(other) && app_of(other, apps).is_some_and(|found| found.id == app.id))
+}
+
+// An app's window is on screen for the first time. first: already known to be its app's first one.
+fn opened(window: HWND, first: bool) {
   let apps = apps();
   let Some(app) = app_of(window, &apps) else { return };
   fill_icons(window, &app); // also turned off: it's still in the list
@@ -886,9 +958,8 @@ unsafe extern "system" fn window_shown(_hook: HWINEVENTHOOK, _event: u32, window
   if !app.on() || !movable(window) {
     return;
   }
-  // Only the app's first window: another one of it already shown stays where the app puts it
-  let others = shown_windows().into_iter().any(|other| other != window && app_of(other, &apps).is_some_and(|found| found.id == app.id));
-  if others {
+  // Only the app's first window: another one stays where the app puts it
+  if !first && !only_window(window, &app, &apps) {
     return;
   }
   put_back(window, &app, false);
@@ -912,6 +983,10 @@ fn recheck(controller: HWND) {
     let handle = window as HWND;
     let Some(app) = apps.iter().find(|app| app.id == id && app.on()) else { continue };
     if unsafe { IsWindow(handle) } == 0 {
+      continue;
+    }
+    if unsafe { IsIconic(handle) } != 0 {
+      wait_for(handle, true); // the app minimized it right after showing it
       continue;
     }
     if !in_place(handle, app) {
@@ -1367,7 +1442,7 @@ fn fill_icons(window: HWND, app: &App) {
   if missing.is_empty() {
     return;
   }
-  let Some((_, path)) = program(window) else { return };
+  let Some((_, path)) = app_program(window) else { return };
   // Counted as there already (and the old sizes as gone), so it isn't taken again before the page
   // sends the list back
   if let Some(config) = lock(&CONFIG).as_mut() {
@@ -1495,6 +1570,23 @@ fn bitmap_pixels(bitmap: HBITMAP, size: u32) -> Option<Vec<u8>> {
 }
 
 // ---------- Names ----------
+
+pub const STORE_APP_CLASS: &str = "Windows.UI.Core.CoreWindow"; // a Windows Store app inside its frame; without a frame: Start, search, notifications
+const STORE_FRAME_CLASS: &str = "ApplicationFrameWindow";
+
+// The program of the app a window belongs to. File Explorer: only its own windows, not the others of
+// explorer.exe (a copy's progress, ones it keeps hidden). A Windows Store app (Calculator…): the
+// program that has the window only draws its frame, the app is inside.
+pub fn app_program(window: HWND) -> Option<(String, Vec<u16>)> {
+  let (exe, path) = program(window)?;
+  if exe.eq_ignore_ascii_case("explorer.exe") && class_name(window) != "CabinetWClass" {
+    return None;
+  }
+  if exe.eq_ignore_ascii_case("ApplicationFrameHost.exe") {
+    return program(unsafe { FindWindowExW(window, null_mut(), wide(STORE_APP_CLASS).as_ptr(), null()) });
+  }
+  Some((exe, path))
+}
 
 // The program's file name ("Discord.exe") and full path (wide, no ending zero)
 pub fn program(window: HWND) -> Option<(String, Vec<u16>)> {
