@@ -3742,7 +3742,7 @@ button {
 }
 
 .quick-card-moment button:hover {
-  background: var(--border);
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -10170,7 +10170,7 @@ button {
 }
 
 .color-dot-button:hover:not(:disabled) {
-  background: var(--border);
+  background: var(--hover);
 }
 
 .color-dot-button:disabled {
@@ -10204,7 +10204,7 @@ button {
 }
 
 .tab-color-button:hover:not(:disabled) {
-  background: var(--border);
+  background: var(--hover);
 }
 
 .tab-color-button:disabled {
@@ -14222,7 +14222,7 @@ button.history-row.selected {
 }
 
 .video-icon-grid button:hover {
-  background: var(--border);
+  background: var(--hover);
 }
 
 .video-icon-grid button.selected {
