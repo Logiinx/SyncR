@@ -2,11 +2,11 @@ import { read, write } from './localState'
 import type { HardwareReadings, Sensor } from './hardware'
 
 // The hardware graph's history (PC, this device only, never synced): the highest of each minute of
-// the last 24 hours, for the ticked temperatures and power. The main window adds each reading
+// the last 24 hours, for the ticked temperatures, power and loads. The main window adds each reading
 // (hardware.ts). A minute without readings (PC asleep, module off) has no row: a hole in the graph.
 
 // A row's values, in this order. Saved as such: never reorder, add new ones at the end.
-export const HISTORY_SENSORS = ['cpuTemp', 'gpuTemp', 'gpuMemTemp', 'cpuPower', 'gpuPower'] as const
+export const HISTORY_SENSORS = ['cpuTemp', 'gpuTemp', 'gpuMemTemp', 'cpuPower', 'gpuPower', 'cpuLoad', 'gpuLoad'] as const
 export type HistorySensor = (typeof HISTORY_SENSORS)[number]
 export type Row = [minute: number, ...values: (number | null)[]] // minutes since 1970; null: not ticked or not given
 

@@ -32,6 +32,7 @@ import { startSharedCards } from './sharedCards'
 import { followLanguageApps, startKeyboardLanguage } from './keyboardLanguage'
 import { followWindowLayout } from './windowLayout'
 import { startHardware } from './hardware'
+import { keepHardwareApps, startHardwareApps } from './hardwareApps'
 import { startPerformanceOverlay } from './performanceOverlay'
 import { startSpotify } from './spotify'
 import { startAirPurifier } from './purifierLive'
@@ -71,6 +72,7 @@ if (!isPopup) startBlackScreen()
 if (!isPopup) startBadge()
 if (!isPopup) startKeyboardLanguage()
 if (!isPopup) startHardware()
+if (!isPopup) startHardwareApps()
 if (!isPopup) startSpotify()
 if (!isPopup) endLeftoverMoving() // the phone pop-up's Move by hand frame, left from a crash
 // The sign-ins are decrypted first, both windows read them. On the PC that can take a moment
@@ -109,6 +111,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     followWindowLayout()
     followLanguageApps()
     startPerformanceOverlay()
+    keepHardwareApps().catch(console.error)
     void startPhoneLink()
     void startPhoneClipboard() // follows the pairing once startPhoneLink has read it
     void startPhoneFiles()

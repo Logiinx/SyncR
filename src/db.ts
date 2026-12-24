@@ -3,6 +3,7 @@ import { t } from './i18n'
 import { keyReady, sealingLayer } from './sealing'
 import type { JSONContent } from '@tiptap/react'
 import type { LinkPreview } from './linkPreviews'
+import type { AppsHour } from './hardwareApps'
 import { sealsLocalData } from './platform'
 
 export interface Note {
@@ -532,6 +533,7 @@ export const db = new Dexie(sealedDb ? 'syncr-local' : 'syncr') as Dexie & {
   playtimes: EntityTable<Playtime, 'id'>
   videoTitles: EntityTable<VideoTitle, 'id'>
   gameExtras: EntityTable<GameExtrasRow, 'id'>
+  hardwareApps: EntityTable<AppsHour, 'id'>
 }
 
 // The tables and their lookup fields, version by version. Also used by the move to the sealed
@@ -647,6 +649,10 @@ export function defineSchema(d: Dexie) {
 
   d.version(25).stores({
     gameExtras: 'id',
+  })
+
+  d.version(26).stores({
+    hardwareApps: 'id',
   })
 }
 

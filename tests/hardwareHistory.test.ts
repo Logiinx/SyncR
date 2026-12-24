@@ -11,7 +11,7 @@ vi.mock('../src/localState', () => ({
 
 const START = 30_000_000 // a minute
 const at = (minute: number, second = 0) => (START + minute) * 60_000 + second * 1000
-const none = { cpuTemp: null, gpuTemp: null, gpuMemTemp: null, cpuPower: null, gpuPower: null }
+const none = { cpuTemp: null, gpuTemp: null, gpuMemTemp: null, cpuPower: null, gpuPower: null, cpuLoad: null, gpuLoad: null }
 const both = ['cpuTemp', 'gpuPower'] as const
 
 async function start() {
@@ -33,20 +33,20 @@ test('one row a minute, with its highest', () => {
   history.recordReading({ ...none, cpuTemp: 71.26, gpuPower: 150, at: at(0, 30) }, both)
   history.recordReading({ ...none, cpuTemp: 55, gpuPower: 250, at: at(0, 59) }, both)
   history.recordReading({ ...none, cpuTemp: 50, gpuPower: 90, at: at(1) }, both)
-  expect(saved(1)).toEqual([[0, 71.3, null, null, null, 250], [1, 50, null, null, null, 90]])
+  expect(saved(1)).toEqual([[0, 71.3, null, null, null, 250, null, null], [1, 50, null, null, null, 90, null, null]])
 })
 
 test('leaves out readings not ticked, and minutes with nothing', () => {
   history.recordReading({ ...none, cpuTemp: 60, gpuTemp: 40, at: at(0) }, ['cpuTemp'])
   history.recordReading({ ...none, gpuTemp: 40, at: at(1) }, ['cpuTemp'])
   history.recordReading({ ...none, cpuTemp: 60, at: at(2) }, [])
-  expect(saved(2)).toEqual([[0, 60, null, null, null, null]])
+  expect(saved(2)).toEqual([[0, 60, null, null, null, null, null, null]])
 })
 
 test('a reading that fails once keeps the minute’s value; one ticked mid-minute is added', () => {
   history.recordReading({ ...none, cpuTemp: 60, at: at(0) }, ['cpuTemp'])
   history.recordReading({ ...none, gpuPower: 100, at: at(0, 5) }, both)
-  expect(saved(0)).toEqual([[0, 60, null, null, null, 100]])
+  expect(saved(0)).toEqual([[0, 60, null, null, null, 100, null, null]])
 })
 
 test('keeps 24 hours', () => {
@@ -62,7 +62,7 @@ test('goes on after a restart, in the same minute or after a hole', async () => 
   history = await start()
   history.recordReading({ ...none, cpuTemp: 55, at: at(0, 40) }, both)
   history.recordReading({ ...none, cpuTemp: 50, at: at(300) }, both)
-  expect(saved(300)).toEqual([[0, 60, null, null, null, null], [300, 50, null, null, null, null]])
+  expect(saved(300)).toEqual([[0, 60, null, null, null, null, null, null], [300, 50, null, null, null, null, null, null]])
 })
 
 test('saved by itself every 5 minutes', () => {
@@ -73,6 +73,13 @@ test('saved by itself every 5 minutes', () => {
   expect(count()).toBe(1)
   history.recordReading({ ...none, cpuTemp: 60, at: at(5) }, both)
   expect(count()).toBe(6)
+})
+
+test('rows from before the loads were recorded still work', () => {
+  store.set(history.HISTORY_KEY, JSON.stringify([[START, 60, null, null, null, 100]]))
+  history.recordReading({ ...none, cpuTemp: 50, cpuLoad: 30, at: at(0, 40) }, ['cpuTemp', 'cpuLoad'])
+  expect(saved(0)).toEqual([[0, 60, null, null, null, 100, 30, null]])
+  expect(history.highest(history.loadHistory(at(0)), 'gpuLoad')).toBeNull()
 })
 
 test('the clock set back: what’s ahead goes', () => {
@@ -98,7 +105,7 @@ test('adding a reading leaves the rows it was given alone', () => {
 
 test('the graph: the highest of each 5 minutes, holes stay holes', () => {
   // START is a multiple of 5, so minutes 0-4 are one slice
-  const rows = [[0, 50], [2, 80], [4, 60], [15, 40]].map(([m, n]) => [START + m, n, null, null, null, null]) as Parameters<typeof history.slices>[0]
+  const rows = [[0, 50], [2, 80], [4, 60], [15, 40]].map(([m, n]) => [START + m, n, null, null, null, null, null, null]) as Parameters<typeof history.slices>[0]
   const cut = history.slices(rows, 'cpuTemp', at(17))
   expect(cut).toHaveLength(288)
   expect(cut.slice(-4)).toEqual([80, null, null, 40])
@@ -111,7 +118,7 @@ test('the graph: the highest of each 5 minutes, holes stay holes', () => {
 })
 
 test('the peak: the highest, the first time it got there', () => {
-  const rows = [[0, 50], [2, 80], [4, 80]].map(([m, n]) => [START + m, n, null, null, null, null]) as Parameters<typeof history.highest>[0]
+  const rows = [[0, 50], [2, 80], [4, 80]].map(([m, n]) => [START + m, n, null, null, null, null, null, null]) as Parameters<typeof history.highest>[0]
   expect(history.highest(rows, 'cpuTemp')).toEqual({ value: 80, at: at(2) })
   expect(history.highest(rows, 'gpuPower')).toBeNull()
 })

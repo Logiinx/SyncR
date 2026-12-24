@@ -70,6 +70,7 @@ pub struct Readings {
 struct AppsReading {
   at: u64, // ms since 1970
   apps: Vec<apps::AppLoad>,
+  closed: Vec<String>, // the files of the apps that closed since
 }
 
 // One read takes about 3 ms (measured with ~180 programs running), so this is about 0.06 % of one core
@@ -306,7 +307,7 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
           return;
         }
         if let Some(busiest) = busiest.filter(|_| lock(&CONFIG).is_some()) {
-          let _ = app.emit("hardware-apps", AppsReading { at: now_ms(), apps: busiest });
+          let _ = app.emit("hardware-apps", AppsReading { at: now_ms(), apps: busiest.apps, closed: busiest.closed });
         }
       }
     } else if page_every.is_none() {

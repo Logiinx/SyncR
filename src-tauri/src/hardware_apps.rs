@@ -20,6 +20,15 @@ pub struct AppLoad {
   pub name: Option<String>, // its own name, from its file ("Google Chrome")
   pub cpu: f64,
   pub gpu: f64,
+  pub opened: u64, // when the first of its processes still running started, ms since 1970
+}
+
+// The busiest apps since the last read, and the files of those that closed since (none of their
+// processes is left)
+#[derive(Debug)]
+pub struct Busiest {
+  pub apps: Vec<AppLoad>,
+  pub closed: Vec<String>,
 }
 
 // Windows gives a closed process's number to a new one: with its start time it's never mixed up
@@ -37,6 +46,7 @@ pub struct Apps {
   cores: f64,
   buffer: Vec<u64>, // Windows' list, kept so it isn't asked for again at each read (u64: aligned as Windows wants)
   before: HashMap<Id, u64>,
+  files: HashSet<String>, // the ones running at the last read
   at: Option<Instant>,
   gpu: Option<engines::Engines>,
   names: HashMap<Id, Option<String>>,
@@ -48,19 +58,22 @@ impl Apps {
       cores: std::thread::available_parallelism().map_or(1, |n| n.get()) as f64,
       buffer: vec![0; 128 * 1024],
       before: HashMap::new(),
+      files: HashSet::new(),
       at: None,
       gpu: engines::Engines::open(),
       names: HashMap::new(),
     }
   }
 
-  // The busiest apps since the last read. None: the first read (nothing to compare with), or Windows
-  // didn't answer.
-  pub fn read(&mut self) -> Option<Vec<AppLoad>> {
+  // None: the first read (nothing to compare with), or Windows didn't answer
+  pub fn read(&mut self) -> Option<Busiest> {
     let list = processes::list(&mut self.buffer)?;
     let gpu = self.gpu.as_ref().map(|gpu| gpu.read()).unwrap_or_default();
     let elapsed = self.at.replace(Instant::now()).map(|at| at.elapsed().as_secs_f64());
     let before = std::mem::replace(&mut self.before, list.iter().map(|one| (one.id, one.busy)).collect());
+    let files: HashSet<String> = list.iter().map(|one| one.file.clone()).collect();
+    let files_before = std::mem::replace(&mut self.files, files);
+    let closed = files_before.into_iter().filter(|file| !self.files.contains(file)).collect();
     let elapsed = elapsed.filter(|&seconds| seconds > 0.1)?;
     // One that started since: all it did counts
     let cpu: HashMap<u32, f64> = list
@@ -73,17 +86,20 @@ impl Apps {
     let alive: HashSet<Id> = list.iter().map(|one| one.id).collect();
     self.names.retain(|id, _| alive.contains(id));
     let names = &mut self.names;
-    let apps = busiest(&list, &cpu, &gpu);
-    Some(
-      apps
-        .into_iter()
-        .map(|(id, mut app)| {
-          app.name = names.entry(id).or_insert_with(|| own_name(id.0)).clone();
-          app
-        })
-        .collect(),
-    )
+    let apps = busiest(&list, &cpu, &gpu)
+      .into_iter()
+      .map(|(id, mut app)| {
+        app.name = names.entry(id).or_insert_with(|| own_name(id.0)).clone();
+        app
+      })
+      .collect();
+    Some(Busiest { apps, closed })
   }
+}
+
+// Windows counts in 100 ns since 1601
+fn since_1970(started: i64) -> u64 {
+  (started / 10_000 - 11_644_473_600_000).max(0) as u64
 }
 
 fn own_name(process: u32) -> Option<String> {
@@ -110,10 +126,13 @@ fn owner<'a>(one: &'a Process, by_number: &HashMap<u32, &'a Process>) -> &'a Pro
 // cpu: % by process number; gpu: % by process number and part of the GPU. Each app with one of its processes, for its name.
 fn busiest(list: &[Process], cpu: &HashMap<u32, f64>, gpu: &[(u32, String, f64)]) -> Vec<(Id, AppLoad)> {
   let by_number: HashMap<u32, &Process> = list.iter().map(|one| (one.id.0, one)).collect();
-  let mut apps: HashMap<&str, (Id, f64, HashMap<&str, f64>)> = HashMap::new();
+  let mut apps: HashMap<&str, (Id, f64, HashMap<&str, f64>)> = HashMap::new(); // the Id: its first process
   for one in list {
     let app = owner(one, &by_number);
     let sum = apps.entry(&app.file).or_insert((app.id, 0.0, HashMap::new()));
+    if app.id.1 < sum.0.1 {
+      sum.0 = app.id;
+    }
     sum.1 += cpu.get(&one.id.0).copied().unwrap_or(0.0);
   }
   for (number, part, percent) in gpu {
@@ -127,7 +146,7 @@ fn busiest(list: &[Process], cpu: &HashMap<u32, f64>, gpu: &[(u32, String, f64)]
     .into_iter()
     .map(|(file, (id, cpu, parts))| {
       let gpu = parts.into_values().fold(0.0, f64::max);
-      (id, AppLoad { file: file.to_string(), name: None, cpu: round(cpu), gpu: round(gpu) })
+      (id, AppLoad { file: file.to_string(), name: None, cpu: round(cpu), gpu: round(gpu), opened: since_1970(id.1) })
     })
     .collect();
   let top = |of: fn(&AppLoad) -> f64| {
@@ -322,6 +341,31 @@ mod tests {
     let apps = busiest(&list, &cpu, &gpu);
     assert_eq!(apps.len(), 1);
     assert_eq!((apps[0].1.cpu, apps[0].1.gpu), (7.0, 11.0)); // the busiest part, not all parts together
+  }
+
+  #[test]
+  fn opened_when_its_first_process_started() {
+    let second = 10_000_000; // in Windows' 100 ns
+    let day_0 = 11_644_473_600 * second; // 1970
+    let list = [process(11, day_0 + 9 * second, 10, "chrome.exe"), process(10, day_0 + 5 * second, 1, "chrome.exe"), process(12, day_0 + 7 * second, 10, "chrome.exe")];
+    let apps = busiest(&list, &HashMap::from([(11, 3.0)]), &[]);
+    assert_eq!((apps[0].0 .0, apps[0].1.opened), (10, 5000));
+    assert_eq!(since_1970(0), 0);
+  }
+
+  // Windows itself, with a real program
+  #[test]
+  fn tells_which_apps_closed() {
+    let mut apps = Apps::open();
+    assert!(apps.read().is_none());
+    let mut program = std::process::Command::new("ping.exe").args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(!apps.read().unwrap().closed.contains(&"ping.exe".to_string()));
+    program.kill().unwrap();
+    program.wait().unwrap();
+    drop(program);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(apps.read().unwrap().closed.contains(&"ping.exe".to_string()));
   }
 
   #[test]
