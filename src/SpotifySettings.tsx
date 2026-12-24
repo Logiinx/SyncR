@@ -6,7 +6,7 @@ import { loadBackground } from './desktop'
 import { STRIP_SIZES, type StripSize, fullScreenDesc } from './hardware'
 import { t } from './i18n'
 import { withIcon } from './richText'
-import { type Room, SHOW_AS, type ShowAs, type SpotifySettings, THEMES, saveSpotify, useSpotify, useSpotifySong } from './spotify'
+import { FRAMES, type Room, SHOW_AS, type ShowAs, type SpotifySettings, THEMES, saveSpotify, useSpotify, useSpotifySong } from './spotify'
 import { useMonitorCount } from './useMonitorCount'
 
 // ⏮ ⏭ on the strip: its right edge is held by the battery, so their room comes from the left.
@@ -96,6 +96,15 @@ export default function SpotifySection() {
           <select value={settings.theme} disabled={!widgetUsed} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
             {THEMES.map(([theme, label]) => (
               <option key={theme} value={theme}>
+                {label()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow off={!widgetUsed} label={t('Frame')} about={t('Cover color: the main color of the song’s cover, or gray when it has none. Fading: it turns gray under the text.')}>
+          <select value={settings.frame} disabled={!widgetUsed} onChange={(e) => saveSpotify({ frame: e.target.value as SpotifySettings['frame'] })}>
+            {FRAMES.map(([frame, label]) => (
+              <option key={frame} value={frame}>
                 {label()}
               </option>
             ))}

@@ -90,6 +90,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   'Evening warning': 'charge recharge',
   'Now playing': 'song chanson',
   'Colors from the cover': 'album',
+  Frame: 'border outline bordure contour',
   Darkness: 'opacity brightness dim opacité luminosité',
 
   // Phone, PC, Sync, Accounts

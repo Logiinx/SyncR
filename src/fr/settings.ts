@@ -417,6 +417,10 @@ export const settings = {
   'Strip widens: it grows to the left when you point at it. Space kept: their space is always there, so nothing moves (the widget always works this way). None: only play/pause, on the cover.':
     'S’élargit : la barre grandit vers la gauche quand vous la survolez. Place gardée : leur place est toujours là, rien ne bouge (le widget fait toujours ainsi). Aucun : seulement lecture/pause, sur la pochette.',
   'Colors from the cover': 'Couleurs de la pochette',
+  'Cover color': 'Pochette',
+  'Cover color, fading': 'Pochette, dégradé',
+  'Cover color: the main color of the song’s cover, or gray when it has none. Fading: it turns gray under the text.':
+    'Pochette : la couleur principale de la pochette, ou gris si elle n’en a pas. Dégradé : elle devient grise sous le texte.',
   'Hide during full screen': 'Masquer en plein écran',
   'Fade when paused': 'Estomper en pause',
   'Other screen in full screen': 'Autre écran en plein écran',

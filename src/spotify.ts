@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
 import { read, write } from './localState'
 import { subscribe as onLanguageChange, t } from './i18n'
-import { type HardwareSettings, type StripSize, THEMES as HARDWARE_THEMES, fullScreenOffOnce, nextSize } from './hardware'
+import { type HardwareSettings, type StripSize, THEMES as HARDWARE_THEMES, FRAMES as HARDWARE_FRAMES, fullScreenOffOnce, nextSize } from './hardware'
 import { isPcApp } from './platform'
 
 // Spotify module (PC, Settings → Spotify): what Spotify plays, as a strip in the taskbar or a
@@ -30,6 +30,7 @@ export interface SpotifySettings {
   background: number
   theme: Exclude<HardwareSettings['theme'], 'blue'> // the widget's colors, as the Hardware widget's but without SyncR blue
   coverColors: boolean // the widget's box takes a dark tint of the cover's main color
+  frame: HardwareSettings['frame'] | 'cover' | 'coverFading' // the line around the widget's box; the cover's color all around, or fading into gray under the text
   scrollNames: boolean // a name too long for its room scrolls (strip and widget)
   hideFullScreen: boolean // the widget, when on top, steps aside while a full-screen app is in front on its monitor
   fadePaused: boolean // the widget fades to faint after 2 min paused
@@ -47,6 +48,12 @@ export const SHOW_AS: [ShowAs, () => string][] = [
 export const BACKGROUNDS = [100, 80, 60, 40, 20, 0]
 // The widget's themes: the Hardware widget's names (Dark gray, OLED), its SyncR blue left out
 export const THEMES = HARDWARE_THEMES.filter((item): item is [SpotifySettings['theme'], () => string] => item[0] !== 'blue')
+// The widget's frames: the Hardware widget's, then the cover's color (.claude/mockups/spotify-frame.html, A and C)
+export const FRAMES: [SpotifySettings['frame'], () => string][] = [
+  ...HARDWARE_FRAMES,
+  ['cover', () => t('Cover color')],
+  ['coverFading', () => t('Cover color, fading')],
+]
 
 const KEY = 'syncr.spotify'
 const DEFAULTS: SpotifySettings = {
@@ -62,6 +69,7 @@ const DEFAULTS: SpotifySettings = {
   background: 60,
   theme: 'dark',
   coverColors: true,
+  frame: 'coverFading',
   scrollNames: true,
   hideFullScreen: false,
   fadePaused: true,
@@ -96,8 +104,8 @@ export function useSpotify() {
 
 function send() {
   if (!isPcApp()) return
-  const { on, showAs, room, stripSize, place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen, pauseForVideos } = { ...current, ...preview }
-  const config = { on, showAs, room, stripSize, animations: animationsOn(), place, onTop, locked, size, background, theme, coverColors, scrollNames, hideFullScreen, fadePaused, floatFullScreen, pauseForVideos }
+  const { on, showAs, room, stripSize, place, onTop, locked, size, background, theme, coverColors, frame, scrollNames, hideFullScreen, fadePaused, floatFullScreen, pauseForVideos } = { ...current, ...preview }
+  const config = { on, showAs, room, stripSize, animations: animationsOn(), place, onTop, locked, size, background, theme, coverColors, frame, scrollNames, hideFullScreen, fadePaused, floatFullScreen, pauseForVideos }
   invoke('spotify_config', { config }).catch(console.error)
 }
 

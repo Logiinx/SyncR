@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { AppWindow, Blend, EyeOff, Fullscreen, Lock, MoveHorizontal, Palette, PictureInPicture2, Pin, Pipette, Scaling, Settings, SunDim } from 'lucide-react'
+import { AppWindow, Blend, EyeOff, Fullscreen, Lock, MoveHorizontal, Palette, PictureInPicture2, Pin, Pipette, Scaling, Settings, Square, SunDim } from 'lucide-react'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { SIZES } from './hardware'
 import { percentText, t } from './i18n'
-import { BACKGROUNDS, SHOW_AS, type SpotifyMenuChoice, type SpotifySettings, THEMES, storedSpotify } from './spotify'
+import { BACKGROUNDS, FRAMES, SHOW_AS, type SpotifyMenuChoice, type SpotifySettings, THEMES, storedSpotify } from './spotify'
 import type { MenuProps } from './widgetMenu'
 
 // The Spotify strip's and widget's right-click menu, in the widgets' menu page (widgetMenu.tsx).
@@ -18,7 +18,7 @@ export default function SpotifyMenu({ x, y, send, onClose, widget, monitors }: M
     setSettings((now) => ({ ...now, ...part }))
     void send('choice', { change: part })
   }
-  // A background or size under the mouse shows on the widget at once. Leaving waits a moment, so
+  // A theme, frame, background or size under the mouse shows on the widget at once. Leaving waits a moment, so
   // going from one to the next doesn't flash the saved one in between.
   const back = useRef<number | undefined>(undefined)
   const preview = (part: Partial<SpotifySettings>) => (on: boolean) => {
@@ -66,6 +66,19 @@ export default function SpotifyMenu({ x, y, send, onClose, widget, monitors }: M
               checked: settings.theme === theme,
               onPreview: preview({ theme }),
               onClick: () => change({ theme }),
+            })),
+          },
+        },
+        {
+          label: t('Frame'),
+          icon: Square,
+          submenu: {
+            title: t('Frame'),
+            items: FRAMES.map(([frame, label]) => ({
+              label: label(),
+              checked: settings.frame === frame,
+              onPreview: preview({ frame }),
+              onClick: () => change({ frame }),
             })),
           },
         },

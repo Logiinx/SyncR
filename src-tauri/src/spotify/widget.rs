@@ -19,6 +19,8 @@
 // "Colors from the cover" (on by default): the box takes a dark tint of the cover's main color
 // behind the cover, fading into the plain dark box under the text (look C,
 // .claude/mockups/spotify-cover-colors.html); a new song's color fades in over half a second.
+// Frame (.claude/mockups/spotify-frame.html): a 1-pixel line around the box, none, gray, blue or the
+// cover's color, all around or fading into gray like the tint; it fades to a new song's color too.
 // "Hide during full screen" (on by default, only when always on top): gone while a full-screen app
 // is in front on its monitor (widget_place::full_screen_near), checked each second.
 // "Float during full screen" (shown as the strip, on by default): while a full-screen app hides the
@@ -136,7 +138,7 @@ const EMPTY: f32 = 0.12; // no cover yet: a faint white square
 // fading into the box (dark or black) until TINT_FADED past it (the mockup's 30 and 230 px)
 const TINT_FULL: f32 = 22.0;
 const TINT_FADED: f32 = 222.0;
-const TINT_SECONDS: f32 = 0.5; // a new song's tint fades in
+const TINT_SECONDS: f32 = 0.5; // a new song's tint (and frame) fades in
 const PAUSED_WAIT: u64 = 120; // "Fade when paused": seconds paused before it fades
 const FAINT: f32 = 0.15; // how solid it is, faded
 const FAINT_SECONDS: f32 = 1.0; // the fade down (back up: the quick fade)
@@ -248,6 +250,7 @@ struct Look {
   background: u32,
   box_color: u32, // the theme's (DARK or BLACK)
   tint: u32,      // the cover's tint as drawn now (mid-fade too); box_color: none
+  frame: Option<[u32; 2]>, // the line around the box as drawn now: the cover's side, the other end
   part: Option<Part>, // under the mouse (⏮ ⏭ get a box)
   open: u8,           // ⏮ ⏭ faded in, 0 to 255
   veil: u8,           // the cover's veil and ⏯, 0 to 255
@@ -266,6 +269,7 @@ impl PartialEq for Look {
       && self.slid == other.slid
       && self.bar == other.bar
       && self.box_color == other.box_color
+      && self.frame == other.frame
       && (self.scale, self.side, &self.title, &self.artist, &self.album, self.playing, self.background, self.tint, self.part, self.open, self.veil, self.alpha)
         == (
           other.scale,
@@ -303,6 +307,10 @@ struct Local {
   tint_from: u32,
   tint_to: u32,
   tint_done: f32,
+  // The frame's two colors, the same way (None: no frame)
+  frame_from: Option<[u32; 2]>,
+  frame_to: Option<[u32; 2]>,
+  frame_done: f32,
   last_frame: Option<Instant>,
   moving: bool, // the frame timer runs
   // "Fade when paused": paused since when (None: playing, or not shown), how faded (0 to 1) and
@@ -340,6 +348,9 @@ thread_local! {
       tint_from: DARK,
       tint_to: DARK,
       tint_done: 1.0,
+      frame_from: None,
+      frame_to: None,
+      frame_done: 1.0,
       last_frame: None,
       moving: false,
       paused_since: None,
@@ -662,7 +673,7 @@ fn show(tick: bool) {
     // The fades go on while something isn't where it's going
     let veiled = local.drawn.as_ref().is_some_and(|drawn| toggles(drawn.part));
     let buttons = local.drawn.as_ref().is_some_and(|drawn| drawn.side > 0.0);
-    let fading = local.open != target(HOVER.get() && buttons) || local.veil != target(veiled) || local.tint_done < 1.0
+    let fading = local.open != target(HOVER.get() && buttons) || local.veil != target(veiled) || local.tint_done < 1.0 || local.frame_done < 1.0
       || local.faint != target(local.faint_wanted)
       || local.appear < 1.0
       || local.leaving;
@@ -843,8 +854,20 @@ fn draw_and_place(local: &mut Local, now: WidgetShown, tick: bool) -> bool {
     local.tint_to = tint;
     local.tint_done = 0.0;
   }
-  local.tint_done = if now.animations && local.drawn.is_some() { (local.tint_done + seconds / TINT_SECONDS).min(1.0) } else { 1.0 };
+  // The frame too; from or to no frame: at once
+  if now.frame != local.frame_to {
+    local.frame_from = local.drawn.as_ref().map_or(now.frame, |drawn| drawn.frame);
+    local.frame_to = now.frame;
+    local.frame_done = if local.frame_from.is_some() && now.frame.is_some() { 0.0 } else { 1.0 };
+  }
+  let further = |done: f32, shown: bool| if now.animations && shown { (done + seconds / TINT_SECONDS).min(1.0) } else { 1.0 };
+  local.tint_done = further(local.tint_done, local.drawn.is_some());
+  local.frame_done = further(local.frame_done, local.drawn.is_some());
   let tint = mix(local.tint_from, local.tint_to, ease(local.tint_done));
+  let frame_line = match (local.frame_from, local.frame_to) {
+    (Some(from), Some(to)) => Some([0, 1].map(|end| mix(from[end], to[end], ease(local.frame_done)))),
+    (_, to) => to,
+  };
 
   // The tooltip: the full title, artist and album, only when one of them is cut (made again only
   // for a new song, with the lines' widths; "": Windows shows none)
@@ -883,6 +906,7 @@ fn draw_and_place(local: &mut Local, now: WidgetShown, tick: bool) -> bool {
     background: now.background,
     box_color: now.box_color,
     tint,
+    frame: frame_line,
     part,
     open: to_byte(ease(local.open)),
     veil: to_byte(ease(local.veil)),
@@ -1097,19 +1121,23 @@ impl Painter {
       // Never quite 0: Windows lets clicks through fully clear pixels, and the box must stay draggable
       let bg_alpha = (look.background.min(100) as f32 / 100.0).max(1.0 / 255.0);
       let bg = target.CreateSolidColorBrush(&color(look.box_color, bg_alpha), None).ok()?;
-      // The cover's tint behind the cover, fading into the box (two stops, drawn as the page
-      // would mix them)
-      let tinted = if look.tint == look.box_color {
-        None
-      } else {
-        let stops = [D2D1_GRADIENT_STOP { position: 0.0, color: color(look.tint, bg_alpha) }, D2D1_GRADIENT_STOP { position: 1.0, color: color(look.box_color, bg_alpha) }];
+      // From one color behind the cover, fading into another under the text (two stops, drawn as
+      // the page would mix them)
+      let fading = |from: u32, to: u32, alpha: f32| {
+        let stops = [D2D1_GRADIENT_STOP { position: 0.0, color: color(from, alpha) }, D2D1_GRADIENT_STOP { position: 1.0, color: color(to, alpha) }];
         let stops = target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP).ok()?;
         let cover_left = PAD + side;
         let line = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
           startPoint: windows_numerics::Vector2 { X: cover_left + TINT_FULL, Y: 0.0 },
           endPoint: windows_numerics::Vector2 { X: cover_left + TINT_FADED, Y: 0.0 },
         };
-        Some(target.CreateLinearGradientBrush(&line, None, &stops).ok()?)
+        target.CreateLinearGradientBrush(&line, None, &stops).ok()
+      };
+      let tinted = if look.tint == look.box_color { None } else { Some(fading(look.tint, look.box_color, bg_alpha)?) };
+      // Solid whatever the background, as on the Hardware widget
+      let frame = match look.frame {
+        Some([from, to]) => Some(fading(from, to, 1.0)?),
+        None => None,
       };
       target.BeginDraw();
       target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
@@ -1119,6 +1147,12 @@ impl Painter {
       match &tinted {
         Some(tinted) => target.FillRoundedRectangle(&box_rect, tinted),
         None => target.FillRoundedRectangle(&box_rect, &bg),
+      }
+      // The frame: a 1-pixel line, on whole pixels (centered half a pixel in)
+      if let Some(frame) = &frame {
+        let inset = 0.5 / scale;
+        let line = D2D_RECT_F { left: inset, top: inset, right: width - inset, bottom: height - inset };
+        target.DrawRoundedRectangle(&rounded(line, RADIUS - inset), frame, 1.0 / scale, None);
       }
 
       // The cover, on whole pixels, one picture pixel per screen pixel

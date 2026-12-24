@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** widget Spotify : un cadre, de la couleur de la pochette au départ (PC uniquement)
+
 ## [3.0.1] - 2026-12-24
 
 **Application**

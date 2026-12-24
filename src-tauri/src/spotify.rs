@@ -75,6 +75,10 @@ pub struct Config {
   // The widget's box takes a dark tint of the cover's main color (look C, spotify-cover-colors.html)
   #[serde(default = "yes")]
   cover_colors: bool,
+  // The line around the widget's box: "none" · "gray" · "blue" · "cover" (the cover's color) ·
+  // "coverFading" (that color, fading into gray under the text) (spotify-frame.html, A and C)
+  #[serde(default)]
+  frame: String,
   // A line too long for its room scrolls, on the strip and the widget (scroll.rs)
   #[serde(default = "yes")]
   scroll_names: bool,
@@ -135,7 +139,7 @@ pub struct Song {
 pub struct Cover {
   pixels: Vec<u8>,
   side: usize,
-  tint: Option<u32>, // the widget's tint from it (0xRRGGBB; None: hardly any color in it)
+  color: Option<(f32, f32)>, // its main color's hue and saturation, for the widget (None: hardly any color in it)
 }
 
 // The settings while on (None: off), the song now, its cover's pixels, Spotify's volume (None:
@@ -382,6 +386,7 @@ pub struct WidgetShown {
   background: u32,
   box_color: u32,    // the theme's: Dark or Black
   tint: Option<u32>, // the cover's tint, when "Colors from the cover" is on
+  frame: Option<[u32; 2]>, // the line around the box: its color on the cover's side, and past the text's start
   scroll: bool,      // "Scroll long names"
   hide_full_screen: bool,
   fade_paused: bool,
@@ -400,7 +405,9 @@ fn widget_shown() -> Option<WidgetShown> {
   let song = lock(&SONG).clone()?;
   let (cover, volume) = (lock(&COVER).clone(), *lock(&VOLUME));
   let buttons = config.room != "none";
-  let tint = cover.as_ref().and_then(|cover| cover.tint).filter(|_| config.cover_colors);
+  let main = cover.as_ref().and_then(|cover| cover.color);
+  let tint = main.filter(|_| config.cover_colors).map(|main| shade(main, TINT));
+  let frame = frame_colors(&config.frame, main);
   let box_color = if config.theme == "black" { widget::BLACK } else { widget::DARK };
   let Config { animations, mut place, mut on_top, size, background, scroll_names: scroll, mut hide_full_screen, fade_paused, .. } = config;
   if let Some(monitor) = float_on {
@@ -423,6 +430,7 @@ fn widget_shown() -> Option<WidgetShown> {
     background,
     box_color,
     tint,
+    frame,
     scroll,
     hide_full_screen,
     fade_paused,
@@ -813,15 +821,35 @@ fn decode(stream: &IRandomAccessStream) -> Option<Cover> {
     .ok()?;
   let pixels = data.DetachPixelData().ok()?.to_vec();
   let side = COVER_SIDE as usize;
-  (pixels.len() == side * side * 4).then(|| Cover { tint: tint(&pixels), pixels, side })
+  (pixels.len() == side * side * 4).then(|| Cover { color: main_color(&pixels), pixels, side })
 }
 
-// The cover's main vivid color, made a dark tint for the widget's box (None: hardly any color, so
-// the plain dark box). The most common vivid hue, not the average (which turns most covers brown):
+// The widget's shades of the cover's main color: how light each is (0 to 1)
+const TINT: f32 = 0.22; // behind the cover: dark
+const FRAME: f32 = 0.38; // the line all around: as strong as the blue one
+const FRAME_FADING: f32 = 0.44; // the fading line: lighter, as less of it is colored
+
+// The line around the widget's box, on the cover's side and at the other end (hardware_widget.rs has
+// the same gray and blue). A cover with hardly any color: gray.
+fn frame_colors(frame: &str, main: Option<(f32, f32)>) -> Option<[u32; 2]> {
+  const GRAY: u32 = 0x2a2a2a; // --border
+  const BLUE: u32 = 0x2d4f7c; // --accent
+  let cover = |lightness| main.map_or(GRAY, |main| shade(main, lightness));
+  match frame {
+    "gray" => Some([GRAY; 2]),
+    "blue" => Some([BLUE; 2]),
+    "cover" => Some([cover(FRAME); 2]),
+    "coverFading" => Some([cover(FRAME_FADING), GRAY]),
+    _ => None,
+  }
+}
+
+// The cover's main vivid color: its hue (0 to 360) and saturation (0 to 1), for the widget's shades
+// of it (None: hardly any color, so the plain dark box). The most common vivid hue, not the average (which turns most covers brown):
 // pixels grouped by hue (36 groups of 10°), each counting more the more vivid it is; near-black
-// and gray pixels don't count. The winning group's average color, then its lightness set to 22 %
-// and its saturation kept under 55 % (calm, the dark theme stays).
-fn tint(pixels: &[u8]) -> Option<u32> {
+// and gray pixels don't count. The winning group's average color, its saturation kept under 55 %
+// (calm, the dark theme stays).
+fn main_color(pixels: &[u8]) -> Option<(f32, f32)> {
   let mut groups = [[0f32; 4]; 36]; // weight, red, green, blue (red… times weight)
   let mut count = 0f32;
   for pixel in pixels.chunks_exact(4) {
@@ -850,12 +878,16 @@ fn tint(pixels: &[u8]) -> Option<u32> {
     return None;
   }
   let (red, green, blue) = (best[1] / best[0], best[2] / best[0], best[3] / best[0]);
-  // Its hue and saturation (HSL), with the tint's lightness, back to red, green, blue
+  // Its hue and saturation (HSL)
   let (max, min) = (red.max(green).max(blue) / 255.0, red.min(green).min(blue) / 255.0);
   let lightness = (max + min) / 2.0;
   let saturation = if max > min { (max - min) / (1.0 - (2.0 * lightness - 1.0).abs()) } else { 0.0 };
-  let (hue, saturation, lightness) = (hue(red, green, blue), saturation.min(0.55), 0.22);
-  let chroma = (1.0 - (2.0 * lightness - 1.0f32).abs()) * saturation;
+  Some((hue(red, green, blue), saturation.min(0.55)))
+}
+
+// A hue and saturation at this lightness (HSL), as 0xRRGGBB
+fn shade((hue, saturation): (f32, f32), lightness: f32) -> u32 {
+  let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
   let second = chroma * (1.0 - ((hue / 60.0) % 2.0 - 1.0).abs());
   let (r, g, b) = match (hue / 60.0) as u32 {
     0 => (chroma, second, 0.0),
@@ -867,7 +899,7 @@ fn tint(pixels: &[u8]) -> Option<u32> {
   };
   let floor = lightness - chroma / 2.0;
   let byte = |part: f32| (((part + floor) * 255.0).round().clamp(0.0, 255.0)) as u32;
-  Some(byte(r) << 16 | byte(g) << 8 | byte(b))
+  byte(r) << 16 | byte(g) << 8 | byte(b)
 }
 
 // A color's hue, 0 to 360 (0: red, 120: green, 240: blue)
@@ -918,7 +950,11 @@ fn shrink(cover: &Cover, side: usize) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
-  use super::{clock, hue, tint};
+  use super::{clock, frame_colors, hue, main_color, shade, TINT};
+
+  fn tint(pixels: &[u8]) -> Option<u32> {
+    main_color(pixels).map(|main| shade(main, TINT))
+  }
 
   // A 128 px cover: `paint` gives each pixel's red, green, blue from its x and y
   fn cover(paint: impl Fn(usize, usize) -> (u8, u8, u8)) -> Vec<u8> {
@@ -959,6 +995,20 @@ mod tests {
     let (red, green, blue) = ((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
     // lightness 22 %, saturation 55 %: about (87, 25, 25)
     assert!(red.abs_diff(87) <= 2 && green.abs_diff(25) <= 2 && blue.abs_diff(25) <= 2, "{red} {green} {blue}");
+  }
+
+  #[test]
+  fn frame_takes_the_cover_color_or_gray() {
+    let main = main_color(&cover(|_, _| (255, 0, 0)));
+    let [left, right] = frame_colors("coverFading", main).expect("a line");
+    assert!(hue_of(left) < 1.0 && right == 0x2a2a2a, "{left:06x} {right:06x}");
+    let [left, right] = frame_colors("cover", main).expect("a line");
+    // lightness 38 %, saturation 55 %: about (150, 44, 44), the same all around
+    assert!(left == right && (left >> 16).abs_diff(150) <= 2 && (left & 0xff).abs_diff(44) <= 2, "{left:06x} {right:06x}");
+    // No clear color in the cover, or no cover yet
+    assert_eq!(frame_colors("cover", None), Some([0x2a2a2a; 2]));
+    assert_eq!(frame_colors("coverFading", None), Some([0x2a2a2a; 2]));
+    assert_eq!(frame_colors("none", main), None);
   }
 
   #[test]
