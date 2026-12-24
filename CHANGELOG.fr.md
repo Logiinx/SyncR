@@ -19,6 +19,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Disposition des fenêtres : l’Explorateur et les applis du Windows Store aussi (PC uniquement)
 - **Corrigé :** Disposition des fenêtres : petites fenêtres cachées par les grandes sur l’image (PC uniquement)
 - **Corrigé :** un fichier déposé hors d’une note pouvait s’ouvrir à la place de SyncR (PC uniquement)
+- **Corrigé :** une fenêtre d’alerte pouvait manquer juste après la fermeture d’une autre (PC uniquement)
 - **Petites corrections :** noms entiers au survol, petits boutons plus nets sous la souris
 
 **Notes**
@@ -31,6 +32,14 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Board**
 - **Corrigé :** les cartes glissées ne suivaient pas la souris si l’échelle n’est pas à 100 %
 - **Corrigé :** une nouvelle carte mise dans un groupe s’ouvrait de nouveau en modification
+
+**Rappels**
+- **Amélioré :** Reporter et Déplacer comprennent aussi « 1er janvier » et « dec 24th »
+- **Corrigé :** alertes d’une journée entière décalées d’une heure autour d’un changement d’heure
+- **Corrigé :** un événement déplacé deux fois de suite pouvait rester au premier jour
+- **Corrigé :** une nouvelle date de sortie effaçait la couleur et l’alerte de l’événement du jeu
+- **Corrigé :** fermer un événement pendant l’enregistrement pouvait fermer le suivant
+- **Petites corrections :** alertes dès la connexion à Google Agenda, message sur une liste vide
 
 ## [3.1.0] - 2026-12-24
 

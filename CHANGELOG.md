@@ -19,6 +19,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Window Layout: File Explorer and Windows Store apps go back too (PC only)
 - **Fixed:** Window Layout: small windows hidden behind big ones on the picture (PC only)
 - **Fixed:** a file dropped outside a note could open in place of SyncR (PC only)
+- **Fixed:** a pop-up could stay missing right after another one closed (PC only)
 - **Small fixes:** full names on hover, small buttons clearer under the mouse
 
 **Notes**
@@ -31,6 +32,14 @@ All notable changes to SyncR. Newest version first.
 **Board**
 - **Fixed:** dragged cards didn’t follow the mouse when the app scale isn’t 100%
 - **Fixed:** a new card moved into a group opened for editing again
+
+**Reminders**
+- **Better:** Postpone and Move also understand “1er janvier” and “dec 24th”
+- **Fixed:** all-day alerts an hour early or late around a clock change
+- **Fixed:** an event moved twice in a row could stay on the first day
+- **Fixed:** a game’s new release day reset its event’s color and alert
+- **Fixed:** closing an event while it saved could close the next one you opened
+- **Small fixes:** alerts right after connecting Google Calendar, message on an empty list
 
 ## [3.1.0] - 2026-12-24
 
