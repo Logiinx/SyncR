@@ -333,7 +333,7 @@ function PlaceList({ notes, onPick, onClose }: { notes: NoteName[]; onPick: (not
                 onClick={() => onPick(note)}
               >
                 <Icon size={15} />
-                <span>{note?.title ?? t('Board')}</span>
+                <span title={note?.title}>{note?.title ?? t('Board')}</span>
               </button>
               {!note && places.length > 1 && <div className="context-menu-divider" />}
             </Fragment>

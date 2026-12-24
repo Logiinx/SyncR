@@ -425,7 +425,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
       {folderButton && (
         <button
           className={`video-row-action video-row-folder${folderButton.open ? ' menu-open' : ''}`}
-          title={t('Move to folder')}
+          title={folderButton.name ? `${t('Move to folder')}\n${folderButton.name}` : t('Move to folder')}
           onClick={(e) => folderButton.onOpen(e.currentTarget.getBoundingClientRect())}
         >
           <FolderInput size={16} />
@@ -1000,8 +1000,8 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     if (video.watched) return <><Check size={14} className="video-seen" /><span>{t('Watched')}</span></>
     if (inQueueNow(one)) return <><ListStart size={14} className="video-place-queue" /><span>{t('In the Queue')}</span></>
     if (!inLists) return null
-    if (playlist) return <><ListVideo size={14} /><span>{playlist}</span></>
-    if (folder && folder.id !== ADDED) return <>{folder.id === REWATCH ? <Repeat size={14} /> : folderIcon(folder, 'video-place-folder')}<span>{placeLabel(folder)}</span></>
+    if (playlist) return <><ListVideo size={14} /><span title={playlist}>{playlist}</span></>
+    if (folder && folder.id !== ADDED) return <>{folder.id === REWATCH ? <Repeat size={14} /> : folderIcon(folder, 'video-place-folder')}<span title={placeLabel(folder)}>{placeLabel(folder)}</span></>
     if (video.music) return <><Music size={14} /><span>{t('Music')}</span></>
     return <><Inbox size={14} /><span>{t('To sort')}</span></>
   }

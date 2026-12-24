@@ -88,7 +88,7 @@ export default function SitesSetting({ sites, disabled, onChange }: { sites: str
           {sites.map((site) => {
             const last = sites.length === 1
             return (
-              <span key={site} className="pick-tag">
+              <span key={site} className="pick-tag" title={site}>
                 <span>{site}</span>
                 <button
                   type="button"

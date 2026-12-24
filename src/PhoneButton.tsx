@@ -235,7 +235,7 @@ function PhoneDrop({ name, link, dropping, notices, calls, apps, sends, start }:
       <div className={`reminder-alerts-head${link.connected ? ' connected' : ''}`}>
         <span className="phone-drop-name">
           <span className="link-dot" />
-          <span className="phone-drop-title">
+          <span className="phone-drop-title" title={name}>
             {count > 0 && chats.length === 0 ? `${plural(count, '{n} notification', '{n} notifications')} · ${name}` : name}
           </span>
         </span>
