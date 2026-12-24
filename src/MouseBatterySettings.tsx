@@ -67,12 +67,12 @@ export default function MouseBatterySection() {
           about={t('From this time, once, when the battery would get to the low level before the end of the next day.')}
         >
           <select value={settings.evening} onChange={(e) => saveMouseBattery({ evening: Number(e.target.value) })}>
+            <option value={0}>{t('Off|alert')}</option>
             {EVENINGS.map((hour) => (
               <option key={hour} value={hour}>
                 {clockTime(new Date().setHours(hour, 0, 0, 0))}
               </option>
             ))}
-            <option value={0}>{t('Off|alert')}</option>
           </select>
         </SettingRow>
         <SettingRow label={t('Strip size')}>
