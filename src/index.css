@@ -7876,7 +7876,9 @@ button {
    the controls end (no gap to cross). The phone keeps name left, control right (narrow already). */
 @media (min-width: 700px) {
   .settings-page {
-    --settings-name: 350px; /* the longest name, in French (345 px) */
+    /* The longest name, in French (345 px). Squeezed (the app scale, an unfolded phone), it gives way
+       and long names wrap, so a whole control (170px, after a 16px gap) always fits beside it */
+    --settings-name: min(350px, 100% - 186px);
   }
 
   .settings-page .settings-row {
@@ -7885,7 +7887,7 @@ button {
   }
 
   .settings-page .settings-row-label {
-    flex: 0 1 var(--settings-name); /* a window squeezed by the app scale wraps names first */
+    flex: 0 1 var(--settings-name);
   }
 
   .settings-page .settings-row-control {
@@ -7904,14 +7906,6 @@ button {
 
   .settings-jump-arrow {
     margin-left: auto;
-  }
-}
-
-/* Unfolded phone: narrower than the window wants, so the names' column gives way (long names wrap)
-   and a whole control (170px, after a 16px gap) always fits beside it */
-@media (min-width: 700px) and (pointer: coarse) {
-  .settings-page {
-    --settings-name: min(350px, 100% - 186px);
   }
 }
 
@@ -9347,9 +9341,15 @@ button {
   text-align: center;
 }
 
-/* Wider than the controls' column: it takes room from its short name, up to the same right edge */
+/* Wider than the controls' column: it takes room from its short name, up to the same right edge (in a
+   window too narrow for both, it goes under the name) */
+.settings-page .settings-row:has(.settings-keys-corners) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
 .settings-page .settings-row:has(.settings-keys-corners) .settings-row-label {
-  flex: 1;
+  flex: 1 1 120px;
 }
 
 .settings-page .settings-row:has(.settings-keys-corners) .settings-row-control {
