@@ -121,6 +121,7 @@ export default function ShortcutsSection() {
         pc && overlay.on && { id: 'hideOverlay', desc: t('Until you press again, or the next game.') },
         pc && { id: 'switchLanguage', desc: t('The next one in Windows’ list.') },
         widgets && { name: t('Widget size'), desc: t('Over the Hardware monitor or Spotify widget.'), keys: [keys('Ctrl', t('Wheel|mouse'))] }, // i18n-ok
+        pc && hardware.on && { name: t('Move the frozen moment'), desc: t('In the Hardware monitor’s graph, after a click on it.'), keys: ['←', '→'] },
       ],
     },
   ]

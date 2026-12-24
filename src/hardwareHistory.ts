@@ -58,35 +58,40 @@ export function saveHistory(minute = Math.floor(Date.now() / MINUTE)) {
   write(HISTORY_KEY, rows)
 }
 
-// The graph (HardwareGraph.tsx): 24 hours in slices of 5 minutes, about one pixel each
+// The graph (HardwareGraph.tsx), cut in slices: 24 hours of 5 minutes, about one pixel each, or the
+// last hour minute by minute
 
-export const SLICE = 5 // minutes
-export const SLICES = KEEP / SLICE
+export interface Span {
+  slice: number // minutes in a slice
+  count: number // slices
+}
+export const SPANS = { hour: { slice: 1, count: 60 }, day: { slice: 5, count: KEEP / 5 } } satisfies Record<string, Span>
 
-// When a slice starts, the last one being the one we're in (index SLICES - 1)
-export const sliceTime = (index: number, now: number) => (Math.floor(now / MINUTE / SLICE) - (SLICES - 1) + index) * SLICE * MINUTE
+// When a slice starts, the last one being the one we're in (index count - 1)
+export const sliceTime = (index: number, now: number, { slice, count }: Span) => (Math.floor(now / MINUTE / slice) - (count - 1) + index) * slice * MINUTE
+// Which slice a moment is in: under 0 when it's older than the first one
+export const sliceAt = (at: number, now: number, { slice, count }: Span) => Math.floor(at / MINUTE / slice) - Math.floor(now / MINUTE / slice) + count - 1
 
 // A sensor's highest in each slice, so a short peak never disappears; null: nothing recorded
-export function slices(all: Row[], sensor: HistorySensor, now: number): (number | null)[] {
+export function slices(all: Row[], sensor: HistorySensor, now: number, span: Span): (number | null)[] {
   const column = HISTORY_SENSORS.indexOf(sensor) + 1
-  const first = Math.floor(now / MINUTE / SLICE) - (SLICES - 1)
-  const out: (number | null)[] = Array(SLICES).fill(null)
+  const out: (number | null)[] = Array(span.count).fill(null)
   for (const row of all) {
-    const index = Math.floor(row[0] / SLICE) - first
+    const index = sliceAt(row[0] * MINUTE, now, span)
     const n = row[column] ?? null
-    if (n === null || index < 0 || index >= SLICES) continue
+    if (n === null || index < 0 || index >= span.count) continue
     out[index] = Math.max(out[index] ?? n, n)
   }
   return out
 }
 
-// A sensor's highest of all, and when (the first time it got there); null: nothing recorded
-export function highest(all: Row[], sensor: HistorySensor): { value: number; at: number } | null {
+// A sensor's highest since a moment, and when (the first time it got there); null: nothing recorded
+export function highest(all: Row[], sensor: HistorySensor, since = 0): { value: number; at: number } | null {
   const column = HISTORY_SENSORS.indexOf(sensor) + 1
   let best: { value: number; at: number } | null = null
   for (const row of all) {
     const n = row[column] ?? null
-    if (n !== null && (best === null || n > best.value)) best = { value: n, at: row[0] * MINUTE }
+    if (n !== null && row[0] * MINUTE >= since && (best === null || n > best.value)) best = { value: n, at: row[0] * MINUTE }
   }
   return best
 }

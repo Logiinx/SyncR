@@ -23,16 +23,17 @@ interface Props {
   y: number
   className: string
   below?: boolean
+  onEscape?: () => void // Esc does this instead of closing
   onClose: () => void
   children: ReactNode
 }
 
-export default function StripPopup({ anchor, x, y, className, below, onClose, children }: Props) {
+export default function StripPopup({ anchor, x, y, className, below, onClose, onEscape = onClose, children }: Props) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onEscape()
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onEscape])
 
   // Above the strip, right edges lined up (kept inside the screen); without the strip, by the mouse
   const box = useRef<HTMLDivElement>(null)

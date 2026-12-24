@@ -13,6 +13,8 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** Spotify widget: a frame, in the cover’s color at first (PC only)
+- **New:** hardware graph: a Load view, and the last hour up close (PC only)
+- **New:** hardware graph: click to freeze a moment, ← → to move (PC only)
 - **Better:** “Add app…” also lists the apps next to the clock, with a search (PC only)
 
 ## [3.0.1] - 2026-12-24

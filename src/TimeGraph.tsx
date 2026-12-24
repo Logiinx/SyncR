@@ -9,7 +9,6 @@ import { t } from './i18n'
 export const GRAPH_W = 306 // as wide as the pop-ups' inside
 export const GRAPH_H = 120
 export const GRAPH_PAD = 6 // above the top line and below the bottom one
-const HOURS = 4 // between two times under the graph
 const TODAY_ROOM = 66 // "Today" by the midnight line, "Aujourd’hui" in French
 
 export interface Levels {
@@ -26,21 +25,30 @@ interface Props {
   levels: Levels
   levelText: (level: number) => string
   onPoint: (place: number | null) => void // the mouse: 0 at the graph's left, 1 at its right; null: gone
+  onPress?: (place: number) => void // a click there
   children: ReactNode
 }
 
-export function TimeGraph({ left, levels, levelText, onPoint, children }: Props) {
+export function TimeGraph({ left, levels, levelText, onPoint, onPress, children }: Props) {
   const lines = Array.from({ length: Math.round((levels.high - levels.low) / levels.step) + 1 }, (_, i) => levels.low + i * levels.step)
   const height = GRAPH_H + 18 // with the times
 
-  function onMove(e: React.MouseEvent<SVGSVGElement>) {
+  function placeOf(e: React.MouseEvent<SVGSVGElement>) {
     const box = e.currentTarget.getBoundingClientRect()
     const x = ((e.clientX - box.left) / box.width) * GRAPH_W
-    onPoint(Math.max(0, Math.min(1, (x - left) / (GRAPH_W - left))))
+    return Math.max(0, Math.min(1, (x - left) / (GRAPH_W - left)))
   }
 
   return (
-    <svg className="time-graph" width={GRAPH_W} height={height} viewBox={`0 0 ${GRAPH_W} ${height}`} onMouseMove={onMove} onMouseLeave={() => onPoint(null)}>
+    <svg
+      className="time-graph"
+      width={GRAPH_W}
+      height={height}
+      viewBox={`0 0 ${GRAPH_W} ${height}`}
+      onMouseMove={(e) => onPoint(placeOf(e))}
+      onMouseLeave={() => onPoint(null)}
+      onClick={onPress && ((e) => onPress(placeOf(e)))}
+    >
       {/* The whole of it follows the mouse, not only the lines */}
       <rect width={GRAPH_W} height={height} fill="transparent" />
       {lines.map((level) => (
@@ -66,13 +74,14 @@ export function TimeLabel({ x, left, children }: { x: number; left: number; chil
   )
 }
 
-// Under a graph of the last 24 hours: round hours of the clock, and a line where today begins
-export function DayTimes({ from, to, left }: { from: number; to: number; left: number }) {
+// Under a graph of the last 24 hours: round times of the clock, every 4 hours (or `every` minutes),
+// and a line where today begins
+export function DayTimes({ from, to, left, every = 4 * 60 }: { from: number; to: number; left: number; every?: number }) {
   const xOf = (at: number) => left + ((at - from) / (to - from)) * (GRAPH_W - left)
   const times: number[] = []
-  const hour = new Date(from)
-  hour.setHours(Math.floor(hour.getHours() / HOURS) * HOURS, 0, 0, 0)
-  for (; hour.getTime() <= to; hour.setHours(hour.getHours() + HOURS)) times.push(hour.getTime())
+  const time = new Date(from)
+  time.setHours(0, Math.floor((time.getHours() * 60 + time.getMinutes()) / every) * every, 0, 0)
+  for (; time.getTime() <= to; time.setMinutes(time.getMinutes() + every)) times.push(time.getTime())
   const midnight = new Date(to).setHours(0, 0, 0, 0)
   const x = xOf(midnight)
   return (

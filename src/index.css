@@ -6057,6 +6057,10 @@ button {
   stroke: var(--text-dim);
 }
 
+.time-graph .hover.frozen {
+  stroke: var(--text);
+}
+
 .time-graph .dot {
   fill: var(--reading);
   stroke: var(--bg-overlay);
@@ -6078,17 +6082,26 @@ button {
 }
 
 .hardware-graph .cpuTemp,
-.hardware-graph .cpuPower {
+.hardware-graph .cpuPower,
+.hardware-graph .cpuLoad {
   --reading: var(--hardware-cpu);
 }
 
 .hardware-graph .gpuTemp,
-.hardware-graph .gpuPower {
+.hardware-graph .gpuPower,
+.hardware-graph .gpuLoad {
   --reading: var(--hardware-gpu);
 }
 
 .hardware-graph .gpuMemTemp {
   --reading: var(--hardware-memory);
+}
+
+.hardware-graph-hint {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 16px;
 }
 
 .hardware-graph-values {

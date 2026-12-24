@@ -53,7 +53,7 @@ export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps
         })),
       },
     },
-    { label: t('Graph'), icon: ChartLine, divider: true, section: t('Readings'), hint: t('The last 24 hours. A left click on the widget opens it too.'), onClick: onGraph },
+    { label: t('Graph'), icon: ChartLine, divider: true, section: t('Readings'), hint: t('The last hour or 24 hours. A left click on the widget opens it too.'), onClick: onGraph },
     { label: t('What to show'), icon: ListChecks, submenu: { title: t('What to show'), items: shown } },
     {
       label: t('Refresh every'),

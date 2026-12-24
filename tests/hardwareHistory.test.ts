@@ -106,15 +106,35 @@ test('adding a reading leaves the rows it was given alone', () => {
 test('the graph: the highest of each 5 minutes, holes stay holes', () => {
   // START is a multiple of 5, so minutes 0-4 are one slice
   const rows = [[0, 50], [2, 80], [4, 60], [15, 40]].map(([m, n]) => [START + m, n, null, null, null, null, null, null]) as Parameters<typeof history.slices>[0]
-  const cut = history.slices(rows, 'cpuTemp', at(17))
+  const cut = history.slices(rows, 'cpuTemp', at(17), history.SPANS.day)
   expect(cut).toHaveLength(288)
   expect(cut.slice(-4)).toEqual([80, null, null, 40])
   expect(cut.slice(0, -4).every((n) => n === null)).toBe(true)
-  expect(history.slices(rows, 'gpuTemp', at(17)).every((n) => n === null)).toBe(true)
-  expect(history.sliceTime(287, at(17))).toBe(at(15))
-  expect(history.sliceTime(284, at(17))).toBe(at(0))
+  expect(history.slices(rows, 'gpuTemp', at(17), history.SPANS.day).every((n) => n === null)).toBe(true)
+  expect(history.sliceTime(287, at(17), history.SPANS.day)).toBe(at(15))
+  expect(history.sliceTime(284, at(17), history.SPANS.day)).toBe(at(0))
   // A day later the first ones left on the left
-  expect(history.slices(rows, 'cpuTemp', at(24 * 60 + 5)).filter((n) => n !== null)).toEqual([40])
+  expect(history.slices(rows, 'cpuTemp', at(24 * 60 + 5), history.SPANS.day).filter((n) => n !== null)).toEqual([40])
+})
+
+test('the graph’s last hour: one slice a minute', () => {
+  const { hour, day } = history.SPANS
+  const rows = [[0, 50], [1, 80], [58, 60], [60, 40]].map(([m, n]) => [START + m, n, null, null, null, null, null, null]) as Parameters<typeof history.slices>[0]
+  const cut = history.slices(rows, 'cpuTemp', at(60, 30), hour)
+  expect(cut).toHaveLength(60)
+  expect([cut[0], cut[57], cut[58], cut[59]]).toEqual([80, 60, null, 40]) // minute 0 is over an hour ago
+  expect(history.sliceTime(59, at(60, 30), hour)).toBe(at(60))
+  expect(history.sliceTime(0, at(60, 30), hour)).toBe(at(1))
+  // A moment's slice, and back; before the first one: under 0
+  for (const span of [hour, day]) for (const i of [0, 7, span.count - 1]) expect(history.sliceAt(history.sliceTime(i, at(63), span), at(63), span)).toBe(i)
+  expect(history.sliceAt(at(0), at(60), hour)).toBe(-1)
+})
+
+test('the peak since a moment', () => {
+  const rows = [[0, 90], [30, 70], [40, 60]].map(([m, n]) => [START + m, n, null, null, null, null, null, null]) as Parameters<typeof history.highest>[0]
+  expect(history.highest(rows, 'cpuTemp', at(1))).toEqual({ value: 70, at: at(30) })
+  expect(history.highest(rows, 'cpuTemp', at(30))).toEqual({ value: 70, at: at(30) })
+  expect(history.highest(rows, 'cpuTemp', at(41))).toBeNull()
 })
 
 test('the peak: the highest, the first time it got there', () => {
