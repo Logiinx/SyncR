@@ -43,6 +43,7 @@ function WindowControls({ buttonsOnly }: { buttonsOnly?: boolean }) {
     const stopClose = win.onCloseRequested((event) => {
       if (loadBackground().closeToTray) {
         event.preventDefault()
+        window.dispatchEvent(new Event('closed-to-tray')) // a trailer playing stops (TrailerPlayer.tsx)
         return win.hide()
       }
       return beforeClosing()

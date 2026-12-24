@@ -5,6 +5,10 @@ import { t } from './i18n'
 import { currentZoom } from './appearance'
 import { trailerAddress } from './videoPlayer'
 
+// One page at a time: the next one waits until the one before is open, then closed (Back and the
+// trailer again, quickly: two pages of the same name can't be open together)
+let before: Promise<unknown> = Promise.resolve()
+
 // A game's trailer in SyncR's own YouTube player (the trailer view, PC, where the Video tab
 // shows): our controls, the video window's extensions. The player is a page of its own laid over
 // this black box (trailer_player.rs), so it can't fade or slide with the view: it comes once the
@@ -85,10 +89,10 @@ export default function TrailerPlayer({ youtubeId, onBack }: { youtubeId: string
     ]
     // After the view's opening animation (none with animations off)
     const animations = box.closest('.dialog-backdrop')?.getAnimations({ subtree: true }) ?? []
-    void Promise.allSettled(animations.map((animation) => animation.finished)).then(async () => {
+    before = Promise.allSettled([before, ...animations.map((animation) => animation.finished)]).then(async () => {
       if (stopped) return
       await invoke('open_trailer_player', { address: trailerAddress(youtubeId), ...spot() })
-      if (stopped) return void invoke('close_trailer_player') // closed while it opened
+      if (stopped) return await invoke('close_trailer_player') // closed while it opened
       opened = true
       resized.observe(box)
       changes.observe(document.body, { childList: true, subtree: true, attributes: true })
@@ -98,8 +102,12 @@ export default function TrailerPlayer({ youtubeId, onBack }: { youtubeId: string
       console.error('Trailer player failed', error)
       setRefused(true)
     })
+    // Closed to the tray: back to the game, or its sound would go on with no window to stop it
+    const toTray = () => back.current()
+    addEventListener('closed-to-tray', toTray)
     return () => {
       stopped = true
+      removeEventListener('closed-to-tray', toTray)
       cancelAnimationFrame(frame)
       resized.disconnect()
       changes.disconnect()
