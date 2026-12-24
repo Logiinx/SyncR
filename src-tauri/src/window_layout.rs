@@ -1525,7 +1525,7 @@ pub fn program_of(id: u32) -> Option<(String, Vec<u16>)> {
 }
 
 // The program's own name from its file ("Brave Browser")
-fn program_name(path: &[u16]) -> Option<String> {
+pub fn program_name(path: &[u16]) -> Option<String> {
   let mut file = path.to_vec();
   file.push(0);
   let size = unsafe { GetFileVersionInfoSizeW(file.as_ptr(), null_mut()) };

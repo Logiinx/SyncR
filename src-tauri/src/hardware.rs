@@ -7,6 +7,7 @@
 // small admin helper, set up once by the user (hardware_helper.rs).
 // The Performance overlay takes the loads and temperatures from the same thread (ForOverlay), also with the
 // module off: the helper answers one reader at a time.
+// Every few seconds it also reads which apps work the CPU and GPU (hardware_apps.rs, event "hardware-apps").
 // Only the sensors asked for are read; the libraries are opened only when one of theirs is asked
 // for, and closed when the module is turned off (the thread ends).
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -21,6 +22,8 @@ use tauri::{AppHandle, Emitter};
 pub mod widget;
 #[path = "hardware_helper.rs"]
 pub mod helper;
+#[path = "hardware_apps.rs"]
+mod apps;
 
 // What the page sends (hardware.ts)
 #[derive(Clone, serde::Deserialize)]
@@ -60,6 +63,17 @@ pub struct Readings {
   // the page asked for more, and must not count as "this PC can't give it"
   sensors: Vec<String>,
 }
+
+// Sent to the page every APPS_EVERY while the module is on (event "hardware-apps"): the busiest apps
+// since the one before
+#[derive(Clone, serde::Serialize)]
+struct AppsReading {
+  at: u64, // ms since 1970
+  apps: Vec<apps::AppLoad>,
+}
+
+// One read takes about 3 ms (measured with ~180 programs running), so this is about 0.06 % of one core
+const APPS_EVERY: Duration = Duration::from_secs(5);
 
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None);
 static LAST: Mutex<Option<Readings>> = Mutex::new(None);
@@ -169,6 +183,8 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
   let mut nvapi: Option<Option<nvapi::NvApi>> = None; // the same
   let mut counters: Option<Option<counters::Counters>> = None;
   let mut helper: Option<helper::Reader> = None; // dropped when not asked for, so the helper rests
+  let mut apps: Option<apps::Apps> = None; // dropped with the module off, also while the overlay reads on
+  let mut apps_read: Option<Instant> = None;
   let cpu_name = registry::cpu_name();
   let mut page_now = true;
   let mut page_read: Option<Instant> = None; // when the page's were last read
@@ -282,6 +298,19 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
         drop(last);
         let _ = app.emit("hardware", readings);
       }
+      // After the readings: opening it takes about a quarter of a second, once
+      if apps_read.is_none_or(|at| at.elapsed() + Duration::from_millis(100) >= APPS_EVERY) {
+        apps_read = Some(Instant::now());
+        let busiest = apps.get_or_insert_with(apps::Apps::open).read();
+        if !current() {
+          return;
+        }
+        if let Some(busiest) = busiest.filter(|_| lock(&CONFIG).is_some()) {
+          let _ = app.emit("hardware-apps", AppsReading { at: now_ms(), apps: busiest });
+        }
+      }
+    } else if page_every.is_none() {
+      (apps, apps_read) = (None, None);
     }
     // Until the page's next turn, or the overlay's if it comes first
     let page_wait = page_every.map(|every| every.saturating_sub(page_read.map_or(Duration::ZERO, |at| at.elapsed())));
