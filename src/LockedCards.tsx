@@ -58,14 +58,14 @@ export default function LockedCards({ due = [], battery, filter, mails = [], vid
       key: 'mails',
       icon: Mail,
       color: 'var(--link)',
-      text: mails.length === 1 ? t('New email') : plural(mails.length, '{n} new email', '{n} new emails'),
+      text: plural(mails.length, 'New email', '{n} new emails'),
       time: newest(mails.map((mail) => mail.date)),
     },
     videos.length > 0 && {
       key: 'videos',
       icon: Video,
       color: 'var(--text-red)',
-      text: videos.length === 1 ? t('New video') : plural(videos.length, '{n} new video', '{n} new videos'),
+      text: plural(videos.length, 'New video', '{n} new videos'),
       time: newest(videos.map((video) => video.at)),
     },
     queued && { key: 'queued', icon: ListPlus, color: 'var(--link)', text: t('Added to queue') },
@@ -73,7 +73,7 @@ export default function LockedCards({ due = [], battery, filter, mails = [], vid
       key: 'phone',
       icon: Smartphone,
       color: 'var(--text-green)',
-      text: others.length === 1 ? t('Phone notification') : plural(others.length, '{n} phone notification', '{n} phone notifications'),
+      text: plural(others.length, 'Phone notification', '{n} phone notifications'),
       time: newest(others.map((notice) => notice.time)),
     },
     received.length > 0 && {
@@ -95,7 +95,7 @@ export default function LockedCards({ due = [], battery, filter, mails = [], vid
       {shown.map(({ key, icon: Icon, color, text, time }) => (
         <button key={key} className="reminder-alert locked-line" style={{ '--card-edge': color } as CSSProperties} onClick={unlock}>
           <Icon size={16} />
-          <span className="locked-line-text">{text}</span>
+          <span className="locked-line-text" title={text}>{text}</span>
           {time && <span className="mail-card-time">{time}</span>}
         </button>
       ))}
