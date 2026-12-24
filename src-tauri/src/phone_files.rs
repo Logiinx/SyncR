@@ -185,6 +185,32 @@ pub mod pc {
     move |progress| tell(app, json!({ "id": id, "out": out, "what": "progress", "done": progress.done, "total": progress.total }))
   }
 
+  // While it's kept: Windows doesn't put the PC to sleep by itself (files coming or going don't count
+  // as use, and a sleep cuts the transfer, which removes everything it had saved). The screen may
+  // still turn off. For the thread that made it.
+  struct Awake;
+
+  impl Awake {
+    fn new() -> Awake {
+      #[cfg(windows)]
+      unsafe {
+        use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+        SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+      }
+      Awake
+    }
+  }
+
+  impl Drop for Awake {
+    fn drop(&mut self) {
+      #[cfg(windows)]
+      unsafe {
+        use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS};
+        SetThreadExecutionState(ES_CONTINUOUS);
+      }
+    }
+  }
+
   fn default_folder(app: &AppHandle) -> PathBuf {
     let downloads = app.path().download_dir().unwrap_or_else(|_| std::env::temp_dir());
     downloads.join("SyncR")
@@ -222,8 +248,8 @@ pub mod pc {
         return id;
       }
     };
+    let cancel = state.cancel_for(id); // before the page knows: its ✕ must find it
     tell(app, json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch, "paths": shown, "explorer": explorer }));
-    let cancel = state.cancel_for(id);
     let mut queue = state.queue.lock().unwrap();
     let queue = queue.get_or_insert_with(|| {
       let (queue, jobs) = mpsc::channel();
@@ -242,6 +268,7 @@ pub mod pc {
   fn run(app: &AppHandle, job: Job) {
     let Job { id, outgoing, cancel } = job;
     let files = app.state::<Arc<Files>>();
+    let _awake = Awake::new();
     let result = if cancel.asked() {
       Err(Failure::Cancelled)
     } else if !files.wait_connected(CONNECT_TIME, &cancel) {
@@ -365,6 +392,7 @@ pub mod pc {
     let id = state.id();
     let cancel = state.cancel_for(id);
     let folder = folder(app);
+    let _awake = Awake::new();
     let result = file_transfer::receive(
       connection,
       &folder,
@@ -618,8 +646,8 @@ pub mod phone {
     pub fn send(self: &Arc<Self>, list: Vec<Listed>) -> u64 {
       let id = self.id();
       let outgoing = file_transfer::listed(list, self.around.opener());
+      let cancel = self.cancel_for(id); // before the page knows: its ✕ must find it
       self.around.tell(json!({ "id": id, "out": true, "what": "queued", "batch": outgoing.batch }));
-      let cancel = self.cancel_for(id);
       let mut queue = self.queue.lock().unwrap();
       let queue = queue.get_or_insert_with(|| {
         let (queue, jobs) = mpsc::channel::<Job>();

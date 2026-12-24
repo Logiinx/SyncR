@@ -116,8 +116,12 @@ function fromExplorer(row: SendRow | undefined) {
 const rowOf = (id: number) => rows.find((row) => row.id === id)
 
 function onEvent(event: FilesEvent) {
-  if (!event.out) return // receiving: the pop-up's card (phoneReceived.ts)
   const { id } = event
+  if (!event.out) {
+    // Receiving: the pop-up's card (phoneReceived.ts), only its speed is measured here
+    if (event.what === 'done' || event.what === 'failed') samples.delete(id)
+    return
+  }
   const explorer = event.explorer ?? false
   switch (event.what) {
     case 'queued':
@@ -138,8 +142,9 @@ function onEvent(event: FilesEvent) {
       if (event.reason === 'cancelled') return remove(id) // the ✕: nothing more to say
       const failed = { state: 'failed' as const, reason: event.reason ?? 'lost', name: event.name ?? null, speed: null }
       if (rows.some((row) => row.id === id)) update(id, failed)
-      // Failed before it was queued (a file it couldn't read)
-      else change([...rows, { id, paths: event.paths ?? [], batch: null, done: 0, total: 0, missed: 0, explorer, ...failed }])
+      // Failed before it was queued (a file it couldn't read). No paths: a send from before this page
+      // was there (Share, then SyncR opened): Android's notification says it
+      else if (event.paths) change([...rows, { id, paths: event.paths, batch: null, done: 0, total: 0, missed: 0, explorer, ...failed }])
       fromExplorer(rowOf(id))
     }
   }

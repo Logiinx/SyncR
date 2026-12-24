@@ -423,8 +423,8 @@ pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut pr
     message(&mut sender, &[DONE])?;
     progress(Progress { done, total });
     match answers.recv_timeout(ANSWER_TIME) {
+      Ok(Some(answer)) if answer == [SAVED] => Ok(missed.clone()), // cancelled too late: it's there
       _ if cancel.asked() => Err(Failure::Cancelled),
-      Ok(Some(answer)) if answer == [SAVED] => Ok(missed.clone()),
       Ok(answer) => Err(there(answer)),
       Err(_) => Err(Failure::Lost),
     }
@@ -999,6 +999,26 @@ mod tests {
     assert_eq!(receiving.join().unwrap(), Err(Failure::Cancelled));
     assert_eq!(sent, Err(Failure::CancelledThere));
     assert!(tree(&to).is_empty(), "{:?}", tree(&to));
+  }
+
+  // The ✕ once everything is sent, just before the other side says it's saved: it's there, so it's
+  // sent (and not "cancelled" here while the other side shows the file)
+  #[test]
+  fn a_cancel_after_it_arrived_is_still_sent() {
+    let from = folder("late-cancel");
+    fs::write(from.join("a.txt"), b"a").unwrap();
+    let outgoing = prepare(&[from.join("a.txt")]).unwrap();
+    let (phone, mut pc) = pair();
+    let cancel = Arc::new(Cancel::default());
+    let stopper = cancel.clone();
+    let receiving = thread::spawn(move || {
+      while pc.receiver.receive().unwrap() != [DONE] {}
+      stopper.cancel();
+      pc.sender.send(&[SAVED]).unwrap();
+      pc // kept open: the sender closes
+    });
+    assert_eq!(send(phone, &outgoing, &cancel, |_| {}), Ok(Missed::default()));
+    receiving.join().unwrap();
   }
 
   // A send lasting longer than the connection's wait for a message (30 s; 1 s here): the receiver

@@ -47,8 +47,9 @@ impl NotSent {
 }
 
 /// What the app does with a text that arrived: `link` = open it in the browser, else put it in
-/// the clipboard. Called on the link's thread, so it must be quick.
-pub type Arrived = Arc<dyn Fn(String, bool) + Send + Sync>;
+/// the clipboard; false if it couldn't (the sender then isn't told it arrived). Called on the link's
+/// thread, so it must be quick.
+pub type Arrived = Arc<dyn Fn(String, bool) -> bool + Send + Sync>;
 
 pub struct Clipboard {
   links: Links,
@@ -124,8 +125,9 @@ impl Listener for Clipboard {
         let Some(arrived) = arrived else { return };
         let text = String::from_utf8_lossy(rest).into_owned();
         let link = is_link(&text);
-        arrived(if link { text.trim().to_string() } else { text }, link);
-        self.links.send(&[&[TOOK], number].concat());
+        if arrived(if link { text.trim().to_string() } else { text }, link) {
+          self.links.send(&[&[TOOK], number].concat());
+        }
       }
       TOOK => {
         let number = u64::from_be_bytes(number.try_into().unwrap());
@@ -171,21 +173,32 @@ pub mod pc {
     let _ = app.emit_to("main", "phone-clipboard", Outcome { what, reason });
   }
 
+  // Windows ends its lines with \r\n (with \n alone, some apps paste everything on one line),
+  // Android with \n (it may show a \r as a sign of its own)
+  pub(super) fn windows_lines(text: &str) -> String {
+    phone_lines(text).replace('\n', "\r\n")
+  }
+
+  pub(super) fn phone_lines(text: &str) -> String {
+    text.replace("\r\n", "\n")
+  }
+
   /// Set once at start: what to do with the phone's texts
   pub fn init(app: &AppHandle) {
     let page = app.clone();
     app.state::<Arc<Clipboard>>().on_arrived(Arc::new(move |text, link| {
       if link {
         use tauri_plugin_opener::OpenerExt;
-        match page.opener().open_url(&text, None::<&str>) {
-          Ok(()) => tell(&page, "link", None),
-          Err(e) => {
-            log::warn!("Phone clipboard: link not opened: {e}");
-            tell(&page, "link-failed", None);
-          }
+        let opened = page.opener().open_url(&text, None::<&str>);
+        if let Err(error) = &opened {
+          log::warn!("Phone clipboard: link not opened: {error}");
         }
+        tell(&page, if opened.is_ok() { "link" } else { "link-failed" }, None);
+        opened.is_ok()
       } else {
-        tell(&page, if win_clipboard::write_text(&text) { "copied" } else { "not-copied" }, None);
+        let copied = win_clipboard::write_text(&windows_lines(&text));
+        tell(&page, if copied { "copied" } else { "not-copied" }, None);
+        copied
       }
     }));
   }
@@ -198,7 +211,7 @@ pub mod pc {
       let result = match win_clipboard::read_text(MAX_TEXT) {
         Clip::NoText => Err(NotSent::Empty),
         Clip::TooLong => Err(NotSent::TooLong),
-        Clip::Text(text) => app.state::<Arc<Clipboard>>().send(&text),
+        Clip::Text(text) => app.state::<Arc<Clipboard>>().send(&phone_lines(&text)),
       };
       match result {
         Ok(()) => tell(&app, "sent", None),
@@ -255,7 +268,7 @@ mod tests {
     let (got, caught) = mpsc::channel();
     let got = Mutex::new(got);
     clipboard.on_arrived(Arc::new(move |text, link| {
-      let _ = got.lock().unwrap().send((text, link));
+      got.lock().unwrap().send((text, link)).is_ok()
     }));
     caught
   }
@@ -290,6 +303,21 @@ mod tests {
     assert!(started.elapsed() >= ANSWER_TIME);
     pc_links.end(&(Arc::new(|_| {}) as Arc<dyn Fn(Event) + Send + Sync>));
     assert_eq!(pc.send("hello"), Err(NotSent::NotConnected));
+  }
+
+  #[test]
+  fn a_text_that_couldnt_be_kept_is_not_said_to_have_arrived() {
+    let (_pc_links, pc, _phone_links, phone) = pair();
+    pc.on_arrived(Arc::new(|_, _| false)); // another app holds Windows' clipboard
+    assert_eq!(phone.send("hello"), Err(NotSent::NoAnswer));
+  }
+
+  #[cfg(windows)]
+  #[test]
+  fn line_breaks_follow_the_system() {
+    assert_eq!(pc::windows_lines("a\nb\r\nc\n\nd"), "a\r\nb\r\nc\r\n\r\nd");
+    assert_eq!(pc::phone_lines("a\r\nb\nc\r\n"), "a\nb\nc\n");
+    assert_eq!(pc::phone_lines(&pc::windows_lines("one\ntwo")), "one\ntwo");
   }
 
   #[test]

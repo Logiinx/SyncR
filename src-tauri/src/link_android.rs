@@ -72,16 +72,17 @@ fn parts() -> &'static Parts {
 }
 
 // A text from the PC: PhoneClipboard.arrived copies it, or opens / announces the link
-fn arrived(text: String, link: bool) {
+fn arrived(text: String, link: bool) -> bool {
   let done = java(|env, java| {
     let text = JObject::from(env.new_string(&text)?);
     let args = [JValue::Object(java.context.as_obj()), JValue::Object(&text), JValue::Bool(link.into())];
     env.call_static_method(&java.clipboard, "arrived", "(Landroid/content/Context;Ljava/lang/String;Z)V", &args)?;
     Ok(())
   });
-  if let Err(error) = done {
+  if let Err(error) = &done {
     log::info!("phone clipboard: text from the PC not handled: {error}");
   }
+  done.is_ok()
 }
 
 // The PC's knocks (start, unlock, wake) on the link's port, for the life of the process. The

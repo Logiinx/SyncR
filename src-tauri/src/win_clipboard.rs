@@ -4,7 +4,7 @@
 
 use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData};
 use windows_sys::Win32::Foundation::GlobalFree;
-use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 
 /// What the clipboard holds
@@ -38,8 +38,10 @@ pub fn read_text(limit: usize) -> Clip {
     if !handle.is_null() {
       let data = GlobalLock(handle) as *const u16;
       if !data.is_null() {
+        // An app may forget the 0 at the end: never past the memory it gave
+        let room = GlobalSize(handle) / 2;
         let mut length = 0;
-        while length <= limit && *data.add(length) != 0 {
+        while length <= limit && length < room && *data.add(length) != 0 {
           length += 1;
         }
         clip = if length > limit {
