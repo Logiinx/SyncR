@@ -806,6 +806,7 @@ export const settings = {
   'Not received: cancelled on {name}': 'Non reçu : annulé sur {name}',
   'Not received: no space left on this PC': 'Non reçu : plus de place sur ce PC',
   'Not received: the save folder couldn’t be used': 'Non reçu : le dossier d’enregistrement est inutilisable',
+  'Not received: {name} couldn’t read a file': 'Non reçu : {name} n’a pas pu lire un fichier',
   'Not received: the link was cut': 'Non reçu : la liaison a été coupée',
   'Show in folder': 'Afficher dans le dossier',
   'Couldn’t open it: moved or deleted?': 'Impossible de l’ouvrir : déplacé ou supprimé ?',

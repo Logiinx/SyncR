@@ -329,6 +329,7 @@ object FileTransfers {
     "cancelled-there" -> context.getString(R.string.files_not_received_cancelled, pc(context))
     "full" -> context.getString(R.string.files_not_received_full)
     "not-saved" -> context.getString(R.string.files_not_received_not_saved)
+    "not-sent" -> context.getString(R.string.files_not_received_not_sent, pc(context))
     else -> context.getString(R.string.files_not_received_lost)
   }
 

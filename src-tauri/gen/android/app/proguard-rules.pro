@@ -20,8 +20,10 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 # Called by name from SyncR's Rust part (link_android.rs): the release build's shrinking must
-# keep these names, or the link with the PC breaks only in the release app
+# keep these names, or the link with the PC breaks only in the release app (tests/androidKeep.test.ts
+# checks that none is missing)
 -keep class com.logiinx.syncr.PhoneLink { native <methods>; }
 -keep class com.logiinx.syncr.PairingStore { public static *; }
 -keep class com.logiinx.syncr.LinkReader { public static *; }
 -keep class com.logiinx.syncr.PhoneClipboard { public static *; }
+-keep class com.logiinx.syncr.FileTransfers { public static *; }

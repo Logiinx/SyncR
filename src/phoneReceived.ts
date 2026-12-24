@@ -219,6 +219,8 @@ export function receivedLine(card: Received): string {
       return t('Not received: no space left on this PC')
     case 'not-saved':
       return t('Not received: the save folder couldn’t be used')
+    case 'not-sent':
+      return t('Not received: {name} couldn’t read a file', { name: card.phone })
     default:
       return t('Not received: the link was cut')
   }

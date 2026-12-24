@@ -99,5 +99,6 @@
     <string name="files_not_received_cancelled">Not received: cancelled on %1$s</string>
     <string name="files_not_received_full">Not received: no space left on this phone</string>
     <string name="files_not_received_not_saved">Not received: the save folder couldn’t be used</string>
+    <string name="files_not_received_not_sent">Not received: %1$s couldn’t read a file</string>
     <string name="files_not_received_lost">Not received: the link was cut</string>
 </resources>
