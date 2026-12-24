@@ -224,6 +224,42 @@ describe('time left learned from past charges', () => {
     saved.value = null
   })
 
+  // Three usual charges of 60 h, then this one
+  const usual = live(charge(20 * DAY, 60), live(charge(10 * DAY, 60), one))
+  const after = (hours: number, stop?: number, h = usual) => live(charge(30 * DAY, hours, stop), h)
+  const fast = (h: History) => h.cycles.map((c) => drainedFast(c, h.cycles))
+  const plugged = (h: History) => live([[60 * DAY, 100, true, 4200]], h)
+
+  test('drained fast: far fewer hours of use than the others for the same way down', () => {
+    expect(fast(after(35))).toEqual([false, false, false, true])
+    expect(fast(plugged(after(35)))).toEqual([false, false, false, true])
+    expect(fast(after(50)).at(-1)).toBe(false)
+    expect(fast(after(90)).at(-1)).toBe(false)
+  })
+
+  test('drained fast: a running charge is only compared with the part it went through', () => {
+    // At every hour of a usual charge, its steep middle included: never orange
+    for (let hour = 1; hour <= 60; hour++) expect(fast(after(60, hour))).toEqual([false, false, false, false])
+    expect(fast(after(30, 1)).at(-1)).toBe(false) // too little to say
+    expect(fast(after(30, 16)).at(-1)).toBe(true) // halfway down
+  })
+
+  test('drained fast: a charge plugged in early, its curve gone', () => {
+    const h = plugged(after(25, 11))
+    expect(h.cycles[3].curve).toBeUndefined()
+    expect(h.cycles[3].endPercent).toBeGreaterThan(65)
+    expect(fast(h).at(-1)).toBe(true)
+    expect(fast(plugged(after(60, 26))).at(-1)).toBe(false)
+  })
+
+  test('drained fast: not told with 2 others, from a low start, or without the hours of use', () => {
+    const h = after(35)
+    const last = h.cycles[3]
+    expect(drainedFast(last, h.cycles.slice(1))).toBe(false)
+    expect(drainedFast({ ...last, startPercent: 80 }, h.cycles)).toBe(false)
+    expect(drainedFast({ ...last, used: undefined }, h.cycles)).toBe(false)
+  })
+
   test('only the last 10 curves stay, the hours of use for good', () => {
     let h = empty()
     for (let i = 0; i < 13; i++) h = live(charge(i * 10 * DAY, 60), h)
@@ -238,17 +274,6 @@ describe('pop-up details', () => {
     expect(chargingSince(h)).toBe(3 * HOUR)
     expect(chargingSince(feed(h, [[5 * HOUR, 70]]))).toBeNull()
     expect(chargingSince(empty())).toBeNull()
-  })
-
-  test('drained fast: 1.5 × the middle of 3 known others', () => {
-    // Each cycle: unplugged, settled an hour later, then `drop` points over a day
-    const cycle = (at: number, drop: number): [number, number, boolean?][] => [
-      [at, 100, true], [at + MIN, 90], [at + 61 * MIN, 90], [at + DAY + 61 * MIN, 90 - drop],
-    ]
-    const h = feed(empty(), [...cycle(0, 6), ...cycle(2 * DAY, 7), ...cycle(4 * DAY, 6), ...cycle(6 * DAY, 11), [8 * DAY, 100, true]])
-    const fast = h.cycles.map((c) => drainedFast(c, h.cycles))
-    expect(fast).toEqual([false, false, false, true]) // 11 > 1.5 × 6
-    expect(drainedFast(h.cycles[3], h.cycles.slice(1))).toBe(false) // only 2 others known
   })
 })
 

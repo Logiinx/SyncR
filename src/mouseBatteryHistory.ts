@@ -52,6 +52,7 @@ const USE_CURVES = 5 // the latest that go low enough, for the time left
 const FULL = 90 // a curve counts from this percent or more
 const HIGHEST_LOW = 50 // the highest low level Settings offers (LOW_LEVELS)
 const NEAR_LOW = 15 // down to this close to the low level: the rest is a straight line
+const COMPARE = 20 // two charges are compared over this many points at least
 
 export const loadHistory = () => withUse(read<History>(HISTORY_KEY, { readings: [], cycles: [] }))
 
@@ -404,16 +405,28 @@ export function chargingSince(history: History): number | null {
   return readings[index].at
 }
 
-// A cycle that drained much faster than usual (1.5 × the middle value of the others, from 3 known
-// others on), shown in orange in the pop-up's Charges
+// A cycle that drained much faster than usual, shown in orange in the pop-up's Charges: the others
+// took over 1.5 × its hours of use (their middle value, from 3 others on) for the same part of the
+// way down. Each is compared from the lower start to the higher end, as the percent doesn't fall
+// evenly: a running or half used charge can't be told by its drain per day.
 export function drainedFast(cycle: Cycle, cycles: Cycle[]): boolean {
-  const own = perDay(cycle)
-  const others = cycles
-    .filter((c) => c !== cycle)
-    .map(perDay)
-    .filter((n): n is number => n != null)
-    .sort((a, b) => a - b)
-  if (own == null || others.length < 3) return false
-  const middle = others.length % 2 ? others[(others.length - 1) / 2] : (others[others.length / 2 - 1] + others[others.length / 2]) / 2
-  return own > middle * 1.5
+  if (!cycle.used || cycle.startPercent < FULL) return false
+  const times: number[] = []
+  for (const other of cycles) {
+    if (other === cycle || !other.done || !other.curve || other.startPercent < FULL) continue
+    const top = Math.min(cycle.startPercent, other.startPercent)
+    const bottom = Math.max(cycle.endPercent, other.endPercent)
+    if (top - bottom < COMPARE) continue
+    // Its curve gone (plugged in early): all its hours, a little more than that part took
+    const own = cycle.curve ? hoursBetween(cycle.curve, top, bottom) : cycle.used
+    times.push(hoursBetween(other.curve, top, bottom) / Math.max(own, CURVE_STEP))
+  }
+  if (times.length < 3) return false
+  times.sort((a, b) => a - b)
+  const half = times.length / 2
+  return (times[Math.ceil(half) - 1] + times[Math.floor(half)]) / 2 > 1.5
 }
+
+// The hours of use a curve spent between these two percents (not at them: it may have begun or
+// ended partway through)
+const hoursBetween = (curve: CurvePoint[], top: number, bottom: number) => curve.filter(([, percent]) => percent < top && percent > bottom).length * CURVE_STEP

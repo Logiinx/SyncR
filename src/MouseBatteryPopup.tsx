@@ -18,7 +18,6 @@ import {
   jump,
   lastCharged,
   loadHistory,
-  perDay,
   percentScale,
   shownReadings,
   timeLeft,
@@ -190,9 +189,6 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   )
 }
 
-// "6%", under 1 % a day "0.5%"
-const rateText = (rate: number) => (rate < 1 ? percentText(decimal(rate, 1)) : percentText(Math.round(rate)))
-
 // The percent over time, in the frame shared with the Hardware graph: a line (thinner where nothing
 // was read), the charging times as a bar with a bolt at the bottom, your low level in red, a dot on
 // the latest reading or the one under the mouse. The 7 days always show 0 to 100 %, and a dashed
@@ -284,8 +280,9 @@ function pointedText({ at, mv }: Reading) {
   return mv > 0 ? `${time} · ${decimal(mv / 1000, 2)} V` : time
 }
 
-// One row per charge, newest first: when it was unplugged, how long it lasted, its drain per day,
-// and how much the percent fell right after unplugging. Orange: drained much faster than usual.
+// One row per charge, newest first: when it was unplugged, how long it lasted, the hours the mouse
+// was awake (mouse-battery-time-left.html, Charges A), and how much the percent fell right after
+// unplugging. Orange: drained much faster than usual.
 function Charges({ history }: { history: History }) {
   const cycles = history.cycles
   if (!cycles.length) return <div className="strip-popup-empty">{t('No charge seen yet: shown after the mouse is next unplugged')}</div>
@@ -295,7 +292,7 @@ function Charges({ history }: { history: History }) {
         <tr>
           <th>{t('Unplugged')}</th>
           <th>{t('Lasted')}</th>
-          <th>{t('Per day')}</th>
+          <th title={t('Hours the mouse was awake. Orange: the battery went down much faster than usual.')}>{t('Used')}</th>
           <th title={t('How much the percent fell in the hour after unplugging (it reads high on the charger)')}>{t('Jump')}</th>
         </tr>
       </thead>
@@ -304,7 +301,6 @@ function Charges({ history }: { history: History }) {
           .slice(-ROWS)
           .reverse()
           .map((cycle) => {
-            const rate = perDay(cycle)
             const lasted = cycle.end - cycle.unplugged
             const length = lasted >= DAY ? t('{n} d', { n: Math.round(lasted / DAY) }) : t('{n} h', { n: Math.round(lasted / HOUR) })
             const fall = jump(cycle)
@@ -312,7 +308,7 @@ function Charges({ history }: { history: History }) {
               <tr key={cycle.unplugged}>
                 <td>{dayMonth(cycle.unplugged)}</td>
                 <td>{cycle.done ? length : t('{length} (now)', { length })}</td>
-                <td className={drainedFast(cycle, cycles) ? 'fast' : undefined}>{rate == null ? '–' : rateText(rate)}</td>
+                <td className={drainedFast(cycle, cycles) ? 'fast' : undefined}>{cycle.used == null ? '–' : t('{n} h', { n: Math.round(cycle.used) })}</td>
                 <td>{fall == null ? '–' : fall > 0 ? `−${percentText(fall)}` : percentText(0)}</td>
               </tr>
             )

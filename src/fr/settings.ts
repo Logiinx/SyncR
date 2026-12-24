@@ -512,7 +512,9 @@ export const settings = {
     'Aucune charge vue pour l’instant : affichée après le prochain débranchement de la souris',
   Unplugged: 'Débranchée',
   Lasted: 'Durée',
-  'Per day': 'Par jour',
+  Used: 'Utilisée',
+  'Hours the mouse was awake. Orange: the battery went down much faster than usual.':
+    'Heures où la souris était active. Orange : la batterie a baissé bien plus vite que d’habitude.',
   Jump: 'Saut',
   'How much the percent fell in the hour after unplugging (it reads high on the charger)':
     'De combien le pourcentage a baissé dans l’heure après le débranchement (il indique trop sur le chargeur)',
