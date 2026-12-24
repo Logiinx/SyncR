@@ -34,12 +34,23 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** les gros fichiers joints échouaient avec une connexion lente
 - **Petites corrections :** e-mails non remis expliqués, newsletters vides, Marquer non lu rapide
 
+**Jeux**
+- **Corrigé :** un jeu remis dans À acheter en repartait si vous l’avez sur Steam
+- **Corrigé :** pas de prix sur un jeu tout juste ajouté à À acheter
+- **Corrigé :** un jeu glissé s’écartait de la souris si l’échelle n’est pas à 100 % (PC uniquement)
+- **Corrigé :** graphique des prix et prochaines soldes dépassés après des jours sans redémarrer
+- **Corrigé :** Steam restait non connecté si vous fermiez les Paramètres juste après avoir collé
+- **Corrigé :** « Pas en vente » sur tous les jeux quand Steam était en panne
+- **Corrigé :** durées HowLongToBeat et graphiques des prix absents après un bref raté
+- **Petites corrections :** messages de Steam en français, fenêtre d’un jeu retiré sur l’autre appareil
+
 **Notes**
 - **Corrigé :** « 3. » puis Entrée pouvait changer les numéros de la liste juste au-dessus
 - **Corrigé :** une section déplacée pendant une synchro pouvait déplacer une autre ligne
 - **Corrigé :** cartes de liens absentes jusqu’au redémarrage après un moment hors ligne
 - **Corrigé :** une nouvelle note reprenait le curseur à chaque retour dessus
 - **Corrigé :** bouton Bloc de code grisé pour les lignes avec un saut de ligne
+- **Corrigé :** signes étranges à la place des accents sur certaines cartes de liens
 
 **Board**
 - **Corrigé :** les cartes glissées ne suivaient pas la souris si l’échelle n’est pas à 100 %

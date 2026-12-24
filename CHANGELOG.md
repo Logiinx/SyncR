@@ -34,12 +34,23 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** big attached files failed on a slow connection
 - **Small fixes:** returned emails say why, blank newsletters, quick Mark as unread
 
+**Games**
+- **Fixed:** a game you put back in To buy left it again if you own it on Steam
+- **Fixed:** no price on a game you had just added to To buy
+- **Fixed:** a dragged game drifted from the mouse when the scale isn’t 100% (PC only)
+- **Fixed:** price chart and next sales out of date after days without a restart
+- **Fixed:** Steam stayed unconnected if you closed Settings right after pasting
+- **Fixed:** “Not sold” on every game while Steam was down
+- **Fixed:** HowLongToBeat times and price charts missing after a brief hiccup
+- **Small fixes:** Steam messages in French, window of a game removed on the other device
+
 **Notes**
 - **Fixed:** “3.” then Enter could change the numbers of the list just above
 - **Fixed:** a section moved while a sync came in could move another line instead
 - **Fixed:** link cards missing until a restart after a moment offline
 - **Fixed:** a new note took the cursor again each time you came back to it
 - **Fixed:** code block button grayed out for lines with a line break
+- **Fixed:** strange signs instead of accents on some link cards
 
 **Board**
 - **Fixed:** dragged cards didn’t follow the mouse when the app scale isn’t 100%
