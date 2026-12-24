@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { alertMarkId, changed, db, type AddedVideo, type PlaylistEpisode, type VideoFollow, type VideoMark, type VideoRow } from './db'
+import { alertMarkId, changed, db, type AddedVideo, type PlaylistEpisode, type VideoFollow, type VideoMark, type VideoPlace, type VideoRow } from './db'
 import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
@@ -779,6 +779,7 @@ export interface FeedVideo extends VideoRow {
   opened: boolean
   watched: boolean
   folderId: string | null // the folder it shows in; null = the main list
+  filed?: VideoPlace['filed'] // that folder filed it by itself, and why (videoFiling.ts)
   watchedAt?: number // last marked as watched
   music: boolean // of a follow marked as music: in the Music list only
   originalTitle?: string // YouTube's title, when DeArrow's better one is shown (videoTitles.ts)
@@ -938,7 +939,7 @@ export function useVideoFeed() {
     const folderIds = new Set(folders.map((folder) => folder.id))
     const rewatchIds = inRewatch(folders)
     const musicIds = inMusic(folders)
-    const placeOf = new Map(places.map((place) => [place.id, place.folderId]))
+    const placeOf = new Map(places.map((place) => [place.id, place]))
     const addedIds = new Set(added.map((video) => video.videoId))
     const playlistRows = allPlaylists.filter((playlist) => !playlist.deleted).sort((a, b) => a.name.localeCompare(b.name))
     const listOf = new Map(playlistLists.map((list) => [list.id, list.videos]))
@@ -971,8 +972,8 @@ export function useVideoFeed() {
         const place = placeOf.get(id)
         // A music video only in Music's folders, any other never there (the follow changed since)
         const music = !!followOf.get(channelKey(video))?.music
-        const folderId = place && folderIds.has(place) && musicIds.has(place) === music ? place : null
-        return mark?.cleared || inPlaylist.has(video.id) ? [] : [{ ...video, addedAt: video.sortAt, music, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId }]
+        const folderId = place?.folderId && folderIds.has(place.folderId) && musicIds.has(place.folderId) === music ? place.folderId : null
+        return mark?.cleared || inPlaylist.has(video.id) ? [] : [{ ...video, addedAt: video.sortAt, music, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId, filed: folderId ? place?.filed : undefined }]
       })
       .sort((a, b) => b.sortAt - a.sortAt || a.id.localeCompare(b.id))
     // Music: new songs, until ticked (which clears them); never in the other lists. They count.

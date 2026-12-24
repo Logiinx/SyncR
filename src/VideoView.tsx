@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import AllDone from './AllDone'
 import { animationsOn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
@@ -76,6 +76,8 @@ function ListCount({ count }: { count: number }) {
 // With its time when near (user: which of several "Today" came out first). A group's row: the day
 // only (with its counts it would no longer fit on a phone)
 const videoDay = (video: FeedVideo) => dayTime(video.published)
+// Why a folder filed a video by itself: the ✦ after its date
+const filedReason = ({ sameChannel, words }: NonNullable<FeedVideo['filed']>) => t('Filed by itself: {reason}', { reason: clueReason({ sameChannel, words: [words] }) })
 
 const CARD_DELAY = 600 // ms resting the mouse on a row before its card shows
 const DELETION_SOON = 7 * 86_400_000 // "Twitch deletes it in …" only in its last week
@@ -363,6 +365,11 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
       {/* A blue dot after the date (user, 2026-12-08), blue like the column's. Started: its bar
           on the picture says so; a stream still live says so on its picture. */}
       {isNew && !opened && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
+      {/* Its folder filed it by itself: a ✦ until it's opened (user, 2026-12-24, mockup
+          video-folder-rules.html D). Not in the Queue, like the dot: you put it there. */}
+      {video.filed && !queued && !video.opened && !video.watched && !video.gone && (
+        <span className="video-filed" role="img" aria-label={filedReason(video.filed)} title={filedReason(video.filed)}><Sparkle size={13} /></span>
+      )}
     </span>
   )
   return (
@@ -974,13 +981,13 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   function latestPlace(one: LatestVideo): ReactNode {
     const { video, inLists, playlist } = one
     const folder = folderOf(video.folderId)
-    if (video.watched) return <><Check size={14} className="video-seen" />{t('Watched')}</>
-    if (inQueueNow(one)) return <><ListStart size={14} className="video-place-queue" />{t('In the Queue')}</>
+    if (video.watched) return <><Check size={14} className="video-seen" /><span>{t('Watched')}</span></>
+    if (inQueueNow(one)) return <><ListStart size={14} className="video-place-queue" /><span>{t('In the Queue')}</span></>
     if (!inLists) return null
-    if (playlist) return <><ListVideo size={14} />{playlist}</>
-    if (folder && folder.id !== ADDED) return <>{folder.id === REWATCH ? <Repeat size={14} /> : folderIcon(folder, 'video-place-folder')}{placeLabel(folder)}</>
-    if (video.music) return <><Music size={14} />{t('Music')}</>
-    return <><Inbox size={14} />{t('To sort')}</>
+    if (playlist) return <><ListVideo size={14} /><span>{playlist}</span></>
+    if (folder && folder.id !== ADDED) return <>{folder.id === REWATCH ? <Repeat size={14} /> : folderIcon(folder, 'video-place-folder')}<span>{placeLabel(folder)}</span></>
+    if (video.music) return <><Music size={14} /><span>{t('Music')}</span></>
+    return <><Inbox size={14} /><span>{t('To sort')}</span></>
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[], depth = 0) => (
@@ -1109,6 +1116,28 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     if (!suggestion || !folder) return []
     const reason = reasonOf(suggestion)
     return [{ label: folder.name, icon: WandSparkles, iconNode: folderIcon(folder), detail: reason, hint: t('Suggested: {reason}. Enter on the video does the same.', { reason }), onClick: () => void fileSuggested([video]) }]
+  }
+  // A video its folder filed by itself, first in its menu: why, back to To sort (with Undo), the
+  // folder's rules. Also once opened (the ✦ on the video is gone then), not once watched.
+  function filedItems(video: FeedVideo): MenuItem[] {
+    const { filed, folderId } = video
+    if (!filed || !folderId || video.watched) return []
+    return [
+      { label: filedReason(filed), icon: Sparkle, info: true },
+      { label: t('Back to To sort'), icon: Undo2, onClick: () => void backToSort(video) },
+      // Its rules' page only has the folders that may be suggested (not one moved to Rewatch since)
+      ...(feed?.suggestFolders.some((folder) => folder.id === folderId) ? [{ label: t('Its rules…'), icon: ListIcon, onClick: () => openFolderRules(folderId) }] : []),
+    ]
+  }
+  async function backToSort(video: FeedVideo) {
+    const place = await moveToFolder(video, null)
+    setUndo({
+      label: t('Moved to {name}', { name: t('To sort') }),
+      restore: () => {
+        setUndo(null)
+        void putPlacesBack([{ videoId: video.id, place }])
+      },
+    })
   }
   // Each video into its suggested folder (Enter, the ✦ line), with Undo. Those without one stay.
   async function fileSuggested(videos: FeedVideo[]) {
@@ -2292,7 +2321,8 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             { label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(moving.video.url) },
           ] : moving.episode ? [...watchVideoItem(moving.video), moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video), ...openVideoItem(moving.video)] : [
             ...suggestedItem(moving.video),
-            { label: t('Move to folder'), icon: FolderInput, submenu: { title: t('Move to folder'), items: moveToItems(moving.video) } },
+            ...filedItems(moving.video),
+            { label: t('Move to folder'), icon: FolderInput, divider: !!filedItems(moving.video).length, submenu: { title: t('Move to folder'), items: moveToItems(moving.video) } },
             ...[...watchVideoItem(moving.video), moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video), ...openVideoItem(moving.video)]
               .map((item, index) => (index === 0 ? { ...item, divider: true } : item)),
             // Gone for good, on every device, like Clear (adding it again by link brings it back)

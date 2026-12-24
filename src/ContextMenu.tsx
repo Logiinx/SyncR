@@ -15,6 +15,7 @@ export interface MenuItem {
   swatch?: string // a small round color dot before the label (a CSS color)
   checked?: boolean // a ✓ after the label (the current choice)
   disabled?: boolean // grayed, can't be pressed
+  info?: boolean // only says something (icon and label, dim), never pressed
   hint?: string // tooltip
   detail?: string // short dim text after the label, cut with … when long (the whole of it: put it in hint)
   detailRight?: boolean // the detail at the line's end, under the other lines' (a date)
@@ -125,7 +126,12 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
       <Fragment key={`${index}:${item.label}`}>
         {(item.divider || item.danger) && index > 0 && <div className="context-menu-divider" />}
         {item.section && <div className="context-menu-section" title={item.section}>{item.section}</div>}
-        <button
+        {item.info ? (
+          <div className="context-menu-info" title={item.hint ?? item.label}>
+            {item.icon && <item.icon size={15} className="menu-icon" />}
+            <span>{item.label}</span>
+          </div>
+        ) : <button
           className={[item.danger && 'danger', main && open === index && 'open'].filter(Boolean).join(' ')}
           data-line={main ? index : undefined}
           disabled={item.disabled}
@@ -146,7 +152,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
           {item.detail && <span className={item.detailRight ? 'menu-detail menu-detail-right' : 'menu-detail'}>{item.detail}</span>}
           {item.checked && <Check size={14} className="menu-check" />}
           {item.submenu && <ChevronRight size={14} className="menu-check" />}
-        </button>
+        </button>}
       </Fragment>
     ))
 

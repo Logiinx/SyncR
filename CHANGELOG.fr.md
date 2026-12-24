@@ -6,8 +6,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** un dossier peut ranger les nouvelles vidéos : Modifier le dossier → Ranger tout seul
+- **Nouveau :** ✦ sur une vidéo rangée par son dossier : raison au survol, clic droit pour l’annuler
 - **Nouveau :** les règles de vos dossiers, à voir et changer : Paramètres → Vidéo → Rangement dans les dossiers
 - **Changé :** les mots d’un dossier et ce qu’il a appris y sont, plus dans sa fenêtre
+- **Petites corrections :** noms de dossiers bien coupés dans les dernières vidéos d’une chaîne
 
 **Application**
 - **Nouveau :** widget Spotify : un cadre, de la couleur de la pochette au départ (PC uniquement)
