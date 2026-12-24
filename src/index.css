@@ -2148,9 +2148,10 @@ button {
 
 .card-group-count {
   flex-shrink: 0;
+  box-sizing: border-box;
   min-width: 20px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: 6px; /* as the blue counts (.count-badge) */
   background: color-mix(in srgb, var(--text) 10%, transparent);
   color: var(--text-dim);
   font-size: 12px;
