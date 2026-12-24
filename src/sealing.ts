@@ -104,13 +104,17 @@ function seal(row: Record<string, unknown>, plainFields: string[]) {
 // freeze the app briefly with many notes. So each row's opened text is remembered by its id,
 // with the nonce of its encrypted block: unchanged since (same nonce) = not decrypted again.
 // Kept as text and parsed at each read, so every read still gets its own copy to change.
-// Rows with images aren't remembered (big, and read rarely).
+// Rows with images aren't remembered (big, and read rarely). A deleted row's text goes with it: the
+// PC app runs for weeks, and old videos would pile up.
 type Remembered = Map<string, { nonce: string; json: string }>
 const allRemembered = new Set<Remembered>()
 
 function forgetOpened() {
   allRemembered.forEach((remembered) => remembered.clear())
 }
+
+// How many texts are remembered (to check that nothing piles up)
+export const rememberedCount = () => [...allRemembered].reduce((sum, remembered) => sum + remembered.size, 0)
 
 function openText(data: Uint8Array, id: unknown, remembered: Remembered | undefined) {
   if (!remembered) return new TextDecoder().decode(openBytes(data))
@@ -163,6 +167,8 @@ export const sealingLayer: Middleware<DBCore> = {
         return {
           ...table,
           mutate(req: DBCoreMutateRequest) {
+            if (req.type === 'delete') for (const id of req.keys) remembered.delete(JSON.stringify(id))
+            if (req.type === 'deleteRange') remembered.clear() // rare: the rows still there are opened again
             if (req.type !== 'add' && req.type !== 'put') return table.mutate(req)
             let values
             try {

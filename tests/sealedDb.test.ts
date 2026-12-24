@@ -11,7 +11,7 @@ vi.mock('../src/i18n', () => ({ t: (text: string) => text })) // the real one ne
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false }))
 
 const { defineSchema } = await import('../src/db')
-const { SEALED_TABLES, blobFromBytes, readyBlob, sealingLayer, setSealKey } = await import('../src/sealing')
+const { SEALED_TABLES, blobFromBytes, readyBlob, rememberedCount, sealingLayer, setSealKey } = await import('../src/sealing')
 
 const KEY = crypto.getRandomValues(new Uint8Array(32))
 const SECRET = 'TOP-SECRET-words'
@@ -133,6 +133,30 @@ describe('sealed rows', () => {
     await d.table('notes').get('n1')
     await d.table('notes').put(note('n1', { title: 'second' }))
     expect((await d.table('notes').get('n1')).title).toBe('second')
+    d.close()
+  })
+
+  test('a deleted row leaves the memory too, however it was deleted', async () => {
+    const d = sealedDb()
+    const notes = d.table('notes')
+    const before = rememberedCount()
+    const fill = async () => {
+      await notes.bulkPut(['n1', 'n2', 'n3', 'n4'].map((id) => note(id)))
+      await notes.toArray()
+      expect(rememberedCount()).toBe(before + 4)
+    }
+    await fill()
+    await notes.delete('n1')
+    expect(rememberedCount()).toBe(before + 3)
+    await notes.bulkDelete(['n2', 'n3'])
+    expect(rememberedCount()).toBe(before + 1)
+    expect((await notes.toArray()).map((row) => row.title)).toEqual([`${SECRET} title`])
+    await fill()
+    await notes.filter((row) => row.id !== 'n4').delete()
+    expect(rememberedCount()).toBe(before + 1)
+    await fill()
+    await notes.clear()
+    expect(rememberedCount()).toBe(before)
     d.close()
   })
 
