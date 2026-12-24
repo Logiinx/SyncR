@@ -19,6 +19,11 @@ function lineBreaks(doc: Node, from: number, to: number): number[] {
   return positions
 }
 
+// The text as plain lines: a line break starts a new one too (textBetween alone drops them)
+export function linesBetween(doc: Node, from: number, to: number) {
+  return doc.textBetween(from, to, '\n', (node) => (node.type.name === 'hardBreak' ? '\n' : ''))
+}
+
 // The selection, or the whole paragraph the cursor is in when nothing is selected
 function range(selection: Selection) {
   const { from, to, empty, $from } = selection

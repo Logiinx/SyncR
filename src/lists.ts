@@ -1,4 +1,5 @@
-import { Extension, type Editor } from '@tiptap/react'
+import { Extension, type ChainedCommands, type Editor } from '@tiptap/react'
+import type { ResolvedPos } from '@tiptap/pm/model'
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state'
 
 // Adds an empty item after the (empty) first item the cursor is in, and moves there
@@ -29,6 +30,22 @@ export const ListEnter = Extension.create({
   },
 })
 
+// A list made next to another one joins it: right when the numbers follow ("3." under 1–2, "1." right
+// above a list from 1), else it would give the other list its number, so it stays on its own.
+export function joinsList($from: ResolvedPos, number: number): 'above' | 'below' | null {
+  const above = $from.doc.resolve($from.before()).nodeBefore
+  if (above?.type.name === 'orderedList') return above.attrs.start + above.childCount === number ? 'above' : null
+  const below = $from.doc.resolve($from.after()).nodeAfter
+  return below?.type.name === 'orderedList' && below.attrs.start === number ? 'below' : null
+}
+
+function numberedList(chain: ChainedCommands, $from: ResolvedPos, start: number) {
+  const joins = joinsList($from, start)
+  if (joins === 'above') return chain.toggleOrderedList()
+  if (joins === 'below') return chain.toggleOrderedList().updateAttributes('orderedList', { start })
+  return chain.wrapInList('orderedList', { start })
+}
+
 function listEnter(editor: Editor) {
   const { $from, empty } = editor.state.selection
   if (!empty || $from.parent.type.name !== 'paragraph') return false
@@ -41,7 +58,7 @@ function listEnter(editor: Editor) {
   if ((number || bullet) && !inListItem && $from.parentOffset === text.length) {
     const chain = editor.chain().deleteRange({ from: $from.start(), to: $from.pos })
     const made = number
-      ? chain.toggleOrderedList().updateAttributes('orderedList', { start: Number(number[1]) }).run()
+      ? numberedList(chain, $from, Number(number[1])).run()
       : chain.toggleBulletList().run()
     if (made) addSecondItem(editor)
     return made

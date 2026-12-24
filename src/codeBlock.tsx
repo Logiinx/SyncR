@@ -11,6 +11,7 @@ import {
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Selection, type EditorState } from '@tiptap/pm/state'
 import { createLowlight } from 'lowlight'
+import { linesBetween } from './lineBreaks'
 import bash from 'highlight.js/lib/languages/bash'
 import c from 'highlight.js/lib/languages/c'
 import cpp from 'highlight.js/lib/languages/cpp'
@@ -126,8 +127,8 @@ function CodeBlockView({ node, editor, getPos, updateAttributes }: ReactNodeView
 }
 
 // The blocks the selected lines are in, if they can become one code block: only text (also
-// in lists and quotes). Images, tables, sections, … would be lost as plain text, so no.
-const TEXT_CONTAINERS = ['bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote']
+// in lists and quotes, with line breaks). Images, tables, sections, … would be lost as plain text, so no.
+const TEXT_PARTS = ['hardBreak', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote']
 
 function codeBlockRange(state: EditorState) {
   const type = state.schema.nodes.codeBlock
@@ -137,7 +138,7 @@ function codeBlockRange(state: EditorState) {
   if (!range) return null
   let onlyText = true
   state.doc.nodesBetween(range.start, range.end, (node) => {
-    if (node.isText || (node.isTextblock && !node.type.spec.code) || TEXT_CONTAINERS.includes(node.type.name)) return
+    if (node.isText || (node.isTextblock && !node.type.spec.code) || TEXT_PARTS.includes(node.type.name)) return
     onlyText = false
     return false
   })
@@ -157,7 +158,7 @@ export function selectionToCodeBlock(editor: Editor) {
     .command(({ state, tr }) => {
       const range = codeBlockRange(state)
       if (!range) return false
-      const text = state.doc.textBetween(range.start, range.end, '\n')
+      const text = linesBetween(state.doc, range.start, range.end)
       const node = state.schema.nodes.codeBlock.create(null, text ? state.schema.text(text) : null)
       tr.replaceRangeWith(range.start, range.end, node)
       return true

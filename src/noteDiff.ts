@@ -201,6 +201,8 @@ type Step = { op: 'same'; i: number; j: number } | { op: 'removed'; i: number } 
 // The steps from list a to list b keeping as much in common as possible (removals before
 // additions at each spot). Common start and end are skipped first, so a small edit in a
 // long note stays fast.
+const MAX_TABLE = 25_000_000 // 100 MB
+
 function lcs(a: string[], b: string[]): Step[] {
   let start = 0
   while (start < a.length && start < b.length && a[start] === b[start]) start++
@@ -212,6 +214,16 @@ function lcs(a: string[], b: string[]): Step[] {
   }
   const n = endA - start
   const m = endB - start
+  // Two huge texts with nothing alike at either end: the table would take hundreds of MB, so all of
+  // one is shown as removed, all of the other as added
+  if (n * m > MAX_TABLE) {
+    return [
+      ...a.slice(0, start).map((_, k): Step => ({ op: 'same', i: k, j: k })),
+      ...a.slice(start, endA).map((_, k): Step => ({ op: 'removed', i: start + k })),
+      ...b.slice(start, endB).map((_, k): Step => ({ op: 'added', j: start + k })),
+      ...a.slice(endA).map((_, k): Step => ({ op: 'same', i: endA + k, j: endB + k })),
+    ]
+  }
   // table[i][j] = length of the common part of a[start+i..] and b[start+j..]
   const table = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
   for (let i = n - 1; i >= 0; i--) {

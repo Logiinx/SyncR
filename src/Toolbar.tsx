@@ -32,14 +32,13 @@ import { createCard, imageIds } from './db'
 import { textDoc } from './textDoc'
 import { outOfTitle } from './dragSections'
 import { insertImages } from './image'
-import { hasLineBreaks, splitLineBreaks } from './lineBreaks'
+import { hasLineBreaks, linesBetween, splitLineBreaks } from './lineBreaks'
 import { alignLine, pathAbove } from './alignPaths'
 import { useHistoryAvailable } from './historySync'
 import { placeMenu } from './menuPlace'
 import { copyLinkToBlock } from './noteLinks'
 import { KEYBOARD_BAR, useTypingIn } from './phoneKeyboard'
 import { useNarrow, useTouchScreen } from './useNarrow'
-import type { Node as PMNode } from '@tiptap/pm/model'
 
 const ICON_SIZE = 16
 const ICON_SIZE_TYPING = 20
@@ -160,8 +159,7 @@ function Toolbar(props: { editor: Editor; noteId: string; title: string; conflic
   // A piece that can't stand on its own (e.g. part of a table) is pinned as plain text.
   async function pin() {
     const { from, to } = editor.state.selection
-    const lineBreak = (node: PMNode) => (node.type.name === 'hardBreak' ? '\n' : '')
-    const text = editor.state.doc.textBetween(from, to, '\n', lineBreak).trim()
+    const text = linesBetween(editor.state.doc, from, to).trim()
     let content: JSONContent = { type: 'doc', content: editor.state.selection.content().content.toJSON() }
     if (!text && !imageIds(content).length) return
     try {

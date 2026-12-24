@@ -15,3 +15,12 @@ test('another picture in the same place shows as a change', () => {
 test('the same picture is unchanged', () => {
   expect(diffNotes(doc(image('1')), doc(image('1'))).map((row) => row.op)).toEqual(['same'])
 })
+
+test('two huge texts with nothing alike: all removed, all added, without filling the memory', () => {
+  const huge = (name: string) => doc(line('top'), ...Array.from({ length: 6000 }, (_, i) => line(name + i)), line('end'))
+  const rows = diffNotes(huge('a'), huge('b'))
+  expect(rows[0].op).toBe('same')
+  expect(rows.at(-1)!.op).toBe('same')
+  expect(rows.slice(1, -1).every((row) => row.op === 'changed')).toBe(true)
+  expect(rows.length).toBe(6002)
+})
