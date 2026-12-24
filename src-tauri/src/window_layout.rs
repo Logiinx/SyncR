@@ -1500,6 +1500,11 @@ fn bitmap_pixels(bitmap: HBITMAP, size: u32) -> Option<Vec<u8>> {
 pub fn program(window: HWND) -> Option<(String, Vec<u16>)> {
   let mut id = 0u32;
   unsafe { GetWindowThreadProcessId(window, &mut id) };
+  program_of(id)
+}
+
+// The same, from a process's number
+pub fn program_of(id: u32) -> Option<(String, Vec<u16>)> {
   // A handle that may only ask for the program's name, closed below
   let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id) };
   if process.is_null() {

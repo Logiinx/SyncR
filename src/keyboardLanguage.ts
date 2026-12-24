@@ -95,25 +95,25 @@ export function deleteLanguageApp(id: string) {
 }
 
 // Added at the end of the list; gives its id. In the list already for any title: this one starts
-// with its window's title, or it would do nothing.
+// with its window's title, or it would do nothing. No title to tell it apart (a file, an app in the
+// background): gives that line instead.
 export function addLanguageApp({ exe, name, title, icons }: OpenApp, language: KeyboardLanguage) {
+  const listed = current.apps.find((app) => app.exe.toLowerCase() === exe.toLowerCase() && !app.matchTitle)
+  if (listed && !title) return listed.id
   const id = crypto.randomUUID()
-  const matchTitle = current.apps.some((app) => app.exe.toLowerCase() === exe.toLowerCase() && !app.matchTitle)
+  const matchTitle = !!listed
   void saveApps([...current.apps, { id, exe, name, title, matchTitle, exactTitle: false, savedTitle: title, on: true, language, icons }])
   return id
 }
 
-// A program that isn't open; gives its line's id (none: cancelled). In the list already for any title:
-// that line, as a file has no title to tell a second one apart.
+// A program that isn't running; gives its line's id (none: cancelled)
 export async function addLanguageFile(language: KeyboardLanguage) {
   const picked = await pickAppFile()
-  if (!picked) return null
-  const listed = current.apps.find((app) => app.exe.toLowerCase() === picked.exe.toLowerCase() && !app.matchTitle)
-  return listed?.id ?? addLanguageApp(picked, language)
+  return picked && addLanguageApp(picked, language)
 }
 
-// Windows' languages and the apps open now, by name. Also takes the icon sizes a listed app doesn't
-// have yet (SyncR's scale or a screen changed), if it's open; sizes no longer needed are dropped.
+// Windows' languages and the apps running now, by name. Also takes the icon sizes a listed app doesn't
+// have yet (SyncR's scale or a screen changed), if it's running; sizes no longer needed are dropped.
 export async function readOpenApps(): Promise<{ languages: KeyboardLanguage[]; apps: OpenApp[] }> {
   const open = await askOpenApps()
   const filled = withNewIcons(current.apps, open)

@@ -9627,6 +9627,82 @@ button {
   filter: grayscale(1);
 }
 
+/* "Add app…" (AddAppWindow.tsx, mockup add-app-window.html B): a search box, the running apps on
+   two lines each, "Choose a file…" at the bottom. One height, so searching never moves it. */
+.dialog.add-app {
+  display: flex;
+  flex-direction: column;
+  height: 520px;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.dialog.add-app .game-search-bar input {
+  margin: 0; /* not the windows' space under a field */
+  padding: 8px 0;
+  border: none;
+  outline: none;
+  background: none;
+}
+
+.add-app-list {
+  flex: 1;
+  min-height: 0;
+  margin: 4px -20px 0;
+  padding: 0 12px 8px; /* the lines' own 8 px puts them under the search box */
+  overflow-y: auto;
+}
+
+.add-app-list .form-group-title {
+  margin: 14px 8px 4px;
+}
+
+.add-app-list > p {
+  margin: 0;
+  padding: 14px 8px;
+}
+
+.add-app-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.add-app-line.first,
+.add-app-line:hover {
+  background: var(--hover);
+}
+
+.add-app-detail {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.add-app-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.9em;
+}
+
+.add-app-foot .setting-button {
+  color: var(--text);
+}
+
 /* App numbers that change in place (a slider's value while dragging, the update download, the
    mouse battery): fixed-width digits, so they don't jiggle (Games' own: see .game-prices) */
 .setting-value,

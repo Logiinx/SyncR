@@ -19,13 +19,14 @@ pub fn drawing_process(id: u32) -> u32 {
   children.find(|process| command_line(process.id).is_some_and(|line| line.contains(DRAWS))).map_or(id, |process| process.id)
 }
 
-struct Process {
-  id: u32,
+pub struct Process {
+  pub id: u32,
   parent: u32,
-  exe: String,
+  pub exe: String,
 }
 
-fn processes() -> Vec<Process> {
+// Every process running now (also for background_apps.rs)
+pub fn processes() -> Vec<Process> {
   let mut found = Vec::new();
   let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
   if snapshot == INVALID_HANDLE_VALUE {

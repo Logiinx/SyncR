@@ -190,7 +190,7 @@ export function deleteOverlayApp(id: string) {
   void saveApps(apps.filter((app) => app.id !== id))
 }
 
-// The apps open now that aren't in the list yet (nor SyncR, or its test app: the line never shows
+// The apps running now that aren't in the list yet (nor SyncR, or its test app: the line never shows
 // over SyncR itself)
 export async function readAppsToAdd(): Promise<OpenApp[]> {
   const open = await askOpenApps()
@@ -199,7 +199,7 @@ export async function readAppsToAdd(): Promise<OpenApp[]> {
   return open.apps.filter((app) => !/^syncr(-test)?\.exe$/i.test(app.exe) && !apps.some((listed) => sameExe(listed, app)))
 }
 
-// A program that isn't open
+// A program that isn't running
 export async function addOverlayFile() {
   const app = await pickAppFile()
   if (app) addOverlayApp(app)

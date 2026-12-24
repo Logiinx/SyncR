@@ -1,15 +1,17 @@
 import { invoke } from '@tauri-apps/api/core'
 import { ICON_SIZES, pngs, type Icon, type Icons } from './appIcons'
 import { currentZoom } from './appearance'
+import { fold, searchWords } from './foldText'
 import { locale, t } from './i18n'
 import type { KeyboardLanguage } from './keyboardLanguage'
 
-// The apps open now, to pick one in Settings (Keyboard language, Performance overlay)
+// The apps running now, to pick one in Settings (AddAppWindow.tsx: Keyboard language, Performance overlay)
 
 export interface OpenApp {
   exe: string // the program's file name, "Discord.exe"
   name: string // its own name, "Discord"
-  title: string // its window's title
+  title: string // its window's title (none: background, or picked from its file)
+  background: boolean // running without a window on screen (background_apps.rs)
   icons: Icons
 }
 
@@ -24,6 +26,15 @@ export async function askOpenApps(): Promise<{ languages: KeyboardLanguage[]; ap
   return { ...open, apps }
 }
 
+// The ones a search finds: every word typed is in the name, the title or the file name
+export function matchingApps(apps: OpenApp[], query: string) {
+  const words = searchWords(query)
+  return apps.filter(({ name, title, exe }) => {
+    const text = fold(`${name} ${title} ${exe}`).folded
+    return words.every((word) => text.includes(word))
+  })
+}
+
 // Windows' file picker, for a program that isn't open: it has no window title then. None: cancelled.
 export async function pickAppFile(): Promise<OpenApp | null> {
   const app = await invoke<RawApp | null>('performance_overlay_pick_app', { sizes: listSizes(), kind: t('Programs') })
@@ -31,7 +42,7 @@ export async function pickAppFile(): Promise<OpenApp | null> {
 }
 
 // A saved list with the icon sizes it doesn't have yet (SyncR's scale or a screen changed), for the
-// apps open now; sizes no longer needed are dropped then. None: nothing to change, also when Windows
+// apps running now; sizes no longer needed are dropped then. None: nothing to change, also when Windows
 // can't give the missing size.
 export function withNewIcons<T extends { exe: string; name: string; icons: Icons }>(list: T[], { apps, wanted }: { apps: OpenApp[]; wanted: number[] }): T[] | null {
   let filled = false

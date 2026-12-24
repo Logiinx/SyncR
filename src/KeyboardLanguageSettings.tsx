@@ -88,7 +88,7 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
         />
       ))}
       <AddAppRow
-        desc={single ? t('Windows has only one keyboard language: add another one in its settings.') : t('One open now, or a program’s file.')}
+        desc={single ? t('Windows has only one keyboard language: add another one in its settings.') : t('One running now, or a program’s file.')}
         about={t('For a file, choose the app’s own program, not its launcher.')}
         disabled={!languages || single}
         read={readApps}

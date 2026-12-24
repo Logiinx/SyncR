@@ -11,6 +11,8 @@ mod hardware;
 #[cfg(windows)]
 mod badge;
 #[cfg(windows)]
+mod background_apps;
+#[cfg(windows)]
 mod keyboard_language;
 #[cfg(windows)]
 mod hotkeys;

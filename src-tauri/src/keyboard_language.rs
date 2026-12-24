@@ -8,6 +8,7 @@
 // Nothing shows when SyncR starts, only on a change.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
+use crate::background_apps::background_apps;
 use crate::badge::{self, Badge, Click};
 use crate::window_layout::{self, AppRule, Icon};
 use std::cell::RefCell;
@@ -110,7 +111,7 @@ pub fn keyboard_language_config(config: Config) {
   }
 }
 
-// The languages and the open apps, for Settings
+// The languages and the running apps, for Settings
 #[derive(serde::Serialize)]
 pub struct Open {
   languages: Vec<Language>, // in Windows' order (the usual one first)
@@ -128,7 +129,8 @@ struct Language {
 pub struct OpenApp {
   exe: String,
   name: String, // the program's own name, "Brave Browser"
-  title: String, // its front window's
+  title: String, // its front window's (empty: background)
+  background: bool, // no window on screen
   icons: Vec<Icon>,
 }
 
@@ -141,7 +143,7 @@ impl OpenApp {
     let exe = path.file_name()?.to_string_lossy().into_owned();
     let path: Vec<u16> = path.as_os_str().encode_wide().collect();
     let name = window_layout::shown_name(null_mut(), &exe, &path);
-    Some(OpenApp { icons: window_layout::icons(&path, &window_layout::sizes_on_screens(sizes)), exe, name, title: String::new() })
+    Some(OpenApp { icons: window_layout::icons(&path, &window_layout::sizes_on_screens(sizes)), exe, name, title: String::new(), background: false })
   }
 }
 
@@ -160,7 +162,12 @@ pub fn keyboard_language_apps(sizes: Vec<f64>) -> Open {
     if title.is_empty() || apps.iter().any(|app| app.exe == exe && app.name == name) {
       continue; // no title: not a window you'd type in. Its other windows: one line per app
     }
-    apps.push(OpenApp { icons: window_layout::icons(&path, &wanted), exe, name, title });
+    apps.push(OpenApp { icons: window_layout::icons(&path, &wanted), exe, name, title, background: false });
+  }
+  let shown: Vec<String> = apps.iter().map(|app| app.exe.clone()).collect();
+  for (exe, path) in background_apps(&shown) {
+    let name = window_layout::shown_name(null_mut(), &exe, &path);
+    apps.push(OpenApp { icons: window_layout::icons(&path, &wanted), exe, name, title: String::new(), background: true });
   }
   Open { languages, apps, wanted }
 }

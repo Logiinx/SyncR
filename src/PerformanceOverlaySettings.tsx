@@ -182,7 +182,7 @@ function ReadingTicks({ settings }: { settings: PerformanceOverlaySettings }) {
 function OverlayApps() {
   const apps = useOverlayApps()
   const { onMenu, deleteMenu } = useDeleteMenu(deleteOverlayApp)
-  // The apps open now give the list the icon sizes it misses (SyncR's scale or a screen changed)
+  // The apps running now give the list the icon sizes it misses (SyncR's scale or a screen changed)
   useEffect(() => void readAppsToAdd().catch(console.error), [])
   return (
     <>

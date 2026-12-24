@@ -1,14 +1,12 @@
-import { useRef, useState } from 'react'
-import { FolderOpen } from 'lucide-react'
-import { ICON_SIZES } from './appIcons'
-import { AppIcon } from './AppRuleLine'
-import ContextMenu, { type MenuItem } from './ContextMenu'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import AddAppWindow from './AddAppWindow'
 import { SettingRow } from './SettingsCard'
 import { t } from './i18n'
 import type { OpenApp } from './openApps'
 
-// The last row of a list of apps in Settings: "Add app…" opens a menu of the apps open now, each
-// with its icon, and a line to choose a program's file (onFile). read: asked again at each press.
+// The last row of a list of apps in Settings: "Add app…" opens a window with the apps running now
+// (AddAppWindow.tsx). read: asked again at each press.
 export default function AddAppRow({ desc, about, disabled, read, onPick, onFile }: {
   desc: string
   about?: string
@@ -17,27 +15,16 @@ export default function AddAppRow({ desc, about, disabled, read, onPick, onFile 
   onPick: (app: OpenApp) => void
   onFile: () => void
 }) {
-  const [menu, setMenu] = useState<{ apps: OpenApp[]; x: number; y: number } | null>(null)
-  const button = useRef<HTMLButtonElement>(null)
-
-  async function open() {
-    const apps = await read().catch(console.error)
-    const box = button.current?.getBoundingClientRect() // none: Settings was closed meanwhile
-    if (apps && box) setMenu({ apps, x: box.right, y: box.bottom + 4 })
-  }
-  const items: MenuItem[] = menu?.apps.length
-    ? menu.apps.map((app) => ({ label: app.name, hint: app.title, iconNode: <AppIcon app={app} size={ICON_SIZES.list} letter />, onClick: () => onPick(app) }))
-    : [{ label: t('No other app is open'), disabled: true }]
-  items.push({ label: t('Choose a file…'), icon: FolderOpen, divider: true, onClick: onFile })
-
+  const [adding, setAdding] = useState(false)
   return (
     <>
       <SettingRow label={t('Add an app')} desc={desc} about={about} off={disabled}>
-        <button type="button" ref={button} className="setting-button" disabled={disabled} onClick={() => void open()}>
+        <button type="button" className="setting-button" disabled={disabled} onClick={() => setAdding(true)}>
           {t('Add app…')}
         </button>
       </SettingRow>
-      {menu && <ContextMenu x={menu.x} y={menu.y} alignRight onClose={() => setMenu(null)} items={items} />}
+      {/* Out of Settings' page: its search hides what doesn't match, and its rows' looks don't apply */}
+      {adding && createPortal(<AddAppWindow read={read} onPick={onPick} onFile={onFile} onClose={() => setAdding(false)} />, document.body)}
     </>
   )
 }
