@@ -173,13 +173,29 @@ const REQUEST_TIMEOUT_MS = 30_000
 // the other just made (on the PC each window's copy catches up a moment late, secrets.ts).
 const accessTokens = new Map<string, { token: string; expiresAt: number }>()
 
+// Renewals on the way, per refresh token: calls made together (Mark all read…) share one
+const renewing = new Map<string, Promise<string>>()
+
 // A valid access token for the account, renewed through the proxy when (almost) expired.
-// Google refusing the sign-in marks the account "signed out" (Settings).
 async function accessToken(email: string): Promise<string> {
   const account = loadAccounts().find((a) => a.email === email)
   if (!account || account.expired) throw Object.assign(new Error(t('Gmail: {email} isn’t signed in', { email })), { signedOut: true })
   const known = accessTokens.get(email)
   if (known && known.expiresAt > Date.now() + 60_000) return known.token
+  const shared = renewing.get(account.refreshToken)
+  if (shared) return shared
+  const renewal = renewToken(account)
+  renewing.set(account.refreshToken, renewal)
+  try {
+    return await renewal
+  } finally {
+    renewing.delete(account.refreshToken)
+  }
+}
+
+// Google refusing the sign-in marks the account "signed out" (Settings).
+async function renewToken(account: GmailAccount): Promise<string> {
+  const { email } = account
   const res = await tokenRequest({ refresh_token: account.refreshToken })
   const answer = await res.text()
   // Removed or signed in again meanwhile: this answer is for a sign-in that's gone. With a new
@@ -230,8 +246,13 @@ const isBusy = ({ status = 0, message = '' }: GmailError) =>
 export const errorDetails = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 // Calls the Gmail API for an account (JSON in, JSON out), e.g. gmailApi(email, 'messages').
-export const gmailApi = (email: string, path: string, init: RequestInit = {}) =>
-  googleApi(email, `https://gmail.googleapis.com/gmail/v1/users/me/${path}`, init, { name: `Gmail ${path}` })
+export const gmailApi = (email: string, path: string, init: RequestInit = {}, timeoutMs?: number) =>
+  googleApi(email, `https://gmail.googleapis.com/gmail/v1/users/me/${path}`, init, { name: `Gmail ${path}`, timeoutMs })
+
+// Downloads a part kept apart from its message: an attached file, a picture, a long text (base64url)
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000 // up to 25 MB, on a slow connection too
+export const gmailDownload = async (email: string, messageId: string, attachmentId: string): Promise<string> =>
+  (await gmailApi(email, `messages/${messageId}/attachments/${attachmentId}`, {}, DOWNLOAD_TIMEOUT_MS)).data
 
 // Calls a Google API with an account's sign-in (JSON in, JSON out): Gmail, Pub/Sub. If Google
 // rejects the access token, gets a fresh one and tries once more. Errors carry the HTTP status.
@@ -244,24 +265,25 @@ export async function googleApi(
   const send = async () => {
     const token = await accessToken(email)
     try {
-      return await fetch(url, {
+      const res = await fetch(url, {
         ...init,
         cache: 'no-store', // emails never kept in the browser's cache files (Google doesn't forbid it)
         signal: AbortSignal.timeout(timeoutMs),
         headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}` }, // i18n-ok
       })
+      return { token, res, text: await res.text() }
     } catch (error) {
-      // No answer at all (no network, timed out)
+      // No answer at all (no network, timed out), or cut halfway
       throw Object.assign(new Error(`${name}: ${error}`), { offline: true })
     }
   }
-  let res = await send()
+  let { token, res, text } = await send()
   if (res.status === 401) {
-    accessTokens.delete(email)
-    res = await send()
+    if (accessTokens.get(email)?.token === token) accessTokens.delete(email) // else already renewed
+    ;({ res, text } = await send())
   }
   if (!res.ok) {
-    let reason = await res.text()
+    let reason = text
     try {
       reason = JSON.parse(reason).error?.message ?? reason // Google's errors: { error: { message } }
     } catch {
@@ -269,6 +291,5 @@ export async function googleApi(
     }
     throw Object.assign(new Error(t('{name} failed ({status}): {reason}', { name, status: res.status, reason })), { status: res.status })
   }
-  const text = await res.text()
   return text ? JSON.parse(text) : null
 }

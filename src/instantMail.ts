@@ -131,8 +131,9 @@ function readVersion(data: string | undefined) {
 }
 
 // One round: renew the watches if due, ask the queue, check the mail if a signal came.
-// Returns how long to wait before the next round.
-async function round(): Promise<number> {
+// Returns how long to wait before the next round. running: false once Mail is turned off, which
+// can happen while the queue waits: its signals stay there, for when Mail is back on.
+async function round(running: () => boolean): Promise<number> {
   const projectId = loadProjectId()
   const collector = loadAccounts().find((a) => a.pubsub && !a.expired)
   if (!projectId) {
@@ -152,6 +153,7 @@ async function round(): Promise<number> {
     { method: 'POST', body: JSON.stringify({ maxMessages: 20 }) },
     { name: 'Pub/Sub pull', timeoutMs: PULL_TIMEOUT_MS },
   )
+  if (!running()) return 0
   const notFor = failing.length ? t(' · not for {emails} (checked every minute)', { emails: failing.join(', ') }) : ''
   setStatus({ ok: true, text: t('Instant mail: on (via {email})', { email: collector.email }) + notFor })
   const received: Received[] = answer?.receivedMessages ?? []
@@ -187,8 +189,9 @@ export function startInstantMail() {
     while (running) {
       let wait: number
       try {
-        wait = await round()
+        wait = await round(() => running)
       } catch (error) {
+        if (!running) return
         const reason = error instanceof Error ? error.message : String(error)
         setStatus({ ok: false, text: t('Instant mail: not working ({reason}) · checking every minute', { reason }) })
         wait = RETRY_MS
@@ -198,6 +201,7 @@ export function startInstantMail() {
   })()
   return () => {
     running = false
+    setStatus({ ok: false, text: '' }) // updates too no longer count on the queue (updateSignal.ts)
     window.clearTimeout(restartTimer)
     wake?.()
     window.removeEventListener('instant-mail-change', restart)

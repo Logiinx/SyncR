@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText, loadAccounts } from './gmail'
 import { showError } from './hiccups'
 import { fetchAlert, QUERY, type MailAlert } from './mailAlerts'
+import { goneMail, mapLimited, MAX_PARALLEL } from './mapLimited'
 import { isPcApp } from './platform'
 
 // The Mail tab's list (MailView.tsx): the last 50 mails in Primary of each Gmail account that's
@@ -39,10 +40,6 @@ export type MailboxRow = MailAlert & { unread: boolean; archived?: boolean } // 
 // whether trying again can help (a signed-out account stays listed until it signs in again)
 export type MailboxError = { email: string; text: string; details: string; retry: boolean }
 
-// Gmail refuses an account's requests when too many run at once (it fails the load, e.g. at
-// start, when the minute check's mailbox-change starts a second load during the first one)
-export const MAX_PARALLEL = 10
-
 // A mail's sender, subject… never change: fetched once. The request itself is kept, so
 // overlapping loads share it; a failed one is dropped (asked again next time). Only the KEEP
 // most recently listed are kept (the PC app runs for weeks): every load lists its mails again,
@@ -64,20 +61,6 @@ function cachedAlert(email: string, id: string) {
   return alert
 }
 
-// Like Promise.all(items.map(fn)), with at most `limit` running at a time
-export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
-  const results: R[] = []
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++
-      results[i] = await fn(items[i])
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return results
-}
-
 async function listIds(email: string, query: string): Promise<string[]> {
   const list = await gmailApi(email, `messages?q=${encodeURIComponent(query)}&maxResults=${MAX_ROWS}`)
   return (list?.messages ?? []).map((m: { id: string }) => m.id)
@@ -95,12 +78,8 @@ async function loadInbox() {
     try {
       const [recent, unread] = await Promise.all([listIds(email, RECENT), listIds(email, QUERY)])
       const unreadIds = new Set(unread)
-      rows.push(
-        ...(await mapLimited([...new Set([...recent, ...unread])], MAX_PARALLEL, async (id) => ({
-          ...(await cachedAlert(email, id)),
-          unread: unreadIds.has(id),
-        }))),
-      )
+      const mails = await mapLimited([...new Set([...recent, ...unread])], MAX_PARALLEL, (id) => cachedAlert(email, id).catch(goneMail))
+      rows.push(...mails.filter((mail) => mail !== null).map((mail) => ({ ...mail, unread: unreadIds.has(mail.id) })))
     } catch (error) {
       console.error(error)
       errors.push({ email, text: gmailErrorText(error), details: errorDetails(error), retry: gmailErrorPasses(error) })
@@ -165,6 +144,8 @@ export function startMailbox() {
     started = false
     window.clearTimeout(first)
     window.clearTimeout(retryTimer)
+    lastLoad++ // a load still running is dropped (it would try again if it failed)
+    setMailbox({ loading: false })
     for (const event of EVENTS) window.removeEventListener(event, refreshMailbox)
   }
 }

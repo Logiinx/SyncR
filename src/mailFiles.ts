@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { decimal, t } from './i18n'
-import { gmailApi } from './gmail'
+import { gmailDownload } from './gmail'
 import type { MailAlert, MailFile } from './mailAlerts'
 import { isPcApp } from './platform'
 
@@ -33,7 +33,7 @@ export function fileSize(bytes: number) {
 // The file as Gmail gives it (base64url text), from the message or downloaded apart. The
 // desktop app decodes it in Rust (lib.rs).
 async function fileData(alert: MailAlert, file: MailFile): Promise<string> {
-  return file.data ?? (await gmailApi(alert.account, `messages/${alert.id}/attachments/${file.attachmentId}`)).data
+  return file.data ?? (await gmailDownload(alert.account, alert.id, file.attachmentId!))
 }
 
 // Opened in its normal program (lib.rs, open_attachment). The browser version (development)

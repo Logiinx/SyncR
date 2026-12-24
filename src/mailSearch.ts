@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText } from './gmail'
 import { fetchMail } from './mailAlerts'
-import { mapLimited, MAX_PARALLEL, type MailboxError, type MailboxRow } from './mailbox'
+import type { MailboxError, MailboxRow } from './mailbox'
+import { goneMail, mapLimited, MAX_PARALLEL } from './mapLimited'
 
 // The Mail tab's search box: Gmail's own search (words, from:, has:attachment…), so archived and
 // old mail too, in the accounts ticked there. Not in Spam or Trash (Gmail's rule), nor drafts.
@@ -15,12 +16,6 @@ export const MIN_LETTERS = 2
 type Found = { email: string; rows: MailboxRow[]; next?: string; error?: MailboxError }
 
 const gmailQuery = (text: string, unreadOnly: boolean) => `(${text}) -in:drafts${unreadOnly ? ' is:unread' : ''}` // i18n-ok
-
-// Deleted between Gmail's list and this question: left out
-const goneMail = (error: { status?: number }) => {
-  if (error.status !== 404) throw error
-  return null
-}
 
 // The next page of an account. stale: the search changed meanwhile, nothing more is asked.
 async function nextPage(found: Found, query: string, stale: () => boolean): Promise<Found> {
