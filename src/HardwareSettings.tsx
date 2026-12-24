@@ -25,6 +25,7 @@ import {
   useHardware,
   useHardwareReadings,
   sensorLabel,
+  toFahrenheit,
   valueText,
 } from './hardware'
 
@@ -190,7 +191,7 @@ const HEAT_CLASS = ['', ' warm', ' hot']
 // stay under red: a limit that would cross the other one isn't saved.
 function LimitsRow({ sensor, label, settings }: { sensor: HotSensor; label: string; settings: HardwareSettingsType }) {
   const limits = settings.limits[sensor]
-  const shown = (celsius: number) => String(Math.round(settings.fahrenheit ? (celsius * 9) / 5 + 32 : celsius))
+  const shown = (celsius: number) => String(Math.round(settings.fahrenheit ? toFahrenheit(celsius) : celsius))
   const field = (index: 0 | 1) => (
     <LimitField
       key={`${index}-${settings.fahrenheit}`}

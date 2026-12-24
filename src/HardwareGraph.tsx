@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { Cpu, Settings } from 'lucide-react'
 import { clockTime } from './dates'
-import { HOT_SENSORS, nextHeat, storedHardware, type HardwareReadings, type HotSensor, type MenuChoice } from './hardware'
+import { HOT_SENSORS, nextHeat, storedHardware, toFahrenheit, type HardwareReadings, type HotSensor, type MenuChoice } from './hardware'
 import { addReading, highest, HISTORY_KEY, loadHistory, scale, SLICE, SLICES, slices, sliceTime, type HistorySensor } from './hardwareHistory'
 import { decimal, t } from './i18n'
 import { read, write } from './localState'
@@ -95,7 +95,7 @@ export default function HardwareGraph({ anchor, x, y, send, onSettings, onClose 
   const text = (sensor: HistorySensor, n: number | null) => {
     if (n === null) return '—'
     if (!isHot(sensor)) return t('{n} W', { n: decimal(n, 0) })
-    return settings.fahrenheit ? t('{n} °F', { n: decimal(fahrenheit(n), 0) }) : t('{n} °C', { n: decimal(n, 0) })
+    return settings.fahrenheit ? t('{n} °F', { n: decimal(toFahrenheit(n), 0) }) : t('{n} °C', { n: decimal(n, 0) })
   }
   // From the rounded number: "75 °C" with the limit at 75 is orange, never white
   const heatClass = (sensor: HistorySensor, n: number | null) =>
@@ -165,8 +165,6 @@ export default function HardwareGraph({ anchor, x, y, send, onSettings, onClose 
   )
 }
 
-const fahrenheit = (celsius: number) => (celsius * 9) / 5 + 32
-
 interface Line {
   sensor: HistorySensor
   peak: { value: number; at: number }
@@ -175,10 +173,10 @@ interface Line {
 
 // One line per reading, broken where nothing was recorded (PC asleep, module off), with a dot on
 // its peak (the dots follow the mouse instead while it's there)
-function Graph({ lines, slice, fahrenheit: inF, power, hover, onHover }: { lines: Line[]; slice: number; fahrenheit: boolean; power: boolean; hover: number | null; onHover: (index: number | null) => void }) {
-  const shown = (n: number) => (inF && !power ? fahrenheit(n) : n)
+function Graph({ lines, slice, fahrenheit, power, hover, onHover }: { lines: Line[]; slice: number; fahrenheit: boolean; power: boolean; hover: number | null; onHover: (index: number | null) => void }) {
+  const shown = (n: number) => (fahrenheit && !power ? toFahrenheit(n) : n)
   const all = lines.flatMap(({ values }) => values.filter((n) => n !== null)).map(shown)
-  const levels = scale(all.length > 0 ? all : [0], power ? [20, 50, 100, 200] : [inF ? 40 : 20], power)
+  const levels = scale(all.length > 0 ? all : [0], power ? [20, 50, 100, 200] : [fahrenheit ? 40 : 20], power)
   const xOf = (index: number) => LEFT + (index / (SLICES - 1)) * (GRAPH_W - LEFT)
   const yOf = (n: number) => levelY(levels, shown(n))
   const from = sliceTime(0, slice)

@@ -391,8 +391,10 @@ export function valueText(sensor: Sensor, r: HardwareReadings): string | null {
   }
 }
 
+export const toFahrenheit = (celsius: number) => (celsius * 9) / 5 + 32
+
 function temperatureText(celsius: number) {
-  return current.fahrenheit ? t('{n} °F', { n: decimal((celsius * 9) / 5 + 32, 1) }) : t('{n} °C', { n: decimal(celsius, 1) })
+  return current.fahrenheit ? t('{n} °F', { n: decimal(toFahrenheit(celsius), 1) }) : t('{n} °C', { n: decimal(celsius, 1) })
 }
 
 function wattsText(watts: number) {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { storedHardware } from './hardware'
+import { storedHardware, toFahrenheit } from './hardware'
 import { decimal, percentText, t } from './i18n'
 import { overlayWords, type PerformanceOverlaySettings } from './performanceOverlay'
 import { Drawing } from './SettingsDrawings'
@@ -21,7 +21,7 @@ const GPU = { celsius: 58, load: 97 }
 const VERSION = '310.9'
 const LETTER = 'L' // a DLSS preset
 
-const degrees = (celsius: number) => Math.round(storedHardware().fahrenheit ? (celsius * 9) / 5 + 32 : celsius)
+const degrees = (celsius: number) => Math.round(storedHardware().fahrenheit ? toFahrenheit(celsius) : celsius)
 
 function dlssText({ dlssVersion, dlssPreset }: Settings, short: boolean) {
   const preset = short && dlssVersion ? LETTER : overlayWords().preset.replace('{letter}', LETTER)
