@@ -4,10 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-24
+
 **Application**
 - **Nouveau :** Langue du clavier : ajoutez une application par son fichier (PC uniquement)
-- **Amélioré :** thèmes des widgets nommés comme ceux de l’app : Gris foncé, OLED (PC uniquement)
 - **Amélioré :** un fichier illisible n’arrête plus l’envoi des autres (téléphone ↔ PC)
+- **Amélioré :** thèmes des widgets nommés comme ceux de l’app : Gris foncé, OLED (PC uniquement)
 - **Corrigé :** envoi de fichiers du téléphone vers le PC
 - **Corrigé :** téléphone : la connexion pouvait proposer « Envoyer au PC »
 - **Corrigé :** réglages du widget Spotify grisés alors que le plein écran s’en sert (PC uniquement)
