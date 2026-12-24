@@ -4,7 +4,7 @@ import { Extension, ReactRenderer, type Editor, type JSONContent } from '@tiptap
 import { PluginKey } from '@tiptap/pm/state'
 import { Suggestion, type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { ChevronRight, FileText, FoldVertical, Heading } from 'lucide-react'
-import { db, noteTitle, saveNoteContent } from './db'
+import { changeSavedNote, db, noteTitle } from './db'
 import { noteLinkHref } from './noteLinks'
 import { mountPopup, popupBack } from './slashMenu'
 import { closeCopy } from './animations'
@@ -119,15 +119,15 @@ function ensureBlockId(item: PickItem, editor: Editor): string | null {
     }
     editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'blockId', blockId).setMeta('addToHistory', false))
   } else {
-    db.notes.get(item.noteId).then((note) => {
-      if (!note?.content) return
+    void changeSavedNote(item.noteId, (note) => {
+      if (!note.content) return null
       const content = structuredClone(note.content)
       let node: JSONContent | undefined = content
       for (const index of item.path) node = node?.content?.[index]
       // The note may have changed since the list was shown (e.g. sync): check it's still that part
-      if (node?.type !== (item.kind === 'heading' ? 'heading' : 'details')) return
+      if (node?.type !== (item.kind === 'heading' ? 'heading' : 'details')) return null
       node.attrs = { ...node.attrs, blockId }
-      return saveNoteContent(note.id, content, note.text)
+      return { content, text: note.text }
     })
   }
   return blockId

@@ -280,6 +280,36 @@ function waitForProxy(url: string) {
   })
 }
 
+// Links that got no answer (offline, the proxy busy): plain meanwhile, asked again once back online,
+// or after 10 minutes, then 20, 40…
+const RETRY_FIRST = 10 * 60_000
+const unanswered = new Set<string>()
+let retryAfter = RETRY_FIRST
+let retryTimer: number | undefined
+let watchingOnline = false
+function askLater(url: string) {
+  if (!previews.has(url)) previews.set(url, null)
+  unanswered.add(url)
+  retryTimer ??= window.setTimeout(() => {
+    retryAfter *= 2
+    askUnanswered()
+  }, retryAfter)
+  if (watchingOnline) return
+  watchingOnline = true
+  window.addEventListener('online', () => {
+    retryAfter = RETRY_FIRST
+    askUnanswered()
+  })
+}
+
+function askUnanswered() {
+  window.clearTimeout(retryTimer)
+  retryTimer = undefined
+  const urls = [...unanswered]
+  unanswered.clear()
+  for (const url of urls) void ask(url)
+}
+
 // Removes the cards not shown for UNUSED_FOR (links removed, old notes): they'd pile up forever.
 // By when it was last shown, not read: a proxy down for weeks mustn't lose the cards still in use.
 export async function removeUnusedPreviews() {
@@ -310,8 +340,8 @@ async function ask(url: string) {
       return void (row || previews.set(url, null))
     }
     const response = await readPage(url)
-    // An older proxy without /preview (404) or a hiccup: plain link until the app starts again
-    if (!response.ok) return void (row || previews.set(url, null))
+    // An older proxy without /preview (404) or a hiccup
+    if (!response.ok) return askLater(url)
     const answer = await response.json()
     const preview: LinkPreview | null = answer.error ? null : answer
     // Keep an older card rather than replacing it with nothing (unless the proxy changed since)
@@ -320,7 +350,7 @@ async function ask(url: string) {
     previews.set(url, preview)
     redrawSoon()
   } catch {
-    if (!previews.has(url)) previews.set(url, null) // offline: plain link
+    askLater(url) // offline
   } finally {
     asking.delete(url)
   }

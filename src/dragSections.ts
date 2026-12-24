@@ -2,7 +2,7 @@ import { Extension, type CommandProps } from '@tiptap/react'
 import { t } from './i18n'
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorState } from '@tiptap/pm/state'
-import type { ResolvedPos, Slice } from '@tiptap/pm/model'
+import type { Node as PMNode, ResolvedPos, Slice } from '@tiptap/pm/model'
 import type { EditorView } from '@tiptap/pm/view'
 import { currentZoom } from './appearance'
 
@@ -47,6 +47,7 @@ interface Press {
   summary: HTMLElement // the title that was pressed
   section: HTMLElement // its section
   from: number | null // the section's position in the document, once dragging
+  doc?: PMNode // the document it was found in (sync can change it during the drag)
   drop: Drop | null
   wandered?: boolean // touch: the finger left its spot while dragging (so letting go isn't "in place")
   holdTimer?: number
@@ -416,6 +417,7 @@ class SectionDragger {
     if (press.touch && Math.hypot(e.clientX - press.x, e.clientY - press.y) > TOUCH_SLOP) press.wandered = true
     this.autoScroll(e.clientY)
     this.moveGhost(e.clientY)
+    if (!this.stillThere(press)) return this.cancel()
     press.drop = this.findDrop(e.clientX, e.clientY, press.from!)
     this.showLine(press.drop)
   }
@@ -425,6 +427,11 @@ class SectionDragger {
     if (!press || e.pointerId !== press.pointerId) return
     // Touch: held, then let go where it was pressed = edit the title (no right-click on a phone)
     const inPlace = press.touch && !press.wandered && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= TOUCH_SLOP
+    if (press.from !== null) {
+      const { doc } = press
+      if (!this.stillThere(press)) return this.cancel()
+      if (press.doc !== doc) press.drop = this.findDrop(e.clientX, e.clientY, press.from)
+    }
     if (press.from !== null && !inPlace) {
       if (press.drop) this.move(press.from, press.drop.pos, press.section.classList.contains('is-open'))
     } else if (press.from === null && !press.editing) {
@@ -474,6 +481,7 @@ class SectionDragger {
     if (!press) return
     press.from = this.sectionPos(press.section)
     if (press.from === null) return this.cancel()
+    press.doc = this.view.state.doc
     window.clearTimeout(press.holdTimer)
     this.wrapper.classList.add('dragging-section')
     this.frame(null)
@@ -521,6 +529,15 @@ class SectionDragger {
     this.line.hidden = true
     this.wrapper.classList.remove('dragging-section')
     this.press = null
+  }
+
+  // While dragging: the note changed meanwhile (sync), so the section is looked for again.
+  // False: it's gone, or was written anew.
+  stillThere(press: Press) {
+    if (press.doc === this.view.state.doc) return true
+    press.doc = this.view.state.doc
+    press.from = this.sectionPos(press.section)
+    return press.from !== null
   }
 
   // Position of the section node in the document (null if it's gone)

@@ -174,8 +174,9 @@ function App() {
     window.addEventListener('open-board', open)
     return () => window.removeEventListener('open-board', open)
   }, [setBoardOpen, setSidebarOpen])
-  // Only a brand-new note gets the cursor automatically
+  // Only a brand-new note gets the cursor automatically, until another tab is opened
   const [newNoteId, setNewNoteId] = useState<string | null>(null)
+  if (newNoteId && newNoteId !== activeId) setNewNoteId(null)
   // tab: right-clicked in the tab row (Pin, Close…), not in the notes list
   const [menu, setMenu] = useState<{ noteId: string; x: number; y: number; tab?: boolean } | null>(null)
   const [dialog, setDialog] = useState<DialogRequest | null>(null)
