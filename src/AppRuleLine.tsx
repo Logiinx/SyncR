@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Trash2 } from 'lucide-react'
 import { iconFor, type Icons } from './appIcons'
+import ContextMenu from './ContextMenu'
 import { firstLetter } from './MailCards'
 import { SettingRow } from './SettingsCard'
 import { FillSwitch } from './tabLines'
@@ -63,6 +64,25 @@ export default function AppRuleLine({ icon, name, title, detail, on, onChange, o
       {open && <fieldset className="settings-part" disabled={!on}>{children}</fieldset>}
     </div>
   )
+}
+
+// Right-click on an app's line: Delete (no question: quickly added again). onMenu(id) goes on the
+// line, deleteMenu in the list.
+export function useDeleteMenu(onDelete: (id: string) => void) {
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  const onMenu = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault()
+    setMenu({ id, x: e.clientX, y: e.clientY })
+  }
+  const deleteMenu = menu && (
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      onClose={() => setMenu(null)}
+      items={[{ label: t('Delete'), icon: Trash2, danger: true, onClick: () => onDelete(menu.id) }]}
+    />
+  )
+  return { onMenu, deleteMenu }
 }
 
 // An app's icon, saved at exactly the screen pixels it's drawn at (appIcons.ts iconFor). None yet

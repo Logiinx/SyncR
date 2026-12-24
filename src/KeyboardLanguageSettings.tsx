@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
 import { ICON_SIZES } from './appIcons'
 import AddAppRow from './AddAppRow'
-import AppRuleLine, { AppIcon, TitleRows, appColor } from './AppRuleLine'
-import ContextMenu from './ContextMenu'
+import AppRuleLine, { AppIcon, TitleRows, appColor, useDeleteMenu } from './AppRuleLine'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
@@ -53,7 +51,7 @@ export default function KeyboardLanguageSection() {
 function LanguageApps({ apps }: { apps: LanguageApp[] }) {
   const [languages, setLanguages] = useState<KeyboardLanguage[] | null>(null) // Windows' own (null: not read yet)
   const [open, setOpen] = useState<string | null>(null) // the app whose settings show
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null) // right-click: Delete
+  const { onMenu, deleteMenu } = useDeleteMenu(deleteLanguageApp)
   useEffect(() => {
     let gone = false
     readOpenApps().then((found) => !gone && setLanguages(found.languages), console.error)
@@ -81,10 +79,7 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
           languages={languages}
           open={open === app.id}
           onOpen={() => setOpen(open === app.id ? null : app.id)}
-          onMenu={(e) => {
-            e.preventDefault()
-            setMenu({ id: app.id, x: e.clientX, y: e.clientY })
-          }}
+          onMenu={onMenu(app.id)}
         />
       ))}
       <AddAppRow
@@ -93,20 +88,12 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
         read={readApps}
         onPick={pick}
       />
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[{ label: t('Delete'), icon: Trash2, danger: true, onClick: () => deleteLanguageApp(menu.id) }]}
-        />
-      )}
+      {deleteMenu}
     </>
   )
 }
 
-// One app: its line (icon, name, its language), and once opened its settings under it. Right-click:
-// Delete (no question: quickly added again).
+// One app: its line (icon, name, its language), and once opened its settings under it
 function LanguageAppLine({ app, color, languages, open, onOpen, onMenu }: {
   app: LanguageApp
   color: string

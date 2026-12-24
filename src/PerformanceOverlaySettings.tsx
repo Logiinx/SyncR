@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { useEffect } from 'react'
 import AddAppRow from './AddAppRow'
 import { useAdminHelper } from './adminHelper'
 import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
-import AppRuleLine, { AppIcon, appColor } from './AppRuleLine'
-import ContextMenu from './ContextMenu'
+import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow, type ReadingsRow } from './PerformanceOverlayDrawings'
 import ShortcutRow from './ShortcutRow'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
@@ -127,11 +125,10 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
   )
 }
 
-// The exceptions, both ways: a line per app, its switch, and Add. Right-click: Delete (no question:
-// quickly added again).
+// The exceptions, both ways: a line per app, its switch, and Add
 function OverlayApps() {
   const apps = useOverlayApps()
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  const { onMenu, deleteMenu } = useDeleteMenu(deleteOverlayApp)
   // The apps open now give the list the icon sizes it misses (SyncR's scale or a screen changed)
   useEffect(() => void readAppsToAdd().catch(console.error), [])
   return (
@@ -144,10 +141,7 @@ function OverlayApps() {
           detail={app.on ? t('Shows, even in a window') : t('Never shows')}
           on={app.on}
           onChange={(on) => switchOverlayApp(app.id, on)}
-          onMenu={(e) => {
-            e.preventDefault()
-            setMenu({ id: app.id, x: e.clientX, y: e.clientY })
-          }}
+          onMenu={onMenu(app.id)}
           color={appColor(index)}
         />
       ))}
@@ -158,14 +152,7 @@ function OverlayApps() {
         onPick={addOverlayApp}
         onFile={() => void addOverlayFile().catch(console.error)}
       />
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[{ label: t('Delete'), icon: Trash2, danger: true, onClick: () => deleteOverlayApp(menu.id) }]}
-        />
-      )}
+      {deleteMenu}
     </>
   )
 }

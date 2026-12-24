@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
 import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
-import AppRuleLine, { AppIcon, TitleRows, appColor } from './AppRuleLine'
-import ContextMenu from './ContextMenu'
+import AppRuleLine, { AppIcon, TitleRows, appColor, useDeleteMenu } from './AppRuleLine'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import ShortcutRow, { CornersRow } from './ShortcutRow'
 import { shortcutName, useShortcutText } from './shortcuts'
@@ -59,11 +57,7 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
   const { screens, ratio } = layout(monitors, main, names)
   const [open, setOpen] = useState<string | null>(null) // the app whose settings show
   const [hot, setHot] = useState<string | null>(null) // the app under the mouse, on the picture or in the list
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null) // right-click: Delete
-  const onMenu = (id: string) => (e: React.MouseEvent) => {
-    e.preventDefault()
-    setMenu({ id, x: e.clientX, y: e.clientY })
-  }
+  const { onMenu, deleteMenu } = useDeleteMenu(deleteWindowApp)
   const screenOf = (app: WindowApp) => screens.find((screen) => screen.monitor && screen.path === app.place.screen)
 
   return (
@@ -114,20 +108,13 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
           onMenu={onMenu(app.id)}
         />
       ))}
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[{ label: t('Delete'), icon: Trash2, danger: true, onClick: () => deleteWindowApp(menu.id) }]}
-        />
-      )}
+      {deleteMenu}
     </>
   )
 }
 
 // One saved app: its line (icon, name, where it goes), and once opened its settings under it.
-// Right-click: Delete (no question: its shortcut saves it again). Its switch leaves the app's windows
+// Its switch leaves the app's windows
 // alone and keeps the rest; Position and Size both turned off do nothing, so they turn it off too.
 function SavedWindow({ app, color, screen, open, hot, onOpen, onHot, onMenu }: {
   app: WindowApp
