@@ -555,11 +555,13 @@ fn watch_mouse(app: tauri::AppHandle, on: bool) {
   }
   std::thread::spawn(move || {
     let (mut last_point, mut active, mut away) = (None, Instant::now(), false);
+    // Asked once: a question to a Tauri window wakes the main thread, and this looks 4 times a second
+    let Some(handle) = app.get_window(VIDEO_WINDOW).and_then(|window| window_handle(&window)) else { return };
     while MOUSE_TURN.load(Ordering::SeqCst) == turn {
       std::thread::sleep(Duration::from_millis(250));
       let Some(window) = app.get_window(VIDEO_WINDOW) else { break };
       let Some(bar) = window.get_webview(VIDEO_BAR) else { break };
-      let Some((point, over_window, over_bar)) = mouse_spot(&window, &bar) else { continue };
+      let Some((point, over_window, over_bar)) = mouse_spot(handle) else { continue };
       let moved = last_point.is_some_and(|last| last != point);
       last_point = Some(point);
       if over_bar || (over_window && moved) || video_extensions::menu_or_popup_open(&app) {
@@ -574,29 +576,44 @@ fn watch_mouse(app: tauri::AppHandle, on: bool) {
   });
 }
 
-// Where the mouse is, whether it's over the video window (not another window in front of it), and
-// whether it's over the bar
+// Windows' own number for the window: good on any thread, without asking the main one again
 #[cfg(windows)]
-fn mouse_spot(window: &tauri::Window, bar: &tauri::Webview) -> Option<((i32, i32), bool, bool)> {
+fn window_handle(window: &tauri::Window) -> Option<isize> {
+  window.hwnd().ok().map(|hwnd| hwnd.0 as isize)
+}
+
+// Where the mouse is, whether it's over the video window (not another window in front of it), and
+// whether it's over the bar. Asks only Windows, never the main thread.
+#[cfg(windows)]
+fn mouse_spot(window: isize) -> Option<((i32, i32), bool, bool)> {
   use windows_sys::Win32::{
-    Foundation::POINT,
+    Foundation::{HWND, POINT},
+    Graphics::Gdi::ScreenToClient,
     UI::WindowsAndMessaging::{GetAncestor, GetCursorPos, WindowFromPoint, GA_ROOT},
   };
-  let (hwnd, client, size) = (window.hwnd().ok()?, window.inner_position().ok()?, bar.size().ok()?);
   let mut point = POINT { x: 0, y: 0 };
   if unsafe { GetCursorPos(&mut point) } == 0 {
     return None;
   }
-  let over_window = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) } as isize == hwnd.0 as isize;
-  let (x, y) = (point.x - client.x, point.y - client.y);
-  let over_bar = over_window && x >= 0 && y >= 0 && x < size.width as i32 && y < size.height as i32;
+  let over_window = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) } as isize == window;
+  let mut inside = point;
+  let over_bar = over_window
+    && unsafe { ScreenToClient(window as HWND, &mut inside) } != 0
+    && (0..BAR_PIXELS.load(std::sync::atomic::Ordering::Relaxed) as i32).contains(&inside.y);
   Some(((point.x, point.y), over_window, over_bar))
 }
 
 #[cfg(not(windows))]
-fn mouse_spot(_window: &tauri::Window, _bar: &tauri::Webview) -> Option<((i32, i32), bool, bool)> {
+fn window_handle(_window: &tauri::Window) -> Option<isize> {
   None
 }
+
+#[cfg(not(windows))]
+fn mouse_spot(_window: isize) -> Option<((i32, i32), bool, bool)> {
+  None
+}
+
+static BAR_PIXELS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0); // the bar's height on screen now (0 in full screen)
 
 // Bar on top and the site below. In full screen (the player's button: Tauri does it by itself)
 // only the site.
@@ -613,6 +630,7 @@ fn place_video_pages(window: &tauri::Window, bar_height: f64) {
   }
   let fullscreen = window.is_fullscreen().unwrap_or(false);
   let top = if fullscreen { 0 } else { ((bar_height * scale).round() as u32).min(size.height) };
+  BAR_PIXELS.store(top, std::sync::atomic::Ordering::Relaxed);
   let _ = if fullscreen { bar.hide() } else { bar.show() };
   let _ = bar.set_bounds(Rect {
     position: PhysicalPosition::new(0, 0).into(),

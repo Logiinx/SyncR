@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** folders can file new videos by themselves: Edit folder → File by itself
 - **New:** ✦ on a video its folder filed: why on hover, right-click to put it back
 - **New:** see and change your folders’ rules: Settings → Video → Sorting into folders
+- **Better:** a paused video hardly uses the processor any more
 - **Changed:** a folder’s words and what it learned moved there from its window
 - **Small fixes:** folder names cut cleanly in a channel’s latest videos
 

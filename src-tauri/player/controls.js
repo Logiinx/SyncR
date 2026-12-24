@@ -1330,7 +1330,30 @@ function playerControls(env, media) {
     }
     video.addEventListener('volumechange', setSoundLevel)
     routeSound()
+    if (video.paused) restSound()
   }
+  // Paused, it would go on computing silence (with noise removal, about 3 % of a processor core), so
+  // it rests a moment after the pause and wakes as soon as the video plays. resting: asked to rest,
+  // even if not there yet (a play right then must still wake it, or the video would be silent).
+  const REST_AFTER = 2000 // ms: a short pause changes nothing
+  let resting = false
+  let restTimer = 0
+  function restSound() {
+    clearTimeout(restTimer)
+    restTimer = setTimeout(() => {
+      if (!sound?.source || !video.paused) return
+      resting = true
+      sound.context.suspend().catch(() => {})
+    }, REST_AFTER)
+  }
+  function wakeSound() {
+    clearTimeout(restTimer)
+    if (!resting) return
+    resting = false
+    sound.context.resume().catch(() => {})
+  }
+  video.addEventListener('pause', restSound)
+  for (const kind of ['play', 'playing']) video.addEventListener(kind, wakeSound)
   function routeSound() {
     if (!sound?.source) return
     setStrength()
@@ -1391,7 +1414,7 @@ function playerControls(env, media) {
       }
     }
     if (!sound) return
-    if (sound.context.state === 'suspended') {
+    if (sound.context.state === 'suspended' && !resting) {
       sound.context.resume().catch(() => {})
       const retry = () => sound.context.resume().catch(() => {})
       window.addEventListener('pointerdown', retry, { capture: true, once: true })
