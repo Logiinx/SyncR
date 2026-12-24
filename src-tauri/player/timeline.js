@@ -81,6 +81,7 @@ $('skip').onclick = () => {
 let games = [] // { at: seconds, name, picture }, one per change: Twitch can list the same game twice in a row
 let showGames = stored('player.gameChanges', 1) === 1
 function noteGames(moments, videoGame) {
+  const before = JSON.stringify(games)
   const list = moments
     .map(({ node }) => ({ at: node.positionMilliseconds / 1000, name: node.details?.game?.displayName, picture: node.details?.game?.boxArtURL }))
     .filter((game) => game.name && game.at >= 0)
@@ -89,7 +90,11 @@ function noteGames(moments, videoGame) {
   // A stream with one game has no changes: only the video's own game is known
   if (!games.length && videoGame?.displayName) games = [{ at: 0, name: videoGame.displayName, picture: videoGame.boxArtURL }]
   drawMarks()
+  // A live stream's list can change: the button's picture and the open list with it
+  const changed = JSON.stringify(games) !== before
+  if (changed) gameShown = -1
   drawGamesButton()
+  if (changed && gamesOpen()) openGames()
 }
 // A stream with one game has nothing to tell
 const gamesShown = () => showGames && games.length > 1

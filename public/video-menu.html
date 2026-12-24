@@ -447,7 +447,8 @@
     } else {
       if (state.names) povNames = state.names
       if (state.reset) stopPov()
-      if (state.problem) {
+      // Closed or Escape meanwhile: nobody waits for that answer anymore
+      if (state.problem && povLooking) {
         povLooking = false
         povProblem = state.problem
         setTimeout(() => povInput?.focus())

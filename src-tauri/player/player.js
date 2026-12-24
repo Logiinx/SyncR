@@ -519,7 +519,7 @@ const noteWay = (url, way) => {
 // A failure that may pass (no answer, timeout 408, too many requests 429, Twitch busy 5xx; our
 // network failures arrive as 502), unlike a refusal (other 4xx), which is final for that copy
 const passing = (status) => !status || status === 408 || status === 429 || status >= 500
-const CHECKS_AT_ONCE = 6
+const CHECKS_AT_ONCE = 12
 // A piece's original sound, after a passing failure (PieceLoader): tried again until this long
 // before it plays (pieces load ~30 s ahead), but at least the first and at most the second number
 const UNCUT_MARGIN = 5000 // ms
@@ -764,7 +764,10 @@ function checkMp4(queue) {
 
 // When a quality's list loads or it starts playing: all its muted pieces not asked yet, a few at a
 // time, the bar redrawn as answers come. Only the quality playing (hls.js reads others' lists too).
-// .mp4 videos: a few of them for all (checkMp4).
+// .mp4 videos: a few of them for all (checkMp4). One line of questions for the page: a later call
+// (the list read again, another quality) replaces what waits instead of asking beside it.
+let checkQueue = []
+let checksRunning = 0
 let mutedTimer = null
 const drawMutedSoon = () => { mutedTimer ??= setTimeout(() => { mutedTimer = null; drawMuted() }, 300) }
 function checkUncut(pieces) {
@@ -774,15 +777,18 @@ function checkUncut(pieces) {
   if (pieceOf(queue[0].url).kind === 'mp4' && !mp4Mixed) return checkMp4(queue)
   const now = video.currentTime
   const distance = (one) => (one.start + one.duration < now ? now - one.start - one.duration : Math.max(one.start - now, 0))
-  queue.sort((a, b) => distance(a) - distance(b))
+  if (!queue[0].url.startsWith(playingFolder())) return // another quality: asked once it plays
+  checkQueue = queue.sort((a, b) => distance(a) - distance(b))
   const next = async () => {
-    for (let piece = queue.shift(); piece; piece = queue.shift()) {
+    checksRunning++
+    for (let piece = checkQueue.shift(); piece; piece = checkQueue.shift()) {
       if (pieceChecks.has(piece.url) || !piece.url.startsWith(playingFolder())) continue // asked meanwhile, or another quality
       await checkPiece(piece.url)
       drawMutedSoon()
     }
+    checksRunning--
   }
-  for (let i = 0; i < CHECKS_AT_ONCE; i++) next()
+  for (let i = checksRunning; i < CHECKS_AT_ONCE; i++) next()
 }
 
 // The quality playing (or about to)
@@ -1347,8 +1353,9 @@ async function load() {
     try {
       const answer = await twitchList()
       if (!answer) return playRebuilt() // deleted or private: retrying won't help
-      // Twitch says no (subscribers only): only the first time, later it's an old token
-      if (!everPlayed && answer.status >= 400 && answer.status < 500) return playRebuilt()
+      // Twitch says no (subscribers only): only the first time, later it's an old token. Too many
+      // requests or too slow isn't a no: tried again like any hiccup.
+      if (!everPlayed && !answer.ok && !passing(answer.status)) return playRebuilt()
       if (!answer.ok) throw new Error(`Twitch answered ${answer.status}`)
       list = await withOriginal(await answer.text())
     } catch (error) {
