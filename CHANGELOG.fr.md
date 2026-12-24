@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-24
+
 **Application**
 - **Nouveau :** images par seconde en jeu : Paramètres → Overlay de performances (PC uniquement)
 - **Nouveau :** graphique matériel des dernières 24 h : clic gauche sur le widget (PC uniquement)

@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-24
+
 **App**
 - **New:** frames per second over games: Settings → Performance overlay (PC only)
 - **New:** hardware graph of the last 24 h: left click on the widget (PC only)
