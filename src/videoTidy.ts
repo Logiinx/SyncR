@@ -52,6 +52,15 @@ export function oldVideos(input: {
     .map((mark) => mark.id)
 }
 
+// The videos removed on this device, so a check that finds one listed again doesn't bring it back as
+// new (saveVideos, video.ts). Only the latest: a channel lists its newest ones.
+const REMOVED_KEY = 'syncr.videoRemoved'
+const REMOVED_KEPT = 2000
+export const removedBefore = () => new Set(read<string[]>(REMOVED_KEY, []))
+function rememberRemoved(ids: string[]) {
+  if (ids.length) write(REMOVED_KEY, [...new Set([...read<string[]>(REMOVED_KEY, []), ...ids])].slice(-REMOVED_KEPT))
+}
+
 // Once a day, after a video check. listed: see oldVideos.
 const TIDIED_KEY = 'syncr.videoTidied'
 
@@ -91,6 +100,7 @@ async function removeVideos(old: Set<string>, marks: VideoMark[], rows: VideoRow
     await db.videoPlaces.bulkDelete(places.filter((place) => ids.has(place.id)).map((place) => place.id))
     return ids
   })
+  rememberRemoved([...rows.filter((row) => removed.has(alertMarkId(row.id))).map((row) => row.id), ...added.filter((video) => removed.has(video.id)).map((video) => video.videoId)])
   const synced = <T extends { id: string; syncedRev?: string }>(list: T[]) => list.filter((item) => item.syncedRev && removed.has(item.id)).map((item) => item.id)
   addRemovedFiles({ videomarks: synced(marks), addedvideos: synced(added), videoplaces: synced(places) })
   changed()
@@ -130,6 +140,7 @@ export function removedFiles(folder: string, table: { get: (id: string) => Promi
 // would show again as not watched
 export async function removeVideosOf(markIds: string[]) {
   const ids = new Set(markIds)
-  const rows = await db.videos.toArray()
-  await db.videos.bulkDelete(rows.filter((row) => ids.has(alertMarkId(row.id))).map((row) => row.id))
+  const gone = (await db.videos.toArray()).filter((row) => ids.has(alertMarkId(row.id))).map((row) => row.id)
+  await db.videos.bulkDelete(gone)
+  rememberRemoved(gone)
 }

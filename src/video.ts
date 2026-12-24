@@ -5,6 +5,7 @@ import { alertMarkId, changed, db, type AddedVideo, type PlaylistEpisode, type V
 import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
+import { moduleOn } from './modules'
 import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from './videoFolders'
 import { learn, putBackOf, teachersOf } from './videoSuggest'
 import { fileNewVideos } from './videoFiling'
@@ -12,12 +13,12 @@ import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './v
 import { forgetPositions } from './videoPositions'
 import { passingStatus, showError } from './hiccups'
 import { addVideoAlerts, removeVideoAlerts } from './videoAlerts'
-import { backInQueue, joinedAlone, leaveQueue, queuedIds, queueNow, replaceInQueue, useQueue } from './videoQueue'
+import { backInQueue, inQueue, joinedAlone, leaveQueue, queuedIds, queueNow, replaceInQueue, useQueue } from './videoQueue'
 import { addTwitchGames } from './videoTwitch'
 import { saveMutedAhead } from './mutedSound'
 import { betterTitles, checkTitles, tidyTitles, useDeArrow, videosHere, withBetterTitle } from './videoTitles'
 import { hasVideo } from './platform'
-import { removeOldVideos } from './videoTidy'
+import { removedBefore, removeOldVideos } from './videoTidy'
 
 // The Video tab: a feed of new videos from followed YouTube and Twitch channels. For the owner's
 // own use for now: it only exists when their Worker says so (their password + YOUTUBE_KEY, see
@@ -340,7 +341,7 @@ async function endMissingLives(follow: VideoFollow, listed: ListedVideo[]) {
 const lastListed = new Map<string, Set<string>>() // channelKey → video ids
 
 async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck: boolean) {
-  const rows: VideoRow[] = listed
+  const all: VideoRow[] = listed
     // i18n-ok
     .filter((video) => (follow.platform === 'youtube' ? !notStarted(video) : video.kind === 'archive'))
     .filter((video) => Date.parse(video.published) >= follow.startAt)
@@ -358,19 +359,33 @@ async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck
       ...(video.live && { live: true }),
       ...(video.keep && { keep: video.keep }),
     }))
-  lastListed.set(channelKey(follow), new Set(rows.map((row) => row.id)))
-  const saved = await db.videos.bulkGet(rows.map((row) => row.id))
-  // Only what's new or different: every save redraws the list
-  const changes = rows
-    // A new follow's first videos are what you asked for, not news
-    .map((row, i) => ({ ...row, games: saved[i]?.games, fresh: saved[i] ? saved[i].fresh : !firstCheck, foundAt: saved[i] ? saved[i].foundAt : firstCheck ? undefined : Date.now() }))
-    .filter((row, i) => {
-      const old = saved[i]
-      return !old || old.gone || old.title !== row.title || old.thumbnail !== row.thumbnail || old.duration !== row.duration || !!old.live !== !!row.live || old.keep !== row.keep
-    })
+  lastListed.set(channelKey(follow), new Set(all.map((row) => row.id)))
+  const known = await db.videos.bulkGet(all.map((row) => row.id))
+  // An old watched one removed here (videoTidy.ts) can be listed again: a newer video deleted on the
+  // site moves it back onto the first page. It isn't news.
+  const removed = firstCheck ? new Set<string>() : removedBefore()
+  const rows = all.filter((row, i) => known[i] || !removed.has(row.id))
   // Filed before they're saved, or they'd blink in To sort (a Twitch one kept for its games: checkFollow)
-  if (!firstCheck) await fileNewVideos(follow, rows.filter((row, i) => !saved[i] && videoKept(follow, row)))
-  if (changes.length) await db.videos.bulkPut(changes)
+  const knownIds = new Set(known.flatMap((row) => (row ? [row.id] : [])))
+  if (!firstCheck) await fileNewVideos(follow, rows.filter((row) => !knownIds.has(row.id) && videoKept(follow, row)))
+  // In one go, on top of what's saved now: a dot cleared meanwhile stays cleared, and nothing is
+  // saved for a follow just removed
+  const saved = await db.transaction('rw', db.videoFollows, db.videos, async () => {
+    const still = await db.videoFollows.get(follow.id)
+    if (!still || still.deleted) return null
+    const olds = await db.videos.bulkGet(rows.map((row) => row.id))
+    // Only what's new or different: every save redraws the list
+    const changes = rows
+      // A new follow's first videos are what you asked for, not news
+      .map((row, i) => ({ ...row, games: olds[i]?.games, fresh: olds[i] ? olds[i].fresh : !firstCheck, foundAt: olds[i] ? olds[i].foundAt : firstCheck ? undefined : Date.now() }))
+      .filter((row, i) => {
+        const old = olds[i]
+        return !old || old.gone || old.title !== row.title || old.thumbnail !== row.thumbnail || old.duration !== row.duration || !!old.live !== !!row.live || old.keep !== row.keep
+      })
+    if (changes.length) await db.videos.bulkPut(changes)
+    return olds
+  })
+  if (!saved) return { fresh: [], ended: [] }
   await endMissingLives(follow, listed)
   return {
     fresh: firstCheck ? [] : rows.filter((_, i) => !saved[i]).map((row) => row.id),
@@ -404,20 +419,30 @@ async function keptNewVideos(follow: VideoFollow, ids: string[]) {
 export async function clearFresh(videoIds: string[]) {
   const now = Date.now()
   const rows = (await db.videos.bulkGet(videoIds)).filter((row) => row?.fresh) as VideoRow[]
-  if (rows.length) await db.videos.bulkPut(rows.map((row) => ({ ...row, fresh: false, foundAt: row.foundAt ?? now })))
+  // Only these: its games may be arriving at the same time (addTwitchGames)
+  if (rows.length) await db.videos.bulkUpdate(rows.map((row) => ({ key: row.id, changes: { fresh: false, foundAt: row.foundAt ?? now } })))
   const shown = new Set(videoIds)
-  const lists = (await db.playlistVideos.toArray()).filter((list) => list.videos.some((video) => video.fresh && shown.has(video.id)))
-  if (lists.length) await db.playlistVideos.bulkPut(lists.map((list) => ({ ...list, videos: list.videos.map((video) => (shown.has(video.id) && video.fresh ? { ...video, fresh: false, foundAt: video.foundAt ?? now } : video)) })))
+  await changeEpisodes((video) => (shown.has(video.id) && video.fresh ? { ...video, fresh: false, foundAt: video.foundAt ?? now } : video))
+}
+
+// The playlists' videos changed in one go, so a playlist read meanwhile isn't overwritten. The same
+// video given back: not changed.
+async function changeEpisodes(change: (video: PlaylistEpisode) => PlaylistEpisode) {
+  await db.transaction('rw', db.playlistVideos, async () => {
+    const lists = (await db.playlistVideos.toArray()).flatMap((list) => {
+      const videos = list.videos.map(change)
+      return videos.some((video, i) => video !== list.videos[i]) ? [{ ...list, videos }] : []
+    })
+    if (lists.length) await db.playlistVideos.bulkPut(lists)
+  })
 }
 
 // The mouse rested on its row (VideoView.tsx): not "New" anymore (user, 2026-12-12). Its foundAt
 // goes, like a follow's first videos, which never were; a later check keeps it gone.
 export async function markSeen(videoId: string) {
   const row = await db.videos.get(videoId)
-  if (row && (row.fresh || row.foundAt)) await db.videos.put({ ...row, fresh: false, foundAt: undefined })
-  const isIt = (video: PlaylistEpisode) => video.id === videoId && (video.fresh || !!video.foundAt)
-  const lists = (await db.playlistVideos.toArray()).filter((list) => list.videos.some(isIt))
-  if (lists.length) await db.playlistVideos.bulkPut(lists.map((list) => ({ ...list, videos: list.videos.map((video) => (isIt(video) ? { ...video, fresh: false, foundAt: undefined } : video)) })))
+  if (row && (row.fresh || row.foundAt)) await db.videos.update(videoId, { fresh: false, foundAt: undefined })
+  await changeEpisodes((video) => (video.id === videoId && (video.fresh || video.foundAt) ? { ...video, fresh: false, foundAt: undefined } : video))
 }
 
 const NEW_FOR = 7 * 24 * 60 * 60 * 1000
@@ -479,12 +504,17 @@ async function checkFollow(asked: VideoFollow): Promise<{ follow: VideoFollow; f
 const checkedThisRun = new Map<string, number>()
 const AWAY = 60 * 60 * 1000 // at least; longer when checks are further apart (YouTube's quota)
 
-function alertNewVideos(follow: VideoFollow, found: string[], every: number) {
+async function alertNewVideos(follow: VideoFollow, found: string[], every: number) {
   const before = checkedThisRun.get(follow.id)
   const now = Date.now()
   checkedThisRun.set(follow.id, now)
   if (!follow.notify || !found.length || before === undefined || now - before > Math.max(AWAY, 2 * every)) return
-  if (hasVideo()) addVideoAlerts(found)
+  // Not one you already know: added by its link, queued, opened or watched before this check saw it
+  const ids = found.map(videoMarkId)
+  const [marks, added] = await Promise.all([db.videoMarks.bulkGet(ids), db.addedVideos.bulkGet(ids)])
+  const news = found.filter((id, i) => !added[i] && !marks[i]?.opened && !marks[i]?.watched && !marks[i]?.cleared && !inQueue(id))
+  // Video can be turned off while a check runs
+  if (news.length && hasVideo() && moduleOn('video')) addVideoAlerts(news)
 }
 
 // Added videos still live: their new length, title and picture, and the end of the live.
@@ -568,7 +598,7 @@ async function checkRounds(only?: string[]) {
     for (const follow of follows.filter((follow) => !only || only.includes(follow.id))) {
       try {
         const checked = await checkFollow(follow)
-        if (checked) alertNewVideos(checked.follow, checked.found, every)
+        if (checked) await alertNewVideos(checked.follow, checked.found, every)
         failures.delete(follow.id)
       } catch (e) {
         // Offline: one message, no need to try the others
@@ -600,6 +630,7 @@ async function checkRounds(only?: string[]) {
     // In the background: downloads can take minutes, the list doesn't wait for them
     if (!stoppedOffline) void saveMutedAhead(videoKept)
     if (!stoppedOffline && !only) {
+      await removeUnfollowed().catch((e) => console.warn('Removing old videos failed', e))
       const followed = new Set(follows.map(channelKey))
       // A channel no longer followed lists nothing any more
       const listed = (row: VideoRow) => followed.has(channelKey(row)) && (lastListed.get(channelKey(row))?.has(row.id) ?? true)
@@ -613,6 +644,18 @@ async function checkRounds(only?: string[]) {
     errors = offlineMessage && offlineStreak > 1 ? [offlineMessage, ...waiting] : waiting
     only = undefined // asked again: a new follow, so everything
   } while (checkAgain)
+}
+
+// The videos of channels no longer followed: removeFollow takes them here, but not when another device
+// removed the follow. Left there, they'd all come back if it's followed again, even "from today".
+async function removeUnfollowed() {
+  const ids = await db.transaction('rw', db.videoFollows, db.videos, async () => {
+    const followed = new Set((await db.videoFollows.toArray()).filter((follow) => !follow.deleted).map(channelKey))
+    const gone = (await db.videos.toArray()).filter((row) => !followed.has(channelKey(row))).map((row) => row.id)
+    if (gone.length) await db.videos.bulkDelete(gone)
+    return gone
+  })
+  if (ids.length) removeVideoAlerts(ids)
 }
 
 // Takes out of the Queue the videos this PC doesn't have (played from a note's link, or of a follow
@@ -697,9 +740,13 @@ async function queueNextEpisodes(videoIds: string[]) {
   if (!episodes.length) return joined
   const lists = await db.playlistVideos.toArray()
   for (const id of episodes) {
-    const list = lists.find((other) => other.videos.some((video) => video.id === id))
-    const next = list && (await nextInPlaylist(list.id, id))
-    if (next && replaceInQueue(id, next.id)) joined.push(next.id)
+    // In several playlists: the first one with something left (a removed one can still be here)
+    for (const list of lists.filter((other) => other.videos.some((video) => video.id === id))) {
+      const next = await nextInPlaylist(list.id, id)
+      if (!next) continue
+      if (replaceInQueue(id, next.id)) joined.push(next.id)
+      break
+    }
   }
   return joined
 }
@@ -707,9 +754,13 @@ async function queueNextEpisodes(videoIds: string[]) {
 // Gives back how to undo it
 async function saveMarks(videoIds: string[], change: Partial<VideoMark>) {
   const ids = videoIds.map(videoMarkId)
-  const marks = await db.videoMarks.bulkGet(ids)
   const now = Date.now()
-  await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, opened: false, watched: false, ...marks[i], ...change, ...(change.watched && { watchedAt: now }), changedAt: undefined, updatedAt: now })))
+  // In one go, so two changes at once (opened and watched) both stay
+  const marks = await db.transaction('rw', db.videoMarks, async () => {
+    const before = await db.videoMarks.bulkGet(ids)
+    await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, opened: false, watched: false, ...before[i], ...change, ...(change.watched && { watchedAt: now }), changedAt: undefined, updatedAt: now })))
+    return before
+  })
   const queued = queueNow()
   const joined = change.watched ? await queueNextEpisodes(videoIds) : []
   if (change.watched || change.cleared) leaveQueue(videoIds) // watched or removed: done with
@@ -762,9 +813,12 @@ export const clearWatched = (videoIds: string[]) => saveMarks(videoIds, { cleare
 export async function startOver(videoIds: string[]) {
   const positionsBack = forgetPositions(videoIds)
   const ids = videoIds.map(videoMarkId)
-  const marks = await db.videoMarks.bulkGet(ids)
   const now = Date.now()
-  await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, ...marks[i], watchedAt: watchedAtOf(marks[i]), watched: false, opened: false, changedAt: undefined, updatedAt: now })))
+  const marks = await db.transaction('rw', db.videoMarks, async () => {
+    const before = await db.videoMarks.bulkGet(ids)
+    await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, ...before[i], watchedAt: watchedAtOf(before[i]), watched: false, opened: false, changedAt: undefined, updatedAt: now })))
+    return before
+  })
   changed()
   return async () => {
     positionsBack()
@@ -902,8 +956,10 @@ export async function addLatest(channel: VideoChannel, video: ListedVideo, inLis
   else await putAdded(channel.platform, channel, video, added, mark)
   return async () => {
     leaveQueue([videoId])
-    const now = await db.videoMarks.get(id)
-    await db.videoMarks.put({ opened: false, watched: false, ...mark, ...(!inLists && { cleared: true }), id, updatedAt: Date.now(), syncedRev: now?.syncedRev, syncedUpdatedAt: now?.syncedUpdatedAt })
+    await db.transaction('rw', db.videoMarks, async () => {
+      const now = await db.videoMarks.get(id)
+      await db.videoMarks.put({ opened: false, watched: false, ...mark, ...(!inLists && { cleared: true }), id, updatedAt: Date.now(), syncedRev: now?.syncedRev, syncedUpdatedAt: now?.syncedUpdatedAt })
+    })
     changed()
   }
 }

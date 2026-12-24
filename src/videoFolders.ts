@@ -74,8 +74,11 @@ export function clueOf(video: ShownVideo): VideoClue {
 // (Undo: putPlacesBack).
 export async function moveToFolder(video: ShownVideo, folderId: string | null) {
   const id = alertMarkId(video.id)
-  const place = await db.videoPlaces.get(id)
-  await db.videoPlaces.put({ ...place, id, folderId, clue: clueOf(video), filed: undefined, updatedAt: Date.now() })
+  const place = await db.transaction('rw', db.videoPlaces, async () => {
+    const before = await db.videoPlaces.get(id)
+    await db.videoPlaces.put({ ...before, id, folderId, clue: clueOf(video), filed: undefined, updatedAt: Date.now() })
+    return before
+  })
   changed()
   return place
 }

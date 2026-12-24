@@ -122,9 +122,11 @@ export async function videosHere() {
 
 // Removes the titles of videos this device no longer has (a follow removed, an added video or a
 // playlist gone, an old watched one removed): they'd pile up forever. Asked again if it comes back.
+// Those asked less than a day ago stay: a channel's latest videos (videoChannel.ts) are in no list,
+// and would go back to YouTube's titles while they show.
 export async function tidyTitles() {
   const [rows, kept] = await Promise.all([db.videoTitles.toArray(), videosHere()])
-  const gone = rows.filter((row) => !kept.has(row.id)).map((row) => row.id)
+  const gone = rows.filter((row) => !kept.has(row.id) && Date.now() - row.checkedAt >= DAY).map((row) => row.id)
   if (gone.length) await db.videoTitles.bulkDelete(gone)
 }
 

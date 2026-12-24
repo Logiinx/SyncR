@@ -118,7 +118,8 @@ test('a live stream deleted from Twitch loses its live mark, the one on air keep
 test('another channel’s live stream keeps its live mark', async () => {
   const row = { platform: 'twitch', kind: 'archive', title: 'Other', url: '', thumbnail: null, published: Date.now(), duration: 60, gone: false, fresh: false, live: true } as const
   await db.videos.put({ ...row, id: 'twitch-9', channelId: '99' })
-  await checkVideos()
+  await db.videoFollows.put({ ...(await db.videoFollows.get(FOLLOW))!, id: 'follow-2', channelId: '99' })
+  await checkVideos([FOLLOW])
   expect((await db.videos.get('twitch-9'))?.live).toBe(true)
 })
 

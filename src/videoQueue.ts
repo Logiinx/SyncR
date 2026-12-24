@@ -23,8 +23,10 @@ function firstQueue() {
   return first
 }
 
+// Too many: the last ones that joined on their own go, never one added by hand
 function save(next: QueueEntry[]) {
-  queue = next.slice(0, KEPT)
+  let over = next.length - KEPT
+  queue = over <= 0 ? next : next.reduceRight<QueueEntry[]>((kept, entry) => (entry.auto && over-- > 0 ? kept : [entry, ...kept]), [])
   write(KEY, queue)
   for (const listener of listeners) listener()
 }

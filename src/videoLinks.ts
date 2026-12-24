@@ -40,8 +40,8 @@ export const playsHere = (href: string) => playerHere() && isVideoLink(href)
 
 let lastClick = 0 // a slow look-up doesn't play over a link clicked after it
 export function openLinkOrPlay(href: string) {
-  if (!playsHere(href)) return openLink(href)
   const click = ++lastClick
+  if (!playsHere(href)) return openLink(href)
   void findVideo(href)
     .then(({ video, playlistId }) => {
       if (click !== lastClick) return
