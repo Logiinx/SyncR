@@ -70,7 +70,11 @@ function send() {
 // Main window only (main.tsx), once at start
 export function startMouseBattery() {
   if (!isPcApp()) return
-  saveLowAlert(null) // a card from the last run: the first check shows it again if still low
+  // A card from the last run goes: the first check shows it again if it's still low. Not the evening
+  // one, which shows once an evening: it stays for the rest of that evening.
+  const left = loadLowAlert()
+  const evening = eveningNow(Date.now(), current.evening)
+  if (!current.on || !left?.evening || evening === null || eveningNow(left.at, current.evening) !== evening) saveLowAlert(null)
   if (current.on) send()
   // The strip's tooltip, in the app's language: after each check and when the language changes
   let latest: MouseBatteryStatus | null = null

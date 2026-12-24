@@ -163,6 +163,20 @@ describe('evening warning', () => {
     expect(card()?.evening).toBe(true)
   })
 
+  test('not closed yet when SyncR restarts: still there that evening, gone the next day', async () => {
+    await start(on)
+    now(at(10, 21), 25)
+    const first = card()
+    vi.setSystemTime(at(11, 1))
+    await start(on)
+    expect(card()).toEqual(first)
+    now(at(11, 1, 5), 24)
+    expect(card()).toMatchObject({ percent: 24, evening: true })
+    vi.setSystemTime(at(11, 21, 30)) // another evening: the check decides again
+    await start(on)
+    expect(card()).toBeNull()
+  })
+
   test('after midnight it is still that evening, until 4:00', async () => {
     await start(on)
     now(at(11, 4), 16)
