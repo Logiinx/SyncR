@@ -7657,6 +7657,19 @@ button {
   stroke-linejoin: round;
 }
 
+/* The cloud button's colors (.sync-button), not Settings' .tone-… ones */
+.sync-picture .tone-ok {
+  color: var(--ok);
+}
+
+.sync-picture .tone-warn {
+  color: var(--warn);
+}
+
+.sync-picture .tone-bad {
+  color: var(--error);
+}
+
 .sync-picture .busy {
   color: var(--link);
 }
@@ -7686,7 +7699,7 @@ button {
 }
 
 .sync-picture > i.red {
-  --line: var(--text-red);
+  --line: var(--error);
 }
 
 .sync-picture > i:is(.cut, .waiting) {
@@ -7737,7 +7750,7 @@ button {
 /* What went wrong, over the row's dim line */
 .sync-problem {
   display: block;
-  color: var(--text-red);
+  color: var(--error);
   overflow-wrap: anywhere;
 }
 
