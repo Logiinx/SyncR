@@ -2,13 +2,13 @@ import { useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { invoke } from '@tauri-apps/api/core'
 import { setUpHelper } from './adminHelper'
-import { pngs, validIcons, type Icons } from './appIcons'
+import { validIcons, type Icons } from './appIcons'
 import { changed, db } from './db'
 import type { PopupCorner } from './desktop'
 import { onHardwareChange, storedHardware } from './hardware'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { read, write } from './localState'
-import { askOpenApps, listSizes, withNewIcons, type OpenApp, type RawApp } from './openApps'
+import { askOpenApps, pickAppFile, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
 
 // Performance overlay module (PC, Settings → Performance overlay): over a full-screen game, a small
@@ -199,10 +199,10 @@ export async function readAppsToAdd(): Promise<OpenApp[]> {
   return open.apps.filter((app) => !/^syncr(-test)?\.exe$/i.test(app.exe) && !apps.some((listed) => sameExe(listed, app)))
 }
 
-// Windows' file picker, for a program that isn't open
+// A program that isn't open
 export async function addOverlayFile() {
-  const app = await invoke<RawApp | null>('performance_overlay_pick_app', { sizes: listSizes(), kind: t('Programs') })
-  if (app) addOverlayApp({ ...app, icons: pngs(app.icons) })
+  const app = await pickAppFile()
+  if (app) addOverlayApp(app)
 }
 
 // What was saved, without anything broken (an older or newer version)

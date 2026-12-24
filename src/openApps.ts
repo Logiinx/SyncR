@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { ICON_SIZES, pngs, type Icon, type Icons } from './appIcons'
 import { currentZoom } from './appearance'
-import { locale } from './i18n'
+import { locale, t } from './i18n'
 import type { KeyboardLanguage } from './keyboardLanguage'
 
 // The apps open now, to pick one in Settings (Keyboard language, Performance overlay)
@@ -13,15 +13,21 @@ export interface OpenApp {
   icons: Icons
 }
 
-export type RawApp = Omit<OpenApp, 'icons'> & { icons: Icon[] }
+type RawApp = Omit<OpenApp, 'icons'> & { icons: Icon[] }
 
-export const listSizes = () => [ICON_SIZES.list * currentZoom()]
+const listSizes = () => [ICON_SIZES.list * currentZoom()]
 
 // By name. wanted: every icon size needed now; languages: Windows' own (asked in the same go).
 export async function askOpenApps(): Promise<{ languages: KeyboardLanguage[]; apps: OpenApp[]; wanted: number[] }> {
   const open = await invoke<{ languages: KeyboardLanguage[]; apps: RawApp[]; wanted: number[] }>('keyboard_language_apps', { sizes: listSizes() })
   const apps = open.apps.map((app) => ({ ...app, icons: pngs(app.icons) })).sort((a, b) => a.name.localeCompare(b.name, locale()))
   return { ...open, apps }
+}
+
+// Windows' file picker, for a program that isn't open: it has no window title then. None: cancelled.
+export async function pickAppFile(): Promise<OpenApp | null> {
+  const app = await invoke<RawApp | null>('performance_overlay_pick_app', { sizes: listSizes(), kind: t('Programs') })
+  return app && { ...app, icons: pngs(app.icons) }
 }
 
 // A saved list with the icon sizes it doesn't have yet (SyncR's scale or a screen changed), for the

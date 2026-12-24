@@ -6,7 +6,7 @@ import { ModuleSwitch, SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
 import {
-  addLanguageApp, changeLanguageApp, deleteLanguageApp, installedLanguage, languageName, readOpenApps, saveKeyboardLanguage, useKeyboardLanguage,
+  addLanguageApp, addLanguageFile, changeLanguageApp, deleteLanguageApp, installedLanguage, languageName, readOpenApps, saveKeyboardLanguage, useKeyboardLanguage,
   type KeyboardLanguage, type LanguageApp,
 } from './keyboardLanguage'
 import type { OpenApp } from './openApps'
@@ -66,7 +66,12 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
     return found.apps
   }
   // Starts on a language that isn't the usual one (Windows' first)
-  const pick = (app: OpenApp) => languages?.length && setOpen(addLanguageApp(app, languages[1] ?? languages[0]))
+  const start = languages?.[1] ?? languages?.[0]
+  const pick = (app: OpenApp) => start && setOpen(addLanguageApp(app, start))
+  async function pickFile() {
+    const id = start && (await addLanguageFile(start))
+    if (id) setOpen(id)
+  }
   const single = languages !== null && languages.length < 2
 
   return (
@@ -83,10 +88,12 @@ function LanguageApps({ apps }: { apps: LanguageApp[] }) {
         />
       ))}
       <AddAppRow
-        desc={single ? t('Windows has only one keyboard language: add another one in its settings.') : t('Pick it from the apps open now.')}
+        desc={single ? t('Windows has only one keyboard language: add another one in its settings.') : t('One open now, or a program’s file.')}
+        about={t('For a file, choose the app’s own program, not its launcher.')}
         disabled={!languages || single}
         read={readApps}
         onPick={pick}
+        onFile={() => void pickFile().catch(console.error)}
       />
       {deleteMenu}
     </>
@@ -134,7 +141,9 @@ function LanguageAppLine({ app, color, languages, open, onOpen, onMenu }: {
       </SettingRow>
       <TitleRows
         app={app}
-        about={t('Only the app’s windows with this title get the language, like one site in a browser. Off: any window of the app. Its title when added: “{title}”', { title: app.savedTitle })}
+        about={app.savedTitle
+          ? t('Only the app’s windows with this title get the language, like one site in a browser. Off: any window of the app. Its title when added: “{title}”', { title: app.savedTitle })
+          : t('Only the app’s windows with this title get the language, like one site in a browser. Off: any window of the app.')}
         onChange={(change) => changeLanguageApp(app.id, change)}
       />
     </AppRuleLine>

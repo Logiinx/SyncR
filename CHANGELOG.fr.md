@@ -5,6 +5,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** Langue du clavier : ajoutez une application par son fichier (PC uniquement)
+- **Amélioré :** thèmes des widgets nommés comme ceux de l’app : Gris foncé, OLED (PC uniquement)
+- **Corrigé :** réglages du widget Spotify grisés alors que le plein écran s’en sert (PC uniquement)
 - **Petites corrections :** overlay : cases bloquées, fenêtre étroite (PC uniquement)
 
 ## [3.0.0] - 2026-12-24

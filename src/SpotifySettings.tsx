@@ -32,6 +32,8 @@ export default function SpotifySection() {
   }
   const strip = settings.showAs === 'strip'
   const widget = settings.showAs === 'widget'
+  const standIn = strip && settings.floatFullScreen && monitors > 1 // the widget shows during full screen, with its own look
+  const widgetUsed = widget || standIn
 
   return (
     <>
@@ -69,7 +71,7 @@ export default function SpotifySection() {
             </span>
           )}
         </SettingRow>
-        {/* A group for the strip, one for the widget (grayed while the other is shown), then both */}
+        {/* A group for the strip, one for the widget (grayed while it can't show), then both */}
         <h4 className={`settings-card-sub${strip ? '' : ' off'}`}>{t('Taskbar strip')}</h4>
         <SettingRow off={!strip} label={t('Size')} about={t('The floating widget’s size is in its right-click menu.')}>
           <select value={settings.stripSize} disabled={!strip} onChange={(e) => saveSpotify({ stripSize: e.target.value as StripSize })}>
@@ -89,9 +91,9 @@ export default function SpotifySection() {
         >
           <input type="checkbox" checked={settings.floatFullScreen} disabled={!strip || monitors < 2} onChange={(e) => saveSpotify({ floatFullScreen: e.target.checked })} />
         </SettingRow>
-        <h4 className={`settings-card-sub${widget ? '' : ' off'}`}>{t('Floating widget')}</h4>
-        <SettingRow off={!widget} label={t('Theme')} desc={t('Black is pure black, kind to OLED screens.')}>
-          <select value={settings.theme} disabled={!widget} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
+        <h4 className={`settings-card-sub${widgetUsed ? '' : ' off'}`}>{t('Floating widget')}</h4>
+        <SettingRow off={!widgetUsed} label={t('Theme')} desc={t('OLED: pure black, so the screen’s pixels stay off.')}>
+          <select value={settings.theme} disabled={!widgetUsed} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
             {THEMES.map(([theme, label]) => (
               <option key={theme} value={theme}>
                 {label()}
@@ -99,14 +101,14 @@ export default function SpotifySection() {
             ))}
           </select>
         </SettingRow>
-        <SettingRow off={!widget} label={t('Colors from the cover')} desc={t('A dark shade of the cover’s main color.')}>
-          <input type="checkbox" checked={settings.coverColors} disabled={!widget} onChange={(e) => saveSpotify({ coverColors: e.target.checked })} />
+        <SettingRow off={!widgetUsed} label={t('Colors from the cover')} desc={t('A dark shade of the cover’s main color.')}>
+          <input type="checkbox" checked={settings.coverColors} disabled={!widgetUsed} onChange={(e) => saveSpotify({ coverColors: e.target.checked })} />
         </SettingRow>
         <SettingRow off={!widget || !settings.onTop} label={t('Hide during full screen')} desc={fullScreenDesc()}>
           <input type="checkbox" checked={settings.hideFullScreen} disabled={!widget || !settings.onTop} onChange={(e) => saveSpotify({ hideFullScreen: e.target.checked })} />
         </SettingRow>
-        <SettingRow off={!widget} label={t('Fade when paused')} desc={t('After 2 minutes paused.')} about={t('It comes back when you point at it or the music plays.')}>
-          <input type="checkbox" checked={settings.fadePaused} disabled={!widget} onChange={(e) => saveSpotify({ fadePaused: e.target.checked })} />
+        <SettingRow off={!widgetUsed} label={t('Fade when paused')} desc={t('After 2 minutes paused.')} about={t('It comes back when you point at it or the music plays.')}>
+          <input type="checkbox" checked={settings.fadePaused} disabled={!widgetUsed} onChange={(e) => saveSpotify({ fadePaused: e.target.checked })} />
         </SettingRow>
         <h4 className="settings-card-sub">{t('Both')}</h4>
         <SettingRow

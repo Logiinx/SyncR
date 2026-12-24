@@ -67,7 +67,8 @@ const DEFAULTS: HardwareSettings = {
 export const SPEEDS = [500, 1000, 2000, 5000]
 export const SIZES = [80, 90, 100, 110, 125, 150]
 export const BACKGROUNDS = [100, 75, 50, 25, 0]
-// The widget's looks, themes and frame lines, with their names (the menu and Settings)
+// The widget's looks, themes and frame lines, with their names (the menu and Settings). The themes'
+// are Appearance → Background's: OLED = everything pure black.
 export const LOOKS: [HardwareSettings['look'], () => string][] = [
   ['rows', () => t('Rows')],
   ['bars', () => t('Rows with bars')],
@@ -75,8 +76,8 @@ export const LOOKS: [HardwareSettings['look'], () => string][] = [
   ['line', () => t('One line')],
 ]
 export const THEMES: [HardwareSettings['theme'], () => string][] = [
-  ['dark', () => t('Dark')],
-  ['black', () => t('Black')],
+  ['dark', () => t('Dark gray')],
+  ['black', () => t('OLED')],
   ['blue', () => t('SyncR blue')],
 ]
 export const FRAMES: [HardwareSettings['frame'], () => string][] = [

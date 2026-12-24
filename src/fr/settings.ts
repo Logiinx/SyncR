@@ -314,12 +314,15 @@ export const settings = {
     'Changée à la main dans l’application, elle reste ainsi jusqu’à ce que vous la quittiez. Fonctionne aussi sans le badge. Les applications lancées en administrateur ne sont pas touchées. La liste est synchronisée, en sauvegarde ; activé ou non ne vaut que pour cet appareil.',
   'Add an app': 'Ajouter une application',
   'Add app…': 'Ajouter…',
-  'Pick it from the apps open now.': 'À choisir parmi les applications ouvertes.',
+  'One open now, or a program’s file.': 'Une application ouverte, ou le fichier d’un programme.',
+  'For a file, choose the app’s own program, not its launcher.': 'Pour un fichier, choisissez le programme de l’application, pas son lanceur.',
   'No other app is open': 'Aucune autre application ouverte',
   'Windows has only one keyboard language: add another one in its settings.': 'Windows n’a qu’une langue de clavier : ajoutez-en une autre dans ses paramètres.',
   '{language}: not set up on this PC': '{language} : non installée sur ce PC',
   'Only the app’s windows with this title get the language, like one site in a browser. Off: any window of the app. Its title when added: “{title}”':
     'Seules les fenêtres de l’application avec ce titre ont cette langue, comme un site dans un navigateur. Désactivé : n’importe quelle fenêtre de l’application. Son titre à l’ajout : « {title} »',
+  'Only the app’s windows with this title get the language, like one site in a browser. Off: any window of the app.':
+    'Seules les fenêtres de l’application avec ce titre ont cette langue, comme un site dans un navigateur. Désactivé : n’importe quelle fenêtre de l’application.',
   // Badges (BadgeSettings.tsx)
   Badges: 'Badges',
   'Click a corner on the picture.': 'Cliquez sur un coin de l’image.',
@@ -427,7 +430,6 @@ export const settings = {
   'About this setting': 'À propos de ce réglage',
   'Only when it’s always on top': 'Seulement s’il est toujours au premier plan',
   'While a game or video fills its screen.': 'Quand un jeu ou une vidéo remplit son écran.',
-  'Black is pure black, kind to OLED screens.': 'Noir est un noir pur, qui ménage les écrans OLED.',
   'A dark shade of the cover’s main color.': 'Une nuance sombre de la couleur de la pochette.',
   'Scroll long names': 'Faire défiler les noms longs',
   'Names too long to fit slide to show the rest.': 'Les noms trop longs défilent pour montrer la suite.',
@@ -655,7 +657,6 @@ export const settings = {
   'Rows with bars': 'Lignes avec barres',
   Tiles: 'Tuiles',
   Theme: 'Thème',
-  Dark: 'Sombre',
   'SyncR blue': 'Bleu SyncR',
   Frame: 'Cadre',
   Background: 'Fond',

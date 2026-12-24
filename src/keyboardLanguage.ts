@@ -5,7 +5,7 @@ import { validIcons, type Icons } from './appIcons'
 import { changed, db } from './db'
 import { capitalize, locale } from './i18n'
 import { read, write } from './localState'
-import { askOpenApps, withNewIcons, type OpenApp } from './openApps'
+import { askOpenApps, pickAppFile, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
 
 // Keyboard language module (PC, Settings → Keyboard language). The work is in Rust
@@ -30,7 +30,7 @@ export interface LanguageApp {
   title: string // the title to match (filled in with the window's title when added)
   matchTitle: boolean // off: any title
   exactTitle: boolean // the whole title, else a part of it
-  savedTitle: string // the window's title when added (shown in the ⓘ)
+  savedTitle: string // the window's title when added (shown in the ⓘ; empty: added from its file)
   on: boolean // off: as if it wasn't in the list
   language: KeyboardLanguage
   icons: Icons
@@ -101,6 +101,15 @@ export function addLanguageApp({ exe, name, title, icons }: OpenApp, language: K
   const matchTitle = current.apps.some((app) => app.exe.toLowerCase() === exe.toLowerCase() && !app.matchTitle)
   void saveApps([...current.apps, { id, exe, name, title, matchTitle, exactTitle: false, savedTitle: title, on: true, language, icons }])
   return id
+}
+
+// A program that isn't open; gives its line's id (none: cancelled). In the list already for any title:
+// that line, as a file has no title to tell a second one apart.
+export async function addLanguageFile(language: KeyboardLanguage) {
+  const picked = await pickAppFile()
+  if (!picked) return null
+  const listed = current.apps.find((app) => app.exe.toLowerCase() === picked.exe.toLowerCase() && !app.matchTitle)
+  return listed?.id ?? addLanguageApp(picked, language)
 }
 
 // Windows' languages and the apps open now, by name. Also takes the icon sizes a listed app doesn't

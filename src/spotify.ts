@@ -45,7 +45,7 @@ export const SHOW_AS: [ShowAs, () => string][] = [
 
 // The widget's Background › list (its menu); Size › is the Hardware widget's (SIZES)
 export const BACKGROUNDS = [100, 80, 60, 40, 20, 0]
-// The widget's themes: the Hardware widget's names (Dark, Black), its SyncR blue left out
+// The widget's themes: the Hardware widget's names (Dark gray, OLED), its SyncR blue left out
 export const THEMES = HARDWARE_THEMES.filter((item): item is [SpotifySettings['theme'], () => string] => item[0] !== 'blue')
 
 const KEY = 'syncr.spotify'
