@@ -8,7 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Keyboard language: add an app from its program’s file (PC only)
 - **Better:** widget themes named like the app’s: Dark gray, OLED (PC only)
 - **Fixed:** Spotify’s widget settings grayed while full screen uses them (PC only)
-- **Small fixes:** overlay’s locked checkboxes, readings in a narrow window (PC only)
+- **Small fixes:** overlay’s locked checkboxes and narrow window, French text cut in Spotify (PC only)
 
 ## [3.0.0] - 2026-12-24
 

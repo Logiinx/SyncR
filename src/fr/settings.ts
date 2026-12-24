@@ -439,7 +439,7 @@ export const settings = {
   'Also for game trailers, not for a muted video. The music only goes on if it was playing. Started by hand during a video, it’s left alone until the next one.':
     'Aussi pour les bandes-annonces des jeux, pas pour une vidéo muette. La musique ne reprend que si elle jouait. Relancée à la main pendant une vidéo, elle continue jusqu’à la suivante.',
   'Now playing': 'En cours de lecture',
-  'Nothing playing in Spotify': 'Rien en lecture dans Spotify',
+  'Nothing playing in Spotify': 'Rien en lecture',
   'Paused · {artist}': 'En pause · {artist}',
   'Volume {percent}%': 'Volume {percent} %',
   'The song only shows while SyncR runs': 'Le morceau ne s’affiche que pendant que SyncR tourne',
