@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { decimal, t, textKey, type TextKey } from './i18n'
 import type { CalendarEvent } from './db'
 import Window from './Window'
+import { showAppMessage } from './appMessage'
 import {
   createEvent,
   newEventId,
@@ -97,7 +98,8 @@ function EventDialog(props: {
   const { event, onClose } = props
   const allDay = event?.allDay ?? false // older all-day events stay all-day: date only, alerts kept
   const [title, setTitle] = useState(event?.title ?? props.title ?? '')
-  const [when, setWhen] = useState(allDay ? toDayValue(event!.start) : toInputValue(event?.start ?? props.start ?? nextFullHour()))
+  const [firstWhen] = useState(() => (allDay ? toDayValue(event!.start) : toInputValue(event?.start ?? props.start ?? nextFullHour())))
+  const [when, setWhen] = useState(firstWhen)
   const [alert, setAlert] = useState(() => alertChoice(event))
   const [newId] = useState(newEventId) // a new event's, the same if Add is tried again
   const [repeat, setRepeat] = useState<Repeat | SeriesRepeat>('none')
@@ -118,6 +120,15 @@ function EventDialog(props: {
   const [error, setError] = useState<string | null>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
 
+  // False once closed (Escape while saving): the end of the save must not close the next window
+  const isOpen = useRef(true)
+  useEffect(() => {
+    isOpen.current = true
+    return () => {
+      isOpen.current = false
+    }
+  }, [])
+
   useEffect(() => titleRef.current?.focus(), [])
 
   // The title box grows with its text (one line when empty)
@@ -128,8 +139,10 @@ function EventDialog(props: {
     box.style.height = `${box.scrollHeight + 2}px` // + the border
   }, [title])
 
-  // Parsed as local time; NaN when the field is empty. "2026-10-15" alone would be read as UTC
-  const start = new Date(allDay ? `${when}T00:00` : when).getTime()
+  // Parsed as local time; NaN when the field is empty. "2026-10-15" alone would be read as UTC.
+  // Left as it was: the event's own start (the field has no seconds, and 02:30 comes twice on the
+  // night the clocks go back)
+  const start = event && when === firstWhen ? event.start : new Date(allDay ? `${when}T00:00` : when).getTime()
   const loadingSeries = wholeSeries && seriesRule === null
   const repeats = (!event || wholeSeries) && !loadingSeries && repeat !== 'none'
   const showEnd = repeats && repeat !== 'custom' // a custom rule keeps its own end
@@ -147,6 +160,7 @@ function EventDialog(props: {
   function toggleSeries(on: boolean) {
     setWholeSeries(on)
     if (!on || seriesRule !== null || !event) return
+    setError(null)
     loadSeriesRepeat(event)
       .then(({ repeat: rule, end: ruleEnd }) => {
         setSeriesRule(rule)
@@ -175,9 +189,11 @@ function EventDialog(props: {
       if (event && wholeSeries) await updateSeries(event, fields, repeat as SeriesRepeat, end!)
       else if (event) await updateEvent(event, fields)
       else await createEvent(newId, fields, repeat as Repeat, end!, props.source)
-      onClose()
+      if (isOpen.current) onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      const message = e instanceof Error ? e.message : String(e)
+      if (!isOpen.current) return showAppMessage(t('Couldn’t save the event'), message)
+      setError(message)
       setSaving(false)
     }
   }

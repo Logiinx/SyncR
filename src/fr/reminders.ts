@@ -104,6 +104,7 @@ export const reminders = {
   'Not understood. Try fri, 24/12, 3 days, 2 weeks': 'Pas compris. Essayez ven, 24/12, 3 jours, 2 semaines',
   'Moved to {when}': 'Déplacé au {when}',
   'Couldn’t move the event': 'Impossible de déplacer l’événement',
+  'Couldn’t save the event': 'Impossible d’enregistrer l’événement',
 
   // "Remind me…" on a note, a card or an email, and the way back in the event's preview
   'Remind me…': 'Me le rappeler…',

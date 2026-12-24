@@ -294,7 +294,7 @@ function RemindersView() {
             onGameMenu={openGameMenu}
           />
         )}
-        {!grid && waitingGames && events.length + waitingGames.length === 0 && (
+        {!grid && waitingGames && calendar.events && upcoming.length === 0 && (
           <p className="games-empty">{t('No reminders yet')}</p>
         )}
         {/* One group per month ("November 2026 3"), for an easier read of what's coming */}
