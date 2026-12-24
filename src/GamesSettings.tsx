@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
 import { DrawnGroup, GamesDrawing } from './SettingsDrawings'
 import { richText } from './richText'
-import { checkSteamProfile, followSteam, saveSteamFollow, saveSteamProfile, useSteamFollow, useSteamProfile, type SteamProfile } from './steam'
+import { connectSteam, followSteam, saveSteamFollow, saveSteamProfile, useSteamFollow, useSteamProfile, type SteamProfile } from './steam'
 import { setModuleOn, useModuleOn } from './modules'
 import { plural, t, useLanguage } from './i18n'
 import { setJoinTimes, setPricesRight, setShortPlaytime, useJoinTimes, usePricesRight, useShortPlaytime, type ShortPlaytime } from './gamesOptions'
@@ -86,12 +86,9 @@ function SteamPart({ proxyReady }: { proxyReady: boolean }) {
     const timer = window.setTimeout(async () => {
       if (!profile.name) setStatus({ ok: false, text: t('Checking…') })
       try {
-        const found = await checkSteamProfile(profile.link)
-        const name = found.name ?? found.steamId
-        if (!current) return // another link was typed meanwhile: don't save over it
-        if (found.steamId !== profile.steamId || name !== profile.name) {
-          await saveSteamProfile({ link: profile.link, steamId: found.steamId, name })
-        }
+        const found = await connectSteam(profile.link)
+        const { name } = found
+        if (!current) return // another link was typed meanwhile
         if (found.games === null) setStatus({ ok: false, text: t('{name}: game details are private (Steam → Profile → Privacy)', { name }) })
         else setStatus({ ok: true, text: plural(found.games, 'Connected as {name} · {n} game', 'Connected as {name} · {n} games', { name }) })
       } catch (error) {

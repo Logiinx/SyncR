@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { decimal, t } from './i18n'
+import { decimal, t, textKey, type TextKey } from './i18n'
 import { changed, db, setGameStatus, updateGame, type Game, type SteamStats } from './db'
 import { igdbProxyFetch, isComplete, loadConnection } from './igdb'
 import { steamRefs } from './prices'
@@ -37,15 +37,38 @@ export function useSteamProfile() {
 
 async function steamApi<T>(path: string, body: object, timeoutMs = 20_000): Promise<T> {
   const response = await igdbProxyFetch(`steam/${path}`, JSON.stringify(body), timeoutMs)
-  const answer = await response.json().catch(() => ({}))
-  if (!response.ok || answer.error) throw new Error(answer.error ?? t('Steam failed ({status})', { status: response.status }))
+  const answer = await response.json().catch(() => null)
+  if (!response.ok || answer?.error) {
+    const known = PROXY_ERRORS.find((text) => text === answer?.error)
+    throw new Error(known ? t(known) : answer?.error ?? t('Steam failed ({status})', { status: response.status }))
+  }
+  // Cut halfway, or a page instead (a hotel's Wi-Fi sign-in): nothing in it, not "no games"
+  if (!answer) throw new Error(t('Could not reach SyncR’s proxy (offline, or wrong address?)'))
   return answer
 }
+// The proxy's own errors you can do something about (the others, about its settings, stay in English)
+const PROXY_ERRORS: TextKey[] = [textKey('Steam profile not found'), textKey('Steam is only for the owner of this proxy')]
 
 // Settings' check: the account behind what was typed. games = how many it owns, null when its
 // game details are private (then nothing else works).
 export const checkSteamProfile = (link: string) =>
   steamApi<{ steamId: string; name: string | null; games: number | null }>('profile', { profile: link })
+
+// The same, and its id and name saved with the link, unless another one was typed meanwhile
+export async function connectSteam(link: string) {
+  const { steamId, name: shown, games } = await checkSteamProfile(link)
+  const name = shown ?? steamId
+  const saved = await loadSteamProfile()
+  if (saved.link === link && (saved.steamId !== steamId || saved.name !== name)) await saveSteamProfile({ link, steamId, name })
+  return { steamId, name, games }
+}
+
+// The account's id. A link whose check never finished (Settings closed right after pasting it,
+// offline) is checked now.
+async function steamAccount() {
+  const { link, steamId } = await loadSteamProfile()
+  return steamId || !link ? steamId : (await connectSteam(link)).steamId
+}
 
 // ---------- Hours played and achievements ----------
 
@@ -85,11 +108,12 @@ export const isHundred = (stats?: SteamStats) => !!stats?.total && stats.done ==
 // Answer: 'off' (no Steam profile or proxy), 'failed' or 'done'.
 export async function updateSteamStats(only?: Game[]): Promise<'off' | 'failed' | 'done'> {
   try {
-    const profile = await loadSteamProfile()
-    if (!profile.steamId || !isComplete(await loadConnection())) return 'off'
+    if (!isComplete(await loadConnection())) return 'off'
+    const steamId = await steamAccount()
+    if (!steamId) return 'off'
     const games = only ?? (await db.games.filter((g) => !g.deleted && (g.status === 'playing' || g.status === 'library')).toArray())
     if (games.length === 0) return 'done'
-    const minutes = await ownedMinutes(profile.steamId)
+    const minutes = await ownedMinutes(steamId)
     if (!minutes) return 'failed' // private game details
     const refs = await steamRefs(games.map((g) => g.igdbId))
     const mine = games
@@ -99,7 +123,7 @@ export async function updateSteamStats(only?: Game[]): Promise<'off' | 'failed' 
     for (let i = 0; i < mine.length; i += ACHIEVEMENTS_PER_ASK) {
       const batch = mine.slice(i, i + ACHIEVEMENTS_PER_ASK)
       const achievements = await steamApi<Record<string, { done: number; total: number } | null>>('achievements', {
-        steamId: profile.steamId,
+        steamId,
         appIds: batch.map((g) => g.appId),
       })
       for (const { game, appId } of batch) {
@@ -179,20 +203,22 @@ export const useSteamFollow = () => useLiveQuery(loadSteamFollow, [])
 
 // With the setting on: a To buy game you own on Steam goes to Not started ("Owned on Steam"); an Up
 // next game played 1 h more on Steam than when it got there goes to Playing ("Started on
-// Steam"). Both show a line at the top of Games (movedBy). The first time an Not started game is
-// seen, its minutes are noted (not an edit, like the stats), so hours played before don't count.
+// Steam"). Both show a line at the top of Games (movedBy). Out of To buy only once per game
+// (steamMoved): put back there by hand, e.g. to watch an edition's price, it stays. The first time
+// a Not started game is seen, its minutes are noted (not an edit, like the stats), so hours played before don't count.
 // Every 10 min with the release day check (games.ts), at most every 30 min. Quietly does nothing
 // when it can't.
 export async function followSteam(force = false) {
   if (!force && Date.now() < read<number>(FOLLOWED_KEY, 0) + FOLLOW_EVERY) return
   try {
     if (!(await loadSteamFollow())) return
-    const profile = await loadSteamProfile()
-    if (!profile.steamId || !isComplete(await loadConnection())) return
+    if (!isComplete(await loadConnection())) return
+    const steamId = await steamAccount()
+    if (!steamId) return
     const games = await db.games.filter((g) => !g.deleted && (g.status === 'tobuy' || g.status === 'upnext')).toArray()
     write(FOLLOWED_KEY, Date.now())
     if (games.length === 0) return
-    const minutes = await ownedMinutes(profile.steamId)
+    const minutes = await ownedMinutes(steamId)
     if (!minutes) return // private game details
     const refs = await steamRefs(games.map((g) => g.igdbId))
     const moves: { game: Game; played: number }[] = []
@@ -200,6 +226,7 @@ export async function followSteam(force = false) {
       const ref = refs.get(game.igdbId)
       const played = ref?.kind === 'app' ? minutes.get(ref.id) : undefined
       if (played === undefined) continue // not owned on Steam
+      if (game.status === 'tobuy' && game.steamMoved) continue // you put it back there
       if (game.status === 'tobuy') moves.push({ game, played })
       else if (game.upNextMinutes === undefined) await db.games.update(game.id, { upNextMinutes: played })
       else if (played >= game.upNextMinutes + STARTED_MINUTES) moves.push({ game, played })
@@ -211,7 +238,7 @@ export async function followSteam(force = false) {
       if (!now || now.deleted || now.status !== game.status || now.statusAt !== game.statusAt) continue
       if (game.status === 'tobuy') {
         await setGameStatus(game.id, 'upnext')
-        await updateGame(game.id, { movedBy: 'bought' })
+        await updateGame(game.id, { movedBy: 'bought', steamMoved: true })
         await db.games.update(game.id, { upNextMinutes: played })
       } else {
         await setGameStatus(game.id, 'playing')

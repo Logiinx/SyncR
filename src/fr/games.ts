@@ -254,6 +254,8 @@ export const games = {
   'Skip all': 'Tout ignorer',
   'Adding…': 'Ajout…',
   'Steam failed ({status})': 'Échec de Steam ({status})',
+  'Steam profile not found': 'Profil Steam introuvable',
+  'Steam is only for the owner of this proxy': 'Steam est réservé au propriétaire de ce proxy',
 
   // The proxy connection
   'Set up the proxy first (Settings → Accounts)': 'Configurez d’abord le proxy (Paramètres → Comptes)',

@@ -5,7 +5,7 @@ import type { DialogRequest } from './Dialog'
 import { fetchGames, isComplete, loadConnection, moveOldConnection, type FoundGame } from './igdb'
 import { isConnected as dropboxConnected } from './dropbox'
 import { caughtUp, getStatus, subscribe } from './autoSync'
-import { knownDiscount, loadListPrices } from './prices'
+import { knownDiscount, loadListPrices, loadNewPrices } from './prices'
 import { loadListEditions } from './editions'
 import { startWatchChecks } from './priceWatch'
 import { followSteam, refreshPlaying, refreshSteamStats } from './steam'
@@ -131,6 +131,7 @@ export async function addGame(found: FoundGame, status?: GameStatus, completed?:
   changed()
   void refreshPlaytimes() // its HowLongToBeat times, next
   void refreshGameExtras() // its details saved on the device
+  void loadNewPrices() // its prices in the list
 }
 
 // "Remove game?" (Games, Board, Reminders): the game leaves your list with its note and review;
@@ -447,15 +448,14 @@ export function startGameChecks() {
     }
   }
   const refreshOnce = async () => {
-    try {
-      await upgradeOldStatuses()
-      await matchGamePriorities()
-      await refreshGames()
-      await refreshSteamStats()
-      await moveReleased() // a date may have moved to today
-      await syncReleaseEvents()
-    } catch (e) {
-      console.warn('Game refresh failed', e)
+    // One failing (IGDB down) doesn't hold back the next ones, e.g. the release events in Google.
+    // moveReleased: a date may have moved to today.
+    for (const step of [upgradeOldStatuses, matchGamePriorities, refreshGames, refreshSteamStats, moveReleased, syncReleaseEvents]) {
+      try {
+        await step()
+      } catch (e) {
+        console.warn('Game refresh failed', e)
+      }
     }
     void refreshPlaytimes() // in the background: slow on purpose (one game every 1.5 s)
     void refreshGameExtras() // developer, publisher, modes, trailer: missing or week-old ones
@@ -467,7 +467,7 @@ export function startGameChecks() {
         if (!stopped) stopWatch = startWatchChecks()
       })
       editionsTimer = window.setTimeout(loadListEditions, 60_000)
-    }
+    } else void loadNewPrices() // games come with this sync
   }
   check()
   const timer = window.setInterval(check, CHECK_EVERY)

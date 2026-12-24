@@ -11,20 +11,25 @@ vi.mock('../src/dropbox', () => ({ isConnected: () => true }))
 let arrives: () => Promise<void> = async () => {} // what the sync before a move brings
 let syncOk = true
 let syncs = 0
+let syncedAt: number | null = null
+let afterSync = () => {} // tells games.ts a sync has finished
 vi.mock('../src/autoSync', () => ({
   caughtUp: async () => { syncs++; if (syncOk) await arrives(); return syncOk },
   syncAndWait: async () => {},
-  getStatus: () => ({ lastSuccessAt: null }),
-  subscribe: () => () => {},
+  getStatus: () => ({ lastSuccessAt: syncedAt }),
+  subscribe: (listener: () => void) => { afterSync = listener; return () => {} },
 }))
 let steamDone = 1
 vi.mock('../src/igdb', () => ({
   loadConnection: async () => ({ url: 'x', password: 'x' }),
   isComplete: () => true,
+  moveOldConnection: async () => {},
+  fetchGames: async () => { throw new Error('IGDB down') },
   igdbProxyFetch: async (path: string) =>
     new Response(JSON.stringify(path.endsWith('owned') ? { games: [{ appId: 10, name: 'Test', minutes: 100 }] } : { 10: { done: steamDone, total: 5 } })),
 }))
-vi.mock('../src/prices', () => ({ steamRefs: async (ids: number[]) => new Map(ids.map((id) => [id, { kind: 'app', id: 10 }])) }))
+vi.mock('../src/prices', () => ({ loadListPrices: async () => {}, loadNewPrices: async () => {}, knownDiscount: () => 0, steamRefs: async (ids: number[]) => new Map(ids.map((id) => [id, { kind: 'app', id: 10 }])) }))
+vi.mock('../src/priceWatch', () => ({ startWatchChecks: () => () => {} })) // tested in priceWatch.test.ts
 let made: string[] = []
 let refusal: object = { status: 400 }
 vi.mock('../src/google', () => ({
@@ -43,10 +48,10 @@ vi.mock('../src/calendarEvents', () => ({
 
 const stored = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v), removeItem: (k: string) => void stored.delete(k) })
-;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
+vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval })) // changed() sends an event
 
-const { db, matchGamePriorities, updateGame } = await import('../src/db')
-const { moveReleased, syncReleaseEvents } = await import('../src/games')
+const { db, matchGamePriorities, setGameStatus, updateGame } = await import('../src/db')
+const { moveReleased, startGameChecks, syncReleaseEvents } = await import('../src/games')
 const { followSteam, updateSteamStats } = await import('../src/steam')
 type Game = Parameters<typeof db.games.put>[0]
 type Card = Parameters<typeof db.cards.put>[0]
@@ -116,6 +121,24 @@ test('Steam: bought and started games move, unless the other device moved them',
     await followSteam(true)
     expect(await now()).toMatchObject({ ...change, updatedAt: 9 })
   }
+})
+
+test('Steam: a game put back in To buy by hand stays there', async () => {
+  await db.games.put(game({ status: 'tobuy' }))
+  await followSteam(true)
+  await setGameStatus(ID, 'tobuy')
+  await followSteam(true)
+  expect((await now()).status).toBe('tobuy')
+})
+
+test('after a sync, IGDB down doesn’t hold back the release events', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await db.games.put(game({ id: 'igdb-3', igdbId: 3, releaseDate: Date.now() + 9 * DAY }))
+  const stop = startGameChecks()
+  syncedAt = 1
+  afterSync()
+  await vi.waitFor(() => expect(made).toEqual(['game3']))
+  stop!()
 })
 
 test('100% on Steam ticks Completed once', async () => {
