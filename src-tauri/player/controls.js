@@ -2727,7 +2727,7 @@ const CONTROLS_CSS = `
   /* The drawing at the top of a panel (sketch): plain boxes, no words but the tip's */
   .menu-drawing { position: relative; height: 124px; margin-bottom: 4px; border-radius: 4px; overflow: hidden; background: #000; }
   .menu-drawing > * { position: absolute; }
-  .drawn-picture { inset: 0; background: linear-gradient(#2c4c75, #a8644e 60%, #35432e 60%, #1f2a1d); transition: top 0.2s, bottom 0.2s; }
+  .drawn-picture { inset: 0; background: linear-gradient(#2c4c75, #a8644e 60%, #35432e 60%, #1f2a1d); transition: top 0.2s cubic-bezier(0.32, 0.72, 0, 1), bottom 0.2s cubic-bezier(0.32, 0.72, 0, 1); /* --ease-open */ }
   .menu-drawing[data-shows="line"] .drawn-picture { bottom: 22px; }
   .menu-drawing[data-shows="middle"] .drawn-picture { top: 16px; bottom: 16px; }
   .menu-drawing[data-shows="top"] .drawn-picture { bottom: 32px; }
