@@ -162,6 +162,18 @@ async function forgottenThere() {
 // Ping: the other side's answer time in ms. Errors: "not-connected", "no-answer".
 export const ping = () => invoke<number>('link_ping')
 
+const PORT_RETRY_MS = 30_000
+
+// The PC's side: Rust opens the port for the phone. Taken (another SyncR on this PC, or one still
+// closing): tried again until it's free, else the phone couldn't connect before a restart
+function openPort() {
+  if (!current) return
+  void invoke('phone_link_key', { key: current.key, phone: current.address ?? null }).catch((error) => {
+    console.error('Phone link could not start', error)
+    if (error === 'port') setTimeout(openPort, PORT_RETRY_MS)
+  })
+}
+
 // Once the app shows (after the PIN lock: the pairing is behind it; main.tsx). On the PC the key
 // goes to Rust, which opens the port for the phone, and a pairing done in Settings is saved here
 // even if Settings closes meanwhile. The phone wants the link while it shows: the keeper
@@ -186,9 +198,7 @@ export async function startPhoneLink() {
     await listen<string>('phone-address', ({ payload }) => {
       if (current && current.address !== payload) void savePairing({ ...current, address: payload })
     })
-    if (current) {
-      void invoke('phone_link_key', { key: current.key, phone: current.address ?? null }).catch((error) => console.error('Phone link could not start', error))
-    }
+    openPort()
     return
   }
   // The PC found at another address (the keeper saved it)

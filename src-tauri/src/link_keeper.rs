@@ -347,10 +347,11 @@ impl Keeper {
     self.later(version, None);
   }
 
-  // The next try in `wait` (None: at the usual pace)
+  // The next try in `wait` (None: at the usual pace, or at once if asked for during this try: a send
+  // starting, the page showing)
   fn later(&self, version: u64, wait: Option<Duration>) {
     let mut state = self.state.lock().unwrap();
-    if state.version == version && state.wanted() {
+    if state.version == version && state.wanted() && (wait.is_some() || state.due.is_none()) {
       state.due = Some(Instant::now() + wait.unwrap_or(state.pace()));
       self.wake.notify_all();
     }
@@ -422,6 +423,7 @@ mod tests {
     stored: Mutex<Option<String>>,
     found: Mutex<Vec<(SocketAddr, String)>>,
     finds: AtomicUsize,
+    find_time: Mutex<Duration>, // how long looking takes
     told: Mutex<mpsc::Sender<Told>>,
   }
 
@@ -439,7 +441,9 @@ mod tests {
     }
     fn find(&self) -> Vec<(SocketAddr, String)> {
       self.0.finds.fetch_add(1, Ordering::SeqCst);
-      self.0.found.lock().unwrap().clone()
+      let found = self.0.found.lock().unwrap().clone();
+      thread::sleep(*self.0.find_time.lock().unwrap());
+      found
     }
     fn tell(&self, event: Event) {
       self.0.told.lock().unwrap().send(Told::Event(event)).unwrap();
@@ -461,6 +465,7 @@ mod tests {
       stored: Mutex::new(stored),
       found: Mutex::new(found),
       finds: AtomicUsize::new(0),
+      find_time: Mutex::default(),
       told: Mutex::new(to),
     }));
     (Keeper::start(Links::default(), around.clone()), around, told)
@@ -751,5 +756,24 @@ mod tests {
     keeper.nudge(); // the last try just started: not again yet, the usual pace
     assert_eq!(next(&told), Told::Event(Event::Connected));
     assert!(lost.elapsed() >= BACKGROUND_RETRY);
+  }
+
+  #[test]
+  fn a_send_during_a_failing_try_tries_again_at_once() {
+    // The PC's old address fails at once (port 0), then looking for it takes a moment: the send
+    // comes meanwhile, and the PC is back on the Wi-Fi right after
+    let pc = pc(KEY);
+    let (keeper, around, told) = keeper(Some(pairing("127.0.0.1:0".parse().unwrap(), "Desk")), vec![]);
+    *around.0.find_time.lock().unwrap() = Duration::from_millis(300);
+    keeper.want(By::Reader, true);
+    while around.0.finds.load(Ordering::SeqCst) == 0 {
+      thread::sleep(Duration::from_millis(5));
+    }
+    thread::sleep(Duration::from_millis(50));
+    around.0.found.lock().unwrap().push((pc.address, "Desk".to_string()));
+    let asked = Instant::now();
+    keeper.want(By::Sender, true);
+    while next(&told) != Told::Event(Event::Connected) {}
+    assert!(asked.elapsed() < BACKGROUND_RETRY, "{:?}", asked.elapsed());
   }
 }

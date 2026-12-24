@@ -45,8 +45,11 @@ export function PhoneSection({ background, onBackground }: {
   const [now, setNow] = useState(Date.now)
   const showing = useRef(false)
   showing.current = shown !== null
+  const open = useRef(true)
+  const asking = useRef(false) // a second click would make another code
 
   useEffect(() => {
+    open.current = true
     const stops = [
       listen<{ code: string; seconds: number }>('phone-pair-code', ({ payload }) =>
         setShown({ code: payload.code, until: Date.now() + payload.seconds * 1000, renewed: true }),
@@ -59,6 +62,7 @@ export function PhoneSection({ background, onBackground }: {
       listen('phone-paired', () => setShown(null)),
     ]
     return () => {
+      open.current = false
       for (const stop of stops) void stop.then((unlisten) => unlisten())
       // Settings closed (or another section) while the code showed: no more code
       if (showing.current) void invoke('phone_pair_cancel')
@@ -79,13 +83,18 @@ export function PhoneSection({ background, onBackground }: {
   }, [shown])
 
   async function pair() {
+    if (asking.current) return
+    asking.current = true
     setError(null)
     try {
       const code = await invoke<{ code: string; seconds: number }>('phone_pair_start')
+      if (!open.current) return void invoke('phone_pair_cancel') // Settings closed meanwhile
       setNow(Date.now())
       setShown({ code: code.code, until: Date.now() + code.seconds * 1000, renewed: false })
     } catch (e) {
       setError(e === 'port' ? t('Another SyncR on this PC is using the connection. Close it, then try again.') : String(e))
+    } finally {
+      asking.current = false
     }
   }
 

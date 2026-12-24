@@ -11,7 +11,7 @@
 // messages go to the `Listener`s (the phone's notifications, phone_notifications.rs; the
 // clipboard, phone_clipboard.rs), each skipping the kinds that aren't its own.
 
-use crate::phone_link::{Receiver, Sender};
+use crate::phone_link::{Closer, Receiver, Sender};
 use std::collections::HashMap;
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -66,6 +66,8 @@ pub enum Side {
 struct Session {
   id: u64,
   sender: Mutex<Sender>,
+  // Ends the connection without waiting for a send stuck on it
+  closer: Closer,
   closed: AtomicBool,
   // Wakes the watch thread at once when the connection closes (`closed` is set under its lock)
   stop: (Mutex<()>, Condvar),
@@ -85,7 +87,13 @@ impl Session {
     if self.closed.load(Ordering::Relaxed) {
       return Err(io::Error::new(io::ErrorKind::NotConnected, "link: closed"));
     }
-    self.sender.lock().unwrap().send(message)
+    let sent = self.sender.lock().unwrap().send(message);
+    // Failed halfway, the other side can't read what comes next: over now, so it connects again
+    // (a message too long wasn't sent at all)
+    if sent.as_ref().is_err_and(|error| error.kind() != io::ErrorKind::InvalidInput) {
+      self.close();
+    }
+    sent
   }
 
   // Ends the connection (both threads stop) and any Ping waiting for an answer
@@ -95,7 +103,7 @@ impl Session {
       self.closed.store(true, Ordering::Relaxed);
     }
     self.stop.1.notify_all();
-    self.sender.lock().unwrap().close();
+    self.closer.close();
     self.pings.lock().unwrap().clear();
   }
 
@@ -147,6 +155,9 @@ impl Session {
 #[derive(Default)]
 struct Inner {
   current: Mutex<Option<Arc<Session>>>,
+  // Held while a start or an end is told, so a phone back at once can't be told connected, then
+  // lost. Not for `Forgotten`: the phone's keeper waits there for a save that may be ending a link.
+  telling: Mutex<()>,
   next: AtomicU64,
   listeners: Mutex<Vec<Arc<dyn Listener>>>,
 }
@@ -180,18 +191,23 @@ impl Links {
     let id = self.0.next.fetch_add(1, Ordering::Relaxed);
     let session = Arc::new(Session {
       id,
+      closer: sender.closer()?,
       sender: Mutex::new(sender),
       closed: AtomicBool::new(false),
       stop: Default::default(),
       pings: Mutex::default(),
       heard: Mutex::new(Heard { at: Instant::now(), quiet: false }),
     });
-    if let Some(old) = self.0.current.lock().unwrap().replace(session.clone()) {
-      old.close();
-    }
-    tell(Event::Connected);
-    for listener in self.listeners() {
-      listener.connected();
+    {
+      let _telling = self.0.telling.lock().unwrap();
+      let old = self.0.current.lock().unwrap().replace(session.clone());
+      if let Some(old) = old {
+        old.close();
+      }
+      tell(Event::Connected);
+      for listener in self.listeners() {
+        listener.connected();
+      }
     }
 
     // The PC's checks, and on both sides Quiet: sleeps until the next one is due (or the
@@ -251,9 +267,15 @@ impl Links {
         }
       }
       session.close();
+      let telling = links.0.telling.lock().unwrap();
       if links.take(Some(session.id)).is_some() {
         links.ended();
-        tell(if forgotten { Event::Forgotten } else { Event::Lost });
+        if forgotten {
+          drop(telling);
+          tell(Event::Forgotten);
+        } else {
+          tell(Event::Lost);
+        }
       }
     });
     Ok(())
@@ -310,6 +332,7 @@ impl Links {
   /// Forget: the other side is told (if connected) and the connection ends, without events.
   /// True if it was told.
   pub fn forget(&self) -> bool {
+    let _telling = self.0.telling.lock().unwrap();
     let Some(session) = self.take(None) else { return false };
     let told = session.send(&[FORGET]).is_ok();
     session.close();
@@ -320,6 +343,7 @@ impl Links {
   /// Ends the connection without telling anything (the phone going to the background, the PC
   /// pairing another phone): the page is told `Lost`
   pub fn end(&self, tell: &Tell) {
+    let _telling = self.0.telling.lock().unwrap();
     if let Some(session) = self.take(None) {
       session.close();
       self.ended();
@@ -486,5 +510,37 @@ pub(crate) mod tests {
     assert!(pc_events.recv_timeout(Duration::from_millis(300)).is_err());
     assert_eq!(next(&phone_events), Event::Lost);
     assert!(pc.connected());
+  }
+
+  // A part slow to hear about the end (the notifications' windows being told), and a phone back at
+  // once: what's told last must be that it's connected
+  #[test]
+  fn back_at_once_ends_connected() {
+    struct Slow(Mutex<mpsc::Sender<&'static str>>);
+    impl Listener for Slow {
+      fn connected(&self) {
+        self.0.lock().unwrap().send("connected").unwrap();
+      }
+      fn message(&self, _: &[u8]) {}
+      fn ended(&self) {
+        thread::sleep(Duration::from_millis(300));
+        self.0.lock().unwrap().send("ended").unwrap();
+      }
+    }
+    let (heard, parts) = mpsc::channel();
+    let ((pc_out, pc_in), (phone_out, _phone_in)) = halves();
+    let (tell, told) = recorder();
+    let pc = Links::default();
+    pc.listen(Arc::new(Slow(Mutex::new(heard))));
+    pc.start(Side::Pc, pc_out, pc_in, tell.clone()).unwrap();
+    phone_out.close();
+    while pc.connected() {
+      thread::sleep(Duration::from_millis(5));
+    }
+    let ((pc_out, pc_in), _phone) = halves();
+    pc.start(Side::Pc, pc_out, pc_in, tell).unwrap();
+    thread::sleep(Duration::from_millis(400));
+    assert_eq!(parts.try_iter().collect::<Vec<_>>(), vec!["connected", "ended", "connected"]);
+    assert_eq!(told.try_iter().take(3).collect::<Vec<_>>(), vec![Event::Connected, Event::Lost, Event::Connected]);
   }
 }

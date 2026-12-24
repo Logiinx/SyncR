@@ -156,7 +156,10 @@ pub mod pc {
           if stop.load(Ordering::Relaxed) {
             break;
           }
-          let Ok(mut stream) = stream else { continue };
+          let Ok(mut stream) = stream else {
+            std::thread::sleep(Duration::from_millis(50)); // a broken port mustn't use a whole core
+            continue;
+          };
           let from_home = stream.peer_addr().map(|address| phone_link::is_local(address.ip())).unwrap_or(false);
           if !from_home {
             continue;
