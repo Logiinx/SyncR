@@ -760,19 +760,22 @@ function tellMenuPov(video: PlayableVideo, change: { problem?: string; reset?: b
 // even after a 3rd POV), with its list. povStart: when the POV started (ms), for the same moment.
 // It leaves no traces: not in To watch or the Queue, never Watched by itself, no part after it.
 // Its position is still kept (user, 2026-12-05), like any video's.
-let povFrom: { video: PlayableVideo; start: number; playlist: string | null; upNext: UpNext[]; byHand: boolean } | null = null
+// undone, queuedNow: as they were for it.
+let povFrom: { video: PlayableVideo; start: number; playlist: string | null; upNext: UpNext[]; byHand: boolean; undone: boolean; queuedNow: boolean } | null = null
 let povStart = 0
+let povTurn = 0 // the last look-up: an earlier one still running doesn't count anymore
 
 // Where the open video is now (seconds)
 const playingAt = (video: PlayableVideo) => (playedTo?.videoId === video.id ? playedTo.t : startAt(video))
 
 // Their past stream at the moment reached in the open video
 async function lookPov(video: PlayableVideo, typed: string) {
-  const problem = (text: string) => current === video && tellMenuPov(video, { problem: text })
+  const turn = ++povTurn
+  const problem = (text: string) => current === video && turn === povTurn && tellMenuPov(video, { problem: text })
   try {
     const start = povFrom ? povStart : await startOf(video)
     const answer = start === null ? ({ problem: 'gone' } as const) : await findPov(typed, video.id, start + playingAt(video) * 1000)
-    if (current !== video) return // another video was opened in the meantime
+    if (current !== video || turn !== povTurn) return // another video opened, or another name looked up, in the meantime
     if ('video' in answer) {
       tellMenuPov(video, { reset: true }, true)
       // The first streamer's name again: the way back
@@ -793,7 +796,7 @@ async function lookPov(video: PlayableVideo, typed: string) {
 // The POV in the window, at the same moment; the bar's chip goes back to the first streamer
 function playPov(from: PlayableVideo, fromStart: number, { video: found, at, start }: PovFound) {
   const pov: PlayableVideo = { ...found, watched: false }
-  const first = povFrom ?? { video: from, start: fromStart, playlist, upNext, byHand }
+  const first = povFrom ?? { video: from, start: fromStart, playlist, upNext, byHand, undone, queuedNow }
   const name = headerData(first.video).channel
   const back = { text: name || t('Back'), tip: name ? t('Back to {name}', { name }) : t('Back') }
   linkStart = { videoId: pov.id, t: at }
@@ -816,7 +819,9 @@ function backFromPov() {
   linkStart = { videoId: video.id, t: sameMoment(povStart, playingAt(pov), from.start, video.live ? 0 : video.duration) }
   queue = queue
     .then(async () => {
-      await switchVideo(pov, video, from.playlist, from.upNext, from.byHand)
+      if (!(await switchVideo(pov, video, from.playlist, from.upNext, from.byHand))) return
+      undone = from.undone
+      queuedNow = from.queuedNow
     })
     .catch((error) => console.error('Video player failed', error))
 }
@@ -988,6 +993,7 @@ function startWatching(video: PlayableVideo, playlistId: string | null, after: U
   currentWay = rememberedWay(video)
   newWayShown()
   stopWatching()
+  povTurn++
   tellMenuPov(video, { reset: true }) // a look-up still running was for the video before: its answer is dropped
 }
 
@@ -1108,7 +1114,7 @@ function goNext(from: PlayableVideo, atEnd: boolean) {
 
 // Another video in the open window, in place of `from`. back: the bar's chip to the first streamer
 // (a POV, which has nothing after it). note: in place of where it continues. false: another video
-// was opened in the meantime.
+// was opened, or the window closed, in the meantime.
 async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId: string | null, after: UpNext[], openedByHand: boolean, back: { text: string; tip: string } | null = null, note?: { note: string; noteStays: boolean }) {
   const way = rememberedWay(next)
   const upcoming = back ? null : await nextToShow(next, playlistId, after)
@@ -1117,7 +1123,7 @@ async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId:
   // Not the new page's reports for the old video. It becomes the current one once the window
   // has it: if this fails, the window still shows the old one.
   reportsFrom = Date.now() + REPORTS_AFTER
-  await invoke<void>('video_player_next', {
+  const open = await invoke<boolean>('video_player_next', {
     address: playerAddress(next, way),
     video: next.id.slice('youtube-'.length), // only used in place, which is YouTube to YouTube
     start: startAt(next),
@@ -1135,6 +1141,7 @@ async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId:
     via: viaText(way),
     ...(note ?? noteFor(next, way)),
   })
+  if (!open) return false
   startWatching(next, playlistId, after, openedByHand)
   followWatched(next)
   return true
@@ -1147,14 +1154,18 @@ function closeAtEnd(video: PlayableVideo) {
   void invoke('close_video_player')
 }
 
+let opening: string | null = null // the last video asked for, until its window is there
+
 // playlistId: it plays in that playlist. start: seconds from a pasted link's time. after: the
 // videos after it in the list it's opened from (⏭ and, with the setting, its end play them).
 export function playVideo(video: PlayableVideo, playlistId?: string, start?: number, after: UpNext[] = []) {
-  linkStart = start ? { videoId: video.id, t: Math.floor(start) } : null
   if (!isPcApp()) {
     openLink(video.url)
     return
   }
+  if (opening === video.id) return // a double click: the window would open, close and open again
+  opening = video.id
+  linkStart = start ? { videoId: video.id, t: Math.floor(start) } : null
   listenToBar()
   queue = queue
     .then(async () => {
@@ -1176,5 +1187,8 @@ export function playVideo(video: PlayableVideo, playlistId?: string, start?: num
     .catch((error) => {
       console.error('Video player failed', error)
       openLink(video.url) // still gets to watch it
+    })
+    .finally(() => {
+      if (opening === video.id) opening = null
     })
 }

@@ -38,13 +38,14 @@ export type PovFound = { video: Part & { channel: string; channelIcon: string | 
 export type PovProblem = 'not-a-name' | 'no-channel' | 'not-found' | 'same'
 
 // When the open video started (ms): from this device's lists, or else Twitch's (opened from a
-// link). null: Twitch no longer has it.
+// link). null: Twitch no longer has it. Other errors (offline, Twitch's hiccup) are thrown.
 export async function startOf(video: { id: string; url: string }): Promise<number | null> {
   const known = await knownVideo(video.id)
   if (known) return known.published
   const response = await igdbProxyFetch('video/one', JSON.stringify({ link: video.url }), 15_000)
   const answer = await response.json().catch(() => null)
-  if (!response.ok || !answer?.video) return null
+  if (answer?.error === 'video-not-found') return null
+  if (!response.ok || !answer?.video) throw new Error(String(answer?.error ?? response.status))
   return Date.parse(answer.video.published)
 }
 
@@ -70,7 +71,8 @@ export async function findPov(typed: string, openId: string, moment: number): Pr
   const found = pickPov(videos, moment)
   if (!found) return { problem: 'not-found', name: channel.name }
   if (found.video.id === openId) return { problem: 'same' }
-  rememberPovName(channel.name)
+  // The name shown can be in other letters (Korean, Japanese…), which can't be looked up
+  rememberPovName(twitchLogin(channel.name) === login ? channel.name : login)
   return { video: { ...asPart(found.video, channel.id), channel: channel.name, channelIcon: channel.icon ?? null }, at: found.at, start: found.video.published }
 }
 
@@ -85,7 +87,7 @@ export function sameMoment(from: number, seconds: number, to: number, length = 0
 const NAMES_KEY = 'syncr.povNames'
 const NAMES_KEPT = 5
 
-export const povNames = () => read<string[]>(NAMES_KEY, [])
+export const povNames = () => read<string[]>(NAMES_KEY, []).filter(twitchLogin)
 
 export function rememberPovName(name: string) {
   const others = povNames().filter((other) => other.toLowerCase() !== name.toLowerCase())

@@ -2,8 +2,13 @@ import { expect, test, vi } from 'vitest'
 
 // Another streamer's POV (videoPov.ts): their past stream running at the same moment, and how far in.
 
-vi.mock('../src/db', () => ({ alertMarkId: (id: string) => id, db: {} }))
-vi.mock('../src/igdb', () => ({ igdbProxyFetch: async () => new Response('{}') }))
+const nothing = { get: async () => undefined }
+vi.mock('../src/db', () => ({ alertMarkId: (id: string) => id, db: { videos: nothing, addedVideos: nothing } }))
+const store = new Map<string, unknown>()
+vi.mock('../src/localState', () => ({ read: (key: string, fallback: unknown) => store.get(key) ?? fallback, write: (key: string, value: unknown) => void store.set(key, value) }))
+// The Worker's answer per address: [status, body]
+const answers: Record<string, [number, unknown]> = {}
+vi.mock('../src/igdb', () => ({ igdbProxyFetch: async (path: string) => new Response(JSON.stringify(answers[path]?.[1] ?? {}), { status: answers[path]?.[0] ?? 200 }) }))
 
 const videoPov = await import('../src/videoPov')
 const { pickPov, twitchLogin } = videoPov
@@ -54,4 +59,26 @@ test('back to the same moment in the first video', () => {
   expect(sameMoment(start, 0, start + HOUR)).toBe(0)
   expect(sameMoment(start + 5 * HOUR, 0, start, 3600)).toBe(3600)
   expect(sameMoment(start + 5 * HOUR, 0, start)).toBe(5 * 3600)
+})
+
+test('a remembered name can always be looked up again, also one shown in other letters', async () => {
+  answers['video/list'] = [200, { videos: [{ id: '9', kind: 'archive', title: 'T', url: '', thumbnail: null, published: new Date(start).toISOString(), duration: 7200 }] }]
+  for (const [typed, name] of [['handongsuk', '한동숙'], ['some_streamer', 'Some_Streamer']]) {
+    answers['video/channel'] = [200, { platform: 'twitch', id: '1', name, icon: null }]
+    expect(await videoPov.findPov(typed, 'twitch-1', start + HOUR)).toMatchObject({ video: { channel: name } })
+  }
+  expect(videoPov.povNames()).toEqual(['Some_Streamer', 'handongsuk'])
+  // Saved before, in letters Twitch's addresses don't have: not offered
+  store.set('syncr.povNames', ['한동숙', 'name'])
+  expect(videoPov.povNames()).toEqual(['name'])
+})
+
+test('a hiccup isn’t a video gone from Twitch', async () => {
+  const video = { id: 'twitch-1', url: 'https://www.twitch.tv/videos/1' }
+  answers['video/one'] = [404, { error: 'video-not-found' }]
+  expect(await videoPov.startOf(video)).toBeNull()
+  answers['video/one'] = [502, { error: 'Twitch: 503' }]
+  await expect(videoPov.startOf(video)).rejects.toThrow('Twitch: 503')
+  answers['video/one'] = [200, { video: { published: new Date(start).toISOString() } }]
+  expect(await videoPov.startOf(video)).toBe(start)
 })

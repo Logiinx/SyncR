@@ -21,7 +21,7 @@ let askedPart: { part: typeof part | null; end: number | null } = { part: null, 
 vi.mock('../src/videoParts', () => ({ PART_GAP: 30 * 60_000, knownNextPart: async () => knownPart, askNextPart: async () => askedPart }))
 vi.mock('../src/video', () => ({
   addOrFindVideo: async () => ({ video: { ...part, thumbnail: undefined } }),
-  markOpened: async () => {},
+  markOpened: async (id: string) => void opened.push(id),
   setWatched: async (id: string) => void watchedSet.push(id),
   watchWatched: (_id: string, onChange: (watched: boolean) => void) => {
     watchedChange = onChange
@@ -32,18 +32,21 @@ vi.mock('../src/video', () => ({
   loadFollowsNow: async () => {},
   setFollowStartSkip: async () => {},
 }))
-vi.mock('../src/videoPov', () => ({ findPov: async () => ({ problem: 'not-found' }), povNames: () => [], startOf: async () => null }))
+// Another streamer's POV: the answer to each name looked up, once the test gives it
+const povAnswers = new Map<string, (answer: unknown) => void>()
+vi.mock('../src/videoPov', () => ({ findPov: (typed: string) => new Promise((answer) => povAnswers.set(typed, answer)), povNames: () => [], startOf: async () => 0, sameMoment: () => 60 }))
 vi.mock('../src/videoPlaylists', () => ({ nextInPlaylist: async () => null }))
 const queued: string[] = [] // put first (opened by hand)
 const joined: string[] = [] // joined at the top only when not in it (opened by ⏭ or one after another)
 vi.mock('../src/videoQueue', () => ({ queueOpened: (id: string) => void queued.push(id), queueStarted: (id: string) => void joined.push(id) }))
 const calls: { command: string; args: Record<string, unknown> }[] = []
 let windowOpen = true
+const opened: string[] = [] // taken off New
 vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => true,
   invoke: async (command: string, args: Record<string, unknown>) => {
     calls.push({ command, args })
-    return command === 'video_player_upcoming' ? windowOpen : undefined
+    return command === 'video_player_upcoming' || command === 'video_player_next' ? windowOpen : undefined
   },
 }))
 const handlers = new Map<string, (event: { payload: unknown }) => void>()
@@ -66,6 +69,8 @@ beforeEach(() => {
   queued.length = 0
   joined.length = 0
   watchedSet.length = 0
+  opened.length = 0
+  povAnswers.clear()
   knownPart = null
   askedPart = { part: null, end: 0 }
   windowOpen = true
@@ -198,6 +203,83 @@ test('a stream the list didn’t know was live: the player’s word counts', asy
 })
 
 const played = () => calls.find((call) => call.command === 'video_player_next')
+
+// ---- Another streamer's POV ----
+const vod = { id: 'twitch-1', platform: 'twitch' as const, title: 'First', channelId: 'c', url: 'https://www.twitch.tv/videos/1', watched: false, duration: 3600 }
+const pov = (id: string) => ({ video: { ...vod, id: `twitch-${id}`, title: `POV ${id}`, channel: id }, at: 60, start: 0 })
+const look = async (name: string) => {
+  send('video-bar', { action: 'pov', name })
+  await settle()
+}
+const answerPov = async (name: string, answer: unknown) => {
+  povAnswers.get(name)!(answer)
+  await settle()
+}
+
+test('two POV searches at once: only the last one asked for counts', async () => {
+  playVideo(vod)
+  await settle()
+  await look('slow')
+  await look('fast')
+  const problems = () => calls.filter((call) => (call.args?.state as { problem?: string } | null)?.problem)
+  await answerPov('slow', { problem: 'no-channel' })
+  expect(problems()).toEqual([]) // it would show under the other name
+  await answerPov('fast', pov('2'))
+  expect(played()?.args.title).toBe('POV 2')
+})
+
+test('two POV searches at once: the first one’s video doesn’t play', async () => {
+  playVideo(vod)
+  await settle()
+  await look('slow')
+  await look('fast')
+  await answerPov('slow', pov('3'))
+  expect(played()).toBeUndefined()
+  await answerPov('fast', pov('2'))
+  expect(played()?.args.title).toBe('POV 2')
+})
+
+test('back from a POV: taken out of Watched before, it still stays out, and keeps its spot in the Queue', async () => {
+  playVideo(vod)
+  await settle()
+  vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+  send('video-position', { t: 900, length: 3600, video: vod.id })
+  watchedChange(true)
+  watchedChange(false)
+  send('video-position', { t: 905, length: 3600, video: vod.id })
+  const before = queued.length
+  await look('other')
+  await answerPov('other', pov('2'))
+  send('video-bar', { action: 'back' })
+  await settle()
+  expect(calls.filter((call) => call.command === 'video_player_next').at(-1)!.args.title).toBe('First')
+  vi.setSystemTime(Date.now() + 4000)
+  send('video-position', { t: 3590, length: 3600, video: vod.id })
+  expect(watchedSet).toEqual([])
+  expect(queued.length).toBe(before)
+})
+
+test('⏭ just as the window closes: the next video wasn’t played, so it stays New', async () => {
+  const next = { ...video(), id: 'youtube-bbbbbbbbbbb', url: 'https://youtu.be/bbbbbbbbbbb' }
+  playVideo(video(), undefined, undefined, [{ video: next }])
+  await settle()
+  vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+  windowOpen = false
+  send('video-next', {})
+  await settle()
+  expect(played()).toBeDefined()
+  expect(opened).toEqual([])
+})
+
+test('a double click on a video opens the window once', async () => {
+  playVideo(video())
+  playVideo(video())
+  await settle()
+  expect(calls.filter((call) => call.command === 'open_video_player').length).toBe(1)
+  playVideo(video()) // clicked again later: opened again
+  await settle()
+  expect(calls.filter((call) => call.command === 'open_video_player').length).toBe(2)
+})
 
 test('a stream’s next part plays on at its end, whatever the setting', async () => {
   knownPart = part
