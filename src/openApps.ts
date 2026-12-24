@@ -25,12 +25,13 @@ export async function askOpenApps(): Promise<{ languages: KeyboardLanguage[]; ap
 }
 
 // A saved list with the icon sizes it doesn't have yet (SyncR's scale or a screen changed), for the
-// apps open now; sizes no longer needed are dropped. None: nothing to change.
+// apps open now; sizes no longer needed are dropped then. None: nothing to change, also when Windows
+// can't give the missing size.
 export function withNewIcons<T extends { exe: string; name: string; icons: Icons }>(list: T[], { apps, wanted }: { apps: OpenApp[]; wanted: number[] }): T[] | null {
   let filled = false
   const filledList = list.map((app) => {
     const icons = apps.find((other) => other.exe === app.exe && other.name === app.name)?.icons
-    if (!icons || wanted.every((size) => app.icons[size])) return app
+    if (!icons || !wanted.some((size) => icons[size] && !app.icons[size])) return app
     filled = true
     return { ...app, icons }
   })
