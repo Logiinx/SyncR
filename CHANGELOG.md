@@ -27,6 +27,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** phone: updates install with one tap, without Android’s question
 - **Better:** mouse battery: the day it gets low, learned from your past charges (PC only)
 - **Better:** phone: a small line after an update with only PC changes
+- **Better:** the PC stays awake while files come from or go to the phone (PC only)
 - **Changed:** mouse battery: Charges shows hours of use, not the drain per day (PC only)
 - **Fixed:** phone: What’s new was lost if you left before unlocking SyncR
 - **Fixed:** mouse battery could show more than 100% while charging (PC only)
@@ -35,7 +36,10 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Window Layout: small windows hidden behind big ones on the picture (PC only)
 - **Fixed:** a file dropped outside a note could open in place of SyncR (PC only)
 - **Fixed:** a pop-up could stay missing right after another one closed (PC only)
-- **Small fixes:** full names on hover, small buttons clearer under the mouse
+- **Fixed:** the phone could show as not connected just after reconnecting (PC only)
+- **Fixed:** phone: sending to the PC could fail while it was reconnecting
+- **Fixed:** text from the phone lost its line breaks in some Windows apps (PC only)
+- **Small fixes:** full names on hover, small buttons clearer under the mouse, “0 files” row
 
 **Mail** (PC only)
 - **Better:** emails with slow web images show without waiting for them
