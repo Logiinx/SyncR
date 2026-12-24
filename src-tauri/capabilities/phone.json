@@ -27,6 +27,7 @@
     "allow-phone-notification-state",
     "allow-phone-open-page",
     "allow-phone-background",
+    "allow-phone-keyboard-shown",
     "allow-phone-lock-state",
     "allow-phone-lock-set",
     "allow-phone-purifier-link",

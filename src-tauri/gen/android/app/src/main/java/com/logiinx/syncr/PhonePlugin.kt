@@ -10,6 +10,8 @@ import android.graphics.Color
 import android.provider.Settings
 import android.view.View
 import androidx.activity.result.ActivityResult
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.tauri.PermissionState
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -247,6 +249,15 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val on = invoke.parseArgs(LockArgs::class.java).on
     val lock = (activity as MainActivity).lock
     activity.runOnUiThread { lock.turn(on) { answerLock(invoke, lock) } }
+  }
+
+  // { shown }: the keyboard is there, also a floating one, which takes no room (phoneKeyboard.ts)
+  @Command
+  fun keyboardShown(invoke: Invoke) {
+    activity.runOnUiThread {
+      val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+      invoke.resolve(JSObject().put("shown", insets?.isVisible(WindowInsetsCompat.Type.ime()) ?: false))
+    }
   }
 
   // The page's background color, painted behind the phone's bars and kept (MainActivity.kt), with

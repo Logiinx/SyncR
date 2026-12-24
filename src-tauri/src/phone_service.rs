@@ -562,6 +562,12 @@ pub mod phone {
     run_with(&plugin, "backgroundColor", json!({ "color": color, "animations": animations })).await.map(|_| ())
   }
 
+  /// The keyboard is there: { shown }, also a floating one, which the page can't tell (phoneKeyboard.ts)
+  #[tauri::command]
+  pub async fn phone_keyboard_shown(plugin: State<'_, PhonePlugin>) -> Result<Value, String> {
+    run(&plugin, "keyboardShown").await
+  }
+
   /// The fingerprint lock (AppLock.kt): { on, supported, screenLock }
   #[tauri::command]
   pub async fn phone_lock_state(plugin: State<'_, PhonePlugin>) -> Result<Value, String> {

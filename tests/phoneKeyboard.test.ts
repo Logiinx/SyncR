@@ -7,7 +7,11 @@ let touch = true
 let resized = () => {}
 let inFront = true // false: another app is
 let selected = false
+let androidApp = false
+let floating = false
 
+vi.mock('../src/platform', () => ({ isAndroidApp: () => androidApp }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => ({ shown: floating }) }))
 vi.mock('../src/useNarrow', () => ({ isTouchScreen: () => touch }))
 
 async function start() {
@@ -25,6 +29,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   inFront = true
   selected = false
+  androidApp = false
+  floating = false
   inField = false
   touch = true
   resized = () => {}
@@ -94,6 +100,17 @@ test('closing it takes the cursor out of the field', async () => {
   await openThenClose()
   vi.advanceTimersByTime(1000)
   expect(inField).toBe(false)
+})
+
+test('in the Android app: closed takes the cursor out, made floating does not', async () => {
+  androidApp = true
+  await openThenClose()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(inField).toBe(false)
+  floating = true
+  await openThenClose()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(inField).toBe(true)
 })
 
 test('leaving SyncR, or text selected: the cursor stays', async () => {

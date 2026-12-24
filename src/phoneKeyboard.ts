@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import type { Editor } from '@tiptap/react'
+import { isAndroidApp } from './platform'
 import { isTouchScreen } from './useNarrow'
 
 // Is the phone's keyboard open? It makes the page shorter (interactive-widget=resizes-content in
@@ -26,14 +28,23 @@ function measure() {
 // Closing the keyboard takes the cursor out too (user, 2026-12-23): left there, Android opens the
 // keyboard again each time you come back to SyncR. Not when it closes because you're leaving: hence
 // the wait, as the keyboard may go before the page knows. Text selected: kept, or it would be lost.
+// Nor when it was made floating, which looks the same here: Android tells (not to the web version).
 const LEAVING = 300 // ms
 let closing = 0
 
-function takeCursorOut() {
-  if (open || document.hidden || !document.hasFocus() || !inField()) return
+function leaves() {
+  if (open || document.hidden || !document.hasFocus() || !inField()) return false
   const field = document.activeElement as HTMLElement
-  if (field.isContentEditable && !getSelection()?.isCollapsed) return
-  field.blur()
+  return !field.isContentEditable || !!getSelection()?.isCollapsed
+}
+
+async function takeCursorOut() {
+  if (!leaves()) return
+  if (isAndroidApp()) {
+    const floating = await invoke<{ shown: boolean }>('phone_keyboard_shown').then(({ shown }) => shown, () => false)
+    if (floating || !leaves()) return
+  }
+  ;(document.activeElement as HTMLElement).blur()
 }
 
 const watchers = new Set<() => void>()
