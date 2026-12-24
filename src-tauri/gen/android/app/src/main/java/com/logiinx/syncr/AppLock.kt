@@ -62,6 +62,7 @@ class AppLock(private val activity: MainActivity) {
   private var askWhenShown = false
   private var question: CancellationSignal? = null
   private var onBack: Any? = null // OnBackInvokedCallback (Android 13+)
+  private val whenOpen = mutableListOf<() -> Unit>()
 
   val on get() = supported && prefs.getBoolean(ON, false)
   val screenLock get() = activity.getSystemService(KeyguardManager::class.java).isDeviceSecure
@@ -96,6 +97,11 @@ class AppLock(private val activity: MainActivity) {
 
   fun stopped() {
     if (!locked) leftAt = SystemClock.elapsedRealtime()
+  }
+
+  // Runs once the page can be seen: at once, or after the unlock
+  fun onceOpen(run: () -> Unit) {
+    if (covering) whenOpen.add(run) else run()
   }
 
   // Settings' switch: asked once first, both ways. done(false): cancelled, nothing changed.
@@ -167,6 +173,8 @@ class AppLock(private val activity: MainActivity) {
     content().importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     content().getChildAt(0)?.requestFocus()
     if (Build.VERSION.SDK_INT >= 33) releaseBack()
+    whenOpen.forEach { it() }
+    whenOpen.clear()
   }
 
   // The note takes over at once: the cover leaving is only a picture, touches go through it.

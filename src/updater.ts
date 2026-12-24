@@ -2,13 +2,14 @@ import { check } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { invoke } from '@tauri-apps/api/core'
 import { finalSync } from './autoSync'
+import { savePendingEdits } from './db'
 import { t } from './i18n'
 import { endTransfers } from './phoneFiles'
 import { isAndroidApp, isPcApp } from './platform'
 
 // A newer version found by either app. install: downloads it (onProgress gets the downloaded
-// part, 0 to 1, or null if the size is unknown), then the PC installs and restarts, while the
-// phone opens Android's "Update this app?" screen and returns (the user may say no).
+// part, 0 to 1, or null if the size is unknown), then installs and restarts. It only returns on
+// the phone, when Android asked first ("Update this app?") and the user said no.
 export type FoundUpdate = {
   version: string
   body?: string
@@ -98,7 +99,9 @@ export async function mayInstall(open = false): Promise<boolean> {
 }
 
 // The download runs in Android (UpdaterPlugin.kt): its progress is read 4 times a second (a
-// failed read is skipped: the bar waits for the next one; the download itself says if it failed)
+// failed read is skipped: the bar waits for the next one; the download itself says if it failed).
+// Then what was typed meanwhile is synced, and saved until the end: Android closes SyncR to
+// install without telling it, a second or two later.
 async function installApk(url: string, onProgress: (done: number | null) => void) {
   let finished = false
   const timer = window.setInterval(() => {
@@ -108,14 +111,18 @@ async function installApk(url: string, onProgress: (done: number | null) => void
     )
   }, 250)
   try {
-    await invoke('install_update', { url })
+    await invoke('download_update', { url })
+    finished = true
+    onProgress(1)
+    await finalSync()
+    const saving = window.setInterval(() => void savePendingEdits().catch(console.error), 150)
+    await invoke('install_update').finally(() => window.clearInterval(saving))
   } catch (error) {
     throw new Error(apkErrorText(String(error)))
   } finally {
     finished = true
     window.clearInterval(timer)
   }
-  onProgress(1)
 }
 
 // UpdaterPlugin.kt's error codes, as text

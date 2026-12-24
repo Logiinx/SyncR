@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { currentLanguage, frenchSpaces, t } from './i18n'
 import changelog from '../CHANGELOG.md?raw'
 import changelogFr from '../CHANGELOG.fr.md?raw'
@@ -7,12 +8,13 @@ import Window from './Window'
 import CloseButton from './CloseButton'
 import { richText } from './richText'
 import { shortDate } from './dates'
-import { isPcApp } from './platform'
+import { isAndroidApp, isPcApp } from './platform'
 import { AREA, PC_ONLY, hasPhoneChanges, phoneRelease, type Release } from './releaseNotes'
-import { AppWindow, Bell, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
+import { AppWindow, Bell, Check, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
 
 // After an update, shows once what changed since the version last used on this device.
 // The text comes from CHANGELOG.md or CHANGELOG.fr.md, built into the app. A new device shows nothing.
+// On a phone, a version with only PC changes shows a small line instead (UpdatedLine).
 
 const SEEN_KEY = 'syncr.lastVersion'
 
@@ -135,11 +137,12 @@ export function WhatsNewDialog(props: {
   releases: Release[]
   version?: string
   onUpdate?: () => void
+  withPc?: boolean // on a phone: opens with the PC-only changes shown
   onClose: () => void
 }) {
   const { onUpdate, onClose } = props
   // On a phone the PC-only changes are hidden, a link under the title shows them (not remembered)
-  const [showPc, setShowPc] = useState(false)
+  const [showPc, setShowPc] = useState(!!props.withPc)
   const phone = !isPcApp()
   const filtered = props.releases.map(phoneRelease)
   const hidden = phone ? filtered.reduce((sum, [, count]) => sum + count, 0) : 0
@@ -176,15 +179,63 @@ export function WhatsNewDialog(props: {
   )
 }
 
+// The version last used here, when it was older than this one. Read once, before this one is saved.
+const updatedFrom = (() => {
+  const seen = read<string | null>(SEEN_KEY, null)
+  return seen && newer(__APP_VERSION__, seen) ? seen : null
+})()
+
+// Once SyncR can be seen: at once, or after the phone's fingerprint lock (AppLock.kt)
+const onceSeen = () => (isAndroidApp() ? invoke<void>('phone_lock_open').catch(console.error) : Promise.resolve())
+
+const LINE_MS = 5000 // like the "SyncR is up to date" line (UpdateBanner)
+
+// On a phone, after an update with only PC changes: a line under the title bar for a few seconds,
+// so it's clear the update worked. Its link opens those changes.
+export function UpdatedLine() {
+  const [shown, setShown] = useState(
+    () => !isPcApp() && !!updatedFrom && releasesSince(updatedFrom).length > 0 && !hasPhoneChanges(releasesSince(updatedFrom)),
+  )
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!shown || open) return
+    let timer = 0
+    let left = false
+    void onceSeen().then(() => {
+      if (!left) timer = window.setTimeout(() => setShown(false), LINE_MS)
+    })
+    return () => {
+      left = true
+      window.clearTimeout(timer)
+    }
+  }, [shown, open])
+
+  if (!shown || !updatedFrom) return null
+  return (
+    <div className="update-notice">
+      <Check size={13} className="update-notice-ok" />
+      <span>
+        {t('Updated to v{version}', { version: __APP_VERSION__ })}
+        {' · '}
+        <button className="text-link" onClick={() => setOpen(true)}>
+          {t('PC changes only')}
+        </button>
+      </span>
+      {open && <WhatsNewDialog releases={releasesSince(updatedFrom)} withPc onClose={() => setShown(false)} />}
+    </div>
+  )
+}
+
 function WhatsNew() {
   // The version it shows changes since. Not the texts: those follow the language while it's open.
-  const [since, setSince] = useState<string | null>(() => {
-    const seen = read<string | null>(SEEN_KEY, null)
-    return seen && newer(__APP_VERSION__, seen) ? seen : null
-  })
+  const [since, setSince] = useState(updatedFrom)
 
-  // Remember this version right away, so the popup shows only once (even if the app is closed with it open)
-  useEffect(() => write(SEEN_KEY, __APP_VERSION__), [])
+  // This version is saved as soon as SyncR can be seen, so the window shows only once (even if the
+  // app is closed with it open). Left without unlocking the phone's lock: it shows next time.
+  useEffect(() => {
+    void onceSeen().then(() => write(SEEN_KEY, __APP_VERSION__))
+  }, [])
 
   const releases = since ? releasesSince(since) : []
   // On a phone, versions with only PC changes don't open it

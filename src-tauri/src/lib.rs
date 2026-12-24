@@ -375,8 +375,8 @@ mod keystore {
   }
 }
 
-// The phone's updater (updater.ts): UpdaterPlugin.kt in gen/android downloads the APK and opens
-// Android's installer. These commands only pass the calls on.
+// The phone's updater (updater.ts): UpdaterPlugin.kt in gen/android downloads the APK and
+// installs it. These commands only pass the calls on.
 #[cfg(target_os = "android")]
 mod apk_updater {
   use serde_json::{json, Value};
@@ -412,8 +412,14 @@ mod apk_updater {
   }
 
   #[tauri::command]
-  pub async fn install_update(updater: State<'_, ApkUpdater>, url: String) -> Result<(), String> {
-    run(&updater, "install", json!({ "url": url })).await.map(|_| ())
+  pub async fn download_update(updater: State<'_, ApkUpdater>, url: String) -> Result<(), String> {
+    run(&updater, "download", json!({ "url": url })).await.map(|_| ())
+  }
+
+  // The one just downloaded
+  #[tauri::command]
+  pub async fn install_update(updater: State<'_, ApkUpdater>) -> Result<(), String> {
+    run(&updater, "install", json!({})).await.map(|_| ())
   }
 }
 
@@ -640,6 +646,7 @@ pub fn run() {
       vesync::vesync_request,
       apk_updater::update_permission,
       apk_updater::update_progress,
+      apk_updater::download_update,
       apk_updater::install_update,
       phone_service::phone::local_network,
       phone_service::phone::phone_notification_state,
@@ -647,6 +654,7 @@ pub fn run() {
       phone_service::phone::phone_background,
       phone_service::phone::phone_keyboard_shown,
       phone_service::phone::phone_lock_state,
+      phone_service::phone::phone_lock_open,
       phone_service::phone::phone_lock_set,
       phone_service::phone::phone_purifier_link,
       phone_service::phone::phone_shared_cards,

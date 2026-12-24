@@ -37,8 +37,7 @@ function lookDue() {
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 // Shows a slim bar at the top when a new version of SyncR is available.
-// PC and Android apps: downloads and installs it (with the download's progress; on Android,
-// Android's own screen does the install). The phone's web version: reloads into the new one. Also shows the result of "Check for updates" for a few
+// PC and Android apps: downloads and installs it (with the download's progress). The phone's web version: reloads into the new one. Also shows the result of "Check for updates" for a few
 // seconds, as a small gray line.
 function UpdateBanner() {
   const [update, setUpdate] = useState<FoundUpdate | null>(null)
@@ -161,7 +160,7 @@ function UpdateBanner() {
         setInstalling(true)
         setProgress(undefined)
         await installUpdate(update, setProgress)
-        // The phone: Android's install screen is open. If the user says no there, the bar stays.
+        // Only on the phone: Android asked first and the user said no. The bar stays.
         setInstalling(false)
       } catch (error) {
         console.error('Update failed:', error)
@@ -185,7 +184,9 @@ function UpdateBanner() {
       progress === undefined
         ? t('Syncing before the update…')
         : progress === 1
-          ? t('Installing {version}…', { version })
+          ? isAndroidApp()
+            ? t('Installing… SyncR closes, then reopens.') // Android closes it at once, no window of its own
+            : t('Installing {version}…', { version })
           : t('Downloading {version}…', { version })
 
     return (

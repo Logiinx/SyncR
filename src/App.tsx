@@ -50,7 +50,7 @@ import MailView from './MailView'
 import { startCalendarChecks } from './calendarEvents'
 import { startNoteHistory } from './noteHistory'
 import UpdateBanner from './UpdateBanner'
-import WhatsNew from './WhatsNew'
+import WhatsNew, { UpdatedLine } from './WhatsNew'
 import SyncButton from './SyncButton'
 import PhoneButton from './PhoneButton'
 import WindowControls from './WindowControls'
@@ -453,6 +453,7 @@ function App() {
         <WindowControls />
       </header>
       <UpdateBanner />
+      <UpdatedLine />
 
       <div className="body" ref={bodyRef}>
         {!sidebarOpen && (

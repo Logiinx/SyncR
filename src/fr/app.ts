@@ -65,6 +65,7 @@ export const app = {
   Reload: 'Recharger',
   'Syncing before the update…': 'Synchronisation avant la mise à jour…',
   'Installing {version}…': 'Installation de {version}…',
+  'Installing… SyncR closes, then reopens.': 'Installation… SyncR se ferme, puis se rouvre.',
   'Downloading {version}…': 'Téléchargement de {version}…',
   'Update failed: {error}': 'Échec de la mise à jour : {error}',
   '**{version}** is ready.': '**{version}** est prête.',
@@ -73,6 +74,8 @@ export const app = {
   'Phone and PC changes': 'Changements du téléphone et du PC',
   'show PC ones ({n})': 'afficher ceux du PC ({n})',
   'hide PC ones': 'masquer ceux du PC',
+  'Updated to v{version}': 'Mis à jour vers la v{version}',
+  'PC changes only': 'changements PC seulement',
   'Only PC changes in this version.': 'Seulement des changements pour le PC dans cette version.',
   // The Android app's updates (updater.ts)
   'GitHub answered {status}': 'GitHub a répondu {status}',

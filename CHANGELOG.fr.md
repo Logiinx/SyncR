@@ -9,6 +9,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** cadres bien visibles dans les règles des dossiers, nom entier du dossier au survol
 
 **Application**
+- **Amélioré :** téléphone : mises à jour en un appui, sans la question d’Android
+- **Amélioré :** téléphone : une petite ligne après une mise à jour avec seulement du PC
+- **Corrigé :** téléphone : Nouveautés perdues si vous quittiez avant de déverrouiller SyncR
 - **Petites corrections :** noms entiers au survol, petits boutons plus nets sous la souris
 
 ## [3.1.0] - 2026-12-24

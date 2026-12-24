@@ -243,6 +243,12 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun lockState(invoke: Invoke) = answerLock(invoke, (activity as MainActivity).lock)
 
+  // Answers once SyncR isn't covered by the lock (at once without one)
+  @Command
+  fun lockOpen(invoke: Invoke) {
+    activity.runOnUiThread { (activity as MainActivity).lock.onceOpen { invoke.resolve() } }
+  }
+
   // Android asks for the fingerprint first; the answer says how the lock is afterwards
   @Command
   fun lockTurn(invoke: Invoke) {

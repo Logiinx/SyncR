@@ -574,6 +574,12 @@ pub mod phone {
     run(&plugin, "lockState").await
   }
 
+  // Answers once the fingerprint lock no longer covers SyncR (WhatsNew.tsx)
+  #[tauri::command]
+  pub async fn phone_lock_open(plugin: State<'_, PhonePlugin>) -> Result<(), String> {
+    run(&plugin, "lockOpen").await.map(|_| ())
+  }
+
   /// Android asks for the fingerprint first; the state afterwards (unchanged if cancelled)
   #[tauri::command]
   pub async fn phone_lock_set(plugin: State<'_, PhonePlugin>, on: bool) -> Result<Value, String> {

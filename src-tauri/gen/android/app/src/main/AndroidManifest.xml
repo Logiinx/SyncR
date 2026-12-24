@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The updater hands the new APK to Android's installer (UpdaterPlugin.kt) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: SyncR updates itself without Android asking each time -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Android 17+: the link with the PC on the home Wi-Fi ("Nearby devices", PhonePlugin.kt) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- The notification reader tries the PC again when the Wi-Fi comes back (LinkReader.kt) -->
