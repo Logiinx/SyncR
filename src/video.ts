@@ -317,6 +317,16 @@ export function useChecking() {
 // doesn't say "upcoming" and calls those live too: then every live one waits, as before.
 export const notStarted = (video: Pick<ListedVideo, 'live' | 'upcoming'>) => video.upcoming ?? video.live
 
+// A stream saved as live that the site doesn't list any more was deleted there: it's over (user: two
+// Lives on one Twitch channel). Twitch always lists the one in progress. A YouTube live can be older
+// than what was read, so there only when the list goes back past it.
+async function endMissingLives(follow: VideoFollow, listed: ListedVideo[]) {
+  const ids = new Set(listed.map((video) => `${follow.platform}-${video.id}`))
+  const readTo = follow.platform === 'twitch' ? 0 : Math.min(...listed.map((video) => Date.parse(video.published)))
+  const over = await db.videos.filter((row) => !!row.live && channelKey(row) === channelKey(follow) && !ids.has(row.id) && row.published > readTo).toArray()
+  if (over.length) await db.videos.bulkUpdate(over.map((row) => ({ key: row.id, changes: { live: undefined } })))
+}
+
 // Saves what can be shown: no older than the follow's start; on YouTube no announced videos, on
 // Twitch only streams (no highlights or clips). Also those still live (user: catch up on a
 // weeks-long Twitch stream, join a YouTube one): each check gives its new length, the one after
@@ -358,6 +368,7 @@ async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck
       return !old || old.gone || old.title !== row.title || old.thumbnail !== row.thumbnail || old.duration !== row.duration || !!old.live !== !!row.live || old.keep !== row.keep
     })
   if (changes.length) await db.videos.bulkPut(changes)
+  await endMissingLives(follow, listed)
   return {
     fresh: firstCheck ? [] : rows.filter((_, i) => !saved[i]).map((row) => row.id),
     ended: rows.filter((row, i) => saved[i]?.live && !row.live).map((row) => row.id),
@@ -483,7 +494,12 @@ async function refreshLiveAdded() {
     twitchPlaceholder(video.thumbnail) && Date.now() < video.published + video.duration * 1000 + PICTURE_WAIT
   for (const row of await db.addedVideos.filter((video) => (!!video.live || waiting(video)) && !video.gone).toArray()) {
     const response = await igdbProxyFetch('video/one', JSON.stringify({ link: row.url }), 15_000)
-    if (!response.ok) continue // gone: checkGone says so
+    if (!response.ok) {
+      // Deleted: no longer live. checkGone says it's gone
+      const answer = await response.json().catch(() => null)
+      if (row.live && answer?.error === 'video-not-found') await db.addedVideos.update(row.id, { live: undefined }) // i18n-ok
+      continue
+    }
     const { video } = await response.json()
     if (!video) continue
     await db.addedVideos.update(row.id, { title: video.title, thumbnail: video.thumbnail, duration: video.duration, live: video.live ? true : undefined, keep: video.keep })

@@ -20,7 +20,9 @@ vi.mock('../src/videoAlerts', () => ({ addVideoAlerts: (ids: string[]) => void a
 
 // What the Worker lists for the channel now; how many times a playlist was read (it always fails)
 let playlistReads = 0
-let listed: { id: string; title: string; live?: boolean; upcoming?: boolean; duration?: number }[] = []
+let listed: { id: string; title: string; live?: boolean; upcoming?: boolean; duration?: number; published?: string }[] = []
+// The answer about one added video: gone from its site, or a passing problem
+let oneAnswer = { status: 404, error: 'video-not-found' }
 // The list failing: the Worker's error status, or no answer at all (offline)
 let listFails: { status: number; error: string } | 'offline' | null = null
 // What happens on this PC while the Worker answers
@@ -37,6 +39,7 @@ vi.mock('../src/igdb', () => ({
       return json({ videos: listed.map((video) => ({ kind: 'archive', url: '', thumbnail: null, published: new Date().toISOString(), duration: 3600, live: false, ...video })) })
     }
     if (endpoint === 'video/exists') return json({ existing: JSON.parse(body).ids })
+    if (endpoint === 'video/one') return new Response(JSON.stringify({ error: oneAnswer.error }), { status: oneAnswer.status })
     if (endpoint === 'video/playlist') playlistReads++ // and fails
     return new Response('{}', { status: 404 })
   },
@@ -90,6 +93,47 @@ test('a stream still live is listed with its live mark, which goes once it’s o
   listed = [{ id: '2', title: 'Subathon' }, ...listed.slice(1)]
   await checkVideos()
   expect((await db.videos.get('twitch-2'))?.live).toBeUndefined()
+})
+
+test('a live stream deleted from Twitch loses its live mark, the one on air keeps it', async () => {
+  const old = listed
+  listed = [{ id: '2', title: 'Subathon', live: true }, ...old]
+  await checkVideos()
+  listed = [{ id: '3', title: 'Subathon, next part', live: true }, ...old] // 2 was deleted there
+  await checkVideos()
+  expect((await db.videos.get('twitch-2'))?.live).toBeUndefined()
+  expect((await db.videos.get('twitch-2'))?.title).toBe('Subathon') // still listed: only the mark goes
+  expect((await db.videos.get('twitch-3'))?.live).toBe(true)
+})
+
+test('another channel’s live stream keeps its live mark', async () => {
+  const row = { platform: 'twitch', kind: 'archive', title: 'Other', url: '', thumbnail: null, published: Date.now(), duration: 60, gone: false, fresh: false, live: true } as const
+  await db.videos.put({ ...row, id: 'twitch-9', channelId: '99' })
+  await checkVideos()
+  expect((await db.videos.get('twitch-9'))?.live).toBe(true)
+})
+
+test('YouTube: several lives at once stay, one older than what was read too, a deleted one ends', async () => {
+  const at = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString()
+  await db.videoFollows.update(FOLLOW, { platform: 'youtube', channelId: 'UC1', onlyGames: [] })
+  const live = (id: string, hours: number) => ({ id, title: id, live: true, upcoming: false, published: at(hours) })
+  listed = [live('a', 1), live('b', 2), live('deleted', 3), { id: 'video', title: 'video', published: at(50) }, live('long', 200)]
+  await checkVideos()
+  listed = listed.filter((video) => !['deleted', 'long'].includes(video.id))
+  await checkVideos()
+  const lives = (await db.videos.toArray()).filter((video) => video.platform === 'youtube' && video.live).map((video) => video.id)
+  expect(lives.sort()).toEqual(['youtube-a', 'youtube-b', 'youtube-long'])
+})
+
+test('an added live video loses its live mark once deleted, not on a passing problem', async () => {
+  await db.addedVideos.put({ id: 'added', videoId: 'twitch-5', platform: 'twitch', channelId: '42', channel: 'Streamer', kind: 'archive', title: 'Pasted', url: 'https://www.twitch.tv/videos/5', thumbnail: null, published: Date.now(), duration: 60, live: true, gone: false } as never)
+  oneAnswer = { status: 502, error: 'Twitch: 500' }
+  await checkVideos()
+  expect((await db.addedVideos.get('added'))?.live).toBe(true)
+  oneAnswer = { status: 404, error: 'video-not-found' }
+  await checkVideos()
+  expect((await db.addedVideos.get('added'))?.live).toBeUndefined()
+  await db.addedVideos.clear()
 })
 
 test("Twitch's website failing leaves the games for later, not the follow failed", async () => {

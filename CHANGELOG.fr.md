@@ -38,6 +38,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** ⚙️ → Barre de progression : un petit dessin montre l’effet de chaque option
 - **Amélioré :** chat Twitch, plus léger pour le PC : emotes immobiles en pause ou en arrière-plan
 - **Changé :** ⚙️ → Divers s’appelle Barre de progression, avec des noms plus clairs
+- **Corrigé :** un stream supprimé de Twitch gardait son badge En direct
 
 **Synchronisation**
 - **Nouveau :** Paramètres → Synchronisation : son état, et la dernière synchro de chaque appareil

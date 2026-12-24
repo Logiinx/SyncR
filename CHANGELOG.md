@@ -38,6 +38,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** ⚙️ → Progress bar: a small drawing shows what each option does
 - **Better:** Twitch chat, lighter for the PC: emotes still when paused or in the background
 - **Changed:** ⚙️ → Miscellaneous is now Progress bar, with clearer names
+- **Fixed:** a stream deleted from Twitch kept its Live badge
 
 **Sync**
 - **New:** Settings → Sync: how it’s doing, and each device’s last sync
