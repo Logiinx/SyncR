@@ -1,5 +1,5 @@
 import { monthName, monthTitle } from './dates'
-import { t } from './i18n'
+import { capitalize, t } from './i18n'
 
 // To watch's list by month added (DECISIONS.md "To watch, folders and suggestions"): the last 12
 // months each have their own heading (with the year when it isn't this one), older ones share
@@ -22,10 +22,7 @@ export function monthLabel(key: string, now = Date.now()) {
   if (key === EARLIER) return t('Earlier')
   const [year, month] = key.split('-').map(Number)
   const date = new Date(year, month - 1, 1)
-  if (year === new Date(now).getFullYear()) {
-    const name = monthName(date)
-    return name.charAt(0).toUpperCase() + name.slice(1)
-  }
+  if (year === new Date(now).getFullYear()) return capitalize(monthName(date))
   return monthTitle(date)
 }
 

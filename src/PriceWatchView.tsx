@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { t, textKey, type TextKey } from './i18n'
+import { capitalize, t, textKey, type TextKey } from './i18n'
 import { Bell, BellOff, BellRing, ExternalLink, PackageCheck } from 'lucide-react'
 import type { Game, PriceWatch } from './db'
 import { shortDate } from './dates'
@@ -41,7 +41,7 @@ export function WatchBell({ game }: { game: Game }) {
       : t('alert at lowest ever')
     const reached = !watch.firedAt ? '' : watch.firedPrice !== undefined ? ` · ${t('reached {price}', { price: formatEuros(watch.firedPrice) })}` : ` · ${t('reached')}`
     const line = `${alert}${reached}`
-    return name ? `${name}: ${line}` : line[0].toUpperCase() + line.slice(1)
+    return name ? `${name}: ${line}` : capitalize(line)
   })
   return watches.some(({ watch }) => watch.firedAt) ? (
     <span className="game-badge watch reached" title={lines.join('\n')}>
