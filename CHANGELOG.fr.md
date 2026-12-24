@@ -15,6 +15,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** batterie de la souris : heures d’utilisation dans Charges, au lieu de la baisse par jour (PC uniquement)
 - **Corrigé :** téléphone : Nouveautés perdues si vous quittiez avant de déverrouiller SyncR
 - **Corrigé :** la batterie de la souris pouvait dépasser 100 % en charge (PC uniquement)
+- **Corrigé :** Disposition des fenêtres : les applis ouvertes réduites reprennent leur place (PC uniquement)
+- **Corrigé :** Disposition des fenêtres : l’Explorateur et les applis du Windows Store aussi (PC uniquement)
+- **Corrigé :** Disposition des fenêtres : petites fenêtres cachées par les grandes sur l’image (PC uniquement)
 - **Petites corrections :** noms entiers au survol, petits boutons plus nets sous la souris
 
 ## [3.1.0] - 2026-12-24

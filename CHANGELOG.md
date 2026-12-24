@@ -15,6 +15,9 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** mouse battery: Charges shows hours of use, not the drain per day (PC only)
 - **Fixed:** phone: What’s new was lost if you left before unlocking SyncR
 - **Fixed:** mouse battery could show more than 100% while charging (PC only)
+- **Fixed:** Window Layout: apps that open minimized go back to their place (PC only)
+- **Fixed:** Window Layout: File Explorer and Windows Store apps go back too (PC only)
+- **Fixed:** Window Layout: small windows hidden behind big ones on the picture (PC only)
 - **Small fixes:** full names on hover, small buttons clearer under the mouse
 
 ## [3.1.0] - 2026-12-24
