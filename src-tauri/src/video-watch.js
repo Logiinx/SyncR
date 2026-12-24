@@ -24,9 +24,12 @@
   }
   // Just after a far jump, while the way back shows (controls.js, farJump): nothing is told, so a slip
   // changes nothing (the kept place, watched near the end, closed at the end). An end reached then is
-  // told once it's over, if the video is still there.
+  // told once it's over, if the video is still there and you didn't go back.
   const justJumped = () => document.documentElement?.hasAttribute('data-syncr-jumped')
   let endHeld = null
+  addEventListener('syncr-jump-undone', () => {
+    endHeld = null
+  })
   addEventListener('syncr-jump-over', () => {
     const video = endHeld
     endHeld = null

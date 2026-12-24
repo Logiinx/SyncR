@@ -893,7 +893,8 @@ function playerControls(env, media) {
   // the bar for BACK_SHOWS; Backspace works until the next far jump, and once more returns. Jumps in a
   // row lead back to the last place really watched (WATCHED seconds played there), not to the jump before.
   // While the button shows, <html data-syncr-jumped> holds back what the app is told (video-watch.js):
-  // the kept place, watched near the end, closed at the end.
+  // the kept place, watched near the end, closed at the end. An end it held back is told once the button
+  // goes, unless you went back.
   const FAR = 60 // seconds
   const WATCHED = 10 // seconds played
   const BACK_SHOWS = 8000 // ms
@@ -922,6 +923,11 @@ function playerControls(env, media) {
     document.documentElement.toggleAttribute('data-syncr-jumped', on)
     if (!on) dispatchEvent(new Event('syncr-jump-over'))
   }
+  // Before the video moves, so an end it had reached would still look like one
+  function wentBack() {
+    dispatchEvent(new Event('syncr-jump-undone'))
+    showJumpBack(false)
+  }
   function rememberPlace(to) {
     const skimming = oldPlace !== null && watchedHere < WATCHED
     const from = skimming ? oldPlace : target()
@@ -937,7 +943,7 @@ function playerControls(env, media) {
   function forgetPlace() {
     oldPlace = null
     watchedHere = 0
-    showJumpBack(false)
+    wentBack()
   }
   function farJump(seconds, gathered) {
     if (media.duration()) rememberPlace(Math.min(Math.max(seconds, 0), media.duration()))
@@ -951,7 +957,7 @@ function playerControls(env, media) {
     // The end had stopped it. Only once there: play() at the end starts from 0:00
     if (video.ended) video.addEventListener('seeked', () => media.play(), { once: true })
     jumpTo(place)
-    showJumpBack(false)
+    wentBack()
   }
   $('jump-back').onclick = jumpBackThere
   $('jump-back').title = `${labels.jumpBack} (${labels.keyBackspace})`
