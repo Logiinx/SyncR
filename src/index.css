@@ -6518,13 +6518,14 @@ button {
   padding: 4px 12px;
 }
 
-/* The one thing to do on the page (the admin helper needs an update): blue, like a window's main button */
-.dialog .setting-button.primary:not(:disabled) {
+/* The one thing to do on the page (the admin helper needs an update, SyncR crashed): blue, like a
+   window's main button */
+.setting-button.primary:not(:disabled) {
   border-color: var(--accent-edge);
   background: var(--accent);
 }
 
-.dialog .setting-button.primary:hover:not(:disabled) {
+.setting-button.primary:hover:not(:disabled) {
   filter: brightness(1.2);
 }
 
@@ -9913,20 +9914,6 @@ button {
 
 .crash-buttons .setting-button {
   padding: 6px 14px;
-}
-
-.crash-buttons .setting-button.primary {
-  border-color: var(--accent-edge);
-  background: var(--accent);
-  color: var(--text);
-}
-
-.crash-buttons .setting-button.primary:hover:not(:disabled) {
-  filter: brightness(1.2);
-}
-
-.crash-buttons .setting-button:disabled {
-  opacity: 0.6;
 }
 
 .crash-copy {
