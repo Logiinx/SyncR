@@ -5,7 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
-- **New:** frames per second over games, Ctrl+Alt+F for more: Settings → Performance overlay (PC only)
+- **New:** frames per second over games: Settings → Performance overlay (PC only)
 - **New:** hardware graph of the last 24 h: left click on the widget (PC only)
 - **New:** Spotify pauses during videos, until the player closes (PC only)
 - **New:** evening warning when the mouse needs charging for tomorrow (PC only)
@@ -28,16 +28,16 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** Hardware is now called Hardware monitor (PC only)
 - **Changed:** hardware peaks are only in the graph now, over the last 24 h (PC only)
 - **Fixed:** phone: the keyboard you closed came back when returning to SyncR
-- **Fixed:** widgets hidden during full screen came back when you used another screen (PC only)
+- **Fixed:** widgets hidden in full screen came back when using another screen (PC only)
 - **Small fixes:** “Click-through” written the same everywhere (PC only)
 
 **Video** (PC only)
 - **New:** jumped too far in the player? A button, or Backspace, takes you back
 - **New:** thin progress line under the picture: ⚙️ → Progress bar
-- **New:** Twitch, black bars: picture in the middle, top or bottom: ⚙️ → Picture
+- **New:** Twitch, black bars: choose the picture’s place: ⚙️ → Picture
 - **New:** Twitch chat: choose when emotes move: ⚙️ → Chat
 - **Better:** ⚙️ → Progress bar: a small drawing shows what each option does
-- **Better:** Twitch chat, lighter for the PC: emotes still when paused or in the background
+- **Better:** lighter Twitch chat: emotes still when paused or in the background
 - **Changed:** ⚙️ → Miscellaneous is now Progress bar, with clearer names
 - **Fixed:** a stream deleted from Twitch kept its Live badge
 

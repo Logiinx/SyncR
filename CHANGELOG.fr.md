@@ -5,7 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
-- **Nouveau :** images par seconde sur les jeux, Ctrl+Alt+F pour plus : Paramètres → Overlay de performances (PC uniquement)
+- **Nouveau :** images par seconde en jeu : Paramètres → Overlay de performances (PC uniquement)
 - **Nouveau :** graphique matériel des dernières 24 h : clic gauche sur le widget (PC uniquement)
 - **Nouveau :** Spotify en pause pendant les vidéos, jusqu’à leur fermeture (PC uniquement)
 - **Nouveau :** alerte le soir si la souris doit être rechargée (PC uniquement)
@@ -17,36 +17,36 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** votre raccourci pour changer la langue du clavier, désactivé au départ (PC uniquement)
 - **Nouveau :** Disposition des fenêtres : un interrupteur par application, sans la supprimer (PC uniquement)
 - **Nouveau :** message avec Redémarrer si SyncR plante, plus de fenêtre vide
-- **Amélioré :** graphique de la batterie souris : plus grand, avec pourcentages, jours et estimation (PC uniquement)
+- **Amélioré :** batterie souris : graphique plus grand, avec jours et estimation (PC uniquement)
 - **Amélioré :** téléphone : le cadenas s’ouvre et disparaît avec votre empreinte
 - **Amélioré :** écran du code PIN plus léger, comme sur le téléphone (PC uniquement)
 - **Amélioré :** petits dessins dans Paramètres : Liens, Jeux, Alertes, Vidéo, overlay
-- **Amélioré :** recherche des paramètres : d’autres mots, comme « zoom » ou « sombre »
-- **Amélioré :** look plus carré : petits compteurs, fenêtres et barre des vidéos choisies
+- **Amélioré :** chercher un paramètre avec d’autres mots, comme « zoom »
+- **Amélioré :** look plus carré : compteurs, fenêtres, barre des vidéos choisies
 - **Amélioré :** le widget matériel dit quand son assistant est arrêté (PC uniquement)
-- **Amélioré :** paramètres Moniteur matériel et Disposition des fenêtres : l’assistant administrateur y est (PC uniquement)
+- **Amélioré :** assistant administrateur visible là où il sert, dans Paramètres (PC uniquement)
 - **Changé :** Matériel s’appelle maintenant Moniteur matériel (PC uniquement)
 - **Changé :** pics du matériel : seulement dans le graphique, sur 24 h (PC uniquement)
 - **Corrigé :** téléphone : le clavier fermé revenait au retour dans SyncR
-- **Corrigé :** widgets masqués en plein écran : ils revenaient en utilisant un autre écran (PC uniquement)
+- **Corrigé :** widgets masqués en plein écran : revenaient avec un autre écran (PC uniquement)
 - **Petites corrections :** « Clics au travers » écrit partout pareil (PC uniquement)
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** sauté trop loin dans le lecteur ? Un bouton, ou Retour arrière, vous ramène
 - **Nouveau :** fine ligne de progression sous l’image : ⚙️ → Barre de progression
-- **Nouveau :** Twitch, bandes noires : image au milieu, en haut ou en bas : ⚙️ → Image
+- **Nouveau :** Twitch, bandes noires : place de l’image au choix : ⚙️ → Image
 - **Nouveau :** chat Twitch : choisissez quand les emotes bougent : ⚙️ → Chat
-- **Amélioré :** ⚙️ → Barre de progression : un petit dessin montre l’effet de chaque option
-- **Amélioré :** chat Twitch, plus léger pour le PC : emotes immobiles en pause ou en arrière-plan
+- **Amélioré :** ⚙️ → Barre de progression : un dessin montre chaque option
+- **Amélioré :** chat Twitch plus léger : emotes immobiles en pause ou en arrière-plan
 - **Changé :** ⚙️ → Divers s’appelle Barre de progression, avec des noms plus clairs
 - **Corrigé :** un stream supprimé de Twitch gardait son badge En direct
 
 **Synchronisation**
-- **Nouveau :** Paramètres → Synchronisation : son état, et la dernière synchro de chaque appareil
+- **Nouveau :** Paramètres → Synchronisation : état et dernière synchro par appareil
 - **Amélioré :** déconnecter Dropbox demande d’abord confirmation
 
 **Notes**
-- **Corrigé :** Ctrl+Z avec les Paramètres ou une fenêtre ouverte modifiait la note derrière
+- **Corrigé :** Ctrl+Z avec une fenêtre ouverte modifiait la note derrière
 
 ## [2.13.0] - 2026-12-22
 
