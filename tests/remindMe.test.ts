@@ -22,6 +22,7 @@ test('a long first line is cut', () => {
   const title = cardReminderTitle({ text: 'word '.repeat(100) })
   expect(title.length).toBeLessThanOrEqual(121)
   expect(title.endsWith('word…')).toBe(true)
+  expect(cardReminderTitle({ text: 'a' + '🎮'.repeat(200) })).toBe('a' + '🎮'.repeat(119) + '…') // never half an emoji
 })
 
 test('only SyncR’s own ids are read', () => {

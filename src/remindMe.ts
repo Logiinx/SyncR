@@ -30,7 +30,8 @@ const LONGEST = 120 // a card's or note's first line can be a whole paragraph
 
 function firstLine(text: string) {
   const line = text.split('\n').find((part) => part.trim() !== '')?.trim() ?? ''
-  return line.length > LONGEST ? `${line.slice(0, LONGEST).trimEnd()}…` : line
+  const letters = [...line] // never half an emoji
+  return letters.length > LONGEST ? `${letters.slice(0, LONGEST).join('').trimEnd()}…` : line
 }
 
 // Nothing written yet: an empty title to fill in, not "Untitled"

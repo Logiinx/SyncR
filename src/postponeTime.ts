@@ -4,7 +4,7 @@
 //   45 · 3h · 1h30 · 90 min · 1.5 h · in 2 hours · dans 20 min · a week · une demi-heure
 //   18:30 · 18h30 · 18h · at 9 · à 9h · 6pm · noon / midi
 //   tomorrow · demain 9h · after tomorrow · mon 9 · lundi à 18h · next week · in 3 days
-//   24/12 · 24/12 9:00 · 24 déc · dec 24 18h · 24/12/2027
+//   24/12 · 24/12 9:00 · 24 déc · dec 24 18h · 24/12/2027 · 1er janvier · dec 24th
 // Reading rules (DECISIONS.md, 2026-12-11): a bare number = minutes. "3h", "1h30" = a duration up
 // to 12 h; from 13 ("18h", "18h30") a time of day. "in"/"dans" makes it a duration, "at"/"à" a
 // time. A day without a time keeps the alert's own time of day (like Tomorrow always did). Dates
@@ -181,6 +181,9 @@ export function readPostpone(input: string): PostponeRule | undefined {
   text = text.replace(/\b(?:the|le|la|on|next|prochain|prochaine|and|et)\b/g, ' ')
   text = text.replace(/\b(?:an?|une?) (?=[a-z])/g, '1 ') // "a week", "une heure"
   text = text.replace(/\s+/g, ' ').trim()
+  // "1er janvier", "24th dec", "dec 24th": only next to a month ("1er" alone isn't 1 minute)
+  text = text.replace(/\b(\d{1,2})(?:er|st|nd|rd|th) ([a-z]+)/, (all, day, word) => (monthOf(word) ? `${day} ${word}` : all))
+  text = text.replace(/\b([a-z]+) (\d{1,2})(?:er|st|nd|rd|th)\b/, (all, word, day) => (monthOf(word) ? `${word} ${day}` : all))
   if (!text) return undefined
   if (!clock) {
     const rule = readDuration(text, duration)
@@ -232,17 +235,13 @@ export function postponeUntil(rule: PostponeRule, now: number, alertAt: number):
       const date = new Date(year, rule.month - 1, rule.day)
       return date.getMonth() === rule.month - 1 ? at(date, ownTime(rule.time)) : undefined
     }
-    const found = dateIn(rule.year ?? today.getFullYear())
+    let found = dateIn(rule.year ?? today.getFullYear())
+    // A day already over (or 29/02, not in this year): next year's. Today at a time already past
+    // stays in the past.
+    if (rule.year === undefined && (found === undefined || found < at(today, 0))) found = dateIn(today.getFullYear() + 1)
     if (found === undefined) return undefined
     until = found
-    // A day already over: next year's. Today at a time already past stays in the past.
-    const todayStart = at(today, 0)
-    if (until < todayStart && rule.year === undefined) {
-      const next = dateIn(today.getFullYear() + 1)
-      if (next === undefined) return undefined
-      until = next
-    }
   }
-  if (until <= now || until - now > MAX_AHEAD_MS) return undefined
-  return until
+  // Written so that a number of days no calendar has (NaN) is refused too
+  return until > now && until - now <= MAX_AHEAD_MS ? until : undefined
 }

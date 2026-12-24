@@ -95,3 +95,21 @@ test('always ahead, at most a year, and never throws', () => {
     }),
   )
 })
+
+test('"1er", "24th": a day of the month as it’s written', () => {
+  const cases: [string, number][] = [
+    ['1er janvier', local(1, 1, 9, 0, 2027)], ['le 1er janvier à 18h', local(1, 1, 18, 0, 2027)], ['24th dec', local(12, 24, 9)],
+    ['jan 1st', local(1, 1, 9, 0, 2027)], ['dec 24th 18h', local(12, 24, 18)], ['january 2nd at 6pm', local(1, 2, 18, 0, 2027)],
+  ]
+  for (const [text, time] of cases) expect(until(text), text).toBe(time)
+  for (const text of ['1er', 'le 1er', '3rd']) expect(readPostpone(text), text).toBeUndefined()
+})
+
+test('a number of days no calendar has: no time, not an unreadable one', () => {
+  for (const text of ['999999999 days', 'dans 999999999 semaines']) expect(until(text), text).toBeUndefined()
+})
+
+test('29 February of the coming year', () => {
+  const rule = readPostpone('29/2')!
+  expect(postponeUntil(rule, new Date(2027, 5, 1, 15).getTime(), alertAt)).toBe(new Date(2028, 1, 29, 9).getTime())
+})

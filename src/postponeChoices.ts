@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { changed, db } from './db'
 import { capitalize, locale, plural, t } from './i18n'
-import { clockTime, dayMonth, nearDay, shortDate } from './dates'
+import { clockTime, dayMonth, nearDay, shortDate, weekdayDate } from './dates'
 import type { PostponeRule } from './postponeTime'
 
 // The quick choices of a reminder card's Postpone (ReminderAlerts.tsx) and the words that show
@@ -89,11 +89,7 @@ export function postponeLabel(rule: PostponeRule): string {
 
 // "today at 17:42", "Monday 14 Dec at 9:00": when a postponed alert comes back
 export function backWhen(until: number) {
-  const day = nearDay(until)?.toLowerCase()
-    ?? new Date(until).toLocaleDateString(locale(), {
-      weekday: 'long', day: 'numeric', month: 'short',
-      year: new Date(until).getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-    })
+  const day = nearDay(until)?.toLowerCase() ?? weekdayDate(until)
   return t('{day} at {time}', { day, time: clockTime(until) })
 }
 

@@ -61,6 +61,11 @@ export function dayInWords(time: number, weekday?: 'short' | 'long') {
   return dayText(time, 'long', weekday, new Date(time).getFullYear() !== new Date().getFullYear())
 }
 
+// "Monday 14 Dec", with its year only when it isn't this year: when a postponed alert comes back
+export function weekdayDate(time: number) {
+  return dayText(time, 'short', 'long', new Date(time).getFullYear() !== new Date().getFullYear())
+}
+
 // "14:32" (24 h): the time in every date that has one
 export function clockTime(time: number) {
   return new Date(time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) // i18n-ok
