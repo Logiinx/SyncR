@@ -5,7 +5,7 @@ import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'
 import { colorMenuItems } from './cardColors'
 import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
-import { FolderButtonDrawing, PlayerBarDrawing } from './SettingsDrawings'
+import { DrawnGroup, FolderButtonDrawing, PlayerBarDrawing } from './SettingsDrawings'
 import { setModuleOn, useModuleOn } from './modules'
 import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
@@ -175,47 +175,48 @@ export default function VideoSection() {
           </>
         )}
         <h4 className="settings-card-sub">{t('Videos')}</h4>
-        <FolderButtonDrawing on={folderButton} />
-        <SettingRow
-          label={t('Move finished playlists to Rewatch')}
-          desc={t('Once they stop being checked for new videos.')}
-          about={t('Not those in one of your folders. Off: they stay where they are.')}
-        >
-          <input type="checkbox" checked={autoRewatch} onChange={(e) => void setAutoRewatch(e.target.checked)} />
-        </SettingRow>
-        <SettingRow
-          label={t('Folder button on hover')}
-          desc={t('On the video under the mouse, to move it to a folder.')}
-          about={t('Off: right-click the video instead.')}
-        >
-          <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
-        </SettingRow>
-        <SettingRow
-          label={t('Clearer YouTube titles (DeArrow)')}
-          desc={t('Less clickbait titles, picked by DeArrow’s users.')}
-          about={t('The hover card still shows YouTube’s own title under it.')}
-        >
-          <input type="checkbox" checked={deArrow} onChange={(e) => setDeArrow(e.target.checked)} />
-        </SettingRow>
-        <SettingRow
-          label={t('Watched videos')}
-          synced
-          desc={t('How long they stay once watched.')}
-          about={t('Then they’re removed, with those you removed from Watched. Videos in one of your folders or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.')}
-        >
-          {keepWatched !== undefined && (
-            <select
-              value={keepWatched === null ? FOREVER : String(keepWatched)}
-              onChange={(e) => void saveKeepWatched(e.target.value === FOREVER ? null : Number(e.target.value))}
-            >
-              {KEEP_WATCHED.map((days) => (
-                <option key={String(days)} value={days === null ? FOREVER : String(days)}>
-                  {keepText(days)}
-                </option>
-              ))}
-            </select>
-          )}
-        </SettingRow>
+        <DrawnGroup draw={() => <FolderButtonDrawing on={folderButton} />}>
+          <SettingRow
+            label={t('Move finished playlists to Rewatch')}
+            desc={t('Once they stop being checked for new videos.')}
+            about={t('Not those in one of your folders. Off: they stay where they are.')}
+          >
+            <input type="checkbox" checked={autoRewatch} onChange={(e) => void setAutoRewatch(e.target.checked)} />
+          </SettingRow>
+          <SettingRow
+            label={t('Folder button on hover')}
+            desc={t('On the video under the mouse, to move it to a folder.')}
+            about={t('Off: right-click the video instead.')}
+          >
+            <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
+          </SettingRow>
+          <SettingRow
+            label={t('Clearer YouTube titles (DeArrow)')}
+            desc={t('Less clickbait titles, picked by DeArrow’s users.')}
+            about={t('The hover card still shows YouTube’s own title under it.')}
+          >
+            <input type="checkbox" checked={deArrow} onChange={(e) => setDeArrow(e.target.checked)} />
+          </SettingRow>
+          <SettingRow
+            label={t('Watched videos')}
+            synced
+            desc={t('How long they stay once watched.')}
+            about={t('Then they’re removed, with those you removed from Watched. Videos in one of your folders or a playlist stay, and so do your channels’ latest videos. Forever: none are removed.')}
+          >
+            {keepWatched !== undefined && (
+              <select
+                value={keepWatched === null ? FOREVER : String(keepWatched)}
+                onChange={(e) => void saveKeepWatched(e.target.value === FOREVER ? null : Number(e.target.value))}
+              >
+                {KEEP_WATCHED.map((days) => (
+                  <option key={String(days)} value={days === null ? FOREVER : String(days)}>
+                    {keepText(days)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </SettingRow>
+        </DrawnGroup>
         <h4 className="settings-card-sub">{t('Hover cards: videos')}</h4>
         {pieceRow('videoPicture', t('Bigger picture'))}
         {pieceRow('videoDetails', t('Title, channel and date'))}
@@ -279,31 +280,32 @@ export default function VideoSection() {
           />
         </SettingRow>
         <h4 className="settings-card-sub">{t('Look')}</h4>
-        <PlayerBarDrawing dim={player.dimBar} black={player.black || appBlack} watchedSide={player.watchedSide} />
-        <SettingRow
-          label={t('Watched button')}
-          desc={t('Where it sits in the player’s bar.')}
-          about={t('Left: after the menu. Right: after the title. Applies from the next video you open.')}
-        >
-          <select value={player.watchedSide} onChange={(e) => updatePlayer({ watchedSide: e.target.value as PlayerSettings['watchedSide'] })}>
-            <option value="left">{t('Left')}</option>
-            <option value="right">{t('Right')}</option>
-          </select>
-        </SettingRow>
-        <SettingRow
-          label={t('Black player')}
-          desc={appBlack ? t('Always on with a black background (Appearance).') : t('Pure black bar and menus, kind to OLED screens.')}
-          about={appBlack ? undefined : t('Its error screen too, which turns OLED pixels off. Applies from the next video you open.')}
-        >
-          <input type="checkbox" checked={player.black || appBlack} disabled={appBlack} onChange={(e) => updatePlayer({ black: e.target.checked })} />
-        </SettingRow>
-        <SettingRow
-          label={t('Dim the bar when the mouse is away')}
-          desc={t('Darkens after 3 seconds, to spare OLED screens.')}
-          about={t('When the mouse leaves the window or stops over the video. Applies from the next video you open.')}
-        >
-          <input type="checkbox" checked={player.dimBar} onChange={(e) => updatePlayer({ dimBar: e.target.checked })} />
-        </SettingRow>
+        <DrawnGroup draw={() => <PlayerBarDrawing dim={player.dimBar} black={player.black || appBlack} watchedSide={player.watchedSide} />}>
+          <SettingRow
+            label={t('Watched button')}
+            desc={t('Where it sits in the player’s bar.')}
+            about={t('Left: after the menu. Right: after the title. Applies from the next video you open.')}
+          >
+            <select value={player.watchedSide} onChange={(e) => updatePlayer({ watchedSide: e.target.value as PlayerSettings['watchedSide'] })}>
+              <option value="left">{t('Left')}</option>
+              <option value="right">{t('Right')}</option>
+            </select>
+          </SettingRow>
+          <SettingRow
+            label={t('Black player')}
+            desc={appBlack ? t('Always on with a black background (Appearance).') : t('Pure black bar and menus, kind to OLED screens.')}
+            about={appBlack ? undefined : t('Its error screen too, which turns OLED pixels off. Applies from the next video you open.')}
+          >
+            <input type="checkbox" checked={player.black || appBlack} disabled={appBlack} onChange={(e) => updatePlayer({ black: e.target.checked })} />
+          </SettingRow>
+          <SettingRow
+            label={t('Dim the bar when the mouse is away')}
+            desc={t('Darkens after 3 seconds, to spare OLED screens.')}
+            about={t('When the mouse leaves the window or stops over the video. Applies from the next video you open.')}
+          >
+            <input type="checkbox" checked={player.dimBar} onChange={(e) => updatePlayer({ dimBar: e.target.checked })} />
+          </SettingRow>
+        </DrawnGroup>
         <h4 className="settings-card-sub">{t('When a video ends')}</h4>
         <SettingRow label={t('Play the next video')} desc={t('The next in its playlist, or the list it’s from.')}>
           <select value={player.autoNext} onChange={(e) => updatePlayer({ autoNext: e.target.value as PlayerSettings['autoNext'] })}>

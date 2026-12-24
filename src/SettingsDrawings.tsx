@@ -14,25 +14,26 @@ import { playedText, playedTime } from './steam'
 // real things in small: change one here when its look changes. Search shows them only with their
 // whole group (SettingsSearch.tsx).
 
-function Drawing({ children }: { children: ReactNode }) {
+export function Drawing({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className="settings-drawing" aria-hidden="true">
+    <div className={className ? `settings-drawing ${className}` : 'settings-drawing'} aria-hidden="true">
       {children}
     </div>
   )
 }
 
-// A group whose drawing depends on the row in use: the one last under the mouse, tapped or reached
-// with the keyboard, among those with a `draws` (SettingRow)
-export function DrawnGroup<Row extends string>({ first, draw, children }: { first: Row; draw: (row: Row) => ReactNode; children: ReactNode }) {
-  const [row, setRow] = useState(first)
+// A group's rows under its drawing, which stays in view while they scroll (user, 2026-12-24). It can
+// depend on the row in use: the one last under the mouse, tapped or reached with the keyboard, among
+// those with a `draws` (SettingRow); `first` before that.
+export function DrawnGroup<Row extends string = never>({ first, draw, children }: { first?: Row; draw: (row: Row) => ReactNode; children: ReactNode }) {
+  const [row, setRow] = useState(first as Row)
   const follow = (event: SyntheticEvent) => {
     const draws = (event.target as Element).closest<HTMLElement>('[data-draws]')?.dataset.draws
     if (draws) setRow(draws as Row)
   }
   return (
-    <div onPointerOver={follow} onFocus={follow}>
-      {draw(row)}
+    <div className="drawn-group" onPointerOver={follow} onFocus={follow}>
+      <div className="drawn-stays">{draw(row)}</div>
       {children}
     </div>
   )

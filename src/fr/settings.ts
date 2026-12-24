@@ -561,6 +561,8 @@ export const settings = {
     'Dès que quelque chose est posé sur un jeu en plein écran, Windows peut mettre un peu plus de temps à afficher chaque image : environ 10 ms sur certains écrans. Sur votre autre écran, il n’ajoute aucun délai, et il se place dans le coin de cet écran, même pour une application dans une fenêtre.',
   'The game’s': 'Celui du jeu',
   'Your other screen': 'Votre autre écran',
+  'The game': 'Le jeu',
+  'Another window': 'Une autre fenêtre',
   'Of the screen the game is on.': 'De l’écran où se trouve le jeu.',
   'Of your other screen.': 'De votre autre écran.',
   'Distance from the edge': 'Distance du bord',

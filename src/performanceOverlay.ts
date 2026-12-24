@@ -93,11 +93,11 @@ export function useOverlayApps() {
   return useSyncExternalStore(subscribe, () => apps)
 }
 
-function send() {
-  if (!isPcApp()) return
+// Detailed or unfolded, it has words and decimals. Rust fills {n}, {percent} and {letter}. Also for
+// the drawings in Settings (PerformanceOverlayDrawings.tsx).
+export function overlayWords() {
   const { fahrenheit } = storedHardware() // the unit chosen for the hardware widget
-  // Detailed or unfolded, it has words and decimals. Rust fills {n}, {percent} and {letter}.
-  const words = {
+  return {
     low1: t('1% low'),
     low01: t('0.1% low'),
     time: t('Frame time'),
@@ -110,7 +110,12 @@ function send() {
     ownPreset: t('game’s preset'),
     off: t('Off'),
   }
-  const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), words }
+}
+
+function send() {
+  if (!isPcApp()) return
+  const { fahrenheit } = storedHardware()
+  const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), words: overlayWords() }
   invoke('performance_overlay_config', { config }).catch(console.error)
 }
 

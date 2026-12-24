@@ -20,7 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** graphique de la batterie souris : plus grand, avec pourcentages, jours et estimation (PC uniquement)
 - **Amélioré :** téléphone : le cadenas s’ouvre et disparaît avec votre empreinte
 - **Amélioré :** écran du code PIN plus léger, comme sur le téléphone (PC uniquement)
-- **Amélioré :** Paramètres : de petits dessins montrent certains choix : Liens, Jeux, Alertes, Vidéo
+- **Amélioré :** petits dessins dans Paramètres : Liens, Jeux, Alertes, Vidéo, overlay
 - **Amélioré :** recherche des paramètres : d’autres mots, comme « zoom » ou « sombre »
 - **Amélioré :** look plus carré : petits compteurs, fenêtres et barre des vidéos choisies
 - **Amélioré :** le widget matériel dit quand son assistant est arrêté (PC uniquement)

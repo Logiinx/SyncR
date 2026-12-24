@@ -8383,6 +8383,24 @@ button {
   opacity: 0.4;
 }
 
+/* It stays at the top while its group's rows scroll under it (user, 2026-12-24), as wide as their
+   hover band. Not in a very low window: it would hide too many of them. */
+@media (min-height: 480px) {
+  .drawn-stays {
+    position: sticky;
+    z-index: 1;
+    top: -9px; /* over the page's own room at the top, and 1px more: a hair of the rows showed there */
+    margin: 0 -8px;
+    padding: 2px 8px 1px; /* also keeps the drawing's margins inside */
+    background: var(--bg-overlay);
+  }
+
+  /* A control reached with the keyboard doesn't stop behind it */
+  .drawn-group .settings-row-control > * {
+    scroll-margin-top: 160px;
+  }
+}
+
 .settings-drawing svg {
   flex: none;
 }
@@ -8740,6 +8758,178 @@ button {
   position: absolute;
   inset: 0;
   background: rgb(0 0 0 / 75%);
+}
+
+/* Performance overlay: the line, the box it unfolds to, whole screens (PerformanceOverlayDrawings.tsx).
+   The overlay's own colors, whatever the app's background. */
+.drawn-middle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drawn-desktop {
+  background: #333;
+}
+
+.drawn-overlay {
+  flex: none;
+  width: max-content;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: #e4e4e4;
+  font-size: 13px;
+  line-height: 17px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+/* In its corner, --size times its size at 100 %; the corners and the distance don't grow with it.
+   real: also undoes the app scale. */
+.drawn-overlay-placed {
+  --k: var(--size);
+  position: absolute;
+  zoom: var(--k);
+  margin: calc(var(--edge) / var(--size));
+  border-radius: calc(8px / var(--size));
+}
+
+.drawn-overlay-placed.real {
+  --k: calc(var(--size) / var(--zoom, 1));
+}
+
+/* Distance 0: only the corner away from the screen's is round */
+.drawn-overlay-placed.against:not(.bottom-right) {
+  border-top-left-radius: 0;
+}
+
+.drawn-overlay-placed.against:not(.bottom-left) {
+  border-top-right-radius: 0;
+}
+
+.drawn-overlay-placed.against:not(.top-right) {
+  border-bottom-left-radius: 0;
+}
+
+.drawn-overlay-placed.against:not(.top-left) {
+  border-bottom-right-radius: 0;
+}
+
+.drawn-overlay small {
+  color: #9a9a9a;
+  font-size: 11px;
+}
+
+.drawn-overlay-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  font-size: 15px;
+}
+
+.drawn-overlay-line > b {
+  font-weight: 600;
+}
+
+.drawn-overlay-line > i {
+  width: 1px;
+  height: 12px;
+  background: rgb(255 255 255 / 28%);
+}
+
+.drawn-overlay-real {
+  color: #9a9a9a;
+}
+
+.drawn-overlay-value {
+  font-size: 13px;
+}
+
+.drawn-overlay-line > small + .drawn-overlay-value {
+  margin-left: -3px;
+}
+
+.drawn-overlay-open {
+  width: 226px;
+  padding: 6px 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+
+.drawn-overlay-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.drawn-overlay-columns small {
+  display: block;
+  line-height: 14px;
+}
+
+.drawn-overlay-open > svg {
+  display: block;
+  margin-top: 5px;
+  fill: none;
+  stroke: #6fa9f2;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.drawn-overlay-rows {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.drawn-overlay-rows > div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.drawn-overlay-rows span {
+  color: #9a9a9a;
+}
+
+/* Whole screens: the game's, and the other one */
+.drawn-screens {
+  gap: 12px;
+}
+
+.drawn-screen {
+  position: relative;
+  box-sizing: border-box;
+  width: 196px;
+  height: 110px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  color: #fff;
+}
+
+.drawn-screens.two > .drawn-screen {
+  width: 150px;
+  height: 84px;
+}
+
+.drawn-screen.drawn-desktop {
+  color: #b0b0b0;
+}
+
+.drawn-window {
+  position: absolute;
+  box-sizing: border-box;
+  width: 70%;
+  height: 74%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: #262626;
+  color: #909090;
 }
 
 /* Settings → Alerts / Phone → Pop-up and Black screen: all the screens drawn small as Windows

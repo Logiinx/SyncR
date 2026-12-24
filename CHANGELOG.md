@@ -20,7 +20,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** mouse battery graph: bigger, with percents, days and a guess ahead (PC only)
 - **Better:** phone: the lock opens and fades away with your fingerprint
 - **Better:** the PIN lock screen is lighter, like the phone’s (PC only)
-- **Better:** Settings: small drawings show some choices: Links, Games, Alerts, Video
+- **Better:** small drawings in Settings: Links, Games, Alerts, Video, overlay
 - **Better:** Settings search knows other words, like “zoom” or “dark”
 - **Better:** squarer look: small counts, windows and the bar for picked videos
 - **Better:** hardware widget says when its admin helper stopped (PC only)

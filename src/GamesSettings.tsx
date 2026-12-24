@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
-import { GamesDrawing } from './SettingsDrawings'
+import { DrawnGroup, GamesDrawing } from './SettingsDrawings'
 import { richText } from './richText'
 import { checkSteamProfile, followSteam, saveSteamFollow, saveSteamProfile, useSteamFollow, useSteamProfile, type SteamProfile } from './steam'
 import { setModuleOn, useModuleOn } from './modules'
@@ -26,35 +26,36 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
       />
       <fieldset className="settings-part" disabled={!on}>
         <h4 className="settings-card-sub">{t('Lists')}</h4>
-        <GamesDrawing />
-        <SettingRow
-          label={t('HowLongToBeat time')}
-          desc={t('The time on tiles, list rows and Playing cards.')}
-          about={t('A game’s window always shows all three.')}
-        >
-          <select value={playtime} onChange={(e) => setShortPlaytime(e.target.value as ShortPlaytime)}>
-            <option value="off">{t('Off')}</option>
-            <option value="main">{t('Main story')}</option>
-            <option value="plus">{t('Main + extras')}</option>
-            <option value="full">{t('Everything (100%)')}</option>
-          </select>
-        </SettingRow>
-        {/* Nothing to join without the HowLongToBeat time (user: hidden, not grayed) */}
-        {playtime !== 'off' && (
+        <DrawnGroup draw={() => <GamesDrawing />}>
           <SettingRow
-            label={t('Played time as “42 h / 52 h”')}
-            desc={t('On Playing cards, instead of “42 h played · 52 h”.')}
+            label={t('HowLongToBeat time')}
+            desc={t('The time on tiles, list rows and Playing cards.')}
+            about={t('A game’s window always shows all three.')}
           >
-            <input type="checkbox" checked={joinTimes} onChange={(e) => setJoinTimes(e.target.checked)} />
+            <select value={playtime} onChange={(e) => setShortPlaytime(e.target.value as ShortPlaytime)}>
+              <option value="off">{t('Off')}</option>
+              <option value="main">{t('Main story')}</option>
+              <option value="plus">{t('Main + extras')}</option>
+              <option value="full">{t('Everything (100%)')}</option>
+            </select>
           </SettingRow>
-        )}
-        <SettingRow
-          label={t('Prices beside the cover')}
-          desc={t('Prices on the right, the time under the year.')}
-          about={t('On covers with prices. Tiles too narrow for it stay as they are.')}
-        >
-          <input type="checkbox" checked={pricesRight} onChange={(e) => setPricesRight(e.target.checked)} />
-        </SettingRow>
+          {/* Nothing to join without the HowLongToBeat time (user: hidden, not grayed) */}
+          {playtime !== 'off' && (
+            <SettingRow
+              label={t('Played time as “42 h / 52 h”')}
+              desc={t('On Playing cards, instead of “42 h played · 52 h”.')}
+            >
+              <input type="checkbox" checked={joinTimes} onChange={(e) => setJoinTimes(e.target.checked)} />
+            </SettingRow>
+          )}
+          <SettingRow
+            label={t('Prices beside the cover')}
+            desc={t('Prices on the right, the time under the year.')}
+            about={t('On covers with prices. Tiles too narrow for it stay as they are.')}
+          >
+            <input type="checkbox" checked={pricesRight} onChange={(e) => setPricesRight(e.target.checked)} />
+          </SettingRow>
+        </DrawnGroup>
         <h4 className="settings-card-sub steam-part">Steam</h4>
         <SteamPart proxyReady={proxyReady} />
       </fieldset>
