@@ -76,7 +76,7 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
               <VideoLogo platform={video.platform} /> {formatDue(alert.at)} · <span className="mail-alert-account">{channel}</span>
             </span>
             <span className="video-alert-main">
-              {video.thumbnail && <img className="video-alert-thumb" src={video.thumbnail} alt="" />}
+              {video.thumbnail && <img className="video-alert-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" />}
               <span className="video-alert-text">
                 <span className="reminder-alert-text">{video.title}</span>
                 {video.duration > 0 && <span className="reminder-alert-note">{videoClock(video.duration)}</span>}
@@ -109,7 +109,7 @@ function VideoRow({ shown: { video, channel }, fading, onAction }: {
     <DragRow className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
       <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
         <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
-          {video.thumbnail ? <img className="video-line-thumb" src={video.thumbnail} alt="" /> : <span className="video-line-thumb" />}
+          {video.thumbnail ? <img className="video-line-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" /> : <span className="video-line-thumb" />}
           <span className="card-line-name">{channel}</span>
           <span className="card-line-text">{video.title}</span>
         </button>
@@ -170,7 +170,7 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
         <button className="reminder-alert-body" onClick={onOpen} title={t('Show the Queue')}>
           <span className="video-alert-main">
             <span className="queued-thumb">
-              {video.thumbnail ? <img className="video-alert-thumb" src={video.thumbnail} alt="" /> : <span className="video-alert-thumb" />}
+              {video.thumbnail ? <img className="video-alert-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" /> : <span className="video-alert-thumb" />}
               <span className="queued-badge">{note.already ? <List size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3.5} />}</span>
             </span>
             <span className="video-alert-text">

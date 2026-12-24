@@ -308,7 +308,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   queued?: string
   ofRewatch?: boolean
   from?: string
-  after?: UpNext[]
+  after?: () => UpNext[] // worked out at the click: for each of many rows, it would slow every redraw
   toQueue?: { leaves: boolean }
   pick?: RowPick // none: this list can't pick (Watched), or the video is gone
   folderButton?: FolderButton
@@ -342,7 +342,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
       return
     }
     pick?.drop()
-    playVideo(video, playlistId, undefined, after)
+    playVideo(video, playlistId, undefined, after?.())
     if (!latest || latest.inLists) void markOpened(video.id)
   }
   // The channel's picture and name: a link inside the row's button (Ctrl or Shift+click still picks)
@@ -576,51 +576,14 @@ function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: strin
   }, [boxRef, shown])
 }
 
-// The column lights the part whose heading is pinned at the top: the last heading that reached
-// the first one's place (all pinned headings pile up there; at the top of the page the first one
-// is still in its place). At the page's end: the last part, which may be too short to get there.
-// A click on a line scrolls its heading to the top: measured where it is in the list, not pinned.
-function useTocSpy(pageRef: RefObject<HTMLElement | null>, listRef: RefObject<HTMLElement | null>, keys: string) {
-  const [lit, setLit] = useState('')
-  useEffect(() => {
-    const page = pageRef.current
-    if (!page || !keys) return
-    let frame = 0
-    const spy = () => {
-      frame = 0
-      const heads = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-toc]') ?? [])]
-      if (!heads.length) return
-      const atEnd = page.scrollTop + page.clientHeight >= page.scrollHeight - 2
-      const pinned = heads[0].getBoundingClientRect().top + 1
-      const last = atEnd && page.scrollTop > 0 ? heads.at(-1)! : heads.filter((head) => head.getBoundingClientRect().top <= pinned).at(-1)!
-      setLit(last.dataset.toc!)
-    }
-    const onScroll = () => (frame ||= requestAnimationFrame(spy))
-    spy()
-    page.addEventListener('scroll', onScroll)
-    window.addEventListener('resize', onScroll)
-    return () => {
-      cancelAnimationFrame(frame)
-      page.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [pageRef, listRef, keys])
-  // The lit line stays in view in the column, when it's taller than the page
-  useEffect(() => {
-    const line = document.querySelector<HTMLElement>(`.video-toc-line[data-key="${CSS.escape(lit)}"]`)
-    const column = line?.parentElement
-    if (!line || !column) return
-    if (line.offsetTop < column.scrollTop) column.scrollTop = line.offsetTop
-    else if (line.offsetTop + line.offsetHeight > column.scrollTop + column.clientHeight) column.scrollTop = line.offsetTop + line.offsetHeight - column.clientHeight
-  }, [lit])
-  function jump(key: string) {
-    const head = listRef.current?.querySelector<HTMLElement>(`[data-toc="${CSS.escape(key)}"]`)
-    if (!head) return
-    head.style.position = 'static'
-    head.scrollIntoView({ block: 'start', behavior: animationsOn() ? 'smooth' : 'auto' })
-    head.style.position = ''
-  }
-  return [lit, jump] as const
+// A click on a month in the column scrolls its heading to the top: measured where it is in the list,
+// not pinned
+function jumpToHeading(list: HTMLElement | null, key: string) {
+  const head = list?.querySelector<HTMLElement>(`[data-toc="${CSS.escape(key)}"]`)
+  if (!head) return
+  head.style.position = 'static'
+  head.scrollIntoView({ block: 'start', behavior: animationsOn() ? 'smooth' : 'auto' })
+  head.style.position = ''
 }
 
 // The Video tab (video.ts). Uses the Games tab's page layout (.games).
@@ -917,7 +880,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const videosIn = (folderId: string) => (rewatchIds.has(folderId) ? feed?.rewatch ?? [] : videos ?? []).filter((video) => video.folderId === folderId)
   // The videos after this one among those shown with it (siblings), for ⏭: never one that's gone,
   // nor a watched one (as in playlists), except in Watched where they all are
-  const upNextOf = (video: FeedVideo, siblings: FeedVideo[]): UpNext[] =>
+  const upNextOf = (video: FeedVideo, siblings: FeedVideo[]) => (): UpNext[] =>
     siblings.slice(siblings.indexOf(video) + 1).filter((other) => !other.gone && (list === 'watched' || !other.watched)).map((other) => ({ video: other }))
   // The rows shown in this render that can be picked: a pick whose row went (folded, watched...)
   // no longer counts. Watched too (user, 2026-11-23).
@@ -969,6 +932,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // How to undo what the + button did, for a second click on it (a video added by mistake doesn't
   // stay in To sort)
   const undoAdds = useRef(new Map<string, () => Promise<void>>())
+  const beingAdded = useRef(new Set<string>()) // a quick second click doesn't add it twice (its undo would be lost)
   const inQueueNow = ({ video, inLists }: LatestVideo) => inLists && !video.watched && queue.some((entry) => entry.id === video.id)
   async function toggleQueued(one: LatestVideo) {
     const { video, listed, inLists } = one
@@ -980,10 +944,16 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       else leaveQueue([video.id])
       return
     }
+    if (beingAdded.current.has(video.id)) return
     undoAdds.current.delete(video.id)
     if (shownLatest && (!inLists || video.watched)) {
       const { platform, channelId: id, name, icon } = shownLatest
-      undoAdds.current.set(video.id, await addLatest({ platform, id, name, icon }, listed, inLists))
+      beingAdded.current.add(video.id)
+      try {
+        undoAdds.current.set(video.id, await addLatest({ platform, id, name, icon }, listed, inLists))
+      } finally {
+        beingAdded.current.delete(video.id)
+      }
     }
     addToQueue(video.id)
   }
@@ -1307,7 +1277,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
         queued={id}
         ofRewatch={ofRewatch}
         from={playlist?.name}
-        after={queueAfter(video).map((entry) => ({ video: entry.video, playlistId: entry.playlist?.id }))}
+        after={() => queueAfter(video).map((entry) => ({ video: entry.video, playlistId: entry.playlist?.id }))}
         pick={pickOf(video, playlist?.id, id)}
         onChannel={openChannel}
         onMenu={(x, y) => setMoving({ video, x, y, episode: !!playlist })}
@@ -1483,6 +1453,13 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // A picked folder's (or Rewatch's) playlists, after its videos (user, 2026-12-09). Searching: those
   // whose name or a video matches.
   const folderPicked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : null
+  // What Mark all as watched marks: what the list shows (user, 2026-11-06), with the Queue's in All.
+  // Not Rewatch's (they stay there), songs (ticked, they're gone for good) or a playlist's.
+  const notMarked = !!playlistShown || filter === 'rewatch' || filter === 'music' || (filter.startsWith('f:') && [REWATCH, MUSIC].some((root) => isInside(filter.slice(2), root)))
+  const shownIds = filter === 'all' ? undefined : new Set(filterVideos(filter).map((video) => video.id))
+  const markable = !toc || shownLatest || notMarked ? []
+    : (videos ?? []).filter((video) => (!shownIds || shownIds.has(video.id)) && found(video))
+  const clearable = list === 'watched' ? (videos ?? []).filter((video) => found(video)) : []
   const pickedPlaylists = folderPicked
     ? playlistsInside(folderPicked).filter(({ playlist, videos: episodes }) => !searching || nameHit(playlist.name) || episodes.some((video) => found(video, playlist)))
     : []
@@ -1528,13 +1505,14 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const queueTop = toc && showQueue && !queueRight && (!searching || queuedShown.length > 0)
   const queueTopRef = useRef<HTMLUListElement>(null)
   const latestShown = (latestVideos ?? []).filter(({ video }) => found(video))
+  const latestOnes = latestShown.map(({ video }) => video)
   const latestRows = () => latestShown.map((one) => (
     <VideoRow
       key={`latest ${one.video.id}`} // i18n-ok
       video={one.video}
       isNew={one.inLists && tagNew(one.video)}
       kept
-      after={upNextOf(one.video, latestShown.map(({ video }) => video))}
+      after={upNextOf(one.video, latestOnes)}
       latest={{ place: latestPlace(one), inLists: one.inLists, queued: inQueueNow(one), onQueue: () => void toggleQueued(one) }}
       onMenu={(x, y) => setMoving({ video: one.video, x, y, episode: !!one.playlist, latest: one })}
       offerUndo={offerUndo}
@@ -1800,7 +1778,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // To watch's column layout: the message shows in the list's place, below the Queue on top
   const nothingShown = toc ? !tocRows.length : !watchedList.length
   // The months' headings, for the column's Added lines
-  const [, tocJump] = useTocSpy(pageRef, listRef, months.map((month) => month.key).join(' '))
+  const tocJump = (key: string) => jumpToHeading(listRef.current, key)
   // The Queue's own box (top or side), made before the picked list below: its rows register their
   // picks (pickOf) as they're made, so a video picked there counts too
   const queueBox = queueTop ? queueColumn(true) : queueRight ? queueColumn() : null
@@ -2222,20 +2200,20 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
                   { label: t('List'), icon: ListIcon, checked: layout === 'list', onClick: () => setLayout('list') },
                   { ...queueItem(list === 'towatch'), divider: true },
                   queueRewatchItem,
-                  // What the list shows now: all follows, or the chosen one
+                  // What the list shows now (markable, clearable)
                   {
                     label: t('Mark all as watched'),
                     icon: CheckCheck,
                     divider: true,
-                    disabled: list !== 'towatch' || !!shownLatest || !videos?.length,
-                    hint: list !== 'towatch' || shownLatest ? t('Only in To watch') : videos?.length ? undefined : t('Nothing to watch'),
+                    disabled: !markable.length,
+                    hint: list !== 'towatch' || shownLatest ? t('Only in To watch') : markable.length ? undefined : notMarked || (!searching && shownIds?.size) ? t('Not for Rewatch, Music or a playlist') : searching ? t('No videos match') : t('Nothing to watch'),
                     onClick: () => setMarkingAll(true),
                   },
                   {
                     label: t('Clear watched videos'),
                     icon: Trash2,
-                    disabled: list !== 'watched' || !videos?.length,
-                    hint: list !== 'watched' ? t('Only in Watched') : videos?.length ? undefined : t('No watched videos yet'),
+                    disabled: !clearable.length,
+                    hint: list !== 'watched' ? t('Only in Watched') : clearable.length ? undefined : searching ? t('No videos match') : t('No watched videos yet'),
                     onClick: () => setClearingAll(true),
                   },
                 ]
@@ -2420,25 +2398,25 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
           onClose={() => setDeletingPicks(null)}
         />
       )}
-      {markingAll && videos && (
+      {markingAll && (
         <Dialog
           request={{
             title: t('Mark all as watched?'),
-            message: plural(videos.length, '{n} video moves to Watched.', '{n} videos move to Watched.'),
+            message: plural(markable.length, '{n} video moves to Watched.', '{n} videos move to Watched.'),
             confirmLabel: t('Mark as watched'),
-            onConfirm: () => void offerUndo(watchedNow(videos.map((video) => video.id))),
+            onConfirm: () => void offerUndo(watchedNow(pickedIds(markable))),
           }}
           onClose={() => setMarkingAll(false)}
         />
       )}
-      {clearingAll && videos && (
+      {clearingAll && (
         <Dialog
           request={{
             title: t('Clear watched videos?'),
-            message: plural(videos.length, '{n} video leaves Watched for good.', '{n} videos leave Watched for good.'),
+            message: plural(clearable.length, '{n} video leaves Watched for good.', '{n} videos leave Watched for good.'),
             confirmLabel: t('Clear'),
             danger: true,
-            onConfirm: () => void offerUndo(outOfWatched(videos.map((video) => video.id))),
+            onConfirm: () => void offerUndo(outOfWatched(pickedIds(clearable))),
           }}
           onClose={() => setClearingAll(false)}
         />

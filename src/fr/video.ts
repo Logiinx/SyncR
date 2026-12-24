@@ -209,6 +209,7 @@ export const video = {
   'To watch': 'À regarder',
   'Watched|list': 'Vues',
   'Only in To watch': 'Seulement dans les vidéos à regarder',
+  'Not for Rewatch, Music or a playlist': 'Pas pour À revoir, Musique ou une playlist',
   'Only in Watched': 'Seulement dans les vidéos vues',
   'All follows': 'Toutes les chaînes',
   'Check for new videos': 'Chercher de nouvelles vidéos',

@@ -17,6 +17,7 @@ export function VideoThumb({ video, opened }: { video: CardVideo; opened: VideoP
     <span className="video-thumb">
       {video.thumbnail && !video.gone && (
         <img
+          key={video.thumbnail} // another picture (a stream that ended): not hidden like one that failed
           src={video.thumbnail}
           alt=""
           loading="lazy"

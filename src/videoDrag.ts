@@ -491,8 +491,8 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     if (!badge) return
     const zoom = currentZoom()
     const box = row.getBoundingClientRect()
-    const right = Math.min(box.right, page!.getBoundingClientRect().right - 16)
-    Object.assign(badge.style, { left: `${(right - badge.offsetWidth + 8) / zoom}px`, top: `${(box.top - 8) / zoom}px` })
+    const right = Math.min(box.right / zoom, page!.getBoundingClientRect().right / zoom - 16)
+    Object.assign(badge.style, { left: `${right - badge.offsetWidth + 8}px`, top: `${box.top / zoom - 8}px` })
   }
 
   // Each frame, as the page can scroll and rows can open under a mouse that doesn't move
