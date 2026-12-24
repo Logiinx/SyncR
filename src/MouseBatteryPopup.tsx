@@ -306,7 +306,7 @@ function Charges({ history }: { history: History }) {
                 <td>{dayMonth(cycle.unplugged)}</td>
                 <td>{cycle.done ? length : t('{length} (now)', { length })}</td>
                 <td className={drainedFast(cycle, cycles) ? 'fast' : undefined}>{rate == null ? '–' : rateText(rate)}</td>
-                <td>{fall == null ? '–' : fall > 0 ? `−${percentText(fall)}` : fall < 0 ? `+${percentText(-fall)}` : percentText(0)}</td>
+                <td>{fall == null ? '–' : fall > 0 ? `−${percentText(fall)}` : percentText(0)}</td>
               </tr>
             )
           })}

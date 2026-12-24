@@ -188,6 +188,27 @@ describe('the charger reading high', () => {
     expect(correctedNow(feed(h, [[4 * DAY + 61 * MIN, 86]]), { percent: 86, charging: false })).toBeNull()
   })
 
+  test('PC off while it charges on: its jump stays unknown, nothing reads over 100', () => {
+    // Two charges seen to the end (no jump), then one left at 95 with the PC off, found full the next day
+    const seen = (at: number): [number, number, boolean?][] => [[at, 100, true], [at + MIN, 100], [at + 61 * MIN, 100], [at + DAY, 25]]
+    let h = feed(empty(), [...seen(0), ...seen(2 * DAY), [4 * DAY, 25, true], [4 * DAY + 30 * MIN, 95, true], [4 * DAY + 14 * HOUR, 100]])
+    expect(correctedNow(h, { percent: 100, charging: false })).toBeNull() // not held down to 95
+    h = feed(h, [[4 * DAY + 15 * HOUR, 100], [6 * DAY, 25]])
+    expect(jump(h.cycles[2])).toBeNull()
+    // Also a charge saved before the fix, without the mark
+    const { unseen, ...old } = h.cycles[2]
+    expect(unseen).toBe(true)
+    expect(jump(old)).toBeNull()
+    h = feed({ ...h, cycles: [...h.cycles.slice(0, 2), old] }, [[6 * DAY + MIN, 25, true], [6 * DAY + HOUR, 100, true]])
+    expect(correctedNow(h, { percent: 100, charging: true })).toBeNull() // nothing to correct: as read
+    expect(Math.max(...shownReadings(h).map((r) => r.percent))).toBe(100)
+  })
+
+  test('unplugged lower than last read, but unseen: no jump either', () => {
+    const h = feed(empty(), [[0, 60, true], [10 * HOUR, 45], [11 * HOUR + MIN, 45]])
+    expect(jump(h.cycles[0])).toBeNull()
+  })
+
   test('the graph: charging readings and the slide after unplugging corrected', () => {
     const h = feed(empty(), [[0, 40], [MIN, 53, true], [HOUR, 95, true], [HOUR + MIN, 90], [2 * HOUR + MIN, 84]])
     const shown = shownReadings(h).map((r) => r.percent)

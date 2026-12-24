@@ -12,6 +12,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** phone: updates install with one tap, without Android’s question
 - **Better:** phone: a small line after an update with only PC changes
 - **Fixed:** phone: What’s new was lost if you left before unlocking SyncR
+- **Fixed:** mouse battery could show more than 100% while charging (PC only)
 - **Small fixes:** full names on hover, small buttons clearer under the mouse
 
 ## [3.1.0] - 2026-12-24

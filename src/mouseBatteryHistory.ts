@@ -23,6 +23,7 @@ export interface Cycle {
   start: number // where the drain counts from: an hour after unplugging, while that reading isn't there the first one
   startPercent: number
   settled: boolean // start is the reading an hour after unplugging
+  unseen?: boolean // nothing read for BREAK before it (PC off): it may have charged on, or been unplugged long ago
   late?: boolean // that reading came over 3 h after unplugging (PC off, mouse asleep): jump unknown
   end: number // its latest reading (ms)
   endPercent: number
@@ -40,6 +41,7 @@ const HOUR = 3600 * 1000
 const KEEP = 30 * DAY
 const EVERY = 10 * 60 * 1000 // a reading with nothing new is saved at most this often
 const MAX_CYCLES = 500
+const BREAK = 30 * 60 * 1000 // nothing read for longer: PC off, mouse asleep
 
 export const loadHistory = () => read<History>(HISTORY_KEY, { readings: [], cycles: [] })
 
@@ -83,6 +85,7 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
       endPercent: reading.percent,
       done: false,
     }
+    if (reading.at - previous.at > BREAK) cycle.unseen = true
     return [...cycles, cycle].slice(-MAX_CYCLES)
   }
   if (!open || open.done) return cycles // no unplug seen yet (first days): no cycle
@@ -97,10 +100,15 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
   return [...cycles.slice(0, -1), next]
 }
 
-// How much higher the percent read on the charger than after unplugging (positive: it read high).
-// null: not settled yet, or unknown (late; before v2.3.6 a late one kept the unplug reading as start).
+// Whether the last percent on the charger is known. Not when it charged on with the PC off: it then
+// comes back higher than last read (cycles saved before the mark only show it that way).
+const endSeen = (cycle: Cycle) => !cycle.unseen && cycle.startPercent <= cycle.lastCharging
+
+// How much higher the percent read on the charger than after unplugging (never under 0: the
+// charger only pushes it up). null: not settled yet, or unknown (its end not seen; late; before
+// v2.3.6 a late one kept the unplug reading as start).
 export function jump(cycle: Cycle): number | null {
-  if (!cycle.settled || cycle.late || cycle.start === cycle.unplugged) return null
+  if (!endSeen(cycle) || !cycle.settled || cycle.late || cycle.start === cycle.unplugged) return null
   return cycle.lastCharging - cycle.startPercent
 }
 
@@ -198,10 +206,11 @@ export function correctedNow(history: History, reading: Pick<Reading, 'percent' 
     // This charge is the last run of readings when it's still going (else the reading is newer)
     const own = lastCharge && lastCharge[1] === readings.length - 1 ? lastCharge : null
     const offset = chargeOffset(own ? plug : null, expected, own ? readings[own[0]].percent : reading.percent, reading.percent)
-    return offset == null ? null : Math.max(0, Math.round(reading.percent - offset))
+    const corrected = offset == null ? reading.percent : Math.max(0, Math.round(reading.percent - offset))
+    return corrected === reading.percent ? null : corrected
   }
   const open = history.cycles[history.cycles.length - 1]
-  if (!open || open.done || open.settled) return null
+  if (!open || open.done || open.settled || !endSeen(open)) return null
   const offset = cycleJump(open, expected, plug)
   if (offset == null) return null
   const cap = Math.max(0, Math.round(open.lastCharging - offset))
@@ -228,7 +237,7 @@ export function shownReadings(history: History): Reading[] {
     }
   }
   for (const cycle of history.cycles) {
-    if (!readings.length || cycle.end < readings[0].at) continue // older than the readings kept
+    if (!readings.length || cycle.end < readings[0].at || !endSeen(cycle)) continue // older than the readings kept, or nothing to go by
     const offset = cycleJump(cycle, expected, plugBefore.get(cycle.unplugged) ?? null)
     if (offset == null) continue
     const cap = Math.max(0, cycle.lastCharging - offset)
@@ -243,7 +252,6 @@ export function shownReadings(history: History): Reading[] {
 // the unbroken stretches of the line, and when it was charging. A stretch ends where nothing was
 // read for BREAK (PC off, mouse asleep). A line already running then starts at the edge, at the
 // percent it had there.
-const BREAK = 30 * 60 * 1000
 export function graphParts(shown: Reading[], from: number, now: number): { stretches: Reading[][]; charging: [number, number][] } {
   const first = shown.findIndex((r) => r.at >= from)
   if (first < 0) return { stretches: [], charging: [] }
