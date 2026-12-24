@@ -77,10 +77,19 @@ export function watchMet(watch: PriceWatch, prices: GamePrices) {
   return now.price <= limit ? now : null
 }
 
+// The game as it is now, if its price can still be watched: a price saved as its window closes may
+// come just after the game was moved or removed
+async function watchable(id: string) {
+  const game = await db.games.get(id)
+  return game && !game.deleted && canWatch(game) ? game : undefined
+}
+
 // Sets the watch (again), or removes it (null). Every change starts a new watch: it can alert
 // again.
-export function setWatch(game: Game, fields: Pick<PriceWatch, 'when' | 'target'> | null) {
-  if (!fields) return updateGame(game.id, { watch: undefined })
+export async function setWatch({ id }: Game, fields: Pick<PriceWatch, 'when' | 'target'> | null) {
+  if (!fields) return updateGame(id, { watch: undefined })
+  const game = await watchable(id)
+  if (!game) return
   const watch: PriceWatch = { ...fields, setAt: Date.now(), ...(game.watch?.ignoredKeys && { ignoredKeys: game.watch.ignoredKeys }) }
   if (fields.target === undefined) delete watch.target
   return updateGame(game.id, { watch })
@@ -93,7 +102,9 @@ export async function setEditionWatch(
   edition: Pick<EditionWatch, 'kind' | 'id' | 'name'>,
   fields: Pick<PriceWatch, 'when' | 'target'> | null,
 ) {
-  const current = (await db.games.get(game.id))?.editionWatches ?? []
+  const now = await watchable(game.id)
+  if (!now) return
+  const current = now.editionWatches ?? []
   const before = current.find((w) => w.kind === edition.kind && w.id === edition.id)
   const list = current.filter((w) => w !== before)
   if (fields) {
@@ -216,8 +227,7 @@ export async function checkWatches(): Promise<boolean> {
     const latest = async (game: Game) => {
       if (!synced) await syncAndWait()
       synced = true
-      const now = await db.games.get(game.id)
-      return now && !now.deleted && canWatch(now) ? now : undefined
+      return watchable(game.id)
     }
     for (const game of games) {
       const watch = game.watch

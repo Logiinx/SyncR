@@ -138,7 +138,9 @@ export async function steamPrices(refs: SteamRef[], { background }: LookupOption
       subIds: batch.filter((r) => r.kind === 'sub').map((r) => r.id),
       bundleIds: batch.filter((r) => r.kind === 'bundle').map((r) => r.id),
     }
-    if (minute && minute.remaining < batch.length + keepFree && Date.now() < minute.reset) await sleep(minute.reset - Date.now() + 1000)
+    // (a minute at most, even when this device's clock is wrong)
+    if (minute && minute.remaining < batch.length + keepFree && Date.now() < minute.reset) await sleep(Math.min(minute.reset - Date.now(), 60_000) + 1000)
+    if (minute) minute.remaining -= batch.length // another lookup starting meanwhile counts it; the answer has the real number
     asked += batch.length
     const response = await igdbProxyFetch('prices', JSON.stringify(body), 20_000)
     if (!response.ok) throw new Error(t('Price lookup failed ({status})', { status: response.status }))
@@ -193,24 +195,42 @@ const pricesAhead = (game: Game) => hasPriceLine(game) || game.status === 'waiti
 // Prices of all those games at once: at start (games.ts) and when the To buy or Upcoming list
 // opens. Only those older than CACHE_MS are asked again. Quietly does nothing when it can't.
 // While it runs, a price line not known yet shows a placeholder (listPricesLoading).
+// Called while it runs (SyncR starting on the Games tab): the same one, not a second lookup.
 let listLoads = 0
 export const listPricesLoading = () => listLoads > 0
 const loadsChanged = (change: number) => {
   listLoads += change
   listeners.forEach((listener) => listener())
 }
-export async function loadListPrices() {
+let listRun: Promise<void> | null = null
+export const loadListPrices = () => (listRun ??= askListPrices().then(() => {}).finally(() => (listRun = null)))
+
+// Only the games never asked yet: one just added (games.ts addGame), or come with a sync. After a
+// failure not again for 10 min: syncs can follow each other closely, and GG.deals counts each ask.
+let newPricesFrom = 0
+export async function loadNewPrices() {
+  await listRun
+  if (Date.now() < newPricesFrom || !isComplete(await loadConnection())) return
+  const isNew = (game: Game) => !cache.has(game.igdbId)
+  if ((await db.games.filter((g) => pricesAhead(g) && !g.deleted && isNew(g)).count()) === 0) return
+  if (!(await askListPrices(isNew))) newPricesFrom = Date.now() + CACHE_MS
+}
+
+// false: it failed
+async function askListPrices(which: (game: Game) => boolean = () => true): Promise<boolean> {
   loadsChanged(1)
   try {
-    if (!isComplete(await loadConnection())) return
-    const games = await db.games.filter((g) => pricesAhead(g) && !g.deleted).toArray()
+    if (!isComplete(await loadConnection())) return true
+    const games = await db.games.filter((g) => pricesAhead(g) && !g.deleted && which(g)).toArray()
     if (games.length > 0) {
       const found = await gamePrices(games.map((g) => g.igdbId))
       // Then their price charts and sale lines, in the background (saleGuess.ts)
       void loadSalesAhead([...found.values()].filter((prices) => prices !== null))
     }
+    return true
   } catch (e) {
     console.warn('Price lookup failed', e)
+    return false
   } finally {
     loadsChanged(-1)
   }

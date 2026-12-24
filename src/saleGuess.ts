@@ -1,7 +1,7 @@
 // A guess of a game's next Steam sale: Steam's next big seasonal sale (from Valve's page) and how
 // the game was discounted over the last 2 years (IsThereAnyDeal), through our proxy's /sales route
 // (proxy/igdb-worker.js). Asked only when shown (hover on a Steam price, the game window), kept
-// in memory for this session, never saved or synced. Price alerts only show it as a hint by the
+// in memory for a day, never saved or synced. Price alerts only show it as a hint by the
 // price (PriceWatchView), they don't act on it.
 import { useEffect, useMemo, useState } from 'react'
 import { t, textKey, type TextKey } from './i18n'
@@ -105,40 +105,46 @@ export function makeGuess(answer: SalesAnswer, now = Date.now()): SaleGuess {
 
 // ---------- Asking the proxy ----------
 
-// By Steam app id, this session. retryAt: a failed ask (offline, IsThereAnyDeal busy) is asked
-// again from then on, not on every hover. settled: the answer once it came (read at once by a
-// game window, so its chart shows from its first frame instead of popping in a moment later).
+// By Steam app id. SyncR stays open for weeks: an answer is asked again after a day, the old one
+// still showing meanwhile (and if that fails). retryAt: a failed ask (offline, IsThereAnyDeal busy)
+// is asked again from then on, not on every hover. settled: the answer once it came (read at once by
+// a game window, so its chart shows from its first frame instead of popping in a moment later).
 interface Asked {
   answer: Promise<SalesAnswer | null>
+  at: number
   retryAt?: number
   settled?: SalesAnswer | null
 }
 const answers = new Map<number, Asked>()
 const RETRY_AFTER = 5 * 60 * 1000
+const KEPT_FOR = DAY
 
 // The Steam app of the prices (packages and bundles have no history on IsThereAnyDeal here)
 export const steamAppOf = (prices: GamePrices) => Number(prices.steamUrl.match(/\/app\/(\d+)\//)?.[1] ?? 0) || null
 
-// The kept ask, unless it failed and is due to be asked again
+// The kept ask, unless it's due to be asked again (failed, or a day old)
 function keptSales(appId: number) {
   const kept = answers.get(appId)
-  return kept && !(kept.retryAt && Date.now() >= kept.retryAt) ? kept : undefined
+  return kept && Date.now() < (kept.retryAt ?? kept.at + KEPT_FOR) ? kept : undefined
 }
 
-function loadSales(appId: number) {
+// Exported for the tests (tests/gamesLookups.test.ts)
+export function loadSales(appId: number) {
   const kept = keptSales(appId)
   if (kept) return kept.answer
-  const asked: Asked = { answer: Promise.resolve(null) }
+  const before = answers.get(appId)?.settled || undefined // the old answer
+  const asked: Asked = { answer: Promise.resolve(null), at: Date.now(), settled: before }
   asked.answer = (async () => {
     if (!isComplete(await loadConnection())) return null
     const response = await igdbProxyFetch('sales', JSON.stringify({ steamId: appId }), 20_000)
     if (!response.ok) throw new Error(`Proxy answered ${response.status}`) // i18n-ok: never shown
     const answer = (await response.json()) as SalesAnswer
-    if (answer.historyFailed) asked.retryAt = Date.now() + RETRY_AFTER
-    return answer
+    if (!answer.historyFailed) return answer
+    asked.retryAt = Date.now() + RETRY_AFTER
+    return before?.history ? before : answer
   })().catch(() => {
     asked.retryAt = Date.now() + RETRY_AFTER
-    return null
+    return before ?? null
   })
   void asked.answer.then((answer) => (asked.settled = answer))
   answers.set(appId, asked)
@@ -179,7 +185,8 @@ function useSalesAnswer(prices: GamePrices | null | undefined, active: boolean):
   }, [active, appId, got?.appId])
   if (!appId) return null
   if (got?.appId === appId) return got.answer
-  return active ? keptSales(appId)?.settled : undefined // already answered: no loading moment
+  if (!active) return undefined
+  return answers.get(appId)?.settled || keptSales(appId)?.settled // already answered: no loading moment
 }
 
 // The guess for a game's prices, asked once active (hovered, or shown in the game window):

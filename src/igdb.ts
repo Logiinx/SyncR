@@ -89,7 +89,10 @@ export async function igdb<T>(endpoint: string, query: string, connection?: Igdb
   if (!response.headers.get('Content-Type')?.includes('application/json')) {
     throw new Error(t('The proxy address is wrong (it answered with a web page)'))
   }
-  return response.json()
+  // Cut halfway: said like offline, not in the browser's own words
+  return response.json().catch(() => {
+    throw new Error(t('Could not reach SyncR’s proxy (offline, or wrong address?)'))
+  })
 }
 
 // ---------- Games and their release dates ----------

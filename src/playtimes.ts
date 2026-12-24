@@ -20,7 +20,8 @@ const RETRY_MS = 10 * 60_000
 
 function due(game: Game, row: Playtime | undefined, now: number) {
   if (!row) return true
-  if (game.hltbId && row.hltbId !== game.hltbId) return true // a link was pasted (maybe on the other device)
+  // A link was pasted (maybe on the other device), not asked yet (askedId: a page that's gone was)
+  if (game.hltbId && row.hltbId !== game.hltbId && row.askedId !== game.hltbId) return true
   const moving = row.hltbId === null || !game.releaseDate || game.releaseDate > now - LATELY
   return now - row.checkedAt > (moving ? AGAIN_SOON : AGAIN_AFTER)
 }
@@ -33,13 +34,14 @@ async function askOne(game: Game, row: Playtime | undefined) {
   try {
     const response = await igdbProxyFetch('playtime', JSON.stringify(hltbId ? { hltbId } : { igdbId: game.igdbId }), 30_000)
     const answer = await response.json().catch(() => ({}))
-    if (!response.ok) {
+    // (no id at all: an answer cut halfway, or not from the Worker)
+    if (!response.ok || answer.id === undefined) {
       console.warn(`HowLongToBeat: no answer for ${game.name} (${response.status})`, answer.error ?? '')
       return false
     }
     // A page that's gone: searched again next time
     const found = typeof answer.id === 'number'
-    await db.playtimes.put({ id: game.id, hltbId: found ? answer.id : null, main: answer.main || 0, plus: answer.plus || 0, full: answer.full || 0, checkedAt: Date.now() })
+    await db.playtimes.put({ id: game.id, hltbId: found ? answer.id : null, main: answer.main || 0, plus: answer.plus || 0, full: answer.full || 0, checkedAt: Date.now(), ...(hltbId && { askedId: hltbId }) })
     return true
   } catch (e) {
     console.warn(`HowLongToBeat: no answer for ${game.name}`, e)

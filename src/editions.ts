@@ -62,7 +62,8 @@ export async function gameEditions(games: { igdbId: number; name: string }[], op
   for (const game of missing) result.set(game.igdbId, [])
   for (const { game, option } of listed) {
     const asked = known.get(refKey({ kind: option.kind, id: option.id }))
-    const prices: GamePrices = option.kind === 'sub' && asked ? asked : {
+    // (Steam may not answer for one package: then the price from the game's page)
+    const prices: GamePrices = option.kind === 'sub' && asked ? { ...asked, steam: asked.steam ?? option.steam } : {
       name: asked?.name ?? option.name,
       steamUrl: `https://store.steampowered.com/${option.kind}/${option.id}/`,
       steam: option.steam,

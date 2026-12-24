@@ -197,6 +197,7 @@ export interface Game {
   datedFromDay?: number
   movedBy?: 'released' | 'bought' | 'started' // SyncR moved it by itself (banner until dismissed or moved by hand)
   preordered?: boolean // Upcoming only: owned already, so no price alert; goes to Not started on release
+  steamMoved?: boolean // moved out of To buy once because you own it on Steam (steam.ts): put back by hand, it stays
   upNextMinutes?: number // Not started: Steam minutes played when first seen there (steam.ts followSteam); +1 h = Playing
   platforms: string[] // short names, e.g. "PC", "Android"
   status: GameStatus
@@ -434,6 +435,7 @@ export interface Playtime {
   plus: number // main + extras
   full: number // completionist
   checkedAt: number
+  askedId?: number // the page asked for then: a pasted one that's gone isn't asked again at every sync
 }
 
 // A list game's developer, publisher, modes and trailer (gameExtras.ts). Only on this device: a
