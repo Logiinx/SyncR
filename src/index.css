@@ -9971,8 +9971,9 @@ button {
 .video-rule-word {
   display: grid;
   place-items: center;
+  box-sizing: border-box; /* as big as a channel's picture */
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  background: var(--bg-raised);
   color: var(--text-dim);
   font-size: 0.85em;
   font-weight: 600;
@@ -10063,8 +10064,8 @@ button {
 .dialog .video-rules-answer {
   margin: 8px 0 0;
   padding: 8px 10px;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  background: var(--bg-raised);
   color: var(--text);
 }
 
