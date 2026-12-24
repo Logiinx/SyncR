@@ -10,7 +10,7 @@ import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow, type Readings
 import ShortcutRow from './ShortcutRow'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { DrawnGroup } from './SettingsDrawings'
-import { decimal, percentText, t } from './i18n'
+import { percentText, secondsText, t } from './i18n'
 import {
   BACKGROUNDS, CORNERS, EDGES, SIZES, SPEEDS, addOverlayApp, addOverlayFile, deleteOverlayApp, readAppsToAdd, savePerformanceOverlay, switchOverlayApp,
   togglePerformanceOverlay, useOverlayApps, usePerformanceOverlay,
@@ -62,7 +62,7 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
           <SettingRow label={t('Refresh every')} desc={t('Slower is calmer to look at.')}>
             <select value={settings.everyMs} onChange={(e) => savePerformanceOverlay({ everyMs: Number(e.target.value) })}>
               {SPEEDS.map((ms) => (
-                <option key={ms} value={ms}>{t('{n} s', { n: decimal(ms / 1000, ms < 1000 ? 2 : 0) })}</option>
+                <option key={ms} value={ms}>{secondsText(ms)}</option>
               ))}
             </select>
           </SettingRow>

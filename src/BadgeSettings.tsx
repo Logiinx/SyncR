@@ -1,7 +1,7 @@
 import { SettingRow } from './SettingsCard'
 import type { PopupCorner } from './desktop'
 import { STRIP_SIZES, type StripSize } from './hardware'
-import { decimal, t, textKey, type TextKey } from './i18n'
+import { secondsText, t, textKey, type TextKey } from './i18n'
 import { BADGE_HOLDS, saveBadge, useBadge } from './badge'
 import { ScreenNames, layout, pictureStyle, screenStyle, screenTitle, useMonitors, workStyle, type Drawn } from './ScreensDrawing'
 
@@ -93,7 +93,7 @@ export default function BadgeSection() {
         <select value={settings.hold} onChange={(e) => saveBadge({ hold: Number(e.target.value) })}>
           {BADGE_HOLDS.map((ms) => (
             <option key={ms} value={ms}>
-              {t('{n} s', { n: decimal(ms / 1000, 0) })}
+              {secondsText(ms)}
             </option>
           ))}
         </select>

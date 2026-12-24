@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAdminHelper, type HelperState } from './adminHelper'
 import { AdminHelperRow, helperTone } from './AdminHelperSettings'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
-import { decimal, percentText, t } from './i18n'
+import { decimal, percentText, secondsText, t } from './i18n'
 import {
   BACKGROUNDS,
   CLICK_THROUGH,
@@ -78,7 +78,7 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
           <select value={settings.everyMs} onChange={(e) => saveHardware({ everyMs: Number(e.target.value) })}>
             {SPEEDS.map((ms) => (
               <option key={ms} value={ms}>
-                {t('{n} s', { n: decimal(ms / 1000, ms < 1000 ? 1 : 0) })}
+                {secondsText(ms)}
               </option>
             ))}
           </select>

@@ -48,6 +48,9 @@ export const locale = () => (language === 'fr' ? 'fr-FR' : 'en-GB')
 export const decimal = (n: number, digits: number) =>
   n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
+// 500 → "0.5 s", 2000 → "2 s": a time in ms, with only the decimals it needs
+export const secondsText = (ms: number) => t('{n} s', { n: (ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 2 }) })
+
 // 45 → "45%" or "45 %": every percentage shown (battery, scale, download, achievements). A
 // decimal one comes already written by decimal().
 export const percentText = (n: number | string) => t('{percent}%', { percent: n })

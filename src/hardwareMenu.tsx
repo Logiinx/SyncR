@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Blend, ChartLine, EyeOff, Flame, Fullscreen, LayoutList, ListChecks, Lock, MousePointerClick, Palette, Pin, Scaling, Settings, Square, Thermometer, Timer } from 'lucide-react'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import { decimal, percentText, t } from './i18n'
+import { percentText, secondsText, t } from './i18n'
 import { BACKGROUNDS, CLICK_THROUGH, FRAMES, type HardwareSettings, LOOKS, type MenuChoice, SIZES, SPEEDS, THEMES, WIDGET_GROUPS, clickThroughAbout, groupName, sensorLabel, storedHardware } from './hardware'
 import type { MenuProps } from './widgetMenu'
 
@@ -61,7 +61,7 @@ export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps
       submenu: {
         title: t('Refresh every'),
         items: SPEEDS.map((ms) => ({
-          label: t('{n} s', { n: decimal(ms / 1000, ms < 1000 ? 1 : 0) }),
+          label: secondsText(ms),
           checked: settings.everyMs === ms,
           onClick: () => change({ everyMs: ms }),
         })),

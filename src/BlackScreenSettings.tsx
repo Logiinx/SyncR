@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 import { retryTakenShortcuts } from './shortcuts'
-import { decimal, percentText, t } from './i18n'
+import { percentText, secondsText, t } from './i18n'
 import {
   DARKEN_AFTER_DEFAULT,
   DARKEN_AFTER_MAX,
@@ -110,7 +110,7 @@ export default function BlackScreenSection() {
           <SettingRow
             sub
             label={t('Back to dark after')}
-            value={settings.darkenAfter === 0 ? t('Instant') : t('{n} s', { n: decimal(settings.darkenAfter / 1000, settings.darkenAfter % 1000 ? 1 : 0) })}
+            value={settings.darkenAfter === 0 ? t('Instant') : secondsText(settings.darkenAfter)}
             desc={t('Once the mouse stays still this long.')}
           >
             <RulerSlider
