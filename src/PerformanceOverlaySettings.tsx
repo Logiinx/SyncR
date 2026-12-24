@@ -14,6 +14,7 @@ import {
   togglePerformanceOverlay, useOverlayApps, usePerformanceOverlay,
   type PerformanceOverlaySettings,
 } from './performanceOverlay'
+import { useMonitorCount } from './useMonitorCount'
 
 // Settings → Performance overlay (PC): on or off, the admin helper it needs, what its
 // line shows and how it looks, then the apps added by hand (performanceOverlay.ts; mockup
@@ -21,6 +22,7 @@ import {
 export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelper: () => void }) {
   const settings = usePerformanceOverlay()
   const { state } = useAdminHelper()
+  const monitors = useMonitorCount()
   // The helper can't be set up here, and its row is hidden then: said under the switch
   const impossible = state === 'unsupported' || state === 'noPawnio'
 
@@ -79,7 +81,19 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
             ))}
           </select>
         </SettingRow>
-        <SettingRow label={t('Corner')} desc={t('Of the screen the game is on.')}>
+        <SettingRow
+          off={monitors < 2}
+          label={t('Screen')}
+          value={monitors < 2 ? t('Needs 2 screens') : undefined}
+          desc={t('Over the game, it can add a small delay.')}
+          about={t('With anything over a full screen game, Windows may need a little longer to show each frame: about 10 ms on some screens. On your other screen, it adds no delay, and it sits in that screen’s corner, also for an app in a window.')}
+        >
+          <select value={settings.otherScreen ? 'other' : 'game'} disabled={monitors < 2} onChange={(e) => savePerformanceOverlay({ otherScreen: e.target.value === 'other' })}>
+            <option value="game">{t('The game’s')}</option>
+            <option value="other">{t('Your other screen')}</option>
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Corner')} desc={settings.otherScreen && monitors > 1 ? t('Of your other screen.') : t('Of the screen the game is on.')}>
           <select value={settings.corner} onChange={(e) => savePerformanceOverlay({ corner: e.target.value as PerformanceOverlaySettings['corner'] })}>
             {CORNERS.map(([corner, label]) => (
               <option key={corner} value={corner}>{label()}</option>
@@ -93,7 +107,7 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
             ))}
           </select>
         </SettingRow>
-        <SettingRow label={t('Always visible')} desc={t('Also when another window covers the game.')} about={t('From the game’s first frames until it closes, over any window, on the game’s screen. A minimized game often draws nothing: “–”.')}>
+        <SettingRow label={t('Always visible')} desc={t('Also when another window covers the game.')} about={t('From the game’s first frames until it closes, over any window. A minimized game often draws nothing: “–”.')}>
           <input type="checkbox" checked={settings.always} onChange={(e) => savePerformanceOverlay({ always: e.target.checked })} />
         </SettingRow>
         <SettingRow label={t('Hide from recordings')} desc={t('Videos and screenshots don’t show it.')}>

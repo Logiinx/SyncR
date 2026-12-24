@@ -556,14 +556,20 @@ export const settings = {
   'Show “FPS”': 'Afficher « FPS »',
   'After the number.': 'Après le nombre.',
   'Of the box behind the numbers.': 'Du fond derrière les nombres.',
+  'Over the game, it can add a small delay.': 'Sur le jeu, il peut ajouter un petit délai.',
+  'With anything over a full screen game, Windows may need a little longer to show each frame: about 10 ms on some screens. On your other screen, it adds no delay, and it sits in that screen’s corner, also for an app in a window.':
+    'Dès que quelque chose est posé sur un jeu en plein écran, Windows peut mettre un peu plus de temps à afficher chaque image : environ 10 ms sur certains écrans. Sur votre autre écran, il n’ajoute aucun délai, et il se place dans le coin de cet écran, même pour une application dans une fenêtre.',
+  'The game’s': 'Celui du jeu',
+  'Your other screen': 'Votre autre écran',
   'Of the screen the game is on.': 'De l’écran où se trouve le jeu.',
+  'Of your other screen.': 'De votre autre écran.',
   'Distance from the edge': 'Distance du bord',
   '0: right in the corner.': '0 : tout dans le coin.',
   '{n} px': '{n} px',
   'Always visible': 'Toujours visible',
   'Also when another window covers the game.': 'Même quand une autre fenêtre couvre le jeu.',
-  'From the game’s first frames until it closes, over any window, on the game’s screen. A minimized game often draws nothing: “–”.':
-    'Des premières images du jeu à sa fermeture, par-dessus toute fenêtre, sur l’écran du jeu. Un jeu réduit ne dessine souvent rien : « – ».',
+  'From the game’s first frames until it closes, over any window. A minimized game often draws nothing: “–”.':
+    'Des premières images du jeu à sa fermeture, par-dessus toute fenêtre. Un jeu réduit ne dessine souvent rien : « – ».',
   'Hide from recordings': 'Masquer des enregistrements',
   'Videos and screenshots don’t show it.': 'Ni les vidéos ni les captures d’écran ne le montrent.',
   'Shows, even in a window': 'S’affiche, même dans une fenêtre',

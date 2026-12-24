@@ -26,6 +26,7 @@ export interface PerformanceOverlaySettings {
   dlssVersion: boolean // both in the same places
   dlssPreset: boolean
   everyMs: number // between two numbers (SPEEDS)
+  otherScreen: boolean // on another screen than the game's: no delay added to the game
   corner: PopupCorner
   edge: number // from the screen's sides, in px (EDGES)
   always: boolean // also while other windows cover the game, or it's minimized
@@ -65,6 +66,7 @@ const DEFAULTS: PerformanceOverlaySettings = {
   dlssVersion: false,
   dlssPreset: false,
   everyMs: 1000,
+  otherScreen: false,
   corner: 'top-left',
   edge: 12,
   always: false,

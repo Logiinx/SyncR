@@ -13,6 +13,8 @@
 // corner of its window; off, never (nothing listens to it).
 // The line is a window of its own above the others, see-through, that lets every click through and
 // never takes the focus. Only Ctrl + click stays with it, while the mouse pointer shows (take_clicks).
+// Any window over a game shown directly adds a delay (about 10 ms measured, however it's drawn): Windows
+// then mixes the two pictures. "Screen" on the page puts the line on the other screen instead, where it adds none.
 // Unfolded (Ctrl + click or its shortcut; look: .claude/mockups/performance-overlay-unfolded.html, B):
 // the slowest pictures and the last 10 s under it, until the same again or the next game. Another
 // shortcut hides it, also until the next game.
@@ -31,7 +33,7 @@ use crate::hardware::{ForOverlay, ForOverlayReadings};
 use crate::hotkeys::{self, Shortcut};
 use crate::keyboard_language::{app_of, OpenApp};
 use crate::mouse_battery::gdi::Canvas;
-use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, whole_area};
+use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, other_monitor, whole_area};
 use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
@@ -134,6 +136,7 @@ pub struct Config {
   dlss_preset: bool,
   fahrenheit: bool,
   every_ms: u32, // between two numbers
+  other_screen: bool, // the line goes on another screen than the game's
   corner: Corner,
   edge: u32, // from the screen's sides, in CSS pixels, at any size
   always: bool, // also while other windows cover the game, or it's minimized
@@ -392,6 +395,15 @@ fn area_of(window: HWND, added: bool) -> Option<RECT> {
   (area.right > area.left && area.bottom > area.top).then_some(area)
 }
 
+// The same, or the whole other screen (other; with a single one, as without it), and its monitor
+fn spot_of(window: HWND, added: bool, other: bool) -> Option<(HMONITOR, RECT)> {
+  let monitor = monitor_of(window);
+  match other.then(|| other_monitor(monitor)).flatten() {
+    Some(other) => Some((other, whole_area(other)?)),
+    None => Some((monitor, area_of(window, added)?)),
+  }
+}
+
 fn fits(area: &RECT, size: (i32, i32), edge: i32) -> bool {
   area.right - area.left >= size.0 + edge && area.bottom - area.top >= size.1 + edge
 }
@@ -642,8 +654,8 @@ unsafe extern "system" fn moved(_hook: HWINEVENTHOOK, _event: u32, window: HWND,
   LOCAL.with(|local| {
     let Ok(mut local) = local.try_borrow_mut() else { return };
     let Some(local) = local.as_mut().filter(|local| local.game.as_ref().is_some_and(|game| game.window == window)) else { return };
-    let Some((corner, edge, always)) = lock().config.as_ref().map(|config| (config.corner, config.edge, config.always)) else { return };
-    local.follow(corner, edge, always);
+    let Some(config) = lock().config.clone() else { return };
+    local.follow(&config);
   });
 }
 
@@ -728,15 +740,15 @@ impl Local {
   }
 
   // The line back in its corner of the window that moved
-  fn follow(&mut self, corner: Corner, edge: u32, always: bool) {
+  fn follow(&mut self, config: &Config) {
     let (Some(game), Some(shown)) = (&self.game, &mut self.shown) else { return };
-    let edge = edge_on(monitor_of(game.window), edge);
-    let spot = area_of(game.window, game.added).filter(|_| always || on_screen(game.window));
-    let Some(area) = spot.filter(|area| fits(area, shown.size, edge)) else {
+    let spot = spot_of(game.window, game.added, config.other_screen).filter(|_| config.always || on_screen(game.window));
+    let spot = spot.map(|(monitor, area)| (area, edge_on(monitor, config.edge)));
+    let Some((area, edge)) = spot.filter(|(area, edge)| fits(area, shown.size, *edge)) else {
       self.hide();
       return;
     };
-    let corner = corner.place(&area, shown.size, edge);
+    let corner = config.corner.place(&area, shown.size, edge);
     if corner != shown.corner && unsafe { SetWindowPos(self.overlay, null_mut(), corner.0, corner.1, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) } != 0 {
       shown.corner = corner;
     }
@@ -766,8 +778,8 @@ impl Local {
       return false;
     }
     // Another window over the line's place: it waits, unless always visible. (Without that, a
-    // full-screen game is found only while nothing covers it.)
-    if added && !config.always {
+    // full-screen game is found only while nothing covers it.) On the other screen it's over any window.
+    if added && !config.always && (!config.other_screen || other_monitor(monitor_of(window)).is_none()) {
       let place = area_of(window, true).map(|area| config.corner.place(&area, game.size, edge_on(monitor_of(window), config.edge)));
       let part = place.map(|(x, y)| RECT { left: x, top: y, right: x + game.size.0, bottom: y + game.size.1 });
       if part.is_none_or(|part| covered(window, &part)) {
@@ -812,11 +824,10 @@ impl Local {
   }
 
   fn show_as(&mut self, window: HWND, config: &Config, form: Form, dlss: Option<Dlss>) -> Option<()> {
-    let monitor = monitor_of(window);
+    let game = self.game.as_mut()?;
+    let (monitor, area) = spot_of(window, game.added, config.other_screen)?;
     let screen = monitor_dpi(monitor) as f32 / 96.0;
     let edge = edge_on(monitor, config.edge);
-    let game = self.game.as_mut()?;
-    let area = area_of(window, game.added)?;
     let numbers = game.numbers.as_ref()?;
     // Not read yet: "–"
     let hardware = config.hardware.then(|| self.hardware.as_ref().and_then(ForOverlay::readings).unwrap_or(ForOverlayReadings { gpu: Some((None, None)), ..Default::default() }));
@@ -1335,14 +1346,14 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
     serde_json::from_str(sent).unwrap()
   }
 
   #[test]
   fn reads_the_settings() {
     let config = config();
-    assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight && config.edge == 4 && config.always);
+    assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight && config.edge == 4 && config.always && config.other_screen);
     assert_eq!((listed(&config.apps, "game.EXE"), listed(&config.apps, "other.exe")), (Some(false), None));
   }
 

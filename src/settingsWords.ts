@@ -14,7 +14,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   Mail: 'gmail email inbox courriel',
   Video: 'youtube twitch',
   'Hardware monitor': 'sensors capteurs widget',
-  'Performance overlay': 'fps frames images games jeux dlss',
+  'Performance overlay': 'fps frames images games jeux dlss latency lag delay latence délai',
   'Distance from the edge': 'margin gap marge écart',
   'Always visible': 'alt tab background arrière-plan',
   Spotify: 'music musique',

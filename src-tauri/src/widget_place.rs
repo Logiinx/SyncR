@@ -155,21 +155,35 @@ pub fn float_monitor(saved: Option<(i32, i32)>) -> Option<HMONITOR> {
   if monitor_count() < 2 || !full_screen_on(main) {
     return None;
   }
-  let mut monitors: Vec<HMONITOR> = Vec::new();
-  // monitors outlives the call, which calls each_monitor once per monitor
-  unsafe { EnumDisplayMonitors(null_mut(), null(), Some(each_monitor), &mut monitors as *mut Vec<HMONITOR> as LPARAM) };
-  let free: Vec<HMONITOR> = monitors.into_iter().filter(|&monitor| monitor != main && !full_screen_on(monitor)).collect();
+  let free: Vec<HMONITOR> = monitors().into_iter().filter(|&monitor| monitor != main && !full_screen_on(monitor)).collect();
   let saved = saved.filter(|&(x, y)| on_a_monitor(x, y)).map(|(x, y)| monitor_at(x, y));
   if let Some(monitor) = saved.filter(|monitor| free.contains(monitor)) {
     return Some(monitor);
   }
+  nearest(main, free)
+}
+
+// The other monitor (with several, the nearest one). None: there's only this one.
+pub fn other_monitor(monitor: HMONITOR) -> Option<HMONITOR> {
+  nearest(monitor, monitors().into_iter().filter(|&other| other != monitor).collect())
+}
+
+// Middle to middle
+fn nearest(from: HMONITOR, among: Vec<HMONITOR>) -> Option<HMONITOR> {
   let middle = |monitor: HMONITOR| monitor_info(monitor).map(|info| (info.rcMonitor.left + info.rcMonitor.right, info.rcMonitor.top + info.rcMonitor.bottom));
-  let (main_x, main_y) = middle(main)?;
-  free.into_iter().min_by_key(|&monitor| middle(monitor).map_or(i64::MAX, |(x, y)| ((x - main_x) as i64).pow(2) + ((y - main_y) as i64).pow(2)))
+  let (from_x, from_y) = middle(from)?;
+  among.into_iter().min_by_key(|&monitor| middle(monitor).map_or(i64::MAX, |(x, y)| ((x - from_x) as i64).pow(2) + ((y - from_y) as i64).pow(2)))
+}
+
+fn monitors() -> Vec<HMONITOR> {
+  let mut monitors: Vec<HMONITOR> = Vec::new();
+  // monitors outlives the call, which calls each_monitor once per monitor
+  unsafe { EnumDisplayMonitors(null_mut(), null(), Some(each_monitor), &mut monitors as *mut Vec<HMONITOR> as LPARAM) };
+  monitors
 }
 
 unsafe extern "system" fn each_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, lparam: LPARAM) -> BOOL {
-  // lparam is the list in float_monitor, alive for the whole EnumDisplayMonitors call
+  // lparam is the list in monitors(), alive for the whole EnumDisplayMonitors call
   let monitors = unsafe { &mut *(lparam as *mut Vec<HMONITOR>) };
   monitors.push(monitor);
   1
@@ -323,6 +337,17 @@ fn wide(text: &str) -> Vec<u16> {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  // On whatever this PC has: another monitor, or none when it's the only one
+  #[test]
+  fn the_other_monitor_is_another_one() {
+    let all = monitors();
+    for &monitor in &all {
+      let other = other_monitor(monitor);
+      assert_eq!(other.is_some(), all.len() > 1);
+      assert!(other.is_none_or(|other| other != monitor && all.contains(&other)));
+    }
+  }
 
   #[test]
   fn a_window_beside_a_monitor_is_not_on_it() {

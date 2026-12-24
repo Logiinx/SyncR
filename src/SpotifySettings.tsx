@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { availableMonitors } from '@tauri-apps/api/window'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import Dialog from './Dialog'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
@@ -8,6 +7,7 @@ import { STRIP_SIZES, type StripSize, fullScreenDesc } from './hardware'
 import { t } from './i18n'
 import { withIcon } from './richText'
 import { type Room, SHOW_AS, type ShowAs, type SpotifySettings, THEMES, saveSpotify, useSpotify, useSpotifySong } from './spotify'
+import { useMonitorCount } from './useMonitorCount'
 
 // ⏮ ⏭ on the strip: its right edge is held by the battery, so their room comes from the left.
 // On the widget, "Strip widens" acts as "Space kept" (nothing moves under the mouse). None: no ⏮ ⏭
@@ -24,11 +24,7 @@ export default function SpotifySection() {
   const song = useSpotifySong(settings.on)
   // Turning it on while ✕ quits SyncR warns once: the song only shows while SyncR runs
   const [quitWarning, setQuitWarning] = useState(false)
-  // "Use the other screen in full screen" needs a second monitor (counted when Settings opens)
-  const [monitors, setMonitors] = useState(2)
-  useEffect(() => {
-    availableMonitors().then((list) => setMonitors(list.length), console.error)
-  }, [])
+  const monitors = useMonitorCount() // "Use the other screen in full screen" needs a second one
   function toggle(on: boolean) {
     const warn = on && !settings.warned && !loadBackground().closeToTray
     saveSpotify(warn ? { on, warned: true } : { on })
