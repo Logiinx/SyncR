@@ -58,6 +58,8 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
   const [open, setOpen] = useState<string | null>(null) // the app whose settings show
   const [hot, setHot] = useState<string | null>(null) // the app under the mouse, on the picture or in the list
   const { onMenu, deleteMenu } = useDeleteMenu(deleteWindowApp)
+  // On the picture, the biggest first: a small window stays on top, seen and clickable
+  const drawn = apps.map((app, index) => ({ app, color: appColor(index) })).sort((a, b) => drawnSize(b.app) - drawnSize(a.app))
   const screenOf = (app: WindowApp) => screens.find((screen) => screen.monitor && screen.path === app.place.screen)
 
   return (
@@ -69,15 +71,15 @@ function SavedWindows({ apps }: { apps: WindowApp[] }) {
               <div className="screen-picture-work" style={workStyle(screen)}>
                 <ScreenNames screen={screen} />
               </div>
-              {apps.map(
-                (app, index) =>
+              {drawn.map(
+                ({ app, color }) =>
                   appOn(app) &&
                   screenOf(app) === screen && (
                     <button
                       key={app.id}
                       type="button"
                       className={`window-layout-window${app.position ? '' : ' size-only'}${hot === app.id ? ' hot' : ''}`}
-                      style={{ ...windowStyle(app, screen), '--app-color': appColor(index) } as React.CSSProperties}
+                      style={{ ...windowStyle(app, screen), '--app-color': color } as React.CSSProperties}
                       title={`${app.name}\n${where(app, screen)}`}
                       onMouseEnter={() => setHot(app.id)}
                       onMouseLeave={() => setHot(null)}
@@ -178,6 +180,8 @@ function where(app: WindowApp, screen: Drawn | undefined) {
   else if (!app.size) parts.push(t('place only'))
   return parts.join(' · ') // i18n-ok
 }
+
+const drawnSize = ({ place }: WindowApp) => (place.maximized ? Number.MAX_SAFE_INTEGER : place.width * place.height)
 
 // Its window's box on its screen: a part of the screen (maximized: the whole part above the taskbar)
 function windowStyle(app: WindowApp, screen: Drawn): React.CSSProperties {

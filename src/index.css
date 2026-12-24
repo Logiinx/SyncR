@@ -9617,6 +9617,11 @@ button {
   background: color-mix(in srgb, var(--app-color) 28%, var(--bg));
 }
 
+/* Comes to the front from its line in the list only: under the mouse, it would cover the smaller ones on it */
+.window-layout-window.hot:hover {
+  z-index: auto;
+}
+
 /* An app's line in a list of apps (AppRuleLine.tsx): a settings row, its name a button that opens it */
 .settings-page .app-rule-line.settings-row {
   min-height: 44px;
