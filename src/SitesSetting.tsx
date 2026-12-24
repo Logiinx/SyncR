@@ -94,7 +94,7 @@ export default function SitesSetting({ sites, disabled, onChange }: { sites: str
                   type="button"
                   disabled={disabled || last}
                   aria-label={t('Remove {name}', { name: site })}
-                  title={last ? t('The only site in the list') : undefined}
+                  title={last ? t('The only site in the list') : t('Remove')}
                   onClick={() => onChange(sites.filter((other) => other !== site))}
                 >
                   <X size={12} />

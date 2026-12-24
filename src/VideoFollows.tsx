@@ -233,7 +233,7 @@ function GamePicker(props: { id: string; channelId?: string; games: string[]; on
           {games.map((game) => (
             <span key={game} className="pick-tag" title={game}>
               <span>{game}</span>
-              <button type="button" aria-label={t('Remove {name}', { name: game })} onClick={() => onChange(games.filter((other) => other !== game))}>
+              <button type="button" title={t('Remove')} aria-label={t('Remove {name}', { name: game })} onClick={() => onChange(games.filter((other) => other !== game))}>
                 <X size={12} />
               </button>
             </span>

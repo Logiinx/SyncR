@@ -55,6 +55,7 @@ export default function PostponeSetting() {
                   <span>{name}</span>
                   <button
                     type="button"
+                    title={t('Remove')}
                     aria-label={t('Remove {name}', { name })}
                     onClick={() => void savePostponeChoices(choices.filter((other) => other !== choice))}
                   >
