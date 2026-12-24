@@ -6,7 +6,16 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Better:** a channel’s latest videos open smoothly: no flash, pictures all at once
-- **Small fixes:** boxes on the folder rules page easy to see, full folder names on hover
+- **Fixed:** Mark all as watched took every video, not only those shown
+- **Fixed:** Clear watched videos ignored the search and cleared them all
+- **Fixed:** the Follow button of a channel’s latest videos couldn’t be confirmed
+- **Fixed:** an old watched video could come back as a new one
+- **Fixed:** pop-ups for videos you had already added, queued or opened
+- **Fixed:** a video added to a full Queue disappeared from it
+- **Fixed:** Cancel while a channel or playlist was being looked up still added it
+- **Fixed:** the next episode sometimes didn’t join the Queue
+- **Fixed:** clearer titles went back to the originals in a channel’s latest videos
+- **Small fixes:** clearer boxes in folder rules, full folder names, count on dragged videos
 
 **App**
 - **Better:** phone: updates install with one tap, without Android’s question
