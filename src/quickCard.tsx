@@ -5,7 +5,7 @@ import { ChevronDown, FileText, Play, Search, StickyNote, X } from 'lucide-react
 import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'
 import { blockBrowserMenu } from './browserMenu'
-import CrashBoundary from './CrashBoundary'
+import CrashBoundary, { type Crash } from './CrashBoundary'
 import { onFocusLost } from './focusLost'
 import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
@@ -345,12 +345,19 @@ function PlaceList({ notes, onPick, onClose }: { notes: NoteName[]; onPick: (not
   )
 }
 
-// The box crashed: its window goes, and the next shortcut opens a fresh one
-function Crashed({ retry }: { retry: () => void }) {
+// The box crashed: its window goes, and the next shortcut opens a fresh one. Made at once, to be
+// ready, but not right after the last one: crashing each time, it would go on without end.
+const READY_MS = 5000
+
+function Crashed({ ranFor, retry }: Crash) {
   useEffect(() => {
     send('close')
-    retry()
-  }, [retry])
+    if (ranFor > READY_MS) return retry()
+    window.openQuickCard = retry // it says "loaded" once there, and is asked to open again
+    return () => {
+      window.openQuickCard = undefined
+    }
+  }, [ranFor, retry])
   return null
 }
 
@@ -359,7 +366,7 @@ setUpScrollbars()
 blockBrowserMenu()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <CrashBoundary fallback={(crash) => <Crashed retry={crash.retry} />}>
+    <CrashBoundary fallback={(crash) => <Crashed {...crash} />}>
       <QuickCard />
     </CrashBoundary>
   </StrictMode>,
