@@ -219,6 +219,7 @@
   let wish = wanted.get('syncr-subtitles') === '1'
   let needsLanguage = true
   let touched = 0
+  let asking = null // on or off, as our own button or menu asked: the track can take seconds to come
   let settledAt = 0
   for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => { touched = Date.now() }, true)
   setInterval(() => {
@@ -229,8 +230,9 @@
     if (!tracks.length) return
     const current = player.getOption('captions', 'track')
     const on = !!current?.languageCode
-    if (on !== wish && Date.now() - touched < 1500) {
+    if (on !== wish && (on === asking || Date.now() - touched < 1500)) {
       wish = on
+      asking = null
       needsLanguage = on
       fetch(`https://syncr-video.localhost/subtitles?on=${on ? 1 : 0}&video=${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
     }
@@ -296,7 +298,7 @@
     if (data.zoom) host.style.zoom = data.zoom
     const root = host.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = `${CONTROLS_CSS} #player { position: absolute; inset: 0; } #surface { position: absolute; inset: 0; } #time { pointer-events: none; }
+    style.textContent = `${CONTROLS_CSS} #player { position: absolute; inset: 0; } #surface { position: absolute; inset: 0; }
       .chapter-picture { width: ${CHAPTER_PICTURE.width}px; height: ${CHAPTER_PICTURE.height}px; flex: none; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, 0.08) no-repeat; }
       .chapter-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
       .part-line:has(.chapter-picture) { --picture-width: ${CHAPTER_PICTURE.width}px; }
@@ -488,16 +490,18 @@
           asked = null
           return real
         },
-        // A change right after a click or key: the check above notes on or off for the channel
+        // The check above notes on or off for the channel, once the track is there (asking)
         setTrack: (value) => {
           const found = value && subtitleTracks().find((one) => one.value === value)
           if (found) chosenTrack = value
           asked = { value: found ? value : '', at: Date.now() }
+          asking = !!found
           player.setOption('captions', 'track', found ? found.track : {})
         },
         toggle: () => {
           const track = media.subtitles.track() ? {} : pickTrack(player, tracklist())
           asked = { value: track?.languageCode ? trackKey(track) : '', at: Date.now() }
+          asking = !!track?.languageCode
           player.setOption('captions', 'track', track)
         },
         size: () => look.size || 1,
@@ -1150,6 +1154,7 @@
     chosenTrack = null
     wish = subtitles
     needsLanguage = true
+    asking = null
     touched = 0 // Shift+N or ⏭ a moment ago: not a choice of subtitles for this video's channel
     shapeSent = ''
     watchForRefusal()

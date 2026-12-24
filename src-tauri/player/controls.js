@@ -2252,14 +2252,15 @@ function playerControls(env, media) {
     else openGoTo()
   }
   $('goto-text').addEventListener('input', () => drawGoToNote(false))
-  $('goto-text').addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeGoTo()
-    if (event.key !== 'Enter') return
+  // Called by the keyboard's own listener below: with stopKeys (YouTube) no key reaches the box itself
+  function goToKey(key) {
+    if (key === 'Escape') closeGoTo()
+    if (key !== 'Enter') return
     const moment = findMoment($('goto-text').value.trim().toLowerCase())
     if (moment === null) return drawGoToNote(true)
     closeGoTo()
     farJump(moment)
-  })
+  }
 
   // ---- A list of the video's parts: Twitch's games, YouTube's chapters ----------------------------
   // Opened by a button of the bar, over it, bottoms in line with the gear menu: a title, then one line
@@ -2422,7 +2423,8 @@ function playerControls(env, media) {
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return
     if (typing()) {
-      if (event.key === 'Escape') focused().blur()
+      if (focused() === $('goto-text')) goToKey(event.key)
+      else if (event.key === 'Escape') focused().blur()
       if (env.stopKeys) event.stopImmediatePropagation()
       return
     }
