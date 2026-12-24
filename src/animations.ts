@@ -158,15 +158,16 @@ export function useList(ref: RefObject<HTMLElement | null>) {
 // is never see-through: an opacity fade draws its text without ClearType (soft), then sharp at
 // the end with a 1px snap (index.css, "Windows"). The cover fades through a registered variable
 // (--cover), which the browser can't hand to the graphics card.
-function coverIn(el: HTMLElement) {
+// skip: px at its top left out (scrolled under a pinned bar, which the cover would hide).
+export function coverIn(el: HTMLElement, skip = 0) {
   if (el.nextElementSibling?.matches('.fade-cover')) return // React runs it twice in development
   const cover = document.createElement('div')
   cover.className = 'fade-cover'
   Object.assign(cover.style, {
     left: `${el.offsetLeft}px`,
-    top: `${el.offsetTop}px`,
+    top: `${el.offsetTop + skip}px`,
     width: `${el.offsetWidth}px`,
-    height: `${el.offsetHeight}px`,
+    height: `${Math.max(0, el.offsetHeight - skip)}px`,
     background: backgroundBehind(el),
   })
   el.after(cover)

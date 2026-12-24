@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type VideoFollow } from './db'
+import { db, type VideoFollow, type VideoMark } from './db'
 import { t } from './i18n'
 import { igdbProxyFetch } from './igdb'
 import { addedFollowId, channelKey, findChannel, notStarted, useVideoFeed, videoMarkId, type FeedVideo, type ListedVideo } from './video'
@@ -30,14 +30,23 @@ interface Latest {
   loading: boolean
   error: string
 }
+// What this device knows of a channel's videos: watched or opened from here, DeArrow's titles
+interface Known {
+  listed: ListedVideo[] // the videos it was read for
+  marks: Map<string, VideoMark | undefined>
+  better: Map<string, string>
+}
 const NOTHING: Latest = { videos: null, at: 0, ended: false, loading: false, error: '' }
 
 const FRESH_FOR = 5 * 60_000 // opened again sooner: not asked again
 const ENOUGH = 12 // a page with fewer to show (a channel with many Shorts): the next one too…
 const MORE_PAGES = 3 // …up to this many, as each costs YouTube quota
 const SMALL_PAGE = 25 // a first page this short is all there is (full ones hold 50 or 100)
+const FIRST_PICTURES = 20 // about what a window shows
+const PICTURES_WAIT = 400 // ms at most: a slow picture comes in later
 
 const lists = new Map<string, Latest>() // by channelKey
+const knowns = new Map<string, Known>() // by channelKey: the last read, so a list shows at once, whole
 let state: { channel: ShownChannel | null; back: CameFrom | null; latest: Latest } = { channel: null, back: null, latest: NOTHING }
 const listeners = new Set<() => void>()
 
@@ -96,6 +105,23 @@ async function ask(channel: ShownChannel, back?: number) {
   return answer.videos as ListedVideo[]
 }
 
+async function readKnown(platform: string, listed: ListedVideo[]): Promise<Known> {
+  const ids = listed.map((video) => `${platform}-${video.id}`)
+  const [marks, better] = await Promise.all([db.videoMarks.bulkGet(ids.map(videoMarkId)), betterTitles()])
+  return { listed, marks: new Map(ids.map((id, i) => [id, marks[i]])), better }
+}
+
+// The first pictures, loaded before their rows show: they'd pop in one by one
+async function loadPictures(videos: ListedVideo[]) {
+  const loads = videos.slice(0, FIRST_PICTURES).filter((video) => video.thumbnail).map((video) => {
+    const picture = new Image()
+    picture.referrerPolicy = 'no-referrer' // like the rows' own (VideoThumb)
+    picture.src = video.thumbnail!
+    return picture.decode().catch(() => undefined)
+  })
+  await Promise.race([Promise.all(loads), new Promise((done) => setTimeout(done, PICTURES_WAIT))])
+}
+
 // The latest page, or (older) one page further back: the Worker reads whole pages back to a date,
 // so one just before the oldest known gives the next page too
 async function readLatest(channel: ShownChannel, older = false) {
@@ -113,6 +139,11 @@ async function readLatest(channel: ShownChannel, older = false) {
       ended = next.length <= videos.length
       if (!ended) videos = next
     }
+    // All it needs to show whole, in one go
+    const shown = videos.filter((video) => shownInLatest(channel.platform, video))
+    const had = new Set(before.videos?.map((video) => video.id))
+    const [known] = await Promise.all([readKnown(channel.platform, shown), loadPictures(shown.filter((video) => !had.has(video.id)))])
+    knowns.set(key, known)
     keep(key, { videos, ended, loading: false, at: Date.now() })
   } catch (e) {
     keep(key, { loading: false, error: e instanceof Error ? e.message : String(e) })
@@ -140,13 +171,15 @@ export function useLatestVideos(channel: ShownChannel | null, latest: Latest, fe
     for (const { playlist, videos } of feed.playlists) for (const video of videos) if (!all.has(video.id)) all.set(video.id, { video, playlist: playlist.name })
     return all
   }, [channel, feed])
-  // Watched from here without being in the lists; DeArrow's titles
-  const known = useLiveQuery(async () => {
+  // Watched from here without being in the lists; DeArrow's titles. Until it's read for the videos
+  // now listed (it still answers for the ones before), what was read last: no wait, so no flash.
+  const live = useLiveQuery(async () => {
     if (!channel || !listed) return undefined
-    const ids = listed.map((video) => `${channel.platform}-${video.id}`)
-    const [marks, better] = await Promise.all([db.videoMarks.bulkGet(ids.map(videoMarkId)), betterTitles()])
-    return { marks: new Map(ids.map((id, i) => [id, marks[i]])), better }
+    const read = await readKnown(channel.platform, listed)
+    knowns.set(channelKey(channel), read)
+    return read
   }, [channel, listed, deArrow])
+  const known = !channel ? undefined : live && live.listed === listed ? live : knowns.get(channelKey(channel))
   useEffect(() => {
     if (!channel || !listed || !deArrow) return
     void checkTitles(listed.map((video) => ({ id: `${channel.platform}-${video.id}`, title: video.title, published: Date.parse(video.published) })))

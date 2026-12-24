@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** les dernières vidéos d’une chaîne s’ouvrent en douceur : sans flash, images d’un coup
+
 ## [3.1.0] - 2026-12-24
 
 **Vidéo** (PC uniquement)

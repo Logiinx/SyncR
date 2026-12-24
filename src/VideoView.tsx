@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import AllDone from './AllDone'
-import { animationsOn, useListItems, usePage } from './animations'
+import { animationsOn, coverIn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
 import { useColumnWidths } from './videoColumnWidths'
 import ContextMenu, { type MenuItem } from './ContextMenu'
@@ -30,6 +30,7 @@ import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, useSectionOrder, withLevelOrder } from './videoSections'
 import VideoLogo, { ChannelBadge, ChannelPicture } from './VideoLogo'
+import { LoadedList, VideoPlaceholders } from './VideoPlaceholders'
 import { playVideo, type UpNext } from './videoPlayer'
 import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
 import { hideChannel, showChannel, showOlder, tryAgain, useLatestVideos, useShownChannel, type LatestVideo, type ShownChannel } from './videoChannel'
@@ -502,6 +503,21 @@ function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
     return () => watch.disconnect()
   }, [pageRef, columnRef])
   return room
+}
+
+// A channel's latest videos opened or closed: the list now in place fades in (user, 2026-12-24,
+// mockup video-channel-opening.html A). Not one still loading: its placeholders show at once.
+function useLatestFade(listRef: RefObject<HTMLUListElement | null>, latestKey: string, loading: boolean) {
+  const last = useRef(latestKey)
+  useLayoutEffect(() => {
+    if (last.current === latestKey) return
+    last.current = latestKey
+    const list = listRef.current
+    if (!list || loading || !animationsOn()) return
+    // Back at a spot further down: not over what's pinned above it (the bar, the Queue on top)
+    const pinned = [...(list.closest('.page')?.querySelectorAll('.pinned-bar, .video-queue-top') ?? [])].map((el) => el.getBoundingClientRect().bottom)
+    coverIn(list, Math.max(0, Math.max(...pinned) - list.getBoundingClientRect().top) / currentZoom())
+  }, [listRef, latestKey, loading])
 }
 
 // The Queue on top (Settings → Video, mockup video-topics-8.html): always open, its videos on as many
@@ -1529,6 +1545,10 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   useQueueTopFit(queueTopRef, queueTop ? `${layout} ${queuedShown.length} ${lit} ${tocRows.length}` : '')
   // After it: the Queue on top has its height when the list's scroll is put back
   useListScroll(pageRef, shownLatest ? CHANNEL_LIST : list, shownLatest ? !!latestVideos : !!feed, shownLatest ? latestKey : list === 'towatch' ? storedFilter : shownChannel)
+  const latestLoading = !latest.error && (latest.loading || !latestVideos)
+  const rowsRef = useRef<HTMLUListElement>(null)
+  // After the scroll: the fade covers what shows
+  useLatestFade(rowsRef, latestKey, !!shownLatest && latestLoading && !tocRows.length)
   // One line of the column: a click shows what it holds
   function columnLine(key: string, icon: ReactNode, label: string, videos: FeedVideo[], more: {
     depth?: number
@@ -1971,26 +1991,12 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       : !follows?.length && !anyVideos ? t('No follows yet') : list === 'towatch' ? t('Nothing to watch') : t('No watched videos yet')
 
   // Nothing to show: placeholder rows while the first check runs, else why it's empty
-  const skeletonRows = (
-    <ul className={listClass}>
-      {[0, 1, 2].map((row) => (
-        <li key={row} className="video-row">
-          <span className="video-thumb skeleton" />
-          <span className="video-text">
-            <span className="skeleton" style={{ width: '70%' }} />
-            <span className="skeleton" style={{ width: '35%', height: '0.75em' }} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-  const latestLoading = !latest.error && (latest.loading || !latestVideos)
   const emptyNote = !feed || !nothingShown ? null : shownLatest ? (
-    latest.error ? null : latestLoading ? skeletonRows : <p className="games-empty">{searching ? t('No videos match') : t('No videos here')}</p>
+    latest.error || latestLoading ? null : <p className="games-empty">{searching ? t('No videos match') : t('No videos here')}</p>
   ) : toc && filter === 'sort' && !searching ? (
     <AllDone title={t('Everything is sorted')} text={t('New videos will show here.')} />
   ) : checking && list === 'towatch' && follows?.length && !anyVideos ? (
-    skeletonRows
+    <VideoPlaceholders className={listClass} />
   ) : (
     <p className="games-empty">{empty}</p>
   )
@@ -2104,7 +2110,11 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             <div className="video-main">
               {queueTop && queueBox}
               {filterHead()}
-              {tocRows.length > 0 && <ul className={listClass}>{tocRows}</ul>}
+              {shownLatest ? (
+                <LoadedList key={latestKey} className={listClass} listRef={rowsRef} loading={latestLoading && !tocRows.length} rows={tocRows} />
+              ) : (
+                tocRows.length > 0 && <ul className={listClass} ref={rowsRef}>{tocRows}</ul>
+              )}
               {emptyNote}
               {shownLatest && latest.error && (
                 <p className="games-empty error video-latest-more">

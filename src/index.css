@@ -15518,6 +15518,51 @@ button.history-row.selected {
   background: var(--bg-raised);
 }
 
+.video-thumb.skeleton {
+  height: auto; /* its shape, not a text line's */
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+/* The placeholders (VideoPlaceholders.tsx, mockup video-channel-opening.html A): rows like the real
+   ones, not clickable. Once the videos are there they lie over them and fade away, so each picture
+   comes out of its gray shape. */
+.video-placeholders {
+  pointer-events: none;
+}
+
+.video-title-shape {
+  display: flex;
+  align-items: center;
+  height: 1.3em; /* .video-title's line */
+}
+
+.video-title-shape + .video-title-shape {
+  margin-top: -4px; /* one title: no .video-text gap between its lines */
+}
+
+.video-placeholders .video-row-action {
+  visibility: hidden;
+}
+
+.video-placeholders .video-row-action > span {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.video-loaded-list {
+  position: relative;
+}
+
+.video-loaded-list > .video-placeholders.leaving {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  opacity: var(--cover);
+  animation: cover-off var(--open-small) var(--ease-open);
+}
+
 /* Grid (the bar's switch, user, 2026-11-19): videos as tiles, as many per line as fit; folder,
    playlist, channel and Queue rows stay full rows. Tiles aren't indented (only their headers). */
 .video-list.grid {

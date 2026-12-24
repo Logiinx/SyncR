@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Better:** a channel’s latest videos open smoothly: no flash, pictures all at once
+
 ## [3.1.0] - 2026-12-24
 
 **Video** (PC only)

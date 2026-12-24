@@ -83,6 +83,11 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
       channelSpot = undefined
       shown.current = list
       restoring.current = true
+      // Just opened: at the top from its placeholders on, before its rows are there
+      if (list === CHANNEL_LIST) {
+        page.scrollTop = 0
+        restoring.current = false
+      }
     } else if (lastFilter.current !== filter && !restoring.current) {
       page.scrollTop = 0
     }
