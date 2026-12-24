@@ -124,7 +124,7 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
   if (list && url.pathname.replace(/\/+$/, '') === '/playlist') {
     const before = await db.videoPlaylists.get(alertMarkId(`playlist-${list}`)) // i18n-ok
     if (before && !before.deleted) return { kind: 'playlist', playlistId: before.id }
-    return { kind: 'playlist', playlistId: await addPlaylist(url.href, true) }
+    return { kind: 'playlist', playlistId: (await addPlaylist(url.href, true))! } // null: only once stopped
   }
   try {
     const { followId, video, already, playlistId, channel } = await addOrFindVideo(url.href)

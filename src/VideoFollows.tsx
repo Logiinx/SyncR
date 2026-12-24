@@ -16,6 +16,16 @@ import { addVideos, linksIn, type SkippedLink } from './videoPaste'
 import { addPlaylist } from './videoPlaylists'
 import { channelGames, searchTwitchGames } from './videoTwitch'
 
+// Whether the window was closed (Cancel, Escape): what it was still looking up is then not added
+function useClosed() {
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => void (closed.current = true)
+  }, [])
+  return closed
+}
+
 // Add a follow, or change one: which channel (only when adding), which of its videos count, and
 // (only when adding) how far back to start. Grouped like a Settings page (FormParts.tsx): which
 // videos get into the list, then what happens while watching.
@@ -38,6 +48,7 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
   const [past, setPast] = useState<PastChoice>('today')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const closed = useClosed()
   const known = follow ?? channel
   const youtube = known ? known.platform === 'youtube' : looksLikeYouTube(link)
   const title = follow ? t('Edit follow') : t('Add a follow')
@@ -53,8 +64,12 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
     const settings = { onlyWords: wordList(only), exceptWords: wordList(except), onlyGames: youtube ? [] : allGames, minMinutes: minuteCount(minutes), hideShorts, music: youtube && music, autoSkip, saveMuted: !youtube && saveMuted }
     try {
       if (follow) await updateFollow(follow.id, settings)
-      else await addFollow(channel ?? (await findChannel(link)), settings, past)
-      onClose()
+      else {
+        const found = channel ?? (await findChannel(link))
+        if (closed.current) return
+        await addFollow(found, settings, past)
+      }
+      if (!closed.current) onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setBusy(false)
@@ -153,7 +168,7 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
       {error && <p className="dialog-error">{error}</p>}
       <div className="dialog-buttons">
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
-        <SubmitButton busy={busy} disabled={!follow && !link.trim()} label={follow ? t('Save') : t('Add')} />
+        <SubmitButton busy={busy} disabled={!known && !link.trim()} label={follow ? t('Save') : t('Add')} />
       </div>
     </Window>
   )
@@ -335,12 +350,7 @@ export function AddVideosDialog({ places, start, text, onAdded, onClose }: {
   const [skipped, setSkipped] = useState<SkippedLink[]>([])
   const fieldId = useId()
   const found = linksIn(links)
-  // Closed (Cancel) while adding: it stops after the link being read
-  const closed = useRef(false)
-  useEffect(() => {
-    closed.current = false
-    return () => void (closed.current = true)
-  }, [])
+  const closed = useClosed() // while adding: it stops after the link being read
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -418,6 +428,7 @@ export function AddPlaylistDialog({ onAdded, onClose }: { onAdded: (playlistId: 
   const [keepChecking, setKeepChecking] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const closed = useClosed()
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -425,7 +436,9 @@ export function AddPlaylistDialog({ onAdded, onClose }: { onAdded: (playlistId: 
     setBusy(true)
     setError('')
     try {
-      onAdded(await addPlaylist(link, keepChecking))
+      const id = await addPlaylist(link, keepChecking, () => closed.current)
+      if (!id || closed.current) return
+      onAdded(id)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

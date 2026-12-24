@@ -38,10 +38,18 @@ async function readPlaylist(link: string) {
 // Saves what YouTube lists, in its order. A video can be in a playlist twice: only its first place.
 // The first time they're what you asked for, not news.
 async function saveEpisodes(id: string, listed: Awaited<ReturnType<typeof readPlaylist>>['videos'], first: boolean) {
-  const saved = (await db.playlistVideos.get(id))?.videos ?? []
+  await db.transaction('rw', db.playlistVideos, async () => {
+    const saved = (await db.playlistVideos.get(id))?.videos ?? []
+    const videos = episodesOf(saved, listed, first)
+    // Only when different: every save redraws the list
+    if (first || JSON.stringify(videos) !== JSON.stringify(saved)) await db.playlistVideos.put({ id, videos })
+  })
+}
+
+function episodesOf(saved: PlaylistEpisode[], listed: Awaited<ReturnType<typeof readPlaylist>>['videos'], first: boolean): PlaylistEpisode[] {
   const old = new Map(saved.map((video) => [video.id, video]))
   const seen = new Set<string>()
-  const videos: PlaylistEpisode[] = listed.flatMap((video) => {
+  return listed.flatMap((video) => {
     const rowId = `youtube-${video.id}`
     if (seen.has(rowId)) return []
     seen.add(rowId)
@@ -63,8 +71,6 @@ async function saveEpisodes(id: string, listed: Awaited<ReturnType<typeof readPl
       foundAt: before ? before.foundAt : first ? undefined : Date.now(),
     }]
   })
-  // Only when different: every save redraws the list
-  if (first || JSON.stringify(videos) !== JSON.stringify(saved)) await db.playlistVideos.put({ id, videos })
 }
 
 function playlistChecked(id: string) {
@@ -109,8 +115,9 @@ export async function checkPlaylists(force: boolean) {
   return null
 }
 
-// Throws what to tell the user if it can't, or if it's there already
-export async function addPlaylist(link: string, keepChecking: boolean) {
+// Throws what to tell the user if it can't, or if it's there already. stopped: true once its window is
+// closed (Cancel): then nothing is added, and it gives back null.
+export async function addPlaylist(link: string, keepChecking: boolean, stopped = () => false) {
   let found
   try {
     found = await readPlaylist(link.trim())
@@ -125,25 +132,29 @@ export async function addPlaylist(link: string, keepChecking: boolean) {
     if (code?.startsWith('Unknown endpoint')) throw new Error(t('Your Worker needs its latest version for playlists.'))
     throw new Error(t('Could not add this playlist: {error}', { error: e instanceof Error ? e.message : String(e) }), { cause: e })
   }
+  if (stopped()) return null
   const id = alertMarkId(`playlist-${found.id}`) // i18n-ok
   const before = await db.videoPlaylists.get(id)
   if (before && !before.deleted) throw new Error(t('This playlist is already in the list'))
   const now = Date.now()
-  await saveEpisodes(id, found.videos, true)
   // Back in its folder if it still exists; finished and at the top: in Rewatch if that's on
   const toRewatch = !keepChecking && autoRewatchOn() && !(await shownFolderIds()).has(before?.folderId ?? '')
-  await db.videoPlaylists.put({
-    ...before,
-    ...(toRewatch && { folderId: REWATCH }),
-    id,
-    listId: found.id,
-    name: found.name,
-    keepChecking,
-    newestFirst: false,
-    youtubeOrder: false,
-    deleted: false,
-    ...(before && { restoredAt: now }),
-    updatedAt: now,
+  // Both in one go: a check running now would take its videos for those of a removed playlist
+  await db.transaction('rw', db.playlistVideos, db.videoPlaylists, async () => {
+    await saveEpisodes(id, found.videos, true)
+    await db.videoPlaylists.put({
+      ...before,
+      ...(toRewatch && { folderId: REWATCH }),
+      id,
+      listId: found.id,
+      name: found.name,
+      keepChecking,
+      newestFirst: false,
+      youtubeOrder: false,
+      deleted: false,
+      ...(before && { restoredAt: now }),
+      updatedAt: now,
+    })
   })
   playlistChecked(id)
   changed()
