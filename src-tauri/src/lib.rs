@@ -19,6 +19,8 @@ mod link_shortcut;
 #[cfg(windows)]
 mod drawing_process;
 #[cfg(windows)]
+mod dlss;
+#[cfg(windows)]
 mod performance_overlay;
 #[cfg(windows)]
 mod quick_card;

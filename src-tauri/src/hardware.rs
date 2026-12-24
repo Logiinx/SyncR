@@ -621,24 +621,25 @@ mod nvml {
 // memory (steady, 2 °C steps, stays warm when the core cools), slot 1 only copies the core (RTX 50
 // cards no longer report a hot spot), other slots read 255 (no sensor). A driver that changes this
 // gives an empty or impossible value, so the reading is just None. First GPU only, like nvml.
-mod nvapi {
+// dlss.rs asks the same library about games.
+pub mod nvapi {
   use super::wide;
   use std::ffi::c_void;
   use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
   use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 
   type Gpu = *mut c_void;
-  type QueryInterface = unsafe extern "C" fn(u32) -> *mut c_void;
-  type Init = unsafe extern "C" fn() -> i32;
+  pub type QueryInterface = unsafe extern "C" fn(u32) -> *mut c_void;
+  pub type Init = unsafe extern "C" fn() -> i32;
   type EnumGpus = unsafe extern "C" fn(*mut [Gpu; 64], *mut u32) -> i32;
   type ThermalSensors = unsafe extern "C" fn(Gpu, *mut Sensors) -> i32;
 
   // The functions' numbers, as nvapi_QueryInterface knows them
-  const INITIALIZE: u32 = 0x0150_E828;
+  pub const INITIALIZE: u32 = 0x0150_E828;
   const UNLOAD: u32 = 0xD22B_DD7E;
   const ENUM_PHYSICAL_GPUS: u32 = 0xE5AC_921F;
   const THERMAL_GET_SENSORS: u32 = 0x65FE_3AAD;
-  const OK: i32 = 0;
+  pub const OK: i32 = 0;
   const MEMORY_SLOT: usize = 2;
 
   // What ThermalGetSensors fills: temperatures in 1/256 °C, for the slots whose bit is in mask
@@ -662,26 +663,36 @@ mod nvapi {
 
   // A function of the library by its number, or None when this driver doesn't have it.
   // T is the function's real type, the same size as a function pointer.
-  unsafe fn function<T>(query: QueryInterface, id: u32) -> Option<T> {
+  pub unsafe fn function<T>(query: QueryInterface, id: u32) -> Option<T> {
     // query is nvapi_QueryInterface of the loaded library: it takes a number, gives a pointer or null
     let found = unsafe { query(id) };
     (!found.is_null()).then(|| unsafe { std::mem::transmute_copy::<_, T>(&found) })
   }
 
+  // The library, not started yet, and what finds its functions
+  pub fn load() -> Option<(HMODULE, QueryInterface)> {
+    let path = wide("nvapi64.dll");
+    // path ends in 0; only System32 is searched
+    let library = unsafe { LoadLibraryExW(path.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+    if library.is_null() {
+      return None;
+    }
+    // library is loaded; the name ends in 0; nvapi_QueryInterface takes a u32 and gives a pointer
+    let query: Option<QueryInterface> = unsafe {
+      GetProcAddress(library, b"nvapi_QueryInterface\0".as_ptr()).map(|found| std::mem::transmute_copy(&found))
+    };
+    if query.is_none() {
+      // library was loaded above
+      unsafe { FreeLibrary(library) };
+    }
+    Some((library, query?))
+  }
+
   impl NvApi {
     pub fn open() -> Option<NvApi> {
-      let path = wide("nvapi64.dll");
-      // path ends in 0; only System32 is searched
-      let library = unsafe { LoadLibraryExW(path.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
-      if library.is_null() {
-        return None;
-      }
-      // library is loaded; the name ends in 0; nvapi_QueryInterface takes a u32 and gives a pointer
-      let query: Option<QueryInterface> = unsafe {
-        GetProcAddress(library, b"nvapi_QueryInterface\0".as_ptr()).map(|found| std::mem::transmute_copy(&found))
-      };
+      let (library, query) = load()?;
       // Each call below is a function of the library, called with the shape nvapi gives it
-      let opened = query.and_then(|query| unsafe {
+      let opened = (|| unsafe {
         let init: Init = function(query, INITIALIZE)?;
         if init() != OK {
           return None;
@@ -700,11 +711,11 @@ mod nvapi {
           }
         }
         found.map(|(gpu, sensors)| (gpu, sensors, unload))
-      });
+      })();
       match opened {
         Some((gpu, sensors, unload)) => Some(NvApi { library, gpu, unload, sensors }),
         None => {
-          // library was loaded above
+          // library was loaded by load
           unsafe { FreeLibrary(library) };
           None
         }

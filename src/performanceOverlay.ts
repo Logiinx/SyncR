@@ -23,6 +23,8 @@ export interface PerformanceOverlaySettings {
   real: boolean // the real frames too, when some are generated
   detailed: boolean // the longer line: the lows and the frame time too
   hardware: boolean // the CPU and GPU, on the longer line and unfolded
+  dlssVersion: boolean // both in the same places
+  dlssPreset: boolean
   everyMs: number // between two numbers (SPEEDS)
   corner: PopupCorner
   background: number // how solid its box is, in % (BACKGROUNDS)
@@ -57,6 +59,8 @@ const DEFAULTS: PerformanceOverlaySettings = {
   real: true,
   detailed: false,
   hardware: false,
+  dlssVersion: false,
+  dlssPreset: false,
   everyMs: 1000,
   corner: 'top-left',
   background: 80,
@@ -85,7 +89,7 @@ export function useOverlayApps() {
 function send() {
   if (!isPcApp()) return
   const { fahrenheit } = storedHardware() // the unit chosen for the hardware widget
-  // Detailed or unfolded, it has words and decimals. Rust fills {n} and {percent}.
+  // Detailed or unfolded, it has words and decimals. Rust fills {n}, {percent} and {letter}.
   const words = {
     low1: t('1% low'),
     low01: t('0.1% low'),
@@ -95,6 +99,10 @@ function send() {
     short01: percentText(decimal(0.1, 1)),
     degrees: fahrenheit ? t('{n} °F') : t('{n} °C'),
     percent: t('{percent}%'),
+    preset: t('Preset {letter}'),
+    ownPreset: t('game’s preset'),
+    shortOwn: t('game’s'), // on the detailed line: "DLSS 310.5 game’s"
+    off: t('Off'),
   }
   const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), words }
   invoke('performance_overlay_config', { config }).catch(console.error)

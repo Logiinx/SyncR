@@ -544,6 +544,15 @@ export const settings = {
   'When unfolded, and on the detailed line.': 'Une fois déplié, et sur la ligne détaillée.',
   'Unfolded: their temperature and load. On the detailed line: the temperature only. The GPU needs an NVIDIA card.':
     'Déplié : leur température et leur charge. Sur la ligne détaillée : la température seulement. La carte graphique doit être une NVIDIA.',
+  'DLSS version': 'Version du DLSS',
+  '“Off” when the game has DLSS but isn’t using it. Nothing shows for a game without DLSS. Needs an NVIDIA card.':
+    '« Désactivé » quand le jeu a le DLSS mais ne l’utilise pas. Rien ne s’affiche pour un jeu sans DLSS. Il faut une carte NVIDIA.',
+  'DLSS preset': 'Preset du DLSS',
+  'Its letter, when you chose one in the NVIDIA app. When the game chooses, NVIDIA doesn’t say which: “game’s preset”. “DLSS RR” is Ray Reconstruction, which has presets of its own.':
+    'Sa lettre, quand vous en avez choisi un dans l’application NVIDIA. Quand c’est le jeu qui choisit, NVIDIA ne dit pas lequel : « preset du jeu ». « DLSS RR » est la reconstruction de rayons, qui a ses propres presets.',
+  'Preset {letter}': 'Preset {letter}',
+  'game’s preset': 'preset du jeu',
+  'game’s': 'du jeu',
   'Slower is calmer to look at.': 'Plus lent, c’est plus calme à regarder.',
   'Show “FPS”': 'Afficher « FPS »',
   'After the number.': 'Après le nombre.',

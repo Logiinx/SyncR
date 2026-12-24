@@ -16,11 +16,12 @@
 // shortcut hides it, also until the next game.
 // Two choices on the page: the detailed line (the mockup's C: the slowest pictures and the time between two
 // on the line itself), and the CPU and GPU, on that line and unfolded (hardware.rs reads them, only
-// while they show).
+// while they show). The version and the preset of DLSS go to the same places (dlss.rs).
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
+use crate::dlss::{self, Dlss, Preset};
 use crate::drawing_process::drawing_process;
 use crate::hardware::helper::{Count, Frames};
 use crate::hardware::widget::{color, text_baseline};
@@ -93,10 +94,12 @@ const PAD_SIDE: f32 = 9.0;
 const GAP: f32 = 7.0; // on each side of the thin line, and before the word
 const SEPARATOR: f32 = 12.0; // its height
 const RADIUS: f32 = 8.0;
-const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "62°", "58°"
+const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0, 19.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "62°", "58°", "Off"
 const DETAIL_GAP: f32 = 4.0; // between a detail's name and its value
 const CPU: &str = "CPU"; // like "FPS", the same in every language
 const GPU: &str = "GPU";
+const DLSS: &str = "DLSS";
+const DLSS_RR: &str = "DLSS RR"; // Ray Reconstruction, with presets of its own
 const FROM_EDGE: f32 = 12.0; // from the screen's corner, at any size
 const BACKGROUND: u32 = 0x161616; // --bg
 const TEXT: u32 = 0xe4e4e4;
@@ -112,7 +115,7 @@ const NAME: (f32, f32) = (11.0, 14.0); // its letters, its height
 const VALUE: (f32, f32) = (13.0, 17.0);
 const GRAPH_HEIGHT: f32 = 22.0;
 const GRAPH: (u32, f32) = (0x6fa9f2, 1.2); // its color and thickness
-const ROWS_RULE: f32 = 11.0; // the CPU's and GPU's rows, under the graph: a rule and the room around it
+const ROWS_RULE: f32 = 11.0; // the rows of DLSS, the CPU and GPU, under the graph: a rule and the room around it
 const ROW: (f32, f32) = (12.0, 18.0); // its letters, its height
 const GRAPH_TOP: f64 = 3.0; // the graph's top: this many times the usual wait, so an even game stays low and a stutter stands out
 
@@ -126,6 +129,8 @@ pub struct Config {
   real: bool, // the real frames too, when some are generated
   detailed: bool, // the longer line
   hardware: bool, // the CPU and GPU, on the longer line and unfolded
+  dlss_version: bool, // both in the same places
+  dlss_preset: bool,
   fahrenheit: bool,
   every_ms: u32, // between two numbers
   corner: Corner,
@@ -147,6 +152,10 @@ struct Words {
   short01: String,
   degrees: String, // "{n} °C", or °F
   percent: String, // "{percent}%"
+  preset: String, // "Preset {letter}"
+  own_preset: String, // the game's own: not known which
+  short_own: String, // on the detailed line
+  off: String,
 }
 
 #[derive(serde::Deserialize, Clone)]
@@ -260,7 +269,7 @@ struct Game {
 }
 
 // The widest each number has been (DIPs), so the box stays still: all, real, then the details
-type Widths = [f32; 7];
+type Widths = [f32; 8];
 
 // What you chose for the game being played, forgotten at the next one. Kept apart from Game: that one
 // goes each time another window covers the game.
@@ -383,6 +392,7 @@ struct Local {
   hardware: Option<ForOverlay>, // while the CPU and GPU show
   every: u32, // the timer's ms
   frames: Frames,
+  dlss: dlss::Reader,
   game: Option<Game>,
   choice: Choice,
   overlay: HWND, // null: not made yet
@@ -430,7 +440,7 @@ enum Form {
 struct Open {
   columns: [(String, String); 3], // name, value
   graph: Vec<f32>, // from the oldest: 0 at the bottom, 1 at the top
-  rows: Vec<(&'static str, String)>, // the CPU and GPU: name, value
+  rows: Vec<(&'static str, String)>, // DLSS, the CPU and GPU: name, value
   right: bool, // the line stays in its corner of the box
   bottom: bool,
 }
@@ -462,7 +472,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, app, hardware: None, every: 0, frames: Frames::default(), game: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, app, hardware: None, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -728,10 +738,16 @@ impl Local {
   // Unfolded or detailed only where it fits: a small window keeps the short line alone
   fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
     let forms = [self.choice.open.then_some(Form::Open), config.detailed.then_some(Form::Detailed), Some(Form::Short)];
-    forms.into_iter().flatten().find_map(|form| self.show_as(window, config, form))
+    // Asked only while it shows
+    let asked = (config.dlss_version || config.dlss_preset) && (self.choice.open || config.detailed);
+    let dlss = self.game.as_ref().filter(|_| asked).and_then(|game| {
+      let path = || program(window).map(|(_, path)| String::from_utf16_lossy(&path).into());
+      self.dlss.read(game.draws, path)
+    });
+    forms.into_iter().flatten().find_map(|form| self.show_as(window, config, form, dlss))
   }
 
-  fn show_as(&mut self, window: HWND, config: &Config, form: Form) -> Option<()> {
+  fn show_as(&mut self, window: HWND, config: &Config, form: Form, dlss: Option<Dlss>) -> Option<()> {
     let monitor = monitor_of(window);
     let screen = monitor_dpi(monitor) as f32 / 96.0;
     let edge = edge_on(monitor);
@@ -744,10 +760,10 @@ impl Local {
       total: format!("{:.0}", numbers.count.shown),
       real: numbers.real.map(|real| format!("{real:.0}")),
       word: config.word,
-      details: if form == Form::Detailed { details(&numbers.count, hardware.as_ref(), config) } else { Vec::new() },
+      details: if form == Form::Detailed { details(&numbers.count, dlss, hardware.as_ref(), config) } else { Vec::new() },
       background: config.background.min(100),
       scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
-      open: (form == Form::Open).then(|| Open::new(&numbers.count, hardware.as_ref(), config)),
+      open: (form == Form::Open).then(|| Open::new(&numbers.count, dlss, hardware.as_ref(), config)),
     };
 
     if self.overlay.is_null() {
@@ -826,16 +842,42 @@ fn in_unit(celsius: Option<f64>, config: &Config) -> Option<f64> {
 }
 
 // The detailed line, after the frames per second
-fn details(count: &Count, hardware: Option<&ForOverlayReadings>, config: &Config) -> Vec<Detail> {
+fn details(count: &Count, dlss: Option<Dlss>, hardware: Option<&ForOverlayReadings>, config: &Config) -> Vec<Detail> {
   let words = &config.words;
   let detail = |room: usize, name: &str, value: String| Detail { room, name: name.to_string(), value };
   let degrees = |celsius: Option<f64>| in_unit(celsius, config).map_or(UNKNOWN.to_string(), |n| format!("{n:.0}°"));
   let mut details = vec![detail(2, &words.short1, whole(count.low1)), detail(3, &words.short01, whole(count.low01)), detail(4, "", wait_text(count, words))];
+  details.extend(dlss.map(|dlss| detail(7, dlss_name(dlss), dlss_text(dlss, config, true))));
   if let Some(hardware) = hardware {
     details.push(detail(5, CPU, degrees(hardware.cpu.1)));
     details.extend(hardware.gpu.map(|gpu| detail(6, GPU, degrees(gpu.1))));
   }
   details
+}
+
+fn dlss_name(dlss: Dlss) -> &'static str {
+  if matches!(dlss, Dlss::On { ray_reconstruction: true, .. }) { DLSS_RR } else { DLSS }
+}
+
+// "310.9 · Preset L", "310.5 · game's preset"; short: "310.9 L". What isn't known is left out.
+fn dlss_text(dlss: Dlss, config: &Config, short: bool) -> String {
+  let words = &config.words;
+  let Dlss::On { version, preset, .. } = dlss else { return words.off.clone() };
+  let version = version.filter(|_| config.dlss_version).map(|(major, minor)| format!("{major}.{minor}"));
+  let preset = match preset {
+    _ if !config.dlss_preset => None,
+    Preset::Forced(letter) if short => Some(letter.to_string()),
+    Preset::Forced(letter) => Some(words.preset.replace("{letter}", &letter.to_string())),
+    Preset::Own => Some(if short { &words.short_own } else { &words.own_preset }.clone()),
+    Preset::Unknown => None,
+  };
+  match (version, preset) {
+    (Some(version), Some(preset)) => format!("{version}{}{preset}", if short { " " } else { " · " }),
+    (Some(version), None) => version,
+    // Alone, it starts like the other values
+    (None, Some(preset)) => preset.chars().next().map_or(String::new(), |first| first.to_uppercase().chain(preset.chars().skip(1)).collect()),
+    (None, None) => UNKNOWN.to_string(),
+  }
 }
 
 // "62 °C · 41 %"
@@ -847,11 +889,11 @@ fn hardware_text((load, celsius): (Option<f64>, Option<f64>), config: &Config) -
 }
 
 impl Open {
-  fn new(count: &Count, hardware: Option<&ForOverlayReadings>, config: &Config) -> Open {
+  fn new(count: &Count, dlss: Option<Dlss>, hardware: Option<&ForOverlayReadings>, config: &Config) -> Open {
     let words = &config.words;
     let usual = usual_wait(count);
     let columns = [(words.low1.clone(), whole(count.low1)), (words.low01.clone(), whole(count.low01)), (words.time.clone(), wait_text(count, words))];
-    let mut rows = Vec::new();
+    let mut rows: Vec<_> = dlss.map(|dlss| (dlss_name(dlss), dlss_text(dlss, config, false))).into_iter().collect();
     if let Some(hardware) = hardware {
       rows.push((CPU, hardware_text(hardware.cpu, config)));
       rows.extend(hardware.gpu.map(|gpu| (GPU, hardware_text(gpu, config))));
@@ -1174,7 +1216,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","shortOwn":"game’s","off":"Off"}}"#;
     serde_json::from_str(sent).unwrap()
   }
 
@@ -1192,20 +1234,45 @@ mod tests {
     let mut config = config();
     let hardware = ForOverlayReadings { cpu: (Some(41.2), Some(61.6)), gpu: Some((Some(97.0), Some(58.0))) };
     let written = |details: Vec<Detail>| details.into_iter().map(|detail| format!("{}={}", detail.name, detail.value)).collect::<Vec<_>>().join(" ");
-    assert_eq!(written(details(&COUNT, None, &config)), "1%=128 0.1%=– =6.2 ms");
-    assert_eq!(written(details(&COUNT, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=62° GPU=58°");
-    assert_eq!(Open::new(&COUNT, None, &config).rows, []);
-    assert_eq!(Open::new(&COUNT, Some(&hardware), &config).rows, [("CPU", "62 °C · 41%".to_string()), ("GPU", "58 °C · 97%".to_string())]);
+    assert_eq!(written(details(&COUNT, None, None, &config)), "1%=128 0.1%=– =6.2 ms");
+    assert_eq!(written(details(&COUNT, None, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=62° GPU=58°");
+    assert_eq!(Open::new(&COUNT, None, None, &config).rows, []);
+    assert_eq!(Open::new(&COUNT, None, Some(&hardware), &config).rows, [("CPU", "62 °C · 41%".to_string()), ("GPU", "58 °C · 97%".to_string())]);
     config.fahrenheit = true;
-    assert_eq!(written(details(&COUNT, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=143° GPU=136°");
+    assert_eq!(written(details(&COUNT, None, Some(&hardware), &config)), "1%=128 0.1%=– =6.2 ms CPU=143° GPU=136°");
     // No NVIDIA card: its part is left out. The CPU not read (yet): "–"
     let unread = ForOverlayReadings::default();
-    assert_eq!(written(details(&COUNT, Some(&unread), &config)), "1%=128 0.1%=– =6.2 ms CPU=–");
-    assert_eq!(Open::new(&COUNT, Some(&unread), &config).rows, [("CPU", "–".to_string())]);
+    assert_eq!(written(details(&COUNT, None, Some(&unread), &config)), "1%=128 0.1%=– =6.2 ms CPU=–");
+    assert_eq!(Open::new(&COUNT, None, Some(&unread), &config).rows, [("CPU", "–".to_string())]);
     assert_eq!(hardware_text((Some(41.0), None), &config), "41%");
   }
 
-  // Longer than the short line, the same height, still while its numbers change; two rows make the box 47 higher
+  #[test]
+  fn writes_dlss() {
+    let config = config();
+    let on = |ray_reconstruction: bool, version: Option<dlss::Version>, preset: Preset| Dlss::On { ray_reconstruction, version, preset };
+    let both = |dlss: Dlss, config: &Config| (dlss_text(dlss, config, false), dlss_text(dlss, config, true));
+    let texts = |long: &str, short: &str| (long.to_string(), short.to_string());
+    let (forced, own) = (on(false, Some((310, 9)), Preset::Forced('L')), on(true, Some((3, 7)), Preset::Own));
+    assert_eq!((dlss_name(forced), dlss_name(own), dlss_name(Dlss::Off)), ("DLSS", "DLSS RR", "DLSS"));
+    assert_eq!(both(forced, &config), texts("310.9 · Preset L", "310.9 L"));
+    assert_eq!(both(own, &config), texts("3.7 · game’s preset", "3.7 game’s"));
+    assert_eq!(both(Dlss::Off, &config), texts("Off", "Off"));
+    // Not found (yet)
+    assert_eq!(both(on(false, None, Preset::Forced('L')), &config), texts("Preset L", "L"));
+    assert_eq!(both(on(false, None, Preset::Unknown), &config), texts("–", "–"));
+    // One switch only
+    let version = Config { dlss_preset: false, ..config.clone() };
+    assert_eq!((both(forced, &version), both(own, &version)), (texts("310.9", "310.9"), texts("3.7", "3.7")));
+    let preset = Config { dlss_version: false, ..config.clone() };
+    assert_eq!((both(forced, &preset), both(own, &preset)), (texts("Preset L", "L"), texts("Game’s preset", "Game’s")));
+    // Before the CPU, on the line and in the rows
+    let hardware = ForOverlayReadings::default();
+    assert_eq!(details(&COUNT, Some(forced), Some(&hardware), &config).iter().skip(3).map(|detail| detail.name.as_str()).collect::<Vec<_>>(), ["DLSS", "CPU"]);
+    assert_eq!(Open::new(&COUNT, Some(own), Some(&hardware), &config).rows, [("DLSS RR", "3.7 · game’s preset".to_string()), ("CPU", "–".to_string())]);
+  }
+
+  // Longer than the short line, the same height, still while its numbers change; two rows make the box 47 higher, a third one 18 more
   #[test]
   fn details_and_rows_have_their_room() {
     let (painter, config) = (Painter::new().unwrap(), config());
@@ -1214,13 +1281,18 @@ mod tests {
     let mut widths = LEAST_WIDTHS;
     let mut size = |look: Look| painter.draw(&look, &mut widths).map(|picture| (picture.width, picture.height)).unwrap();
     let short = size(look(Vec::new(), None, 1.0));
-    let first = size(look(details(&COUNT, Some(&hardware(62.0)), &config), None, 1.0));
+    let first = size(look(details(&COUNT, None, Some(&hardware(62.0)), &config), None, 1.0));
     assert!(first.1 == 24 && (350..=460).contains(&first.0) && short.0 < 110, "{short:?} {first:?}");
-    assert_eq!(size(look(details(&Count { low01: Some(91.0), ..COUNT }, Some(&hardware(58.0)), &config), None, 1.0)), first);
+    assert_eq!(size(look(details(&Count { low01: Some(91.0), ..COUNT }, None, Some(&hardware(58.0)), &config), None, 1.0)), first);
     for (scale, height) in [(1.0, 143), (1.5, 215), (2.0, 286)] {
       for (right, bottom) in [(false, false), (true, true)] {
-        let open = Open { right, bottom, ..Open::new(&COUNT, Some(&hardware(62.0)), &config) };
+        let open = Open { right, bottom, ..Open::new(&COUNT, None, Some(&hardware(62.0)), &config) };
         assert_eq!(size(look(Vec::new(), Some(open), scale)).1, height);
+        // The longest text, in French, fits too
+        let mut open = Open { right, bottom, ..Open::new(&COUNT, None, Some(&hardware(62.0)), &config) };
+        open.rows.insert(0, (DLSS_RR, "310.9 · preset du jeu".to_string()));
+        let three = size(look(Vec::new(), Some(open), scale));
+        assert_eq!(three, ((244.0 * scale) as i32 as _, ((143.0 + ROW.1) * scale).ceil() as i32 as _));
       }
     }
   }

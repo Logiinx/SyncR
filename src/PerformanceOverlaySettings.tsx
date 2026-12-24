@@ -48,6 +48,12 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
         <SettingRow label={t('CPU and GPU')} desc={t('When unfolded, and on the detailed line.')} about={t('Unfolded: their temperature and load. On the detailed line: the temperature only. The GPU needs an NVIDIA card.')}>
           <input type="checkbox" checked={settings.hardware} onChange={(e) => savePerformanceOverlay({ hardware: e.target.checked })} />
         </SettingRow>
+        <SettingRow label={t('DLSS version')} desc={t('When unfolded, and on the detailed line.')} about={t('“Off” when the game has DLSS but isn’t using it. Nothing shows for a game without DLSS. Needs an NVIDIA card.')}>
+          <input type="checkbox" checked={settings.dlssVersion} onChange={(e) => savePerformanceOverlay({ dlssVersion: e.target.checked })} />
+        </SettingRow>
+        <SettingRow label={t('DLSS preset')} desc={t('When unfolded, and on the detailed line.')} about={t('Its letter, when you chose one in the NVIDIA app. When the game chooses, NVIDIA doesn’t say which: “game’s preset”. “DLSS RR” is Ray Reconstruction, which has presets of its own.')}>
+          <input type="checkbox" checked={settings.dlssPreset} onChange={(e) => savePerformanceOverlay({ dlssPreset: e.target.checked })} />
+        </SettingRow>
         <SettingRow label={t('Refresh every')} desc={t('Slower is calmer to look at.')}>
           <select value={settings.everyMs} onChange={(e) => savePerformanceOverlay({ everyMs: Number(e.target.value) })}>
             {SPEEDS.map((ms) => (
