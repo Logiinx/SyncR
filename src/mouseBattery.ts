@@ -2,11 +2,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { read, write } from './localState'
-import { lowerFirst, percentText, plural, subscribe as onLanguageChange, t } from './i18n'
-import { clockTime, lineTime } from './dates'
+import { lowerFirst, percentText, subscribe as onLanguageChange, t } from './i18n'
+import { clockTime, dayMonth, daysUntil, lineTime, weekdayName } from './dates'
 import { isPcApp } from './platform'
 import type { StripSize } from './hardware'
-import { daysLeft, fullAt, loadHistory, percentAt, recordStatus } from './mouseBatteryHistory'
+import { fullAt, loadHistory, recordStatus, timeLeft, type TimeLeft } from './mouseBatteryHistory'
 
 // Mouse battery module (PC, Settings → Hardware): its settings, kept on this device, never synced.
 // The checks and the taskbar strip are in Rust (mouse_battery.rs, strip.rs): this sends them the
@@ -126,8 +126,8 @@ function chargeTonight(percent: number) {
   if (evening === null || read<number>(EVENING_KEY, 0) === evening || now - lowShown < AFTER_LOW) return false
   const day = new Date(evening)
   const nextDayEnds = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime()
-  const then = percentAt(loadHistory(), nextDayEnds)
-  if (percent > current.low && (then === null || then > current.low)) return false
+  const left = timeLeft(loadHistory(), current.low, now)
+  if (percent > current.low && (!left || left.at > nextDayEnds)) return false
   write(EVENING_KEY, evening)
   return true
 }
@@ -179,7 +179,7 @@ export function useLowAlert() {
 }
 
 // Windows' tooltip, one line each: "Teevolution Terra Pro: 65%" (", charging"), then the pop-up's
-// time left ("About 5 days left"), or while charging "Full around 15:30". The mouse's own number,
+// time left ("Low around Tuesday · in about 5 days"), or while charging "Full around 15:30". The mouse's own number,
 // like the strip. "Last reading" only while it doesn't answer: answers come every minute.
 export function tipText({ last, answering }: MouseBatteryStatus) {
   const name = t('Teevolution Terra Pro')
@@ -195,18 +195,30 @@ export function tipText({ last, answering }: MouseBatteryStatus) {
     const full = fullAt(history, last)
     if (full != null) lines.push(full > Date.now() ? t('Full around {time}', { time: clockTime(full) }) : t('Probably full'))
   } else {
-    const days = daysLeft(history)
-    if (days != null) lines.push(timeLeftText(days))
+    const left = timeLeft(history, current.low)
+    if (last.percent <= current.low) lines.push(lowNow())
+    else if (left) lines.push(timeLeftText(left))
   }
   if (!answering) lines.push(t('Asleep or out of reach'), t('Last reading: {time}', { time: readingTime(last.at) }))
   return lines.join('\n')
 }
 
-// "About 9 days left", under a day "About 14 hours left", under an hour "Less than 1 hour left"
-export function timeLeftText(days: number) {
-  if (days >= 1) return plural(Math.round(days), 'About {n} day left', 'About {n} days left')
-  if (days * 24 < 1) return t('Less than 1 hour left')
-  return plural(Math.round(days * 24), 'About {n} hour left', 'About {n} hours left')
+export const lowNow = () => t('Low, time to charge')
+
+// When it gets to the low level: "Low around Tuesday · in about 5 days", from a week on the date
+// ("Low around 2 Jan · in about 9 days"), "Probably low tomorrow", under a day "Low in about 8 h of
+// use" ("Low in about 8 h" while no past charge tells the hours of use)
+export function timeLeftText({ at, hours }: TimeLeft) {
+  const time = at - Date.now()
+  if (time < 24 * 3600 * 1000) {
+    const n = Math.round(hours ?? time / 3600 / 1000)
+    if (n < 1) return hours == null ? t('Low in less than 1 h') : t('Low in less than 1 h of use')
+    return hours == null ? t('Low in about {n} h', { n }) : t('Low in about {n} h of use', { n })
+  }
+  const n = daysUntil(at)
+  if (n <= 1) return t('Probably low tomorrow')
+  if (n < 7) return t('Low around {weekday} · in about {n} days', { weekday: weekdayName(at), n })
+  return t('Low around {date} · in about {n} days', { date: dayMonth(at), n })
 }
 
 // "14:32" today, else "yesterday, 09:10" or "14 Oct 2026" (the mouse may have slept for days)

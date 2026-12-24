@@ -10,7 +10,7 @@ const env = vi.hoisted(() => ({
 }))
 
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, percentText: (n: number) => `${n}%`, plural: (n: number, one: string) => one, subscribe: () => () => {} }))
-vi.mock('../src/dates', () => ({ clockTime: () => '' }))
+vi.mock('../src/dates', () => ({ clockTime: () => '', daysUntil: (at: number) => Math.round((at - Date.now()) / 86_400_000), weekdayName: () => 'a weekday', dayMonth: () => 'a date' }))
 vi.mock('../src/localState', () => ({
   read: (key: string, fallback: unknown) => (env.store.has(key) ? env.store.get(key) : fallback),
   write: (key: string, value: unknown) => env.store.set(key, value),

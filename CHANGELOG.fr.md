@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Amélioré :** téléphone : mises à jour en un appui, sans la question d’Android
+- **Amélioré :** batterie de la souris : le jour où elle sera faible, appris de vos charges (PC uniquement)
 - **Amélioré :** téléphone : une petite ligne après une mise à jour avec seulement du PC
 - **Corrigé :** téléphone : Nouveautés perdues si vous quittiez avant de déverrouiller SyncR
 - **Corrigé :** la batterie de la souris pouvait dépasser 100 % en charge (PC uniquement)

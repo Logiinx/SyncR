@@ -28,7 +28,11 @@ export interface Cycle {
   end: number // its latest reading (ms)
   endPercent: number
   done: boolean // plugged in again
+  used?: number // hours the mouse was awake since unplugging (missing: older than the readings kept)
+  curve?: CurvePoint[] // how it went down, one point per half hour of use (kept on the last KEEP_CURVES)
 }
+
+export type CurvePoint = [mv: number, percent: number]
 
 export interface History {
   readings: Reading[]
@@ -42,8 +46,14 @@ const KEEP = 30 * DAY
 const EVERY = 10 * 60 * 1000 // a reading with nothing new is saved at most this often
 const MAX_CYCLES = 500
 const BREAK = 30 * 60 * 1000 // nothing read for longer: PC off, mouse asleep
+const CURVE_STEP = 0.5 // hours of use between two points of a curve
+const KEEP_CURVES = 10 // saved
+const USE_CURVES = 5 // the latest that go low enough, for the time left
+const FULL = 90 // a curve counts from this percent or more
+const HIGHEST_LOW = 50 // the highest low level Settings offers (LOW_LEVELS)
+const NEAR_LOW = 15 // down to this close to the low level: the rest is a straight line
 
-export const loadHistory = () => read<History>(HISTORY_KEY, { readings: [], cycles: [] })
+export const loadHistory = () => withUse(read<History>(HISTORY_KEY, { readings: [], cycles: [] }))
 
 // A check from Rust: saved when the mouse answered with something new
 export function recordStatus(status: MouseBatteryStatus) {
@@ -71,7 +81,7 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
   const open = cycles[cycles.length - 1]
   if (reading.charging) {
     // Plugged in: the running cycle ends at its last reading
-    return open && !open.done ? [...cycles.slice(0, -1), { ...open, done: true }] : cycles
+    return open && !open.done ? dropCurves([...cycles.slice(0, -1), { ...open, done: true }]) : cycles
   }
   if (previous?.charging) {
     // Unplugged (seen happening): a new cycle
@@ -84,12 +94,14 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
       end: reading.at,
       endPercent: reading.percent,
       done: false,
+      used: 0,
+      curve: [],
     }
     if (reading.at - previous.at > BREAK) cycle.unseen = true
     return [...cycles, cycle].slice(-MAX_CYCLES)
   }
   if (!open || open.done) return cycles // no unplug seen yet (first days): no cycle
-  const next = { ...open, end: reading.at, endPercent: reading.percent }
+  const next = { ...open, end: reading.at, endPercent: reading.percent, ...addUse(open, previous, reading) }
   const since = reading.at - open.unplugged
   if (!open.settled && since >= HOUR) {
     // An hour later, the drain counts from here. Past 3 h, the mouse slept or the PC was off: the
@@ -98,6 +110,38 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
     if (since > 3 * HOUR) next.late = true
   }
   return [...cycles.slice(0, -1), next]
+}
+
+// The cycle's hours of use and curve with this reading. Asleep, the mouse uses almost nothing, so
+// only the time between readings close together counts.
+function addUse({ used, curve }: Pick<Cycle, 'used' | 'curve'>, previous: Reading | undefined, reading: Reading): Pick<Cycle, 'used' | 'curve'> {
+  if (used == null || !previous || reading.at - previous.at > BREAK) return { used, curve }
+  const now = used + (reading.at - previous.at) / HOUR
+  // No voltage read: no curve (the points already there would be missing a part)
+  if (!curve || !reading.mv) return { used: now, curve: undefined }
+  const point = Math.floor(now / CURVE_STEP) > Math.floor(used / CURVE_STEP)
+  return { used: now, curve: point ? [...curve, [reading.mv, reading.percent]] : curve }
+}
+
+// The hours of use and curves of charges saved before these existed, from their readings while these are kept
+function withUse(history: History): History {
+  const { readings, cycles } = history
+  const missing = (c: Cycle) => c.used == null && readings.length > 0 && c.unplugged >= readings[0].at
+  if (!cycles.some(missing)) return history
+  const filled = cycles.map((cycle) => {
+    if (!missing(cycle)) return cycle
+    const own = readings.filter((r) => r.at >= cycle.unplugged && r.at <= cycle.end)
+    let use: Pick<Cycle, 'used' | 'curve'> = { used: 0, curve: [] }
+    own.forEach((reading, index) => (use = addUse(use, own[index - 1], reading)))
+    return { ...cycle, ...use }
+  })
+  return { readings, cycles: dropCurves(filled) }
+}
+
+// Only the last curves worth learning from stay (1–2 KB each)
+function dropCurves(cycles: Cycle[]): Cycle[] {
+  const keep = cycles.filter((c) => c.done && c.curve && c.startPercent >= FULL && c.endPercent <= HIGHEST_LOW + NEAR_LOW).slice(-KEEP_CURVES)
+  return cycles.map((c) => (!c.curve || !c.done || keep.includes(c) ? c : { ...c, curve: undefined }))
 }
 
 // Whether the last percent on the charger is known. Not when it charged on with the PC off: it then
@@ -120,10 +164,9 @@ export function perDay(cycle: Cycle): number | null {
   return (drop / time) * DAY
 }
 
-// The current drain per day: the running cycle's, before it says enough the last 3 cycles' average
-export function drainRate(history: History): number | null {
-  const last = history.readings[history.readings.length - 1]
-  if (!last || last.charging) return null
+// The drain per day while no past charge can tell: the running cycle's, before it says enough the
+// last 3 cycles' average
+function drainRate(history: History): number | null {
   const open = history.cycles[history.cycles.length - 1]
   const own = open && !open.done ? perDay(open) : null
   if (own != null) return own
@@ -136,21 +179,43 @@ export function drainRate(history: History): number | null {
   )
 }
 
-// Days left at the current drain (null: not known yet, or charging). In the hour after unplugging,
-// from the corrected percent (the reading is still sliding down).
-export function daysLeft(history: History): number | null {
-  const last = history.readings[history.readings.length - 1]
-  const rate = drainRate(history)
-  if (!last || !rate) return null
-  return (correctedNow(history, last) ?? last.percent) / rate
+export interface TimeLeft {
+  at: number // when it should get to the low level (ms)
+  hours: number | null // hours of use until then (null: not known, from the drain per day)
+  path: [at: number, percent: number][] // the way down from now, to the low level
 }
 
-// The percent expected at that time (ms) at the current drain (null: not known, or charging)
-export function percentAt(history: History, at: number): number | null {
+// When the battery gets to the low level (null: charging, or not known yet), counted from now: since
+// the last reading the mouse slept. Learned from past charges: the percent falls slowly, then fast,
+// then slowly, so a straight line misses by days. The hours of use they had left at the same voltage
+// (finer than the percent, which moves by 5), over the usual hours of use a day.
+export function timeLeft(history: History, low: number, now = Date.now()): TimeLeft | null {
   const last = history.readings[history.readings.length - 1]
-  const rate = drainRate(history)
-  if (!last || !rate) return null
-  return (correctedNow(history, last) ?? last.percent) - (rate * (at - last.at)) / DAY
+  if (!last || last.charging) return null
+  const percent = correctedNow(history, last) ?? last.percent
+  if (percent <= low) return { at: now, hours: 0, path: [] }
+  const past = last.mv ? history.cycles.filter((c) => c.done && c.curve?.length && c.startPercent >= FULL && c.endPercent <= low + NEAR_LOW).slice(-USE_CURVES) : []
+  if (!past.length) {
+    const rate = drainRate(history)
+    if (!rate) return null
+    const at = now + ((percent - low) / rate) * DAY
+    return { at, hours: null, path: [[now, percent], [at, low]] }
+  }
+  const usePerMs = sum(past.map((c) => c.used!)) / sum(past.map((c) => c.end - c.unplugged))
+  const hoursTo = (level: number) => average(past.map((c) => useUntil(c, last.mv, level)))!
+  const when = (level: number) => now + hoursTo(level) / usePerMs
+  const levels = [...new Set(past.flatMap((c) => c.curve!.map((point) => point[1])))].filter((n) => n < percent && n > low).sort((a, b) => b - a)
+  return { at: when(low), hours: hoursTo(low), path: [[now, percent], ...[...levels, low].map((n): [number, number] => [when(n), n])] }
+}
+
+// The hours of use from this voltage down to this percent, in that charge: the time it spent at this
+// voltage or under while above that percent (so a noisy voltage doesn't matter). Lower than it went:
+// on in a straight line, at its average drain.
+function useUntil(cycle: Cycle, mv: number, level: number): number {
+  let points = 0
+  for (const [v, p] of cycle.curve!) if (p > level) points += v < mv ? 1 : v === mv ? 0.5 : 0
+  const beyond = Math.max(0, cycle.endPercent - level)
+  return points * CURVE_STEP + (beyond * cycle.used!) / (cycle.startPercent - cycle.endPercent)
 }
 
 // The jump expected at the next unplug: the last 3 known averaged (null: fewer than 2 known)
@@ -324,8 +389,10 @@ export function lastCharged(history: History): number | null {
   return history.cycles[history.cycles.length - 1]?.unplugged ?? null
 }
 
+const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
+
 function average(numbers: number[]): number | null {
-  return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null
+  return numbers.length ? sum(numbers) / numbers.length : null
 }
 
 // While charging: when this charge began (its first charging reading; null when not charging)

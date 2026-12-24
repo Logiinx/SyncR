@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **Better:** phone: updates install with one tap, without Android’s question
+- **Better:** mouse battery: the day it gets low, learned from your past charges (PC only)
 - **Better:** phone: a small line after an update with only PC changes
 - **Fixed:** phone: What’s new was lost if you left before unlocking SyncR
 - **Fixed:** mouse battery could show more than 100% while charging (PC only)

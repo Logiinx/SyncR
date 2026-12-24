@@ -5978,6 +5978,7 @@ button {
 }
 
 .battery-popup .time-graph .guess {
+  fill: none;
   stroke: var(--reading);
   stroke-width: 2;
   stroke-dasharray: 5 4;

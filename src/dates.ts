@@ -15,6 +15,9 @@ export function shortDate(time: number) {
 // "Sat 19" ("sam. 19"): a day close by, under a graph
 export const weekdayDay = (time: number) => new Date(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })
 
+// "Tuesday" ("mardi"), inside a sentence: a day less than a week away
+export const weekdayName = (time: number) => new Date(time).toLocaleDateString(locale(), { weekday: 'long' })
+
 // "21 Oct 2026", always with its year: text that's kept (a conflict copy's title), both ends of
 // a stretch across two years
 export const yearDate = (time: number) => dayText(time, 'short')
@@ -104,10 +107,13 @@ export function ageText(time: number) {
   return plural(Math.floor(days / 365), '{n} year ago', '{n} years ago')
 }
 
+// How many calendar days until that time (0: today)
+export const daysUntil = (time: number) => Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
+
 // How long until a day: "today", "tomorrow", "in 34 days", "in 5 months" (a release, a sale).
 // Null once it's past. Counts calendar days, not 24h blocks.
 export function untilText(time: number) {
-  const days = Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
+  const days = daysUntil(time)
   if (days < 0) return null
   if (days === 0) return t('today')
   if (days === 1) return t('tomorrow')

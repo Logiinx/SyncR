@@ -3,22 +3,23 @@ import { describe, expect, test, vi } from 'vitest'
 // The mouse battery's history (mouseBatteryHistory.ts): which readings are kept, charge cycles,
 // the jump after unplugging, drain per day, time left and the corrected percent while charging.
 
-vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
+const saved = vi.hoisted(() => ({ value: null as unknown }))
+vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => saved.value ?? fallback, write: () => {} }))
 
 import {
   addReading,
   chargingSince,
   correctedNow,
-  daysLeft,
   drainedFast,
-  drainRate,
   fullAt,
   graphParts,
   jump,
   lastCharged,
+  loadHistory,
   perDay,
   percentScale,
   shownReadings,
+  timeLeft,
   type History,
 } from '../src/mouseBatteryHistory'
 
@@ -26,6 +27,13 @@ const MIN = 60 * 1000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 const empty = (): History => ({ readings: [], cycles: [] })
+
+// Days from the last reading to the low level (20 %)
+const daysToLow = (h: History, low = 20) => {
+  const now = h.readings[h.readings.length - 1].at
+  const left = timeLeft(h, low, now)
+  return left && (left.at - now) / DAY
+}
 
 // Feeds readings, one per minute check
 function feed(history: History, list: [at: number, percent: number, charging?: boolean][]) {
@@ -101,16 +109,16 @@ describe('cycles', () => {
 describe('numbers shown', () => {
   test('too short to say: under 6 h or under 2 points', () => {
     let h = feed(empty(), [[0, 95, true], [MIN, 88], [61 * MIN, 85], [5 * HOUR, 83]])
-    expect(drainRate(h)).toBeNull()
-    expect(daysLeft(h)).toBeNull()
+    expect(daysToLow(h)).toBeNull()
     h = feed(h, [[8 * HOUR, 84]])
-    expect(drainRate(h)).toBeNull() // 6 h but 1 point
+    expect(daysToLow(h)).toBeNull() // 6 h but 1 point
   })
 
-  test('time left from the running cycle', () => {
+  test('no past charge to learn from: a straight line from the running cycle, to the low level', () => {
     const h = feed(empty(), [[0, 95, true], [MIN, 88], [61 * MIN, 85], [DAY + 61 * MIN, 79]])
-    expect(drainRate(h)).toBeCloseTo(6)
-    expect(daysLeft(h)).toBeCloseTo(79 / 6)
+    expect(daysToLow(h)).toBeCloseTo((79 - 20) / 6)
+    expect(timeLeft(h, 20)!.hours).toBeNull()
+    expect(timeLeft(h, 79, 0)).toEqual({ at: 0, hours: 0, path: [] }) // at the low level
   })
 
   test('a fresh cycle uses the last cycles until it says enough', () => {
@@ -119,12 +127,12 @@ describe('numbers shown', () => {
       [2 * DAY, 90, true], [2 * DAY + MIN, 85], [2 * DAY + 61 * MIN, 84], [3 * DAY + 61 * MIN, 80], // 4 a day
       [4 * DAY, 90, true], [4 * DAY + MIN, 85], // fresh
     ])
-    expect(drainRate(h)).toBeCloseTo(7)
+    expect(daysToLow(h)).toBeCloseTo((85 - 20) / 7)
   })
 
   test('charging: no time left', () => {
     const h = feed(empty(), [[0, 95, true], [MIN, 88], [61 * MIN, 85], [DAY + 61 * MIN, 79], [DAY + 2 * HOUR, 85, true]])
-    expect(daysLeft(h)).toBeNull()
+    expect(daysToLow(h)).toBeNull()
   })
 
   test('corrected percent: from 2 known jumps, the last 3 averaged', () => {
@@ -138,6 +146,89 @@ describe('numbers shown', () => {
     h = feed(h, [...cycle(4 * DAY, 95, 83), ...cycle(6 * DAY, 95, 83)]) // 12, 12: last 3 = 14, 12, 12
     expect(correctedNow(h, { percent: 80, charging: true })).toBe(Math.round(80 - 38 / 3))
     expect(correctedNow(h, { percent: 5, charging: true })).toBe(0)
+  })
+})
+
+describe('time left learned from past charges', () => {
+  // A charge from 100 to 20 %, 10 h of use a day (8:00 to 18:00): slow, then fast, then slow.
+  // hours: how long it lasts in all; the percent by 5, the voltage finer, like the real mouse
+  const level = (part: number) => 100 - 80 * (part < 0.4 ? part * 0.5 : part < 0.6 ? 0.2 + (part - 0.4) * 3 : 0.8 + (part - 0.6) * 0.5)
+  function charge(at: number, hours: number, stop = hours): [at: number, percent: number, charging: boolean, mv: number][] {
+    const list: [number, number, boolean, number][] = [[at, 100, true, 4200]]
+    for (let minute = 0; minute <= stop * 60; minute += 10) {
+      const exact = level(minute / 60 / hours)
+      const day = Math.floor(minute / 600)
+      list.push([at + MIN + day * DAY + (minute - day * 600) * MIN, Math.ceil(exact / 5) * 5, false, 3400 + Math.round(exact * 7)])
+    }
+    return list
+  }
+  const live = (list: ReturnType<typeof charge>, history = empty()) =>
+    list.reduce((h, [at, percent, charging, mv]) => addReading(h, { at, percent, charging, mv }), history)
+  const one = live(charge(0, 60))
+  const next = (stop: number) => live(charge(10 * DAY, 60, stop), one)
+
+  test('hours of use: only the time awake, and one point per half hour', () => {
+    const cycle = next(0).cycles[0]
+    expect(cycle.done).toBe(true)
+    expect(cycle.used).toBeGreaterThan(58) // 60, minus the first minutes of each day
+    expect(cycle.used).toBeLessThanOrEqual(60)
+    expect(cycle.curve!.length).toBe(Math.floor(cycle.used! / 0.5))
+  })
+
+  test('close all along, where a straight line is not', () => {
+    for (const used of [5, 15, 25, 35, 45, 55]) {
+      const left = timeLeft(next(used), 20, 10 * DAY)!
+      expect(Math.abs(left.hours! - (60 - used))).toBeLessThan(2.5)
+    }
+  })
+
+  test('the way down: from now at this percent, never back up, to the low level when it gets there', () => {
+    const left = timeLeft(next(20), 20, 0)!
+    expect(left.path[0]).toEqual([0, next(20).readings.at(-1)!.percent])
+    expect(left.path.at(-1)).toEqual([left.at, 20])
+    left.path.slice(1).forEach(([at, percent], i) => {
+      expect(at).toBeGreaterThanOrEqual(left.path[i][0])
+      expect(percent).toBeLessThan(left.path[i][1])
+    })
+  })
+
+  test('a lower level always comes later, also under the lowest percent ever seen', () => {
+    const h = next(20)
+    const at = [50, 40, 30, 25, 20, 15, 10, 5].map((low) => timeLeft(h, low, 0)!.at)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(new Set(at).size).toBe(at.length)
+  })
+
+  test('nothing used while it sleeps: the time left counts from now', () => {
+    const h = next(20)
+    expect(timeLeft(h, 20, 20 * DAY)!.at - timeLeft(h, 20, 11 * DAY)!.at).toBe(9 * DAY)
+  })
+
+  test('charges that began low, stopped early or gave no voltage teach nothing', () => {
+    const early = live(charge(10 * DAY, 60, 10), live(charge(0, 60, 20)))
+    expect(timeLeft(early, 20, 0)?.hours ?? null).toBeNull()
+    const noVolts = live([...charge(0, 60), ...charge(10 * DAY, 60, 20)].map(([at, percent, on]) => [at, percent, on, 0]))
+    expect(noVolts.cycles[0].used).toBeGreaterThan(58)
+    expect(noVolts.cycles[0].curve).toBeUndefined()
+    expect(timeLeft(noVolts, 20, 0)!.hours).toBeNull()
+  })
+
+  test('charges saved before: filled in from the readings, not when these are gone', () => {
+    const full = next(20)
+    const old = { ...full, cycles: full.cycles.map(({ used: _u, curve: _c, ...cycle }) => cycle) }
+    saved.value = old
+    expect(loadHistory()).toEqual(full)
+    saved.value = { ...old, readings: old.readings.slice(5) }
+    expect(loadHistory().cycles[0].used).toBeUndefined()
+    expect(loadHistory().cycles[1].used).toBe(full.cycles[1].used)
+    saved.value = null
+  })
+
+  test('only the last 10 curves stay, the hours of use for good', () => {
+    let h = empty()
+    for (let i = 0; i < 13; i++) h = live(charge(i * 10 * DAY, 60), h)
+    expect(h.cycles.map((c) => !!c.curve)).toEqual([false, false, ...Array(11).fill(true)])
+    expect(h.cycles.every((c) => c.used! > 58)).toBe(true)
   })
 })
 
@@ -183,7 +274,8 @@ describe('the charger reading high', () => {
     const h = feed(empty(), [...known(0), ...known(2 * DAY), [4 * DAY, 95, true], [4 * DAY + MIN, 92]])
     expect(correctedNow(h, { percent: 92, charging: false })).toBe(85)
     expect(correctedNow(h, { percent: 80, charging: false })).toBeNull()
-    expect(daysLeft(h)).toBeCloseTo(85 / drainRate(h)!)
+    const perDrain = h.cycles.slice(0, 2).map((c) => perDay(c)!)
+    expect(daysToLow(h)).toBeCloseTo((85 - 20) / ((perDrain[0] + perDrain[1]) / 2))
     // Settled: the reading again
     expect(correctedNow(feed(h, [[4 * DAY + 61 * MIN, 86]]), { percent: 86, charging: false })).toBeNull()
   })
