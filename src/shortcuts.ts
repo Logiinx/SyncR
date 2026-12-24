@@ -115,7 +115,8 @@ export const shortcutKeys = (id: ShortcutId): Keys | null => (changed[id] === un
 
 export function setShortcut(id: ShortcutId, next: Keys | null) {
   const all = { ...changed, [id]: next }
-  if (!next && !DEFAULTS[id]) delete all[id] // off is its default: nothing to put back
+  const first = defaultKeys(id)
+  if (next ? same(first, next) : !first) delete all[id] // its default: nothing to put back
   save(all)
 }
 

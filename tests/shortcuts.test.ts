@@ -87,6 +87,17 @@ describe('changed keys', () => {
     expect(keysText(shortcutKeys('search')!)).toBe('Ctrl+Shift+F')
   })
 
+  it('its default keys chosen by hand: nothing to put back', () => {
+    const kept = () => Object.keys(JSON.parse(stored.get('syncr.shortcuts')!))
+    choose('quickCard', press('Ctrl+Alt', 'm', 77))
+    choose('shortcuts', press('Ctrl', 'k', 75))
+    expect(kept()).toEqual(['quickCard', 'shortcuts'])
+    choose('quickCard', press('Ctrl+Alt', 'n', 78))
+    choose('shortcuts', press('Ctrl+Shift', '/', 191)) // "/" with Shift, as on a French keyboard
+    expect(kept()).toEqual([])
+    expect(shortcutText('quickCard')).toBe('Ctrl+Alt+N')
+  })
+
   it('nothing runs while a box waits for keys', () => {
     const resume = waitForKeys()
     expect(pressed('settings', press('Ctrl', ',', 188))).toBe(false)
