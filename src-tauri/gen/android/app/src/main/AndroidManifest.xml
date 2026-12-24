@@ -48,6 +48,10 @@
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Long-press on the purifier's quick settings tile (MainActivity.fromTile) -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
             <intent-filter >
                 <action android:name="android.intent.action.VIEW" />
@@ -76,12 +80,11 @@
                 
             </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
-            <!-- Long-press on the purifier's quick settings tile (MainActivity.fromTile) -->
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
-            </intent-filter>
         </activity>
 
+        <!-- The sign-in link plugin (deep-link) writes SyncR's links into every activity whose closing
+             tag it finds, at each build. Only MainActivity may take them: the others' closing tag has a
+             space before its ">", which the plugin doesn't see (tests/androidLinks.test.ts). -->
         <!-- "Send to PC" in Android's Share menu, text and files; turned on only while paired
              (ShareToPc.kt). Its own task, so SyncR doesn't come forward. configChanges: folding or
              turning the phone must not start it again, which would send the text twice. -->
@@ -105,7 +108,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
-        </activity>
+        </activity >
 
         <!-- "Add to Board" in Android's Share menu, text and links, paired or not (ShareToBoard.kt).
              Its own task, so SyncR doesn't come forward. -->
@@ -122,7 +125,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-        </activity>
+        </activity >
 
         <!-- Files with the PC: the service that keeps a transfer going and shows its progress,
              Cancel in that notification, and Open / Show on a received one (FileTransfers.kt) -->
