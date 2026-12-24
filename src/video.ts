@@ -6,7 +6,7 @@ import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
 import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from './videoFolders'
-import { learn, teachersOf } from './videoSuggest'
+import { learn, putBackOf, teachersOf } from './videoSuggest'
 import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './videoPlaylists'
 import { forgetPositions } from './videoPositions'
 import { passingStatus, showError } from './hiccups'
@@ -1019,7 +1019,7 @@ export function useVideoFeed() {
       newToWatchIds,
       newMusicIds,
       // What each folder has learned, for the suggestions in To sort (videoSuggest.ts)
-      suggest: learn(suggestFolders, teachers),
+      suggest: learn(suggestFolders, teachers, putBackOf(places)),
       // What it learns from, for a folder's Edit window (its learning, live as you change it)
       suggestFolders,
       teachers,

@@ -363,11 +363,19 @@ export interface VideoFolder {
   ignoredChannels?: string[] // learned channels you ✕'d (channel keys)
   ignoredWords?: string[] // learned words you ✕'d (word stems, see videoSuggest.ts)
   frozen?: LearnedClues // "Keep what it has learned": its clues from then on, its own
+  // Filing by itself (fileInto, videoSuggest.ts). Missing: it only suggests, every rule Automatic.
+  files?: boolean // new videos that clearly belong here go in without passing through To sort
+  channelRules?: { key: string; name: string; does: RuleDoes }[] // channels set by hand (key: a channel key)
+  wordRules?: { word: string; shown: string; does: RuleDoes }[] // words set by hand (word: its stems, see wordKey)
   deleted: boolean
   updatedAt: number
   syncedRev?: string // Dropbox revision last synced
   syncedUpdatedAt?: number
 }
+
+// A rule set by hand: files its videos (with the folder's switch on), or only ever suggests the folder.
+// Ignored ones are in ignoredChannels and ignoredWords; not set = Automatic.
+export type RuleDoes = 'files' | 'suggests'
 
 // What a folder has learned from the videos sorted into it (videoSuggest.ts)
 export interface LearnedClues {

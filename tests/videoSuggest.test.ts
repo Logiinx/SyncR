@@ -10,7 +10,7 @@ import type { VideoClue, VideoFolder } from '../src/db'
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, textKey: (text: string) => text }))
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
 
-const { allStems, channelNameOf, learn, learnedWith, scores, stem, suggestFolder, teachersOf, titleWords, wordShownOf } = await import('../src/videoSuggest')
+const { allStems, channelDoes, channelNameOf, fileInto, learn, learnedWith, putBackOf, scores, stem, suggestFolder, teachersOf, titleWords, wordKey, wordShownOf } = await import('../src/videoSuggest')
 const { suggestionFolders } = await import('../src/videoFolders')
 
 const folder = (id: string, more: Partial<VideoFolder> = {}): VideoFolder => ({ id, name: id, parentId: null, channel: null, deleted: false, updatedAt: 1, ...more })
@@ -202,6 +202,95 @@ describe('the Edit window', () => {
   })
 })
 
+describe('filing by itself', () => {
+  const files = (id: string, more: Partial<VideoFolder> = {}) => folder(id, { files: true, ...more })
+  const many = (folderId: string, channelName: string, count: number) => Array.from({ length: count }, (_, i) => sorted(folderId, channelName, `${channelName}${i} ${folderId}${i}`))
+  const filed = (folders: VideoFolder[], teachers: ReturnType<typeof sorted>[], channelName = 'Kraig', title = 'Something new', putBack: VideoClue[] = []) =>
+    fileInto(learn(folders, teachers, putBack), video(channelName, title))?.folderId ?? null
+  const kraig = 'youtube Kraig'
+
+  test('a channel: from 3 videos sorted there, though 1 is enough to suggest', () => {
+    for (const count of [1, 2]) {
+      expect(filed([files('hike')], many('hike', 'Kraig', count))).toBeNull()
+      expect(suggested('Something new', 'Kraig', [files('hike')], many('hike', 'Kraig', count))).toBe('hike')
+    }
+    expect(filed([files('hike')], many('hike', 'Kraig', 3))).toBe('hike')
+  })
+
+  test('the switch off: never, only suggested', () => {
+    expect(filed([folder('hike')], many('hike', 'Kraig', 9))).toBeNull()
+    expect(filed([files('hike', { suggests: false })], many('hike', 'Kraig', 9))).toBeNull()
+  })
+
+  test('almost none elsewhere: 1 in 10 is fine, 1 in 9 not', () => {
+    const folders = [files('hike'), folder('tech')]
+    expect(filed(folders, [...many('hike', 'Kraig', 9), ...many('tech', 'Kraig', 1)])).toBe('hike')
+    expect(filed(folders, [...many('hike', 'Kraig', 8), ...many('tech', 'Kraig', 1)])).toBeNull()
+  })
+
+  test('putting one back in To sort counts against its channel; a holding folder does not', () => {
+    expect(filed([files('hike')], many('hike', 'Kraig', 3), 'Kraig', 'Something new', [clue('Kraig', 'Wrong one')])).toBeNull()
+    expect(filed([files('hike'), folder('old', { suggests: false })], [...many('hike', 'Kraig', 3), ...many('old', 'Kraig', 5)])).toBe('hike')
+  })
+
+  test('only places moved out by hand count as put back, not those of an Undo', () => {
+    const place = (id: string, folderId: string | null, its?: VideoClue | null) => ({ id, folderId, clue: its, updatedAt: 1 })
+    expect(putBackOf([place('a', null, clue('Kraig', 'Out')), place('b', null), place('c', null, null), place('d', 'hike', clue('Kraig', 'In'))])).toEqual([clue('Kraig', 'Out')])
+  })
+
+  test('your word files, a learned word only suggests', () => {
+    expect(filed([files('hike', { words: ['hike'] })], [], 'Someone', 'Hiking in Iceland')).toBe('hike')
+    const learned = [sorted('hike', 'A', 'The ridge trail'), sorted('hike', 'B', 'A trail over the ridge')]
+    expect(suggested('Trail and ridge', 'Someone', [files('hike')], learned)).toBe('hike')
+    expect(filed([files('hike')], learned, 'Someone', 'Trail and ridge')).toBeNull()
+  })
+
+  test('two sure folders: To sort, also when only one of them files', () => {
+    for (const tech of [files('tech', { words: ['gps'] }), folder('tech', { words: ['gps'] })]) {
+      expect(filed([files('hike', { words: ['hike'] }), tech], [], 'Someone', 'Hiking with a GPS')).toBeNull()
+    }
+  })
+
+  test('another folder that would be suggested too: To sort, unless "Files here" was set by hand', () => {
+    const teachers = [...many('hike', 'Kraig', 3), sorted('tech', 'A', 'Best laptop battery'), sorted('tech', 'B', 'The battery in my laptop')]
+    expect(filed([files('hike'), folder('tech')], teachers, 'Kraig', 'My laptop battery')).toBeNull()
+    const set = files('hike', { channelRules: [{ key: kraig, name: 'Kraig', does: 'files' }] })
+    expect(filed([set, folder('tech')], teachers, 'Kraig', 'My laptop battery')).toBe('hike')
+  })
+
+  test('a folder inside another: the inner one when both are sure, never the outer one in its place', () => {
+    const outer = files('outdoors', { words: ['iceland'] })
+    expect(filed([outer, files('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Hiking in Iceland')).toBe('hike')
+    expect(filed([outer, folder('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Hiking in Iceland')).toBeNull()
+    expect(filed([outer, folder('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Iceland by car')).toBe('outdoors')
+  })
+
+  test('channels set by hand: Files here from the first video, and only there; Only suggests; Ignored wins', () => {
+    const rule = (does: 'files' | 'suggests') => ({ channelRules: [{ key: kraig, name: 'Kraig', does }] })
+    expect(filed([files('hike', rule('files'))], [])).toBe('hike')
+    expect(filed([files('hike', rule('files')), files('tech')], many('tech', 'Kraig', 5))).toBe('hike')
+    expect(filed([files('hike', rule('suggests'))], many('hike', 'Kraig', 5))).toBeNull()
+    expect(suggested('Something new', 'Kraig', [files('hike', rule('suggests'))], [])).toBe('hike')
+    expect(filed([files('hike', { ...rule('files'), ignoredChannels: [kraig] })], many('hike', 'Kraig', 5))).toBeNull()
+    // Set in two folders (two devices at once): both sure
+    expect(filed([files('hike', rule('files')), files('tech', rule('files'))], [])).toBeNull()
+  })
+
+  test('words set by hand: a learned one files, one of yours only suggests', () => {
+    const words = (does: 'files' | 'suggests', shown: string) => ({ wordRules: [{ word: wordKey(shown), shown, does }] })
+    expect(filed([files('hike', words('files', 'trails'))], [], 'Someone', 'The long trail')).toBe('hike')
+    const soft = files('hike', { words: ['mountain hut'], ...words('suggests', 'Mountain huts') })
+    expect(filed([soft], [], 'Someone', 'A hut in the mountains')).toBeNull()
+    expect(suggested('A mountain hut', 'Someone', [soft], [])).toBe('hike')
+  })
+
+  test('a frozen folder files with the channels it kept', () => {
+    const kept = files('hike', { frozen: { channels: [{ key: kraig, name: 'Kraig', count: 4 }], words: [] } })
+    expect(filed([kept], [])).toBe('hike')
+    expect(channelDoes(learn([kept], []), kept, 'youtube Other')).toBeNull()
+  })
+})
+
 describe('which folders take part', () => {
   test("your own folders only: not Rewatch's, Music's or deleted ones", () => {
     const all = [
@@ -244,6 +333,19 @@ describe('any folders and videos', () => {
             expect(best.points - other.points).toBeGreaterThanOrEqual(2)
           }
         }
+      }),
+    )
+  })
+
+  test('a video is only filed in a folder with its switch on, and never against the suggestion', () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(fc.constantFrom('a', 'b', 'c'), fc.constantFrom('x', 'y'), fc.constantFrom('red', 'blue', 'green')), { maxLength: 25 }), fc.subarray(['a', 'b', 'c']), fc.constantFrom('x', 'y', 'z'), (rows, on, channel) => {
+        const folders = [folder('a', { files: on.includes('a') }), folder('b', { files: on.includes('b'), parentId: 'a' }), folder('c', { files: on.includes('c'), words: ['green'] })]
+        const model = learn(folders, rows.map(([id, by, word]) => sorted(id, by, word)))
+        const into = fileInto(model, video(channel, 'red green'))
+        if (!into) return
+        expect(on).toContain(into.folderId)
+        expect(suggestFolder(model, video(channel, 'red green'))?.folderId).toBe(into.folderId)
       }),
     )
   })
