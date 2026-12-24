@@ -7,6 +7,8 @@
 // A game: the app that fills its screen, isn't a browser or a video player (NOT_GAMES), and shows
 // pictures all the time. It stays the game while the user works on another screen, as long as
 // nothing covers it.
+// "Always visible" on the page: once it has shown pictures, it stays the game until its window closes,
+// over any other window; "–" while it draws nothing (many do once minimized).
 // The page's list of apps wins over that: on, the line shows over the app whatever it is, in the
 // corner of its window; off, never (nothing listens to it).
 // The line is a window of its own above the others, see-through, that lets every click through and
@@ -56,7 +58,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTR
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetClientRect, GetCursorInfo, GetForegroundWindow, GetMessageW,
-  GetWindowLongPtrW, GetWindowThreadProcessId, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
+  GetWindowLongPtrW, GetWindowThreadProcessId, IsWindowVisible, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
   UpdateLayeredWindow, CURSORINFO, CURSOR_SHOWING, EVENT_OBJECT_LOCATIONCHANGE, GA_ROOT, GWL_EXSTYLE, HWND_TOPMOST, IDC_HAND, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
   WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
@@ -93,14 +95,13 @@ const HEIGHT: f32 = 24.0;
 const PAD_SIDE: f32 = 9.0;
 const GAP: f32 = 7.0; // on each side of the thin line, and before the word
 const SEPARATOR: f32 = 12.0; // its height
-const RADIUS: f32 = 8.0;
 const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0, 19.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "62°", "58°", "Off"
 const DETAIL_GAP: f32 = 4.0; // between a detail's name and its value
 const CPU: &str = "CPU"; // like "FPS", the same in every language
 const GPU: &str = "GPU";
 const DLSS: &str = "DLSS";
 const DLSS_RR: &str = "DLSS RR"; // Ray Reconstruction, with presets of its own
-const FROM_EDGE: f32 = 12.0; // from the screen's corner, at any size
+const RADIUS: f32 = 8.0; // at any size, as on the menus and the widgets
 const BACKGROUND: u32 = 0x161616; // --bg
 const TEXT: u32 = 0xe4e4e4;
 const REAL: u32 = 0x9a9a9a;
@@ -134,6 +135,8 @@ pub struct Config {
   fahrenheit: bool,
   every_ms: u32, // between two numbers
   corner: Corner,
+  edge: u32, // from the screen's sides, in CSS pixels, at any size
+  always: bool, // also while other windows cover the game, or it's minimized
   background: u32, // how solid its box is, in %
   hide_from_capture: bool, // recordings and screenshots don't see it
   apps: Vec<App>, // added by hand
@@ -267,6 +270,36 @@ struct Game {
   widths: Widths,
 }
 
+// The last game that has shown pictures, for "Always visible"
+struct Kept {
+  window: HWND,
+  owner: u32, // the window's process: the frame's own one for a Windows app
+  program: u32,
+  added: bool,
+}
+
+impl Kept {
+  // None: closed (or put away in the notification area), or the page's list says no
+  fn target(&self, apps: &[App]) -> Option<Target> {
+    if unsafe { IsWindowVisible(self.window) } == 0 || process_of(self.window) != self.owner {
+      return None;
+    }
+    let exe = if apps.is_empty() && !self.added { None } else { app_of(self.window).map(|(_, exe, _)| exe) };
+    let added = still_added(self.added, exe.map(|exe| listed(apps, &exe)))?;
+    Some(Target { window: self.window, program: self.program, added })
+  }
+}
+
+// Whether the game counts as added by hand now; None: not to be followed any more. rule: what the
+// list says of its program (the outer None: a program Windows can't name now).
+fn still_added(added: bool, rule: Option<Option<bool>>) -> Option<bool> {
+  match rule {
+    None => Some(added),
+    Some(Some(on)) => on.then_some(true),
+    Some(None) => (!added).then_some(false), // taken off the list
+  }
+}
+
 // The widest each number has been (DIPs), so the box stays still: all, real, then the details
 type Widths = [f32; 8];
 
@@ -277,6 +310,13 @@ struct Choice {
   program: u32,
   open: bool,
   hidden: bool,
+}
+
+// A game that draws nothing: "–" everywhere
+const STOPPED: Count = Count { shown: 0.0, real: None, low1: None, low01: None, waits: Vec::new() };
+
+fn stopped(count: &Count) -> bool {
+  count.shown <= 0.0
 }
 
 struct Numbers {
@@ -307,27 +347,34 @@ impl Split {
   }
 }
 
-// The game on screen: the window in front, else the one already followed
-fn find_game(followed: Option<HWND>, apps: &[App]) -> Option<Target> {
+// The game on screen: the window in front, else the one kept ("Always visible"), else the one already
+// followed
+fn find_game(followed: Option<HWND>, kept: Option<&Kept>, apps: &[App]) -> Option<Target> {
   let front = unsafe { GetForegroundWindow() };
-  [Some(front), followed].into_iter().flatten().filter(|window| !window.is_null()).find_map(|window| {
-    if !apps.is_empty() {
-      if let Some((window, on)) = app_of(window).and_then(|(window, exe, _)| Some((window, listed(apps, &exe)?))) {
-        return if on && on_screen(window) { Some(Target { window, program: game_program(window, true)?, added: true }) } else { None };
-      }
-    }
-    // Windows checks the window's handle itself
-    let window = unsafe { GetAncestor(window, GA_ROOT) };
-    (!window.is_null() && full_screen_window(monitor_of(window)) == Some(window)).then_some(())?;
-    Some(Target { window, program: game_program(window, false)?, added: false })
-  })
+  game_at(front, apps).or_else(|| kept?.target(apps)).or_else(|| game_at(followed?, apps))
 }
 
-// Where the line may go: the whole screen, or the inside of an added app's window (without its title
-// bar and borders; a maximized one reaches a few pixels past the screen)
+fn game_at(window: HWND, apps: &[App]) -> Option<Target> {
+  if window.is_null() {
+    return None;
+  }
+  if !apps.is_empty() {
+    if let Some((window, on)) = app_of(window).and_then(|(window, exe, _)| Some((window, listed(apps, &exe)?))) {
+      return if on && on_screen(window) { Some(Target { window, program: game_program(window, true)?, added: true }) } else { None };
+    }
+  }
+  // Windows checks the window's handle itself
+  let window = unsafe { GetAncestor(window, GA_ROOT) };
+  (!window.is_null() && full_screen_window(monitor_of(window)) == Some(window)).then_some(())?;
+  Some(Target { window, program: game_program(window, false)?, added: false })
+}
+
+// Where the line may go: the whole screen (the one a minimized window was on), or the inside of an
+// added app's window (without its title bar and borders; a maximized one reaches a few pixels past
+// the screen)
 fn area_of(window: HWND, added: bool) -> Option<RECT> {
   let screen = whole_area(monitor_of(window))?;
-  if !added {
+  if !added || !on_screen(window) {
     return Some(screen);
   }
   let mut inside = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -349,8 +396,9 @@ fn fits(area: &RECT, size: (i32, i32), edge: i32) -> bool {
   area.right - area.left >= size.0 + edge && area.bottom - area.top >= size.1 + edge
 }
 
-fn edge_on(monitor: HMONITOR) -> i32 {
-  (FROM_EDGE * monitor_dpi(monitor) as f32 / 96.0).round() as i32
+// The distance from the edge, in this monitor's pixels
+fn edge_on(monitor: HMONITOR, edge: u32) -> i32 {
+  (edge.min(100) as f32 * monitor_dpi(monitor) as f32 / 96.0).round() as i32
 }
 
 fn monitor_of(window: HWND) -> HMONITOR {
@@ -366,15 +414,21 @@ fn game_program(window: HWND, added: bool) -> Option<u32> {
   } else {
     window
   };
-  let mut id = 0u32;
-  // id receives the program's number; Windows checks the window's handle itself
-  unsafe { GetWindowThreadProcessId(inside, &mut id) };
+  let id = process_of(inside);
   if id == 0 || id == unsafe { GetCurrentProcessId() } {
     return None;
   }
   // No name: a game whose anti-cheat refuses to say (the apps of the list always do)
   let excluded = !added && program(inside).is_some_and(|(exe, _)| not_a_game(&exe));
   (!excluded).then_some(id)
+}
+
+// 0: no such window
+fn process_of(window: HWND) -> u32 {
+  let mut id = 0u32;
+  // id receives the program's number; Windows checks the window's handle itself
+  unsafe { GetWindowThreadProcessId(window, &mut id) };
+  id
 }
 
 fn not_a_game(exe: &str) -> bool {
@@ -393,6 +447,7 @@ struct Local {
   frames: Frames,
   dlss: dlss::Reader,
   game: Option<Game>,
+  kept: Option<Kept>,
   choice: Choice,
   overlay: HWND, // null: not made yet
   taking: bool, // its clicks don't go through it now (Ctrl held over it)
@@ -418,6 +473,8 @@ struct Look {
   details: Vec<Detail>, // empty: the short line
   background: u32,
   scale: f32,
+  radius: f32, // its corners', in pixels
+  against: Option<Corner>, // right in this corner: only the box's opposite corner is round
   open: Option<Open>, // None: folded
 }
 
@@ -471,7 +528,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, app, hardware: None, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, app, hardware: None, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -567,7 +624,9 @@ fn tick() {
     }
     local.watch_hardware(&config);
     local.watch_mouse();
-    let every = if local.game.is_some() { count_every } else { LOOK_EVERY };
+    // Nothing to count while a kept game draws nothing
+    let counts = local.game.as_ref().is_some_and(|game| !game.numbers.as_ref().is_some_and(|numbers| stopped(&numbers.count)));
+    let every = if counts { count_every } else { LOOK_EVERY };
     if every != local.every {
       unsafe { SetTimer(local.controller, TIMER, every, None) };
       local.every = every;
@@ -583,8 +642,8 @@ unsafe extern "system" fn moved(_hook: HWINEVENTHOOK, _event: u32, window: HWND,
   LOCAL.with(|local| {
     let Ok(mut local) = local.try_borrow_mut() else { return };
     let Some(local) = local.as_mut().filter(|local| local.game.as_ref().is_some_and(|game| game.window == window)) else { return };
-    let Some(corner) = lock().config.as_ref().map(|config| config.corner) else { return };
-    local.follow(corner);
+    let Some((corner, edge, always)) = lock().config.as_ref().map(|config| (config.corner, config.edge, config.always)) else { return };
+    local.follow(corner, edge, always);
   });
 }
 
@@ -669,14 +728,15 @@ impl Local {
   }
 
   // The line back in its corner of the window that moved
-  fn follow(&mut self, corner: Corner) {
+  fn follow(&mut self, corner: Corner, edge: u32, always: bool) {
     let (Some(game), Some(shown)) = (&self.game, &mut self.shown) else { return };
-    let spot = area_of(game.window, game.added).filter(|_| on_screen(game.window));
-    let Some(area) = spot.filter(|area| fits(area, shown.size, edge_on(monitor_of(game.window)))) else {
+    let edge = edge_on(monitor_of(game.window), edge);
+    let spot = area_of(game.window, game.added).filter(|_| always || on_screen(game.window));
+    let Some(area) = spot.filter(|area| fits(area, shown.size, edge)) else {
       self.hide();
       return;
     };
-    let corner = corner.place(&area, shown.size, edge_on(monitor_of(game.window)));
+    let corner = corner.place(&area, shown.size, edge);
     if corner != shown.corner && unsafe { SetWindowPos(self.overlay, null_mut(), corner.0, corner.1, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) } != 0 {
       shown.corner = corner;
     }
@@ -684,7 +744,7 @@ impl Local {
 
   // false: nothing to show now. count_every: ms until the next call.
   fn count(&mut self, config: &Config, count_every: u32) -> bool {
-    let Some(Target { window, program, added }) = find_game(self.game.as_ref().map(|game| game.window), &config.apps) else {
+    let Some(Target { window, program, added }) = find_game(self.game.as_ref().map(|game| game.window), self.kept.as_ref().filter(|_| config.always), &config.apps) else {
       self.game = None;
       self.watch_moves(None);
       self.frames.rest();
@@ -692,7 +752,8 @@ impl Local {
     };
     if !self.game.as_ref().is_some_and(|game| (game.window, game.program, game.added) == (window, program, added)) {
       let draws = drawing_process(program);
-      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing: false, split: Split::default(), numbers: None, widths: LEAST_WIDTHS });
+      let playing = self.kept.as_ref().is_some_and(|kept| (kept.window, kept.program) == (window, program));
+      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, widths: LEAST_WIDTHS });
       self.watch_moves(added.then_some(window));
     }
     if self.choice.program != program {
@@ -704,10 +765,10 @@ impl Local {
       self.frames.rest();
       return false;
     }
-    // Another window over the line's place: it waits. (A full-screen game is found only while
-    // nothing covers it.)
-    if added {
-      let place = area_of(window, true).map(|area| config.corner.place(&area, game.size, edge_on(monitor_of(window))));
+    // Another window over the line's place: it waits, unless always visible. (Without that, a
+    // full-screen game is found only while nothing covers it.)
+    if added && !config.always {
+      let place = area_of(window, true).map(|area| config.corner.place(&area, game.size, edge_on(monitor_of(window), config.edge)));
       let part = place.map(|(x, y)| RECT { left: x, top: y, right: x + game.size.0, bottom: y + game.size.1 });
       if part.is_none_or(|part| covered(window, &part)) {
         game.numbers = None;
@@ -719,16 +780,20 @@ impl Local {
     let Some(game) = self.game.as_mut() else { return false };
     // None: a loading screen, or the helper isn't there (its row in Settings says so)
     let Some(count) = count else {
-      game.numbers = None;
       game.draws = drawing_process(program); // it may have started since, or again
-      return false;
+      let stays = config.always && game.playing;
+      game.numbers = stays.then(|| Numbers { count: STOPPED, real: None, since: Instant::now() });
+      return stays && self.show(window, config).is_some();
     };
     let real = game.split.real(&count).filter(|_| config.real);
     game.playing |= added || count.shown >= LEAST;
+    if game.playing {
+      self.kept = Some(Kept { window, owner: process_of(window), program, added });
+    }
     // Counted more often than the numbers change; the second one still comes and goes at once. Half a
     // count early is on time: the timer is never exact.
     let wait = Duration::from_millis(u64::from(config.every_ms.saturating_sub(count_every / 2)));
-    if !game.numbers.as_ref().is_some_and(|numbers| numbers.real.is_some() == real.is_some() && numbers.since.elapsed() < wait) {
+    if !game.numbers.as_ref().is_some_and(|numbers| !stopped(&numbers.count) && numbers.real.is_some() == real.is_some() && numbers.since.elapsed() < wait) {
       game.numbers = Some(Numbers { count, real, since: Instant::now() });
     }
     game.playing && self.show(window, config).is_some()
@@ -749,19 +814,21 @@ impl Local {
   fn show_as(&mut self, window: HWND, config: &Config, form: Form, dlss: Option<Dlss>) -> Option<()> {
     let monitor = monitor_of(window);
     let screen = monitor_dpi(monitor) as f32 / 96.0;
-    let edge = edge_on(monitor);
+    let edge = edge_on(monitor, config.edge);
     let game = self.game.as_mut()?;
     let area = area_of(window, game.added)?;
     let numbers = game.numbers.as_ref()?;
     // Not read yet: "–"
     let hardware = config.hardware.then(|| self.hardware.as_ref().and_then(ForOverlay::readings).unwrap_or(ForOverlayReadings { gpu: Some((None, None)), ..Default::default() }));
     let look = Look {
-      total: format!("{:.0}", numbers.count.shown),
+      total: whole((!stopped(&numbers.count)).then_some(numbers.count.shown)),
       real: numbers.real.map(|real| format!("{real:.0}")),
       word: config.word,
       details: if form == Form::Detailed { details(&numbers.count, dlss, hardware.as_ref(), config) } else { Vec::new() },
       background: config.background.min(100),
       scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
+      radius: RADIUS * screen,
+      against: (config.edge == 0).then_some(config.corner),
       open: (form == Form::Open).then(|| Open::new(&numbers.count, dlss, hardware.as_ref(), config)),
     };
 
@@ -833,6 +900,9 @@ fn usual_wait(count: &Count) -> f64 {
 }
 
 fn wait_text(count: &Count, words: &Words) -> String {
+  if stopped(count) {
+    return UNKNOWN.to_string();
+  }
   format!("{:.1} ms", usual_wait(count)).replace('.', &words.point)
 }
 
@@ -1054,8 +1124,14 @@ impl Painter {
       target.BeginDraw();
       target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
       target.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }));
-      let rect = D2D_RECT_F { left: 0.0, top: 0.0, right: width, bottom: height };
-      target.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect, radiusX: RADIUS, radiusY: RADIUS }, &background);
+      let radius = look.radius / scale;
+      let mut rect = D2D_RECT_F { left: 0.0, top: 0.0, right: width, bottom: height };
+      if let Some(corner) = look.against {
+        // Its round corners there fall outside the picture, which leaves square ones
+        if corner.left() { rect.left -= radius } else { rect.right += radius }
+        if corner.top() { rect.top -= radius } else { rect.bottom += radius }
+      }
+      target.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect, radiusX: radius, radiusY: radius }, &background);
       for left in lines {
         let top = line_top;
         // Whole pixels, or it would be blurry: one, two from twice the size
@@ -1148,7 +1224,7 @@ mod tests {
     let painter = Painter::new().unwrap();
     let mut widths = LEAST_WIDTHS;
     let mut size = |total: &str, real: Option<&str>, word: bool, scale: f32| {
-      let look = Look { total: total.into(), real: real.map(Into::into), word, details: Vec::new(), background: 80, scale, open: None };
+      let look = Look { total: total.into(), real: real.map(Into::into), word, details: Vec::new(), background: 80, scale, radius: 8.0, against: None, open: None };
       let picture = painter.draw(&look, &mut widths).unwrap();
       (picture.width, picture.height)
     };
@@ -1175,7 +1251,7 @@ mod tests {
     for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
       for points in [0, 1, 40, 100, 200] {
         let open = Open { columns: columns.clone(), graph: vec![0.3; points], rows: Vec::new(), right, bottom };
-        let look = Look { total: "160".into(), real: Some("80".into()), word: true, details: Vec::new(), background: 80, scale: 1.5, open: Some(open) };
+        let look = Look { total: "160".into(), real: Some("80".into()), word: true, details: Vec::new(), background: 80, scale: 1.5, radius: 8.0, against: None, open: Some(open) };
         let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
         assert_eq!((picture.width, picture.height), (366, 144));
         let wide = Look { total: "1".repeat(40), ..look };
@@ -1202,6 +1278,50 @@ mod tests {
     assert_eq!(press(false), (false, true));
   }
 
+  // 8 pixels round whatever the size; in the screen's corner, only the opposite one is
+  #[test]
+  fn its_corners() {
+    let painter = Painter::new().unwrap();
+    // Which corners of the box have a see-through pixel: top left, top right, bottom left, bottom right
+    let round = |against: Option<Corner>, scale: f32, open: bool| {
+      let open = open.then(|| Open::new(&COUNT, None, None, &config()));
+      let look = Look { total: "160".into(), real: None, word: true, details: Vec::new(), background: 80, scale, radius: 8.0, against, open };
+      let mut picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
+      let (width, height) = (picture.width, picture.height);
+      let mut clear = |x: usize, y: usize| picture.pixels()[(y * width + x) * 4 + 3] == 0;
+      // The curve ends 8 pixels in, at any size
+      assert!(!clear(8, 0) && !clear(0, 8));
+      [clear(0, 0), clear(width - 1, 0), clear(0, height - 1), clear(width - 1, height - 1)]
+    };
+    for (scale, open) in [(1.0, false), (1.5, false), (2.0, true)] {
+      assert_eq!(round(None, scale, open), [true; 4]);
+      assert_eq!(round(Some(Corner::TopLeft), scale, open), [false, false, false, true]);
+      assert_eq!(round(Some(Corner::TopRight), scale, open), [false, false, true, false]);
+      assert_eq!(round(Some(Corner::BottomLeft), scale, open), [false, true, false, false]);
+      assert_eq!(round(Some(Corner::BottomRight), scale, open), [true, false, false, false]);
+    }
+  }
+
+  #[test]
+  fn keeps_a_game_unless_the_list_says_no() {
+    // Not in the list, taken off it, turned on or off in it, a program Windows can't name
+    assert_eq!((still_added(false, Some(None)), still_added(true, Some(None))), (Some(false), None));
+    assert_eq!((still_added(false, Some(Some(true))), still_added(true, Some(Some(true)))), (Some(true), Some(true)));
+    assert_eq!((still_added(false, Some(Some(false))), still_added(true, Some(Some(false)))), (None, None));
+    assert_eq!((still_added(false, None), still_added(true, None)), (Some(false), Some(true)));
+    // Closed
+    assert!(Kept { window: null_mut(), owner: 1, program: 1, added: false }.target(&[]).is_none());
+  }
+
+  #[test]
+  fn a_stopped_game_says_nothing() {
+    let config = config();
+    assert!(stopped(&STOPPED) && !stopped(&COUNT));
+    assert!(details(&STOPPED, None, None, &config).iter().all(|detail| detail.value == UNKNOWN));
+    let open = Open::new(&STOPPED, None, None, &config);
+    assert!(open.columns.iter().all(|(_, value)| value == UNKNOWN) && open.graph.is_empty());
+  }
+
   // A second screen, at the left of the main one
   #[test]
   fn sits_in_its_corner() {
@@ -1215,14 +1335,14 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"real":true,"detailed":true,"hardware":true,"dlssVersion":true,"dlssPreset":true,"fahrenheit":false,"everyMs":1000,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
     serde_json::from_str(sent).unwrap()
   }
 
   #[test]
   fn reads_the_settings() {
     let config = config();
-    assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight);
+    assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight && config.edge == 4 && config.always);
     assert_eq!((listed(&config.apps, "game.EXE"), listed(&config.apps, "other.exe")), (Some(false), None));
   }
 
@@ -1276,7 +1396,7 @@ mod tests {
   fn details_and_rows_have_their_room() {
     let (painter, config) = (Painter::new().unwrap(), config());
     let hardware = |celsius: f64| ForOverlayReadings { cpu: (Some(100.0), Some(celsius)), gpu: Some((Some(100.0), Some(celsius))) };
-    let look = |details: Vec<Detail>, open: Option<Open>, scale: f32| Look { total: "160".into(), real: Some("80".into()), word: true, details, background: 80, scale, open };
+    let look = |details: Vec<Detail>, open: Option<Open>, scale: f32| Look { total: "160".into(), real: Some("80".into()), word: true, details, background: 80, scale, radius: 8.0, against: None, open };
     let mut widths = LEAST_WIDTHS;
     let mut size = |look: Look| painter.draw(&look, &mut widths).map(|picture| (picture.width, picture.height)).unwrap();
     let short = size(look(Vec::new(), None, 1.0));

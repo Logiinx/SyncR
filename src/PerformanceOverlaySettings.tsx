@@ -10,7 +10,7 @@ import ShortcutRow from './ShortcutRow'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { decimal, percentText, t } from './i18n'
 import {
-  BACKGROUNDS, CORNERS, SIZES, SPEEDS, addOverlayApp, addOverlayFile, deleteOverlayApp, readAppsToAdd, savePerformanceOverlay, switchOverlayApp,
+  BACKGROUNDS, CORNERS, EDGES, SIZES, SPEEDS, addOverlayApp, addOverlayFile, deleteOverlayApp, readAppsToAdd, savePerformanceOverlay, switchOverlayApp,
   togglePerformanceOverlay, useOverlayApps, usePerformanceOverlay,
   type PerformanceOverlaySettings,
 } from './performanceOverlay'
@@ -85,6 +85,16 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
               <option key={corner} value={corner}>{label()}</option>
             ))}
           </select>
+        </SettingRow>
+        <SettingRow label={t('Distance from the edge')} desc={t('0: right in the corner.')}>
+          <select value={settings.edge} onChange={(e) => savePerformanceOverlay({ edge: Number(e.target.value) })}>
+            {EDGES.map((edge) => (
+              <option key={edge} value={edge}>{t('{n} px', { n: edge })}</option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow label={t('Always visible')} desc={t('Also when another window covers the game.')} about={t('From the game’s first frames until it closes, over any window, on the game’s screen. A minimized game often draws nothing: “–”.')}>
+          <input type="checkbox" checked={settings.always} onChange={(e) => savePerformanceOverlay({ always: e.target.checked })} />
         </SettingRow>
         <SettingRow label={t('Hide from recordings')} desc={t('Videos and screenshots don’t show it.')}>
           <input type="checkbox" checked={settings.hideFromCapture} onChange={(e) => savePerformanceOverlay({ hideFromCapture: e.target.checked })} />

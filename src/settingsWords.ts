@@ -15,6 +15,8 @@ const WORDS: Partial<Record<TextKey, string>> = {
   Video: 'youtube twitch',
   'Hardware monitor': 'sensors capteurs widget',
   'Performance overlay': 'fps frames images games jeux dlss',
+  'Distance from the edge': 'margin gap marge écart',
+  'Always visible': 'alt tab background arrière-plan',
   Spotify: 'music musique',
   'Air purifier': 'levoit vesync',
   'Black screen': 'oled burn-in blackout',

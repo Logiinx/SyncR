@@ -557,6 +557,13 @@ export const settings = {
   'After the number.': 'Après le nombre.',
   'Of the box behind the numbers.': 'Du fond derrière les nombres.',
   'Of the screen the game is on.': 'De l’écran où se trouve le jeu.',
+  'Distance from the edge': 'Distance du bord',
+  '0: right in the corner.': '0 : tout dans le coin.',
+  '{n} px': '{n} px',
+  'Always visible': 'Toujours visible',
+  'Also when another window covers the game.': 'Même quand une autre fenêtre couvre le jeu.',
+  'From the game’s first frames until it closes, over any window, on the game’s screen. A minimized game often draws nothing: “–”.':
+    'Des premières images du jeu à sa fermeture, par-dessus toute fenêtre, sur l’écran du jeu. Un jeu réduit ne dessine souvent rien : « – ».',
   'Hide from recordings': 'Masquer des enregistrements',
   'Videos and screenshots don’t show it.': 'Ni les vidéos ni les captures d’écran ne le montrent.',
   'Shows, even in a window': 'S’affiche, même dans une fenêtre',
