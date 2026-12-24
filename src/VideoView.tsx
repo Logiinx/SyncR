@@ -19,11 +19,12 @@ import { LIST_PIECES, useCardPieces, VIDEO_PIECES, type CardPiece } from './vide
 import Spinner from './Spinner'
 import { addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
-import { openSettings } from './openSettings'
+import { openFolderRules, openSettings } from './openSettings'
 import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
 import { FOLDER_ICON, FolderIcon, folderCircleStyle, folderIconName } from './folderIcons'
 import { withIcon } from './richText'
+import { clueReason } from './videoWhy'
 import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
@@ -1088,16 +1089,17 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // Music), a new one too when it goes at the top or inside one of them
   const folderSuggestions = (): FolderSuggestions | undefined => {
     if (!feed || !naming) return undefined
-    const { suggestFolders: folders, teachers } = feed
-    const may = (id: string | null) => id === null || folders.some((folder) => folder.id === id)
-    if ('folder' in naming) return may(naming.folder.id) ? { folder: naming.folder, folders, teachers } : undefined
-    return may(naming.parentId) ? { folders, teachers } : undefined
+    const may = (id: string | null) => id === null || feed.suggestFolders.some((folder) => folder.id === id)
+    if ('folder' in naming) {
+      const { folder } = naming
+      return may(folder.id) ? { folder, onRules: () => openFolderRules(folder.id) } : undefined
+    }
+    return may(naming.parentId) ? {} : undefined
   }
   // Why, short: "in 🌲 Outdoors · same channel + “hike”, “island”"
   function reasonOf(suggestion: Suggestion) {
     const parent = folderOf(folderOf(suggestion.folderId)?.parentId ?? null)
-    const quoted = (words: string[]) => words.map((word) => t('“{word}”', { word })).join(', ')
-    const why = [suggestion.sameChannel ? t('same channel') : '', quoted(suggestion.yourWords), quoted(suggestion.learnedWords)].filter(Boolean).join(' + ')
+    const why = clueReason({ sameChannel: suggestion.sameChannel, words: [suggestion.yourWords, suggestion.learnedWords] })
     return [parent ? t('in {name}', { name: placeLabel(parent) }) : '', why].filter(Boolean).join(' · ')
   }
   // The ✦ line, first in a video's menu and its folder lists: the suggested folder and why

@@ -33,6 +33,7 @@ import {
 import { igdb, isComplete, saveConnection, useConnection, type IgdbConnection } from './igdb'
 import { useVideoEnabled } from './video'
 import VideoSection from './VideoSettings'
+import VideoRulesPage from './VideoRulesPage'
 import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
 import PerformanceOverlaySection from './PerformanceOverlaySettings'
@@ -60,7 +61,7 @@ import { usePerformanceOverlay } from './performanceOverlay'
 import { useSpotify } from './spotify'
 import { useAirPurifier } from './airPurifier'
 import { useVesyncAccount } from './vesync'
-import type { SettingsStart } from './openSettings'
+import { folderOfStart, type SettingsStart } from './openSettings'
 import { useGmailAccounts } from './gmail'
 import { useInstantStatus } from './instantMail'
 import { signalsWork } from './updateSignal'
@@ -142,16 +143,21 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   }
   // The section shown on the right of the sidebar: the last one looked at (savedSection).
   // On a phone the list shows first and a section opens in its place (phoneOpen).
+  const startFolder = folderOfStart(start)
   const [section, setSection] = useState(() => {
-    if (start) saveSection(start)
-    return start ?? savedSection()
+    const id = startFolder ? 'video' : start
+    if (id) saveSection(id)
+    return id ?? savedSection()
   })
+  // Video's page of folder rules, in its section's place (VideoRulesPage.tsx); folder: the one it opens on
+  const [folderRules, setFolderRules] = useState<{ folder?: string } | null>(startFolder ? { folder: startFolder } : null)
   const [phoneOpen, setPhoneOpen] = useState(!!start)
   const pageRef = useRef<HTMLDivElement>(null)
   // part: a selector inside the section to scroll to (Accounts' rows: Steam, Google Calendar)
   const partToShow = useRef<string | null>(null)
   function openSection(id: string, part?: string) {
     setQuery('')
+    setFolderRules(null)
     setSection(id)
     saveSection(id)
     setPhoneOpen(true)
@@ -168,13 +174,15 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     if (!page || !selector) return
     const show = () => {
       const part = page.querySelector<HTMLElement>(selector)
-      if (part) page.scrollTop = part.offsetTop - 6
+      // A group's drawing stays on top while its rows scroll: the part goes under it, not behind
+      const drawing = part?.closest('.drawn-group')?.querySelector<HTMLElement>('.settings-drawing')?.offsetHeight ?? 0
+      if (part) page.scrollTop = part.offsetTop - 6 - (drawing && drawing + 12)
     }
     show()
     // Again a moment later: a check's line (Steam's) comes in after, making the page longer
     const timer = window.setTimeout(show, 400)
     return () => window.clearTimeout(timer)
-  }, [section, phoneOpen, searching])
+  }, [section, phoneOpen, searching, folderRules])
 
   const [appearance, setAppearance] = useState(loadAppearance)
   function update(change: Partial<Appearance>) {
@@ -303,12 +311,13 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     return () => window.removeEventListener('google-change', refresh)
   }, [])
   // Back (phone gesture, mouse button: backStack.ts), like Escape: clears the search first, then
-  // the phone's ‹ back to the list, then (Window) closes Settings: its place is inside the window
+  // the page of folder rules, the phone's ‹ back to the list, then (Window) closes Settings: its place is inside the window
   // (bodyRef), so it goes first. Paused while a window takes Settings' place (color rules, PIN,
   // What's new).
   const bodyRef = useRef<HTMLDivElement>(null)
+  const closeFolderRules = () => openSection('video', '.video-rules-row')
   const replaced = showRules || !!pinDialog || showWhatsNew || pcPair
-  useBack(() => (searching ? search('') : setPhoneOpen(false)), !replaced && (searching || (narrow && phoneOpen)), bodyRef)
+  useBack(() => (searching ? search('') : folderRules ? closeFolderRules() : setPhoneOpen(false)), !replaced && (searching || !!folderRules || (narrow && phoneOpen)), bodyRef)
 
   if (showRules) return <ColorRulesDialog onClose={() => setShowRules(false)} />
   if (pinDialog) return <PinDialog mode={pinDialog} onClose={() => setPinDialog(null)} />
@@ -836,6 +845,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       <AdminHelperGroup />
     </>
   )
+  // Also from the search's results
+  function openFolderRules() {
+    openSection('video')
+    setFolderRules({})
+  }
   const showHelper = () => openSection('window', '.admin-helper-title')
   // The sidebar's sections, in the user's order (Phone, Mail and Hardware: PC only; App: its own rows in each app; PC:
   // the Android app only; Video where the Worker allows it), the modules under their heading;
@@ -849,7 +863,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'window', icon: AppWindow, name: t('App'), content: windowCard || (isAndroidApp() && <PhoneLockSettings />) },
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
-    { id: 'video', icon: Video, name: t('Video'), content: videoOn && <VideoSection />, module: true, off: !videoModuleOn },
+    { id: 'video', icon: Video, name: t('Video'), content: videoOn && (folderRules && !searching ? <VideoRulesPage folderId={folderRules.folder} onFolder={(folder) => setFolderRules({ folder })} onBack={closeFolderRules} /> : <VideoSection onFolderRules={openFolderRules} />), module: true, off: !videoModuleOn },
     { id: 'hardware', icon: Cpu, name: t('Hardware monitor'), content: isPcApp() && <HardwareSection onShowHelper={showHelper} />, module: true, off: !hardware.on },
     { id: 'performance-overlay', icon: Gauge, name: t('Performance overlay'), content: isPcApp() && <PerformanceOverlaySection onShowHelper={showHelper} />, module: true, off: !performanceOverlay.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },

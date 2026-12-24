@@ -46,7 +46,8 @@ function problemText(problem: unknown): string {
 
 // Settings → Video (also the Video tab's gear): the list, hover cards, player, YouTube and the
 // video window's extensions. The extensions' files and everything else: video_extensions.rs
-export default function VideoSection() {
+// onFolderRules: opens the page of folder rules in this one's place (VideoRulesPage.tsx)
+export default function VideoSection({ onFolderRules }: { onFolderRules: () => void }) {
   const linkKeys = useShortcutText('videoLink')
   const [player, setPlayer] = useState(loadPlayerSettings)
   // The app's black background makes the player black too (playerBlack): the switch shows it, grayed
@@ -189,6 +190,15 @@ export default function VideoSection() {
             about={t('Off: right-click the video instead.')}
           >
             <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
+          </SettingRow>
+          <SettingRow
+            className="video-rules-row"
+            label={t('Sorting into folders')}
+            synced
+            desc={t('What your folders learned, and what they do with it.')}
+            about={t('Which channels and words point to each folder, and whether it only suggests or files by itself.')}
+          >
+            <button className="setting-button" onClick={onFolderRules}>{t('Rules…')}</button>
           </SettingRow>
           <SettingRow
             label={t('Clearer YouTube titles (DeArrow)')}

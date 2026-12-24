@@ -6,6 +6,8 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **New:** folders can file new videos by themselves: Edit folder → File by itself
+- **New:** see and change your folders’ rules: Settings → Video → Sorting into folders
+- **Changed:** a folder’s words and what it learned moved there from its window
 
 **App**
 - **New:** Spotify widget: a frame, in the cover’s color at first (PC only)

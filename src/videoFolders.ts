@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { alertMarkId, changed, db, type VideoClue, type VideoFolder, type VideoPlace } from './db'
 import { read, write } from './localState'
+import { filesOnlyIn, type RuleChange } from './videoRules'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
 export async function createFolder(name: string, parentId: string | null, look: FolderLook = {}, learning: FolderLearning = {}) {
@@ -220,9 +221,24 @@ export function suggestionFolders(all: VideoFolder[]) {
   return folders.filter((folder) => !builtIn(folder.id) && !away.has(folder.id))
 }
 
-// What a folder's Edit window sets for suggestions (videoSuggest.ts). undefined removes it (Dexie):
-// Keep what it has learned turned off, or nothing left in a list.
-export type FolderLearning = Partial<Pick<VideoFolder, 'suggests' | 'files' | 'words' | 'ignoredChannels' | 'ignoredWords' | 'frozen'>>
+// What a folder's Edit window sets for suggestions (videoSuggest.ts); its rules are on their own page
+// (changeRules). undefined removes it (Dexie).
+export type FolderLearning = Partial<Pick<VideoFolder, 'suggests' | 'files'>>
+
+// The rules' page (VideoRulesPage.tsx): a change worked out from the folder as saved now, so two quick ones
+// don't undo each other. filesHere: the channel it sets to "Files here", then no longer set so elsewhere.
+export async function changeRules(id: string, change: (folder: VideoFolder) => FolderLearning & RuleChange & Pick<VideoFolder, 'frozen'>, filesHere?: string) {
+  await db.transaction('rw', db.videoFolders, async () => {
+    const folders = await db.videoFolders.toArray()
+    const folder = folders.find((one) => one.id === id)
+    if (!folder) return
+    const updatedAt = Date.now()
+    await db.videoFolders.update(id, { ...change(folder), updatedAt })
+    if (!filesHere) return
+    for (const other of filesOnlyIn(folders, id, filesHere)) await db.videoFolders.update(other.id, { ...other.change, updatedAt })
+  })
+  changed()
+}
 
 // The folder's Edit window
 // undefined removes (Dexie): grey, not tinted, and the old emoji once it has an icon

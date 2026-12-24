@@ -158,8 +158,7 @@ export const putBackOf = (places: VideoPlace[]): VideoClue[] => places.flatMap((
 // What a folder has learned (shown in its Edit window, and what "Keep what it has learned" freezes)
 export const learnedBy = (model: SuggestModel, folderId: string): LearnedClues => model.learned.get(folderId) ?? { channels: [], words: [] }
 
-// The Edit window: what the folder has learned with the window's changes, not saved yet (Suggest
-// turned on again, Keep what it has learned turned off: its live clues show at once)
+// What a folder would have learned with these changes to it (videoRules.ts: without its rules set by hand)
 export function learnedWith(folders: VideoFolder[], teachers: Teacher[], edited: VideoFolder) {
   return learnedBy(learn(folders.map((folder) => (folder.id === edited.id ? edited : folder)), teachers), edited.id)
 }
@@ -236,6 +235,10 @@ const SURE_SHARE = 0.9
 
 const ruleOf = (folder: VideoFolder, word: string): RuleDoes | undefined => folder.wordRules?.find((rule) => rule.word === word)?.does
 
+// A channel's videos sorted by hand anywhere but in this folder (put back in To sort counts)
+export const sortedElsewhere = (model: SuggestModel, folderId: string, key: string) =>
+  [...(model.sortedBy.get(key) ?? [])].reduce((sum, [place, videos]) => sum + (place === folderId ? 0 : videos), 0)
+
 // What a channel's rule does in a folder, set by hand or Automatic (the folder's own switch aside).
 // null: the folder doesn't know this channel.
 export function channelDoes(model: SuggestModel, folder: VideoFolder, key: string): RuleDoes | 'ignored' | null {
@@ -244,7 +247,7 @@ export function channelDoes(model: SuggestModel, folder: VideoFolder, key: strin
   if (set) return set.does
   const count = learnedBy(model, folder.id).channels.find((channel) => channel.key === key)?.count
   if (count === undefined) return null
-  const away = [...(model.sortedBy.get(key) ?? [])].reduce((sum, [place, videos]) => sum + (place === folder.id ? 0 : videos), 0)
+  const away = sortedElsewhere(model, folder.id, key)
   return count >= SURE_COUNT && count / (count + away) >= SURE_SHARE ? 'files' : 'suggests'
 }
 
@@ -307,4 +310,24 @@ export function suggestFolder(model: SuggestModel, video: ToPlace): Suggestion |
   if (clearlyAhead(best)) return best
   // The inner one isn't clearly ahead, but a folder around it may be (user, 2026-12-09): the best of those
   return all.filter((other) => inside(best.folderId, other.folderId)).sort((a, b) => b.points - a.points).find(clearlyAhead) ?? null
+}
+
+// ---------- Try a video ----------
+
+// What would happen to a new video, for "Try a video" on the rules' page. both: folders that fit about
+// as well; weak: something matches, not enough to suggest it.
+export type Tried =
+  | { goes: 'files' | 'suggests'; into: Suggestion }
+  | { goes: 'both' | 'weak'; folderIds: string[] }
+  | { goes: 'none' }
+
+export function tryVideo(model: SuggestModel, video: ToPlace): Tried {
+  const filed = fileInto(model, video)
+  if (filed) return { goes: 'files', into: filed }
+  const suggested = suggestFolder(model, video)
+  if (suggested) return { goes: 'suggests', into: suggested }
+  const matching = scores(model, video).filter((one) => one.points > 0).sort((a, b) => b.points - a.points)
+  const strong = matching.filter((one) => one.points >= ENOUGH)
+  if (strong.length > 1) return { goes: 'both', folderIds: strong.map((one) => one.folderId) }
+  return matching.length ? { goes: 'weak', folderIds: matching.map((one) => one.folderId) } : { goes: 'none' }
 }

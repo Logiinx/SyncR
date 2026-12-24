@@ -70,6 +70,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   'New video cards': 'notifications',
   'Fit the window to the video': 'aspect ratio format',
   'Normal volume': 'sound loudness son',
+  'Sorting into folders': 'rules learned suggestions words channels règles appris mots chaînes',
   'Black player': 'dark oled sombre',
   'Play the next video': 'autoplay automatic automatique',
   Quality: 'resolution 1080p 4k hd résolution définition',
