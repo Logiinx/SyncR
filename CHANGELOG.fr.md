@@ -13,6 +13,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** widget Spotify : un cadre, de la couleur de la pochette au départ (PC uniquement)
+- **Nouveau :** graphique du matériel : flèches aux grandes variations, avec l’application en cause (PC uniquement)
+- **Nouveau :** graphique du matériel : les applications actives au moment pointé (PC uniquement)
 - **Nouveau :** graphique du matériel : une vue Charge, et la dernière heure de près (PC uniquement)
 - **Nouveau :** graphique du matériel : un clic fige un moment, ← → pour bouger (PC uniquement)
 - **Amélioré :** « Ajouter… » liste aussi les applications près de l’horloge, avec une recherche (PC uniquement)

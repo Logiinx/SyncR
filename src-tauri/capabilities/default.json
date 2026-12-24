@@ -75,6 +75,7 @@
     "allow-hardware-helper-remove",
     "allow-hardware-helper-state",
     "allow-hardware-widget",
+    "allow-hardware-graph-apps",
     "allow-performance-overlay-config",
     "allow-performance-overlay-pick-app",
     "allow-google-sign-in",

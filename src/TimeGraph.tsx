@@ -26,12 +26,13 @@ interface Props {
   levelText: (level: number) => string
   onPoint: (place: number | null) => void // the mouse: 0 at the graph's left, 1 at its right; null: gone
   onPress?: (place: number) => void // a click there
+  marks?: number // room for marks between the graph and its times
   children: ReactNode
 }
 
-export function TimeGraph({ left, levels, levelText, onPoint, onPress, children }: Props) {
+export function TimeGraph({ left, levels, levelText, onPoint, onPress, marks = 0, children }: Props) {
   const lines = Array.from({ length: Math.round((levels.high - levels.low) / levels.step) + 1 }, (_, i) => levels.low + i * levels.step)
-  const height = GRAPH_H + 18 // with the times
+  const height = GRAPH_H + marks + 18 // with the times
 
   function placeOf(e: React.MouseEvent<SVGSVGElement>) {
     const box = e.currentTarget.getBoundingClientRect()
@@ -65,10 +66,10 @@ export function TimeGraph({ left, levels, levelText, onPoint, onPress, children 
 }
 
 // A word under the graph, left out too close to an edge
-export function TimeLabel({ x, left, children }: { x: number; left: number; children: string }) {
+export function TimeLabel({ x, left, marks = 0, children }: { x: number; left: number; marks?: number; children: string }) {
   if (x < left + 10 || x > GRAPH_W - 14) return null
   return (
-    <text x={x} y={GRAPH_H + 14} textAnchor="middle">
+    <text x={x} y={GRAPH_H + marks + 14} textAnchor="middle">
       {children}
     </text>
   )
@@ -76,7 +77,7 @@ export function TimeLabel({ x, left, children }: { x: number; left: number; chil
 
 // Under a graph of the last 24 hours: round times of the clock, every 4 hours (or `every` minutes),
 // and a line where today begins
-export function DayTimes({ from, to, left, every = 4 * 60 }: { from: number; to: number; left: number; every?: number }) {
+export function DayTimes({ from, to, left, every = 4 * 60, marks }: { from: number; to: number; left: number; every?: number; marks?: number }) {
   const xOf = (at: number) => left + ((at - from) / (to - from)) * (GRAPH_W - left)
   const times: number[] = []
   const time = new Date(from)
@@ -87,7 +88,7 @@ export function DayTimes({ from, to, left, every = 4 * 60 }: { from: number; to:
   return (
     <>
       {times.map((at) => (
-        <TimeLabel key={at} x={xOf(at)} left={left}>
+        <TimeLabel key={at} x={xOf(at)} left={left} marks={marks}>
           {clockTime(at)}
         </TimeLabel>
       ))}

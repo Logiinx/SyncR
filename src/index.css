@@ -6068,7 +6068,7 @@ button {
 }
 
 /* ---------- Hardware graph (HardwareGraph.tsx, PC): by the Hardware widget ----------
-   Mockup: .claude/mockups/hardware-graph.html, look A. */
+   Mockups: .claude/mockups/hardware-graph.html, look A; hardware-causes.html, A and D. */
 
 .strip-popup.battery-popup,
 .strip-popup.hardware-graph {
@@ -6102,6 +6102,89 @@ button {
   color: var(--text-dim);
   font-size: 11px;
   line-height: 16px;
+}
+
+.hardware-graph .mark {
+  fill: var(--text-gray);
+}
+
+.hardware-graph .mark.on {
+  fill: #fff;
+}
+
+/* What caused it, and the busiest apps: fixed heights, so nothing moves while the mouse does */
+.hardware-graph-why {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.hardware-graph-why :is(.title, .note) {
+  height: 18px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.hardware-graph-why .title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.hardware-graph-why .title svg {
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.hardware-graph-why .title time {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.hardware-graph-why .note,
+.hardware-graph-why .dim {
+  color: var(--text-dim);
+}
+
+.hardware-graph-why .note,
+.hardware-graph-why .title > span,
+.hardware-graph-why .busy-app > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hardware-graph-why .note,
+.hardware-graph-why .apps {
+  font-size: 12px;
+}
+
+.hardware-graph-why .apps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  height: 76px; /* the names of the two, and 3 apps */
+  margin-top: 8px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+.hardware-graph-why .apps > div {
+  min-width: 0;
+}
+
+.hardware-graph-why .busy-app {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hardware-graph-why .busy-app > span:last-child {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .hardware-graph-values {
@@ -6145,7 +6228,7 @@ button {
   color: var(--text-red);
 }
 
-.hardware-graph-values .key {
+.hardware-graph .key {
   display: inline-block;
   width: 14px;
   height: 2px;

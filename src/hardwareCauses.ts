@@ -9,15 +9,16 @@ export interface Jump {
   minute: number // since 1970: when it began
   up: boolean
   size: number // 1: just big enough to tell; for choosing between two too close to each other
-  // opened, closed, or it got busy or calmed down while open; none: no app stands out
-  cause: { kind: 'opened' | 'closed' | 'busy' | 'calm'; file: string } | { kind: 'none' }
+  // opened, closed, or it got busy or calmed down while open; none: no app stands out (heat: only
+  // temperatures moved, so it may be the fans or the room)
+  cause: { kind: 'opened' | 'closed' | 'busy' | 'calm'; file: string } | { kind: 'none'; heat: boolean }
 }
 
 // How much a reading must change, from 3 minutes to the next 3, to be a jump
 const BIG: Record<HistorySensor, number> = { cpuTemp: 10, gpuTemp: 8, gpuMemTemp: 8, cpuPower: 25, gpuPower: 50, cpuLoad: 20, gpuLoad: 25 }
 const RESTLESS = 3 // times how much it usually moves in a minute: up and down all the time isn't a jump
 const USUAL = 30 // minutes before, to know how much that is
-const SPAN = 3 // minutes compared on each side: a peak of one minute isn't a jump
+export const SPAN = 3 // minutes compared on each side: a peak of one minute isn't a jump
 // How much an app's share must change to be a cause, in points. A program busy on one core of 16 is
 // only 6 % of the CPU, and heats it already.
 const LEAST_CPU = 4
@@ -129,7 +130,7 @@ export function findJumps(rows: Row[], apps: AppMinute[]): Jump[] {
     jumpsOf(byMinute, minutes, sensor).flatMap((jump) => {
       const app = suspect(appsAt, jump, sensor.startsWith('gpu'))
       if (app === undefined) return []
-      return [{ minute: app?.minute ?? jump.minute, up: jump.change > 0, size: Math.abs(jump.change) / BIG[sensor], app }]
+      return [{ minute: app?.minute ?? jump.minute, up: jump.change > 0, size: Math.abs(jump.change) / BIG[sensor], heat: sensor.endsWith('Temp'), app }]
     }),
   ).sort((a, b) => a.minute - b.minute)
 
@@ -147,7 +148,7 @@ export function findJumps(rows: Row[], apps: AppMinute[]): Jump[] {
     if (!app) {
       const { minute } = group[0]
       const awake = Array.from({ length: WARMING }, (_, i) => minute - 1 - i).every((one) => byMinute.has(one))
-      return size >= WITHOUT && awake ? [{ minute, up, size, cause: { kind: 'none' } }] : []
+      return size >= WITHOUT && awake ? [{ minute, up, size, cause: { kind: 'none', heat: group.every((one) => one.heat) } }] : []
     }
     return [{ minute: app.minute, up, size, cause: { kind: kindOf(appsAt, app, up), file: app.file } }]
   })

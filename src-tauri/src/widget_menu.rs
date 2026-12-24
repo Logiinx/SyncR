@@ -388,6 +388,21 @@ pub fn open_settings(app: &AppHandle, owner: Owner) {
   crate::show_main(app);
 }
 
+// From the main window: the busy apps the Hardware graph asked for (hardwareApps.ts). Called in its
+// page, which has no right to listen to the app's events nor the key of the database they're in.
+#[tauri::command]
+pub fn hardware_graph_apps(app: AppHandle, answer: serde_json::Value) {
+  {
+    let state = lock(&STATE);
+    if state.owner != Owner::Hardware || state.stage != Stage::Open {
+      return;
+    }
+  }
+  if let Some(menu) = app.get_webview_window(MENU) {
+    let _ = menu.eval(format!("window.hardwareGraphApps?.({answer})"));
+  }
+}
+
 // From the menu's page: "loaded" (its page is in, hidden), "ready" (the menu is drawn: show it),
 // "choice" (a changed option, for the main window: hardware.ts, spotify.ts), "settings" (the
 // owner's settings…), "close". Whose menu it is comes from here, not from the page.

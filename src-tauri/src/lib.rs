@@ -749,6 +749,7 @@ pub fn run() {
       performance_overlay::performance_overlay_config,
       performance_overlay::performance_overlay_pick_app,
       widget_menu::widget_menu,
+      widget_menu::hardware_graph_apps,
       phone_service::pc::phone_pair_start,
       phone_service::pc::phone_pair_cancel,
       phone_service::pc::phone_link_key,

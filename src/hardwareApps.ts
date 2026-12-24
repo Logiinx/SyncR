@@ -1,6 +1,8 @@
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { isLocked } from './appLock'
 import { db } from './db'
-import { onHardwareChange } from './hardware'
+import { onHardwareChange, type MenuChoice } from './hardware'
 import { KEEP } from './hardwareHistory'
 import { isPcApp } from './platform'
 
@@ -30,6 +32,10 @@ export interface AppsHour {
   minutes: AppMinute[]
   names: Record<string, string> // the apps' own names, by file
 }
+
+// What the graph's window gets when it asks (it can't open the database): the minutes from the one it
+// asked for. Locked: no app is named.
+export type AppsAnswer = { locked: true } | { locked: false; since: number; minutes: AppMinute[]; names: Record<string, string> }
 
 const MINUTE = 60 * 1000
 const SAVE_EVERY = 5 // minutes, like the readings (hardwareHistory.ts)
@@ -87,12 +93,20 @@ let names: Record<string, string> = {}
 let keeping = false // the database is open and its minutes are in the list
 let savedAt = 0 // the minute of the last save
 
-export const hardwareApps = () => ({ minutes, names })
+export function appsSince(since: number): AppsAnswer {
+  if (isLocked()) return { locked: true }
+  const list = minutes.filter(({ minute }) => minute >= since)
+  const files = new Set(list.flatMap((one) => Object.keys(one.apps)))
+  return { locked: false, since, minutes: list, names: Object.fromEntries(Object.entries(names).filter(([file]) => files.has(file))) }
+}
 
 // Main window only (main.tsx), at start
 export function startHardwareApps() {
   if (!isPcApp()) return
   void listen<AppsReading>('hardware-apps', ({ payload }) => recordApps(payload))
+  void listen<MenuChoice>('hardware-menu', ({ payload }) => {
+    if (payload.apps !== undefined) invoke('hardware_graph_apps', { answer: appsSince(payload.apps) }).catch(console.error)
+  })
   onHardwareChange(({ on }) => {
     if (!on) void saveApps().catch(console.error)
   })

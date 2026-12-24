@@ -83,12 +83,15 @@ test('one minute is not a jump, a few are', () => {
 })
 
 test('hotter with no app to blame: says so', () => {
+  expect(findJumps(...Object.values(day(200, [], { warmer: 100 })) as [Row[], AppMinute[]])[0].cause).toEqual({ kind: 'none', heat: true })
   expect(told(day(200, [], { warmer: 100 }))).toEqual([[101, 'up', 'none', '']]) // a slow rise: where it climbs the fastest
 })
 
 test('many apps a little busier: none stands out', () => {
   const many = Array.from({ length: 6 }, (_, i) => ({ file: `app${i}`, from: 100, to: 200, cpu: 12 }))
   expect(told(day(200, many))).toEqual([[100, 'up', 'none', '']])
+  const { rows, apps } = day(200, many)
+  expect(findJumps(rows, apps)[0].cause).toEqual({ kind: 'none', heat: false })
 })
 
 test('waking up: warming by itself is not a jump, an app is', () => {

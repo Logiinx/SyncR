@@ -6,6 +6,9 @@ import type { AppMinute, AppsReading } from '../src/hardwareApps'
 
 vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
 vi.mock('../src/platform', () => ({ isPcApp: () => true, sealsLocalData: () => false }))
+const lock = { on: false }
+vi.mock('../src/appLock', () => ({ isLocked: () => lock.on }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }))
 vi.mock('../src/hardware', () => ({ onHardwareChange: () => {} }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }))
 vi.stubGlobal('window', new EventTarget())
@@ -71,7 +74,9 @@ test('nothing is saved before the PIN; then all of it, and the same minute is ad
   app = await start()
   app.recordApps(reading(0, { game: [10, 10], other: [5, 0] }, [], 30))
   await app.keepHardwareApps()
-  expect(app.hardwareApps()).toEqual({
+  expect(app.appsSince(0)).toEqual({
+    locked: false,
+    since: 0,
     minutes: [{ minute: START, reads: 2, apps: { game: [40, 100, START], other: [5, 0, START] }, closed: [] }],
     names: { game: 'The game', other: 'The other' },
   })
@@ -90,11 +95,11 @@ test('a save writes only the hours that changed; every restart finds the same mi
   app.recordApps(reading(200, { game: [1, 1] }))
   await app.saveApps(START + 200)
   expect(written).toEqual([[0, 3]]) // the oldest one too: it loses its first minutes
-  const { minutes } = app.hardwareApps()
+  const all = app.appsSince(0)
   at(200)
   app = await start()
   await app.keepHardwareApps()
-  expect(app.hardwareApps().minutes).toEqual(minutes)
+  expect(app.appsSince(0)).toEqual(all)
 })
 
 test('with the module off, a day later nothing is left on the disk', async () => {
@@ -107,5 +112,19 @@ test('with the module off, a day later nothing is left on the disk', async () =>
   expect((await app.db.hardwareApps.toArray()).map((hour) => hour.id - HOUR)).toEqual([1])
   await app.saveApps(START + 26 * 60)
   expect(await app.db.hardwareApps.count()).toBe(0)
-  expect(app.hardwareApps()).toEqual({ minutes: [], names: {} })
+  expect(app.appsSince(0)).toEqual({ locked: false, since: 0, minutes: [], names: {} })
+})
+
+test('the graph gets the minutes it asks for, with their names; none while SyncR is locked', () => {
+  app.recordApps(reading(0, { game: [30, 90] }))
+  app.recordApps(reading(1, { other: [5, 0] }))
+  expect(app.appsSince(START + 1)).toEqual({
+    locked: false,
+    since: START + 1,
+    minutes: [{ minute: START + 1, reads: 1, apps: { other: [5, 0, START] }, closed: [] }],
+    names: { other: 'The other' },
+  })
+  lock.on = true
+  expect(app.appsSince(0)).toEqual({ locked: true })
+  lock.on = false
 })

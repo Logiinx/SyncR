@@ -80,6 +80,7 @@ fn main() {
     "performance_overlay_config",
     "performance_overlay_pick_app",
     "widget_menu",
+    "hardware_graph_apps",
     "phone_pair_start",
     "phone_pair_cancel",
     "phone_link_key",

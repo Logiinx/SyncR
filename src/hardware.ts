@@ -228,6 +228,7 @@ export interface MenuChoice {
   change?: Partial<HardwareSettings>
   hide?: boolean
   saveHistory?: boolean // the graph opened: it reads the history saved
+  apps?: number // the graph asks for the busy apps since this minute (hardwareApps.ts answers)
   preview?: Partial<HardwareSettings> | null // shown on the widget, not saved (null: back to the saved one)
 }
 
