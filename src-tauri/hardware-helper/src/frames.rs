@@ -44,6 +44,7 @@ const RECENT: u64 = 2 * SECOND; // the real frames are only needed over the last
 const PAUSE: u64 = 2 * SECOND;
 const GRAPH_STEP: u64 = SECOND / 10;
 const GRAPH_POINTS: u64 = 100;
+const MOST_TOGETHER: f64 = 8.0; // pictures per real frame; more would be a wrong count
 // Any program can write such events: never more than this is kept
 const MOST_CHAINS: usize = 16;
 const MOST_TIMES: usize = 120_000; // a minute at 2000 pictures a second
@@ -113,11 +114,14 @@ impl Seen {
       per_second(self.real.iter().filter(|(time, number)| within(*time) && numbers.insert(*number)).map(|(time, _)| *time))
     };
 
-    let mut waits: Vec<u64> = times.iter().zip(times.iter().skip(1)).map(|(before, after)| after - before).collect();
+    // Generated pictures can be handed over right after their real one: a long wait, then tiny ones,
+    // though the screen shows them evenly. Each wait is shared by as many pictures as a real frame gives.
+    let together = real.map_or(1.0, |real| (shown / real).round().clamp(1.0, MOST_TOGETHER)) as usize;
+    let mut waits: Vec<u64> = waits(times, together).map(|(_, _, wait)| wait).collect();
     waits.sort_unstable();
     // The wait that only the slowest one in `part` goes past, once there are enough to say so
     let low = |part: usize| (waits.len() >= part).then(|| SECOND as f64 / waits[waits.len() - 1 - waits.len() / part] as f64);
-    Some(Stats { shown, real, low1: low(100), low01: low(1000), graph: graph(times) })
+    Some(Stats { shown, real, low1: low(100), low01: low(1000), graph: graph(times, together) })
   }
 }
 
@@ -133,13 +137,18 @@ fn per_second(times: impl Iterator<Item = u64>) -> Option<f64> {
   (count >= 2 && span > 0).then(|| (count - 1) as f64 * SECOND as f64 / span as f64)
 }
 
+// From each picture to the one `together` later: when both came, and the wait for one picture
+fn waits(times: &VecDeque<u64>, together: usize) -> impl Iterator<Item = (u64, u64, u64)> + '_ {
+  times.iter().zip(times.iter().skip(together)).map(move |(before, after)| (*before, *after, (after - before) / together as u64))
+}
+
 // Its steps start at round tenths of a second, so the line moves along without changing shape
-fn graph(times: &VecDeque<u64>) -> Vec<u32> {
+fn graph(times: &VecDeque<u64>, together: usize) -> Vec<u32> {
   let mut points = vec![0; GRAPH_POINTS as usize];
   let Some(newest) = times.back() else { return points };
   let first = (newest / GRAPH_STEP + 1).saturating_sub(GRAPH_POINTS);
-  for (before, after) in times.iter().zip(times.iter().skip(1)) {
-    let wait = ((after - before) / 1000) as u32; // at most PAUSE
+  for (before, after, wait) in waits(times, together) {
+    let wait = (wait / 1000) as u32; // at most PAUSE
     // A long wait fills every step it covers
     for step in (before / GRAPH_STEP + 1).min(after / GRAPH_STEP).max(first)..=after / GRAPH_STEP {
       let point = &mut points[(step - first) as usize];
@@ -500,6 +509,33 @@ mod tests {
       seen.real = (0..120).map(|index| (START + index * SECOND / 60, index)).flat_map(|frame| [frame, frame]).collect();
     }
     assert!(near(stats(START + 2 * SECOND).unwrap().real, 60.0));
+
+    // Frame generation, its pictures handed over 1 ms after the real one: steady numbers all the same,
+    // and one real frame that takes 5 times longer still shows
+    for (made, stutter) in [(2, false), (3, false), (4, false), (2, true)] {
+      watch(12);
+      let (mut time, mut frames) = (START, VecDeque::new());
+      for frame in 0..1000 {
+        time += SECOND / 36 * if stutter && frame == 950 { 5 } else { 1 };
+        frames.push_back((time, frame));
+        for index in 0..made {
+          picture(12, time + index * SECOND / 1000, 1, 0);
+        }
+      }
+      if let Some(seen) = lock().as_mut() {
+        seen.real = frames;
+      }
+      let seen = stats(time + SECOND / 100).unwrap();
+      let steady = (36 * made) as f64;
+      assert!((seen.shown - steady).abs() < 3.0 && near(seen.real, 36.0) && near(seen.low1, steady), "{made}: {seen:?}");
+      let usual = 10_000 / (36 * made as u32);
+      let longest = *seen.graph.iter().max().unwrap();
+      if stutter {
+        assert!(near(seen.low01, steady / 5.0) && longest.abs_diff(usual * 5) < 5, "{seen:?}");
+      } else {
+        assert!(near(seen.low01, steady) && seen.graph.iter().all(|wait| wait.abs_diff(usual) <= 1), "{made}: {seen:?}");
+      }
+    }
 
     // The graphics kernel: apart from DirectX, per window, failed pictures and other programs left out
     watch(10);
