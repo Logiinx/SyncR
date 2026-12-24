@@ -126,6 +126,14 @@ function ReminderPopup() {
     setReaderSize(null)
   }, [locked])
 
+  // The open email's card went (Mail or its account turned off): back to the cards, or no other
+  // email could be opened
+  useEffect(() => {
+    if (openKey === null || open) return
+    setOpenKey(null)
+    setReaderSize(null)
+  }, [openKey, open])
+
   // A spinner on the card, only if preparing takes a moment (not downloaded yet)
   const [slow, setSlow] = useState(false)
   useEffect(() => {

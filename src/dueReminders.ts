@@ -9,6 +9,7 @@ import { eventId, listEventAlerts, markAlertDone, markedElsewhere, MISSED_MS, sn
 import { REMINDERS_TAB } from './reminders'
 import { ignoreAlertKey, notCheapEnough, priceEventGame } from './priceWatch'
 import { clearCalendarOnPhone } from './phoneNotices'
+import { write } from './localState'
 
 // What is due right now, used by the cards (ReminderAlerts.tsx) and the desktop pop-up
 // (ReminderPopup.tsx): the alerts of Google Calendar events (eventAlerts.ts).
@@ -88,7 +89,7 @@ async function runCheck(onDone: (startedAt: number) => void) {
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
   await Promise.race([Promise.allSettled([refreshEvents(), syncAndWait()]), wait(CHECK_MAX_MS)])
   await wait(CHECK_SETTLE_MS)
-  localStorage.setItem(CHECKED_KEY, String(startedAt))
+  write(CHECKED_KEY, startedAt) // storage full: goes on without (throwing here would end the checks, so the cards)
   checking = false
   onDone(startedAt)
 }

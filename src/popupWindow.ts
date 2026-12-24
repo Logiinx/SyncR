@@ -98,7 +98,6 @@ export function popupPageOf(): ScreenFor | null {
   const labels = [new URLSearchParams(location.search).get('view'), isPcApp() ? getCurrentWindow().label : null]
   return labels.includes(POPUP_LABEL) ? 'popup' : labels.includes(PHONE_POPUP_LABEL) ? 'phone' : null
 }
-export const isPopupPage = () => popupPageOf() !== null
 
 // The screen a pop-up shows on (Settings): the chosen one while it's plugged in, else the
 // main one. Keeps the chosen screen's name and spot up to date (also called once at start, so
@@ -183,11 +182,13 @@ export async function popupPlacer(of: ScreenFor = 'popup') {
 }
 
 // Per window: opening = being created; wanted = something to show (false once all is done: a
-// pop-up still opening then closes)
-const state: Record<ScreenFor, { opening: boolean; wanted: boolean }> = {
-  popup: { opening: false, wanted: false },
-  phone: { opening: false, wanted: false },
+// pop-up still opening then closes); closing = being closed: a new one waits for its end, or it would
+// take the old one for a pop-up that's there
+const state: Record<ScreenFor, { opening: boolean; wanted: boolean; closing: Promise<void> | null }> = {
+  popup: { opening: false, wanted: false, closing: null },
+  phone: { opening: false, wanted: false, closing: null },
 }
+const GONE_CHECKS = 40 // every 25 ms: Windows takes a moment to really close one
 
 async function openPopup(of: ScreenFor, onError: () => void) {
   // Marked at once: two changes in a row (e.g. reminders and emails loading at start) must not
@@ -196,7 +197,8 @@ async function openPopup(of: ScreenFor, onError: () => void) {
   state[of].opening = true
   let created = false
   try {
-    if (await WebviewWindow.getByLabel(labelOf(of))) return
+    await state[of].closing
+    if (!state[of].wanted || (await WebviewWindow.getByLabel(labelOf(of)))) return
     await createPopup(of, onError)
     created = true // "opening" ends when Tauri says it's there (createPopup)
   } finally {
@@ -245,11 +247,23 @@ async function createPopup(of: ScreenFor, onError: () => void) {
 }
 
 async function closePopup(of: ScreenFor) {
-  await (await WebviewWindow.getByLabel(labelOf(of)))?.destroy()
+  const popup = await WebviewWindow.getByLabel(labelOf(of))
+  if (!popup || state[of].wanted) return // something new to show meanwhile: it stays
+  const close = async () => {
+    await popup.destroy()
+    for (let i = 0; i < GONE_CHECKS && (await WebviewWindow.getByLabel(labelOf(of))); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+  }
+  const closing = close().catch((error) => console.error(error)).finally(() => {
+    if (state[of].closing === closing) state[of].closing = null
+  })
+  state[of].closing = closing
+  await closing
 }
 
-// Opens or closes one pop-up window
-function keepPopup(of: ScreenFor, wanted: boolean, onError: () => void) {
+// Opens or closes one pop-up window (exported for tests/popupKeep.test.ts)
+export function keepPopup(of: ScreenFor, wanted: boolean, onError: () => void) {
   state[of].wanted = wanted
   if (wanted) openPopup(of, onError).catch(onError)
   else closePopup(of).catch((error) => console.error(error))
