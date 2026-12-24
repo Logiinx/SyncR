@@ -6,6 +6,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** les dernières vidéos d’une chaîne s’ouvrent en douceur : sans flash, images d’un coup
+- **Petites corrections :** cadres bien visibles dans les règles des dossiers, nom entier du dossier au survol
+
+**Application**
+- **Petites corrections :** noms entiers au survol, petits boutons plus nets sous la souris
 
 ## [3.1.0] - 2026-12-24
 

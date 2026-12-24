@@ -6,6 +6,10 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Better:** a channel’s latest videos open smoothly: no flash, pictures all at once
+- **Small fixes:** boxes on the folder rules page easy to see, full folder names on hover
+
+**App**
+- **Small fixes:** full names on hover, small buttons clearer under the mouse
 
 ## [3.1.0] - 2026-12-24
 
