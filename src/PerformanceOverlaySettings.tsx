@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import AddAppRow from './AddAppRow'
 import { useAdminHelper } from './adminHelper'
@@ -132,6 +132,8 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
 function OverlayApps() {
   const apps = useOverlayApps()
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  // The apps open now give the list the icon sizes it misses (SyncR's scale or a screen changed)
+  useEffect(() => void readAppsToAdd().catch(console.error), [])
   return (
     <>
       {apps.map((app, index) => (
