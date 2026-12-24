@@ -556,8 +556,8 @@ export const settings = {
   'After the number.': 'Après le nombre.',
   'Of the box behind the numbers.': 'Du fond derrière les nombres.',
   'Over the game, it can add a small delay.': 'Sur le jeu, il peut ajouter un petit délai.',
-  'With anything over a full screen game, Windows may need a little longer to show each frame: about 10 ms on some screens. On your other screen, it adds no delay, and it sits in that screen’s corner, also for an app in a window.':
-    'Dès que quelque chose est posé sur un jeu en plein écran, Windows peut mettre un peu plus de temps à afficher chaque image : environ 10 ms sur certains écrans. Sur votre autre écran, il n’ajoute aucun délai, et il se place dans le coin de cet écran, même pour une application dans une fenêtre.',
+  'With anything over a full screen game, Windows may need a little longer to show each frame: about 10 ms on some screens, or while a video plays with NVIDIA’s RTX Video Super Resolution. On your other screen, it adds no delay, and it sits in that screen’s corner, also for an app in a window.':
+    'Dès que quelque chose est posé sur un jeu en plein écran, Windows peut mettre un peu plus de temps à afficher chaque image : environ 10 ms sur certains écrans, ou pendant qu’une vidéo est lue avec RTX Video Super Resolution de NVIDIA. Sur votre autre écran, il n’ajoute aucun délai, et il se place dans le coin de cet écran, même pour une application dans une fenêtre.',
   'The game’s': 'Celui du jeu',
   'Your other screen': 'Votre autre écran',
   'The game': 'Le jeu',

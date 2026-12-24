@@ -90,7 +90,7 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
             draws={monitors < 2 ? undefined : 'screen'}
             value={monitors < 2 ? t('Needs 2 screens') : undefined}
             desc={t('Over the game, it can add a small delay.')}
-            about={t('With anything over a full screen game, Windows may need a little longer to show each frame: about 10 ms on some screens. On your other screen, it adds no delay, and it sits in that screen’s corner, also for an app in a window.')}
+            about={t('With anything over a full screen game, Windows may need a little longer to show each frame: about 10 ms on some screens, or while a video plays with NVIDIA’s RTX Video Super Resolution. On your other screen, it adds no delay, and it sits in that screen’s corner, also for an app in a window.')}
           >
             <select value={settings.otherScreen ? 'other' : 'game'} disabled={monitors < 2} onChange={(e) => savePerformanceOverlay({ otherScreen: e.target.value === 'other' })}>
               <option value="game">{t('The game’s')}</option>
