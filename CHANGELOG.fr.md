@@ -6,6 +6,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** les dernières vidéos d’une chaîne s’ouvrent en douceur : sans flash, images d’un coup
+- **Corrigé :** YouTube : « Aller à un moment » et l’heure au survol ne faisaient rien
+- **Corrigé :** YouTube : les sous-titres lents à arriver s’éteignaient aussitôt
 - **Corrigé :** Tout marquer comme vu prenait toutes les vidéos, pas seulement celles affichées
 - **Corrigé :** Effacer les vidéos vues ignorait la recherche et les effaçait toutes
 - **Corrigé :** le bouton Suivre des dernières vidéos d’une chaîne ne pouvait pas être validé
@@ -13,9 +15,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** alertes pour des vidéos déjà ajoutées, mises en file ou ouvertes
 - **Corrigé :** une vidéo ajoutée à une file d’attente pleine en disparaissait
 - **Corrigé :** Annuler pendant la recherche d’une chaîne ou d’une playlist l’ajoutait quand même
+- **Corrigé :** vidéos Twitch prises pour réservées aux abonnés quand Twitch était surchargé
 - **Corrigé :** l’épisode suivant ne rejoignait pas toujours la file d’attente
 - **Corrigé :** les titres plus clairs repartaient dans les dernières vidéos d’une chaîne
-- **Petites corrections :** cadres des règles, nom entier des dossiers, nombre de vidéos glissées
+- **Petites corrections :** règles et noms des dossiers, nombre de vidéos glissées, jeux des lives Twitch
 
 **Application**
 - **Amélioré :** téléphone : mises à jour en un appui, sans la question d’Android

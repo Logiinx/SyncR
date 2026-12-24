@@ -6,6 +6,8 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Better:** a channel’s latest videos open smoothly: no flash, pictures all at once
+- **Fixed:** YouTube: “Go to a time” and the time of day on hover did nothing
+- **Fixed:** YouTube: subtitles went back off when they were slow to arrive
 - **Fixed:** Mark all as watched took every video, not only those shown
 - **Fixed:** Clear watched videos ignored the search and cleared them all
 - **Fixed:** the Follow button of a channel’s latest videos couldn’t be confirmed
@@ -13,9 +15,10 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** pop-ups for videos you had already added, queued or opened
 - **Fixed:** a video added to a full Queue disappeared from it
 - **Fixed:** Cancel while a channel or playlist was being looked up still added it
+- **Fixed:** Twitch videos taken for subscribers only when Twitch was busy
 - **Fixed:** the next episode sometimes didn’t join the Queue
 - **Fixed:** clearer titles went back to the originals in a channel’s latest videos
-- **Small fixes:** clearer boxes in folder rules, full folder names, count on dragged videos
+- **Small fixes:** clearer folder rules, full folder names, drag count, games of Twitch lives
 
 **App**
 - **Better:** phone: updates install with one tap, without Android’s question
