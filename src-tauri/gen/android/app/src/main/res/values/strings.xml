@@ -84,6 +84,13 @@
         <item quantity="one">%1$d file sent to %2$s</item>
         <item quantity="other">%1$d files sent to %2$s</item>
     </plurals>
+    <!-- %3$s: the file(s) that couldn't be read, "photo.jpg" or files_and_more -->
+    <string name="files_sent_partly">%1$d of %2$d sent: couldn’t read %3$s</string>
+    <string name="files_received_partly">%1$d of %2$d received: couldn’t read %3$s</string>
+    <plurals name="files_and_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more files</item>
+    </plurals>
     <string name="files_received">Received in %1$s · %2$s</string>
     <string name="files_open">Open</string>
     <string name="files_show">Show</string>
@@ -99,6 +106,6 @@
     <string name="files_not_received_cancelled">Not received: cancelled on %1$s</string>
     <string name="files_not_received_full">Not received: no space left on this phone</string>
     <string name="files_not_received_not_saved">Not received: the save folder couldn’t be used</string>
-    <string name="files_not_received_not_sent">Not received: %1$s couldn’t read a file</string>
+    <string name="files_not_received_not_sent">Not received: %1$s couldn’t read the files</string>
     <string name="files_not_received_lost">Not received: the link was cut</string>
 </resources>

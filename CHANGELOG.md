@@ -7,7 +7,9 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **New:** Keyboard language: add an app from its program’s file (PC only)
 - **Better:** widget themes named like the app’s: Dark gray, OLED (PC only)
+- **Better:** a file that can’t be read no longer stops the others (phone ↔ PC)
 - **Fixed:** sending files from the phone to the PC
+- **Fixed:** phone: signing in could offer “Send to PC” or “Add to Board”
 - **Fixed:** Spotify’s widget settings grayed while full screen uses them (PC only)
 - **Small fixes:** overlay’s locked checkboxes and narrow window, French text cut in Spotify (PC only)
 

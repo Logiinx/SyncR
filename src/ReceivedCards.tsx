@@ -58,7 +58,7 @@ function ReceivedCard({ card, fading }: { card: Received; fading: boolean }) {
               </span>
             </span>
           </span>
-          <span className={`received-line${failed ? ' failed' : ''}`} title={card.state === 'received' ? card.folder : line}>
+          <span className={`received-line${failed || card.missed > 0 ? ' failed' : ''}`} title={card.missed > 0 ? `${line}\n${card.folder}` : card.state === 'received' ? card.folder : line}>
             {line}
           </span>
           {card.state === 'receiving' && (

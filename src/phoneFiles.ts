@@ -28,7 +28,8 @@ export interface Batch {
 }
 export type Reason = 'cancelled' | 'cancelled-there' | 'lost' | 'unreadable' | 'not-sent' | 'full' | 'not-saved' | 'not-connected' | 'no-answer'
 // Sends (`out`) and the phone's files coming in (phoneReceived.ts); `items`, `folder`, `files`,
-// `bytes`: what was saved, with "done" of a received batch
+// `bytes`: what was saved, with "done" of a received batch; `missed`: with "done", how many files
+// couldn't be read (skipped, the others arrived), `name` the first one's
 export type FilesEvent = {
   id: number
   out: boolean
@@ -43,6 +44,7 @@ export type FilesEvent = {
   folder?: string
   files?: number
   bytes?: number
+  missed?: number
   explorer?: boolean
 }
 export interface SendRow {
@@ -54,7 +56,8 @@ export interface SendRow {
   total: number
   speed: number | null // bytes a second, once known
   reason: Reason | null
-  name: string | null // the unreadable file's
+  name: string | null // the unreadable file's (the first one's)
+  missed: number // sent, but this many files couldn't be read
   explorer: boolean // sent from Explorer's Send to
 }
 
@@ -105,7 +108,7 @@ export function speedOf(id: number, done: number) {
 function fromExplorer(row: SendRow | undefined) {
   if (!row?.explorer || document.hasFocus()) return
   const phone = currentPairing()?.name ?? ''
-  if (row.state === 'failed') return showFilesNote(sendLine(row), true)
+  if (row.state === 'failed' || row.missed > 0) return showFilesNote(sendLine(row), true)
   const one = row.batch?.count === 1 && row.batch.items[0]
   showFilesNote(one ? t('{file} sent to {name}', { file: one, name: phone }) : plural(row.batch?.files ?? 0, '{n} file sent to {name}', '{n} files sent to {name}', { name: phone }), false)
 }
@@ -118,15 +121,16 @@ function onEvent(event: FilesEvent) {
   const explorer = event.explorer ?? false
   switch (event.what) {
     case 'queued':
-      change([...rows, { id, paths: event.paths ?? [], batch: event.batch ?? null, state: 'waiting', done: 0, total: event.batch?.bytes ?? 0, speed: null, reason: null, name: null, explorer }])
+      change([...rows, { id, paths: event.paths ?? [], batch: event.batch ?? null, state: 'waiting', done: 0, total: event.batch?.bytes ?? 0, speed: null, reason: null, name: null, missed: 0, explorer }])
       return
     case 'progress':
       update(id, { state: 'sending', done: event.done ?? 0, total: event.total ?? 0, speed: speedOf(id, event.done ?? 0) })
       return
     case 'done':
       samples.delete(id)
-      update(id, { state: 'sent' })
+      update(id, { state: 'sent', missed: event.missed ?? 0, name: event.name ?? null })
       fromExplorer(rowOf(id))
+      if (event.missed) return // stays until closed: a file is missing there
       setTimeout(() => remove(id), SENT_SECONDS * 1000)
       return
     case 'failed': {
@@ -135,7 +139,7 @@ function onEvent(event: FilesEvent) {
       const failed = { state: 'failed' as const, reason: event.reason ?? 'lost', name: event.name ?? null, speed: null }
       if (rows.some((row) => row.id === id)) update(id, failed)
       // Failed before it was queued (a file it couldn't read)
-      else change([...rows, { id, paths: event.paths ?? [], batch: null, done: 0, total: 0, explorer, ...failed }])
+      else change([...rows, { id, paths: event.paths ?? [], batch: null, done: 0, total: 0, missed: 0, explorer, ...failed }])
       fromExplorer(rowOf(id))
     }
   }
@@ -162,9 +166,9 @@ export function pickOnPhone(folder: boolean) {
   void invoke('phone_files_pick', { folder }).catch((error) => console.error('Phone files:', error))
 }
 
-// The row's ✕: cancels a send (also one still waiting), or takes a failed row away
+// The row's ✕: cancels a send (also one still waiting), or takes an ended row away
 export function closeSend(row: SendRow) {
-  if (row.state === 'failed') remove(row.id)
+  if (row.state === 'failed' || row.state === 'sent') remove(row.id)
   else void invoke('phone_files_cancel', { id: row.id }).catch((error) => console.error('Phone files:', error))
 }
 
@@ -213,14 +217,22 @@ export function progressLine(done: number, total: number, speed: number | null) 
   return parts.join(' · ')
 }
 
-// The line under the name; failed = shown in red, sent in green
+// The files that couldn't be read while the others went: "photo.jpg", "photo.jpg and 2 more"
+export function missedNames(missed: number, name: string | null) {
+  const file = name || t('a file')
+  return missed > 1 ? plural(missed - 1, '{file} and {n} more', '{file} and {n} more files', { file }) : file
+}
+
+// The line under the name; failed (or a file missing) = shown in red, sent in green
 export function sendLine(row: SendRow): string {
   const phone = currentPairing()?.name ?? ''
   switch (row.state) {
     case 'waiting':
       return t('Waiting…')
-    case 'sent':
-      return t('Sent')
+    case 'sent': {
+      const total = row.batch?.files ?? 0
+      return row.missed > 0 ? t('{n} of {total} sent: couldn’t read {file}', { n: total - row.missed, total, file: missedNames(row.missed, row.name) }) : t('Sent')
+    }
     case 'sending':
       return progressLine(row.done, row.total, row.speed)
   }

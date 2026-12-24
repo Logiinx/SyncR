@@ -121,7 +121,8 @@ impl Listener for Files {
 /// (Downloads\SyncR by default). Everything is told to the page as "phone-files" events, to every
 /// window (the receiving card shows in the phone's pop-up): `id`, `out` (sending or receiving),
 /// `what` = queued (with `batch`; sending: `paths`), progress (`done`, `total`), done (receiving: `items` saved,
-/// `folder`), failed (`reason`: a `Failure` name, `name` for "unreadable").
+/// `folder`, `files`, `bytes`; both: `missed`, how many files couldn't be read, `name` the first one's),
+/// failed (`reason`: a `Failure` name, `name` for "unreadable").
 #[cfg(desktop)]
 pub mod pc {
   use super::*;
@@ -250,7 +251,7 @@ pub mod pc {
     };
     app.state::<PcFiles>().cancels.lock().unwrap().remove(&id);
     match result {
-      Ok(()) => tell(app, json!({ "id": id, "out": true, "what": "done" })),
+      Ok(missed) => tell(app, json!({ "id": id, "out": true, "what": "done", "missed": missed.files, "name": missed.name })),
       Err(failure) => failed(app, id, true, &failure),
     }
   }
@@ -376,7 +377,7 @@ pub mod pc {
       Ok(saved) => {
         let items: Vec<String> = saved.items.iter().map(|path| path.to_string_lossy().into_owned()).collect();
         let folder = folder.to_string_lossy();
-        tell(app, json!({ "id": id, "out": false, "what": "done", "items": items, "folder": folder, "files": saved.files, "bytes": saved.bytes }));
+        tell(app, json!({ "id": id, "out": false, "what": "done", "items": items, "folder": folder, "files": saved.files, "bytes": saved.bytes, "missed": saved.missed.files, "name": saved.missed.name }));
       }
       Err(failure) => failed(app, id, false, &failure),
     }
@@ -650,7 +651,7 @@ pub mod phone {
         }
       };
       self.keeper.want(By::Sender, false);
-      self.ended(id, true, result.map(|()| json!({})));
+      self.ended(id, true, result.map(|missed| json!({ "missed": missed.files, "name": missed.name })));
     }
 
     // The PC has files for the phone: fetches transfer `number` (on its own thread)
@@ -667,7 +668,7 @@ pub mod phone {
       };
       let result = result.map(|saved| {
         let items: Vec<String> = saved.items.iter().map(|path| path.to_string_lossy().into_owned()).collect();
-        json!({ "items": items, "folder": folder.to_string_lossy(), "files": saved.files, "bytes": saved.bytes })
+        json!({ "items": items, "folder": folder.to_string_lossy(), "files": saved.files, "bytes": saved.bytes, "missed": saved.missed.files, "name": saved.missed.name })
       });
       self.ended(id, false, result);
     }
@@ -750,7 +751,7 @@ mod tests {
     let outgoing = file_transfer::prepare(&[from.join("a.txt")]).unwrap();
     let cancel = Cancel::default();
     let connection = pc.offer(&outgoing.batch, &cancel).unwrap();
-    assert_eq!(file_transfer::send(connection, &outgoing, &cancel, |_| {}), Ok(()));
+    assert_eq!(file_transfer::send(connection, &outgoing, &cancel, |_| {}), Ok(file_transfer::Missed::default()));
     assert_eq!(received.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(1));
     assert_eq!(std::fs::read(to.join("a.txt")).unwrap(), b"hello");
     let _ = std::fs::remove_dir_all(from);

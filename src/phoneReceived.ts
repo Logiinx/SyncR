@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { plural, t } from './i18n'
 import { fileSize } from './mailFiles'
-import { baseName, progressLine, speedOf, type Batch, type FilesEvent, type Reason } from './phoneFiles'
+import { baseName, missedNames, progressLine, speedOf, type Batch, type FilesEvent, type Reason } from './phoneFiles'
 import { currentPairing } from './phoneLink'
 import { isPcApp } from './platform'
 
@@ -30,6 +30,8 @@ export interface Received {
   folder: string // received: where
   bytes: number // received: in all
   reason: Reason | null // failed: why
+  missed: number // received, but this many files couldn't be read on the phone
+  missedName: string | null // the first one's name
   problem: boolean // Open or Show in folder didn't work (moved or deleted since)
 }
 
@@ -120,6 +122,8 @@ function onEvent(event: FilesEvent) {
         folder: '',
         bytes: 0,
         reason: null,
+        missed: 0,
+        missedName: null,
         problem: false,
       }
       save([...load(), card])
@@ -132,14 +136,14 @@ function onEvent(event: FilesEvent) {
       update(id, { done: event.done ?? 0, total: event.total ?? 0, speed: speedOf(id, event.done ?? 0) })
       return
     case 'done':
-      update(id, { state: 'received', shown: true, at: now, items: event.items ?? [], folder: event.folder ?? '', bytes: event.bytes ?? 0 })
+      update(id, { state: 'received', shown: true, at: now, items: event.items ?? [], folder: event.folder ?? '', bytes: event.bytes ?? 0, missed: event.missed ?? 0, missedName: event.name ?? null })
       return
     case 'failed': {
       if (event.reason === 'cancelled') return remove(id) // the card's ✕: nothing more to say
       const failed = { state: 'failed' as const, shown: true, at: now, reason: event.reason ?? 'lost' }
       if (load().some((card) => card.id === id)) return update(id, failed)
       // Failed before it said what it holds (the save folder couldn't be made)
-      save([...load(), { id, phone: currentPairing()?.name ?? '', batch: null, done: 0, total: 0, speed: null, items: [], folder: '', bytes: 0, problem: false, ...failed }])
+      save([...load(), { id, phone: currentPairing()?.name ?? '', batch: null, done: 0, total: 0, speed: null, items: [], folder: '', bytes: 0, missed: 0, missedName: null, problem: false, ...failed }])
     }
   }
 }
@@ -204,12 +208,16 @@ export function receivedTitle(card: Received) {
 // "Downloads\SyncR" for a folder in the user's own folder (the whole path in the tooltip)
 export const shortFolder = (folder: string) => folder.replace(/^[a-z]:\\users\\[^\\]+\\/i, '')
 
-// The line under the name; failed = shown in red
+// The line under the name; failed (or a file missing) = shown in red
 export function receivedLine(card: Received): string {
   switch (card.state) {
     case 'receiving':
       return progressLine(card.done, card.total, card.speed)
     case 'received':
+      if (card.missed > 0) {
+        const total = card.batch?.files ?? 0
+        return t('{n} of {total} received: couldn’t read {file}', { n: total - card.missed, total, file: missedNames(card.missed, card.missedName) })
+      }
       return t('Received in {folder} · {size}', { folder: shortFolder(card.folder), size: fileSize(card.bytes) })
   }
   switch (card.reason) {
@@ -220,7 +228,7 @@ export function receivedLine(card: Received): string {
     case 'not-saved':
       return t('Not received: the save folder couldn’t be used')
     case 'not-sent':
-      return t('Not received: {name} couldn’t read a file', { name: card.phone })
+      return t('Not received: {name} couldn’t read the files', { name: card.phone })
     default:
       return t('Not received: the link was cut')
   }

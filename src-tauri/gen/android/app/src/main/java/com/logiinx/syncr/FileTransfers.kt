@@ -32,7 +32,7 @@ import java.util.concurrent.Executors
 // Every transfer's events come here: while one runs, TransferService keeps SyncR going (screen
 // off too) and shows the progress notification with Cancel, once a transfer has run 1 s. Then:
 // received = a notification (tap or Open opens it, Show the folder); sent = Android's bubble
-// (SyncR not on screen; its row says it otherwise); failed = a notification that stays.
+// (SyncR not on screen; its row says it otherwise); failed, or some files couldn't be read = a notification that stays.
 // Notifications off: transfers still work, nothing shows.
 object FileTransfers {
   private const val PROGRESS = "transfers" // channel: the progress notification
@@ -297,18 +297,28 @@ object FileTransfers {
     val reason = event.optString("reason")
     if (reason == "cancelled") return
     if (event.optString("what") == "done") {
-      if (out) {
+      if (out && event.optInt("missed") > 0) {
+        announce(context, event.getLong("id"), title, partly(context, R.string.files_sent_partly, transfer?.files ?: 0, event), R.drawable.ic_alert, null)
+      } else if (out) {
         val files = transfer?.files ?: 0
         val text = if (transfer?.one != false) context.getString(R.string.files_sent, title, pc(context))
           else context.resources.getQuantityString(R.plurals.files_sent_many, files, files, pc(context))
         if (!MainActivity.onScreen) Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
       } else {
-        received(context, event.getLong("id"), title, event)
+        received(context, event.getLong("id"), title, transfer?.files ?: 0, event)
       }
       return
     }
     val line = if (out) notSent(context, reason, event.optString("name")) else notReceived(context, reason)
     announce(context, event.getLong("id"), title, line, R.drawable.ic_alert, null)
+  }
+
+  // "32 of 33 sent: couldn't read photo.jpg" ("... photo.jpg and 2 more")
+  private fun partly(context: Context, line: Int, files: Int, event: JSONObject): String {
+    val missed = event.optInt("missed")
+    val first = event.optString("name")
+    val names = if (missed > 1) context.resources.getQuantityString(R.plurals.files_and_more, missed - 1, first, missed - 1) else first
+    return context.getString(line, files - missed, files, names)
   }
 
   private fun notSent(context: Context, reason: String, name: String): String {
@@ -335,11 +345,12 @@ object FileTransfers {
 
   // "Received in Download/SyncR · 18 MB": tap or Open opens it (the folder for several), Show
   // opens the folder
-  private fun received(context: Context, id: Long, title: String, event: JSONObject) {
+  private fun received(context: Context, id: Long, title: String, files: Int, event: JSONObject) {
     val items = event.optJSONArray("items") ?: JSONArray()
     val paths = ArrayList((0 until items.length()).map { items.getString(it) })
     val folder = event.optString("folder")
-    val line = context.getString(R.string.files_received, "Download/SyncR", size(context, event.optLong("bytes")))
+    val line = if (event.optInt("missed") > 0) partly(context, R.string.files_received_partly, files, event)
+      else context.getString(R.string.files_received, "Download/SyncR", size(context, event.optLong("bytes")))
     fun action(show: Boolean, code: Int): PendingIntent {
       val intent = Intent(context, OpenReceived::class.java)
         .putStringArrayListExtra(OpenReceived.PATHS, paths)

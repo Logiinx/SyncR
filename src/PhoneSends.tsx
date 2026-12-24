@@ -4,12 +4,14 @@ import { closeSend, sendLine, sendTitle, tryAgain, type SendRow } from './phoneF
 
 // The sends at the top of the 📱 list (phoneFiles.ts; mockup phone-send.html 2A): name, how far
 // it is and the speed, a bar, ✕ to cancel; "Sent" in green, then gone; failed = red line, Try
-// again and ✕.
+// again and ✕; sent but for files that couldn't be read = red line and ✕.
 export function PhoneSends({ rows }: { rows: SendRow[] }) {
   return (
     <>
       {rows.map((row) => {
         const line = sendLine(row)
+        const ended = row.state === 'failed' || row.state === 'sent'
+        const red = row.state === 'failed' || row.missed > 0
         const share = row.total > 0 ? Math.min(1, row.done / row.total) : 0
         return (
           <div key={row.id} className="phone-send">
@@ -20,7 +22,7 @@ export function PhoneSends({ rows }: { rows: SendRow[] }) {
               <div className="phone-send-name" title={row.paths.join('\n')}>
                 {sendTitle(row)}
               </div>
-              <div className={`phone-send-line${row.state === 'sent' ? ' ok' : row.state === 'failed' ? ' failed' : ''}`} title={line}>
+              <div className={`phone-send-line${red ? ' failed' : row.state === 'sent' ? ' ok' : ''}`} title={line}>
                 {line}
               </div>
               {(row.state === 'waiting' || row.state === 'sending') && (
@@ -34,12 +36,12 @@ export function PhoneSends({ rows }: { rows: SendRow[] }) {
                 {t('Try again')}
               </button>
             )}
-            {row.state !== 'sent' && (
+            {(row.state !== 'sent' || row.missed > 0) && (
               <button
                 className="phone-send-close"
                 onClick={() => closeSend(row)}
-                title={row.state === 'failed' ? t('Close') : t('Cancel')}
-                aria-label={row.state === 'failed' ? t('Close') : t('Cancel')}
+                title={ended ? t('Close') : t('Cancel')}
+                aria-label={ended ? t('Close') : t('Cancel')}
               >
                 <X size={15} />
               </button>

@@ -5,12 +5,15 @@
 // and the phone asks PULL with that transfer's number. Files are streamed piece by piece (no
 // size limit); a folder comes with everything inside it. A name already taken in the receiving
 // folder gets " (1)" (never replaced). A transfer that doesn't finish (cancelled on either side,
-// connection lost, storage full) removes everything it had saved: all or nothing.
+// connection lost, storage full) removes everything it had saved. A file the sender can't read is
+// skipped, the others still go (user, 2026-12-24), and both sides say which; none readable: failed.
 //
 // Messages on a file connection (first byte), their own set (not the link's):
 // phone → PC: PUSH · PULL (8 bytes: the transfer's number)
 // sender → receiver: BATCH (JSON `Batch`) · DIR (path) · FILE (8 bytes: size, then path) ·
-//   DATA (the file's next bytes, after its FILE) · DONE · FAILED (couldn't read a file)
+//   DATA (the file's next bytes, after its FILE) · SKIP (8 bytes: how many of its bytes won't come,
+//   then path: a file it couldn't read, instead of its FILE or after some of its DATA) · DONE ·
+//   FAILED (couldn't read any file; older apps: one file)
 // receiver → sender: SAVED · FAILED (1 byte: FULL or NOT_WRITTEN)
 // either way: CANCEL (then the connection closes)
 // Paths use '/', relative to the receiving folder; the receiver cleans every part (`clean`).
@@ -32,6 +35,7 @@ const BATCH: u8 = b'B';
 const DIR: u8 = b'd';
 const FILE: u8 = b'f';
 const DATA: u8 = b'.';
+const SKIP: u8 = b'k';
 const DONE: u8 = b'E';
 const SAVED: u8 = b's';
 const FAILED: u8 = b'x';
@@ -59,9 +63,9 @@ pub enum Failure {
   CancelledThere,
   /// The connection broke, or the other side went silent
   Lost,
-  /// The sender couldn't read this file or folder (gone, locked, changed while sending)
+  /// The sender couldn't read this file or folder, and has no other (gone, locked, changed while sending)
   Unreadable(String),
-  /// The other side couldn't read one of its files
+  /// The other side couldn't read its files
   NotSent,
   /// The receiver's storage is full
   Full,
@@ -112,6 +116,22 @@ pub struct Saved {
   pub items: Vec<PathBuf>,
   pub files: u64,
   pub bytes: u64,
+  pub missed: Missed,
+}
+
+/// The files the sender couldn't read, while the others arrived
+#[derive(Debug, Default, PartialEq, Clone)]
+pub struct Missed {
+  pub files: u64,
+  /// The first one's name
+  pub name: Option<String>,
+}
+
+impl Missed {
+  fn add(&mut self, path: &str) {
+    self.files += 1;
+    self.name.get_or_insert_with(|| path.rsplit('/').next().unwrap_or(path).to_string());
+  }
 }
 
 // --- Connecting ----------------------------------------------------------------------------
@@ -233,23 +253,30 @@ impl Outgoing {
 }
 
 /// Lists what the chosen files and folders hold (folders with everything inside them; links
-/// inside a folder are skipped, so a folder linking to itself can't loop)
+/// inside a folder are skipped, so a folder linking to itself can't loop). One that can't be read
+/// is listed too, so its turn skips it and both sides count it; nothing else to send: fails here.
 pub fn prepare(items: &[PathBuf]) -> Result<Outgoing, Failure> {
   let mut entries = Vec::new();
   let mut names = Vec::new();
+  let mut unreadable = Vec::new();
   for item in items {
     let shown = item.to_string_lossy().into_owned();
     let Some(name) = item.file_name().map(|name| name.to_string_lossy().into_owned()) else {
       return Err(Failure::Unreadable(shown)); // a drive's root
     };
-    let meta = fs::metadata(item).map_err(|_| Failure::Unreadable(name.clone()))?;
-    if meta.is_dir() {
-      walk(item, &name, &mut entries)?;
-    } else {
-      entries.push(Entry::File { path: name.clone(), from: item.clone(), size: meta.len() });
+    match fs::metadata(item) {
+      Ok(meta) if meta.is_dir() => walk(item, &name, &mut entries, &mut unreadable),
+      Ok(meta) => entries.push(Entry::File { path: name.clone(), from: item.clone(), size: meta.len() }),
+      Err(_) => unreadable.push(missing(&name)),
     }
     names.push(name);
   }
+  if let Some(Entry::File { path, .. }) = unreadable.first()
+    && !entries.iter().any(|entry| matches!(entry, Entry::File { .. }))
+  {
+    return Err(Failure::Unreadable(path.clone()));
+  }
+  entries.append(&mut unreadable);
   Ok(Outgoing::new(entries, names, Box::new(|path: &Path| File::open(path))))
 }
 
@@ -287,27 +314,32 @@ pub fn listed(list: Vec<Listed>, open: Opener) -> Outgoing {
   Outgoing::new(entries, names, open)
 }
 
-fn walk(folder: &Path, path: &str, entries: &mut Vec<Entry>) -> Result<(), Failure> {
-  let unreadable = || Failure::Unreadable(path.to_string());
-  entries.push(Entry::Dir(path.to_string()));
-  let mut children = fs::read_dir(folder).and_then(|list| list.collect::<io::Result<Vec<_>>>()).map_err(|_| unreadable())?;
-  children.sort_by_key(|child| child.file_name());
-  for child in children {
-    let kind = child.file_type().map_err(|_| unreadable())?;
-    let child_path = format!("{path}/{}", child.file_name().to_string_lossy());
-    if kind.is_dir() {
-      walk(&child.path(), &child_path, entries)?;
-    } else if kind.is_file() {
-      let size = child.metadata().map_err(|_| Failure::Unreadable(child_path.clone()))?.len();
-      entries.push(Entry::File { path: child_path, from: child.path(), size });
-    }
-  }
-  Ok(())
+// A file or folder that couldn't be read when listed: no address, so it's skipped at its turn even
+// if it's back by then (its size isn't known: it would arrive empty)
+fn missing(path: &str) -> Entry {
+  Entry::File { path: path.to_string(), from: PathBuf::new(), size: 0 }
 }
 
-/// Sends `outgoing` and waits until the other side says it's all saved. `progress` is told the
-/// bytes sent so far.
-pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut progress: impl FnMut(Progress)) -> Result<(), Failure> {
+fn walk(folder: &Path, path: &str, entries: &mut Vec<Entry>, unreadable: &mut Vec<Entry>) {
+  let Ok(mut children) = fs::read_dir(folder).and_then(|list| list.collect::<io::Result<Vec<_>>>()) else {
+    return unreadable.push(missing(path));
+  };
+  entries.push(Entry::Dir(path.to_string()));
+  children.sort_by_key(|child| child.file_name());
+  for child in children {
+    let child_path = format!("{path}/{}", child.file_name().to_string_lossy());
+    match child.file_type().and_then(|kind| Ok((kind, child.metadata()?.len()))) {
+      Ok((kind, _)) if kind.is_dir() => walk(&child.path(), &child_path, entries, unreadable),
+      Ok((kind, size)) if kind.is_file() => entries.push(Entry::File { path: child_path, from: child.path(), size }),
+      Ok(_) => {}
+      Err(_) => unreadable.push(missing(&child_path)),
+    }
+  }
+}
+
+/// Sends `outgoing` and waits until the other side says it's all saved; gives the files it couldn't
+/// read. `progress` is told the bytes sent (or skipped) so far.
+pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut progress: impl FnMut(Progress)) -> Result<Missed, Failure> {
   let Connection { mut sender, mut receiver } = connection;
   *cancel.closer.lock().unwrap() = Some(sender.closer().map_err(|_| Failure::Lost)?);
 
@@ -328,6 +360,7 @@ pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut pr
 
   let total = outgoing.batch.bytes;
   let mut done = 0u64;
+  let mut missed = Missed::default();
   let mut every = Every(None);
   let result = (|| {
     // Before each message: stopped here or there? After a failed send: why?
@@ -354,18 +387,24 @@ pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut pr
       match entry {
         Entry::Dir(path) => message(&mut sender, &[&[DIR], path.as_bytes()].concat())?,
         Entry::File { path, from, size } => {
-          let unreadable = |sender: &mut Sender| {
-            let _ = sender.send(&[FAILED]);
-            Failure::Unreadable(path.clone())
+          let mut left = *size;
+          let mut skip = |sender: &mut Sender, left: u64| {
+            missed.add(path);
+            message(sender, &[&[SKIP], &left.to_be_bytes()[..], path.as_bytes()].concat())
           };
-          let Ok(file) = (outgoing.open)(from) else { return Err(unreadable(&mut sender)) };
+          let Ok(file) = (outgoing.open)(from) else {
+            skip(&mut sender, left)?;
+            done += left;
+            continue;
+          };
           message(&mut sender, &[&[FILE], &size.to_be_bytes()[..], path.as_bytes()].concat())?;
           let mut file = file.take(*size);
-          let mut left = *size;
           while left > 0 {
             let want = CHUNK.min(left as usize);
             if file.read_exact(&mut buffer[1..=want]).is_err() {
-              return Err(unreadable(&mut sender)); // shorter than listed: changed meanwhile
+              skip(&mut sender, left)?; // shorter than listed: changed meanwhile
+              done += left;
+              break;
             }
             message(&mut sender, &buffer[..=want])?;
             left -= want as u64;
@@ -377,11 +416,15 @@ pub fn send(connection: Connection, outgoing: &Outgoing, cancel: &Cancel, mut pr
         }
       }
     }
+    if missed.files > 0 && missed.files == outgoing.batch.files {
+      let _ = sender.send(&[FAILED]);
+      return Err(Failure::Unreadable(missed.name.clone().unwrap_or_default()));
+    }
     message(&mut sender, &[DONE])?;
     progress(Progress { done, total });
     match answers.recv_timeout(ANSWER_TIME) {
       _ if cancel.asked() => Err(Failure::Cancelled),
-      Ok(Some(answer)) if answer == [SAVED] => Ok(()),
+      Ok(Some(answer)) if answer == [SAVED] => Ok(missed.clone()),
       Ok(answer) => Err(there(answer)),
       Err(_) => Err(Failure::Lost),
     }
@@ -409,8 +452,10 @@ pub fn receive(
     return Err(Failure::Cancelled);
   }
   let mut saving = Saving { folder: folder.to_path_buf(), tops: HashMap::new(), files: Vec::new(), dirs: Vec::new(), items: Vec::new() };
-  let mut done = 0u64;
-  let mut files = 0u64;
+  let mut done = 0u64; // saved or skipped, for the progress
+  let mut saved = 0u64; // bytes
+  let mut files = 0u64; // come or skipped
+  let mut missed = Missed::default();
   let result = (|| {
     let mut next = || receiver.receive().map_err(|_| if cancel.asked() { Failure::Cancelled } else { Failure::Lost });
     let first = next()?;
@@ -434,8 +479,10 @@ pub fn receive(
           if files > batch.files {
             return Err(Failure::Lost);
           }
-          let mut file = saving.file(&text(&rest[8..])?)?;
+          let path = text(&rest[8..])?;
+          let mut file = saving.file(&path)?;
           let mut left = size;
+          let mut skipped = false;
           while left > 0 {
             let message = next()?;
             match message.split_first() {
@@ -447,12 +494,33 @@ pub fn receive(
                   progress(Progress { done, total: batch.bytes });
                 }
               }
+              // The rest can't be read: what came of it goes
+              Some((&SKIP, _)) => {
+                missed.add(&path);
+                done += left;
+                skipped = true;
+                break;
+              }
               Some((&CANCEL, [])) => return Err(Failure::CancelledThere),
               Some((&FAILED, [])) => return Err(Failure::NotSent),
               _ => return Err(Failure::Lost),
             }
           }
-          file.flush().map_err(|error| write_failure(&error))?;
+          if skipped {
+            drop(file); // closed first: Windows doesn't remove an open file
+            saving.undo_last();
+          } else {
+            file.flush().map_err(|error| write_failure(&error))?;
+            saved += size;
+          }
+        }
+        SKIP if rest.len() > 8 => {
+          files += 1;
+          if files > batch.files {
+            return Err(Failure::Lost);
+          }
+          missed.add(&text(&rest[8..])?);
+          done = done.saturating_add(u64::from_be_bytes(rest[..8].try_into().unwrap()));
         }
         DONE if rest.is_empty() => break,
         CANCEL if rest.is_empty() => return Err(Failure::CancelledThere),
@@ -471,7 +539,7 @@ pub fn receive(
   };
   let result = match result {
     Ok(()) => match sender.send(&[SAVED]) {
-      Ok(()) => Ok(Saved { items: saving.items.clone(), files, bytes: done }),
+      Ok(()) => Ok(Saved { items: saving.items.clone(), files: files - missed.files, bytes: saved, missed }),
       Err(_) => Err(Failure::Lost), // the sender can't know: it shows it failed, so this side too
     },
     Err(failure) => {
@@ -560,6 +628,15 @@ impl Saving {
       self.items.push(path);
     }
     Ok(file)
+  }
+
+  // Removes the last file (its sender couldn't read it to the end)
+  fn undo_last(&mut self) {
+    let Some(file) = self.files.pop() else { return };
+    let _ = fs::remove_file(&file);
+    if self.items.last() == Some(&file) {
+      self.items.pop();
+    }
   }
 
   // Removes what was saved: files, then the folders made, deepest first (only if empty: never
@@ -720,7 +797,7 @@ mod tests {
     found
   }
 
-  fn transfer(items: &[PathBuf], to: &Path) -> (Result<(), Failure>, Result<Saved, Failure>, Vec<Progress>) {
+  fn transfer(items: &[PathBuf], to: &Path) -> (Result<Missed, Failure>, Result<Saved, Failure>, Vec<Progress>) {
     let (phone, pc) = pair();
     let outgoing = prepare(items).unwrap();
     let to = to.to_path_buf();
@@ -742,7 +819,7 @@ mod tests {
     fs::write(from.join("Photos/2026/b.jpg"), b"bbbb").unwrap();
     let items = [from.join("big.bin"), from.join("empty.txt"), from.join("Photos")];
     let (sent, saved, progress) = transfer(&items, &to);
-    assert_eq!(sent, Ok(()));
+    assert_eq!(sent, Ok(Missed::default()));
     let saved = saved.unwrap();
     assert_eq!(saved.items, vec![to.join("big.bin"), to.join("empty.txt"), to.join("Photos")]);
     assert_eq!((saved.files, saved.bytes), (4, 300_007));
@@ -774,7 +851,7 @@ mod tests {
     let to = folder("listed-to");
     let into = to.to_path_buf();
     let receiving = thread::spawn(move || receive(pc, &into, &Cancel::default(), |_| {}, |_| {}));
-    assert_eq!(send(phone, &outgoing, &Cancel::default(), |_| {}), Ok(()));
+    assert_eq!(send(phone, &outgoing, &Cancel::default(), |_| {}), Ok(Missed::default()));
     let saved = receiving.join().unwrap().unwrap();
     assert_eq!(saved.items, vec![to.join("photo.jpg"), to.join("Trip")]);
     let expected: Vec<(String, Vec<u8>)> = vec![
@@ -942,7 +1019,7 @@ mod tests {
         thread::sleep(Duration::from_millis(1500));
       }
     });
-    assert_eq!(sent, Ok(()));
+    assert_eq!(sent, Ok(Missed::default()));
     assert!(receiving.join().unwrap().is_ok());
     assert_eq!(tree(&to), tree(&from));
   }
@@ -969,20 +1046,109 @@ mod tests {
     assert!(tree(&to).is_empty(), "{:?}", tree(&to));
   }
 
-  #[test]
-  fn a_file_gone_while_sending_stops_both_sides() {
-    let from = folder("gone-from");
-    let to = folder("gone-to");
-    fs::write(from.join("a.txt"), b"a").unwrap();
-    fs::write(from.join("b.txt"), b"b").unwrap();
-    let outgoing = prepare(&[from.join("a.txt"), from.join("b.txt")]).unwrap();
-    fs::remove_file(from.join("b.txt")).unwrap();
+  // Sends `outgoing`: what each side says
+  fn send_over(outgoing: &Outgoing, to: &Path) -> (Result<Missed, Failure>, Result<Saved, Failure>, Vec<Progress>) {
     let (phone, pc) = pair();
+    let to = to.to_path_buf();
+    let receiving = thread::spawn(move || {
+      let mut seen = Vec::new();
+      (receive(pc, &to, &Cancel::default(), |_| {}, |progress| seen.push(progress)), seen)
+    });
+    let sent = send(phone, outgoing, &Cancel::default(), |_| {});
+    let (saved, seen) = receiving.join().unwrap();
+    (sent, saved, seen)
+  }
+
+  fn missed(files: u64, name: &str) -> Missed {
+    Missed { files, name: Some(name.to_string()) }
+  }
+
+  #[test]
+  fn a_file_that_cant_be_read_is_skipped() {
+    // First, in the middle and last; one inside a folder
+    for gone in ["a.txt", "Trip/b.txt", "z.txt"] {
+      let from = folder("skip-from");
+      let to = folder("skip-to");
+      fs::create_dir(from.join("Trip")).unwrap();
+      for (name, text) in [("a.txt", "aa"), ("Trip/b.txt", "bbb"), ("Trip/c.txt", "c"), ("z.txt", "zzzz")] {
+        fs::write(from.join(name), text).unwrap();
+      }
+      let outgoing = prepare(&[from.join("a.txt"), from.join("Trip"), from.join("z.txt")]).unwrap();
+      fs::remove_file(from.join(gone)).unwrap(); // after the list was made
+      let (sent, saved, seen) = send_over(&outgoing, &to);
+      let name = gone.rsplit('/').next().unwrap();
+      assert_eq!(sent, Ok(missed(1, name)), "{gone}");
+      let saved = saved.unwrap();
+      assert_eq!(saved.missed, missed(1, name));
+      let bytes: usize = tree(&from).iter().map(|(_, bytes)| bytes.len()).sum();
+      assert_eq!((saved.files, saved.bytes), (3, bytes as u64), "{gone}");
+      assert_eq!(saved.items.len(), if gone.contains('/') { 3 } else { 2 });
+      assert_eq!(tree(&to), tree(&from), "{gone}");
+      assert_eq!(seen.last(), Some(&Progress { done: 10, total: 10 })); // the bar still ends full
+    }
+  }
+
+  #[test]
+  fn a_file_cut_short_meanwhile_leaves_nothing() {
+    let from = folder("short-from");
+    let to = folder("short-to");
+    fs::write(from.join("big.bin"), vec![7u8; 300_000]).unwrap();
+    fs::write(from.join("ok.txt"), b"ok").unwrap();
+    let outgoing = prepare(&[from.join("big.bin"), from.join("ok.txt")]).unwrap();
+    fs::write(from.join("big.bin"), vec![7u8; 100_000]).unwrap();
+    let (sent, saved, _) = send_over(&outgoing, &to);
+    assert_eq!(sent, Ok(missed(1, "big.bin")));
+    let saved = saved.unwrap();
+    assert_eq!((saved.files, saved.bytes, saved.missed), (1, 2, missed(1, "big.bin")));
+    assert_eq!(saved.items, vec![to.join("ok.txt")]);
+    assert_eq!(tree(&to), vec![("ok.txt".to_string(), b"ok".to_vec())]); // not the cut one
+  }
+
+  #[test]
+  fn no_file_readable_fails_on_both_sides() {
+    let from = folder("none-from");
+    let to = folder("none-to");
+    fs::create_dir(from.join("Trip")).unwrap();
+    for name in ["Trip/a.txt", "b.txt"] {
+      fs::write(from.join(name), b"x").unwrap();
+    }
+    let outgoing = prepare(&[from.join("Trip"), from.join("b.txt")]).unwrap();
+    fs::remove_file(from.join("Trip/a.txt")).unwrap();
+    fs::remove_file(from.join("b.txt")).unwrap();
+    let (sent, saved, _) = send_over(&outgoing, &to);
+    assert_eq!(sent, Err(Failure::Unreadable("a.txt".into())));
+    assert_eq!(saved, Err(Failure::NotSent));
+    assert!(tree(&to).is_empty(), "{:?}", tree(&to)); // the folder too
+  }
+
+  #[test]
+  fn a_file_missing_from_the_start_is_counted() {
+    let from = folder("start-from");
+    let to = folder("start-to");
+    fs::write(from.join("a.txt"), b"a").unwrap();
+    let outgoing = prepare(&[from.join("gone.txt"), from.join("a.txt"), from.join("gone too.txt")]).unwrap();
+    assert_eq!(outgoing.batch.files, 3);
+    fs::write(from.join("gone.txt"), b"back").unwrap(); // back meanwhile: never sent as an empty file
+    let (sent, saved, _) = send_over(&outgoing, &to);
+    assert_eq!(sent, Ok(missed(2, "gone.txt")));
+    assert_eq!(saved.unwrap().missed, missed(2, "gone.txt"));
+    assert_eq!(tree(&to), vec![("a.txt".to_string(), b"a".to_vec())]);
+  }
+
+  // An older app stops at the first file it can't read
+  #[test]
+  fn an_older_sender_that_gives_up_still_reads_as_not_sent() {
+    let to = folder("older");
+    let (mut phone, pc) = pair();
     let receiving = {
       let to = to.to_path_buf();
       thread::spawn(move || receive(pc, &to, &Cancel::default(), |_| {}, |_| {}))
     };
-    assert_eq!(send(phone, &outgoing, &Cancel::default(), |_| {}), Err(Failure::Unreadable("b.txt".into())));
+    let batch = Batch { files: 2, bytes: 2, items: vec!["a.txt".into()], count: 2 };
+    phone.sender.send(&[&[BATCH], &serde_json::to_vec(&batch).unwrap()[..]].concat()).unwrap();
+    phone.sender.send(&[&[FILE], &1u64.to_be_bytes()[..], b"a.txt"].concat()).unwrap();
+    phone.sender.send(&[DATA, b'a']).unwrap();
+    phone.sender.send(&[FAILED]).unwrap();
     assert_eq!(receiving.join().unwrap(), Err(Failure::NotSent));
     assert!(tree(&to).is_empty());
   }

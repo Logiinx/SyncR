@@ -77,6 +77,13 @@
         <item quantity="many">%1$d fichiers envoyés à %2$s</item>
         <item quantity="other">%1$d fichiers envoyés à %2$s</item>
     </plurals>
+    <string name="files_sent_partly">%1$d sur %2$d envoyés : impossible de lire %3$s</string>
+    <string name="files_received_partly">%1$d sur %2$d reçus : impossible de lire %3$s</string>
+    <plurals name="files_and_more">
+        <item quantity="one">%1$s et %2$d autre</item>
+        <item quantity="many">%1$s et %2$d autres</item>
+        <item quantity="other">%1$s et %2$d autres</item>
+    </plurals>
     <string name="files_received">Reçu dans %1$s · %2$s</string>
     <string name="files_open">Ouvrir</string>
     <string name="files_show">Afficher</string>
@@ -92,7 +99,7 @@
     <string name="files_not_received_cancelled">Non reçu : annulé sur %1$s</string>
     <string name="files_not_received_full">Non reçu : plus de place sur ce téléphone</string>
     <string name="files_not_received_not_saved">Non reçu : le dossier d’enregistrement est inutilisable</string>
-    <string name="files_not_received_not_sent">Non reçu : %1$s n’a pas pu lire un fichier</string>
+    <string name="files_not_received_not_sent">Non reçu : %1$s n’a pas pu lire les fichiers</string>
     <string name="files_not_received_lost">Non reçu : la liaison a été coupée</string>
     <!-- AppLock.kt -->
     <string name="lock_title">SyncR est verrouillé</string>
