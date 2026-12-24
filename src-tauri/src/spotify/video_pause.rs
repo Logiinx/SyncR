@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 // Opening another video closes the player and opens a new one: no music in between
 const GONE_FOR: Duration = Duration::from_millis(1500);
+// Still playing this long after it was asked to pause: it didn't
+const PAUSES_IN: Duration = Duration::from_secs(3);
 
 #[derive(PartialEq, Debug)]
 pub enum Do {
@@ -17,6 +19,7 @@ pub enum Do {
 #[derive(Default)]
 pub struct Hold {
   paused: bool,  // by SyncR
+  still_playing: Option<Instant>, // asked to pause, not paused yet, seen since then
   playing: bool, // Spotify, at the last look
   players: Vec<Player>, // those heard since they opened
   left_alone: Option<(bool, String)>, // the player and video Spotify was started by hand over
@@ -42,6 +45,7 @@ impl Hold {
       return None;
     }
     self.paused = true;
+    self.still_playing = None;
     Some(Do::Pause)
   }
 
@@ -63,6 +67,11 @@ impl Hold {
 
   // Asked each second. open: whether that player (true: the trailer's) is still open.
   pub fn check(&mut self, open: impl Fn(bool) -> bool, now: Instant) -> Option<Do> {
+    if !(self.paused && self.playing) {
+      self.still_playing = None;
+    } else if now.duration_since(*self.still_playing.get_or_insert(now)) >= PAUSES_IN {
+      self.paused = false; // Spotify didn't take it: a pause from now on is by hand
+    }
     if self.players.is_empty() {
       return None;
     }
@@ -150,6 +159,31 @@ mod tests {
     hold.spotify(Some(true));
     hold.spotify(Some(false));
     assert_eq!(close(&mut hold), None);
+  }
+
+  #[test]
+  fn a_pause_spotify_did_not_take_is_forgotten() {
+    let mut hold = Hold::default();
+    hold.spotify(Some(true));
+    assert_eq!(hold.heard(false, "a".into(), true, true), Some(Do::Pause));
+    let now = Instant::now();
+    hold.spotify(Some(true)); // still playing
+    assert_eq!(hold.check(|_| true, now), None);
+    assert_eq!(hold.check(|_| true, now + PAUSES_IN), None);
+    hold.spotify(Some(false)); // paused by hand
+    assert_eq!(close(&mut hold), None);
+  }
+
+  #[test]
+  fn a_slow_pause_still_counts() {
+    let mut hold = Hold::default();
+    hold.spotify(Some(true));
+    hold.heard(false, "a".into(), true, true);
+    let now = Instant::now();
+    assert_eq!(hold.check(|_| true, now), None);
+    hold.spotify(Some(false));
+    assert_eq!(hold.check(|_| true, now + PAUSES_IN), None);
+    assert_eq!(close(&mut hold), Some(Do::Play));
   }
 
   #[test]
