@@ -143,7 +143,7 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
           </>
         ) : (
           <>
-            <span className="battery-popup-percent">{last ? `${corrected != null ? '~' : ''}${percentText(shown)}` : '—'}</span>
+            <span className="battery-popup-percent">{last ? `${corrected != null ? '~' : ''}${percentText(shown)}` : '–'}</span>
             {corrected != null && last && <span className="battery-popup-reads">{t('(reads {percent})', { percent: percentText(last.percent) })}</span>}
             {/* The word is in the line below ("Charging since…"): here only the bolt, so "(reads …)" fits */}
             {charging && (
@@ -305,8 +305,8 @@ function Charges({ history }: { history: History }) {
               <tr key={cycle.unplugged}>
                 <td>{dayMonth(cycle.unplugged)}</td>
                 <td>{cycle.done ? length : t('{length} (now)', { length })}</td>
-                <td className={drainedFast(cycle, cycles) ? 'fast' : undefined}>{rate == null ? '—' : rateText(rate)}</td>
-                <td>{fall == null ? '—' : fall > 0 ? `−${percentText(fall)}` : fall < 0 ? `+${percentText(-fall)}` : percentText(0)}</td>
+                <td className={drainedFast(cycle, cycles) ? 'fast' : undefined}>{rate == null ? '–' : rateText(rate)}</td>
+                <td>{fall == null ? '–' : fall > 0 ? `−${percentText(fall)}` : fall < 0 ? `+${percentText(-fall)}` : percentText(0)}</td>
               </tr>
             )
           })}

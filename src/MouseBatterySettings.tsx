@@ -41,7 +41,7 @@ export default function MouseBatterySection() {
           desc={t('Checked every minute through the receiver.')}
           about={t('While the mouse sleeps, the last level stays.')}
         >
-          <span className={`settings-status${status?.answering ? ' ok' : ''}`}>{settings.on ? battery : '—'}</span>
+          <span className={`settings-status${status?.answering ? ' ok' : ''}`}>{settings.on ? battery : '–'}</span>
         </SettingRow>
         {last && settings.on && (
           <SettingRow label={t('Last reading')} desc={status?.answering ? undefined : t('Asleep or out of reach')}>

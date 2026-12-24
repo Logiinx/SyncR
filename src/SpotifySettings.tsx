@@ -56,7 +56,7 @@ export default function SpotifySection() {
         </SettingRow>
         <SettingRow label={t('Now playing')}>
           {!settings.on ? (
-            <span className="settings-status">—</span>
+            <span className="settings-status">–</span>
           ) : song === undefined ? (
             <span className="settings-status">…</span>
           ) : song === null ? (

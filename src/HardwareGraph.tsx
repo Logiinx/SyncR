@@ -183,7 +183,7 @@ export default function HardwareGraph({ anchor, x, y, send, onSettings, onClose 
     return t('Nothing yet: tick a temperature in the widget’s menu, What to show.')
   }
   const text = (sensor: HistorySensor, n: number | null) => {
-    if (n === null) return '—'
+    if (n === null) return '–'
     if (sensor.endsWith('Load')) return percentText(decimal(n, 0))
     if (!isHot(sensor)) return t('{n} W', { n: decimal(n, 0) })
     return settings.fahrenheit ? t('{n} °F', { n: decimal(toFahrenheit(n), 0) }) : t('{n} °C', { n: decimal(n, 0) })
@@ -288,7 +288,7 @@ function Why({ story, at }: { story: Story; at: number | null }) {
         <i className={`key ${sensor}`} />
         {name(sensor)}
       </div>
-      {apps.length === 0 && <div className="dim">—</div>}
+      {apps.length === 0 && <div className="dim">–</div>}
       {apps.map((app) => (
         <div key={app.name} className="busy-app" title={app.real}>
           <span>{app.name}</span>

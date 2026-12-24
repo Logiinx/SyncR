@@ -46,7 +46,7 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
       label={sensorLabel(sensor)}
       value={sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperNote(helper, failed) : undefined}
     >
-      <span className={`settings-status${HEAT_CLASS[heatLevel(sensor)] ?? ''}`}>{readings ? (valueText(sensor, readings) ?? '—') : '…'}</span>
+      <span className={`settings-status${HEAT_CLASS[heatLevel(sensor)] ?? ''}`}>{readings ? (valueText(sensor, readings) ?? '–') : '…'}</span>
       <input
         type="checkbox"
         aria-label={t('Show in the widget')}
