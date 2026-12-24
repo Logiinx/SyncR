@@ -28,7 +28,13 @@ function GameDialog({ id, focusWatch, onClose, onRemove }: { id: string; focusWa
   const game = useLiveQuery(() => db.games.get(id), [id])
   // Its release event in Google Calendar (games.ts), shown under the release date while it exists
   const releaseEvent = useLiveQuery(async () => (game ? db.events.get(releaseEventId(game)) : undefined), [game?.igdbId])
-  if (!game) return null
+  // Removed on the other device while it's open: closes, or what's typed here would be lost
+  const removed = !!game?.deleted
+  useEffect(() => {
+    if (removed) onClose()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [removed])
+  if (!game || removed) return null
   return <GameDetails game={game} releaseEvent={releaseEvent} focusWatch={focusWatch} onClose={onClose} onRemove={onRemove} />
 }
 

@@ -107,7 +107,8 @@ export function dragPlayOrder(event: ReactPointerEvent<HTMLElement>, onDrop: (fr
 
   function place() {
     const zoom = currentZoom()
-    const scrolled = (page?.scrollTop ?? 0) - startScroll
+    // In screen pixels like the mouse (scrollTop is in the page's own)
+    const scrolled = ((page?.scrollTop ?? 0) - startScroll) * zoom
     item.style.transform = `translate(${(pointer.x - start.x) / zoom}px, ${(pointer.y - start.y + scrolled) / zoom}px)`
     // The nearest place to the mouse, among the places measured at the start
     const at = { x: pointer.x, y: pointer.y + scrolled }
@@ -148,6 +149,7 @@ export function dragPlayOrder(event: ReactPointerEvent<HTMLElement>, onDrop: (fr
     frame = requestAnimationFrame(tick)
   }
   function onMove(e: PointerEvent) {
+    if (!(e.buttons & 1)) return onUp(e) // let go where the page couldn't see it: back where it was
     pointer.x = e.clientX
     pointer.y = e.clientY
     if (!started && Math.hypot(pointer.x - start.x, pointer.y - start.y) > START) begin()
