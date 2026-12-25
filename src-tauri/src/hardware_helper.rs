@@ -11,7 +11,8 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime};
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
 
 #[allow(dead_code)] // the helper uses some of these that SyncR doesn't
@@ -35,7 +36,18 @@ pub struct Reader {
   supported: bool,
   client: Option<Client>,
   missing: Option<(Instant, &'static str)>, // no helper to ask: since when, and why
+  failures: u32, // failed readings in a row
+  answered: Option<SystemTime>, // its last answer
 }
+
+type Reading = (Option<f64>, Option<f64>, &'static str); // °C, W, why not
+
+// The helper opens PawnIO once per connection: after this many failed readings in a row (PawnIO was
+// updated), a new connection opens it again
+const MOST_FAILURES: u32 = 5;
+// The power is measured since the answer before. Longer ago than this (the PC slept, which can set the
+// CPU's own counter back to 0), it's wrong. By the clock on the wall: it goes on during sleep.
+const TOO_LONG: Duration = Duration::from_secs(30);
 
 // A missing helper is looked for again only this often (not on every reading), or at once after
 // a set-up or removal (RETRY_NOW)
@@ -44,11 +56,10 @@ static RETRY_NOW: AtomicBool = AtomicBool::new(false);
 
 impl Reader {
   pub fn new() -> Reader {
-    Reader { supported: ryzen(), client: None, missing: None }
+    Reader { supported: ryzen(), client: None, missing: None, failures: 0, answered: None }
   }
 
-  // (°C, W, why not)
-  pub fn read(&mut self) -> (Option<f64>, Option<f64>, &'static str) {
+  pub fn read(&mut self) -> Reading {
     if !self.supported {
       return (None, None, UNSUPPORTED);
     }
@@ -82,18 +93,32 @@ impl Reader {
       self.client = None; // gone (stopped, or being updated): tried again next time
       return (None, None, NOT_RUNNING);
     };
-    let mut words = answer.split(' ');
-    if words.next() != Some(&shared::VERSION.to_string()) {
-      return (None, None, OUTDATED);
+    let (celsius, watts, state) = reading_from(&answer);
+    let before = self.answered.replace(SystemTime::now());
+    let recent = before.is_some_and(|at| at.elapsed().is_ok_and(|ago| ago < TOO_LONG));
+    self.failures = if state == FAILED { self.failures + 1 } else { 0 };
+    if state == NO_PAWNIO || self.failures >= MOST_FAILURES {
+      self.client = None;
+      self.missing = Some((Instant::now(), state));
+      self.failures = 0;
     }
-    // A number, or "-" when the helper couldn't read that one
-    let number = |word: &str| word.parse::<f64>().ok().filter(|n| n.is_finite());
-    match (words.next(), words.next(), words.next(), words.next()) {
-      (Some("ok"), Some(celsius), Some(watts), None) => (number(celsius), number(watts), OK),
-      (Some(shared::NO_PAWNIO), None, None, None) => (None, None, NO_PAWNIO),
-      (Some(shared::UNSUPPORTED), None, None, None) => (None, None, UNSUPPORTED),
-      _ => (None, None, FAILED),
-    }
+    (celsius, watts.filter(|_| recent), state)
+  }
+}
+
+// The helper's answer line (shared.rs)
+fn reading_from(answer: &str) -> Reading {
+  let mut words = answer.split(' ');
+  if words.next() != Some(&shared::VERSION.to_string()) {
+    return (None, None, OUTDATED);
+  }
+  // A number, or "-" when the helper couldn't read that one
+  let number = |word: &str| word.parse::<f64>().ok().filter(|n| n.is_finite());
+  match (words.next(), words.next(), words.next(), words.next()) {
+    (Some("ok"), Some(celsius), Some(watts), None) => (number(celsius), number(watts), OK),
+    (Some(shared::NO_PAWNIO), None, None, None) => (None, None, NO_PAWNIO),
+    (Some(shared::UNSUPPORTED), None, None, None) => (None, None, UNSUPPORTED),
+    _ => (None, None, FAILED),
   }
 }
 
@@ -375,11 +400,15 @@ impl Drop for Client {
 
 // --- Setting up and removing (each one admin prompt) ---
 
+// One admin prompt at a time: a switch turned on twice quickly would open two
+static ASKING: Mutex<()> = Mutex::new(());
+
 // Sets up (or updates) the helper. if_missing: only when it isn't set up yet (turning the module
 // on). Answers "ok", "declined" (the user said No), "failed", or why it can't (UNSUPPORTED...).
 #[tauri::command]
 pub async fn hardware_helper_setup(window: tauri::WebviewWindow, if_missing: bool) -> String {
   let result = tauri::async_runtime::spawn_blocking(move || {
+    let Ok(_asking) = ASKING.try_lock() else { return "declined" };
     if !ryzen() {
       return UNSUPPORTED;
     }
@@ -393,7 +422,17 @@ pub async fn hardware_helper_setup(window: tauri::WebviewWindow, if_missing: boo
     let mut arguments = std::ffi::OsString::from("--install \"");
     arguments.push(syncr.as_os_str());
     arguments.push("\"");
-    run_as_admin(&window, &arguments)
+    let result = run_as_admin(&window, &arguments);
+    // Windows starts it a moment later: Settings would say "Stopped" until its next look
+    if result == OK {
+      for _ in 0..30 {
+        if state() == OK {
+          break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+      }
+    }
+    result
   })
   .await;
   RETRY_NOW.store(true, Ordering::SeqCst);
@@ -403,7 +442,11 @@ pub async fn hardware_helper_setup(window: tauri::WebviewWindow, if_missing: boo
 
 #[tauri::command]
 pub async fn hardware_helper_remove(window: tauri::WebviewWindow) -> String {
-  let result = tauri::async_runtime::spawn_blocking(move || run_as_admin(&window, OsStr::new("--uninstall"))).await;
+  let result = tauri::async_runtime::spawn_blocking(move || {
+    let Ok(_asking) = ASKING.try_lock() else { return "declined" };
+    run_as_admin(&window, OsStr::new("--uninstall"))
+  })
+  .await;
   RETRY_NOW.store(true, Ordering::SeqCst);
   super::read_now();
   result.unwrap_or("failed").to_string()
@@ -480,6 +523,15 @@ fn run_as_admin(window: &tauri::WebviewWindow, arguments: &OsStr) -> &'static st
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn reads_the_temperature_answer() {
+    let read = |answer: &str| reading_from(&format!("{} {answer}", shared::VERSION));
+    assert_eq!(read("ok 52.125 88.5"), (Some(52.125), Some(88.5), OK));
+    assert_eq!(read("ok 52.125 -"), (Some(52.125), None, OK));
+    assert_eq!((read("nopawnio").2, read("unsupported").2, read("failed").2, read("ok 5").2), (NO_PAWNIO, UNSUPPORTED, FAILED, FAILED));
+    assert_eq!(reading_from("1 ok 52 88"), (None, None, OUTDATED));
+  }
 
   #[test]
   fn reads_the_frames_answer() {

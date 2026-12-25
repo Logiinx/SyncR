@@ -179,9 +179,38 @@ fn read_now() {
   }
 }
 
+// A library of the NVIDIA driver. One that stopped answering is opened again now and then: an update of
+// the driver leaves the open one silent for good.
+struct Library<T> {
+  opened: Option<Option<T>>, // None: not tried yet; Some(None): no NVIDIA GPU
+  silent: Option<Instant>,   // since when it gives nothing
+}
+
+const REOPEN: Duration = Duration::from_secs(60);
+
+impl<T> Library<T> {
+  const CLOSED: Library<T> = Library { opened: None, silent: None };
+
+  fn get(&mut self, open: impl FnOnce() -> Option<T>) -> Option<&T> {
+    if self.silent.is_some_and(|since| since.elapsed() >= REOPEN) {
+      *self = Self::CLOSED; // closed before it's opened again, so Windows takes the driver's new file
+    }
+    self.opened.get_or_insert_with(open).as_ref()
+  }
+
+  // After each read: whether it gave something
+  fn answered(&mut self, something: bool) {
+    if something {
+      self.silent = None;
+    } else {
+      self.silent.get_or_insert_with(Instant::now);
+    }
+  }
+}
+
 fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
-  let mut nvml: Option<Option<nvml::Nvml>> = None; // None: not tried yet; Some(None): no NVIDIA GPU
-  let mut nvapi: Option<Option<nvapi::NvApi>> = None; // the same
+  let mut nvml: Library<nvml::Nvml> = Library::CLOSED;
+  let mut nvapi: Library<nvapi::NvApi> = Library::CLOSED;
   let mut counters: Option<Option<counters::Counters>> = None;
   let mut helper: Option<helper::Reader> = None; // dropped when not asked for, so the helper rests
   let mut apps: Option<apps::Apps> = None; // dropped with the module off, also while the overlay reads on
@@ -206,7 +235,7 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
 
     let gpu = ["gpuTemp", "gpuMemTemp", "gpuLoad", "gpuPower", "gpuClock", "gpuMemClock", "gpuMemUsed", "gpuFan"].iter().any(|name| wants(name));
     if gpu {
-      if let Some(gpu) = nvml.get_or_insert_with(nvml::Nvml::open) {
+      if let Some(gpu) = nvml.get(nvml::Nvml::open) {
         readings.gpu_name = gpu.name.clone();
         if wants("gpuTemp") {
           readings.gpu_temp = gpu.temperature();
@@ -234,11 +263,14 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
           readings.gpu_fan_rpm = gpu.fan_rpm();
         }
       }
+      let r = &readings;
+      nvml.answered([r.gpu_temp, r.gpu_load, r.gpu_power, r.gpu_clock, r.gpu_mem_clock, r.gpu_mem_used, r.gpu_fan].iter().any(Option::is_some));
     }
     if asked("gpuMemTemp") {
-      readings.gpu_mem_temp = nvapi.get_or_insert_with(nvapi::NvApi::open).as_ref().and_then(|gpu| gpu.memory_temperature());
+      readings.gpu_mem_temp = nvapi.get(nvapi::NvApi::open).and_then(|gpu| gpu.memory_temperature());
+      nvapi.answered(readings.gpu_mem_temp.is_some());
     } else if page {
-      nvapi = None; // closes the library
+      nvapi = Library::CLOSED;
     }
     if wants("cpuLoad") || wants("cpuClock") {
       if let Some(cpu) = counters.get_or_insert_with(counters::Counters::open) {
@@ -275,7 +307,7 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
           gpu_temp: readings.gpu_temp,
           gpu_load: readings.gpu_load,
           gpu_memory: readings.gpu_mem_used.zip(readings.gpu_mem_total),
-          no_gpu: matches!(nvml, Some(None)),
+          no_gpu: matches!(nvml.opened, Some(None)),
         });
       }
     }
@@ -389,16 +421,23 @@ mod registry {
 // Windows' performance counters for the whole CPU, read by English name so they work in every
 // Windows language. "% Processor Utility" is what Task Manager shows as the CPU's load;
 // "% Processor Performance" is the clock as a share of the base clock (Task Manager's "Speed").
-// Both compare two reads: the first read after opening gives nothing.
+// Both compare two reads. Too close together they're wrong: up to 78 % right after opening on a PC at
+// 12 %, 53 % after 20 ms (measured), and the graph keeps the highest. Then: the ones before again.
 mod counters {
   use super::wide;
+  use std::cell::Cell;
   use std::ptr::null_mut;
+  use std::time::{Duration, Instant};
   use windows_sys::Win32::System::Performance::{
     PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterValue, PDH_FMT_COUNTERVALUE,
     PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
   };
 
+  type Values = (Option<f64>, Option<f64>); // load %, clock as % of the base clock
+  const APART: Duration = Duration::from_millis(300); // under the fastest speed (500 ms)
+
   pub struct Counters {
+    last: Cell<(Instant, Values)>, // the last read
     query: PDH_HQUERY,
     load: PDH_HCOUNTER,
     performance: PDH_HCOUNTER,
@@ -425,6 +464,7 @@ mod counters {
       let load = add(r"\Processor Information(_Total)\% Processor Utility");
       let performance = add(r"\Processor Information(_Total)\% Processor Performance");
       let counters = Counters {
+        last: Cell::new((Instant::now(), (None, None))),
         query,
         load: load.unwrap_or(null_mut()),
         performance: performance.unwrap_or(null_mut()),
@@ -433,16 +473,21 @@ mod counters {
       // The first sample, so the next read has something to compare with
       // query is open
       unsafe { PdhCollectQueryData(counters.query) };
+      counters.last.set((Instant::now(), (None, None)));
+      std::thread::sleep(APART); // once, on the reading thread: the first read already has its numbers
       Some(counters)
     }
 
-    // (load %, clock as % of the base clock)
-    pub fn read(&self) -> (Option<f64>, Option<f64>) {
-      // query is open
-      if unsafe { PdhCollectQueryData(self.query) } != 0 {
-        return (None, None);
+    pub fn read(&self) -> Values {
+      let (at, before) = self.last.get();
+      if at.elapsed() < APART {
+        return before;
       }
-      (value(self.load), value(self.performance))
+      // query is open
+      let read = unsafe { PdhCollectQueryData(self.query) } == 0;
+      let values = if read { (value(self.load), value(self.performance)) } else { (None, None) };
+      self.last.set((Instant::now(), values));
+      values
     }
   }
 
@@ -795,5 +840,43 @@ pub mod nvapi {
         FreeLibrary(self.library);
       }
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn a_silent_library_is_opened_again() {
+    let mut library: Library<u32> = Library::CLOSED;
+    assert_eq!(library.get(|| Some(1)), Some(&1));
+    library.answered(true);
+    assert_eq!(library.get(|| Some(2)), Some(&1));
+    // One failed read changes nothing, a minute of them does
+    library.answered(false);
+    assert_eq!(library.get(|| Some(2)), Some(&1));
+    library.silent = Instant::now().checked_sub(REOPEN);
+    library.answered(false);
+    assert_eq!(library.get(|| Some(2)), Some(&2));
+    assert!(library.silent.is_none());
+    // Answering again in time: kept
+    library.answered(false);
+    library.answered(true);
+    assert!(library.silent.is_none());
+    // No NVIDIA GPU: tried once, not at each read
+    let mut none: Library<u32> = Library::CLOSED;
+    assert_eq!(none.get(|| None), None);
+    none.answered(false);
+    assert_eq!(none.get(|| Some(3)), None);
+  }
+
+  // Windows itself: the first read has its numbers, one too soon after gives the same again
+  #[test]
+  fn the_load_is_never_read_over_too_short_a_time() {
+    let cpu = counters::Counters::open().unwrap();
+    let first = cpu.read();
+    assert!(first.0.is_some() && first.1.is_some());
+    assert_eq!(cpu.read(), first);
   }
 }
