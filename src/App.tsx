@@ -270,10 +270,16 @@ function App() {
     ...pinned.flatMap((id) => openTabsList.filter((tab) => tab.id === id).map((tab) => ({ ...tab, pinned: true }))),
     ...openTabsList.filter((tab) => !pinned.includes(tab.id)),
   ]
-  const activeNote = useLiveQuery(
-    () => (activeId ? db.notes.get(activeId) : undefined),
+  // The note of the tab picked. It's read a moment later: until then what was on screen stays
+  // (shownId), neither drawn anew nor replaced by the empty page for an instant.
+  const activeRead = useLiveQuery(
+    async () => ({ id: activeId, note: activeId && !isPageTab(activeId) ? await db.notes.get(activeId) : undefined }),
     [activeId],
   )
+  const noteRead = !activeId || isPageTab(activeId) || activeRead?.id === activeId
+  const [lastShownId, setLastShownId] = useState(activeId)
+  if (noteRead && lastShownId !== activeId) setLastShownId(activeId)
+  const shownId = noteRead ? activeId : lastShownId
 
   // Close tabs whose note no longer exists (e.g. deleted on the other device), and the tab of a
   // module turned off (Video: also when the Worker turned it off)
@@ -335,21 +341,22 @@ function App() {
 
   function openNote(id: string) {
     if (!tabAllowed(id)) return
-    if (!openTabs.includes(id)) setOpenTabs([...openTabs, id])
+    setOpenTabs((ids) => (ids.includes(id) ? ids : [...ids, id]))
     setActiveId(id)
     if (isNarrowScreen()) setSidebarOpen(false)
     endPeek()
   }
 
   // A pinned tab is unpinned first. The next open tab: the neighbor in the row as shown.
+  // From the tabs as they are now: a question (Delete note?) may have waited while others opened.
   function closeTab(id: string) {
     const shown = tabs.map((tab) => tab.id)
     const order = shown.includes(id) ? shown : openTabs
     const index = order.indexOf(id)
     const remaining = order.filter((tabId) => tabId !== id)
-    setPinned(pinned.filter((tabId) => tabId !== id))
-    setOpenTabs(openTabs.filter((tabId) => tabId !== id))
-    if (id === activeId) setActiveId(remaining[index] ?? remaining[index - 1] ?? null)
+    setPinned((ids) => ids.filter((tabId) => tabId !== id))
+    setOpenTabs((ids) => ids.filter((tabId) => tabId !== id))
+    setActiveId((active) => (id === active ? (remaining[index] ?? remaining[index - 1] ?? null) : active))
   }
 
   // Unpinned: the first of the other tabs, right after the line (where it was)
@@ -403,12 +410,13 @@ function App() {
     })
   }
 
-  const showNote = activeNote && openTabs.includes(activeNote.id)
+  const shownNote = activeRead?.id === shownId ? activeRead?.note : undefined
+  const showNote = shownNote && (openTabs.includes(shownNote.id) || !noteRead)
   const closeSettings = () => {
     setSettingsOpen(false)
     setSettingsStart((start) => ({ key: start.key }))
   }
-  const crashedPart = (activeId && PAGE_PARTS[activeId]) || (showNote ? 'note' : 'page')
+  const crashedPart = (shownId && PAGE_PARTS[shownId]) || (showNote ? 'note' : 'page')
 
   return (
     <div className="app">
@@ -503,20 +511,22 @@ function App() {
           </CrashBoundary>
         )}
         {/* key: another tab chosen, a crashed one's message goes */}
-        <CrashBoundary key={activeId} fallback={(crash) => <CrashPage crash={crash} part={crashedPart} />}>
-          {activeId === REMINDERS_TAB && openTabs.includes(REMINDERS_TAB) ? (
+        <CrashBoundary key={shownId} fallback={(crash) => <CrashPage crash={crash} part={crashedPart} />}>
+          {shownId === REMINDERS_TAB && openTabs.includes(REMINDERS_TAB) ? (
             <RemindersView />
-          ) : activeId === GAMES_TAB && gamesOn && openTabs.includes(GAMES_TAB) ? (
+          ) : shownId === GAMES_TAB && gamesOn && openTabs.includes(GAMES_TAB) ? (
             <GamesView />
-          ) : activeId === MAIL_TAB && mailOn && openTabs.includes(MAIL_TAB) ? (
+          ) : shownId === MAIL_TAB && mailOn && openTabs.includes(MAIL_TAB) ? (
             <MailView />
-          ) : activeId === VIDEO_TAB && videoOn && openTabs.includes(VIDEO_TAB) ? (
+          ) : shownId === VIDEO_TAB && videoOn && openTabs.includes(VIDEO_TAB) ? (
             <VideoView boardOpen={boardOpen} />
-          ) : activeId === PURIFIER_TAB && purifierOn && openTabs.includes(PURIFIER_TAB) ? (
+          ) : shownId === PURIFIER_TAB && purifierOn && openTabs.includes(PURIFIER_TAB) ? (
             <PurifierView />
           ) : showNote ? (
             // key: a fresh view and editor for each note
-            <NoteView key={activeNote.id} note={activeNote} autoFocus={activeNote.id === newNoteId} />
+            <NoteView key={shownNote.id} note={shownNote} autoFocus={shownNote.id === newNoteId} />
+          ) : !noteRead ? (
+            <main className="page" />
           ) : (
             <EmptyPage>
               <div className="empty">
