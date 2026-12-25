@@ -837,7 +837,7 @@ export interface FeedVideo extends VideoRow {
   watchedAt?: number // last marked as watched
   music: boolean // of a follow marked as music: in the Music list only
   originalTitle?: string // YouTube's title, when DeArrow's better one is shown (videoTitles.ts)
-  added?: boolean // added by its link (its own section in To watch), even of a followed channel
+  added?: boolean // added by its link, even of a followed channel
   addedAt: number // when it came into the list: added by its link, else when it came out (To watch's months)
 }
 

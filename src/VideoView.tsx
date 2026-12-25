@@ -96,7 +96,6 @@ function orderButtonTitle(playlist: VideoPlaylist) {
 
 // Grid or list, this PC only; a switch in the bar like Games' Covers / List (user, 2026-11-19)
 type ListLayout = 'list' | 'grid'
-const depthStyle = (depth: number) => (depth ? { marginLeft: depth * 24 } : undefined)
 
 // The time a list of videos still takes, in seconds: not the watched ones, and minus where the started
 // ones stopped
@@ -308,10 +307,9 @@ const outOfWatched = (ids: string[]): Undoable => ({ label: plural(ids.length, '
 const outOfMusic = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video removed from Music', '{n} videos removed from Music'), done: clearWatched(ids) })
 const startedOver = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video back to its start', '{n} videos back to their start'), done: startOver(ids) })
 
-function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, lastWatched, queued, next, inNew, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu, offerUndo }: {
+function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, queued, next, inNew, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu, offerUndo }: {
   video: FeedVideo
   isNew: boolean
-  depth?: number
   playlistId?: string
   kept?: boolean
   lastWatched?: boolean
@@ -321,7 +319,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   ofRewatch?: boolean
   from?: string
   after?: () => UpNext[] // worked out at the click: for each of many rows, it would slow every redraw
-  toQueue?: { leaves: boolean }
+  toQueue?: boolean // it can be dragged into the Queue
   pick?: RowPick // none: this list can't pick (Watched), or the video is gone
   folderButton?: FolderButton
   latest?: LatestRow
@@ -389,9 +387,7 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
     <li
       ref={rowRef}
       className={`video-row${video.gone ? ' gone' : ''}${kept && video.watched ? ' seen' : ''}${pick?.on ? ' picked' : ''}${next ? ' next-up' : ''}`}
-      style={depthStyle(depth)}
       data-item={key}
-      data-depth={depth || undefined}
       data-pick={pick ? key : undefined}
       data-queue-group={queued}
       data-queue-id={queued && video.id}
@@ -888,7 +884,7 @@ function VideoView() {
   // nor a watched one (as in playlists), except in Watched where they all are
   const upNextOf = (video: FeedVideo, siblings: FeedVideo[]) => (): UpNext[] =>
     siblings.slice(siblings.indexOf(video) + 1).filter((other) => !other.gone && (list === 'watched' || !other.watched)).map((other) => ({ video: other }))
-  // The rows shown in this render that can be picked: a pick whose row went (folded, watched...)
+  // The rows shown in this render that can be picked: a pick whose row went (watched, moved...)
   // no longer counts. Watched too (user, 2026-11-23).
   const pickRows = new Map<string, { video: FeedVideo; episode: boolean }>()
   const dropPicks = () => {
@@ -982,8 +978,8 @@ function VideoView() {
     return <><Inbox size={14} /><span>{t('To sort')}</span></>
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
-  const videoRow = (video: FeedVideo, siblings: FeedVideo[], depth = 0) => (
-    <VideoRow key={video.id} video={video} isNew={tagNew(video)} depth={depth} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
+  const videoRow = (video: FeedVideo, siblings: FeedVideo[]) => (
+    <VideoRow key={video.id} video={video} isNew={tagNew(video)} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
   )
   // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
   // names the video's folder, unless that's the one picked (the grid: its icon only).
@@ -1238,7 +1234,7 @@ function VideoView() {
           </>
         }
       />,
-      ...shownEpisodes.map((video) => <VideoRow key={`${playlist.id} ${video.id}`} video={video} isNew={tagNew(video)} playlistId={playlist.id} lastWatched={inRewatch} toQueue={toQueue(video, true)} pick={pickOf(video, playlist.id)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y, episode: true })} offerUndo={offerUndo} />),
+      ...shownEpisodes.map((video) => <VideoRow key={`${playlist.id} ${video.id}`} video={video} isNew={tagNew(video)} playlistId={playlist.id} lastWatched={inRewatch} toQueue={toQueue(video)} pick={pickOf(video, playlist.id)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y, episode: true })} offerUndo={offerUndo} />),
     ]
   }
   // To watch's Queue, in its order; folders and playlists also keep theirs (loose videos only show
@@ -1264,13 +1260,9 @@ function VideoView() {
   })
   // The Queue's videos the search keeps (⏭ still goes through the whole Queue)
   const queuedShown = queued.filter(({ video, playlist }) => found(video, playlist))
-  // A video the Queue would show, not in it yet, can be dragged into it (user, 2026-11-18). leaves:
-  // it then leaves its place, like a loose To watch video added another way (inQueueOnly); not a
-  // song (Music keeps them all), nor with a channel picked (channelVideos).
-  function toQueue(video: FeedVideo, episode = false) {
-    if (!candidates.has(video.id) || video.watched || video.gone || queue.some((entry) => entry.id === video.id)) return undefined
-    return { leaves: list === 'towatch' && !episode && !video.folderId && !video.music && !filter.startsWith('c:') }
-  }
+  // A video the Queue would show, not in it yet, can be dragged into it (user, 2026-11-18)
+  const toQueue = (video: FeedVideo) =>
+    candidates.has(video.id) && !video.watched && !video.gone && !queue.some((entry) => entry.id === video.id)
   // ⏭ from a Queue row goes on in the order shown once it plays: opened, it goes first (the others
   // after it as they are), except music, which keeps its place (videoPlayer.ts)
   const queueAfter = (video: FeedVideo) => (video.music ? queued.slice(queued.findIndex((entry) => entry.video === video) + 1) : queued.filter((entry) => entry.video !== video))
@@ -1296,11 +1288,11 @@ function VideoView() {
   }
   // The Queue's box, above the folder buttons and the list (user, 2026-12-25, mockup
   // video-tab-redesign-2.html 3): its next video big, the others as small cards beside it, in Grid
-  // too: a scrolling list of its own (useQueueTopFit, videoDrag.ts QUEUE_COLUMN).
+  // too: a scrolling list of its own (useQueueTopFit; dragged in videoDrag.ts).
   function queueBoxOf() {
     return (
-      <ul ref={queueTopRef} className="video-list video-cards video-queue-column video-queue-top" style={{ '--cards': Math.max(1, queuedShown.length - 1) } as CSSProperties}>
-        <li className="video-queue-head" data-queue-head="">
+      <ul ref={queueTopRef} className="video-list video-cards video-queue-top" style={{ '--cards': Math.max(1, queuedShown.length - 1) } as CSSProperties}>
+        <li className="video-queue-head">
           <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
           <span className="video-text">
             <span className="video-title">{t('Queue')}</span>
@@ -1886,7 +1878,7 @@ function VideoView() {
   const pickedIds = (some: FeedVideo[]) => some.map((video) => video.id)
   // How many could be picked (each video once): the bar's "of 24"
   const pickable = new Set([...pickRows.values()].map(({ video }) => video.id)).size
-  // Select all (the bar's button, Ctrl+A): every row shown that can be picked (folded ones aren't)
+  // Select all (the bar's button, Ctrl+A): every row shown that can be picked
   function selectAll() {
     pickStart.current = null
     setPicks(new Set([...(listRef.current?.querySelectorAll<HTMLElement>('[data-pick]') ?? [])].map((row) => row.dataset.pick!)))
@@ -1985,7 +1977,7 @@ function VideoView() {
   // video-selection-bar-2.html 4A). The picks drop once they're moved.
   function dragPicks(e: React.PointerEvent<HTMLElement>) {
     dragPicked(e, picked, {
-      toQueue: picked.filter(({ video, episode }) => toQueue(video, episode)).map(({ video }) => video),
+      toQueue: picked.filter(({ video }) => toQueue(video)).map(({ video }) => video),
       onFolder: async (folderId, videos) => {
         const before = await Promise.all(videos.map(async (video) => ({ videoId: video.id, place: await moveToFolder(video, folderId) })))
         const place = folderId ? placeLabel(folderOf(folderId)) : t('To sort')

@@ -2583,8 +2583,8 @@ button {
 }
 
 /* The selected item in a list: a short rounded blue mark inside, on the left, and a faint one
-   under the mouse. Same marks in the sidebar (notes, Games / Reminders / Mail / Video), History
-   and the Video column. Like the tab rows' lines (tabLines.tsx), they slide from item to item: a
+   under the mouse. Same marks in the sidebar (notes, Games / Reminders / Mail / Video) and History's
+   rows. Like the tab rows' lines (tabLines.tsx), they slide from item to item: a
    copy moves inside the list (.list-mark-copy) while the item's own mark waits hidden (.sliding).
    The list holding them is position: relative, for the copy. */
 .list-mark {
@@ -14190,7 +14190,7 @@ button.history-row.selected {
   margin-left: 0; /* the gap already spaces it: 6 px, as after a Settings name */
 }
 
-/* A folder's window (VideoFolderWindow.tsx): its circle as the column will show it before the name,
+/* A folder's window (VideoFolderWindow.tsx): its circle as its button will show it before the name,
    then its color and its icon (8 per line), the picked ones framed like the color swatches */
 .video-folder-name {
   display: flex;
@@ -14509,7 +14509,7 @@ button.history-row.selected {
   align-self: stretch;
 }
 
-/* 🔍 while the search row is open: blue, like a playlist's order button when on */
+/* The clock while Watched is open: blue, like a playlist's order button when on */
 .video-toolbar .reminders-refresh.on,
 .video-toolbar .reminders-refresh.on:hover {
   color: var(--text-blue);
@@ -14530,7 +14530,8 @@ button.history-row.selected {
 }
 
 /* On To watch's boxes' first line (user, 2026-12-25, mockup video-tab-redesign-2.html 3), centered on
-   it (46 px, .video-queue-head); its background only once they scroll under it */
+   it (23 px down: the box's edge, then half of .video-queue-head); its background only once they
+   scroll under it */
 .video-toolbar.on-boxes {
   z-index: 2; /* over the boxes' titles */
   container-type: inline-size scroll-state;
@@ -14575,7 +14576,7 @@ button.history-row.selected {
   bottom: 48px;
 }
 
-/* Showing Watched instead of To watch: says so, and ✕ goes back */
+/* Watched's follows filter */
 .video-channel-filter {
   max-width: 200px;
   padding: 4px 8px;
@@ -14645,15 +14646,7 @@ button.history-row.selected {
   margin-top: 4px;
 }
 
-/* The Queue (a scrolling list of its own, videoDrag.ts QUEUE_COLUMN; above the folder buttons and the
-   list, see .video-queue-top) */
-.video-queue-column {
-  position: relative;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* Its header stays at the top while its videos scroll; blue once a video dragged over it would join */
+/* The Queue's and New's title lines: the Queue's stays at the top while its videos scroll */
 .video-queue-head {
   position: sticky;
   top: 0;
@@ -14666,19 +14659,15 @@ button.history-row.selected {
   background: var(--bg);
 }
 
-.video-queue-head.drop-into {
-  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
-}
-
 .video-queue-head .video-title {
   font-size: 1.07em;
 }
 
-/* Smaller rows than the list's. Pictures of 100 px at least: the longest time on hover
+/* The Queue's and New's small cards. Pictures of 100 px at least: the longest time on hover
    ("47:59:50 / 47:59:50", 8.3 × its text size wide) still fits on one line at 10 px (user,
    2026-12-09: it wrapped on 84 px). */
 .video-cards .video-thumb {
-  width: 100px;
+  width: clamp(112px, 34cqw, 160px);
   container-type: inline-size;
 }
 
@@ -14694,6 +14683,10 @@ button.history-row.selected {
   padding: 6px 4px;
 }
 
+.video-cards .video-row:not(.video-group) > .video-row-open {
+  align-items: center;
+}
+
 .video-cards .video-row .video-title {
   font-size: 0.92em;
 }
@@ -14705,6 +14698,10 @@ button.history-row.selected {
 /* Its ✓ floats over the row's right side on hover instead of taking room from the title */
 .video-cards .video-row {
   position: relative;
+  container-type: inline-size;
+  min-width: 0;
+  border-bottom: none;
+  border-radius: 6px;
 }
 
 .video-cards .video-row:not(.video-group) > .video-row-action {
@@ -14763,9 +14760,12 @@ button.history-row.selected {
    cards, all of them fit, it goes, and useQueueTopFit flips between the two forever (user's
    recording, 2026-12-18). */
 .video-queue-top {
+  position: relative;
+  overflow-y: auto;
   grid-template-columns: var(--next) repeat(auto-fill, minmax(min(250px, 100%), 1fr));
   grid-template-rows: auto repeat(var(--cards), auto) 1fr;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 
 .video-tops .video-queue-head {
@@ -14777,24 +14777,6 @@ button.history-row.selected {
   flex-direction: row;
   align-items: center;
   gap: 8px;
-}
-
-.video-tops .video-row,
-.video-top-copy.from-top > .video-row {
-  container-type: inline-size;
-  min-width: 0;
-  border-bottom: none;
-  border-radius: 6px;
-}
-
-.video-tops .video-row:not(.video-group) > .video-row-open,
-.video-top-copy .video-row:not(.video-group) > .video-row-open {
-  align-items: center;
-}
-
-.video-tops .video-thumb,
-.video-top-copy .video-thumb {
-  width: clamp(112px, 34cqw, 160px);
 }
 
 /* New's folder button beside its ✓, its icon only, like the grid's */
@@ -15518,7 +15500,8 @@ button.history-row.selected {
   opacity: 0.45;
 }
 
-/* A dragged row's copy that follows the mouse over everything (videoDrag.ts liftCopy) */
+/* A Queue video dragged (videoDrag.ts dragInQueue): its copy follows the mouse over everything, and
+   the row itself is hidden meanwhile */
 .video-top-copy {
   position: fixed;
   z-index: 20;
@@ -15528,19 +15511,6 @@ button.history-row.selected {
 
 .video-top-copy > .video-row {
   margin: 0;
-}
-
-/* A Queue row dragged in its own box (videoDrag.ts dragInQueue): its copy, as the box's rows look,
-   and the row itself hidden meanwhile */
-.video-queue-column.video-top-copy {
-  max-height: none;
-  padding: 0;
-  border: none;
-  overflow: visible;
-}
-
-.video-top-copy.from-top > .video-row {
-  border-bottom: none;
 }
 
 .video-row.lifted.copied {
@@ -15596,7 +15566,7 @@ button.history-row.selected {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 6px; /* the bar's switch */
+  border-radius: 6px;
   background: color-mix(in srgb, var(--text) 6%, var(--bg));
   color: var(--text-dim);
   cursor: grabbing;
@@ -15727,7 +15697,7 @@ button.history-row.selected {
   opacity: 0.4;
 }
 
-/* The Queue's and Rewatch's colors (their icons in the column): Settings → Video
+/* The Queue's and Rewatch's colors (their icons): Settings → Video
    (videoSections.ts sets these, the defaults until it has) */
 :root {
   --video-queue: var(--text-blue);
@@ -15804,7 +15774,6 @@ button.history-row.selected {
 .video-list.grid > .video-row:not(.video-group) {
   position: relative;
   align-items: stretch;
-  margin-left: 0 !important; /* its depth (inline) is for the list */
   border-bottom: none;
   border-radius: 6px; /* the picked tint */
 }
