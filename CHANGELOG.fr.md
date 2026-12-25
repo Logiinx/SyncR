@@ -8,11 +8,13 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** la file montre ses trois prochaines vidéos en grand, les autres en petit dessous
 - **Nouveau :** un bouton Nouveautés ne liste que les nouvelles vidéos
 - **Nouveau :** « Grouper par » sépare la liste par durée ou par chaîne
+- **Amélioré :** chaque vidéo a une seule ligne discrète sous son titre : chaîne et date
 - **Changé :** Vues est maintenant un bouton horloge en haut à droite ; l’onglet s’ouvre sur À regarder
 - **Changé :** les dossiers sont des boutons au-dessus de la liste, plus une colonne à gauche
 - **Changé :** les chaînes et les playlists s’ouvrent depuis leur propre bouton
 - **Changé :** la file d’attente est toujours en haut de la liste et défile avec elle
 - **Changé :** À revoir, Musique, la recherche et les mois sont maintenant dans le menu ⋯
+- **Changé :** chercher de nouvelles vidéos, Chaînes suivies et Paramètres vidéo y sont aussi
 - **Supprimé :** Paramètres → Vidéo : les côtés de la colonne et de la file d’attente
 
 **Notes**

@@ -28,7 +28,7 @@ import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, useSectionOrder, withLevelOrder } from './videoSections'
-import VideoLogo, { ChannelBadge, ChannelPicture } from './VideoLogo'
+import VideoLogo, { ChannelPicture } from './VideoLogo'
 import { LoadedList, VideoPlaceholders } from './VideoPlaceholders'
 import { playVideo, type UpNext } from './videoPlayer'
 import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
@@ -241,16 +241,11 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
         </span>
         <span className="video-text">
           <span className="video-title" title={withCard && shows('listPicture') ? undefined : playlist.name}>{playlist.name}</span>
-          <span className="video-meta video-by">
-            <VideoLogo platform="youtube" />
+          <span className="video-meta video-info">
             <span className="video-channel">{t('{watched} of {total} watched', { watched: episodes.filter((video) => video.watched).length, total: episodes.length })}</span>
+            {lastAt > 0 && <span className="video-extra">{lastWatchedText(lastAt)}</span>}
+            {isNew && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
           </span>
-          {(lastAt > 0 || isNew) && (
-            <span className="video-meta">
-              {lastAt > 0 && <span className="video-extra">{lastWatchedText(lastAt)}</span>}
-              {isNew && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
-            </span>
-          )}
         </span>
       </button>
       {withCard && hover.open && (
@@ -343,8 +338,6 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
   // The card shows the whole title and channel: no browser tooltip then
   const tooltips = !withCard || !shows('videoDetails')
   const key = rowKey(video.id, playlistId, queued)
-  // A playlist's name takes the channel's place (from): no channel picture then
-  const channelIcon = from ? null : video.channelIcon
   function open(e: React.MouseEvent) {
     if (pick && (e.ctrlKey || e.metaKey || e.shiftKey)) {
       pick.click(e, key)
@@ -354,7 +347,7 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
     playVideo(video, playlistId, undefined, after?.())
     if (!latest || latest.inLists) void markOpened(video.id)
   }
-  // The channel's picture and name: a link inside the row's button (Ctrl or Shift+click still picks)
+  // The channel's name: a link inside the row's button (Ctrl or Shift+click still picks)
   const channelLink = onChannel && !from && !video.gone
     ? {
         role: 'button',
@@ -365,8 +358,12 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
         },
       }
     : undefined
-  const dateLine = (
-    <span className="video-meta">
+  // One gray line under the title (user, 2026-12-25, mockup video-tab-three-cards.html): the channel,
+  // the date, then what else there is to say. A channel's latest videos: its name is above the list.
+  const infoLine = (
+    <span className={deletion ? 'video-meta video-info to-delete' : 'video-meta video-info'}>
+      {kept && video.watched && !latest && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
+      {!latest && <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? video.channel : undefined} {...channelLink}>{video.channel}</span>}
       <span className="video-date">{videoDay(video)}</span>
       {latest?.place && <span className="video-place">{latest.place}</span>}
       {video.gone && <span className="video-extra">{t('No longer available')}</span>}
@@ -426,19 +423,7 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
         <VideoThumb video={video} opened={opened} />
         <span className="video-text">
           <span className="video-title" title={tooltips ? video.title : undefined}>{video.title}</span>
-          {queued ? queueLine : latest ? dateLine : <span className="video-who">
-            {channelIcon && (channelLink ? <span className="video-channel-link" {...channelLink}><ChannelBadge src={channelIcon} platform={video.platform} /></span> : <ChannelBadge src={channelIcon} platform={video.platform} />)}
-            <span className="video-who-lines">
-              <span className="video-meta video-by">
-                {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
-                {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
-
-                {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
-                <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
-              </span>
-              {dateLine}
-            </span>
-          </span>}
+          {queued ? queueLine : infoLine}
         </span>
       </button>
       {folderButton && (
@@ -665,6 +650,7 @@ function VideoView() {
   // folder to rename
   const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; videos?: FeedVideo[]; playlistId?: string } | { folder: VideoFolder } | null>(null)
   const [barMenu, setBarMenu] = useState<{ kind: 'add' | 'more'; x: number; y: number } | null>(null)
+  const [groupMenu, setGroupMenu] = useState<{ x: number; y: number } | null>(null) // under "Group by"
   const [channelMenu, setChannelMenu] = useState<{ key: string; x: number; y: number; follow?: VideoFollow } | null>(null)
   // A video's right-click menu (a playlist's video: only the Queue's item, it can't be moved)
   const [moving, setMoving] = useState<{ video: FeedVideo; x: number; y: number; episode?: boolean; latest?: LatestVideo } | null>(null) // latest: a row of a channel's latest videos
@@ -1513,20 +1499,13 @@ function VideoView() {
       )),
     ] : [])]
   }
-  const tocIcon = (icon: ReactNode, color = '') => <span className={`video-toc-icon${color}`}>{icon}</span>
-  // A group's name and icon. Newest is one group, named after what's picked; a channel picked has its
-  // name above the list already (filterHead).
+  const tocIcon = (icon: ReactNode) => <span className="video-toc-icon">{icon}</span>
+  // A group's name and icon. Newest: none, the lit button (or a channel's name above the list) says it.
   function groupHead({ key, videos: inside }: VideoGroup<FeedVideo>): { icon: ReactNode; title: string } | null {
     if (groupBy === 'months') return { icon: tocIcon(<CalendarDays size={18} />), title: monthLabel(key) }
     if (groupBy === 'length') return { icon: tocIcon(<Clock size={18} />), title: lengthLabel(key) }
-    if (filter.startsWith('c:')) return null
-    if (groupBy === 'channel') return { icon: <ChannelPicture src={inside[0].channelIcon} />, title: inside[0].channel }
-    if (filter === 'new') return { icon: tocIcon(<span className="video-new-mark" />), title: t('New|videos') }
-    if (filter === 'sort') return { icon: tocIcon(<Inbox size={18} />, ' video-toc-sort'), title: t('To sort') }
-    if (filter === 'rewatch') return { icon: tocIcon(<Repeat size={18} />, ' video-toc-rewatch'), title: t('Rewatch') }
-    if (filter === 'music') return { icon: tocIcon(<Music size={18} />), title: t('Music') }
-    const folder = folderPicked ? folderOf(folderPicked) : undefined
-    return folder ? { icon: folderIconBox(folder), title: folder.name } : { icon: tocIcon(<Layers size={18} />), title: t('Waiting|videos') }
+    if (groupBy === 'channel' && !filter.startsWith('c:')) return { icon: <ChannelPicture src={inside[0].channelIcon} />, title: inside[0].channel }
+    return null
   }
   function groupRows(): ReactNode[] {
     return groups.flatMap((group) => {
@@ -1604,6 +1583,7 @@ function VideoView() {
         key={key}
         className={`video-chip${lit === key ? ' lit' : pickedKeys.has(key) ? ' within' : ''}`}
         aria-pressed={lit === key}
+        title={videos.length ? `${label}\n${countAndTime(videos)}` : label}
         data-drop-folder={more.drop}
         data-opens={more.opens}
         data-block={more.block}
@@ -1616,7 +1596,7 @@ function VideoView() {
         })}
       >
         {icon}
-        <span className="video-chip-name" title={label}>{label}</span>
+        <span className="video-chip-name">{label}</span>
         {videos.some(tagNew) && <span className="video-new-mark" title={t('New videos')} />}
         <span className="video-chip-count">{decimal(more.count ?? videos.length, 0)}</span>
       </button>
@@ -1696,6 +1676,7 @@ function VideoView() {
       <ChevronDown size={14} />
     </button>
   )
+  const groupNames: Record<GroupBy, () => string> = { newest: () => t('Newest|group'), length: () => t('Length'), channel: () => t('Channel'), months: () => t('Month|group') }
   function folderButtons() {
     return (
       <nav className="video-chips" ref={chipsRef}>
@@ -1725,20 +1706,20 @@ function VideoView() {
             {pickButton('channels', <Users size={18} />, t('Channels'), lit.startsWith('c:'))}
             {loosePlaylists.length > 0 && pickButton('playlists', <ListVideo size={18} />, t('Playlists'), loosePlaylists.some(({ playlist }) => lit === `p:${playlist.id}`))}
           </div>
-          <div className="video-group-by" title={keepsOrder ? t('These keep their own order') : undefined}>
-            <span>{t('Group by')}</span>
-            <FillSwitch<GroupBy>
-              className="video-group-switch"
-              options={[
-                { value: 'newest', label: t('Newest|group'), title: t('One list, the latest added first'), disabled: keepsOrder },
-                { value: 'length', label: t('Length'), title: t('By the time they take'), disabled: keepsOrder },
-                { value: 'channel', label: t('Channel'), title: t('A group per channel'), disabled: keepsOrder },
-              ]}
-              value={groupBy}
-              onChange={setGroupBy}
-              label={t('Group by')}
-            />
-          </div>
+          <button
+            className={`video-chip ghost video-group-by${groupMenu ? ' open' : ''}`}
+            disabled={keepsOrder}
+            title={keepsOrder ? t('These keep their own order') : undefined}
+            aria-haspopup="menu"
+            aria-expanded={!!groupMenu}
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              setGroupMenu({ x: box.right, y: box.bottom + 4 })
+            }}
+          >
+            <span className="video-chip-name">{t('Group by: {way}', { way: groupNames[groupBy]() })}</span>
+            <ChevronDown size={14} />
+          </button>
         </div>
         {/* The open folder's own folders and playlists, a line per level */}
         {openPath.map((folder, level) => {
@@ -2087,14 +2068,8 @@ function VideoView() {
             </select>
           )}
           <div className="reminders-tools">
-            <button className="reminders-refresh" disabled={checking || (!follows?.length && !feed?.playlists.length)} title={t('Check for new videos')} onClick={() => void checkVideosNow()}>
-              {checking ? <Spinner label={t('Checking…')} /> : <RefreshCw size={15} />}
-            </button>
             <button className="reminders-new" onClick={(e) => openBarMenu('add', e.currentTarget)}>
               <Plus size={15} /> {t('Add')} <ChevronDown size={14} />
-            </button>
-            <button className="reminders-refresh" disabled={!follows?.length} title={follows?.length ? t('Follows') : t('No follows yet')} onClick={() => setListOpen(true)}>
-              <Users size={15} />
             </button>
             {/* Watched: a clock, lit while its page is open (user, 2026-12-25, mockup video-tab-redesign-2.html) */}
             <button
@@ -2105,13 +2080,11 @@ function VideoView() {
             >
               <History size={15} />
             </button>
-            {/* Music is in it: its new songs' dot too, as they count on the tab */}
-            <button className="reminders-refresh" title={newSongs ? t('More: new songs in Music') : t('More')} onClick={(e) => openBarMenu('more', e.currentTarget)}>
-              <Ellipsis size={15} />
+            {/* Checking for new videos is in it: it turns meanwhile. Music too: its new songs' dot, as
+                they count on the tab */}
+            <button className="reminders-refresh" title={checking ? t('Checking…') : newSongs ? t('More: new songs in Music') : t('More')} onClick={(e) => openBarMenu('more', e.currentTarget)}>
+              {checking ? <Spinner label={t('Checking…')} /> : <Ellipsis size={15} />}
               {newSongs && <span className="video-new-mark video-more-mark" />}
-            </button>
-            <button className="reminders-refresh" title={t('Video settings')} onClick={() => openSettings('video')}>
-              <Settings size={15} />
             </button>
           </div>
           {/* The search row, a line of its own in the pinned bar (user, 2026-11-19, from mockups): only
@@ -2274,6 +2247,19 @@ function VideoView() {
           onClose={closePicking}
         />
       )}
+      {groupMenu && (
+        <ContextMenu
+          x={groupMenu.x}
+          y={groupMenu.y}
+          alignRight
+          onClose={() => setGroupMenu(null)}
+          items={[
+            { label: groupNames.newest(), icon: ListIcon, hint: t('One list, the latest added first'), checked: groupBy === 'newest', onClick: () => setGroupBy('newest') },
+            { label: groupNames.length(), icon: Clock, hint: t('By the time they take'), checked: groupBy === 'length', onClick: () => setGroupBy('length') },
+            { label: groupNames.channel(), icon: Users, hint: t('A group per channel'), checked: groupBy === 'channel', onClick: () => setGroupBy('channel') },
+          ]}
+        />
+      )}
       {barMenu && (
         <ContextMenu
           x={barMenu.x}
@@ -2290,8 +2276,10 @@ function VideoView() {
                   { label: t('New folder'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: toc && filter === 'rewatch' ? REWATCH : toc && filter === 'music' ? MUSIC : null }) },
                 ]
               : [
-                  // What's rarely needed (user, 2026-12-25), how the list is laid out, then what it shows
-                  { label: t('Search'), icon: Search, detail: 'Ctrl+F', detailRight: true, onClick: openSearch }, // i18n-ok
+                  // What's rarely needed (user, 2026-12-25), how the list is laid out, what it shows, the settings
+                  { label: checking ? t('Checking…') : t('Check for new videos'), icon: RefreshCw, disabled: checking || (!follows?.length && !feed?.playlists.length), hint: !follows?.length && !feed?.playlists.length ? t('No follows yet') : undefined, onClick: () => void checkVideosNow() },
+                  { label: t('Follows'), icon: Users, disabled: !follows?.length, hint: follows?.length ? undefined : t('No follows yet'), onClick: () => setListOpen(true) },
+                  { label: t('Search'), divider: true, icon: Search, detail: 'Ctrl+F', detailRight: true, onClick: openSearch }, // i18n-ok
                   { label: t('Rewatch'), icon: Repeat, detail: decimal(rewatchCount, 0), detailRight: true, onClick: () => openPlace('rewatch') },
                   ...(anyMusic ? [{ label: t('Music'), icon: Music, detail: decimal(feed?.music.length ?? 0, 0), detailRight: true, onClick: () => openPlace('music') }] : []),
                   // Where each month starts in the list: a click splits it by month and scrolls there
@@ -2322,6 +2310,7 @@ function VideoView() {
                     hint: list !== 'watched' ? t('Only in Watched') : clearable.length ? undefined : searching ? t('No videos match') : t('No watched videos yet'),
                     onClick: () => setClearingAll(true),
                   },
+                  { label: t('Video settings'), icon: Settings, divider: true, onClick: () => openSettings('video') },
                 ]
           }
         />
