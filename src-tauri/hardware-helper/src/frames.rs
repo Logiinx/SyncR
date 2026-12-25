@@ -8,15 +8,17 @@
 // All times are the ones written in the events, never when they arrive: Windows hands events over
 // late and in uneven batches (65 in one second, 254 in the next). One buffer for all processor
 // cores keeps them in order, so everything before the newest picture is already here.
+// They're on Windows' steady counter, like now(), not the time of day: Windows corrects that one now
+// and then, and 2 s of difference would look like a game that shows nothing.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ptr::null;
 use std::sync::Mutex;
 use std::thread::JoinHandle;
 use windows_sys::core::GUID;
-use windows_sys::Win32::Foundation::{ERROR_SUCCESS, FILETIME};
+use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 use windows_sys::Win32::System::Diagnostics::Etw::*;
-use windows_sys::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
+use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 
 const SESSION: &str = "SyncR-Frames";
 const DXGI: GUID = GUID::from_u128(0xCA11C036_0102_4A2D_A6AD_F03CFED5D3C9);
@@ -37,7 +39,7 @@ const MADE: GUID = GUID::from_u128(0xECAA4712_4644_442F_B94C_A32F6CF8A499);
 const MADE_KEYWORD: u64 = 0x1;
 const FIRST_MADE: u8 = 50; // kinds of picture: 1 the game's own, 2 shown again, 50 XeSS, 100-101 AMD
 
-const SECOND: u64 = 10_000_000; // the events count time in 100 ns steps
+const SECOND: u64 = 10_000_000; // times are kept in 100 ns steps
 const KEPT: u64 = 60 * SECOND; // the lows are over the last minute
 const RECENT: u64 = 2 * SECOND; // the real frames are only needed over the last second
 // No picture for this long (a loading screen, Alt+Tab): no numbers, then everything starts afresh
@@ -176,7 +178,7 @@ impl Listener {
     let name = wide(SESSION);
     let mut session = CONTROLTRACE_HANDLE { Value: 0 };
     let mut properties = Properties::new();
-    properties.base.Wnode.ClientContext = 1; // the precise clock
+    properties.base.Wnode.ClientContext = 1; // the steady counter
     properties.base.LogFileMode = EVENT_TRACE_REAL_TIME_MODE | EVENT_TRACE_NO_PER_PROCESSOR_BUFFERING;
     properties.base.BufferSize = 64; // KB
     properties.base.MinimumBuffers = 8;
@@ -190,7 +192,7 @@ impl Listener {
     // From here on, dropping it ends the session
     let mut listener = Listener { program, session, thread: None, since: now(), kernel: false };
     let mut log = EVENT_TRACE_LOGFILEW { LoggerName: name.as_ptr().cast_mut(), ..Default::default() };
-    log.Anonymous1.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
+    log.Anonymous1.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD | PROCESS_TRACE_MODE_RAW_TIMESTAMP;
     log.Anonymous2.EventRecordCallback = Some(on_event);
     // log's name outlives the call, on_event has the type Windows asks
     let trace = unsafe { OpenTraceW(&mut log) };
@@ -325,7 +327,7 @@ unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
   };
   let mut seen = lock();
   let Some(seen) = seen.as_mut().filter(|seen| seen.program == header.ProcessId) else { return };
-  let (time, id) = (header.TimeStamp as u64, header.EventDescriptor.Id);
+  let (time, id) = (steady(header.TimeStamp), header.EventDescriptor.Id);
   let provider = |guid: &GUID| {
     let from = &header.ProviderId;
     (from.data1, from.data2, from.data3, from.data4) == (guid.data1, guid.data2, guid.data3, guid.data4)
@@ -404,10 +406,22 @@ fn lock() -> std::sync::MutexGuard<'static, Option<Seen>> {
 }
 
 fn now() -> u64 {
-  let mut time = FILETIME::default();
-  // time receives the moment
-  unsafe { GetSystemTimePreciseAsFileTime(&mut time) };
-  (time.dwHighDateTime as u64) << 32 | time.dwLowDateTime as u64
+  let mut ticks = 0;
+  // ticks receives the counter
+  unsafe { QueryPerformanceCounter(&mut ticks) };
+  steady(ticks)
+}
+
+// The steady counter in 100 ns steps
+fn steady(ticks: i64) -> u64 {
+  let mut frequency = 0;
+  // frequency receives the ticks in a second: always the same until Windows restarts, only read from memory
+  unsafe { QueryPerformanceFrequency(&mut frequency) };
+  in_steps(ticks, frequency)
+}
+
+fn in_steps(ticks: i64, frequency: i64) -> u64 {
+  (ticks.max(0) as u128 * SECOND as u128 / frequency.max(1) as u128) as u64
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -572,6 +586,17 @@ mod tests {
     let seen = lock();
     let seen = seen.as_ref().unwrap();
     assert!(seen.directx.len() == MOST_CHAINS && seen.directx.contains_key(&99) && seen.real.is_empty() && seen.made.is_empty());
+  }
+
+  #[test]
+  fn the_counter_becomes_100_ns_steps() {
+    assert_eq!(in_steps(123_456_789, 10_000_000), 123_456_789);
+    assert_eq!(in_steps(3_000_000_000, 3_000_000_000), SECOND);
+    assert_eq!(in_steps(i64::MAX, 3_000_000_000), 30_744_573_456_182_586); // a century: no overflow
+    assert_eq!(in_steps(-1, 0), 0);
+    let before = now();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert!((SECOND / 25..SECOND).contains(&(now() - before)));
   }
 
   #[test]
