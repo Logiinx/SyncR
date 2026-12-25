@@ -6,7 +6,10 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Changed:** Watched is now a clock button at the top right; the tab opens on To watch
-- **Changed:** the Queue is always on top of the list
+- **Changed:** folders are buttons above the list, no longer a column on the left
+- **Changed:** channels and playlists open from their own button there
+- **Changed:** the Queue is always on top of the list and scrolls away with it
+- **Changed:** jumping to a month is now in the ⋯ menu
 - **Removed:** Settings → Video: the sides of the column and of the Queue
 
 **Notes**

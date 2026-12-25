@@ -14475,7 +14475,7 @@ button.history-row.selected {
   flex-shrink: 0;
 }
 
-/* 12 px under it, where the column, the Queue and the headings pin (--toc-top): with Games' 16 px
+/* 12 px under it, where the folder buttons and the headings pin (--toc-top): with Games' 16 px
    they started 4 px lower and slid up on the first scroll (user, 2026-12-09) */
 .video-toolbar {
   flex-wrap: wrap;
@@ -14602,10 +14602,10 @@ button.history-row.selected {
   margin-top: 4px;
 }
 
-/* The Queue (a scrolling list of its own, videoDrag.ts QUEUE_COLUMN; pinned above the list, see
-   .video-queue-top) */
+/* The Queue (a scrolling list of its own, videoDrag.ts QUEUE_COLUMN; above the folder buttons and the
+   list, see .video-queue-top) */
 .video-queue-column {
-  position: sticky;
+  position: relative;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -14629,16 +14629,6 @@ button.history-row.selected {
 
 .video-queue-head .video-title {
   font-size: 1.07em;
-}
-
-/* The column of names' line while the mouse can drag it (videoColumnWidths.ts): lit like the Board's edge */
-.video-toc.names-edge {
-  cursor: ew-resize;
-}
-
-.video-toc.names-edge > .video-toc-side {
-  border-color: var(--accent);
-  box-shadow: 3px 0 0 var(--accent);
 }
 
 /* Smaller rows than the list's. Pictures of 100 px at least: the longest time on hover
@@ -14685,27 +14675,16 @@ button.history-row.selected {
   background: color-mix(in srgb, var(--text) 12%, var(--bg));
 }
 
-/* To watch with All follows (user, 2026-12-08, mockup video-column-variants.html "Chosen"): a
-   column of names on the left, the list on the right under headings that stay pinned while their
-   videos scroll. Both pin right under the bar's background (12 px above the bar, 12 px under it).
-   The column's width: dragged on its line (videoColumnWidths.ts, --names-width, user 2026-12-09),
-   else 22 % of the page up to 230 px. 150 to 400 px, and the list keeps 420 px next to it and the
-   gap (438): the same numbers as videoColumnWidths.ts, so a smaller window shrinks it too. */
+/* To watch: the Queue, the folder buttons, then the list under headings (user, 2026-12-25, mockup
+   video-tab-redesign-2.html 3). The buttons, then the headings under them, stay pinned right under the
+   bar's background (12 px above the bar, 12 px under it) while the rest scrolls. */
 .video-toc {
   --toc-top: calc(24px + var(--video-bar-height, 33px));
-  --names-col: clamp(150px, var(--names-width, min(22%, 230px)), max(150px, min(400px, 100% - 438px)));
-  display: grid;
-  grid-template-columns: var(--names-col) minmax(0, 1fr);
-  gap: 0 18px;
-  align-items: start;
 }
 
-/* The Queue on top of the list (mockup video-topics-8.html): pinned above
-   the list while it scrolls, its videos as small cards side by side, as many lines as hold ~10, then
+/* The Queue on top of the list (mockup video-topics-8.html): its videos as small cards side by side, as many lines as hold ~10, then
    it scrolls (VideoView's useQueueTopFit sets its max-height). A strong line under it. */
 .video-queue-column.video-queue-top {
-  top: var(--toc-top);
-  z-index: 2;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
   gap: 4px 8px;
@@ -14751,224 +14730,305 @@ button.history-row.selected {
   width: clamp(112px, 40cqw, 224px);
 }
 
-/* The list's headings pin under it */
-.video-toc.queue-top .video-row.video-toc-head {
-  top: calc(var(--toc-top) + var(--queue-top-height, 0px));
-  scroll-margin-top: calc(var(--toc-top) + var(--queue-top-height, 0px));
-}
-
-/* The column scrolls on its own when taller than the page; 24 px free under it, like the page's end */
-.video-toc-side {
+/* The folder buttons (user, 2026-12-25, mockup video-folder-buttons.html A, A, A): All, To sort, your
+   folders, Channels and Playlists, wrapping; a picked folder's own on smaller buttons under them */
+.video-chips {
   position: sticky;
   top: var(--toc-top);
-  max-height: calc(var(--video-page-height, 100vh) - var(--toc-top) - 24px);
-  overflow-y: auto;
-  padding-right: 10px;
-  border-right: 1px solid var(--border);
-  scrollbar-width: thin;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 4px;
+  padding-bottom: 10px;
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--bg); /* no hairline of a video between them and the pinned heading */
 }
 
-.video-toc-label {
-  min-height: 4px;
-  margin: 16px 8px 4px;
-  color: var(--text-dim);
-  font-size: 0.82em;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.video-toc.queue-top .video-chips {
+  padding-top: 12px;
 }
 
-/* The Queue switched off: the first label starts at the top, like the list's first heading */
-.video-toc-label:first-child {
-  margin-top: 4px;
+/* Too many lines of them for the window (useChipsHeight) */
+.video-chips.scrolls {
+  position: relative;
+  top: auto;
 }
 
-.video-toc-line {
+.video-chip-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.video-chip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  position: relative; /* for the lit mark */
-  padding: 6px 8px;
+  gap: 7px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 12px;
   border-radius: 6px;
-  text-align: left;
+  background: var(--bg-raised);
   white-space: nowrap;
 }
 
-.video-toc-line:hover {
-  background: var(--hover);
+.video-chip:hover {
+  background: color-mix(in srgb, var(--text) 6%, var(--bg-raised));
 }
 
-/* Where the list is: its line lit, with the blue mark (.list-mark) */
-.video-toc-line.lit {
-  background: var(--bg-raised);
-}
-
-/* Closer to the edge here: the channels' pictures start 8 px in */
-.video-toc-line > .list-mark {
-  left: 2px;
-}
-
-/* A video dragged (videoDrag.ts): the lines that can't take it fade, by their colors (text stays
-   sharp), the one under the mouse turns blue like the list's rows. Over the lifted row, which slides
-   under it (like the bar's Queue strip), so the lines stay in sight. */
-.video-toc-side.dragging,
-.video-toc-side.landing {
-  z-index: 3;
-  background: var(--bg);
-}
-
-.video-toc-side.dragging {
-  cursor: grabbing;
-}
-
-.video-toc-side.dragging .video-toc-line {
-  cursor: inherit;
-}
-
-.video-toc-side.dragging .video-toc-line:hover {
-  background: none;
-}
-
-.video-toc-line.no-drop,
-.video-toc-line.no-drop .video-toc-count,
-.video-toc-line.no-drop .video-toc-icon {
-  color: var(--text-faint);
-}
-
-.video-toc-line.no-drop .video-toc-icon {
-  background: var(--bg-raised); /* a folder's tint goes too */
-}
-
-.video-toc-line.no-drop img,
-.video-toc-line.no-drop .video-toc-dot {
-  filter: brightness(0.4);
-}
-
-/* A folder dragged (videoDrag.ts dragFolder), like the Board's cards: its block (with the folders
-   shown inside it) lifted by its shadow, following the mouse; the others slide out of its way. The
-   column doesn't scroll sideways when it's shown one step right (going inside a folder). */
-.video-toc-side.dragging {
-  overflow-x: hidden;
-}
-
-.video-toc-side.dragging .video-toc-block {
-  transition: transform 0.15s var(--ease-open);
-}
-
-.video-toc-side .video-toc-block.lifted {
-  position: relative;
-  z-index: 2;
-  border-radius: 6px;
-  background: var(--bg-raised);
-  box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
-  transition: none;
-}
-
-.video-toc-line.drop-into,
-.video-toc-side.dragging .video-toc-line.drop-into:hover {
-  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
-}
-
-.video-toc-line .video-follow-icon {
-  width: 24px;
-  height: 24px;
-}
-
-/* No picture yet: a dark circle, like the icons' (.video-toc-icon) */
-.video-toc-line span.video-follow-icon,
-.video-filter-head span.video-follow-icon {
-  background: var(--bg-raised);
-}
-
-.video-toc-name {
+.video-chip-name {
   overflow: hidden;
+  max-width: 220px;
   text-overflow: ellipsis;
 }
 
-.video-toc-count {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
+.video-chip-count {
   color: var(--text-dim);
-  font-size: 0.9em;
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
 }
 
-.video-toc-dot {
+.video-chip > svg {
+  flex-shrink: 0;
+}
+
+/* Icons as the text, but To sort's, Rewatch's and a folder's own color (none: gray, as everywhere) */
+.video-chip .video-toc-icon:not(.video-toc-sort, .video-toc-rewatch, .of-folder) {
+  color: inherit;
+}
+
+/* No circle: a folder only has one when tinted */
+.video-toc-icon.plain {
+  width: 16px;
+  background: none;
+}
+
+/* What the list shows. The folder it's in: a blue edge */
+.video-chip.lit,
+.video-chip.lit:hover {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.video-chip.lit .video-toc-icon:not([style*='--folder-color']) {
+  color: inherit;
+}
+
+.video-chip.lit .video-chip-count,
+.video-pick-lines > button.lit .video-chip-count {
+  color: color-mix(in srgb, var(--text) 75%, var(--accent));
+}
+
+.video-chip.within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--text-blue);
+}
+
+/* + Folder, Channels and Playlists: dim until hovered */
+.video-chip.ghost:not(.lit) {
+  background: none;
+  color: var(--text-dim);
+}
+
+.video-chip.ghost:not(.lit):hover,
+.video-chip.ghost.open:not(.lit) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.video-chip-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border-strong);
+}
+
+/* Inside a folder: smaller */
+.video-chip-line.inside .video-chip {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.93em;
+}
+
+.video-chip-line.inside .video-toc-icon:not(.plain) {
+  width: 22px;
+  height: 22px;
+}
+
+.video-chip-turn {
+  margin-left: 6px;
+  color: var(--text-faint);
+}
+
+/* A new video inside: a blue dot */
+.video-new-mark {
+  flex-shrink: 0;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--text-blue);
 }
 
-/* A count after a label's name (Channels 12) */
-.video-toc-label-count {
-  margin-left: 6px;
-  letter-spacing: normal;
+/* A video dragged (videoDrag.ts): the buttons that can't take it fade, by their colors (text stays
+   sharp), the one under the mouse turns blue like the list's rows. Over the lifted row, which slides
+   under them (like the bar's Queue strip), so they stay in sight. */
+.video-chips.dragging,
+.video-chips.landing {
+  z-index: 3;
 }
 
-/* Folders inside: a small arrow after the count shows or hides them (turned when hidden) */
-.video-toc-caret {
-  display: inline-flex;
-  margin: -4px -4px -4px 0;
-  padding: 4px;
-  border-radius: 4px;
+/* Up to the page's left edge meanwhile: the lifted row doesn't stick out beside them */
+.video-chips.dragging:not(.reordering)::before,
+.video-chips.landing::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 -100vw;
+  z-index: -1;
+  background: var(--bg);
+}
+
+.video-chips.dragging,
+.video-chips.dragging .video-chip {
+  cursor: grabbing;
+}
+
+.video-chips.dragging .video-chip:not(.lit, .ghost):hover {
+  background: var(--bg-raised);
+}
+
+.video-chip.no-drop,
+.video-chip.no-drop .video-chip-count.video-chip-count,
+.video-chip.no-drop .video-toc-icon.video-toc-icon {
+  color: var(--text-faint);
+}
+
+/* The picked one too, on a paler blue */
+.video-chip.lit.no-drop,
+.video-chip.lit.no-drop:hover {
+  background: color-mix(in srgb, var(--accent) 35%, var(--bg));
+}
+
+.video-chip.lit.no-drop,
+.video-chip.lit.no-drop .video-chip-count.video-chip-count,
+.video-chip.lit.no-drop .video-toc-icon.video-toc-icon {
   color: var(--text-dim);
 }
 
-.video-toc-caret:hover {
-  background: var(--hover);
-  color: var(--text);
+.video-chip.no-drop .video-toc-icon {
+  background: none; /* a folder's tint goes too */
 }
 
-.video-toc-caret.closed svg {
-  transform: rotate(-90deg);
+.video-chip.no-drop .video-new-mark {
+  filter: brightness(0.4);
 }
 
-/* + New folder: dim until hovered */
-.video-toc-line.video-toc-add {
-  color: var(--text-dim);
+.video-chip.video-chip.drop-into,
+.video-chips.dragging .video-chip.video-chip.drop-into:hover {
+  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
 }
 
-.video-toc-line.video-toc-add:hover {
-  color: var(--text);
+/* It says how many of the picked ones it takes ("+3") in its count's place */
+.video-chip.drop-into[data-take] .video-chip-count {
+  display: none;
 }
 
-/* The channel search: a small box like Games' search */
-.video-toc-find {
+.video-chip.drop-into[data-take]::after {
+  content: attr(data-take);
+  color: var(--text-blue);
+  font-size: 0.88em;
+  font-weight: 600;
+}
+
+/* A folder dragged (videoDrag.ts dragFolder), like the Board's cards: its button lifted by its shadow,
+   following the mouse; the others slide out of its way */
+.video-chips.reordering .video-chip-line > :not(.lifted) {
+  transition: transform 0.15s var(--ease-open);
+}
+
+.video-chip.lifted {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
+}
+
+/* The list under Channels and Playlists (VideoPickList.tsx): a menu, ten lines at most, then it scrolls */
+.context-menu.video-pick-list {
+  width: max-content;
+  min-width: 240px;
+  max-width: 340px;
+  overflow: hidden;
+}
+
+.context-menu > .video-pick-find {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 4px;
+  gap: 7px;
+  margin: 3px 3px 6px;
   padding: 0 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   color: var(--text-dim);
 }
 
-.video-toc-find:focus-within {
+.video-pick-find:focus-within {
   border-color: var(--accent);
 }
 
-.video-toc-find input {
+.video-pick-find input {
   flex: 1;
   min-width: 0;
-  padding: 5px 0;
+  padding: 6px 0;
   border: none;
   outline: none;
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.9em;
 }
 
-.video-toc-none {
-  margin: 4px 8px;
+.context-menu > .video-pick-lines {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 1;
+  min-height: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.video-pick-lines > button {
+  flex-shrink: 0;
+  padding: 6px 8px;
+}
+
+.context-menu .video-pick-lines > button.lit {
+  background: var(--accent);
+}
+
+.video-pick-lines .video-follow-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.video-pick-lines .video-toc-icon,
+.video-pick-lines span.video-follow-icon {
+  background: var(--border);
+}
+
+.video-pick-name {
+  overflow: hidden;
+  margin-right: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-pick-lines > p {
+  margin: 6px 8px;
   color: var(--text-dim);
-  font-size: 0.9em;
 }
 
-/* A channel picked in the column: its name above the list, with the way back to All */
+/* A channel picked: its name above the list, with the way back to All */
 .video-filter-head {
   display: flex;
   flex-wrap: wrap; /* a narrow list: the buttons on a second line */
@@ -14982,6 +15042,10 @@ button.history-row.selected {
 .video-filter-head .video-follow-icon {
   width: 30px;
   height: 30px;
+}
+
+.video-filter-head span.video-follow-icon {
+  background: var(--bg-raised); /* no picture yet */
 }
 
 .video-filter-name {
@@ -15126,9 +15190,9 @@ button.history-row.selected {
    Its own background, a stronger line under it, room above it. */
 .video-row.video-toc-head {
   position: sticky;
-  top: var(--toc-top);
+  top: calc(var(--toc-top) + var(--chips-height, 0px));
   z-index: 1;
-  scroll-margin-top: var(--toc-top);
+  scroll-margin-top: calc(var(--toc-top) + var(--chips-height, 0px));
   margin-top: 18px;
   border-bottom-color: var(--border-strong);
   background: var(--bg);
@@ -15258,7 +15322,7 @@ button.history-row.selected {
 
 .count-badge.drag-count {
   position: fixed;
-  z-index: 21; /* over the column of names and the Queue's dragged copy (.video-top-copy) */
+  z-index: 21; /* over the folder buttons and the Queue's dragged copy (.video-top-copy) */
   right: auto;
   pointer-events: none;
   min-width: 22px;
@@ -15269,19 +15333,6 @@ button.history-row.selected {
 
 .video-row.along > * {
   opacity: 0.35;
-}
-
-/* The lit line says how many of them it takes ("+3") in its count's place */
-.video-toc-line.drop-into[data-take] .video-toc-count {
-  display: none;
-}
-
-.video-toc-line.drop-into[data-take]::after {
-  content: attr(data-take);
-  margin-left: auto;
-  color: var(--text-blue);
-  font-size: 0.9em;
-  font-weight: 600;
 }
 
 .video-row.drop-into,
@@ -15830,7 +15881,7 @@ button.history-row.selected {
   gap: 3px;
 }
 
-/* A new video: a blue dot after its date, like the column's (.video-toc-dot) */
+/* A new video: a blue dot after its date, like the folder buttons' (.video-new-mark) */
 .video-meta > .video-new-dot {
   width: 7px;
   height: 7px;

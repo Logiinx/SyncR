@@ -6,6 +6,7 @@ import { EDGE, edgeScroll } from './edgeScroll'
 import { addedFirst, type FeedVideo } from './video'
 import { moveToFolder } from './videoFolders'
 import { changePlaylist } from './videoPlaylists'
+import { flowMoves } from './videoFlow'
 import { leaveQueue, placeInQueue } from './videoQueue'
 
 // The grid (VideoView's grid / list switch): a tile follows the mouse sideways too, and the others
@@ -14,22 +15,16 @@ import { leaveQueue, placeInQueue } from './videoQueue'
 const QUEUE_TOP = 'video-queue-top'
 const isGrid = (list: HTMLElement) => list.classList.contains('grid') || list.classList.contains(QUEUE_TOP)
 
-// Which of the columns side by side (the column of names, the list, the Queue: on either side, in
-// any order, Settings → Video) the mouse is over sideways: the one it's in, or the nearer one when
-// it's in a gap (past the gap's middle). Missing ones are skipped. The Queue on top isn't one of
-// them: it's over the list (onQueueTop).
-type Part = 'side' | 'list' | 'queue'
-function partAt(x: number, parts: [Part, HTMLElement | null | undefined][]): Part | null {
-  let best: Part | null = null
-  let bestGap = Infinity
-  for (const [part, el] of parts) {
-    if (!el) continue
-    const { left, right } = el.getBoundingClientRect()
-    const gap = x < left ? left - x : x > right ? x - right : 0
-    if (gap < bestGap) [best, bestGap] = [part, gap]
-  }
-  return best
+// To watch's folder buttons (VideoView's folderButtons), pinned over the list: places to drop a video
+// on. The mouse is on them by its height only: beside them is still their line.
+const BUTTONS = '.video-chips'
+const BUTTON = '.video-chip'
+const buttonsOf = (page: HTMLElement) => page.querySelector<HTMLElement>(BUTTONS)
+function onButtons(buttons: HTMLElement | null, y: number) {
+  const box = buttons?.getBoundingClientRect()
+  return !!box && y >= box.top && y < box.bottom
 }
+const buttonAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>(BUTTON) ?? null
 
 // The mouse in the list's own pixels (offsetLeft / offsetTop: no scroll, no transforms), from the
 // lifted row measured without its transform; the mouse is in the screen's (zoom)
@@ -65,9 +60,13 @@ function slideBy(el: HTMLElement, from: { x: number; y: number }, to: { x: numbe
 // adding and removing animations (the rows are already where they go).
 let lifted = false
 let drops = 0
+// The folder a dragged video rests on (data-opens: it has folders inside): VideoView shows those
+// meanwhile, so they can take it too (user, 2026-12-25)
+let opened: string | null = null
 const listeners = new Set<() => void>()
-function changed(next: { lifted?: boolean; dropped?: boolean }) {
+function changed(next: { lifted?: boolean; dropped?: boolean; opened?: string | null }) {
   lifted = next.lifted ?? lifted
+  if (next.opened !== undefined) opened = next.opened
   if (next.dropped) drops++
   for (const listener of listeners) listener()
 }
@@ -77,8 +76,24 @@ function subscribe(listener: () => void) {
 }
 export const useVideoLifted = () => useSyncExternalStore(subscribe, () => lifted)
 export const useQueueDrops = () => useSyncExternalStore(subscribe, () => drops)
+export const useOpenedByDrag = () => useSyncExternalStore(subscribe, () => opened)
 
-// Press and drag a video row onto a folder (lines with data-drop-folder: VideoView's columnLine),
+const OPEN_AFTER_MS = 500 // the mouse resting on a folder button before it opens
+function restOpens() {
+  let on: string | undefined
+  let since = 0
+  return {
+    // Called on each frame with the button under the mouse. It stays open until another opens.
+    at(button: HTMLElement | null) {
+      const id = button?.dataset.opens
+      if (id !== on) [on, since] = [id, performance.now()]
+      else if (id && id !== opened && performance.now() - since > OPEN_AFTER_MS) changed({ opened: id })
+    },
+    end: () => opened !== null && changed({ opened: null }),
+  }
+}
+
+// Press and drag a video row onto a folder (buttons with data-drop-folder: VideoView's folderButtons),
 // or onto To sort to take it out of its folder. toQueue: it can also go
 // into the Queue (one the Queue would show, not in it yet); leaves: it then leaves its place (a
 // loose To watch video). A playlist's video (episode) only goes into the Queue.
@@ -97,14 +112,14 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
   })
 }
 
-// The folder lines a video can be dropped on: your own folders and To sort. A playlist's video: none.
+// The folder buttons a video can be dropped on: your own folders and To sort. A playlist's video: none.
 // A song (Music) only out of its folder: your folders don't take it (Music's own are in its menu).
 export const folderTakes = (video: FeedVideo, episode: boolean, folderId: string | null) => !episode && (!video.music || !folderId)
 const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) => folderTakes(video, !!episode, el.dataset.dropFolder || null)
 
 // Several picked videos dragged at once (user, 2026-12-15; mockup video-selection-bar-2.html 3A + 4A):
 // the pressed row follows the mouse as a stack with their count, the other picked rows stay faint in
-// place. A place takes them when at least one of them can go there (a lit line says how many); the
+// place. A place takes them when at least one of them can go there (a lit button says how many); the
 // others stay where they are (onFolder / onQueue get the ones that go, VideoView says why the rest
 // stayed). Into the Queue they go together, in the order shown.
 export function dragPicked(event: ReactPointerEvent<HTMLElement>, picked: { video: FeedVideo; episode: boolean }[], { toQueue, onFolder, onQueue }: {
@@ -137,8 +152,7 @@ export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: 
   })
 }
 
-// The Queue on the right (VideoView's queueRight): a list of its own beside the list, pinned, with
-// its own scrollbar
+// The Queue: a list of its own over the list, with its own scrollbar
 const QUEUE_COLUMN = 'video-queue-column'
 
 // The Queue on top: the mouse crosses its bottom edge to come in or go out, which would scroll its
@@ -159,10 +173,9 @@ function waitingEdgeScroll() {
 
 // Press and drag a Queue row up or down to change its place, among its own group's rows
 // (data-queue-group): the ones it passes slide one place to make room, like the Board's cards.
-// With the mouse under the Queue's last row it leaves the Queue: dimmed, the others close up.
-// On a side, the Queue's own column scrolls, and the mouse out of it sideways also takes it out; on
-// top, the mouse under its box. Its own box would cut off a row leaving it: a copy follows the mouse.
-// Out over a folder row it can go to (as dragVideo's), it goes into that folder too (user, 2026-11-30);
+// With the mouse under its box it leaves the Queue: dimmed, the others close up. The box would cut
+// off a row leaving it: a copy follows the mouse.
+// Out over a folder button it can go to (as dragVideo's), it goes into that folder too (user, 2026-11-30);
 // back loose, an added video shows first among them, as if added now (addedFirst).
 export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { episode, onLift }: {
   episode?: boolean
@@ -194,12 +207,10 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   let copy: HTMLElement | null = null // its copy over everything (liftCopy)
   let over: HTMLElement | null = null // the folder row it would go into
   const accepts = folderRowFor(video, episode)
-  // The Queue on the right: the folders are in the list beside it
-  const folderList = split ? page.querySelector<HTMLElement>(`.video-list:not(.${QUEUE_COLUMN})`) : list
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
-  // To watch's column of names: over it, it leaves the Queue, into the line's folder (as dragToFolder)
-  const side = page.querySelector<HTMLElement>('.video-toc .video-toc-side')
-  const lineTakes = (el: HTMLElement) => el.dataset.dropFolder !== undefined && accepts(el) && folderOf(el) !== video.folderId
+  const buttons = buttonsOf(page)
+  const opening = restOpens()
+  const buttonTakes = (el: HTMLElement) => el.dataset.dropFolder !== undefined && accepts(el) && folderOf(el) !== video.folderId
 
   // As dragToFolder's: lit when it would change the video's folder
   function setOver(el: HTMLElement | null) {
@@ -214,37 +225,33 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   // list's own pixels (offsetTop: no scroll, no transforms), the mouse in the screen's (zoom).
   function tick() {
     if (!row.isConnected) return end()
-    const { left: listLeft, right: listRight, bottom: listBottom } = list!.getBoundingClientRect()
+    const listBottom = list!.getBoundingClientRect().bottom
     const underTop = onTop && pointerY > listBottom
-    if (underTop) edgeScroll(page!, pointerY, listBottom)
+    const overButtons = onButtons(buttons, pointerY)
+    if (overButtons) {
+      // Nothing scrolls while aiming at a button
+    } else if (underTop) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? listBottom)
     else if (split) scrollQueue(list!, pointerY)
     else edgeScroll(page!, pointerY)
     row.style.transform = ''
     const { top, left } = row.getBoundingClientRect()
     const dy = (pointerY - grab - top) / currentZoom()
-    const dx = grid || side ? (pointerX - grabX - left) / currentZoom() : 0
+    const dx = grid || buttons ? (pointerX - grabX - left) / currentZoom() : 0
     const at = listPoint(row, pointerX, pointerY)
     row.style.transform = `translate(${dx}px, ${dy}px)`
     if (copy) copy.style.transform = `translate(${(pointerX - startX) / currentZoom()}px, ${(pointerY - startY) / currentZoom()}px)`
     const last = rows[rows.length - 1]
-    // Over the column: past the middle of the gap between it and the list. Only a line that takes it
-    // takes it out of the Queue; elsewhere on the column nothing happens.
-    const sideBox = side?.getBoundingClientRect()
-    const overSide = !!sideBox && partAt(pointerX, [['side', side], ['list', folderList ?? list], ['queue', split ? list : null]]) === 'side'
-    const line = sideBox && overSide ? document.elementFromPoint(sideBox.left + sideBox.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line') : null
-    const sideTarget = line && lineTakes(line) ? line : null
-    out = overSide ? !!sideTarget : at.y > last.offsetTop + last.offsetHeight || underTop || (split && (pointerX < listLeft || pointerX > listRight))
+    // Over the buttons: only one that takes it takes it out of the Queue
+    const button = overButtons ? buttonAt(pointerX, pointerY) : null
+    const target = button && buttonTakes(button) ? button : null
+    opening.at(button)
+    out = overButtons ? !!target : at.y > last.offsetTop + last.offsetHeight || underTop
     row.classList.toggle('leaving', out)
     copy?.firstElementChild!.classList.toggle('leaving', out)
-    for (const el of side?.querySelectorAll<HTMLElement>('.video-toc-line') ?? []) el.classList.toggle('no-drop', !lineTakes(el))
-    if (overSide) setOver(sideTarget)
-    else {
-      // The row under the mouse, measured at the list's middle (the lifted row lets the mouse through)
-      const box = out && folderList?.getBoundingClientRect()
-      const under = box ? document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('[data-drop-folder]') : null
-      setOver(under && accepts(under) ? under : null)
-    }
-    if (grid) place = tileBefore(others, at)
+    for (const el of buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []) el.classList.toggle('no-drop', !buttonTakes(el))
+    setOver(target)
+    if (overButtons) place = index // not on one that takes it: back to its place
+    else if (grid) place = tileBefore(others, at)
     else {
       // Its leading edge passing another row's middle swaps them
       const edge = row.offsetTop + dy + (dy > 0 ? row.offsetHeight : 0)
@@ -268,7 +275,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     onLift?.()
     row.classList.add('lifted')
     list!.classList.add('dragging', 'reordering')
-    side?.classList.add('dragging')
+    buttons?.classList.add('dragging')
     if (split) liftCopy()
     tick()
   }
@@ -314,8 +321,9 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     copy?.remove()
     row.classList.remove('lifted', 'leaving', 'copied')
     list!.classList.remove('dragging')
-    side?.classList.remove('dragging')
-    for (const line of side?.querySelectorAll('.video-toc-line') ?? []) line.classList.remove('no-drop')
+    buttons?.classList.remove('dragging')
+    for (const el of buttons?.querySelectorAll(BUTTON) ?? []) el.classList.remove('no-drop')
+    opening.end()
     const id = (el: HTMLElement | undefined) => el?.dataset.queueId ?? null
     if (e?.type === 'pointerup' && (out || place !== index)) {
       // Drawn in the new order at once, then the transforms go without sliding (already in place)
@@ -352,8 +360,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   window.addEventListener('keydown', onKey)
 }
 
-// The row only moves up and down, like the Board's cards, and goes by the mouse's height, so leaving
-// the list sideways is fine (a grid's tile follows the mouse sideways too: isGrid). from = the folder it's in (null: none). queue: it can go into the Queue
+// The row follows the mouse, over the folder buttons and the Queue too. from = the folder it's in (null: none). queue: it can go into the Queue
 // too (dragVideo): over its videos they open a gap where it would go; over the bar's strip,
 // that lights up like a folder (it goes at the end). queue.place puts it there (before / after: the
 // Queue's videos around the gap). many: several picked go with it (dragPicked): takes = how many a
@@ -372,17 +379,14 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   const page = row.closest<HTMLElement>('.page')
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
   const changesPlace = (el: HTMLElement) => el.dataset.queueHead !== undefined || (many ? many.takes(el) > 0 : folderOf(el) !== from)
-  // To watch's column of names (VideoView's tocParts): its lines are places to drop too. A line
-  // takes it when it changes its place (the Queue's: when it can join the Queue); lines without a
-  // drop (other channels, playlists): never.
-  const side = list?.closest('.video-toc')?.querySelector<HTMLElement>('.video-toc-side') ?? null
-  const sideLines = side ? [...side.querySelectorAll<HTMLElement>('.video-toc-line')] : []
-  const lineTakes = (el: HTMLElement) => el.dataset.queueHead !== undefined ? !!queue : el.dataset.dropFolder !== undefined && accepts(el) && changesPlace(el)
-  // No row it can go to on screen (or one channel chosen), and not for the Queue: nowhere to go
-  if (!list || !page || (!queue && ![...list.querySelectorAll<HTMLElement>('[data-drop-folder]')].some(accepts) && !sideLines.some(lineTakes))) return
+  // A folder button takes it when it changes its place; those without a drop (playlists, channels): never
+  const buttons = page && buttonsOf(page)
+  const opening = restOpens()
+  const buttonTakes = (el: HTMLElement) => el.dataset.dropFolder !== undefined && accepts(el) && changesPlace(el)
+  // No button it can go to, and not for the Queue: nowhere to go (Watched has no buttons)
+  if (!list || !page || (!queue && ![...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? [])].some(buttonTakes))) return
 
-  // The Queue on the right (its own list, a grid in Grid): its gap opens there, and the row follows the
-  // mouse sideways to reach it
+  // The Queue (its own list): its gap opens there
   const queueList = queue ? page.querySelector<HTMLElement>(`.${QUEUE_COLUMN}`) : null
   const across = !!queueList && queueList !== list
   const onTop = !!queueList?.classList.contains(QUEUE_TOP) // over it: above its bottom edge
@@ -406,7 +410,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   // Where it would go in the Queue (its row data-queue-head, its videos data-queue-group), measured
   // in the list's own pixels: the Queue's row itself when folded, else before the video
   // whose middle is under the mouse (over the Queue's row: first; a little under the last: last).
-  // Across (the mouse over the Queue's column, or its box on top): anywhere in it, measured from the
+  // Across (the mouse over the Queue's box): anywhere in it, measured from the
   // Queue's row.
   function queueSpot(point: { x: number; y: number }): QueueSpot | null {
     const head = gapList.querySelector<HTMLElement>('[data-queue-head]')
@@ -474,7 +478,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
 
   // Several: the row as a stack with their count (the app's count badge, bigger) on its top right
   // corner. The badge is over everything and kept in view: a row as wide as the list dragged to the
-  // Queue on the right has its corner past the window's edge.
+  // right has its corner past the window's edge.
   let badge: HTMLElement | null = null
   function liftMany(on: boolean) {
     if (!many) return
@@ -487,9 +491,11 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     badge.textContent = String(many.count)
     page!.append(badge)
   }
-  function placeBadge() {
+  // Over the folder buttons, which hide the row: next to the mouse
+  function placeBadge(byMouse: boolean) {
     if (!badge) return
     const zoom = currentZoom()
+    if (byMouse) return void Object.assign(badge.style, { left: `${pointerX / zoom + 12}px`, top: `${pointerY / zoom + 12}px` })
     const box = row.getBoundingClientRect()
     const right = Math.min(box.right / zoom, page!.getBoundingClientRect().right / zoom - 16)
     Object.assign(badge.style, { left: `${right - badge.offsetWidth + 8}px`, top: `${box.top / zoom - 8}px` })
@@ -502,40 +508,24 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     // scrolls up just under it instead
     const strip = queue ? page!.querySelector<HTMLElement>('.video-queue-strip') : null
     const onStrip = !!strip && pointerY < strip.getBoundingClientRect().bottom
-    // Across: over the Queue's column, or over the column of names, once past the middle of the gap
-    // next to it (partAt); it scrolls that column instead of the page
-    // On top: over the list's side and above the Queue's bottom edge; the page scrolls just under it
-    const queueBottom = onTop ? queueList!.getBoundingClientRect().bottom : 0
-    const part = onStrip ? null : partAt(pointerX, [['side', side], ['list', list], ['queue', across && !onTop ? queueList : null]])
-    const overQueue = across && (onTop ? part === 'list' && pointerY < queueBottom : part === 'queue')
-    const overSide = !!side && part === 'side'
+    // The buttons are pinned over what scrolls under them. Across: over the Queue's box, above them.
+    const overButtons = !onStrip && onButtons(buttons, pointerY)
+    const overQueue = across && !onStrip && !overButtons && pointerY < queueList!.getBoundingClientRect().bottom
     if (overQueue) scrollQueue(queueList!, pointerY)
-    else if (overSide) edgeScroll(side, pointerY)
-    else if (!onStrip) edgeScroll(page!, pointerY, onTop ? queueBottom : strip ? strip.getBoundingClientRect().bottom : undefined)
+    else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? strip?.getBoundingClientRect().bottom)
     row.style.transform = ''
     const { top, left } = row.getBoundingClientRect()
     const at = listPoint(row, pointerX, pointerY)
-    const dx = grid || across || side ? (pointerX - grabX - left) / currentZoom() : 0
+    const dx = grid || across || buttons ? (pointerX - grabX - left) / currentZoom() : 0
     row.style.transform = `translate(${dx}px, ${(pointerY - grab - top) / currentZoom()}px)`
-    placeBadge()
-    // The lines that can't take it fade (again each time: the lit line's classes get rewritten)
-    for (const line of side?.querySelectorAll<HTMLElement>('.video-toc-line') ?? []) line.classList.toggle('no-drop', !lineTakes(line))
-    if (overSide) {
-      const box = side.getBoundingClientRect()
-      const line = document.elementFromPoint(box.left + box.width / 2, pointerY)?.closest<HTMLElement>('.video-toc-line')
-      const takes = !!line && lineTakes(line)
-      spot = takes && line.dataset.queueHead !== undefined ? { head: line } : null
-      openGap(null)
-      setOver(takes ? line : null)
-    } else if ((spot = onStrip ? { head: strip } : across && !overQueue ? null : queueSpot(at))) {
-      openGap(spot)
-      setOver('head' in spot ? spot.head : null)
-    } else {
-      openGap(null)
-      const { left, width } = list!.getBoundingClientRect()
-      const under = document.elementFromPoint(left + width / 2, pointerY)?.closest<HTMLElement>('[data-drop-folder]')
-      setOver(under && accepts(under) ? under : null)
-    }
+    placeBadge(overButtons)
+    // The buttons that can't take it fade (again each time: opening a folder draws them again)
+    for (const el of buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []) el.classList.toggle('no-drop', !buttonTakes(el))
+    const button = overButtons ? buttonAt(pointerX, pointerY) : null
+    opening.at(button)
+    spot = onStrip ? { head: strip! } : overButtons || (across && !overQueue) ? null : queueSpot(at)
+    openGap(spot)
+    setOver(spot ? ('head' in spot ? spot.head : null) : button && buttonTakes(button) ? button : null)
     frame = requestAnimationFrame(tick)
   }
 
@@ -549,7 +539,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     liftMany(true)
     for (const el of many?.along ?? []) el.classList.add('along') // the other picked rows faint
     for (const el of lists) el.classList.add('dragging', 'reordering')
-    side?.classList.add('dragging')
+    buttons?.classList.add('dragging')
     // The bar's strip shows at once, to be measured
     if (queue) flushSync(() => changed({ lifted: true }))
     tick()
@@ -581,8 +571,9 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     setOver(null)
     liftMany(false)
     for (const el of lists) el.classList.remove('dragging')
-    side?.classList.remove('dragging')
-    for (const line of side?.querySelectorAll('.video-toc-line') ?? []) line.classList.remove('no-drop')
+    buttons?.classList.remove('dragging')
+    for (const el of buttons?.querySelectorAll(BUTTON) ?? []) el.classList.remove('no-drop')
+    opening.end()
     // Several: those that went stay faint until the list closes up without them; the others come back
     // when the picks drop (VideoView, once moved), or now when nothing was dropped
     if (!toFolder && !into) for (const el of many?.along ?? []) el.classList.remove('along')
@@ -591,7 +582,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       if (queue) changed({ lifted: false })
       window.setTimeout(() => lists.forEach((el) => el.classList.remove('reordering')), 200)
       const moved = moveTo(folderOf(target))
-      landInFolder(row, from, moved, side)
+      landInFolder(row, from, moved, buttons)
       if (many) void moved.catch(() => {}).then(() => window.setTimeout(() => many.along.forEach((el) => el.classList.contains('closing') || el.classList.remove('along')), LAND_WAIT_MS))
       return
     }
@@ -637,10 +628,10 @@ function slideBack(row: HTMLElement, from: string) {
 // (useListItems shrinks it out: the same element, marked closing), its place closes up empty while
 // a copy where it was dropped fades. Still shown (All videos, a channel): it slides back.
 const LAND_WAIT_MS = 100 // the list redraws a few frames after the move is saved (~40 ms in the pane)
-// The column of names stays over it meanwhile (.landing), as while it was dragged.
-function landInFolder(row: HTMLElement, from: string, moved: Promise<void>, side: HTMLElement | null) {
-  side?.classList.add('landing')
-  const landed = () => side?.classList.remove('landing')
+// The folder buttons stay over it meanwhile (.landing), as while it was dragged.
+function landInFolder(row: HTMLElement, from: string, moved: Promise<void>, buttons: HTMLElement | null) {
+  buttons?.classList.add('landing')
+  const landed = () => buttons?.classList.remove('landing')
   let since = 0
   const settle = (now: number) => {
     if (!row.isConnected) return landed() // gone without shrinking (many at once, animations off)
@@ -673,94 +664,105 @@ function fadeAt(row: HTMLElement): Promise<unknown> {
 
 type QueueSpot = { head: HTMLElement } | { rows: HTMLElement[]; place: number }
 
-// To watch's column of names (VideoView's columnLines, step 3d, user 2026-12-09, mockup 9): a folder
-// pressed and dragged, like the Board's cards. Its block (its line and the folders shown inside it,
-// .video-toc-block) lifts and follows the mouse; the folders of its level (same data-parent) it
-// passes slide one place towards where it came from. It never leaves its level that way (up a level:
-// right-click Move out). The mouse on the middle half of another folder's line (data-nest, one
-// canNest takes): into it, that line blue, the block shown just under it one step right, the others
-// back in place. Places are measured once, from the block's own top (in CSS pixels: no zoom), so
-// they stay right while the column scrolls. Esc puts it back.
+// To watch's folder buttons (VideoView's folderButtons, user 2026-12-25; the column of names before): a
+// folder pressed and dragged. Its button lifts and follows the mouse; those of its line slide to where
+// they'd go once it's dropped, from line to line when the width needs it (videoFlow.ts). It never leaves
+// its level that way (up a level: right-click Move out). The mouse on the middle half of another
+// folder's button (data-nest, one canNest takes): into it, that button blue, the dragged one just under
+// its name, the others back in place. Places are measured once, from the line's own corner (in CSS
+// pixels: no zoom), so they stay right while the page scrolls. Esc puts it back.
 export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, canNest, nest }: {
   reorder: (ids: string[]) => void // the level's folders, in their new order
   canNest: (id: string) => boolean
   nest: (id: string) => void
 }) {
   if (event.button !== 0 || event.pointerType !== 'mouse') return
-  const line = event.currentTarget
-  const block = line.parentElement
-  const side = line.closest<HTMLElement>('.video-toc-side')
-  if (!block?.classList.contains('video-toc-block') || !side) return
-  const level = [...side.querySelectorAll<HTMLElement>('.video-toc-block')].filter((el) => el.dataset.parent === block.dataset.parent)
-  const others = level.filter((el) => el !== block)
-  const index = level.indexOf(block)
+  const chip = event.currentTarget
+  const line = chip.parentElement
+  const buttons = chip.closest<HTMLElement>(BUTTONS)
+  if (!line || !buttons) return
+  const items = [...line.children] as HTMLElement[] // the line's folders and what's around them
+  const level = items.filter((el) => el.dataset.block !== undefined)
+  const others = level.filter((el) => el !== chip)
+  const index = level.indexOf(chip)
+  const startX = event.clientX
   const startY = event.clientY
+  let pointerX = startX
   let pointerY = startY
   let started = false
   let frame = 0
-  let shownY = 0 // the block's transform, up or down
-  let grab = 0 // the mouse under the block's top
-  let height = 0 // the block's
   let place = index // where it goes among the others
   let into: HTMLElement | null = null
   let targets: HTMLElement[] = []
-  type Box = { top: number; height: number }
+  type Box = { left: number; top: number; width: number; height: number }
+  let own: Box = { left: 0, top: 0, width: 0, height: 0 }
   let otherBoxes: Box[] = []
   let targetBoxes: Box[] = []
-  let highest = 0 // where its level starts and ends
-  let lowest = 0
+  let widths: number[] = [] // the line's items', margins included
+  let room = 0
+  let gap = 0
+  let rowStep = 0
+  const inside = (box: Box, x: number, y: number) => y >= box.top && y < box.top + box.height && x > box.left + box.width / 4 && x < box.left + (box.width * 3) / 4
 
-  // The mouse under the block's top where it was (not where it's shown)
-  const mouseAt = () => (pointerY - block!.getBoundingClientRect().top) / currentZoom() + shownY
+  // A screen place in the line's own pixels
+  function inLine(x: number, y: number) {
+    const corner = line!.getBoundingClientRect()
+    return { x: (x - corner.left) / currentZoom(), y: (y - corner.top) / currentZoom() }
+  }
 
   function tick() {
-    if (!block!.isConnected) return end()
-    edgeScroll(side!, pointerY)
-    const y = mouseAt()
-    const at = targetBoxes.findIndex((box) => y > box.top + box.height / 4 && y < box.top + (box.height * 3) / 4)
-    into = at < 0 ? null : targets[at]
+    if (!chip.isConnected) return end()
+    const at = inLine(pointerX, pointerY)
+    const target = targetBoxes.findIndex((box) => inside(box, at.x, at.y))
+    into = target < 0 ? null : targets[target]
     for (const el of targets) el.classList.toggle('drop-into', el === into)
     if (into) {
       place = index
-      for (const el of others) el.style.transform = ''
-      shownY = targetBoxes[at].top + targetBoxes[at].height
-      block!.style.transform = `translate(14px, ${shownY}px)`
+      for (const el of items) if (el !== chip) el.style.transform = ''
+      const box = targetBoxes[target]
+      chip.style.transform = `translate(${box.left + 14 - own.left}px, ${box.top + box.height - 4 - own.top}px)`
     } else {
-      // Kept among its level's folders
-      shownY = Math.max(highest, Math.min(lowest - height, y - grab))
-      block!.style.transform = `translateY(${shownY}px)`
-      // Its leading edge (top going up, bottom going down) passing another's middle swaps them
-      const edge = shownY + (shownY > 0 ? height : 0)
-      place = otherBoxes.findIndex((box) => edge < box.top + box.height / 2)
+      const zoom = currentZoom()
+      chip.style.transform = `translate(${(pointerX - startX) / zoom}px, ${(pointerY - startY) / zoom}px)`
+      // Before the first one it's over (left of its middle) or above
+      place = otherBoxes.findIndex((box) => at.y < box.top || (at.y < box.top + box.height && at.x < box.left + box.width / 2))
       if (place < 0) place = others.length
-      others.forEach((el, k) => (el.style.transform = k >= place && k < index ? `translateY(${height}px)` : k < place && k >= index ? `translateY(${-height}px)` : ''))
+      const from = items.indexOf(chip)
+      const moves = flowMoves(widths, from, from + place - index, room, gap, rowStep)
+      items.forEach((el, k) => {
+        if (el !== chip) el.style.transform = moves[k].x || moves[k].y ? `translate(${moves[k].x}px, ${moves[k].y}px)` : ''
+      })
     }
     frame = requestAnimationFrame(tick)
   }
 
   function lift() {
     const zoom = currentZoom()
-    const top = block!.getBoundingClientRect().top
     const boxOf = (el: HTMLElement): Box => {
       const box = el.getBoundingClientRect()
-      return { top: (box.top - top) / zoom, height: box.height / zoom }
+      const corner = inLine(box.left, box.top)
+      return { left: corner.x, top: corner.y, width: box.width / zoom, height: box.height / zoom }
     }
-    grab = (startY - top) / zoom // where it was pressed
-    height = boxOf(block!).height
+    own = boxOf(chip)
     otherBoxes = others.map(boxOf)
-    const first = boxOf(level[0])
-    const last = boxOf(level[level.length - 1])
-    highest = first.top
-    lowest = last.top + last.height
-    targets = [...side!.querySelectorAll<HTMLElement>('.video-toc-line[data-nest]')].filter((el) => !block!.contains(el) && canNest(el.dataset.nest!))
+    const style = getComputedStyle(line!)
+    gap = parseFloat(style.columnGap) || 0
+    rowStep = own.height + (parseFloat(style.rowGap) || 0)
+    room = line!.getBoundingClientRect().width / zoom - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    widths = items.map((el) => {
+      const { marginLeft, marginRight } = getComputedStyle(el)
+      return el.getBoundingClientRect().width / zoom + parseFloat(marginLeft) + parseFloat(marginRight)
+    })
+    targets = [...buttons!.querySelectorAll<HTMLElement>(`${BUTTON}[data-nest]`)].filter((el) => el !== chip && canNest(el.dataset.nest!))
     targetBoxes = targets.map(boxOf)
-    side!.classList.add('dragging')
-    block!.classList.add('lifted')
+    buttons!.classList.add('dragging', 'reordering')
+    chip.classList.add('lifted')
   }
 
   const move = (e: PointerEvent) => {
+    pointerX = e.clientX
     pointerY = e.clientY
-    if (started || Math.abs(e.clientY - startY) < 4) return
+    if (started || Math.hypot(e.clientX - startX, e.clientY - startY) < 4) return
     started = true
     lift()
     tick()
@@ -775,7 +777,8 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
     window.removeEventListener('keydown', onKey)
     if (!started) return
     // Where it's let go (as dragToFolder's)
-    if (e instanceof PointerEvent && e.type === 'pointerup' && block!.isConnected) {
+    if (e instanceof PointerEvent && e.type === 'pointerup' && chip.isConnected) {
+      pointerX = e.clientX
       pointerY = e.clientY
       tick()
       cancelAnimationFrame(frame)
@@ -787,20 +790,19 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
     const dropped = e?.type === 'pointerup'
     for (const el of targets) el.classList.remove('drop-into')
     // Without the slide: everything shows in its new place at once, nothing slides back
-    side!.classList.remove('dragging')
-    block!.classList.remove('lifted')
-    for (const el of others) el.style.transform = ''
+    buttons!.classList.remove('dragging', 'reordering')
+    chip.classList.remove('lifted')
+    for (const el of items) if (el !== chip) el.style.transform = ''
     if (dropped && into) {
-      // It stays shown under that folder until the column is drawn with it inside (a new line)
-      const keep = block!
+      // It stays shown under that folder until the buttons are drawn with it inside
       nest(into.dataset.nest!)
-      window.setTimeout(() => (keep.style.transform = ''), 1000)
+      window.setTimeout(() => (chip.style.transform = ''), 1000)
       return
     }
-    block!.style.transform = ''
+    chip.style.transform = ''
     if (dropped && place !== index) {
       const ids = others.map((el) => el.dataset.block!)
-      ids.splice(place, 0, block!.dataset.block!)
+      ids.splice(place, 0, chip.dataset.block!)
       // Drawn in the new order at once; the list skips its animations (moved, not added)
       flushSync(() => {
         reorder(ids)

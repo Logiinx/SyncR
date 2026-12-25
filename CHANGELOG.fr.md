@@ -6,7 +6,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Changé :** Vues est maintenant un bouton horloge en haut à droite ; l’onglet s’ouvre sur À regarder
-- **Changé :** la file d’attente est toujours en haut de la liste
+- **Changé :** les dossiers sont des boutons au-dessus de la liste, plus une colonne à gauche
+- **Changé :** les chaînes et les playlists s’ouvrent depuis leur propre bouton
+- **Changé :** la file d’attente est toujours en haut de la liste et défile avec elle
+- **Changé :** aller à un mois est maintenant dans le menu ⋯
 - **Supprimé :** Paramètres → Vidéo : les côtés de la colonne et de la file d’attente
 
 **Notes**

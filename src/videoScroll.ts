@@ -33,8 +33,17 @@ function spotOf(page: HTMLElement): Spot {
   return { item: '', offset: 0, top: page.scrollTop }
 }
 
-// ready: the list's rows are there (put back only then). filter: the follows filter; changing it
-// starts at the top.
+// Where the folder buttons get pinned: the Queue over them scrolled away (0: no buttons)
+function pinnedAt(page: HTMLElement) {
+  const chips = page.querySelector<HTMLElement>('.video-chips')
+  if (!chips?.parentElement) return 0
+  const queue = chips.parentElement.querySelector<HTMLElement>(':scope > .video-queue-top')
+  const start = page.scrollTop + pagePx(chips.parentElement.getBoundingClientRect().top - page.getBoundingClientRect().top) + (queue?.offsetHeight ?? 0)
+  return Math.max(0, start - (parseFloat(getComputedStyle(chips).top) || 0))
+}
+
+// ready: the list's rows are there (put back only then). filter: the button picked, or Watched's
+// follows filter; changing it starts the list at its top, the buttons staying where they are.
 export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: string, ready: boolean, filter: string) {
   const shown = useRef(list) // the list the page shows
   const restoring = useRef(true) // its spot isn't back yet: nothing saved meanwhile
@@ -89,7 +98,7 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
         restoring.current = false
       }
     } else if (lastFilter.current !== filter && !restoring.current) {
-      page.scrollTop = 0
+      page.scrollTop = Math.min(page.scrollTop, pinnedAt(page))
     }
     lastFilter.current = filter
     if (!restoring.current || !ready) return
