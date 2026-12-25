@@ -16,7 +16,7 @@
     <string name="purifier_air_quality">Qualité de l’air</string>
     <string name="purifier_fan_speed">Vitesse du ventilateur</string>
     <string name="purifier_timer">Minuterie</string>
-    <string name="purifier_timer_left">Minuterie · arrêt dans %1$s</string>
+    <string name="purifier_timer_left">Minuterie · arrêt à %1$s · encore %2$s</string>
     <string name="purifier_timer_off">Aucune</string>
     <string name="purifier_unit_min">min</string>
     <string name="purifier_unit_h">h</string>
@@ -29,6 +29,13 @@
     <string name="purifier_open">Ouvrir SyncR</string>
     <string name="purifier_turn_on">Allumer</string>
     <string name="purifier_turn_off">Éteindre</string>
+    <string name="purifier_sending">Envoi…</string>
+    <string name="purifier_turned_on">Allumé</string>
+    <string name="purifier_turned_off">Éteint</string>
+    <string name="purifier_timer_set">Minuterie : %1$s</string>
+    <string name="purifier_timer_none">Minuterie désactivée</string>
+    <string name="purifier_again">Réessayer</string>
+    <string name="purifier_no_answer">Le purificateur n’a pas répondu à temps</string>
     <string name="purifier_not_made">Dernière modification non faite · %1$s</string>
     <string name="purifier_signed_out">Déconnecté par VeSync : reconnectez-vous</string>
     <string name="purifier_wrong_login">E-mail ou mot de passe incorrect</string>

@@ -1059,7 +1059,7 @@ export const settings = {
   'Quiet|preference': 'Silencieux',
   'Fan speed': 'Vitesse du ventilateur',
   Timer: 'Minuterie',
-  'Timer · off in {time}': 'Minuterie · arrêt dans {time}',
+  'Timer · off at {end} · {time} left': 'Minuterie · arrêt à {end} · encore {time}',
   'Off|timer': 'Aucune',
   'min|timer unit': 'min',
   'h|timer unit': 'h',

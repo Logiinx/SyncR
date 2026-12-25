@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Fan, Power, Settings } from 'lucide-react'
 import { PURIFIER_NAME, airLevelName, filterIsLow, problemText, useSavedLive, type PurifierLive } from './airPurifier'
-import { ageText } from './dates'
+import { ageText, clockTime } from './dates'
 import { capitalize, decimal, lowerFirst, percentText, t } from './i18n'
 import Spinner from './Spinner'
 import StripPopup, { type Anchor } from './StripPopup'
@@ -217,7 +217,11 @@ function Controls({ status, timerLeft, change }: { status: PurifierStatus; timer
           />
         </>
       )}
-      <div className="purifier-remote-label">{timerLeft ? t('Timer · off in {time}', { time: durationText(timerLeft) }) : t('Timer')}</div>
+      <div className="purifier-remote-label">
+        {status.timer && timerLeft
+          ? t('Timer · off at {end} · {time} left', { end: clockTime(status.timer.since + status.timer.remain * 1000), time: durationText(timerLeft) })
+          : t('Timer')}
+      </div>
       <FillSwitch
         className="purifier-remote-switch purifier-remote-timer"
         label={t('Timer')}

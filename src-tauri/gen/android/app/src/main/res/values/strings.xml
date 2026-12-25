@@ -19,7 +19,7 @@
     <string name="purifier_air_quality">Air quality</string>
     <string name="purifier_fan_speed">Fan speed</string>
     <string name="purifier_timer">Timer</string>
-    <string name="purifier_timer_left">Timer · off in %1$s</string>
+    <string name="purifier_timer_left">Timer · off at %1$s · %2$s left</string>
     <string name="purifier_timer_off">Off</string>
     <string name="purifier_unit_min">min</string>
     <string name="purifier_unit_h">h</string>
@@ -32,6 +32,13 @@
     <string name="purifier_open">Open SyncR</string>
     <string name="purifier_turn_on">Turn on</string>
     <string name="purifier_turn_off">Turn off</string>
+    <string name="purifier_sending">Sending…</string>
+    <string name="purifier_turned_on">Turned on</string>
+    <string name="purifier_turned_off">Turned off</string>
+    <string name="purifier_timer_set">Timer: %1$s</string>
+    <string name="purifier_timer_none">Timer off</string>
+    <string name="purifier_again">Try again</string>
+    <string name="purifier_no_answer">The purifier didn’t answer in time</string>
     <string name="purifier_not_made">Last change not made · %1$s</string>
     <string name="purifier_signed_out">Signed out by VeSync: sign in again</string>
     <string name="purifier_wrong_login">Wrong email or password</string>
