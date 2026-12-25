@@ -4,10 +4,12 @@ import type { CardVideo } from './VideoHoverCard'
 import { twitchStrip } from './videoTwitch'
 
 // The moments of a video's hover card (user, 2026-12-25, mockups video-hover-card.html B + C): its
-// picture goes through three pictures from inside the video, then back to its own and stays still.
+// picture goes through three pictures from inside the video, then back to its own and stays still. Each
+// fades in (index.css, .video-moment; user, 2026-12-25, mockup video-hover-calmer.html 1B).
 // YouTube makes them for every video, Twitch once a stream is over: none for a live one.
 const EACH = 1000 // ms a moment stays
 const ROUNDS = 2
+const FADE_BACK = 500 // ms the last one takes to fade away (the same in index.css, .video-moment.ending)
 // Twitch's are ten pictures under each other in one, spread over the whole video. Three around its
 // quarter, half and three quarters, like YouTube's (the first is often a waiting screen).
 const STRIP = 10
@@ -19,7 +21,7 @@ export interface Moment {
 }
 export interface Moments {
   list: Moment[]
-  at: number // the one showing
+  at: number // the one showing; -1: none any more, the last one fades away
 }
 
 const hasMoments = (video: CardVideo) => !video.live && !video.gone
@@ -42,7 +44,7 @@ async function ready(url: string) {
   if (image.naturalWidth <= 120) throw new Error('no moment') // i18n-ok
 }
 
-// null: its own picture (before, after, none to show, or Animations off)
+// null: only its own picture (before, after, none to show, or Animations off)
 export function useMoments(video: CardVideo, on: boolean): Moments | null {
   const [showing, setShowing] = useState<Moments | null>(null)
   const id = on && hasMoments(video) ? video.id : null
@@ -57,8 +59,9 @@ export function useMoments(video: CardVideo, on: boolean): Moments | null {
       if (stopped) return
       let shown = 0
       const next = () => {
-        setShowing(shown < list.length * ROUNDS ? { list, at: shown % list.length } : null)
-        if (shown++ < list.length * ROUNDS) timer = window.setTimeout(next, EACH)
+        const over = shown === list.length * ROUNDS
+        setShowing({ list, at: over ? -1 : shown++ % list.length })
+        if (!over) timer = window.setTimeout(next, EACH)
       }
       next()
     }
@@ -66,8 +69,13 @@ export function useMoments(video: CardVideo, on: boolean): Moments | null {
     return () => {
       stopped = true
       clearTimeout(timer)
-      setShowing(null)
+      setShowing((now) => now && { ...now, at: -1 })
     }
   }, [id])
-  return id ? showing : null
+  useEffect(() => {
+    if (showing?.at !== -1) return
+    const timer = window.setTimeout(() => setShowing(null), FADE_BACK)
+    return () => clearTimeout(timer)
+  }, [showing])
+  return showing
 }

@@ -30,14 +30,11 @@ export function VideoThumb({ video, opened, moments }: { video: CardVideo; opene
         />
       )}
       {moments && (
-        <>
+        <span className="video-moments">
           {moments.list.map(({ url, part }, i) => (
-            <img key={i} className={i === moments.at ? 'video-moment on' : 'video-moment'} style={{ objectViewBox: part }} src={url} alt="" decoding="sync" referrerPolicy="no-referrer" />
+            <img key={i} className={i === moments.at ? 'video-moment on' : moments.at < 0 ? 'video-moment ending' : 'video-moment'} style={{ objectViewBox: part }} src={url} alt="" decoding="sync" referrerPolicy="no-referrer" />
           ))}
-          <span className="video-moment-marks">
-            {moments.list.map((_, i) => <span key={i} className={i === moments.at ? 'on' : undefined} />)}
-          </span>
-        </>
+        </span>
       )}
       {/* A Twitch stream still being streamed: a red badge on the picture */}
       {video.live && !video.gone && (
@@ -157,9 +154,21 @@ const EDGE = 8 // px kept from the page's edges
 
 // A tile's or a Queue card's hover card (user, 2026-12-25, mockup video-hover-expand.html B): the card
 // itself, grown over what's around it, which stays in place. Drawn in its row; the mouse goes through
-// it. It grows from the row's own place to its own (index.css, .video-grown), kept inside the page.
+// it. It grows from the row's own place to its own (index.css, .video-grown), kept inside the page, and
+// shrinks back when it closes (animations.ts, EXITS; mockup video-hover-calmer.html 2A).
 export function GrownCard({ at, children }: { at: RefObject<HTMLElement | null>; children: ReactNode }) {
   const boxRef = useRef<HTMLSpanElement>(null)
+  // Closed while it still grows, or while a moment fades in: it goes back from there, no jump
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    return () => {
+      if (!box) return
+      box.style.setProperty('--grow-from', getComputedStyle(box).getPropertyValue('--grow'))
+      const moments = [...box.querySelectorAll<HTMLElement>('.video-moment')]
+      const shown = moments.map((moment) => getComputedStyle(moment).getPropertyValue('--shown'))
+      moments.forEach((moment, i) => moment.style.setProperty('--shown-from', shown[i]))
+    }
+  }, [])
   // No list of changes to watch: placed again whenever it's drawn again (its views arriving)
   useLayoutEffect(() => {
     const box = boxRef.current

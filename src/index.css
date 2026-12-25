@@ -15966,8 +15966,12 @@ button.history-row.selected {
   }
 }
 
-.video-row.grown.grown {
+.video-row.video-row:has(> .video-grown) {
   position: relative;
+  z-index: 2; /* closing: under the one that opens */
+}
+
+.video-row.grown.grown.grown {
   z-index: 3; /* over the pinned bars too */
 }
 
@@ -15995,6 +15999,20 @@ button.history-row.selected {
   animation: video-grow var(--open-small) var(--ease-open);
 }
 
+/* Shrinking back into its row (animations.ts): its frame fades in the last part, so nothing blinks when
+   it's gone. By --grow, not a plain color fade (soft text). */
+.video-grown.closing {
+  --frame: calc(min(1, var(--grow) * 2.5) * 100%);
+  border-color: color-mix(in srgb, var(--border-strong) var(--frame), transparent);
+  background: color-mix(in srgb, var(--bg-overlay) var(--frame), var(--bg));
+  box-shadow: 0 6px 24px color-mix(in srgb, rgb(0 0 0 / 60%) var(--frame), transparent);
+}
+
+/* Pressed and dragged right away: the row (and its copies) go without it */
+.video-row.lifted > .video-grown {
+  display: none;
+}
+
 .video-row > .video-grown > .video-thumb {
   width: calc(var(--w) - 16px);
   max-height: none;
@@ -16019,7 +16037,7 @@ button.history-row.selected {
 }
 
 /* Its ✓ stays where it is, over it */
-.video-row.grown > .video-row-action {
+.video-row:has(> .video-grown) > .video-row-action {
   z-index: 2;
 }
 
@@ -16060,38 +16078,46 @@ button.history-row.selected {
   gap: 0 12px;
 }
 
-/* A moment from inside the video over its picture (videoMoments.ts), and which of the three. The mouse
-   goes through them: gone from under it, the row wouldn't hear it leave and its card would stay open */
+/* The moments from inside the video over its picture (videoMoments.ts; user, 2026-12-25, mockup
+   video-hover-calmer.html 1B, 3A: soft, and no marks saying which of the three). Each fades in over the
+   one before, which goes once covered; the last one fades back to the video's own picture. Through a
+   registered variable: a plain opacity fade would take the texts over it along (no ClearType). The mouse
+   goes through them: gone from under it, the row wouldn't hear it leave and its card would stay open. */
+@property --shown {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes video-moment-in {
+  from {
+    --shown: 0;
+  }
+}
+
+.video-moments {
+  position: absolute;
+  inset: 0;
+  isolation: isolate; /* the time and the texts stay over them */
+  pointer-events: none;
+}
+
 .video-moment {
   position: absolute;
   inset: 0;
-  visibility: hidden;
-  pointer-events: none;
+  opacity: var(--shown);
+  transition: --shown 0s 0.35s;
 }
 
 .video-moment.on {
-  visibility: visible;
+  --shown: 1;
+  z-index: 1;
+  transition: none;
+  animation: video-moment-in 0.35s ease;
 }
 
-.video-moment-marks {
-  pointer-events: none;
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  display: flex;
-  gap: 3px;
-}
-
-.video-moment-marks > span {
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  background: rgb(255 255 255 / 40%);
-  box-shadow: 0 0 2px rgb(0 0 0 / 60%);
-}
-
-.video-moment-marks > .on {
-  background: #fff;
+.video-moment.ending {
+  transition: --shown 0.5s ease; /* FADE_BACK, videoMoments.ts */
 }
 
 /* A playlist's card on hover (ListCard), and the pop-up's Large card: its picture as wide as the card.

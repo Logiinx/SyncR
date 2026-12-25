@@ -466,6 +466,15 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
     (el) => [play(el, [{ transform: 'none' }, { transform: 'translateX(calc(100% + 16px))' }])],
   ],
   ['.reminder-alerts', (el) => [play(el, [{ transform: 'none' }, { transform: 'translateX(100%)' }])]],
+  // A video's hover card (GrownCard, VideoHoverCard.tsx): shrinks back into its row, from the size it
+  // had, and the moment on its picture fades
+  [
+    '.video-grown',
+    (el) => {
+      const back = (one: HTMLElement, name: string) => play(one, [{ [name]: one.style.getPropertyValue(`${name}-from`) || 1 }, { [name]: 0 }], TIMING.closeSmall)
+      return [back(el, '--grow'), ...[...el.querySelectorAll<HTMLElement>('.video-moment')].map((moment) => back(moment, '--shown'))]
+    },
+  ],
 ]
 
 // What gets emptied as it's removed, so the watcher would animate an empty box: closeCopy()
