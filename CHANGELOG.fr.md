@@ -31,6 +31,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** batterie de la souris : heures d’utilisation dans Charges, au lieu de la baisse par jour (PC uniquement)
 - **Changé :** l’assistant administrateur est à mettre à jour une fois : Paramètres → Application (PC uniquement)
 - **Corrigé :** téléphone : Nouveautés perdues si vous quittiez avant de déverrouiller SyncR
+- **Corrigé :** le bouton retour de la souris referme ce qui est ouvert (PC uniquement)
+- **Corrigé :** Échap dans un menu ou une question fermait aussi la fenêtre derrière
+- **Corrigé :** des mots tapés pendant une mise à jour pouvaient être perdus (PC uniquement)
+- **Corrigé :** la barre de mise à jour gardait une version déjà dépassée par une autre
+- **Corrigé :** SyncR revenait si on le fermait juste après son démarrage (PC uniquement)
 - **Corrigé :** la batterie de la souris pouvait dépasser 100 % en charge (PC uniquement)
 - **Corrigé :** Disposition des fenêtres : les applis ouvertes réduites reprennent leur place (PC uniquement)
 - **Corrigé :** Disposition des fenêtres : l’Explorateur et les applis du Windows Store aussi (PC uniquement)
@@ -83,11 +88,14 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** messages de Steam en français, fenêtre d’un jeu retiré sur l’autre appareil
 
 **Notes**
+- **Amélioré :** passer d’une longue note à une autre est environ deux fois plus rapide
 - **Corrigé :** « 3. » puis Entrée pouvait changer les numéros de la liste juste au-dessus
 - **Corrigé :** une section déplacée pendant une synchro pouvait déplacer une autre ligne
 - **Corrigé :** cartes de liens absentes jusqu’au redémarrage après un moment hors ligne
 - **Corrigé :** une nouvelle note reprenait le curseur à chaque retour dessus
 - **Corrigé :** bouton Bloc de code grisé pour les lignes avec un saut de ligne
+- **Corrigé :** une page vide apparaissait entre Jeux, Mail… et une note
+- **Corrigé :** un onglet ouvert pendant la question « Supprimer la note ? » était perdu
 - **Corrigé :** signes étranges à la place des accents sur certaines cartes de liens
 
 **Board**
