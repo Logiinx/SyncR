@@ -6,9 +6,9 @@ import { igdbProxyFetch } from './igdb'
 import { addedFollowId, channelKey, findChannel, notStarted, useVideoFeed, videoMarkId, type FeedVideo, type ListedVideo } from './video'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
 
-// A channel's latest videos in To watch's place, followed or not (user, 2026-12-21, mockup
-// video-channel-list.html A): a click on a channel's name anywhere in the Video tab. Asked when
-// opened and kept in memory only: nothing is saved until one is added to the Queue.
+// A channel's latest videos on its page, followed or not (user, 2026-12-21; a page of its own since
+// 2026-12-26, mockup video-channel-page.html 1A): a click on a channel's name anywhere in the Video
+// tab. Asked when opened and kept in memory only: nothing is saved until one is added to the Queue.
 
 export interface ShownChannel {
   platform: VideoFollow['platform']
@@ -17,7 +17,7 @@ export interface ShownChannel {
   icon: string | null
 }
 
-// What the tab showed when a channel's name was clicked: "All videos" goes back there
+// What the tab showed when a channel's page was opened: its back button goes there
 export interface CameFrom {
   list: string
   filter: string
@@ -75,7 +75,7 @@ export function useShownChannel() {
 // i18n-ok
 export const shownInLatest = (platform: string, video: ListedVideo) => (platform === 'youtube' ? video.kind !== 'short' && !notStarted(video) : video.kind === 'archive')
 
-// back: null = the way back stays as it is (the Yours / Latest switch)
+// back: null = the way back stays as it is (the page's Latest / To watch switch)
 export function showChannel(channel: ShownChannel, back: CameFrom | null) {
   show({ channel, ...(back && { back }) })
   const key = channelKey(channel)
@@ -84,11 +84,18 @@ export function showChannel(channel: ShownChannel, back: CameFrom | null) {
   if (!channel.icon && channel.platform === 'youtube') void findPicture(channel)
 }
 
-// keepBack: the channel's own videos show instead, "All videos" still goes back where it came from
-export function hideChannel(keepBack = false) {
-  if (!state.channel && (keepBack || !state.back)) return
-  show({ channel: null, ...(!keepBack && { back: null }) })
+// The page shows the channel's videos in To watch (the list's filter says which) instead of its latest
+export function showYours(back: CameFrom | null) {
+  show({ channel: null, ...(back && { back }) })
 }
+
+// The page is closed
+export function hideChannel() {
+  if (state.channel || state.back) show({ channel: null, back: null })
+}
+
+// Streaming now, by its latest videos as last read
+export const isLive = (channel: Pick<ShownChannel, 'platform' | 'channelId'>) => !!lists.get(channelKey(channel))?.videos?.some((video) => video.live && shownInLatest(channel.platform, video))
 
 // A playlist's video doesn't know its channel's picture
 async function findPicture(channel: ShownChannel) {

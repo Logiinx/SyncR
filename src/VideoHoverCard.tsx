@@ -13,6 +13,14 @@ import { useVideoStats } from './videoStats'
 // What a video's picture and card need (a list's video, or a new one in the pop-up)
 export type CardVideo = Pick<FeedVideo, 'id' | 'platform' | 'title' | 'channel' | 'thumbnail' | 'published' | 'duration' | 'gone' | 'live' | 'originalTitle'> & { channelIcon?: string | null }
 
+// Being streamed now: on a video's picture, by the name on its channel's page
+export const LiveBadge = () => (
+  <span className="video-live">
+    <span className="video-live-dot" />
+    {t('Live')}
+  </span>
+)
+
 // A video's picture with its length, and how far it was watched when it was stopped partway (on
 // the row: the time shows it on hover; on its card: always). moments: pictures from inside the video,
 // drawn over it while the mouse rests on it (videoMoments.ts)
@@ -38,10 +46,7 @@ export function VideoThumb({ video, opened, moments }: { video: CardVideo; opene
       )}
       {/* A Twitch stream still being streamed: a red badge on the picture */}
       {video.live && !video.gone && (
-        <span className="video-live">
-          <span className="video-live-dot" />
-          {t('Live')}
-        </span>
+        <LiveBadge />
       )}
       {!video.gone && video.duration > 0 && (
         <span className="video-duration">

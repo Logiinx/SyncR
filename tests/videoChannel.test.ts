@@ -34,7 +34,7 @@ vi.mock('../src/igdb', () => ({
   },
 }))
 
-const { hideChannel, showChannel, showOlder, shownInLatest, useShownChannel } = await import('../src/videoChannel')
+const { hideChannel, isLive, showChannel, showOlder, shownInLatest, showYours, useShownChannel } = await import('../src/videoChannel')
 const { addLatest } = await import('../src/video')
 const { db } = await import('../src/db')
 
@@ -95,10 +95,23 @@ test('a failed ask says why, and what was there stays', async () => {
   expect(await loaded()).toMatchObject({ error: expect.stringContaining('quotaExceeded'), videos: { length: 50 } })
 })
 
-test('the way back: kept through the Yours / Latest switch, forgotten once closed', () => {
+test('live by the name: a stream started, on both sites; not an announced one', async () => {
+  const live = async (platform: 'youtube' | 'twitch', changes: object) => {
+    const one = { ...channel(), platform }
+    uploads = [{ id: 'l1', kind: platform === 'twitch' ? 'archive' : 'video', live: true, ...changes } as Listed]
+    showChannel(one, null)
+    await loaded()
+    return isLive(one)
+  }
+  expect(await live('twitch', {})).toBe(true)
+  expect(await live('youtube', { upcoming: false })).toBe(true)
+  expect(await live('youtube', { upcoming: true })).toBe(false)
+})
+
+test('the way back: kept through the Latest / To watch switch, forgotten once closed', () => {
   uploads = many(3)
   showChannel(channel(), { list: 'watched', filter: 'all' })
-  hideChannel(true)
+  showYours(null)
   expect(useShownChannel()).toMatchObject({ channel: null, back: { list: 'watched' } })
   hideChannel()
   expect(useShownChannel().back).toBeNull()

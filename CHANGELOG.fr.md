@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** « Grouper par » sépare la liste par durée ou par chaîne
 - **Nouveau :** la souris posée sur une vidéo : son image en montre trois moments
 - **Nouveau :** Paramètres → Vidéo : la vitesse d’ouverture des cartes au survol, ou « Tout de suite »
+- **Amélioré :** les vidéos d’une chaîne s’ouvrent sur leur propre page, dès le haut
 - **Amélioré :** cartes au survol : la vidéo elle-même s’agrandit, avec seulement ce qu’elle ne dit pas
 - **Changé :** Vues est maintenant un bouton horloge en haut à droite ; l’onglet s’ouvre sur À regarder
 - **Changé :** les dossiers sont des boutons au-dessus de la liste, plus une colonne à gauche

@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** “Group by” splits the list by length or by channel
 - **New:** rest the mouse on a video: its picture shows three moments from it
 - **New:** Settings → Video: how fast the hover cards open, or “At once”
+- **Better:** a channel’s videos open on their own page, starting at the top
 - **Better:** hover cards: the video itself gets bigger, with only what it doesn’t say
 - **Changed:** Watched is now a clock button at the top right; the tab opens on To watch
 - **Changed:** folders are buttons above the list, no longer a column on the left

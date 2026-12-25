@@ -15,8 +15,8 @@ interface Spot {
 const pagePx = (screen: number) => screen / currentZoom()
 const KEY = 'syncr.video.scroll'
 const SAVE_AFTER = 300 // ms after the last scroll
-// The list name of a channel's latest videos (videoChannel.ts): opens at the top, its spot kept in
-// memory only, while it's open (another tab of SyncR and back)
+// The list name of a channel's page (videoChannel.ts): opens at the top, its spot kept in memory
+// only, while it's open (another tab of SyncR and back)
 export const CHANNEL_LIST = 'channel' // i18n-ok
 let channelSpot: Spot | undefined
 
