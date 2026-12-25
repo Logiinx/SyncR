@@ -35,7 +35,8 @@ export type NoticeChat = { id: string; group: boolean; messages: ChatMessage[] }
 export type NoticeButton = { index: number; title: string; reply: boolean }
 
 export type PhoneApp = { app: string; name: string; icon: string | null } // icon: base64 PNG
-// last: ms ago (its last notification since the phone's reader started), icon: base64 PNG
+// last: when its last notification came (since the phone's reader started; ms, the PC's clock),
+// icon: base64 PNG
 export type PhoneAppRow = { app: string; name: string; last: number | null; icon?: string | null }
 // access: SyncR has notification access on the phone
 export type PhoneAppList = { access: boolean; apps: PhoneAppRow[] }
@@ -162,6 +163,13 @@ export const pressPhoneButton = (key: string, index: number, text?: string) =>
     return false
   })
 
+// Is `shown` this reply as the phone sent it back: a long one comes cut, "…" at its end
+// (phone_notifications.rs, MAX_MESSAGE)
+export function sameReply(shown: string, sent: string) {
+  const [a, b] = [shown.trim(), sent.trim()]
+  return a === b || (a.length > 500 && a.endsWith('…') && b.startsWith(a.slice(0, -1).trimEnd()))
+}
+
 // Asks the phone for its app list (arrives in `appList`); false if not connected
 export const askPhoneApps = () => invoke<boolean>('phone_apps').catch(() => false)
 
@@ -254,6 +262,10 @@ export async function startPhoneNotices() {
   for (const listener of pickListeners) listener()
   await sendPicks(picks)
   await listen('phone-notices', () => void refresh())
-  await listen<PhoneAppList>('phone-apps', ({ payload }) => set({ appList: payload }))
+  // The phone says how long ago: made a time at once, or it would drift while Settings stays open
+  await listen<PhoneAppList>('phone-apps', ({ payload }) => {
+    const now = Date.now()
+    set({ appList: { ...payload, apps: payload.apps.map((row) => ({ ...row, last: row.last === null ? null : now - row.last })) } })
+  })
   await refresh()
 }

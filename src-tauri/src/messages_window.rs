@@ -69,21 +69,38 @@ fn place_pages(window: &tauri::Window, bar_height: f64) {
 // Already open: brought to the front.
 #[tauri::command]
 pub async fn open_messages_window(app: tauri::AppHandle, bar: String, bar_height: f64, bg: String, zoom: f64) -> Result<(), String> {
-  use tauri::utils::config::Color;
-  use tauri::webview::{NewWindowResponse, PermissionKind, PermissionResponse, WebviewBuilder};
-  use tauri::window::WindowBuilder;
-  use tauri::{PhysicalPosition, PhysicalSize, WebviewUrl, WindowEvent};
+  static OPENING: AtomicBool = AtomicBool::new(false);
+  if OPENING.swap(true, Ordering::SeqCst) {
+    return Ok(()); // clicked twice: it's on its way
+  }
   if let Some(window) = app.get_window(MESSAGES_WINDOW) {
     if window.is_minimized().unwrap_or(false) {
       let _ = window.unminimize();
     }
+    OPENING.store(false, Ordering::SeqCst);
     return window.set_focus().map_err(|e| e.to_string());
   }
+  let made = make_window(&app, bar, bar_height, bg, zoom);
+  if made.is_err() {
+    // Left half made and hidden, it would count as open and never show
+    if let Some(window) = app.get_window(MESSAGES_WINDOW) {
+      let _ = window.destroy();
+    }
+  }
+  OPENING.store(false, Ordering::SeqCst);
+  made
+}
+
+fn make_window(app: &tauri::AppHandle, bar: String, bar_height: f64, bg: String, zoom: f64) -> Result<(), String> {
+  use tauri::utils::config::Color;
+  use tauri::webview::{NewWindowResponse, PermissionKind, PermissionResponse, WebviewBuilder};
+  use tauri::window::WindowBuilder;
+  use tauri::{PhysicalPosition, PhysicalSize, WebviewUrl, WindowEvent};
   let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("google-messages");
   let (r, g, b) = rgb(&bg).unwrap_or((0x16, 0x16, 0x16));
   let color = Color(r, g, b, 255);
   // With its border for now, removed below before its size is set
-  let window = WindowBuilder::new(&app, MESSAGES_WINDOW)
+  let window = WindowBuilder::new(app, MESSAGES_WINDOW)
     .title("Google Messages")
     .inner_size(1100.0, 760.0)
     .min_inner_size(480.0, 360.0)
@@ -140,7 +157,7 @@ pub async fn open_messages_window(app: tauri::AppHandle, bar: String, bar_height
   // The resize edges of a borderless window sit under pages added later: this makes new ones on top
   let _ = window.set_resizable(false);
   let _ = window.set_resizable(true);
-  let maximize = MESSAGES_PLACE.restore(&app, &window);
+  let maximize = MESSAGES_PLACE.restore(app, &window);
   place_pages(&window, bar_height);
   let moved = window.clone();
   let closing = app.clone();

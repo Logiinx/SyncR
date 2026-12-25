@@ -58,7 +58,7 @@ export function PhoneAppsSettings() {
     if (!connected) return kept.sort(byName)
     const listed: Row[] = appList.apps.map((row) => ({ app: row.app, name: row.name, icon: row.icon ?? null, last: row.last }))
     const gone = kept.filter((row) => !listed.some((listedRow) => listedRow.app === row.app))
-    return [...listed, ...gone].sort((a, b) => (a.last ?? Infinity) - (b.last ?? Infinity) || byName(a, b))
+    return [...listed, ...gone].sort((a, b) => (b.last ?? 0) - (a.last ?? 0) || byName(a, b))
   }, [connected, appList, picks.picked])
 
   const wanted = fold(query.trim())
@@ -147,7 +147,7 @@ export function PhoneAppsSettings() {
                     />
                   )}
                 </span>
-                {row.last !== null && <span className="phone-app-last">{lineTime(Date.now() - row.last)}</span>}
+                {row.last !== null && <span className="phone-app-last">{lineTime(row.last)}</span>}
               </label>
             )
           })}

@@ -408,6 +408,15 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
     if (on) setOpen((now) => flip(now, key, true)) // a row's Reply opens it as a card
     setReplying((now) => flip(now, key, on))
   }
+  // Gone from the phone: forgotten here too, or its next notification (a chat keeps its key) would
+  // open with the reply box and take the keyboard
+  const here = notices.map((notice) => notice.key).join('\n')
+  useEffect(() => {
+    const keys = new Set(here.split('\n'))
+    const still = (now: Set<string>) => ([...now].every((key) => keys.has(key)) ? now : new Set([...now].filter((key) => keys.has(key))))
+    setOpen(still)
+    setReplying(still)
+  }, [here])
   useEffect(() => {
     onReplying?.(replying)
   }, [replying]) // eslint-disable-line react-hooks/exhaustive-deps

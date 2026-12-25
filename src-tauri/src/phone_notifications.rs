@@ -97,7 +97,6 @@ impl Filter {
     self.apps.iter().any(|picked| picked == app) != self.except
   }
 
-  #[cfg(any(target_os = "android", test))]
   fn passes(&self, notice: &Notice) -> bool {
     match &notice.call {
       Some(call) => self.calls && (call.own || self.lets(&notice.app)),
@@ -401,7 +400,9 @@ impl PhoneSide {
 
     let done = {
       let mut state = self.state.lock().unwrap();
-      state.last.insert(notice.app.clone(), notice.posted);
+      // The newest: a starting reader hands them over in any order
+      let last = state.last.entry(notice.app.clone()).or_insert(notice.posted);
+      *last = notice.posted.max(*last);
       state.apps.insert(app.app.clone(), app);
       state.all.insert(notice.key.clone(), notice.clone());
       let done = state.calendar_done(&notice);
@@ -612,7 +613,7 @@ impl OnPc {
   // A chat notification's messages join the ones kept: new ones added (the same sender, text and
   // time = already there), in time order, the oldest dropped past the limit
   fn keep_chat(&mut self, notice: &Notice) {
-    let Some(chat) = &notice.chat else { return };
+    let Some(chat) = notice.chat.as_ref().filter(|chat| !chat.messages.is_empty()) else { return };
     let here = (notice.app.clone(), chat.id.clone());
     let kept = self.chats.entry(here.clone()).or_insert_with(|| KeptChat {
       app: notice.app.clone(),
@@ -832,7 +833,10 @@ impl PcSide {
       return;
     }
     if !self.links.send(&message(CALENDAR_DONE, &CalendarDone { title: title.clone(), for_ms })) {
-      self.state.lock().unwrap().calendar_waiting.push((title, now_ms() + for_ms as i64));
+      let now = now_ms();
+      let mut state = self.state.lock().unwrap();
+      state.calendar_waiting.retain(|(_, until)| *until > now); // no phone for long: none piles up
+      state.calendar_waiting.push((title, now + for_ms as i64));
     }
   }
 
@@ -886,15 +890,19 @@ impl PcSide {
   // and hand over all it shows, old ones included. A new one joins the pop-up's cards; one
   // already there is updated. A ringing call pops up once: closed with ✕, its updates don't bring it
   // back. Its importance on the phone doesn't count (it rings by itself), nor the bell for the
-  // phone's own.
+  // phone's own. A chat whose last message is yours (your reply, the app updates its notification
+  // with it) only updates its card.
   fn arrived(state: &mut OnPc, notice: Notice) -> bool {
     let before = state.seen.insert(notice.key.clone(), notice.posted);
     let bell_off = state.quiet_apps.contains(&notice.app);
+    // Ringing in the place of another notification (an app's "Missed call", the same key): a new call
+    let was_other = state.list.get(&notice.key).is_some_and(|old| old.call.is_none());
+    let answered = notice.chat.as_ref().and_then(|chat| chat.messages.last()).is_some_and(|last| last.from.is_none());
     let new = notice.age < FRESH_MS
       && !notice.held
       && match &notice.call {
-        Some(call) => before.is_none() && (call.own || !bell_off),
-        None => before != Some(notice.posted) && !notice.silent && !bell_off && !state.is_mail(&notice),
+        Some(call) => (before.is_none() || was_other) && (call.own || !bell_off),
+        None => before != Some(notice.posted) && !notice.silent && !bell_off && !answered && !state.is_mail(&notice),
       };
     if new || state.popped.contains_key(&notice.key) {
       state.popped.insert(notice.key.clone(), notice.clone());
@@ -948,6 +956,9 @@ impl Listener for PcSide {
         }
         POSTED => {
           let Some(notice) = read::<Notice>(rest) else { return };
+          if !state.filter.passes(&notice) {
+            return; // on its way when its app was unticked: the new full list follows
+          }
           let key = notice.key.clone();
           let live = state.incoming.is_none();
           let mail = live && state.is_mail(&notice);
@@ -1777,6 +1788,31 @@ mod tests {
     assert!(message(POSTED, &notice).len() < 65535 - 16 - 1000);
   }
 
+  #[test]
+  fn an_apps_last_notification_is_its_newest() {
+    // The reader starting hands over what the phone shows, in any order
+    let pair = pair(|phone| {
+      phone.posted(&posted("new", "chat.app", "Léa", 5000, false));
+      phone.posted(&posted("old", "chat.app", "Tom", 60 * 60 * 1000, false));
+    });
+    assert!(pair.pc.ask_apps());
+    let list = wait(&pair, |told| if let Told::Apps(list) = told { Some(list) } else { None });
+    assert!(list.apps[1].last.is_some_and(|last| last < 60_000), "{:?}", list.apps[1].last);
+  }
+
+  #[test]
+  fn a_call_after_a_missed_one_pops_up() {
+    // Another app's "Missed call", still there, turns into a new call (the same key)
+    let pair = pair(|_| {});
+    pair.phone.posted(&posted("call", "whatsapp.app", "Missed call", 0, false));
+    assert_eq!(new_ones(quiet(&pair)), vec!["call"]);
+    pair.pc.set_apps(Filter { except: true, apps: vec![], calls: true }, vec![]);
+    pair.pc.close_popped(vec!["call".into()]);
+    quiet(&pair);
+    pair.phone.posted(&ringing("call", "whatsapp.app", "Tom", false));
+    assert_eq!(new_ones(quiet(&pair)), vec!["call"]);
+  }
+
   // A Google Messages-like chat notification: `messages` = (from, text, time), none = you
   fn chat_posted(key: &str, app: &str, id: &str, title: &str, messages: &[(Option<&str>, &str, i64)]) -> String {
     let mut json: serde_json::Value = serde_json::from_str(&posted(key, app, title, 0, false)).unwrap();
@@ -1817,6 +1853,44 @@ mod tests {
     pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
     changed(&pair);
     assert_eq!(chats(&pair), vec![("7".into(), None, four)]);
+  }
+
+  #[test]
+  fn your_own_reply_never_pops_up() {
+    let pair = pair(|phone| phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "hi", 1)])));
+    assert_eq!(new_ones(quiet(&pair)), vec!["a"]);
+    // Its card still there: it shows your reply
+    std::thread::sleep(Duration::from_millis(5)); // a later `posted`
+    pair.phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "hi", 1), (None, "yes", 2)]));
+    assert!(new_ones(quiet(&pair)).is_empty());
+    assert_eq!(pair.pc.popped().notices[0].chat.as_ref().unwrap().messages.len(), 2);
+    // Its card closed: your next reply doesn't bring it back, their answer does
+    pair.pc.close_popped(vec!["a".into()]);
+    pair.phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "hi", 1), (None, "yes", 2), (None, "or no", 3)]));
+    assert!(new_ones(quiet(&pair)).is_empty());
+    assert!(popped(&pair).is_empty());
+    std::thread::sleep(Duration::from_millis(5));
+    pair.phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[(None, "or no", 3), (Some("Léa"), "ok", 4)]));
+    assert_eq!(new_ones(quiet(&pair)), vec!["a"]);
+  }
+
+  #[test]
+  fn an_app_just_unticked_leaves_no_chat() {
+    let pair = pair(|_| {});
+    quiet(&pair);
+    // Its message was already on its way when the app was unticked
+    pair.pc.set_apps(Filter::default(), vec![]);
+    let late: Posted = serde_json::from_str(&chat_posted("a", "chat.app", "7", "Léa", &[(Some("Léa"), "hi", 1)])).unwrap();
+    pair.pc.message(&message(POSTED, &late.notice));
+    assert!(new_ones(quiet(&pair)).is_empty());
+    assert!(chats(&pair).is_empty() && popped(&pair).is_empty());
+  }
+
+  #[test]
+  fn a_chat_without_any_text_is_not_kept() {
+    let pair = pair(|phone| phone.posted(&chat_posted("a", "chat.app", "7", "Léa", &[]))); // only a picture
+    assert_eq!(changed(&pair), vec!["a"]);
+    assert!(chats(&pair).is_empty());
   }
 
   #[test]

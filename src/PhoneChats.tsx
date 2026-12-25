@@ -8,7 +8,7 @@ import { useLink } from './phoneLink'
 import { isPcApp } from './platform'
 import { GOOGLE_MESSAGES, openGoogleMessages } from './messagesWindow'
 import { ChatBubble, messageLine, Picture, ReplyBox, useAppColor } from './PhoneCards'
-import { chatId, pressPhoneButton, type ChatMessage, type KeptChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
+import { chatId, pressPhoneButton, sameReply, type ChatMessage, type KeptChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's chats in the 📱 list (phase 4, step 3; mockup phone-messages.html 1A, 2A and 3):
 // the Chats side of the list's switch (ChatRows) and one chat filling the list (ChatView). Built
@@ -26,17 +26,13 @@ type Bubble = ChatMessage & { here?: boolean }
 function bubbles(chat: KeptChat): Bubble[] {
   const list: Bubble[] = chat.messages.map((message) => ({ ...message }))
   for (const sent of sentHere.get(chatId(chat)) ?? []) {
-    const copy = list.find((m) => m.from === null && !m.here && m.text.trim() === sent.text.trim() && m.time >= sent.time - SAME_REPLY_MS)
-    if (copy) copy.here = true
-    else list.push({ from: null, text: sent.text, time: sent.time, here: true })
+    const copy = list.find((m) => m.from === null && !m.here && sameReply(m.text, sent.text) && m.time >= sent.time - SAME_REPLY_MS)
+    if (copy) {
+      copy.here = true
+      copy.text = sent.text // whole
+    } else list.push({ from: null, text: sent.text, time: sent.time, here: true })
   }
   return list.sort((a, b) => a.time - b.time)
-}
-
-// The last message as a row's text: "You: …", in a group "Ana: …"
-function preview(chat: KeptChat) {
-  const last = bubbles(chat).at(-1)
-  return last ? messageLine(last, chat.group) : ''
 }
 
 // One chat as a row (mockup 2A): unread (its notification still on the phone) in the app's color,
@@ -44,13 +40,14 @@ function preview(chat: KeptChat) {
 function ChatRow({ chat, app, onOpen }: { chat: KeptChat; app: PhoneApp | undefined; onOpen: () => void }) {
   const color = useAppColor(app?.icon ?? null)
   const style = { '--card-edge': chat.key ? color : 'transparent' } as CSSProperties
-  const last = chat.messages.at(-1)
+  const last = bubbles(chat).at(-1)
+  const text = last ? messageLine(last, chat.group) : '' // "You: …", in a group "Ana: …"
   return (
     <div className={`reminder-alert card-line${chat.key ? '' : ' phone-chat-read'}`} style={style}>
       <button className="card-line-body" onClick={onOpen}>
         <Picture picture={chat.picture} app={app} appId={chat.app} />
         <span className="card-line-name" title={chat.title || app?.name}>{chat.title || app?.name}</span>
-        <span className="card-line-text" title={preview(chat)}>{preview(chat)}</span>
+        <span className="card-line-text" title={text}>{text}</span>
         {last && <span className="mail-card-time">{lineTime(last.time)}</span>}
       </button>
     </div>
@@ -110,11 +107,12 @@ export function ChatView({ chat, app, notice, onBack }: {
     if (why && (!active || active === document.body || active.disabled)) back.current?.focus()
   }, [why])
 
-  // At the newest message on opening and when one arrives
+  // At the newest message on opening and when one arrives (their number stops growing at 500)
+  const newest = list.at(-1)?.time
   useLayoutEffect(() => {
     const box = scroller.current
     if (box) box.scrollTop = box.scrollHeight
-  }, [list.length])
+  }, [list.length, newest])
 
   const send = async (text: string) => {
     if (!chat.key || !reply) return false
