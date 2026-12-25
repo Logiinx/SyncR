@@ -7,11 +7,12 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **New:** the Queue’s next video shows big, with Resume and the time left
 - **New:** the latest new videos have their own box beside the Queue
+- **New:** “Group by” splits the list by length or by channel
 - **Changed:** Watched is now a clock button at the top right; the tab opens on To watch
 - **Changed:** folders are buttons above the list, no longer a column on the left
 - **Changed:** channels and playlists open from their own button there
 - **Changed:** the Queue is always on top of the list and scrolls away with it
-- **Changed:** jumping to a month is now in the ⋯ menu
+- **Changed:** Rewatch, Music, Search and the months are now in the ⋯ menu
 - **Removed:** Settings → Video: the sides of the column and of the Queue
 
 **Notes**

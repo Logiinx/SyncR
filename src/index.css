@@ -15037,6 +15037,39 @@ button.history-row.selected {
   background: var(--border-strong);
 }
 
+/* "Group by" (user, 2026-12-25, mockup video-tab-redesign-2.html 3) keeps the right end of the first
+   line, the buttons wrap beside it; a narrow window: under them. As high as the buttons. */
+.video-chip-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 7px 16px;
+}
+
+.video-chip-top > .video-chip-line {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.video-group-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.video-group-switch.fill-switch {
+  box-sizing: border-box;
+  height: 34px;
+}
+
+/* A drag: it can't take anything either */
+.video-chips.dragging .video-group-by {
+  color: var(--text-faint);
+}
+
 /* Inside a folder: smaller */
 .video-chip-line.inside .video-chip {
   height: 28px;
@@ -15061,6 +15094,17 @@ button.history-row.selected {
   height: 7px;
   border-radius: 50%;
   background: var(--text-blue);
+}
+
+/* On the bar's ⋯: new songs in Music, which is in its menu */
+.video-toolbar .reminders-refresh:has(> .video-more-mark) {
+  position: relative;
+}
+
+.video-more-mark {
+  position: absolute;
+  top: 5px;
+  right: 4px;
 }
 
 /* A video dragged (videoDrag.ts): the buttons that can't take it fade, by their colors (text stays
@@ -15401,6 +15445,13 @@ button.history-row.selected {
 
 .video-toc-head .video-title {
   font-size: 1.07em;
+}
+
+/* A channel's picture, as big as the other headings' icons */
+.video-toc-head .video-follow-icon:not(.video-folder-icon) {
+  width: 24px;
+  height: 24px;
+  background: var(--bg-raised); /* no picture yet */
 }
 
 .video-row {
