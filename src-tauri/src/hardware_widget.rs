@@ -282,9 +282,10 @@ pub fn hardware_widget(app: AppHandle, content: Option<Content>) {
   THROUGH.store(through, Ordering::SeqCst);
   ANIMATIONS.store(content.animations, Ordering::SeqCst);
   *lock(&CONTENT) = Some(content);
-  let controller = *lock(&CONTROLLER);
-  if controller != 0 {
-    unsafe { PostMessageW(controller as HWND, WM_REFRESH, 0, 0) };
+  // Held until the new start is counted: an older thread can't come up in between, which made two widgets
+  let controller = lock(&CONTROLLER);
+  if *controller != 0 {
+    unsafe { PostMessageW(*controller as HWND, WM_REFRESH, 0, 0) };
     return;
   }
   *lock(&APP) = Some(app);
@@ -757,6 +758,7 @@ fn hide(local: &mut Local) {
   if WIDGET.compare_exchange(widget as isize, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
     widget_menu::away(Owner::Hardware, null_mut()); // a waiting menu goes with it
     PASSING.store(false, Ordering::SeqCst);
+    DRAGGING.store(false, Ordering::SeqCst); // gone in the middle of a drag: Windows won't say it ended
   }
   unhook(local);
   local.parent = null_mut();

@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 // temperature's place (or the power's), once, and the line can be clicked.
 
 type Row = { label: string; value: string; heat: number; fix: boolean; temperature: boolean }
-const sent: { groups: { icon: string; rows: Row[] }[] }[] = []
+const sent: ({ groups: { icon: string; rows: Row[] }[] } | null)[] = []
 const heard: Record<string, (event: { payload: unknown }) => void> = {}
 
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
@@ -31,7 +31,7 @@ startHardware()
 function cpu(second: number, state: string | null, part = {}) {
   const none = { cpuName: null, gpuName: null, cpuLoad: 12, cpuClock: null, cpuTemp: null, cpuPower: null, gpuTemp: 46, gpuMemTemp: null, gpuLoad: null, gpuPower: null, gpuClock: null, gpuMemClock: null, gpuMemUsed: null, gpuMemTotal: null, gpuFan: null, gpuFanRpm: null, ramUsed: null, ramTotal: null }
   heard.hardware({ payload: { ...none, ...part, cpuTempState: state, at: second * 1000, sensors: [] } })
-  return sent[sent.length - 1].groups.find((group) => group.icon === 'cpu')?.rows.map((row) => `${row.label}: ${row.value}${row.fix ? ' (fix)' : ''}`) ?? []
+  return sent[sent.length - 1]?.groups.find((group) => group.icon === 'cpu')?.rows.map((row) => `${row.label}: ${row.value}${row.fix ? ' (fix)' : ''}`) ?? []
 }
 
 beforeEach(() => {
@@ -67,4 +67,14 @@ test('never when it was not set up, or for one failed reading', () => {
 
 test('a clock set back does not hide it for long', () => {
   expect(helperGoneSince(50_000, { cpuTempState: 'notRunning', at: 20_000 })).toBe(20_000)
+})
+
+test('turned off and on again: no old numbers, even from a reading sent just before', () => {
+  cpu(1, 'notRunning')
+  saveHardware({ on: false })
+  heard.hardware({ payload: { cpuTemp: 99, cpuTempState: 'ok', at: 2000, sensors: [] } })
+  expect(sent[sent.length - 1]).toBeNull()
+  saveHardware({ on: true })
+  expect(sent[sent.length - 1]?.groups ?? []).toEqual([])
+  expect(cpu(60, 'notRunning')).toEqual(['Load: 12%']) // the 10 s count from here
 })

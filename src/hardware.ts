@@ -130,8 +130,12 @@ let helperGone: number | null = null // since when the admin helper doesn't answ
 export function saveHardware(change: Partial<HardwareSettings>) {
   current = { ...current, ...change }
   write(KEY, current)
-  updateHeat(last) // new limits, or turned on or off: the colors follow at once
-  if (change.on === false) saveHistory()
+  if (change.on === false) {
+    saveHistory()
+    last = null // else the widget would show these old numbers for a moment once turned on again
+    helperGone = null
+  }
+  updateHeat(last) // new limits, or turned off: the colors follow at once
   listeners.forEach((listener) => listener())
   send()
   sendWidget(current.on ? last : null) // no more readings come when off: closed now
@@ -180,6 +184,7 @@ function send() {
 export function startHardware() {
   if (!isPcApp()) return
   void listen<HardwareReadings>('hardware', (event) => {
+    if (!current.on) return // sent just before it was turned off
     last = event.payload
     if (last.gpuMemTemp !== null) memTemp = true
     // Only a reading that was asked for it says the GPU has none (one under an older config can come late)
