@@ -86,7 +86,7 @@ const videoDay = (video: FeedVideo) => dayTime(video.published)
 // Why a folder filed a video by itself: the ✦ after its date
 const filedReason = ({ sameChannel, words }: NonNullable<FeedVideo['filed']>) => t('Filed by itself: {reason}', { reason: clueReason({ sameChannel, words: [words] }) })
 
-const useRowHover = () => useHoverTip(cardWait(useCardDelay())) // its card (Settings → Video)
+const useRowHover = (card?: () => Element | null | undefined) => useHoverTip(cardWait(useCardDelay()), card) // its card (Settings → Video)
 const DELETION_SOON = 7 * 86_400_000 // "Twitch deletes it in …" only in its last week
 
 // What the playlist row's order button does when clicked
@@ -335,7 +335,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   const deletion = deletionSoon ? twitchDeletionText(video.published, video.keep!) : null
   const rowRef = useRef<HTMLLIElement>(null)
   const restProps = useSeenOnRest(video.id, isNew && !opened)
-  const hover = useRowHover()
+  const hover = useRowHover(() => rowRef.current?.querySelector('.video-grown:not(.closing)'))
   const shows = useCardPieces()
   const withCard = VIDEO_PIECES.some(shows)
   const resting = withCard && hover.open
@@ -353,6 +353,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   // A playlist's name takes the channel's place (from): no channel picture then
   const channelIcon = from ? null : video.channelIcon
   function open(e: React.MouseEvent) {
+    hover.hideOnClick(e)
     if (pick && (e.ctrlKey || e.metaKey || e.shiftKey)) {
       pick.click(e, key)
       return
@@ -368,6 +369,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
         onClick: (e: React.MouseEvent) => {
           if (pick && (e.ctrlKey || e.metaKey || e.shiftKey)) return
           e.stopPropagation()
+          hover.hideOnClick(e)
           onChannel(video)
         },
       }
@@ -440,6 +442,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
       // drop, so it's clear it's for this one, like Windows Explorer (user, 2026-12-15)
       onContextMenu={(e) => {
         e.preventDefault()
+        hover.hideOnClick(e)
         if (pick?.on && pick.many) return pick.menu(e.clientX, e.clientY)
         pick?.drop()
         onMenu?.(e.clientX, e.clientY)
@@ -494,7 +497,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
         </button>
       )}
       {resting && tile && (
-        <GrownCard at={rowRef}>
+        <GrownCard at={rowRef} onClick={video.gone ? undefined : open} onPointerLeave={(e) => hover.cardLeft(e, rowRef.current?.querySelector('.video-row-open'))}>
           <VideoThumb video={video} opened={opened} moments={moments} />
           {texts(true)}
           <VideoDetails video={video} shows={shows} />

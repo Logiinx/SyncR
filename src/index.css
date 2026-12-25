@@ -15972,7 +15972,8 @@ button.history-row.selected {
    video-hover-expand.html B): the card itself, grown over what's around it. --grow takes it from the
    row's place (--from-…) to its own (--to-…), on whole screen pixels, never scaled (blurry text); its
    texts have their last width from the start, so no line breaks elsewhere on the way. The mouse goes
-   through it, so what's under it is never out of reach. */
+   through it, so what's under it is never out of reach, but on its title and channel, which can be
+   clicked. */
 @property --grow {
   syntax: '<number>';
   inherits: false;
@@ -16042,6 +16043,11 @@ button.history-row.selected {
 .video-row > .video-grown > :is(.video-text, .video-details) {
   box-sizing: border-box;
   width: calc(var(--to-w) - 16px);
+}
+
+.video-grown:not(.closing) > .video-text {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 /* A big Queue card: its texts stay on the picture */

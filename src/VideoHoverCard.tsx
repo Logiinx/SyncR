@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { Eye, ThumbsUp, type LucideIcon } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { ageText, clockTime, fullDate } from './dates'
@@ -163,9 +163,10 @@ const EDGE = 8 // px kept from the page's edges
 
 // A tile's or a Queue card's hover card (user, 2026-12-25, mockup video-hover-expand.html B): the card
 // itself, grown over what's around it, which stays in place. Drawn in its row; the mouse goes through
-// it. It grows from the row's own place to its own (index.css, .video-grown), kept inside the page, and
+// it, but on its title and channel (index.css): they aren't where the row's own are, so a click there has
+// to be theirs (user, 2026-12-26: the channel's name couldn't be clicked). It grows from the row's own place to its own (index.css, .video-grown), kept inside the page, and
 // shrinks back when it closes (animations.ts, EXITS; mockup video-hover-calmer.html 2A).
-export function GrownCard({ at, children }: { at: RefObject<HTMLElement | null>; children: ReactNode }) {
+export function GrownCard({ at, onClick, onPointerLeave, children }: { at: RefObject<HTMLElement | null>; onClick?: (e: ReactMouseEvent) => void; onPointerLeave: (e: ReactPointerEvent) => void; children: ReactNode }) {
   const boxRef = useRef<HTMLSpanElement>(null)
   // Closed while it still grows, or while a moment fades in: it goes back from there, no jump
   useLayoutEffect(() => {
@@ -211,5 +212,5 @@ export function GrownCard({ at, children }: { at: RefObject<HTMLElement | null>;
     set('x', card.left - PAD - own.left, left - own.left)
     set('y', card.top - PAD - own.top, top - own.top)
   })
-  return <span ref={boxRef} className="video-grown" aria-hidden>{children}</span>
+  return <span ref={boxRef} className="video-grown" aria-hidden onClick={onClick} onPointerLeave={onPointerLeave}>{children}</span>
 }

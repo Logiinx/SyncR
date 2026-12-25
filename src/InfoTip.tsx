@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { Info } from 'lucide-react'
 import { currentZoom } from './appearance'
 
@@ -90,30 +90,61 @@ export default function InfoTip({ label, children }: { label: string; children: 
 // Opens a box after a short hover with a mouse (the mouse just passing doesn't), closes when the
 // mouse leaves, and on a click, a right-click or a scroll (the box would stay behind). Not while
 // a button is held (a drag passing over). props go on the hovered element.
-export function useHoverTip(delay = HOVER_DELAY) {
+// card: its box, when parts of it take the mouse (GrownCard): it stays open while the mouse is on them,
+// and cardLeft goes on it. A press there doesn't close it (its click would be lost), a drag from there does.
+export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | undefined) {
   const [open, setOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
+  const cardRef = useRef(card)
+  const clicked = useRef<{ x: number; y: number } | null>(null) // where a click closed it
+  useEffect(() => {
+    cardRef.current = card
+  })
+  const onCard = (target: EventTarget | null) => target instanceof Node && !!cardRef.current?.()?.contains(target)
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
     if (!open) return
-    const close = () => setOpen(false)
+    let pressed: PointerEvent | null = null
+    const close = (e: Event) => {
+      if ((e.type !== 'pointerdown' && e.type !== 'contextmenu') || !onCard(e.target)) return setOpen(false)
+      if (e.type === 'pointerdown') pressed = e as PointerEvent
+    }
+    const move = (e: PointerEvent) => {
+      if (!e.buttons) pressed = null
+      else if (pressed && Math.hypot(e.clientX - pressed.clientX, e.clientY - pressed.clientY) > 3) flushSync(() => setOpen(false)) // drawn before the drag marks the row (videoDrag.ts), or its mark goes
+    }
     const events = ['scroll', 'wheel', 'pointerdown', 'contextmenu', 'keydown'] as const
     events.forEach((name) => document.addEventListener(name, close, true))
-    return () => events.forEach((name) => document.removeEventListener(name, close, true))
+    document.addEventListener('pointermove', move, true)
+    return () => {
+      events.forEach((name) => document.removeEventListener(name, close, true))
+      document.removeEventListener('pointermove', move, true)
+    }
   }, [open])
   function hide() {
     clearTimeout(timer.current)
     setOpen(false)
   }
+  // The card goes from under the mouse, which then counts as coming onto what's under it: not again for that
+  function hideOnClick(e: ReactMouseEvent) {
+    clicked.current = { x: e.clientX, y: e.clientY }
+    hide()
+  }
   return {
     open,
+    hideOnClick,
+    // The mouse left the card: still open when it's back on the hovered element, under it
+    cardLeft: (e: ReactPointerEvent, under: Element | null | undefined) => !(e.relatedTarget instanceof Node && under?.contains(e.relatedTarget)) && hide(),
     props: {
       onPointerEnter(e: ReactPointerEvent) {
         if (e.pointerType !== 'mouse' || e.buttons) return
+        const still = clicked.current && Math.hypot(e.clientX - clicked.current.x, e.clientY - clicked.current.y) < 4
+        clicked.current = null
+        if (still) return
         clearTimeout(timer.current)
         timer.current = window.setTimeout(() => setOpen(true), delay)
       },
-      onPointerLeave: hide,
+      onPointerLeave: (e: ReactPointerEvent) => !onCard(e.relatedTarget) && hide(),
       onWheel: hide, // before it opened
     },
   }
