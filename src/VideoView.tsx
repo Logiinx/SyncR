@@ -28,7 +28,7 @@ import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, useSectionOrder, withLevelOrder } from './videoSections'
-import VideoLogo, { ChannelPicture } from './VideoLogo'
+import VideoLogo, { ChannelBadge, ChannelPicture } from './VideoLogo'
 import { LoadedList, VideoPlaceholders } from './VideoPlaceholders'
 import { playVideo, type UpNext } from './videoPlayer'
 import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
@@ -241,11 +241,16 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
         </span>
         <span className="video-text">
           <span className="video-title" title={withCard && shows('listPicture') ? undefined : playlist.name}>{playlist.name}</span>
-          <span className="video-meta video-info">
+          <span className="video-meta video-by">
+            <VideoLogo platform="youtube" />
             <span className="video-channel">{t('{watched} of {total} watched', { watched: episodes.filter((video) => video.watched).length, total: episodes.length })}</span>
-            {lastAt > 0 && <span className="video-extra">{lastWatchedText(lastAt)}</span>}
-            {isNew && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
           </span>
+          {(lastAt > 0 || isNew) && (
+            <span className="video-meta">
+              {lastAt > 0 && <span className="video-extra">{lastWatchedText(lastAt)}</span>}
+              {isNew && <span className="video-new-dot" role="img" aria-label={t('New')} title={t('New')} />}
+            </span>
+          )}
         </span>
       </button>
       {withCard && hover.open && (
@@ -338,6 +343,8 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
   // The card shows the whole title and channel: no browser tooltip then
   const tooltips = !withCard || !shows('videoDetails')
   const key = rowKey(video.id, playlistId, queued)
+  // A playlist's name takes the channel's place (from): no channel picture then
+  const channelIcon = from ? null : video.channelIcon
   function open(e: React.MouseEvent) {
     if (pick && (e.ctrlKey || e.metaKey || e.shiftKey)) {
       pick.click(e, key)
@@ -347,7 +354,7 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
     playVideo(video, playlistId, undefined, after?.())
     if (!latest || latest.inLists) void markOpened(video.id)
   }
-  // The channel's name: a link inside the row's button (Ctrl or Shift+click still picks)
+  // The channel's picture and name: a link inside the row's button (Ctrl or Shift+click still picks)
   const channelLink = onChannel && !from && !video.gone
     ? {
         role: 'button',
@@ -358,12 +365,8 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
         },
       }
     : undefined
-  // One gray line under the title (user, 2026-12-25, mockup video-tab-three-cards.html): the channel,
-  // the date, then what else there is to say. A channel's latest videos: its name is above the list.
-  const infoLine = (
-    <span className={deletion ? 'video-meta video-info to-delete' : 'video-meta video-info'}>
-      {kept && video.watched && !latest && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
-      {!latest && <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? video.channel : undefined} {...channelLink}>{video.channel}</span>}
+  const dateLine = (
+    <span className="video-meta">
       <span className="video-date">{videoDay(video)}</span>
       {latest?.place && <span className="video-place">{latest.place}</span>}
       {video.gone && <span className="video-extra">{t('No longer available')}</span>}
@@ -423,7 +426,19 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
         <VideoThumb video={video} opened={opened} />
         <span className="video-text">
           <span className="video-title" title={tooltips ? video.title : undefined}>{video.title}</span>
-          {queued ? queueLine : infoLine}
+          {queued ? queueLine : latest ? dateLine : <span className="video-who">
+            {channelIcon && (channelLink ? <span className="video-channel-link" {...channelLink}><ChannelBadge src={channelIcon} platform={video.platform} /></span> : <ChannelBadge src={channelIcon} platform={video.platform} />)}
+            <span className="video-who-lines">
+              <span className="video-meta video-by">
+                {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
+                {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
+
+                {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
+                <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
+              </span>
+              {dateLine}
+            </span>
+          </span>}
         </span>
       </button>
       {folderButton && (

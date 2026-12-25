@@ -15834,9 +15834,14 @@ button.history-row.selected {
   flex-shrink: 1;
 }
 
-/* Who a video is from, on the hover cards and the pop-up's Large cards (user, 2026-12-21, mockup
-   video-channel-names.html C): the channel's picture with the site's logo on its corner, beside its
-   name and the date. The lists have one gray line instead (.video-info). */
+/* A playlist's second line, brighter than the one under it */
+.video-by {
+  color: color-mix(in srgb, var(--text) 75%, var(--bg));
+}
+
+/* Who a video is from (user, 2026-12-21, mockup video-channel-names.html C): the channel's picture
+   with the site's logo on its corner, beside its name (bold, so the title isn't) and the date. No
+   picture: the logo before the name. Also on the hover cards and the pop-up's Large cards. */
 .video-who {
   display: flex;
   align-items: center;
@@ -15876,52 +15881,38 @@ button.history-row.selected {
   background: var(--bg);
 }
 
-/* A video's or playlist's line in the lists (user, 2026-12-25, mockup video-tab-three-cards.html):
-   channel · date · what else there is to say, all gray, the title in normal weight */
-.video-text:has(> .video-info) > .video-title {
+.video-row:has(.video-who, > .video-latest-add) .video-title {
   font-weight: 400;
 }
 
-.video-channel + .video-date::before {
-  content: '· ';
+.video-who .video-by {
+  color: var(--text);
+  font-weight: 600;
 }
 
-/* A tile has no room for both: what's said instead of the date (it's on the hover card), the
-   channel's name cut first */
-.video-list.grid .video-info:has(> .video-channel):has(> .video-extra) > .video-date {
-  display: none;
-}
-
-.video-list.grid .video-info:has(> .video-extra) > .video-channel {
-  flex-shrink: 1000;
-}
-
-.video-list.grid .video-info > .video-extra {
-  flex-shrink: 1;
-}
-
-/* Deleted soon by Twitch: only that, like the Queue's small cards, on two lines rather than cut (its
-   end says days or hours) */
-.video-list.grid .video-info.to-delete > .video-channel {
-  display: none;
-}
-
-.video-list.grid .video-info.to-delete > .video-extra {
-  white-space: normal;
-}
-
-.video-list.grid .video-info.to-delete > .video-extra::before {
-  content: none;
-}
-
-/* The channel's name: a link to its latest videos (user, 2026-12-21) */
+/* The channel's picture and name: a link to its latest videos (user, 2026-12-21) */
 .video-channel-link {
   cursor: pointer;
 }
 
-.video-channel-link:hover {
+.video-who:has(.video-channel-link:hover) .video-channel {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Gone, or watched in a playlist: its name grayed like its title */
+.video-row:is(.gone, .seen) .video-by {
+  color: var(--text-dim);
+}
+
+.video-row:is(.gone, .seen) .video-channel-badge img {
+  opacity: 0.5;
+}
+
+/* A video's date in full text color, the rest of its line dim: older and newer videos told apart
+   at a glance (user, 2026-12-06, mockup E). Folder rows and channel cards keep theirs dim */
+.video-meta > .video-date {
+  color: var(--text);
 }
 
 /* On the date line, in a narrow list the dim texts give way first, cut with "…"; the tag keeps its size */
