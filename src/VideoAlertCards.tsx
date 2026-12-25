@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, List, ListPlus, ListVideo, Play, X } from 'lucide-react'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
 import { DISMISS_SIDES, DragRow } from './MailDrag'
-import { useCardPieces, VIDEO_PIECES } from './videoCards'
+import { useCardPieces } from './videoCards'
 import { VideoCardContent } from './VideoHoverCard'
 import { db, type VideoRow } from './db'
 import { plural, t } from './i18n'
@@ -16,8 +16,8 @@ import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoT
 
 // New videos of bell channels in the desktop pop-up (videoAlerts.ts), below the emails. The same
 // card as an email's, with a strip in the site's color, in one of two sizes (Video settings):
-// Large = the Video tab's hover card (VideoHoverCard.tsx: big picture, whole title, channel, day,
-// views and likes, as its checkboxes say); Compact = the site's logo + when it was found + the
+// Large = VideoCardContent (VideoHoverCard.tsx: big picture, whole title, channel, day, and views
+// and likes unless the hover cards' checkbox is off); Compact = the site's logo + when it was found + the
 // channel, then a small picture beside the title and length. A click on it plays it (SyncR's
 // player); a bar at the bottom (CardBar, like the emails'): ▶ Watch · Add to queue · ✕ (the card
 // goes, the video stays in To watch). Like the emails (mockup A + B, video-popup-cards.html), only
@@ -68,7 +68,7 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
       <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
         {large ? (
           <button className="reminder-alert-body video-card video-alert-large" onClick={() => onAction('video-play')} title={t('Watch')}>
-            <VideoCardContent video={{ ...video, channel, channelIcon }} opened={null} shows={shows} />
+            <VideoCardContent video={{ ...video, channel, channelIcon }} withStats={shows('videoStats')} />
           </button>
         ) : (
           <button className="reminder-alert-body" onClick={() => onAction('video-play')} title={t('Watch')}>
@@ -125,9 +125,7 @@ export function VideoCards({ shown, fading, onAction }: {
   onAction: (alert: VideoAlert, action: VideoAlertAction) => void
 }) {
   const size = usePopupCardSize()
-  const shows = useCardPieces()
-  // Large with every hover card piece off would be empty: Compact then
-  const large = size === 'large' && VIDEO_PIECES.some(shows)
+  const large = size === 'large'
   if (!shown.length) return null
   return (
     <>

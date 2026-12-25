@@ -15949,7 +15949,149 @@ button.history-row.selected {
   display: inline;
 }
 
-/* A video row's card on hover (VideoCard): its picture as wide as the card, the spot always shown.
+/* A tile's or a Queue card's hover card (GrownCard, VideoHoverCard.tsx; user, 2026-12-25, mockup
+   video-hover-expand.html B): the card itself, grown over what's around it. --grow takes it from the
+   row's place (--from-…) to its own (--to-…), on whole screen pixels, never scaled (blurry text); its
+   texts have their last width from the start, so no line breaks elsewhere on the way. The mouse goes
+   through it, so what's under it is never out of reach. */
+@property --grow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes video-grow {
+  from {
+    --grow: 0;
+  }
+}
+
+.video-row.grown.grown {
+  position: relative;
+  z-index: 3; /* over the pinned bars too */
+}
+
+.video-grown {
+  --w: round(calc(var(--from-w) + (var(--to-w) - var(--from-w)) * var(--grow)), var(--device-px, 1px));
+  position: absolute;
+  top: round(calc(var(--from-y) + (var(--to-y) - var(--from-y)) * var(--grow)), var(--device-px, 1px));
+  left: round(calc(var(--from-x) + (var(--to-x) - var(--from-x)) * var(--grow)), var(--device-px, 1px));
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: var(--w);
+  height: round(calc(var(--from-h) + (var(--to-h) - var(--from-h)) * var(--grow)), var(--device-px, 1px));
+  padding: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-overlay);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 60%);
+  text-align: left;
+  pointer-events: none;
+  animation: video-grow var(--open-small) var(--ease-open);
+}
+
+.video-row > .video-grown > .video-thumb {
+  width: calc(var(--w) - 16px);
+  max-height: none;
+  height: round(calc((var(--w) - 16px) * var(--ratio)), var(--device-px, 1px));
+  aspect-ratio: auto;
+}
+
+.video-row > .video-grown > :is(.video-text, .video-details) {
+  box-sizing: border-box;
+  width: calc(var(--to-w) - 16px);
+}
+
+/* A big Queue card: its texts stay on the picture */
+.video-row.big > .video-grown > .video-text {
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+}
+
+.video-row.big > .video-grown > .video-thumb {
+  grid-area: 1 / 1;
+}
+
+/* Its ✓ stays where it is, over it */
+.video-row.grown > .video-row-action {
+  z-index: 2;
+}
+
+.video-row .video-title.whole {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* Moved up at the window's bottom: its row's buttons, which stay in place, would be over the time */
+.video-grown.up .video-duration {
+  right: auto;
+  left: 4px;
+}
+
+.video-grown .video-length {
+  display: none;
+}
+
+.video-grown .video-spot {
+  display: inline;
+}
+
+/* What a row doesn't say: under a grown card's texts, or at the end of a list row's */
+.video-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.85em;
+}
+
+.video-details:empty {
+  display: none;
+}
+
+.video-row-open .video-details {
+  flex-flow: row wrap;
+  gap: 0 12px;
+}
+
+/* A moment from inside the video over its picture (videoMoments.ts), and which of the three */
+.video-moment {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.video-moment.on {
+  visibility: visible;
+}
+
+.video-moment-marks {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  gap: 3px;
+}
+
+.video-moment-marks > span {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 40%);
+  box-shadow: 0 0 2px rgb(0 0 0 / 60%);
+}
+
+.video-moment-marks > .on {
+  background: #fff;
+}
+
+/* A playlist's card on hover (ListCard), and the pop-up's Large card: its picture as wide as the card.
    The mouse goes through it: over it = over what's under it (it may cover its row in a small window) */
 .info-tip-box.video-card {
   pointer-events: none;
@@ -15996,23 +16138,6 @@ button.history-row.selected {
   align-items: center;
   gap: 6px;
   color: var(--text-dim);
-}
-
-/* A channel row's, folder's or playlist's card: the row's picture, bigger, before its name */
-.video-card-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.video-card-head .video-follow-icon {
-  width: 40px;
-  height: 40px;
-}
-
-.video-card-head .video-folder-icon svg {
-  width: 20px;
-  height: 20px;
 }
 
 /* Its latest video's title, under "Latest video: <day>" */

@@ -14,7 +14,7 @@ import { openLink } from './links'
 import { useLocalState } from './localState'
 import { CHANNEL_LIST, useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
-import { LIST_PIECES, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
+import { cardWait, LIST_PIECES, useCardDelay, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
 import { addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
@@ -39,7 +39,8 @@ import { addToQueue, BIG_CARDS, leaveQueue, placeInQueue, useQueue } from './vid
 import { playtimeText } from './playtimes'
 import { byMonth, monthLabel } from './videoMonths'
 import { groupVideos, lengthLabel, type GroupBy, type VideoGroup } from './videoGroups'
-import { VideoCardContent, VideoThumb } from './VideoHoverCard'
+import { GrownCard, VideoDetails, VideoThumb } from './VideoHoverCard'
+import { useMoments } from './videoMoments'
 import VideoPickList, { type PickLine } from './VideoPickList'
 
 type List = 'towatch' | 'watched'
@@ -84,7 +85,7 @@ const videoDay = (video: FeedVideo) => dayTime(video.published)
 // Why a folder filed a video by itself: the ✦ after its date
 const filedReason = ({ sameChannel, words }: NonNullable<FeedVideo['filed']>) => t('Filed by itself: {reason}', { reason: clueReason({ sameChannel, words: [words] }) })
 
-const CARD_DELAY = 600 // ms resting the mouse on a row before its card shows
+const useRowHover = () => useHoverTip(cardWait(useCardDelay())) // its card (Settings → Video)
 const DELETION_SOON = 7 * 86_400_000 // "Twitch deletes it in …" only in its last week
 
 // What the playlist row's order button does when clicked
@@ -119,7 +120,7 @@ function HeadingRow(props: {
 }) {
   const { icon, title, logo, count, countText, actions, onMenu, onPointerDown, card } = props
   const rowRef = useRef<HTMLLIElement>(null)
-  const hover = useHoverTip(CARD_DELAY)
+  const hover = useRowHover()
   const shows = useCardPieces()
   const withCard = !!card && LIST_PIECES.some(shows)
   return (
@@ -140,7 +141,7 @@ function HeadingRow(props: {
       <div className="video-row-open" {...(withCard && hover.props)}>
         {icon}
         <span className="video-text">
-          <span className="video-title" title={withCard && shows('listPicture') ? undefined : title}>{title}</span>
+          <span className="video-title" title={withCard ? undefined : title}>{title}</span>
           <span className="video-meta">
             {logo}
             <span>{countText ?? plural(count, '{n} video', '{n} videos')}</span>
@@ -150,25 +151,27 @@ function HeadingRow(props: {
       {actions}
       {withCard && hover.open && (
         <TipBox at={rowRef} className="video-card">
-          <ListCard title={title} icon={icon} shows={shows} {...card} />
+          <ListCard at={rowRef} title={title} shows={shows} {...card} />
         </TipBox>
       )}
     </li>
   )
 }
 
-// What a playlist's card shows: everything inside (sub-folders and
-// playlists too), how many playlists, and a picture as wide as the card (a playlist's first video)
+// What a playlist's card shows: everything inside (sub-folders and playlists too), how many playlists
 interface ListCardContent {
   videos: FeedVideo[]
   playlists?: number
-  thumbnail?: string | null
 }
 
-// A playlist's card, shown after resting the mouse on its heading: its picture
-// (the row's, bigger), its whole name, how many videos and how many are left to watch, the time
-// they take (minus where the started ones stopped), and its latest video
-function ListCard({ title, icon, shows, videos, playlists = 0, thumbnail }: ListCardContent & { title: string; icon: ReactNode; shows: (piece: CardPiece) => boolean }) {
+// A playlist's card, shown after resting the mouse on its heading: what the row (at) doesn't say (user,
+// 2026-12-25): its whole name only when cut there, how many videos are left to watch, the time they take (minus where the started ones stopped), and its latest video
+function ListCard({ at, title, shows, videos, playlists = 0 }: ListCardContent & { at: RefObject<HTMLElement | null>; title: string; shows: (piece: CardPiece) => boolean }) {
+  const nameRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const own = at.current?.querySelector('.video-title')
+    if (nameRef.current && own) nameRef.current.hidden = own.scrollHeight <= own.clientHeight + 1 && own.scrollWidth <= own.clientWidth + 1
+  })
   const left = videos.filter((video) => !video.watched && !video.gone)
   const seconds = timeLeft(videos)
   const latest = videos.reduce<FeedVideo | undefined>((newest, video) => (!newest || video.published > newest.published ? video : newest), undefined)
@@ -180,19 +183,7 @@ function ListCard({ title, icon, shows, videos, playlists = 0, thumbnail }: List
   ].filter(Boolean)
   return (
     <>
-      {shows('listPicture') && (
-        <>
-          {thumbnail && (
-            <span className="video-thumb">
-              <img src={thumbnail} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
-            </span>
-          )}
-          <span className="video-card-head">
-            {!thumbnail && icon}
-            <span className="video-card-title">{title}</span>
-          </span>
-        </>
-      )}
+      <span ref={nameRef} className="video-card-title">{title}</span>
       {shows('listCounts') && <span className="video-card-line">{counts.join(' · ')}</span>}
       {shows('listTime') && seconds > 0 && <span className="video-card-line">{t('{time} left', { time: playtimeText(seconds) })}</span>}
       {shows('listLatest') && latest && (
@@ -216,7 +207,7 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
   onMenu: (x: number, y: number) => void
 }) {
   const rowRef = useRef<HTMLLIElement>(null)
-  const hover = useHoverTip(CARD_DELAY)
+  const hover = useRowHover()
   const shows = useCardPieces()
   const withCard = LIST_PIECES.some(shows)
   const lastAt = inRewatch ? Math.max(0, ...episodes.map((video) => video.watchedAt ?? 0)) : 0
@@ -240,7 +231,7 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
           </span>
         </span>
         <span className="video-text">
-          <span className="video-title" title={withCard && shows('listPicture') ? undefined : playlist.name}>{playlist.name}</span>
+          <span className="video-title" title={withCard ? undefined : playlist.name}>{playlist.name}</span>
           <span className="video-meta video-by">
             <VideoLogo platform="youtube" />
             <span className="video-channel">{t('{watched} of {total} watched', { watched: episodes.filter((video) => video.watched).length, total: episodes.length })}</span>
@@ -255,7 +246,7 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
       </button>
       {withCard && hover.open && (
         <TipBox at={rowRef} className="video-card">
-          <ListCard title={playlist.name} icon={<ListVideo size={18} />} shows={shows} videos={episodes} thumbnail={thumbnail} />
+          <ListCard at={rowRef} title={playlist.name} shows={shows} videos={episodes} />
         </TipBox>
       )}
     </li>
@@ -307,8 +298,9 @@ const outOfWatched = (ids: string[]): Undoable => ({ label: plural(ids.length, '
 const outOfMusic = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video removed from Music', '{n} videos removed from Music'), done: clearWatched(ids) })
 const startedOver = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video back to its start', '{n} videos back to their start'), done: startOver(ids) })
 
-function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, queued, big, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu, offerUndo }: {
+function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWatched, queued, big, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu, offerUndo }: {
   video: FeedVideo
+  tile: boolean // the grid's, or a Queue card: its hover card is itself, bigger; a list's row has room for the details
   isNew: boolean
   playlistId?: string
   kept?: boolean
@@ -337,11 +329,18 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
   const deletion = deletionSoon ? twitchDeletionText(video.published, video.keep!) : null
   const rowRef = useRef<HTMLLIElement>(null)
   const restProps = useSeenOnRest(video.id, isNew && !opened)
-  const hover = useHoverTip(CARD_DELAY)
+  const hover = useRowHover()
   const shows = useCardPieces()
   const withCard = VIDEO_PIECES.some(shows)
-  // The card shows the whole title and channel: no browser tooltip then
+  const resting = withCard && hover.open
+  const moments = useMoments(video, resting && shows('videoMoments'))
+  // The card shows the whole title: no browser tooltip then. In the list, only on a title that's cut.
   const tooltips = !withCard || !shows('videoDetails')
+  const titleRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const title = titleRef.current
+    if (title && !tooltips) title.title = resting && !tile && title.scrollHeight > title.clientHeight + 1 ? video.title : ''
+  }, [resting, tile, tooltips, video.title])
   const key = rowKey(video.id, playlistId, queued)
   // A playlist's name takes the channel's place (from): no channel picture then
   const channelIcon = from ? null : video.channelIcon
@@ -390,10 +389,30 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
       {deletion && <span className="video-extra">{deletion}</span>}
     </span>
   )
+  const texts = (grown: boolean) => (
+    <span className="video-text">
+      <span ref={grown ? undefined : titleRef} className={grown && shows('videoDetails') ? 'video-title whole' : 'video-title'} title={tooltips ? video.title : undefined}>{video.title}</span>
+      {latest ? dateLine : <span className="video-who">
+        {channelIcon && (channelLink ? <span className="video-channel-link" {...channelLink}><ChannelBadge src={channelIcon} platform={video.platform} /></span> : <ChannelBadge src={channelIcon} platform={video.platform} />)}
+        <span className="video-who-lines">
+          <span className="video-meta video-by">
+            {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
+            {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
+            {queued && video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
+            {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
+            <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
+          </span>
+          {queued ? queueLine : dateLine}
+        </span>
+      </span>}
+      {/* A list's row has room for them under its texts (its height stays its picture's) */}
+      {resting && !tile && <VideoDetails video={video} shows={shows} />}
+    </span>
+  )
   return (
     <li
       ref={rowRef}
-      className={`video-row${video.gone ? ' gone' : ''}${kept && video.watched ? ' seen' : ''}${pick?.on ? ' picked' : ''}${big ? ' big' : ''}`}
+      className={`video-row${resting && tile ? ' grown' : ''}${video.gone ? ' gone' : ''}${kept && video.watched ? ' seen' : ''}${pick?.on ? ' picked' : ''}${big ? ' big' : ''}`}
       data-item={key}
       data-pick={pick ? key : undefined}
       data-queue-group={queued}
@@ -419,23 +438,8 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
       }}
     >
       <button className="video-row-open" disabled={video.gone} onClick={open} {...(withCard && hover.props)}>
-        <VideoThumb video={video} opened={opened} />
-        <span className="video-text">
-          <span className="video-title" title={tooltips ? video.title : undefined}>{video.title}</span>
-          {latest ? dateLine : <span className="video-who">
-            {channelIcon && (channelLink ? <span className="video-channel-link" {...channelLink}><ChannelBadge src={channelIcon} platform={video.platform} /></span> : <ChannelBadge src={channelIcon} platform={video.platform} />)}
-            <span className="video-who-lines">
-              <span className="video-meta video-by">
-                {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
-                {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
-                {queued && video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
-                {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
-                <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
-              </span>
-              {queued ? queueLine : dateLine}
-            </span>
-          </span>}
-        </span>
+        <VideoThumb video={video} opened={opened} moments={tile ? null : moments} />
+        {texts(false)}
       </button>
       {folderButton && (
         <button
@@ -481,10 +485,12 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
           <Check size={16} />
         </button>
       )}
-      {withCard && hover.open && (
-        <TipBox at={rowRef} className="video-card">
-          <VideoCardContent video={video} opened={opened} from={from} shows={shows} />
-        </TipBox>
+      {resting && tile && (
+        <GrownCard at={rowRef}>
+          <VideoThumb video={video} opened={opened} moments={moments} />
+          {texts(true)}
+          <VideoDetails video={video} shows={shows} />
+        </GrownCard>
       )}
     </li>
   )
@@ -981,7 +987,7 @@ function VideoView() {
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[]) => (
-    <VideoRow key={video.id} video={video} isNew={tagNew(video)} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
+    <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
   )
   // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
   // names the video's folder, unless that's the one picked (the grid: its icon only).
@@ -1210,7 +1216,7 @@ function VideoView() {
         countText={lastAt ? `${watchedCount} · ${lastWatchedText(lastAt)}` : watchedCount}
         onMenu={(x, y) => setPlaylistMenu({ playlist, x, y })}
         onPointerDown={(e) => dragPlaylist(e, playlist.id, placeOf(playlist))}
-        card={{ videos: episodes, thumbnail: episodes[0]?.thumbnail }}
+        card={{ videos: episodes }}
         actions={
           <>
             <button
@@ -1236,7 +1242,7 @@ function VideoView() {
           </>
         }
       />,
-      ...shownEpisodes.map((video) => <VideoRow key={`${playlist.id} ${video.id}`} video={video} isNew={tagNew(video)} playlistId={playlist.id} lastWatched={inRewatch} toQueue={toQueue(video)} pick={pickOf(video, playlist.id)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y, episode: true })} offerUndo={offerUndo} />),
+      ...shownEpisodes.map((video) => <VideoRow key={`${playlist.id} ${video.id}`} video={video} tile={layout === 'grid'} isNew={tagNew(video)} playlistId={playlist.id} lastWatched={inRewatch} toQueue={toQueue(video)} pick={pickOf(video, playlist.id)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y, episode: true })} offerUndo={offerUndo} />),
     ]
   }
   // To watch's Queue, in its order; folders and playlists also keep theirs (loose videos only show
@@ -1277,6 +1283,7 @@ function VideoView() {
       <VideoRow
         key={`${id} ${video.id}`}
         video={video}
+        tile
         isNew={false}
         playlistId={playlist?.id}
         queued={id}
@@ -1547,6 +1554,7 @@ function VideoView() {
     <VideoRow
       key={`latest ${one.video.id}`} // i18n-ok
       video={one.video}
+      tile={layout === 'grid'}
       isNew={one.inLists && tagNew(one.video)}
       kept
       after={upNextOf(one.video, latestOnes)}

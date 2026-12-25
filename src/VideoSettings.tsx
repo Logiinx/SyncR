@@ -9,10 +9,10 @@ import { DrawnGroup, FolderButtonDrawing, PlayerBarDrawing } from './SettingsDra
 import { setModuleOn, useModuleOn } from './modules'
 import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
-import { percentText, t } from './i18n'
+import { percentText, secondsText, t } from './i18n'
 import { loadAppearance } from './appearance'
 import { setAutoRewatch, setFolderButton, useAutoRewatch, useFolderButton } from './videoFolders'
-import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
+import { CARD_DELAYS, setCardDelay, setCardPiece, useCardDelay, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
 import { KEEP_WATCHED, saveKeepWatched, useKeepWatched } from './videoTidy'
 import { clearVideoAlerts, setPopupCardSize, usePopupCardSize, type PopupCardSize } from './videoAlerts'
@@ -59,6 +59,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
     days === 7 ? t('1 week') : days === 30 ? t('1 month') : days === 91 ? t('3 months') : days === 365 ? t('1 year') : t('Forever')
   const autoRewatch = useAutoRewatch()
   const shows = useCardPieces()
+  const cardDelay = useCardDelay()
   const popupCards = usePopupCardSize()
   const sections = useSectionColors()
   const [sectionMenu, setSectionMenu] = useState<{ name: SectionName; x: number; y: number } | null>(null)
@@ -205,11 +206,21 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
           </SettingRow>
         </DrawnGroup>
         <h4 className="settings-card-sub">{t('Hover cards: videos')}</h4>
-        {pieceRow('videoPicture', t('Bigger picture'))}
-        {pieceRow('videoDetails', t('Title, channel and date'))}
+        <SettingRow
+          label={t('Hover cards open after')}
+          desc={t('How long the mouse rests on a video first.')}
+          about={t('Also for the playlists’ cards.')}
+        >
+          <select value={cardDelay} onChange={(e) => setCardDelay(Number(e.target.value))}>
+            {CARD_DELAYS.map((ms) => (
+              <option key={ms} value={ms}>{ms ? secondsText(ms) : t('At once')}</option>
+            ))}
+          </select>
+        </SettingRow>
+        {pieceRow('videoMoments', t('Moments from the video'))}
+        {pieceRow('videoDetails', t('Whole title and exact date'))}
         {pieceRow('videoStats', t('Views and likes'))}
         <h4 className="settings-card-sub">{t('Hover cards: playlists, channels and folders')}</h4>
-        {pieceRow('listPicture', t('Picture and name'))}
         {pieceRow('listCounts', t('Number of videos'))}
         {pieceRow('listTime', t('Time left'))}
         {pieceRow('listLatest', t('Latest video'))}
@@ -217,7 +228,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
         <SettingRow
           label={t('New video cards')}
           desc={t('New videos from channels with the bell.')}
-          about={t('Large: like the hover cards.')}
+          about={t('Large: a big picture and the whole title.')}
         >
           <select value={popupCards} onChange={(e) => setPopupCardSize(e.target.value as PopupCardSize)}>
             <option value="large">{t('Large')}</option>

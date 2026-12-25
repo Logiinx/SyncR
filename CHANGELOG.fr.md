@@ -8,6 +8,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** la file montre ses trois prochaines vidéos en grand, les autres en petit dessous
 - **Nouveau :** un bouton Nouveautés ne liste que les nouvelles vidéos
 - **Nouveau :** « Grouper par » sépare la liste par durée ou par chaîne
+- **Nouveau :** la souris posée sur une vidéo YouTube : son image en montre trois moments
+- **Nouveau :** Paramètres → Vidéo : la vitesse d’ouverture des cartes au survol, ou « Tout de suite »
+- **Amélioré :** cartes au survol : la vidéo elle-même s’agrandit, avec seulement ce qu’elle ne dit pas
 - **Changé :** Vues est maintenant un bouton horloge en haut à droite ; l’onglet s’ouvre sur À regarder
 - **Changé :** les dossiers sont des boutons au-dessus de la liste, plus une colonne à gauche
 - **Changé :** les chaînes et les playlists s’ouvrent depuis leur propre bouton
