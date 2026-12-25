@@ -384,13 +384,9 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
   )
   // The time left, or all of it when it isn't started
   const time = opened ? t('{time} left', { time: playtimeText(Math.max(0, opened.length - opened.t)) }) : video.duration > 0 ? playtimeText(video.duration) : ''
-  const queueLine = queued && (
+  const queueLine = (time || deletion) && (
     <span className={deletion ? 'video-meta video-queue-line to-delete' : 'video-meta video-queue-line'}>
-      {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
-      {video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
-      {from && <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} />}
-      {time && <span className="video-left">{`${time} ·`}</span>}
-      <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
+      {time && <span className="video-left">{time}</span>}
       {deletion && <span className="video-extra">{deletion}</span>}
     </span>
   )
@@ -426,17 +422,17 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
         <VideoThumb video={video} opened={opened} />
         <span className="video-text">
           <span className="video-title" title={tooltips ? video.title : undefined}>{video.title}</span>
-          {queued ? queueLine : latest ? dateLine : <span className="video-who">
+          {latest ? dateLine : <span className="video-who">
             {channelIcon && (channelLink ? <span className="video-channel-link" {...channelLink}><ChannelBadge src={channelIcon} platform={video.platform} /></span> : <ChannelBadge src={channelIcon} platform={video.platform} />)}
             <span className="video-who-lines">
               <span className="video-meta video-by">
                 {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
                 {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
-
+                {queued && video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
                 {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
                 <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
               </span>
-              {dateLine}
+              {queued ? queueLine : dateLine}
             </span>
           </span>}
         </span>
