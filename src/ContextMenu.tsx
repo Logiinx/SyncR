@@ -44,14 +44,24 @@ const GAP = 2 // px between the menu and its side list
 const SWITCH_AFTER = 120 // ms over another line before an open side list gives way (the mouse crossing it)
 const hasMouse = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
+// Escape closes an open menu and nothing else: caught before the window it's in (Settings), or what
+// else listens (an open email), can take it too
+export function useMenuEscape(onClose: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+}
+
 // Right-click menu (long press on a phone). Closes on any click elsewhere, Escape or Back
 // (backStack.ts; a list shown in the menu's place goes back to the menu first).
 function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useMenuEscape(onClose)
 
   // The side list open (the index of its line), or on a touch screen the list shown instead
   const [open, setOpen] = useState<number | null>(null)

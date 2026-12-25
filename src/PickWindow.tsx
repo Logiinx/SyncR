@@ -47,7 +47,6 @@ export default function PickWindow({ title, placeholder, itemsFor, loading, none
       className="dialog add-app"
       label={title}
       onClose={onClose}
-      onKeyDown={(e) => e.stopPropagation()} // Escape would close Settings under it too
     >
       <div className="dialog-head">
         <h2>{title}</h2>

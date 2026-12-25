@@ -71,7 +71,6 @@ function GameDetails(props: { game: Game; releaseEvent?: CalendarEvent; focusWat
       className="dialog game-dialog"
       label={game.name}
       onClose={onClose}
-      escapeCloses={!endingAt && !coverMenu} // Escape closes an open menu first
       ref={dialogRef}
       inRow
       beside={trailerOpen && <TrailerPanel igdbId={game.igdbId} />}

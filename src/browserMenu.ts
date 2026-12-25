@@ -1,3 +1,4 @@
+import { goBack } from './backStack'
 import { isPcApp } from './platform'
 
 // PC: the window is a browser (WebView2), which has its own right-click menu (Back, Refresh,
@@ -13,10 +14,11 @@ export function blockBrowserMenu(target: Window | Document = window) {
   target.addEventListener('keydown', (e) => {
     if (browserKey(e as KeyboardEvent)) e.preventDefault()
   }, true)
-  // The mouse's back and forward buttons
+  // The mouse's back button closes what's open, like the phone's Back; it and forward never leave the page
   target.addEventListener('mouseup', (e) => {
     const button = (e as MouseEvent).button
     if (button === 3 || button === 4) e.preventDefault()
+    if (button === 3) goBack()
   }, true)
 }
 

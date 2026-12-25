@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { t } from './i18n'
 import type { Editor } from '@tiptap/react'
 import {
@@ -10,6 +10,7 @@ import {
   PanelTop,
   Trash2,
 } from 'lucide-react'
+import { useMenuEscape } from './ContextMenu'
 import { placeMenu } from './menuPlace'
 import { COLORS } from './cardColors'
 import { highlightColor } from './ColorPicker'
@@ -25,11 +26,7 @@ interface Props {
 // Right-click (long press on a phone) in a table: rows, columns, header row, cell color.
 // Works on the cell under the mouse, or on all selected cells. Escape or Back (backStack.ts) closes it.
 function TableMenu({ editor, x, y, onClose }: Props) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useMenuEscape(onClose)
   useBack(onClose)
 
   const chain = () => editor.chain().focus()

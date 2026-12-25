@@ -78,7 +78,6 @@ function GamePreview(props: { game: FoundGame; release: string; status?: GameSta
       className="dialog calendar-popup"
       label={game.name}
       onClose={onClose}
-      escapeCloses={!menu} // Escape first closes the menu
       ref={popupRef}
       inRow
       beside={trailerOpen && <TrailerPanel igdbId={game.igdbId} />}

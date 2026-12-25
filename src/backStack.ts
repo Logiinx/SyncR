@@ -56,7 +56,17 @@ export function pushBack(onBack: () => void, el?: Element | null) {
   }
 }
 
+// The mouse's back button on the PC (browserMenu.ts). Nothing open: nothing happens. Nor for a second
+// press before the first has landed: it would go one step too far, out of SyncR's page.
+let goingBack = false
+export function goBack() {
+  if (moving || goingBack || position === 0 || stack.length === 0) return
+  goingBack = true
+  history.back()
+}
+
 window.addEventListener('popstate', (event) => {
+  goingBack = false
   position = depthOf(event.state)
   if (moving) moving = false
   // Back: close the newest things until as many are open as there are steps

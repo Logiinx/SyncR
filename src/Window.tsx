@@ -11,7 +11,6 @@ function Window(props: {
   className: string // the box's classes ("dialog settings")
   label?: string
   onClose: () => void
-  escapeCloses?: boolean // false while something on top handles Escape first (a menu)
   onKeyDown?: (event: KeyboardEvent) => void // more keys (Enter in a question)
   onSubmit?: (event: FormEvent) => void // the box is a form: Enter in a field submits
   inRow?: boolean
@@ -57,8 +56,12 @@ function Window(props: {
     tabIndex: -1,
     onMouseDown: (event: React.MouseEvent) => event.stopPropagation(),
     onKeyDown: (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && props.escapeCloses !== false) props.onClose()
       props.onKeyDown?.(event)
+      if (event.key !== 'Escape') return
+      // This window only: not the one it was opened from (Settings), nor what's under it (a note's
+      // History). An open menu took the key before (ContextMenu.tsx).
+      event.stopPropagation()
+      props.onClose()
     },
   }
   const box = props.onSubmit ? (
