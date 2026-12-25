@@ -4,6 +4,13 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Notes**
+- **Amélioré :** une carte de lien sélectionnée reste une carte, teintée de bleu (PC uniquement)
+- **Corrigé :** les cartes de lien se sélectionnent en glissant la souris dessus (PC uniquement)
+
+**Board**
+- **Amélioré :** les cartes se déplacent aussi par leurs cartes de lien (PC uniquement)
+
 **Application**
 - **Nouveau :** téléphone : la mini-télécommande du purificateur a sa propre petite app, pour les panneaux d’apps
 - **Changé :** téléphone : Paramètres → Purificateur d’air : deux interrupteurs, sa propre app et son raccourci

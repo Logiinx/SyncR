@@ -400,7 +400,10 @@ function Board({ onClose }: Props) {
       if (!started || !dragged) return
       const lifted = dragged
       // The click that ends a drag mustn't also act (e.g. open a link)
-      const swallow = (c: Event) => c.stopPropagation()
+      const swallow = (c: Event) => {
+        c.preventDefault() // a link card sits in the link itself
+        c.stopPropagation()
+      }
       window.addEventListener('click', swallow, { capture: true, once: true })
       window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
 

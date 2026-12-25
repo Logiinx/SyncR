@@ -29,7 +29,8 @@ import { syncSoon } from './autoSync'
 
 const SAVE_DELAY_MS = 500
 const OWN_PRESS_MS = 1000 // editing that ends this soon after a press on the card ended because of it
-// A link card and a folded link group's line (linkPreviews.ts): a click opens them, no drag or editing
+// A link card and a folded link group's line (linkPreviews.ts): a click opens them, a double-click
+// doesn't edit the card. Dragged with the mouse, they move the card like the rest of it (user, 2026-12-25).
 const LINK_CARD_PARTS = '.link-card, .link-group-summary'
 
 const LISTS = ['bulletList', 'orderedList', 'taskList']
@@ -329,9 +330,11 @@ function Card({ card, autoFocus, onNewShown, onDelete, onImageDeleted, onPress, 
       data-card-id={card.id}
       ref={cardRef}
       onPointerDown={(event) => {
-        // Checkboxes, links (and link cards) and the buttons keep their own click
+        // Checkboxes, links and the buttons keep their own click (on touch, link cards too)
         const target = event.target as HTMLElement
-        if (!editing && !target.closest(`input, label, a, button, ${LINK_CARD_PARTS}`)) onPress(event)
+        const onLinkCard = target.closest(LINK_CARD_PARTS)
+        const free = onLinkCard ? event.pointerType === 'mouse' : !target.closest('input, label, a, button')
+        if (!editing && free) onPress(event)
       }}
       onDoubleClick={(event) => {
         if (!editing && !(event.target as HTMLElement).closest(LINK_CARD_PARTS)) startEditing({ left: event.clientX, top: event.clientY })

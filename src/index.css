@@ -4695,6 +4695,17 @@ button {
   border-color: var(--text-dim);
 }
 
+/* Selected (its hidden address is just before it): tinted like selected text (::selection) */
+.tiptap .link-selected + .link-card {
+  border-color: rgb(122 167 224 / 45%);
+  background-color: color-mix(in srgb, rgb(122 167 224) 30%, var(--bg-raised)); /* the large card's line is its image */
+}
+
+.link-group-summary:has(+ .link-group-selected) {
+  border-radius: 3px;
+  background: rgb(122 167 224 / 30%);
+}
+
 .link-card-picture {
   flex: none;
   width: 40px;

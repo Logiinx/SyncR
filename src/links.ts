@@ -100,13 +100,20 @@ export const OpenLinksOnClick = Extension.create({
       new Plugin({
         view: () => {
           tooltip = linkTooltip()
-          return { destroy: () => tooltip?.destroy() }
+          return {
+            // A link card pressed and dragged is selected (its press doesn't come to mousedown below)
+            update: (view, old) => {
+              if (!view.state.selection.empty && !view.state.selection.eq(old.selection)) tooltip?.hide()
+            },
+            destroy: () => tooltip?.destroy(),
+          }
         },
         props: {
           handleDOMEvents: {
             mouseover: (_view, event) => {
               // Only with a real mouse: phones fake a mouseover on tap
               if (!matchMedia('(hover: hover)').matches) return false
+              if (event.buttons) return false // selecting: nothing over the text
               const link = (event.target as HTMLElement).closest<HTMLElement>('a[href], .link-card')
               if (link) tooltip?.show(link)
               else tooltip?.hide()

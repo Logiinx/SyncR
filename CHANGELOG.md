@@ -4,6 +4,13 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Notes**
+- **Better:** a selected link card stays a card, tinted blue (PC only)
+- **Fixed:** link cards can be selected by dragging the mouse over them (PC only)
+
+**Board**
+- **Better:** cards can also be dragged by their link cards (PC only)
+
 **App**
 - **New:** phone: the purifier’s mini remote as its own small app, for app panels
 - **Changed:** phone: Settings → Air purifier: two switches, its own app and its shortcut

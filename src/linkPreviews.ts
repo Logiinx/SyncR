@@ -19,6 +19,8 @@ import { svgIcon, type SvgIconName } from './svgIcons'
 import { siteLogo } from './siteLogos'
 import { animationsOn, growOpen, shrinkThen } from './animations'
 import { mainDomain } from './mainDomain'
+import { LinkCardSelector, type Range } from './selectLinkCards'
+import { isTouchScreen } from './useNarrow'
 
 // Link cards: a website link in a note is shown as a small card (title, description, picture),
 // so you know what it is without opening it. The page is read by our proxy (/preview in
@@ -540,14 +542,18 @@ function chipCard(href: string, preview: LinkPreview) {
 const BUILDERS = { line: lineCard, card: twoLineCard, large: largeCard, chip: chipCard }
 type Builder = keyof typeof BUILDERS
 
-function card(href: string, preview: LinkPreview, style: Builder) {
+function card(view: EditorView, href: string, preview: LinkPreview, style: Builder) {
   const root = BUILDERS[style](href, preview)
   root.contentEditable = 'false'
   root.dataset.href = href
   // The hover card shows the address; without it, the browser's own tooltip
   if (loadLinkPreviewSettings().hover === 'off') root.title = href
-  // The card isn't a part of the text: a click opens the link, and doesn't move the cursor
-  root.addEventListener('mousedown', (event) => event.preventDefault())
+  // The card isn't a part of the text: a click opens the link, and doesn't move the cursor.
+  // Dragging the mouse from it selects (selectLinkCards.ts).
+  root.addEventListener('mousedown', (event) => {
+    event.preventDefault()
+    selectors.get(view)?.pressCard(event, root)
+  })
   root.addEventListener('click', (event) => {
     event.preventDefault()
     event.stopPropagation()
@@ -794,18 +800,36 @@ export function openLinkGroupAt(view: EditorView, pos: number) {
 }
 
 // "▸ icons · 6 links": a folded group's line; a click opens or closes it
-function groupSummary(group: CardLine[], open: boolean, toggle: () => void) {
+function groupSummary(view: EditorView, group: CardLine[], open: boolean, toggle: () => void) {
   const root = element('div', `link-group-summary${open ? ' open' : ''}`)
   root.contentEditable = 'false'
   root.innerHTML = CHEVRON
   for (const { preview } of group.slice(0, 8)) root.append(picture('link-card-icon', iconSources(preview)))
   root.append(element('span', 'link-group-count', plural(group.length, '{n} link', '{n} links')))
-  root.addEventListener('mousedown', (event) => event.preventDefault())
+  root.addEventListener('mousedown', (event) => {
+    event.preventDefault()
+    selectors.get(view)?.pressCard(event, root)
+  })
   root.addEventListener('click', toggle)
   return root
 }
 
 const CHEVRON = svgIcon('chevronRight', 14) // the same as a section's
+
+// Selecting cards with the mouse, for each editor on screen
+const selectors = new WeakMap<EditorView, LinkCardSelector>()
+
+// The text a card, or a folded group's line (all its links), stands for
+function rangeOfCard(view: EditorView, card: HTMLElement): Range | null {
+  const state = key.getState(view.state)
+  if (!state) return null
+  const at = view.posAtDOM(card, 0)
+  if (card.classList.contains('link-group-summary')) {
+    const group = findGroups(state.lines).find((lines) => lines[0].from === at)
+    return group ? { from: group[0].from + 1, to: group[group.length - 1].to - 1 } : null
+  }
+  return state.shown.find((c) => c.from < at && at <= c.to) ?? null // the card sits at its link's end
+}
 
 // focused: the cursor only shows a link's address while the text is being edited (a Board card
 // that isn't, or a note after clicking elsewhere, keeps its cursor at the end).
@@ -819,7 +843,11 @@ function decorations(state: EditorState, focused: boolean, opened: Set<string>, 
   const near = (from: number, to: number) => selTo >= from && selFrom <= to
   const touches = (from: number, to: number) => focused && near(from, to)
   const inside = (from: number, to: number) => selTo > from && selFrom < to
-  const editing = (from: number, to: number) => focused && (inside(from, to) || (from === revealed && near(from, to)))
+  // Selected whole: it stays a card, tinted (user, 2026-12-25). Not on a touch screen, whose
+  // selection handles and keyboard need the text itself: the address shows there.
+  const whole = (from: number, to: number) => focused && !state.selection.empty && selFrom <= from && selTo >= to && !isTouchScreen()
+  const editing = (from: number, to: number) =>
+    focused && ((inside(from, to) && !whole(from, to)) || (from === revealed && near(from, to)))
   // Still revealed while the cursor stays at or in that link; the cursor inside a link reveals it
   const links = findLinks(state)
   const keep =
@@ -854,10 +882,13 @@ function decorations(state: EditorState, focused: boolean, opened: Set<string>, 
       const groupKey = group[0].link.href
       if (settings.groups === 'folded') {
         // The cursor inside opens it (an undo, a search result)
-        const open = opened.has(groupKey) || touches(group[0].from, group[group.length - 1].to)
+        // (Selected whole, it stays as it is, tinted)
+        const selected = whole(group[0].link.from, group[group.length - 1].link.to)
+        const open = opened.has(groupKey) || (touches(group[0].from, group[group.length - 1].to) && !selected)
+        if (selected) found.push(Decoration.node(group[0].from, group[0].to, { class: 'link-group-selected' }))
         found.push(
           Decoration.widget(group[0].from, (view) => {
-            const summary: HTMLElement = groupSummary(group, open, () => toggleGroup(view, summary, groupKey, open))
+            const summary: HTMLElement = groupSummary(view, group, open, () => toggleGroup(view, summary, groupKey, open))
             return summary
           }, { key: `group|${open}|${settings.order}|${group.map((line) => line.link.href).join(' ')}`, side: -1, ignoreSelection: true }),
         )
@@ -888,9 +919,9 @@ function decorations(state: EditorState, focused: boolean, opened: Set<string>, 
     // After the hidden address, so the cursor at the link's end shows after the card. The browser
     // draws no cursor right behind a card: an invisible image after it gives the cursor a place.
     found.push(
-      Decoration.widget(link.to, () => card(link.href, preview, look), { key: `${look}|${settings.hover}|${settings.order}|${link.href}|${previewId(preview)}`, side: -1, ignoreSelection: true }),
+      Decoration.widget(link.to, (view) => card(view, link.href, preview, look), { key: `${look}|${settings.hover}|${settings.order}|${link.href}|${previewId(preview)}`, side: -1, ignoreSelection: true }),
       Decoration.widget(link.to, caretSpot, { key: 'caret-spot', side: -1, raw: true }),
-      Decoration.inline(link.from, link.to, { class: 'link-carded' }),
+      Decoration.inline(link.from, link.to, { class: whole(link.from, link.to) ? 'link-carded link-selected' : 'link-carded' }),
     )
     shown.push({ ...(edges.get(link.from) ?? link), link: link.from })
   }
@@ -971,14 +1002,18 @@ export const LinkPreviews = Extension.create({
         props: {
           decorations: (state) => key.getState(state)?.set,
           handleKeyDown: (view, event) => keyBesideCard(view, event) || arrowIntoCardLine(view, event),
+          createSelectionBetween: (view, $anchor) => selectors.get(view)?.between($anchor) ?? null,
           handleDOMEvents: {
+            mousedown: (view, event) => (selectors.get(view)?.pressText(event), false),
             focus: (view) => (view.dispatch(view.state.tr.setMeta(key, { focused: true }).setMeta('addToHistory', false)), false),
             blur: (view) => (view.dispatch(view.state.tr.setMeta(key, { focused: false }).setMeta('addToHistory', false)), false),
           },
         },
         view: (view) => {
           views.add(view)
-          return { destroy: () => views.delete(view) }
+          const selector = new LinkCardSelector(view, (card) => rangeOfCard(view, card))
+          selectors.set(view, selector)
+          return { destroy: () => (views.delete(view), selector.stop()) }
         },
       }),
     ]
