@@ -43,6 +43,11 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Hardware monitor: graphics card readings stayed gone after a driver update (PC only)
 - **Fixed:** Hardware monitor: CPU temperature could stay gone until a restart of SyncR (PC only)
 - **Fixed:** Performance overlay: numbers could vanish in the middle of a game (PC only)
+- **Fixed:** Spotify: still read in the background once turned off (PC only)
+- **Fixed:** Spotify: a new song could keep the cover of the one before (PC only)
+- **Fixed:** Spotify: nothing showed if Windows wasn’t ready when SyncR started (PC only)
+- **Fixed:** air purifier: a button pressed as the remote opened flipped back for a moment
+- **Fixed:** air purifier: the timer’s time left was wrong while VeSync didn’t answer
 - **Fixed:** a file dropped outside a note could open in place of SyncR (PC only)
 - **Fixed:** a pop-up could stay missing right after another one closed (PC only)
 - **Fixed:** the phone could show as not connected just after reconnecting (PC only)
@@ -52,7 +57,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** your own reply to a phone chat popped up like a new message (PC only)
 - **Fixed:** a phone card’s reply box could reopen and take the keyboard (PC only)
 - **Fixed:** text from the phone lost its line breaks in some Windows apps (PC only)
-- **Small fixes:** full names on hover, small buttons clearer under the mouse, “0 files” row
+- **Small fixes:** names on hover, button highlights, “0 files” row, mouse battery on unlock
 
 **Mail** (PC only)
 - **Better:** emails with slow web images show without waiting for them

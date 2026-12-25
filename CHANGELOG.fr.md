@@ -43,6 +43,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Moniteur matériel : plus de mesures de la carte graphique après une mise à jour du pilote (PC uniquement)
 - **Corrigé :** Moniteur matériel : la température du processeur pouvait manquer jusqu’au redémarrage de SyncR (PC uniquement)
 - **Corrigé :** Overlay de performances : les chiffres pouvaient disparaître en pleine partie (PC uniquement)
+- **Corrigé :** Spotify : encore lu en arrière-plan une fois désactivé (PC uniquement)
+- **Corrigé :** Spotify : un nouveau titre pouvait garder la pochette du précédent (PC uniquement)
+- **Corrigé :** Spotify : rien ne s’affichait si Windows n’était pas prêt au démarrage de SyncR (PC uniquement)
+- **Corrigé :** purificateur d’air : un bouton pressé dès l’ouverture revenait un instant en arrière
+- **Corrigé :** purificateur d’air : temps restant du minuteur faux quand VeSync ne répondait pas
 - **Corrigé :** un fichier déposé hors d’une note pouvait s’ouvrir à la place de SyncR (PC uniquement)
 - **Corrigé :** une fenêtre d’alerte pouvait manquer juste après la fermeture d’une autre (PC uniquement)
 - **Corrigé :** le téléphone pouvait s’afficher non connecté juste après s’être reconnecté (PC uniquement)
@@ -52,7 +57,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** votre propre réponse à un chat du téléphone s’affichait comme un nouveau message (PC uniquement)
 - **Corrigé :** le champ de réponse d’une carte du téléphone pouvait se rouvrir et prendre le clavier (PC uniquement)
 - **Corrigé :** le texte du téléphone perdait ses sauts de ligne dans certaines applis Windows (PC uniquement)
-- **Petites corrections :** noms entiers au survol, petits boutons plus nets sous la souris, ligne « 0 fichier »
+- **Petites corrections :** noms au survol, petits boutons, ligne « 0 fichier », batterie de la souris au déverrouillage
 
 **Mail** (PC uniquement)
 - **Amélioré :** les e-mails aux images web lentes s’affichent sans les attendre
