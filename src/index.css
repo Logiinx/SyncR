@@ -11713,6 +11713,7 @@ h3.games-group-title {
 /* The Video tab fills the window, Board hidden or not (user, 2026-12-09, mockup
    video-space-queue.html A2): the 1200 px cap left ~150 px empty on each side */
 .games.video-column {
+  container: video-column / inline-size;
   max-width: none;
 }
 
@@ -14528,6 +14529,48 @@ button.history-row.selected {
   padding: 0;
 }
 
+/* On To watch's boxes' first line (user, 2026-12-25, mockup video-tab-redesign-2.html 3), centered on
+   it (46 px, .video-queue-head); its background only once they scroll under it */
+.video-toolbar.on-boxes {
+  z-index: 2; /* over the boxes' titles */
+  container-type: inline-size scroll-state;
+  margin-top: calc(23px - var(--video-bar-height, 33px) / 2);
+  margin-bottom: calc(-23px - var(--video-bar-height, 33px) / 2);
+  padding-inline: 12px;
+}
+
+.video-toolbar.on-boxes::before {
+  background: none;
+}
+
+/* Without edges there, closer together: room for New's title beside them */
+.video-toolbar.on-boxes .reminders-tools {
+  gap: 4px;
+}
+
+.video-toolbar.on-boxes .reminders-tools > button {
+  border-color: transparent;
+  background: none;
+}
+
+.video-toolbar.on-boxes .reminders-tools > button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+@container scroll-state(stuck: top) {
+  .video-toolbar.on-boxes::before {
+    background: var(--bg);
+  }
+}
+
+/* Too narrow for the title and the buttons: a line of their own */
+@container video-column (width < 600px) {
+  .video-toolbar.on-boxes {
+    margin-block: 0 12px;
+    padding-inline: 0;
+  }
+}
+
 .video-toolbar:has(> .video-search) > .video-queue-strip {
   bottom: 48px;
 }
@@ -14555,7 +14598,7 @@ button.history-row.selected {
 
 /* A list with nothing left to do (AllDone.tsx: Video's To sort, user 2026-12-21, mockup
    video-sort-empty.html E, S1; the Mail tab, user 2026-12-22, mockup mail-empty.html A): a green ✓
-   and two lines, centered in the list's place; in To sort, closer to the Queue when it's on top,
+   and two lines, centered in the list's place; in To sort, closer to the Queue or New on top,
    which takes the room */
 .all-done {
   display: flex;
@@ -14567,7 +14610,7 @@ button.history-row.selected {
   text-align: center;
 }
 
-.video-toc.queue-top .all-done {
+.video-toc.has-boxes .all-done {
   padding: 24px 0 0;
 }
 
@@ -14618,8 +14661,8 @@ button.history-row.selected {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px 10px;
-  border-bottom: 1px solid var(--border-strong); /* the list's headings' line, at the same height */
+  box-sizing: border-box;
+  height: 44px; /* the bar's buttons are centered on it (.on-boxes) */
   background: var(--bg);
 }
 
@@ -14634,44 +14677,44 @@ button.history-row.selected {
 /* Smaller rows than the list's. Pictures of 100 px at least: the longest time on hover
    ("47:59:50 / 47:59:50", 8.3 × its text size wide) still fits on one line at 10 px (user,
    2026-12-09: it wrapped on 84 px). */
-.video-queue-column .video-thumb {
+.video-cards .video-thumb {
   width: 100px;
   container-type: inline-size;
 }
 
 /* Its times: smaller only when the picture is too narrow for the longest one at 12 px (under 116 px):
    the picture's width less the badge's padding and margin (16 px), shared by its 8.4 × size */
-.video-queue-column .video-duration {
+.video-cards .video-duration {
   font-size: min(0.75em, calc((100cqw - 16px) / 8.4));
   white-space: nowrap;
 }
 
-.video-queue-column .video-row-open {
+.video-cards .video-row-open {
   gap: 10px;
   padding: 6px 4px;
 }
 
-.video-queue-column .video-row .video-title {
+.video-cards .video-row .video-title {
   font-size: 0.92em;
 }
 
-.video-queue-column .video-row .video-meta {
+.video-cards .video-row .video-meta {
   font-size: 0.8em;
 }
 
 /* Its ✓ floats over the row's right side on hover instead of taking room from the title */
-.video-queue-column .video-row {
+.video-cards .video-row {
   position: relative;
 }
 
-.video-queue-column .video-row:not(.video-group) > .video-row-action {
+.video-cards .video-row:not(.video-group) > .video-row-action {
   position: absolute;
   top: 6px;
   right: 4px;
   background: color-mix(in srgb, var(--text) 4%, var(--bg));
 }
 
-.video-queue-column .video-row:not(.video-group) > .video-row-action:hover {
+.video-cards .video-row:not(.video-group) > .video-row-action:hover {
   background: color-mix(in srgb, var(--text) 12%, var(--bg));
 }
 
@@ -14682,52 +14725,201 @@ button.history-row.selected {
   --toc-top: calc(24px + var(--video-bar-height, 33px));
 }
 
-/* The Queue on top of the list (mockup video-topics-8.html): its videos as small cards side by side, as many lines as hold ~10, then
-   it scrolls (VideoView's useQueueTopFit sets its max-height). A strong line under it. */
-.video-queue-column.video-queue-top {
+/* The Queue and New, side by side (user, 2026-12-25, mockup video-tab-redesign-2.html 3); one above the
+   other in a narrow window, one alone as wide as the page. --next: the big video's width. */
+.video-tops {
+  --next: clamp(260px, 44cqw, 460px);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
-  gap: 4px 8px;
-  padding: 0 0 8px;
-  border-bottom: 1px solid var(--border-strong);
+  gap: 14px;
+}
+
+@container video-column (width >= 1240px) {
+  .video-tops.two {
+    --next: clamp(260px, 29cqw, 460px);
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+
+.video-queue-top,
+.video-new-box {
+  --bg: var(--bg-sunken); /* what's in it is drawn on its background */
+  display: grid;
+  box-sizing: border-box;
+  align-content: start;
+  column-gap: 18px;
+  min-width: 0;
+  padding: 0 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
   background: var(--bg);
-  /* Room for its scrollbar even when it doesn't scroll: else at some window sizes the scrollbar
-     narrows the cards, so their pictures and lines get shorter, so all lines fit, so the scrollbar
-     goes, and useQueueTopFit flips between the two forever (user's recording, 2026-12-18) */
+}
+
+.video-new-box {
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+
+/* The big video, then as many columns of cards as fit. Its height goes to the last line (1fr), so the
+   cards stay close together. Room for the scrollbar even when it doesn't scroll: else it narrows the
+   cards, all of them fit, it goes, and useQueueTopFit flips between the two forever (user's
+   recording, 2026-12-18). */
+.video-queue-top {
+  grid-template-columns: var(--next) repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  grid-template-rows: auto repeat(var(--cards), auto) 1fr;
   scrollbar-gutter: stable;
 }
 
-/* Its header on one line: Queue, its count */
-.video-queue-top > .video-queue-head {
+.video-tops .video-queue-head {
   grid-column: 1 / -1;
-  padding: 2px 4px 6px;
-  border-bottom: none;
 }
 
-.video-queue-top > .video-queue-head .video-text {
+.video-tops .video-queue-head .video-text {
   flex: none;
   flex-direction: row;
   align-items: center;
   gap: 8px;
 }
 
-.video-queue-top > .video-row {
+.video-tops .video-row,
+.video-top-copy.from-top > .video-row {
+  container-type: inline-size;
   min-width: 0;
   border-bottom: none;
+  border-radius: 6px;
 }
 
-/* Its cards (user, 2026-12-09, mockup video-queue-top-cards.html B, then D): at least 360 px, the
-   picture 40 % of the card (112 to 224 px), the text centered beside it. */
-.video-queue-top > .video-row {
-  container-type: inline-size;
-}
-
-.video-queue-top > .video-row:not(.video-group) > .video-row-open {
+.video-tops .video-row:not(.video-group) > .video-row-open,
+.video-top-copy .video-row:not(.video-group) > .video-row-open {
   align-items: center;
 }
 
-.video-queue-top .video-thumb {
-  width: clamp(112px, 40cqw, 224px);
+.video-tops .video-thumb,
+.video-top-copy .video-thumb {
+  width: clamp(112px, 34cqw, 160px);
+}
+
+/* New's folder button beside its ✓, its icon only, like the grid's */
+.video-new-box .video-row:not(.video-group) > .video-row-action:nth-last-of-type(2) {
+  right: 38px;
+}
+
+.video-new-box .video-row-folder-name,
+.video-new-box .video-row-folder-icon {
+  display: none;
+}
+
+/* The next video: stays in sight while the cards scroll, with room under it for "Drag a video here" */
+.video-queue-top > .video-row.next-up {
+  position: sticky;
+  top: 44px;
+  grid-row: 2 / -1;
+  grid-column: 1;
+  align-self: start;
+  margin-bottom: 66px;
+}
+
+.video-cards .video-row.next-up:not(.video-group) > .video-row-open {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.video-cards .video-row.next-up .video-thumb {
+  width: 100%;
+}
+
+.video-cards .video-row.next-up .video-text {
+  flex: none;
+}
+
+.video-cards .video-row.next-up .video-title {
+  font-size: 1.1em;
+  font-weight: 600;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.video-cards .video-row.next-up .video-meta {
+  font-size: 0.85em;
+}
+
+.video-cards .video-row.next-up .video-duration {
+  font-size: 0.8em;
+}
+
+.video-cards .video-row.next-up:not(.video-group) > .video-row-action {
+  top: 12px;
+  right: 10px;
+  background: var(--bg);
+}
+
+/* Resume · 20 min left */
+.video-next-go {
+  position: absolute;
+  bottom: 12px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 6px;
+  background: var(--text);
+  color: #111;
+  font-weight: 600;
+}
+
+.video-next-go svg {
+  fill: currentColor;
+}
+
+/* Another video is about to take its place (videoDrag.ts) */
+.video-row.steps-down {
+  box-shadow: 0 0 0 2px var(--text-blue);
+}
+
+.video-queue-drop {
+  position: sticky;
+  bottom: 0;
+  grid-row: 2 / -1;
+  grid-column: 1;
+  align-self: end;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 56px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+
+.video-queue-drop.empty {
+  grid-column: 1 / -1;
+}
+
+.video-queue-drop.drop-into {
+  border-color: var(--text-blue);
+  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
+  color: var(--text);
+}
+
+/* Narrow: the big one, the cards under it, then the place to drop one */
+@container video-column (width < 600px) {
+  .video-queue-top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .video-queue-top > .video-row.next-up {
+    position: relative;
+    top: 0;
+    grid-row: auto;
+    margin-bottom: 0;
+  }
+
+  .video-queue-drop {
+    position: relative;
+    grid-row: auto;
+    margin-top: 6px;
+  }
 }
 
 /* The folder buttons (user, 2026-12-25, mockup video-folder-buttons.html A, A, A): All, To sort, your
@@ -14745,7 +14937,7 @@ button.history-row.selected {
   box-shadow: 0 1px 0 var(--bg); /* no hairline of a video between them and the pinned heading */
 }
 
-.video-toc.queue-top .video-chips {
+.video-toc.has-boxes .video-chips {
   padding-top: 12px;
 }
 
@@ -15737,7 +15929,7 @@ button.history-row.selected {
   background: var(--bg);
 }
 
-.video-queue-column .video-channel-badge .video-follow-icon {
+.video-cards .video-channel-badge .video-follow-icon {
   width: 30px;
   height: 30px;
 }

@@ -5,6 +5,8 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Video** (PC only)
+- **New:** the Queue’s next video shows big, with Resume and the time left
+- **New:** the latest new videos have their own box beside the Queue
 - **Changed:** Watched is now a clock button at the top right; the tab opens on To watch
 - **Changed:** folders are buttons above the list, no longer a column on the left
 - **Changed:** channels and playlists open from their own button there

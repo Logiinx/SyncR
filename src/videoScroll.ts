@@ -20,9 +20,9 @@ const SAVE_AFTER = 300 // ms after the last scroll
 export const CHANNEL_LIST = 'channel' // i18n-ok
 let channelSpot: Spot | undefined
 
-// Not the pinned ones (the Queue's, the months' headings): they don't move with the page, so they
-// don't tell how far it scrolled
-const rowsIn = (page: HTMLElement) => page.querySelectorAll<HTMLElement>('.video-list:not(.video-queue-column) [data-item]:not(.video-toc-head)')
+// Not the months' headings (pinned: they don't tell how far the page scrolled), nor the Queue's and
+// New's videos (New's are in the list the next time)
+const rowsIn = (page: HTMLElement) => page.querySelectorAll<HTMLElement>('.video-list:not(.video-cards) [data-item]:not(.video-toc-head)')
 
 function spotOf(page: HTMLElement): Spot {
   const pageTop = page.getBoundingClientRect().top
@@ -33,12 +33,12 @@ function spotOf(page: HTMLElement): Spot {
   return { item: '', offset: 0, top: page.scrollTop }
 }
 
-// Where the folder buttons get pinned: the Queue over them scrolled away (0: no buttons)
+// Where the folder buttons get pinned: the Queue and New over them scrolled away (0: no buttons)
 function pinnedAt(page: HTMLElement) {
   const chips = page.querySelector<HTMLElement>('.video-chips')
   if (!chips?.parentElement) return 0
-  const queue = chips.parentElement.querySelector<HTMLElement>(':scope > .video-queue-top')
-  const start = page.scrollTop + pagePx(chips.parentElement.getBoundingClientRect().top - page.getBoundingClientRect().top) + (queue?.offsetHeight ?? 0)
+  const tops = chips.parentElement.querySelector<HTMLElement>(':scope > .video-tops')
+  const start = page.scrollTop + pagePx(chips.parentElement.getBoundingClientRect().top - page.getBoundingClientRect().top) + (tops?.offsetHeight ?? 0)
   return Math.max(0, start - (parseFloat(getComputedStyle(chips).top) || 0))
 }
 

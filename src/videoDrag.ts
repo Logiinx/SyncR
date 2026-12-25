@@ -11,9 +11,37 @@ import { leaveQueue, placeInQueue } from './videoQueue'
 
 // The grid (VideoView's grid / list switch): a tile follows the mouse sideways too, and the others
 // move by places in reading order (left to right, then down), from line to line when needed.
-// The Queue on top (VideoView's queueTop) is one too: its cards side by side.
+// The Queue on top and New (VideoView's queueBoxOf, newBoxOf) are too: their cards side by side.
 const QUEUE_TOP = 'video-queue-top'
-const isGrid = (list: HTMLElement) => list.classList.contains('grid') || list.classList.contains(QUEUE_TOP)
+const NEW_BOX = 'video-new-box'
+const isGrid = (list: HTMLElement) => ['grid', QUEUE_TOP, NEW_BOX].some((name) => list.classList.contains(name))
+
+// The Queue's first video is big, on the left, its cards on the right (under it in a narrow window).
+// It never slides to a card's place, far smaller: a video going first puts a blue frame around it
+// (.steps-down), and the cards make room for it.
+const NEXT_UP = 'next-up'
+const isNext = (el: HTMLElement | undefined) => !!el?.classList.contains(NEXT_UP)
+// Its columns: how many the cards have, and whether the big one has its own beside them
+function queueColumns(list: HTMLElement) {
+  const style = getComputedStyle(list)
+  const all = style.gridTemplateColumns.split(' ').length
+  return { beside: all > 1, cards: Math.max(1, all - 1), gap: parseFloat(style.columnGap) || 0 }
+}
+
+// Which of the Queue's videos (all, or without the dragged one) a point comes before; none: how many
+// there are. On the big one's side: first.
+function queuePlace(videos: HTMLElement[], at: { x: number; y: number }, list: HTMLElement) {
+  const { beside, cards, gap } = queueColumns(list)
+  const drop = list.querySelector<HTMLElement>('.video-queue-drop')
+  if (drop && inside(drop, at)) return videos.length
+  const big = list.querySelector<HTMLElement>(`.${NEXT_UP}`)
+  if (beside && big && at.x < big.offsetLeft + big.offsetWidth + gap / 2) return 0
+  const small = beside ? videos.filter((el) => !isNext(el)) : videos
+  const place = cards > 1 ? tileBefore(small, at) : small.findIndex((el) => at.y < el.offsetTop + el.offsetHeight / 2)
+  return place < 0 ? videos.length : videos.indexOf(small[place])
+}
+const inside = (el: HTMLElement, at: { x: number; y: number }) =>
+  at.x >= el.offsetLeft && at.x < el.offsetLeft + el.offsetWidth && at.y >= el.offsetTop && at.y < el.offsetTop + el.offsetHeight
 
 // To watch's folder buttons (VideoView's folderButtons), pinned over the list: places to drop a video
 // on. The mouse is on them by its height only: beside them is still their line.
@@ -42,6 +70,13 @@ function tileBefore(tiles: HTMLElement[], at: { x: number; y: number }) {
 // last = the next column, or the start of a new line under it
 function slotOf(tiles: HTMLElement[], n: number, list: HTMLElement) {
   if (n < tiles.length) return { x: tiles[n].offsetLeft, y: tiles[n].offsetTop }
+  if (list.classList.contains(QUEUE_TOP)) {
+    const { beside, cards, gap } = queueColumns(list)
+    const last = tiles[tiles.length - 1]
+    if (n === 1) return beside ? { x: last.offsetLeft + last.offsetWidth + gap, y: last.offsetTop } : { x: last.offsetLeft, y: last.offsetTop + last.offsetHeight }
+    if ((n - 1) % cards === 0) return { x: tiles[1].offsetLeft, y: last.offsetTop + last.offsetHeight }
+    return { x: last.offsetLeft + last.offsetWidth + gap, y: last.offsetTop }
+  }
   const style = getComputedStyle(list)
   const columns = style.gridTemplateColumns.split(' ')
   const last = tiles[tiles.length - 1]
@@ -54,6 +89,9 @@ function slideBy(el: HTMLElement, from: { x: number; y: number }, to: { x: numbe
   const dy = to.y - from.y
   el.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : ''
 }
+
+// The Queue's big video, when another takes its place: framed, not moved
+const stepDown = (el: HTMLElement, on: boolean) => el.classList.toggle('steps-down', on)
 
 // While a video that can join the Queue is lifted, VideoView turns its bar into a strip to drop
 // it on (the Queue's end). drops counts drops into and out of the Queue: the list then skips its
@@ -245,12 +283,15 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     const button = overButtons ? buttonAt(pointerX, pointerY) : null
     const target = button && buttonTakes(button) ? button : null
     opening.at(button)
-    out = overButtons ? !!target : at.y > last.offsetTop + last.offsetHeight || underTop
+    out = overButtons ? !!target : (!onTop && at.y > last.offsetTop + last.offsetHeight) || underTop
     row.classList.toggle('leaving', out)
     copy?.firstElementChild!.classList.toggle('leaving', out)
     for (const el of buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []) el.classList.toggle('no-drop', !buttonTakes(el))
+    const hint = onTop && !out && !overButtons ? list!.querySelector<HTMLElement>('.video-queue-drop') : null
+    list!.querySelector('.video-queue-drop')?.classList.toggle('drop-into', !!hint && inside(hint, at))
     setOver(target)
     if (overButtons) place = index // not on one that takes it: back to its place
+    else if (onTop) place = queuePlace(others, at, list!)
     else if (grid) place = tileBefore(others, at)
     else {
       // Its leading edge passing another row's middle swaps them
@@ -262,6 +303,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     others.forEach((el, k) => {
       const now = k < index ? k : k + 1
       const next = out || k < place ? k : k + 1
+      if (isNext(el)) return void stepDown(el, next > 0)
       slideBy(el, slotOf(rows, now, list!), slotOf(rows, next, list!))
     })
     frame = requestAnimationFrame(tick)
@@ -286,7 +328,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     const zoom = currentZoom()
     const box = row.getBoundingClientRect()
     const holder = document.createElement('ul')
-    holder.className = `video-list video-queue-column video-top-copy${onTop ? ' from-top' : ''}`
+    holder.className = `video-list video-cards video-queue-column video-top-copy${onTop ? ' from-top' : ''}`
     Object.assign(holder.style, { left: `${box.left / zoom}px`, top: `${box.top / zoom}px`, width: `${box.width / zoom}px` })
     const li = row.cloneNode(true) as HTMLElement
     li.style.transform = ''
@@ -318,6 +360,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     const from = row.style.transform
     const target = over
     setOver(null)
+    for (const el of rows) stepDown(el, false)
+    list!.querySelector('.video-queue-drop')?.classList.remove('drop-into')
     copy?.remove()
     row.classList.remove('lifted', 'leaving', 'copied')
     list!.classList.remove('dragging')
@@ -411,7 +455,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   // in the list's own pixels: the Queue's row itself when folded, else before the video
   // whose middle is under the mouse (over the Queue's row: first; a little under the last: last).
   // Across (the mouse over the Queue's box): anywhere in it, measured from the
-  // Queue's row.
+  // Queue's row; on its "Drag a video here": at the end.
   function queueSpot(point: { x: number; y: number }): QueueSpot | null {
     const head = gapList.querySelector<HTMLElement>('[data-queue-head]')
     if (!queue || !head) return null
@@ -419,10 +463,12 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const at = mouse.y
     const rows = [...gapList.querySelectorAll<HTMLElement>('[data-queue-group]')]
     const last = rows[rows.length - 1]
+    const hint = gapList.querySelector<HTMLElement>('.video-queue-drop')
+    if (across && hint && (!last || inside(hint, mouse))) return { head: hint }
     if (head.classList.contains('folded') || !last) return across || (at >= head.offsetTop && at < head.offsetTop + head.offsetHeight) ? { head } : null
     if (!across && (at < head.offsetTop || at > last.offsetTop + last.offsetHeight + head.offsetHeight / 2)) return null
     // Grid: before the tile it's over, in reading order
-    const place = gapGrid ? tileBefore(rows, mouse) : rows.findIndex((el) => at < el.offsetTop + el.offsetHeight / 2)
+    const place = onTop ? queuePlace(rows, mouse, gapList) : gapGrid ? tileBefore(rows, mouse) : rows.findIndex((el) => at < el.offsetTop + el.offsetHeight / 2)
     return { rows, place: place === -1 ? rows.length : place }
   }
 
@@ -453,13 +499,17 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   // Grid: the Queue's tiles from there move one place on (the last may start a new line: then
   // everything under the Queue moves down a line). Its own place stays empty while it's lifted.
   function gridGap(items: HTMLElement[], next: { rows: HTMLElement[]; place: number } | null) {
-    for (const el of items) if (el !== row) el.style.transform = ''
+    for (const el of items) {
+      stepDown(el, false)
+      if (el !== row) el.style.transform = ''
+    }
     if (!next) return
     const { rows, place } = next
-    rows.forEach((el, j) => j >= place && slideBy(el, slotOf(rows, j, gapList), slotOf(rows, j + 1, gapList)))
+    if (onTop && !place && isNext(rows[0])) stepDown(rows[0], true)
+    rows.forEach((el, j) => j >= place && !(onTop && isNext(el)) && slideBy(el, slotOf(rows, j, gapList), slotOf(rows, j + 1, gapList)))
     const last = rows[rows.length - 1]
     const end = slotOf(rows, rows.length, gapList)
-    if (end.y === last.offsetTop) return
+    if (onTop || end.y === last.offsetTop) return
     const down = end.y - last.offsetTop
     for (const el of items.slice(items.indexOf(last) + 1)) if (el !== row) el.style.transform = `translateY(${down}px)`
   }
@@ -510,7 +560,11 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const onStrip = !!strip && pointerY < strip.getBoundingClientRect().bottom
     // The buttons are pinned over what scrolls under them. Across: over the Queue's box, above them.
     const overButtons = !onStrip && onButtons(buttons, pointerY)
-    const overQueue = across && !onStrip && !overButtons && pointerY < queueList!.getBoundingClientRect().bottom
+    // New beside it (dragged from there, or over it): not over the Queue
+    const queueBox = across ? queueList!.getBoundingClientRect() : null
+    const newBox = page!.querySelector(`.${NEW_BOX}`)?.getBoundingClientRect()
+    const overNew = !!queueBox && !!newBox && newBox.top < queueBox.bottom && pointerX >= queueBox.right
+    const overQueue = !!queueBox && !overNew && !onStrip && !overButtons && pointerY < queueBox.bottom
     if (overQueue) scrollQueue(queueList!, pointerY)
     else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? strip?.getBoundingClientRect().bottom)
     row.style.transform = ''
@@ -599,7 +653,10 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       if (many) for (const el of many.along) el.classList.remove('along')
       for (const el of lists) {
         el.classList.add('settling')
-        for (const item of el.children) (item as HTMLElement).style.transform = ''
+        for (const item of el.children) {
+          stepDown(item as HTMLElement, false)
+          ;(item as HTMLElement).style.transform = ''
+        }
       }
       requestAnimationFrame(() => lists.forEach((el) => el.classList.remove('settling', 'reordering')))
       return
