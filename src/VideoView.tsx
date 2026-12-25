@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Clock, CornerDownRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, History, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, ChevronUp, Clock, CornerDownRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, History, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import AllDone from './AllDone'
 import { animationsOn, coverIn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
@@ -35,7 +35,7 @@ import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, 
 import { hideChannel, showChannel, showOlder, tryAgain, useLatestVideos, useShownChannel, type LatestVideo, type ShownChannel } from './videoChannel'
 import { changePlaylist, playlistAddress, removePlaylist } from './videoPlaylists'
 import { resumePosition, useResumePosition } from './videoPositions'
-import { addToQueue, leaveQueue, placeInQueue, useQueue } from './videoQueue'
+import { addToQueue, BIG_CARDS, leaveQueue, placeInQueue, useQueue } from './videoQueue'
 import { playtimeText } from './playtimes'
 import { byMonth, monthLabel } from './videoMonths'
 import { groupVideos, lengthLabel, type GroupBy, type VideoGroup } from './videoGroups'
@@ -70,9 +70,8 @@ function useSeenOnRest(videoId: string, isNew: boolean) {
   }
 }
 
-// The New box's videos: those new at some point since the tab was opened, so one whose dot just went
-// (the mouse rested on it) doesn't leave the box under the mouse
-const NEW_SHOWN = 4
+// New's videos: those new at some point since the tab was opened, so one whose dot just went
+// (the mouse rested on it) doesn't leave the list under the mouse
 function useNewThisVisit(videos: FeedVideo[], isNew: (video: FeedVideo) => boolean) {
   const [ids] = useState(() => new Set<string>())
   for (const video of videos) if (isNew(video)) ids.add(video.id)
@@ -269,15 +268,16 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
 // in Rewatch (kept), it stays there grayed once watched. In Rewatch: when it was last watched.
 // Beside the picture: title (2 lines), then the channel's picture beside its name and the line with
 // the date and extras; the row is as high as its picture. New: a blue dot after the date, not once started (its bar shows it). In the
-// Queue group (queued: that group's id): a second copy of the row, dragged only to change its place
-// in the Queue; a playlist's video shows its playlist (from) instead of its channel; one of
+// Queue group (queued: that group's id): a card, dragged only to change its place in the Queue: a big
+// one has its title, the time left and who it's from on the picture, a small one its title under it
+// (when Twitch deletes it too, when soon). A playlist's video shows its playlist (from) instead of its channel; one of
 // Rewatch's in To watch's group (ofRewatch) gets a ↻ icon, Music's a music note. after: the videos after it in its list, for ⏭.
 // toQueue: it can be dragged into the Queue (videoDrag.ts); a playlist's video only there.
 // Picking several videos (Ctrl+click, Shift+click a range; user, 2026-11-18): a row's part of it.
 // Its key is the row's data-item, so a video shown twice (Queue and below) is two rows.
 // drag: all the picked ones dragged together (videoDrag.ts dragPicked).
 type RowPick = { on: boolean; many: boolean; click: (e: React.MouseEvent, key: string) => void; drop: () => void; menu: (x: number, y: number) => void; drag: (e: React.PointerEvent<HTMLElement>) => void }
-const rowKey = (videoId: string, playlistId?: string, queued?: string, inNew?: boolean) => `${queued ? 'queued ' : inNew ? 'new ' : ''}${playlistId ? `${playlistId} ${videoId}` : videoId}` // i18n-ok
+const rowKey = (videoId: string, playlistId?: string, queued?: string) => `${queued ? 'queued ' : ''}${playlistId ? `${playlistId} ${videoId}` : videoId}` // i18n-ok
 
 // A row's folder button (shown on hover): the folder's icon and name, if it says one; open = its list is showing
 interface FolderButton {
@@ -307,15 +307,14 @@ const outOfWatched = (ids: string[]): Undoable => ({ label: plural(ids.length, '
 const outOfMusic = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video removed from Music', '{n} videos removed from Music'), done: clearWatched(ids) })
 const startedOver = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video back to its start', '{n} videos back to their start'), done: startOver(ids) })
 
-function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, queued, next, inNew, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu, offerUndo }: {
+function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, queued, big, ofRewatch, from, after, toQueue, pick, folderButton, latest, onChannel, onMenu, offerUndo }: {
   video: FeedVideo
   isNew: boolean
   playlistId?: string
   kept?: boolean
   lastWatched?: boolean
   queued?: string
-  next?: boolean // the Queue's first: big
-  inNew?: boolean // in the New box (it can be in the list below too)
+  big?: boolean // one of the Queue's first (BIG_CARDS)
   ofRewatch?: boolean
   from?: string
   after?: () => UpNext[] // worked out at the click: for each of many rows, it would slow every redraw
@@ -343,7 +342,7 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
   const withCard = VIDEO_PIECES.some(shows)
   // The card shows the whole title and channel: no browser tooltip then
   const tooltips = !withCard || !shows('videoDetails')
-  const key = rowKey(video.id, playlistId, queued, inNew)
+  const key = rowKey(video.id, playlistId, queued)
   // A playlist's name takes the channel's place (from): no channel picture then
   const channelIcon = from ? null : video.channelIcon
   function open(e: React.MouseEvent) {
@@ -383,10 +382,22 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
       )}
     </span>
   )
+  // The time left, or all of it when it isn't started
+  const time = opened ? t('{time} left', { time: playtimeText(Math.max(0, opened.length - opened.t)) }) : video.duration > 0 ? playtimeText(video.duration) : ''
+  const queueLine = queued && (
+    <span className={deletion ? 'video-meta video-queue-line to-delete' : 'video-meta video-queue-line'}>
+      {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
+      {video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
+      {from && <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} />}
+      {time && <span className="video-left">{`${time} ·`}</span>}
+      <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
+      {deletion && <span className="video-extra">{deletion}</span>}
+    </span>
+  )
   return (
     <li
       ref={rowRef}
-      className={`video-row${video.gone ? ' gone' : ''}${kept && video.watched ? ' seen' : ''}${pick?.on ? ' picked' : ''}${next ? ' next-up' : ''}`}
+      className={`video-row${video.gone ? ' gone' : ''}${kept && video.watched ? ' seen' : ''}${pick?.on ? ' picked' : ''}${big ? ' big' : ''}`}
       data-item={key}
       data-pick={pick ? key : undefined}
       data-queue-group={queued}
@@ -412,23 +423,16 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
       }}
     >
       <button className="video-row-open" disabled={video.gone} onClick={open} {...(withCard && hover.props)}>
-        <VideoThumb video={video} opened={opened}>
-          {next && (
-            <span className="video-next-go">
-              <Play size={14} />
-              {opened ? `${t('Resume')} · ${t('{time} left', { time: playtimeText(Math.max(0, opened.length - opened.t)) })}` : t('Watch|video')}
-            </span>
-          )}
-        </VideoThumb>
+        <VideoThumb video={video} opened={opened} />
         <span className="video-text">
           <span className="video-title" title={tooltips ? video.title : undefined}>{video.title}</span>
-          {latest ? dateLine : <span className="video-who">
+          {queued ? queueLine : latest ? dateLine : <span className="video-who">
             {channelIcon && (channelLink ? <span className="video-channel-link" {...channelLink}><ChannelBadge src={channelIcon} platform={video.platform} /></span> : <ChannelBadge src={channelIcon} platform={video.platform} />)}
             <span className="video-who-lines">
               <span className="video-meta video-by">
                 {kept && video.watched && <Check size={14} className="video-seen" aria-label={t('Watched')} />}
                 {ofRewatch && <Repeat size={14} className="video-logo" aria-label={t('In Rewatch')} />}
-                {queued && video.music && <Music size={14} className="video-logo" aria-label={t('In Music')} />}
+
                 {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
                 <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
               </span>
@@ -527,43 +531,21 @@ function useLatestFade(listRef: RefObject<HTMLUListElement | null>, latestKey: s
   }, [listRef, latestKey, loading])
 }
 
-// The Queue's box: as tall as its big video, or New beside it; its small cards take it up to ~5 of
-// them and half the page (user's mockup, 2026-12-25), then it scrolls, cut between two lines of them.
-// With a short or empty list under it: as tall as the page has room for, that list staying whole
-// (user, 2026-12-21, mockup video-sort-empty.html E).
-const CARDS_MAX = 440 // px, its title line included
-function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: string) {
+// How many of the Queue's small cards fit on a line: 5, so 8 videos show with the big ones (user,
+// 2026-12-25, mockup video-tab-three-cards.html, Mix A); fewer in a narrow window, more in a wide one
+const smallPerRow = (width: number) => (width < 640 ? 3 : width < 1500 ? 5 : 8)
+function useSmallPerRow(columnRef: RefObject<HTMLDivElement | null>) {
+  const [perRow, setPerRow] = useState(5)
   useLayoutEffect(() => {
-    const box = boxRef.current
-    const main = box?.closest<HTMLElement>('.video-main')
-    const page = box?.closest<HTMLElement>('.page')
-    if (!box || !main || !page) return
-    const fit = () => {
-      const under = (el: HTMLElement | null | undefined) => (el ? el.offsetTop + el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom) : 0)
-      const space = parseFloat(getComputedStyle(box).paddingBottom)
-      const next = under(box.querySelector<HTMLElement>('.next-up'))
-      const cards = [...box.querySelectorAll<HTMLElement>('[data-queue-group]:not(.next-up)')]
-      const whole = Math.max(next, ...cards.map(under)) + space
-      const fresh = box.parentElement!.querySelector<HTMLElement>('.video-new-box')
-      const beside = !!fresh && fresh.offsetTop === box.offsetTop ? under(fresh.lastElementChild as HTMLElement) + space : 0
-      // What the rest of the page leaves it: what's above, what's under it, the page's end
-      const above = (main.getBoundingClientRect().top - page.getBoundingClientRect().top) / currentZoom() + page.scrollTop
-      const end = parseFloat(getComputedStyle(main.closest('.video-column')!).paddingBottom)
-      const free = page.clientHeight - above - (main.offsetHeight - box.offsetHeight) - end - 3 // 3: its edges, rounding
-      // At least the big one (and the first card, when they're under it: a narrow window)
-      const stacked = cards.length > 0 && cards[0].offsetLeft === box.querySelector<HTMLElement>('.next-up')?.offsetLeft
-      const least = Math.max(stacked ? under(cards[0]) : next + space, beside)
-      const room = Math.max(least, free, Math.min(CARDS_MAX, page.clientHeight / 2))
-      const cut = whole <= room ? 0 : Math.max(least, ...cards.map((card) => card.offsetTop).filter((top) => top <= room))
-      box.style.maxHeight = cut ? `${cut + 2}px` : '' // 2: its edges
-    }
+    const column = columnRef.current
+    if (!column) return
+    const fit = () => setPerRow(smallPerRow(column.clientWidth))
     fit()
     const watch = new ResizeObserver(fit)
-    watch.observe(box)
-    watch.observe(main)
-    watch.observe(page)
+    watch.observe(column)
     return () => watch.disconnect()
-  }, [boxRef, shown])
+  }, [columnRef])
+  return perRow
 }
 
 // The folder buttons wrap: a divider with nothing after it on its line, or before it, doesn't show
@@ -625,6 +607,7 @@ function VideoView() {
   usePage(pageRef)
   const columnRef = useRef<HTMLDivElement>(null)
   useBarHeight(columnRef)
+  const perRow = useSmallPerRow(columnRef)
   const feed = useVideoFeed()
   // Old channel sub-folders become your own, once (videoFolders.ts)
   useEffect(() => void convertChannelFolders(), [])
@@ -643,7 +626,7 @@ function VideoView() {
   // A channel's latest videos in the list's place (videoChannel.ts), over what was picked
   const { channel: shownLatest, back: cameFrom, latest } = useShownChannel()
   const latestVideos = useLatestVideos(shownLatest, latest, feed)
-  // What To watch's buttons picked: all, sort (no folder), rewatch, music, f:<folder>, c:<channel>,
+  // What To watch's buttons picked: all, new, sort (no folder), rewatch, music, f:<folder>, c:<channel>,
   // p:<playlist>. One that's gone: All.
   const [storedFilter, storeFilter] = useLocalState('syncr.video.filter', 'all')
   // Any other list or line picked closes the channel's latest videos
@@ -725,6 +708,7 @@ function VideoView() {
   // The Queue (videoQueue.ts): shown or not, with Rewatch's items or not (More menu)
   const [showQueue, setShowQueue] = useLocalState('syncr.video.showQueue', true)
   const [queueRewatch, setQueueRewatch] = useLocalState('syncr.video.queueRewatch', true)
+  const [wholeQueue, setWholeQueue] = useLocalState('syncr.video.wholeQueue', false) // "4 more" pressed
   // The search row (null: closed; the More menu's Search or Ctrl+F opens it)
   const [search, setSearch] = useState<string | null>(null)
   const query = search?.trim() ?? ''
@@ -931,9 +915,9 @@ function VideoView() {
       return next
     })
   }
-  function pickOf(video: FeedVideo, playlistId?: string, queued?: string, inNew?: boolean): RowPick | undefined {
+  function pickOf(video: FeedVideo, playlistId?: string, queued?: string): RowPick | undefined {
     if (video.gone) return undefined
-    const key = rowKey(video.id, playlistId, queued, inNew)
+    const key = rowKey(video.id, playlistId, queued)
     pickRows.set(key, { video, episode: !!playlistId })
     return { on: picks.has(key), many: picks.size > 1, click: clickPick, drop: dropPicks, menu: (x, y) => setPickMenu({ x, y }), drag: dragPicks }
   }
@@ -1287,16 +1271,19 @@ function VideoView() {
   // ⏭ from a Queue row goes on in the order shown once it plays: opened, it goes first (the others
   // after it as they are), except music, which keeps its place (videoPlayer.ts)
   const queueAfter = (video: FeedVideo) => (video.music ? queued.slice(queued.findIndex((entry) => entry.video === video) + 1) : queued.filter((entry) => entry.video !== video))
+  // Its big cards and one line of small ones; the others behind "4 more" (searching: all that match)
+  const queueRoom = BIG_CARDS + perRow
+  const queueWhole = wholeQueue || searching
   function queueInside() {
     const id = 'queue'
-    return queuedShown.map(({ video, playlist, rewatch: ofRewatch }, index) => (
+    return (queueWhole ? queuedShown : queuedShown.slice(0, queueRoom)).map(({ video, playlist, rewatch: ofRewatch }, index) => (
       <VideoRow
         key={`${id} ${video.id}`}
         video={video}
         isNew={false}
         playlistId={playlist?.id}
         queued={id}
-        next={!index}
+        big={index < BIG_CARDS}
         ofRewatch={ofRewatch}
         from={playlist?.name}
         after={() => queueAfter(video).map((entry) => ({ video: entry.video, playlistId: entry.playlist?.id }))}
@@ -1307,43 +1294,32 @@ function VideoView() {
       />
     ))
   }
-  // The Queue's box, above the folder buttons and the list (user, 2026-12-25, mockup
-  // video-tab-redesign-2.html 3): its next video big, the others as small cards beside it, in Grid
-  // too: a scrolling list of its own (useQueueTopFit; dragged in videoDrag.ts).
+  // The Queue, above the folder buttons and the list (user, 2026-12-25, mockup
+  // video-tab-three-cards.html, Mix A): the next three as big cards, then one line of small ones, in
+  // List too. Dragged in videoDrag.ts, which needs how many small ones a line has and how many show.
   function queueBoxOf() {
+    const more = queuedShown.length - queueRoom
     return (
-      <ul ref={queueTopRef} className="video-list video-cards video-queue-top" style={{ '--cards': Math.max(1, queuedShown.length - 1) } as CSSProperties}>
+      <ul
+        className="video-list video-cards video-queue-top"
+        style={{ '--per-row': perRow } as CSSProperties}
+        data-per-row={perRow}
+        data-room={queueWhole ? undefined : queueRoom}
+      >
         <li className="video-queue-head">
           <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
           <span className="video-text">
             <span className="video-title">{t('Queue')}</span>
             {queuedShown.length > 0 && <span className="video-meta">{countAndTime(queuedShown.map(({ video }) => video))}</span>}
           </span>
+          {more > 0 && !searching && (
+            <button className="video-queue-more" aria-expanded={wholeQueue} onClick={() => setWholeQueue(!wholeQueue)}>
+              {wholeQueue ? t('Show less') : plural(more, '{n} more|one video', '{n} more|several videos')} {wholeQueue ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+          )}
         </li>
         {queueInside()}
-        {/* Also a place to drop one: at the end (videoDrag.ts) */}
-        {!searching && (
-          <li className={queuedShown.length ? 'video-queue-drop' : 'video-queue-drop empty'} data-queue-head="">
-            {queuedShown.length ? t('Drag a video here') : t('The Queue is empty. Drag a video here.')}
-          </li>
-        )}
-      </ul>
-    )
-  }
-  // New, beside the Queue: the latest new videos to watch, whichever button is picked below
-  function newBoxOf() {
-    return (
-      <ul className="video-list video-cards video-new-box">
-        <li className="video-queue-head">
-          <span className="video-toc-icon"><span className="video-new-mark" /></span>
-          <span className="video-text">
-            <span className="video-title">{t('New|videos')}</span>
-            <span className="video-meta" title={plural(newOnes.length, '{n} video', '{n} videos')}>{decimal(newOnes.length, 0)}</span>
-          </span>
-        </li>
-        {newShown.map((video) => (
-          <VideoRow key={video.id} video={video} isNew={tagNew(video)} inNew after={upNextOf(video, filter === 'all' ? [...newShown, ...listOrder] : newShown)} toQueue={toQueue(video)} pick={pickOf(video, undefined, undefined, true)} folderButton={folderButtonOf(video)} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
-        ))}
+        {!queuedShown.length && <li className="video-queue-drop" data-queue-head="">{t('The Queue is empty. Drag a video here.')}</li>}
       </ul>
     )
   }
@@ -1464,8 +1440,14 @@ function VideoView() {
   // The channels of what's to watch, the latest added first (user, 2026-12-08)
   const channelList = [...new Map([...channelVideos].sort((a, b) => b.addedAt - a.addedAt).map((video) => [channelKey(video), video])).values()]
   const ownFolderIds = new Set(allFolders.filter((folder) => !builtIn(folder.id)).map((folder) => folder.id))
+  // New: the latest first, whatever their folder. They're in the other lists too, with their dot.
+  const newThisVisit = useNewThisVisit(towatchBase, tagNew)
+  const inTheQueue = new Set(queued.map(({ video }) => video.id))
+  const newOnes = towatchBase
+    .filter((video) => newThisVisit.has(video.id) && !video.opened && !video.gone && !video.watched && !inTheQueue.has(video.id))
+  // None left: back to All
   const filterOk = (key: string) =>
-    key === 'all' || key === 'sort' || key === 'rewatch' || (key === 'music' && anyMusic) ||
+    key === 'all' || key === 'sort' || key === 'rewatch' || (key === 'music' && anyMusic) || (key === 'new' && newOnes.length > 0) ||
     (key.startsWith('f:') && ownFolderIds.has(key.slice(2))) ||
     (key.startsWith('c:') && channelList.some((video) => channelKey(video) === key.slice(2))) ||
     (key.startsWith('p:') && !!feed?.playlists.some(({ playlist }) => playlist.id === key.slice(2)))
@@ -1475,6 +1457,7 @@ function VideoView() {
   const lit = shownLatest ? `c:${latestKey}` : filter
   const unsorted = (video: FeedVideo) => !video.folderId || video.folderId === ADDED
   function filterVideos(key: string): FeedVideo[] {
+    if (key === 'new') return newOnes
     if (key === 'sort') return towatchBase.filter(unsorted)
     if (key === 'rewatch') return feed?.rewatch ?? []
     if (key === 'music') return songs
@@ -1488,16 +1471,7 @@ function VideoView() {
     return towatchBase
   }
   const playlistShown = filter.startsWith('p:') ? feed?.playlists.find(({ playlist }) => playlist.id === filter.slice(2)) : undefined
-  // The New box: the latest of them. All leaves those out (not twice), the other buttons show
-  // everything they hold. The others stay in the list, with their dot.
-  const newThisVisit = useNewThisVisit(towatchBase, tagNew)
-  const inTheQueue = new Set(queued.map(({ video }) => video.id))
-  const newOnes = towatchBase
-    .filter((video) => newThisVisit.has(video.id) && !video.opened && !video.gone && !video.watched && !inTheQueue.has(video.id) && found(video))
-    .sort((a, b) => b.addedAt - a.addedAt)
-  const newShown = newOnes.slice(0, NEW_SHOWN)
-  const inNewBox = new Set(filter === 'all' ? newShown.map((video) => video.id) : [])
-  const listed = toc && !playlistShown && !shownLatest ? filterVideos(filter).filter((video) => found(video) && !inNewBox.has(video.id)) : []
+  const listed = toc && !playlistShown && !shownLatest ? filterVideos(filter).filter((video) => found(video)) : []
   const months = byMonth(listed) // the More menu's Months
   const groups = groupVideos(listed, groupBy, channelKey)
   const listOrder = groups.flatMap((group) => group.videos) // ⏭ goes on through the groups
@@ -1547,6 +1521,7 @@ function VideoView() {
     if (groupBy === 'length') return { icon: tocIcon(<Clock size={18} />), title: lengthLabel(key) }
     if (filter.startsWith('c:')) return null
     if (groupBy === 'channel') return { icon: <ChannelPicture src={inside[0].channelIcon} />, title: inside[0].channel }
+    if (filter === 'new') return { icon: tocIcon(<span className="video-new-mark" />), title: t('New|videos') }
     if (filter === 'sort') return { icon: tocIcon(<Inbox size={18} />, ' video-toc-sort'), title: t('To sort') }
     if (filter === 'rewatch') return { icon: tocIcon(<Repeat size={18} />, ' video-toc-rewatch'), title: t('Rewatch') }
     if (filter === 'music') return { icon: tocIcon(<Music size={18} />), title: t('Music') }
@@ -1575,7 +1550,7 @@ function VideoView() {
   }
   // The Queue shows (searching: only with a video that matches)
   const queueTop = toc && showQueue && (!searching || queuedShown.length > 0)
-  const queueTopRef = useRef<HTMLUListElement>(null)
+
   const latestShown = (latestVideos ?? []).filter(({ video }) => found(video))
   const latestOnes = latestShown.map(({ video }) => video)
   const latestRows = () => latestShown.map((one) => (
@@ -1591,8 +1566,7 @@ function VideoView() {
     />
   ))
   const tocRows = shownLatest ? latestRows() : toc ? filteredRows() : []
-  // The list's rows too: another button picked fits it at once, before it's drawn
-  useQueueTopFit(queueTopRef, queueTop ? `${layout} ${queuedShown.length} ${newShown.length} ${lit} ${tocRows.length}` : '')
+
   const chipsRef = useRef<HTMLElement>(null)
   useChipsHeight(chipsRef, toc)
   // After them: the Queue and the buttons have their heights when the list's scroll is put back
@@ -1727,6 +1701,8 @@ function VideoView() {
       <nav className="video-chips" ref={chipsRef}>
         <div className="video-chip-top">
           <div className="video-chip-line">
+            {/* Its dot is its icon; not there with nothing new */}
+            {newOnes.length > 0 && chip('new', <span className="video-toc-icon plain"><span className="video-new-mark" /></span>, t('New|videos'), [], { count: newOnes.length })}
             {chip('all', <span className="video-toc-icon plain"><Layers size={18} /></span>, t('All|videos'), towatchBase)}
             {chip('sort', <span className="video-toc-icon plain video-toc-sort"><Inbox size={18} /></span>, t('To sort'), filterVideos('sort'), { drop: '' })}
             {isOpen('rewatch') && chip('rewatch', <span className="video-toc-icon plain video-toc-rewatch"><Repeat size={18} /></span>, t('Rewatch'), [], {
@@ -1887,10 +1863,8 @@ function VideoView() {
   // The Queue's own box, made before the picked list below: its rows register their
   // picks (pickOf) as they're made, so a video picked there counts too
   const queueBox = queueTop ? queueBoxOf() : null
-  const newBox = newShown.length ? newBoxOf() : null
-  const boxes = !!queueBox || !!newBox
-  // The bar's buttons sit on the boxes' first line, unless something shows between them
-  const barOnBoxes = boxes && search === null && !pasted && !errors.length
+  // The bar's buttons sit on the Queue's title line, unless something shows between them
+  const barOnQueue = !!queueBox && search === null && !pasted && !errors.length
   // The picked videos still shown, each once (in the Queue and below: once), in the order shown
   const picked = [...new Map([...pickRows].filter(([key]) => picks.has(key)).map(([, row]) => [row.video.id, row])).values()]
   const pickedVideos = picked.map(({ video }) => video)
@@ -2078,8 +2052,7 @@ function VideoView() {
       : !follows?.length && !anyVideos ? t('No follows yet') : list === 'towatch' ? t('Nothing to watch') : t('No watched videos yet')
 
   // Nothing to show: placeholder rows while the first check runs, else why it's empty
-  // (nothing either when All is empty because New has them)
-  const emptyNote = !feed || !nothingShown || inNewBox.size ? null : shownLatest ? (
+  const emptyNote = !feed || !nothingShown ? null : shownLatest ? (
     latest.error || latestLoading ? null : <p className="games-empty">{searching ? t('No videos match') : t('No videos here')}</p>
   ) : toc && filter === 'sort' && !searching ? (
     <AllDone title={t('Everything is sorted')} text={t('New videos will show here.')} />
@@ -2093,7 +2066,7 @@ function VideoView() {
     <main className="page games-page" ref={pageRef}>
       {/* As wide as Reminders' month grid in both layouts (the list too, unlike the calendars' lists) */}
       <div className="games video-column" ref={columnRef}>
-        <div className={`games-views reminders-toolbar video-toolbar pinned-bar${barOnBoxes ? ' on-boxes' : ''}${videoLifted ? ' over-list' : ''}`}>
+        <div className={`games-views reminders-toolbar video-toolbar pinned-bar${barOnQueue ? ' on-queue' : ''}${videoLifted ? ' over-list' : ''}`}>
           {list === 'watched' && (
             <>
               <BackButton onClick={() => setList('towatch')} title={t('Back to your videos')} />
@@ -2189,19 +2162,14 @@ function VideoView() {
         {!toc && emptyNote}
         {/* Switching grid / list: it fades in, like Games' (a new list, so nothing else animates) */}
         {toc ? (
-          // The Queue and New, the folder buttons, then the list
+          // The Queue, the folder buttons, then the list
           <div
             key={`toc ${layout}`}
-            className={`video-toc${boxes ? ' has-boxes' : ''} games-tab-in`}
+            className={`video-toc${queueBox ? ' has-queue' : ''} games-tab-in`}
             ref={listRef as RefObject<HTMLDivElement>}
           >
             <div className="video-main">
-              {boxes && (
-                <div className={queueBox && newBox ? 'video-tops two' : 'video-tops'}>
-                  {queueBox}
-                  {newBox}
-                </div>
-              )}
+              {queueBox && <div className="video-tops">{queueBox}</div>}
               {folderButtons()}
               {filterHead()}
               {shownLatest ? (

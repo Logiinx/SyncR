@@ -1,5 +1,4 @@
 import { Eye, ListVideo, ThumbsUp, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { ageText, clockTime, fullDate } from './dates'
 import { compactNumber, plural, t, type TextKey } from './i18n'
 import type { FeedVideo } from './video'
@@ -13,7 +12,7 @@ export type CardVideo = Pick<FeedVideo, 'id' | 'platform' | 'title' | 'channel' 
 
 // A video's picture with its length, and how far it was watched when it was stopped partway (on
 // the row: the time shows it on hover; on its card: always). children: drawn over it (the Queue's big one)
-export function VideoThumb({ video, opened, children }: { video: CardVideo; opened: VideoPosition | null; children?: ReactNode }) {
+export function VideoThumb({ video, opened }: { video: CardVideo; opened: VideoPosition | null }) {
   return (
     <span className="video-thumb">
       {video.thumbnail && !video.gone && (
@@ -48,7 +47,6 @@ export function VideoThumb({ video, opened, children }: { video: CardVideo; open
       {opened && (
         <span className={`video-progress ${video.platform}`}><span style={{ width: `${(opened.t / opened.length) * 100}%` }} /></span>
       )}
-      {children}
     </span>
   )
 }

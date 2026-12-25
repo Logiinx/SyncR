@@ -12,6 +12,8 @@ export interface QueueEntry {
 }
 const KEY = 'syncr.videoQueue'
 const KEPT = 200
+// The first ones show as big cards, the others small under them (VideoView's queueBoxOf, videoDrag.ts)
+export const BIG_CARDS = 3
 
 // The first time: the videos already started, the last one watched first (Started's order)
 let queue = read<QueueEntry[] | null>(KEY, null) ?? firstQueue()

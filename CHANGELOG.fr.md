@@ -5,8 +5,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Vidéo** (PC uniquement)
-- **Nouveau :** la prochaine vidéo de la file s’affiche en grand, avec Reprendre et le temps restant
-- **Nouveau :** les dernières nouveautés ont leur propre cadre à côté de la file d’attente
+- **Nouveau :** la file montre ses trois prochaines vidéos en grand, les autres en petit dessous
+- **Nouveau :** un bouton Nouveautés ne liste que les nouvelles vidéos
 - **Nouveau :** « Grouper par » sépare la liste par durée ou par chaîne
 - **Changé :** Vues est maintenant un bouton horloge en haut à droite ; l’onglet s’ouvre sur À regarder
 - **Changé :** les dossiers sont des boutons au-dessus de la liste, plus une colonne à gauche
