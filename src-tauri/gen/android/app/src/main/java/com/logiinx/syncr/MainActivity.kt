@@ -84,7 +84,9 @@ class MainActivity : TauriActivity() {
     PhoneLink.start(applicationContext)
     // "Send to PC" in the Share menu only while paired (also right after an update)
     ShareToPc.follow(applicationContext, PairingStore.paired(applicationContext))
-    fromTile(intent)
+    // Not again when Android brings SyncR back (from the recent apps) with the tap that once opened it
+    val fromRecents = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    if (savedInstanceState == null && !fromRecents) fromTile(intent)
     super.onCreate(savedInstanceState)
     lock.created(savedInstanceState == null)
     // Android draws the app under its bars (time, battery; the gesture bar) and the keyboard,

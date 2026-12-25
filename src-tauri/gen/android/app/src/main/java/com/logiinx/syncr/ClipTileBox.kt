@@ -68,7 +68,7 @@ class ClipTileBox : Activity() {
     val app = applicationContext
     PhoneLink.start(app)
     work.execute {
-      val answer = if (text.isNullOrBlank()) "empty" else PhoneLink.sendText(text)
+      val answer = if (text.isNullOrBlank()) "empty" else PhoneLink.sendText(PhoneLink.whole(text))
       runOnUiThread { show(answer) }
     }
   }

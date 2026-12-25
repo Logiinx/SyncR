@@ -97,6 +97,7 @@ class PurifierRemote(private val tile: PurifierTile, private val link: Vesync.Li
   // ---------- Reading and changing ----------
 
   private fun check() {
+    if (worker.isShutdown) return // closed before VeSync took the last change
     reads++
     render()
     worker.execute {

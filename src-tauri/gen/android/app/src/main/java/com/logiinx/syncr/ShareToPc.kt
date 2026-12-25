@@ -54,7 +54,7 @@ class ShareToPc : Activity() {
     val app = applicationContext
     PhoneLink.start(app)
     work.execute {
-      val answer = if (text.isNullOrBlank()) "empty" else PhoneLink.sendText(text)
+      val answer = if (text.isNullOrBlank()) "empty" else PhoneLink.sendText(PhoneLink.whole(text))
       val message = outcome(app, answer)
       runOnUiThread {
         Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
@@ -77,6 +77,8 @@ class ShareToPc : Activity() {
       else -> emptyList()
     }
     return found.ifEmpty {
+      // Text: a picture in the clip is only its preview (browsers add one to a shared link)
+      if (intent.action == Intent.ACTION_SEND && !intent.getCharSequenceExtra(Intent.EXTRA_TEXT).isNullOrBlank()) return emptyList()
       // some apps only put them in the clip
       val clip = intent.clipData ?: return emptyList()
       (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }

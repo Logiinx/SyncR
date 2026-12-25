@@ -240,7 +240,7 @@ class LinkReader : NotificationListenerService() {
       android.util.Log.e("SyncR", "A notification didn't read", error)
       null
     }
-    if (json != null) PhoneLink.posted(json) else PhoneLink.removed(notification.key)
+    if (json != null) PhoneLink.posted(PhoneLink.whole(json)) else PhoneLink.removed(notification.key)
   }
 
   // The notification as Rust reads it (`Posted` in phone_notifications.rs), or null if not sent:
@@ -332,7 +332,8 @@ class LinkReader : NotificationListenerService() {
     val manager = packageManager
     val info = try { manager.getApplicationInfo(app, 0) } catch (error: Exception) { null }
     val name = info?.let { manager.getApplicationLabel(it).toString() } ?: app
-    name to info?.let { png(manager.getApplicationIcon(it)) }
+    // An icon that can't be drawn must not hold back the app's notifications
+    name to info?.let { try { png(manager.getApplicationIcon(it)) } catch (error: Exception) { null } }
   }
 
   // Is this a call ringing now: true = the phone's own, false = another app's (WhatsApp…), null =

@@ -166,6 +166,7 @@ class AppLock(private val activity: MainActivity) {
   private fun hide() {
     locked = false
     leftAt = 0L
+    askWhenShown = false // paused while its question was up: answered since
     val view = cover ?: return
     cover = null
     leave(view)

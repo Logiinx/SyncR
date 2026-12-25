@@ -10,6 +10,10 @@ object PhoneLink {
     System.loadLibrary("app_lib")
   }
 
+  // Half an emoji (an app cutting a text in its middle) becomes "?": left in, it would garble all
+  // the text's other emojis on the way to Rust
+  fun whole(text: String) = String(text.toByteArray(Charsets.UTF_8), Charsets.UTF_8)
+
   // Android's side is ready: the app or the reader starting (more calls change nothing)
   @JvmStatic external fun start(context: Context)
 
