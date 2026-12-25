@@ -29,6 +29,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** téléphone : une petite ligne après une mise à jour avec seulement du PC
 - **Amélioré :** le PC reste allumé pendant l’échange de fichiers avec le téléphone (PC uniquement)
 - **Changé :** batterie de la souris : heures d’utilisation dans Charges, au lieu de la baisse par jour (PC uniquement)
+- **Changé :** l’assistant administrateur est à mettre à jour une fois : Paramètres → Application (PC uniquement)
 - **Corrigé :** téléphone : Nouveautés perdues si vous quittiez avant de déverrouiller SyncR
 - **Corrigé :** la batterie de la souris pouvait dépasser 100 % en charge (PC uniquement)
 - **Corrigé :** Disposition des fenêtres : les applis ouvertes réduites reprennent leur place (PC uniquement)
@@ -41,6 +42,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Moniteur matériel : faux pics de charge du processeur dans le graphique (PC uniquement)
 - **Corrigé :** Moniteur matériel : plus de mesures de la carte graphique après une mise à jour du pilote (PC uniquement)
 - **Corrigé :** Moniteur matériel : la température du processeur pouvait manquer jusqu’au redémarrage de SyncR (PC uniquement)
+- **Corrigé :** Overlay de performances : les chiffres pouvaient disparaître en pleine partie (PC uniquement)
 - **Corrigé :** un fichier déposé hors d’une note pouvait s’ouvrir à la place de SyncR (PC uniquement)
 - **Corrigé :** une fenêtre d’alerte pouvait manquer juste après la fermeture d’une autre (PC uniquement)
 - **Corrigé :** le téléphone pouvait s’afficher non connecté juste après s’être reconnecté (PC uniquement)

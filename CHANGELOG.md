@@ -29,6 +29,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** phone: a small line after an update with only PC changes
 - **Better:** the PC stays awake while files come from or go to the phone (PC only)
 - **Changed:** mouse battery: Charges shows hours of use, not the drain per day (PC only)
+- **Changed:** the admin helper needs one update: Settings → App → Update (PC only)
 - **Fixed:** phone: What’s new was lost if you left before unlocking SyncR
 - **Fixed:** mouse battery could show more than 100% while charging (PC only)
 - **Fixed:** Window Layout: apps that open minimized go back to their place (PC only)
@@ -41,6 +42,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Hardware monitor: false peaks of CPU load in the graph (PC only)
 - **Fixed:** Hardware monitor: graphics card readings stayed gone after a driver update (PC only)
 - **Fixed:** Hardware monitor: CPU temperature could stay gone until a restart of SyncR (PC only)
+- **Fixed:** Performance overlay: numbers could vanish in the middle of a game (PC only)
 - **Fixed:** a file dropped outside a note could open in place of SyncR (PC only)
 - **Fixed:** a pop-up could stay missing right after another one closed (PC only)
 - **Fixed:** the phone could show as not connected just after reconnecting (PC only)
