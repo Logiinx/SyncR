@@ -154,20 +154,6 @@ function localSetting<T>(key: string, start: T) {
   }
 }
 
-// Where To watch's column of names shows (user, 2026-12-08): on the left (the default) or the right,
-// at the window's edge
-const columnRight = localSwitch('syncr.video.columnRight')
-export const setColumnRight = columnRight.set
-export const useColumnRight = columnRight.use
-
-// Where the Queue shows in To watch (user, 2026-12-08): a small list on the right (the default) or the
-// left, next to the list and in view while it scrolls, or fixed on top of the list (also in a window
-// too narrow for a column). Was an on/off "In the list", which the top replaces.
-export type QueuePlace = 'right' | 'left' | 'top' // i18n-ok
-const queuePlace = localSetting<QueuePlace>('syncr.video.queuePlace', read('syncr.video.queueInList', false) ? 'top' : 'right')
-export const setQueuePlace = queuePlace.set
-export const useQueuePlace = queuePlace.use
-
 // A folder button on a video while the mouse is over it, opening Move to folder (user, 2026-12-08;
 // on by default). Off: right-click only.
 const folderButton = localSwitch('syncr.video.folderButton', true)

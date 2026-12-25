@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, History, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import AllDone from './AllDone'
 import { animationsOn, coverIn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
 import { useColumnWidths } from './videoColumnWidths'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import BackButton from './BackButton'
 import { FillSwitch, TabLines, useTabLines } from './tabLines'
-import { CountBadge } from './CountBadge'
 import { type VideoFolder, type VideoFollow, type VideoPlaylist } from './db'
 import { dayTime, lastWatchedText, twitchDeletionText } from './dates'
 import Dialog from './Dialog'
@@ -21,7 +21,7 @@ import { addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clea
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import { openFolderRules, openSettings } from './openSettings'
 import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragVideo, useQueueDrops, useVideoLifted } from './videoDrag'
-import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
+import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useFolderButton } from './videoFolders'
 import { FOLDER_ICON, FolderIcon, folderCircleStyle, folderIconName } from './folderIcons'
 import { withIcon } from './richText'
 import { clueReason } from './videoWhy'
@@ -67,11 +67,6 @@ function useSeenOnRest(videoId: string, isNew: boolean) {
     },
     onPointerLeave: () => clearTimeout(timer.current),
   }
-}
-
-// A list button's new videos, on its corner (the Video tab's count is the sum of both)
-function ListCount({ count }: { count: number }) {
-  return <CountBadge count={count} title={t('New videos')} />
 }
 
 // With its time when near (user: which of several "Today" came out first). A group's row: the day
@@ -475,23 +470,15 @@ function VideoRow({ video, isNew, depth = 0, playlistId, kept = !!playlistId, la
   )
 }
 
-// The Queue on the right (user, 2026-12-08) once the list keeps ~420 px beside it: how many columns
-// fit, 2 (the list and the Queue) or 3 (To watch's column of names too); fewer, the Queue goes in
-// the list. Also gives CSS the bar's and the page's heights for the pinned columns. Measured before
-// the list loads, so its scroll is put back in the right layout.
-const TWO_COLUMNS = 660
-const THREE_COLUMNS = 860
-function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObject<HTMLDivElement | null>) {
-  const [room, setRoom] = useState(1)
+// Gives CSS the bar's and the page's heights, for what's pinned under the bar. Measured before the
+// list loads, so its scroll is put back in the right layout.
+function usePinnedHeights(pageRef: RefObject<HTMLElement | null>, columnRef: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const page = pageRef.current
     const column = columnRef.current
     if (!page || !column) return
     const bar = column.querySelector<HTMLElement>('.video-toolbar')
     const fit = () => {
-      const style = getComputedStyle(column)
-      const width = column.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      setRoom(width >= THREE_COLUMNS ? 3 : width >= TWO_COLUMNS ? 2 : 1)
       column.style.setProperty('--video-bar-height', `${bar ? exactHeight(bar) : 0}px`)
       column.style.setProperty('--video-page-height', `${page.clientHeight}px`)
     }
@@ -502,7 +489,6 @@ function useColumnRoom(pageRef: RefObject<HTMLElement | null>, columnRef: RefObj
     if (bar) watch.observe(bar)
     return () => watch.disconnect()
   }, [pageRef, columnRef])
-  return room
 }
 
 // A channel's latest videos opened or closed: the list now in place fades in (user, 2026-12-24,
@@ -520,7 +506,7 @@ function useLatestFade(listRef: RefObject<HTMLUListElement | null>, latestKey: s
   }, [listRef, latestKey, loading])
 }
 
-// The Queue on top (Settings → Video, mockup video-topics-8.html): always open, its videos on as many
+// The Queue, on top of the list (mockup video-topics-8.html): always open, its videos on as many
 // lines as needed up to the lines that hold ~10 at this width (12 with 3 per line), then it scrolls
 // (user, 2026-12-08), and no taller than about a third of the page (user, 2026-12-09: short windows),
 // always whole lines, at least one. With a short or empty list under it: as many more lines as the
@@ -594,11 +580,11 @@ interface BottomMessage {
   under?: BottomMessage
 }
 
-function VideoView({ boardOpen }: { boardOpen: boolean }) {
+function VideoView() {
   const pageRef = useRef<HTMLElement>(null)
   usePage(pageRef)
   const columnRef = useRef<HTMLDivElement>(null)
-  const room = useColumnRoom(pageRef, columnRef)
+  usePinnedHeights(pageRef, columnRef)
   const feed = useVideoFeed()
   // Old channel sub-folders become your own, once (videoFolders.ts)
   useEffect(() => void convertChannelFolders(), [])
@@ -611,11 +597,9 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   }, [feed])
   useNewVideos(feed)
   const { checking, errors } = useChecking()
-  // The list and follow last shown, on this PC (user, 2026-11-16): the tab reopens on them
-  const [storedList, storeList] = useLocalState<List | 'rewatch' | 'music'>('syncr.video.list', 'towatch') // the last two: old lists
-  // Rewatch and Music are lines of To watch's column now (DECISIONS.md "To watch, folders and
-  // suggestions"): the bar only has To watch and Watched
-  const pickedList: List = storedList === 'watched' ? 'watched' : 'towatch'
+  // Watched is a page of its own, opened by the bar's clock (user, 2026-12-25): the tab always opens
+  // on To watch, on the line and follow last picked on this PC (user, 2026-11-16)
+  const [pickedList, storeList] = useState<List>('towatch')
   // A channel's latest videos in the list's place (videoChannel.ts), over what was picked
   const { channel: shownLatest, back: cameFrom, latest } = useShownChannel()
   const latestVideos = useLatestVideos(shownLatest, latest, feed)
@@ -701,38 +685,20 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   // Watched's follow filter, without the music follows
   const listFollows = follows?.filter((follow) => !follow.music)
   const anyMusic = !!follows?.some((follow) => follow.music) || !!feed?.music.length
-  // Last left on the old Rewatch or Music list: To watch with that line picked
-  const openingChecked = useRef(false)
-  useEffect(() => {
-    if (openingChecked.current || !feed) return
-    openingChecked.current = true
-    if (storedList === 'rewatch' || storedList === 'music') {
-      storeList('towatch')
-      storeFilter(storedList)
-    }
-  }, [feed, storedList, storeList, storeFilter])
   // A follow that was just removed: back to all of them. Only Watched has the follow list now
   // (To watch has its column).
   const shownChannel = list === 'watched' && listFollows?.some((follow) => follow.id === channel) ? channel : 'all'
   const videos = (list === 'towatch' ? feed?.toWatch : feed?.watched)?.filter((video) => shownChannel === 'all' || video.followId === shownChannel)
-  const listRef = useRef<HTMLElement>(null) // the list, or all its columns (the Queue on the right, To watch's names)
+  const listRef = useRef<HTMLElement>(null) // the list, or To watch's column of names with it
   const toc = list === 'towatch' // the column layout (columnLines, filteredRows)
-  // The Queue as a small list on a side, in view while the list scrolls (user, 2026-12-08), unless
-  // set to show on top (Settings → Video), the Board is open (user, 2026-12-17: its cards were too big
-  // on top with it closed) or the window is too narrow for it. queueRight: on a side,
-  // queueLeft: that side is the left. The column of names: at the window's edge, left or right.
-  const queuePlace = useQueuePlace()
-  const columnRight = useColumnRight()
-  const queueRight = showQueue && queuePlace !== 'top' && !boardOpen && toc && room >= 3
-  const queueLeft = queueRight && toc && queuePlace === 'left'
-  const columnWidths = useColumnWidths(queueRight ? (queueLeft ? 'left' : 'right') : null, columnRight ? 'right' : 'left') // dragged on their line
+  const columnWidths = useColumnWidths(null, 'left') // the column of names, dragged on its line
   // The list loading counts as a change all at once too: its rows don't grow in when the tab opens
   // (which also put the remembered scroll back to the top, the page being short meanwhile)
   // A drop into or out of the Queue too: its rows are already in place (videoDrag.ts)
   const queueDrops = useQueueDrops()
   const videoLifted = useVideoLifted()
   const latestKey = shownLatest ? channelKey(shownLatest) : ''
-  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${latestKey} ${latestVideos?.length} ${!!feed} ${queueDrops} ${layout} ${queueRight} ${queueLeft} ${columnRight} ${query}`) // a search shows its rows at once
+  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${latestKey} ${latestVideos?.length} ${!!feed} ${queueDrops} ${layout} ${query}`) // a search shows its rows at once
   const tagNew = (video: FeedVideo) => (!!video.fresh || isRecent(video)) && !video.opened && !video.gone && !video.watched
   const anyVideos = !!feed?.toWatch.length || !!feed?.watched.length
   // Under its button, ending at its right edge
@@ -1285,15 +1251,11 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       />
     ))
   }
-  // On the right (queueRight, mockup video-column-variants.html "Chosen"): its header, its videos as
-  // small rows, or tiles like the list's in Grid (user, 2026-12-17, mockup video-queue-side-grid.html
-  // A). Never folds. Its own scrolling list (videoDrag.ts QUEUE_COLUMN). Its dashed "drag a
-  // video here" box at the bottom went (user, 2026-12-09: space for nothing).
-  // On top (onTop, mockup video-topics-8.html): pinned above the list, its videos as small cards side
-  // by side (useQueueTopFit), in Grid too. Its "Drag a video here" hint in the header went (user, 2026-12-09).
-  function queueColumn(onTop = false) {
+  // Pinned above the list (mockup video-topics-8.html), its videos as small cards side by side
+  // (useQueueTopFit), in Grid too: a scrolling list of its own (videoDrag.ts QUEUE_COLUMN).
+  function queueBoxOf() {
     return (
-      <ul ref={onTop ? queueTopRef : undefined} className={`video-list video-queue-column${onTop ? ' video-queue-top' : layout === 'grid' ? ' grid' : ''}`}>
+      <ul ref={queueTopRef} className="video-list video-queue-column video-queue-top">
         <li className="video-queue-head" data-queue-head="">
           <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
           <span className="video-text">
@@ -1333,7 +1295,7 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
     icon: ListStart,
     checked: showQueue,
     disabled: !inList,
-    hint: !inList ? t('Only in To watch') : queueRight ? t('Videos to go on with, beside the list') : t('Videos to go on with, at the top of the list'),
+    hint: inList ? t('Videos to go on with, at the top of the list') : t('Only in To watch'),
     onClick: () => setShowQueue(!showQueue),
   })
   const queueRewatchItem: MenuItem = {
@@ -1501,8 +1463,8 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       ...month.videos.map((video) => videoRow(video, monthOrder)),
     ])
   }
-  // The Queue on top of the list, when it isn't on a side (set so, or the window too narrow)
-  const queueTop = toc && showQueue && !queueRight && (!searching || queuedShown.length > 0)
+  // The Queue shows (searching: only with a video that matches)
+  const queueTop = toc && showQueue && (!searching || queuedShown.length > 0)
   const queueTopRef = useRef<HTMLUListElement>(null)
   const latestShown = (latestVideos ?? []).filter(({ video }) => found(video))
   const latestOnes = latestShown.map(({ video }) => video)
@@ -1779,9 +1741,9 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
   const nothingShown = toc ? !tocRows.length : !watchedList.length
   // The months' headings, for the column's Added lines
   const tocJump = (key: string) => jumpToHeading(listRef.current, key)
-  // The Queue's own box (top or side), made before the picked list below: its rows register their
+  // The Queue's own box, made before the picked list below: its rows register their
   // picks (pickOf) as they're made, so a video picked there counts too
-  const queueBox = queueTop ? queueColumn(true) : queueRight ? queueColumn() : null
+  const queueBox = queueTop ? queueBoxOf() : null
   // The picked videos still shown, each once (in the Queue and below: once), in the order shown
   const picked = [...new Map([...pickRows].filter(([key]) => picks.has(key)).map(([, row]) => [row.video.id, row])).values()]
   const pickedVideos = picked.map(({ video }) => video)
@@ -1984,17 +1946,12 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
       {/* As wide as Reminders' month grid in both layouts (the list too, unlike the calendars' lists) */}
       <div className="games video-column" ref={columnRef}>
         <div className={`games-views reminders-toolbar video-toolbar pinned-bar${videoLifted ? ' over-list' : ''}`}>
-          <FillSwitch
-            className="video-list-switch"
-            options={[
-              // Music's new songs count here too: Music is a line of To watch's column now
-              { value: 'towatch', label: <>{t('To watch')}<ListCount count={(feed?.newToWatch ?? 0) + (feed?.newMusic ?? 0)} /></> },
-              { value: 'watched', label: t('Watched|list') },
-            ]}
-            value={list}
-            onChange={setList}
-            label={t('Show')}
-          />
+          {list === 'watched' && (
+            <>
+              <BackButton onClick={() => setList('towatch')} title={t('Back to your videos')} />
+              <span className="video-page-name">{t('Watched|list')}</span>
+            </>
+          )}
           {list === 'watched' && !!listFollows?.length && (
             <select
               className="video-channel-filter"
@@ -2019,6 +1976,15 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
             </button>
             <button className="reminders-refresh" disabled={!follows?.length} title={follows?.length ? t('Follows') : t('No follows yet')} onClick={() => setListOpen(true)}>
               <Users size={15} />
+            </button>
+            {/* Watched: a clock, lit while its page is open (user, 2026-12-25, mockup video-tab-redesign-2.html) */}
+            <button
+              className={`reminders-refresh${list === 'watched' ? ' on' : ''}`}
+              aria-pressed={list === 'watched'}
+              title={t('Watched|list')}
+              onClick={() => setList(list === 'watched' ? 'towatch' : 'watched')}
+            >
+              <History size={15} />
             </button>
             <button className="reminders-refresh" title={t('More')} onClick={(e) => openBarMenu('more', e.currentTarget)}>
               <Ellipsis size={15} />
@@ -2075,18 +2041,16 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
         {!toc && emptyNote}
         {/* Switching grid / list: it fades in, like Games' (a new list, so nothing else animates) */}
         {toc ? (
-          // The column at the window's edge, the Queue next to the list (mockup video-topics-8.html):
-          // in the page's order, left to right
+          // The column at the window's edge, then the list with the Queue over it
           <div
             key={`toc ${layout}`}
-            className={`video-toc${queueRight ? ' with-queue' : ''}${queueLeft ? ' queue-left' : ''}${queueTop ? ' queue-top' : ''}${columnRight ? ' column-right' : ''} games-tab-in`}
+            className={`video-toc${queueTop ? ' queue-top' : ''} games-tab-in`}
             ref={listRef as RefObject<HTMLDivElement>}
             {...columnWidths}
           >
-            {!columnRight && <nav className="video-toc-side" ref={sideRef} onPointerLeave={columnMarks.onRowLeave}>{columnLines()}</nav>}
-            {queueLeft && queueBox}
+            <nav className="video-toc-side" ref={sideRef} onPointerLeave={columnMarks.onRowLeave}>{columnLines()}</nav>
             <div className="video-main">
-              {queueTop && queueBox}
+              {queueBox}
               {filterHead()}
               {shownLatest ? (
                 <LoadedList key={latestKey} className={listClass} listRef={rowsRef} loading={latestLoading && !tocRows.length} rows={tocRows} />
@@ -2107,8 +2071,6 @@ function VideoView({ boardOpen }: { boardOpen: boolean }) {
                 </p>
               )}
             </div>
-            {queueRight && !queueLeft && queueBox}
-            {columnRight && <nav className="video-toc-side" ref={sideRef} onPointerLeave={columnMarks.onRowLeave}>{columnLines()}</nav>}
           </div>
         ) : (
           <ul key={layout} className={`${listClass} games-tab-in`} ref={listRef as RefObject<HTMLUListElement>}>{watchedList}</ul>

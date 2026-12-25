@@ -521,7 +521,7 @@ function App() {
           ) : shownId === MAIL_TAB && mailOn && openTabs.includes(MAIL_TAB) ? (
             <MailView />
           ) : shownId === VIDEO_TAB && videoOn && openTabs.includes(VIDEO_TAB) ? (
-            <VideoView boardOpen={boardOpen} />
+            <VideoView />
           ) : shownId === PURIFIER_TAB && purifierOn && openTabs.includes(PURIFIER_TAB) ? (
             <PurifierView />
           ) : showNote ? (

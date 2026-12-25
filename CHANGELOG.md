@@ -4,6 +4,11 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Changed:** Watched is now a clock button at the top right; the tab opens on To watch
+- **Changed:** the Queue is always on top of the list
+- **Removed:** Settings → Video: the sides of the column and of the Queue
+
 **Notes**
 - **Better:** a selected link card stays a card, tinted blue (PC only)
 - **Fixed:** link cards can be selected by dragging the mouse over them (PC only)

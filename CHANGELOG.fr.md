@@ -4,6 +4,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Changé :** Vues est maintenant un bouton horloge en haut à droite ; l’onglet s’ouvre sur À regarder
+- **Changé :** la file d’attente est toujours en haut de la liste
+- **Supprimé :** Paramètres → Vidéo : les côtés de la colonne et de la file d’attente
+
 **Notes**
 - **Amélioré :** une carte de lien sélectionnée reste une carte, teintée de bleu (PC uniquement)
 - **Corrigé :** les cartes de lien se sélectionnent en glissant la souris dessus (PC uniquement)

@@ -11,7 +11,7 @@ import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { percentText, t } from './i18n'
 import { loadAppearance } from './appearance'
-import { type QueuePlace, setAutoRewatch, setColumnRight, setFolderButton, setQueuePlace, useAutoRewatch, useColumnRight, useFolderButton, useQueuePlace } from './videoFolders'
+import { setAutoRewatch, setFolderButton, useAutoRewatch, useFolderButton } from './videoFolders'
 import { setCardPiece, useCardPieces, type CardPiece } from './videoCards'
 import { setDeArrow, useDeArrow } from './videoTitles'
 import { KEEP_WATCHED, saveKeepWatched, useKeepWatched } from './videoTidy'
@@ -52,8 +52,6 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
   const [player, setPlayer] = useState(loadPlayerSettings)
   // The app's black background makes the player black too (playerBlack): the switch shows it, grayed
   const appBlack = loadAppearance().background !== 'gray' // i18n-ok
-  const columnRight = useColumnRight()
-  const queuePlace = useQueuePlace()
   const folderButton = useFolderButton()
   const deArrow = useDeArrow()
   const keepWatched = useKeepWatched()
@@ -129,28 +127,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
         }}
       />
       <fieldset className="settings-part" disabled={!on}>
-        <h4 className="settings-card-sub">{t('Layout')}</h4>
-        <SettingRow
-          label={t('Column')}
-          desc={t('Your folders, months and channels: which side.')}
-          about={t('It stays at the window’s edge.')}
-        >
-          <select value={columnRight ? 'right' : 'left'} onChange={(e) => setColumnRight(e.target.value === 'right')}>
-            <option value="left">{t('On the left')}</option>
-            <option value="right">{t('On the right')}</option>
-          </select>
-        </SettingRow>
-        <SettingRow
-          label={t('Queue')}
-          desc={t('Where the Queue stays in view.')}
-          about={t('On top, it stays above the list while it scrolls; the Board open or a narrow window puts it there too.')}
-        >
-          <select value={queuePlace} onChange={(e) => setQueuePlace(e.target.value as QueuePlace)}>
-            <option value="right">{t('On the right')}</option>
-            <option value="left">{t('On the left')}</option>
-            <option value="top">{t('On top of the list')}</option>
-          </select>
-        </SettingRow>
+        <h4 className="settings-card-sub">{t('Colors')}</h4>
         {sections && (
           <>
             <SettingRow label={t('Colored sections')} synced desc={t('The Queue and Rewatch in their own color.')}>
