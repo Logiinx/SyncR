@@ -42,7 +42,7 @@ class PurifierTile : TileService() {
   override fun onClick() {
     val link = Vesync.link(this) ?: return open(this, SETTINGS)
     try {
-      showDialog(PurifierRemote(this, link))
+      showDialog(PurifierRemote(this, link, openSyncR = { open(this, it) }, kept = ::showLast))
     } catch (error: WindowManager.BadTokenException) {
       android.util.Log.w("SyncR", "Purifier tile: remote refused, page instead", error)
       open(this, PAGE)
@@ -50,7 +50,7 @@ class PurifierTile : TileService() {
   }
 
   // The remote changed or read the purifier: shown on the tile if the panel is open
-  fun showLast() {
+  private fun showLast() {
     if (listening) show(lastReading(this))
   }
 
@@ -185,10 +185,13 @@ class PurifierTile : TileService() {
     // reload (the link that started the app stays there)
     fun linkTo(to: String): Uri = Uri.parse("syncr-tile://$to?at=${System.currentTimeMillis()}")
 
-    // Opens SyncR on the page or on Settings → Air purifier, closing the panel (unlocks first)
+    // Opens SyncR on the page (PAGE) or on Settings → Air purifier (SETTINGS)
+    fun intentTo(context: Context, to: String): Intent =
+      Intent(Intent.ACTION_VIEW, linkTo(to), context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    // The same from a tile, closing the panel (unlocks first)
     fun open(tile: TileService, to: String) {
-      val intent = Intent(Intent.ACTION_VIEW, linkTo(to), tile, MainActivity::class.java)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      val intent = intentTo(tile, to)
       val go = {
         if (Build.VERSION.SDK_INT >= 34) {
           tile.startActivityAndCollapse(PendingIntent.getActivity(tile, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

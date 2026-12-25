@@ -1047,6 +1047,8 @@ export const settings = {
     'Seulement quand la page Purificateur d’air est ouverte ; aussi à son ouverture ou au retour dans SyncR.',
   'Very often (5 s) means many requests to VeSync, which might slow your account down.':
     'Très souvent (5 s), cela fait beaucoup de requêtes à VeSync, qui pourrait ralentir votre compte.',
+  'Purifier icon among your apps': 'Icône Purificateur parmi vos apps',
+  'Opens the mini remote, also from One Hand Operation.': 'Ouvre la mini-télécommande, aussi depuis One Hand Operation.',
   // The remote (PurifierRemote.tsx)
   'Air purifier settings': 'Paramètres Purificateur d’air',
   'Air quality': 'Qualité de l’air',

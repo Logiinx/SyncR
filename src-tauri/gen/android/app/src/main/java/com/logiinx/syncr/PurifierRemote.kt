@@ -2,6 +2,7 @@ package com.logiinx.syncr
 
 import android.annotation.SuppressLint
 import android.app.Dialog
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -35,15 +36,22 @@ import kotlin.math.min
 
 // The purifier's mini remote (mockup .claude/mockups/air-purifier-tile.html: M1 with one row
 // "Auto 1 2 3" and the one-row timer T1), opened by a tap on its quick settings tile, with SyncR
-// closed and the phone locked too. Air ring + power, fan speed, timer, the reading's age and
+// closed and the phone locked too, or by its own icon or shortcut (PurifierEntry.kt): then at the
+// bottom of the screen. Air ring + power, fan speed, timer, the reading's age and
 // "Open SyncR". Shows the tile's last reading at once, then reads. Changes show at once and are
 // sent in order; refused: back as before with a message (as the PC remote, purifierLive.ts) and
 // "Try again". While one is sent, its button is outlined and the bottom edge says "Sending…"; once
 // VeSync has passed it to the purifier, both are green with a ✓ for a moment, with a short
 // vibration (mockup .claude/mockups/purifier-remote-received.html: C).
 // Off: grayed, still usable (a speed or a timer turns it on first). SyncR's dark colors.
-class PurifierRemote(private val tile: PurifierTile, private val link: Vesync.Link) :
-  Dialog(tile, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar) {
+class PurifierRemote(
+  owner: Context, // the tile, or PurifierEntry
+  private val link: Vesync.Link,
+  private val atBottom: Boolean = false,
+  private val openSyncR: (String) -> Unit, // PurifierTile.PAGE or SETTINGS
+  private val kept: () -> Unit = {}, // a new reading or change was kept for the tile
+  private val closed: () -> Unit = {},
+) : Dialog(owner, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar) {
 
   private sealed class Change {
     data class Power(val on: Boolean) : Change()
@@ -108,6 +116,7 @@ class PurifierRemote(private val tile: PurifierTile, private val link: Vesync.Li
     setOnDismissListener {
       main.removeCallbacksAndMessages(null)
       worker.shutdown() // changes already sent still finish
+      closed()
     }
     render()
     check()
@@ -116,8 +125,17 @@ class PurifierRemote(private val tile: PurifierTile, private val link: Vesync.Li
 
   override fun onStart() {
     super.onStart()
+    place()
+  }
+
+  // Its width, and the bottom of the screen; again when the screen changes (folded, turned)
+  fun place() {
+    val window = window ?: return
     val width = min(context.resources.displayMetrics.widthPixels - dp(32), dp(380))
-    window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+    window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+    if (!atBottom) return
+    window.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+    window.attributes = window.attributes.apply { y = dp(16) }
   }
 
   // ---------- Reading and changing ----------
@@ -155,7 +173,7 @@ class PurifierRemote(private val tile: PurifierTile, private val link: Vesync.Li
     // Kept with the time of now: the timer's time left too
     val status = shown()
     PurifierTile.remember(context, status?.copy(timer = status.timer?.let { it.copy(remain = left(it).toInt()) }), problem)
-    tile.showLast()
+    kept()
   }
 
   private fun change(change: Change) {
@@ -445,7 +463,7 @@ class PurifierRemote(private val tile: PurifierTile, private val link: Vesync.Li
       setOnClickListener {
         val signedOut = problem == "signed-out" || problem == "wrong-login"
         dismiss()
-        PurifierTile.open(tile, if (signedOut) PurifierTile.SETTINGS else PurifierTile.PAGE)
+        openSyncR(if (signedOut) PurifierTile.SETTINGS else PurifierTile.PAGE)
       }
     }
     foot.addView(open)

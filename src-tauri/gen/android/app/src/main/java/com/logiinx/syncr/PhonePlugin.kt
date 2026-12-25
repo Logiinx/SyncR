@@ -43,6 +43,11 @@ class PurifierLinkArgs {
 }
 
 @InvokeArg
+class PurifierIconArgs {
+  var on = false
+}
+
+@InvokeArg
 class BackgroundArgs {
   lateinit var color: String // "#rgb" or "#rrggbb"
   var animations = true
@@ -210,6 +215,17 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       invoke.resolve()
     } catch (error: Exception) {
       invoke.reject(error.message ?: "purifier")
+    }
+  }
+
+  // The purifier's own icon among the phone's apps (PurifierEntry.kt)
+  @Command
+  fun purifierIcon(invoke: Invoke) {
+    try {
+      PurifierEntry.showIcon(activity, invoke.parseArgs(PurifierIconArgs::class.java).on)
+      invoke.resolve()
+    } catch (error: Exception) {
+      invoke.reject(error.message ?: "purifier icon")
     }
   }
 

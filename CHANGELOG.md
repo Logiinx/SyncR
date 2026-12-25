@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** phone: the purifier’s mini remote shows when a command is received
+- **New:** phone: open it with its own icon or shortcut (Settings → Air purifier)
 - **New:** phone: “Try again” there when a command didn’t go through
 - **New:** a bar at the top says when the admin helper needs its update (PC only)
 - **Better:** air purifier: the timer also says when it ends, like “off at 23:40”

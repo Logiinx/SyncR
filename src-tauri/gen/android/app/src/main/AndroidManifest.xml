@@ -47,6 +47,9 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <!-- Android's own "Open" (after an install, App info) takes this one first: never
+                     the "Purifier" icon below, which is an app icon of SyncR too -->
+                <category android:name="android.intent.category.INFO" />
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
@@ -169,6 +172,47 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- The purifier's mini remote without the tile (PurifierEntry.kt): one at a time, its own
+             task, so SyncR doesn't come forward. configChanges: folding the phone keeps it open.
+             Exported: home screens and One Hand Operation start it themselves. -->
+        <activity
+            android:name=".PurifierEntry"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode"
+            android:label="@string/purifier_tile"
+            android:icon="@drawable/ic_purifier_app"
+            android:theme="@style/Theme.syncr.Invisible"
+            android:launchMode="singleInstance"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="" />
+        <!-- Its icon among the apps: off until Settings → Air purifier turns it on -->
+        <activity-alias
+            android:name=".PurifierIcon"
+            android:targetActivity=".PurifierEntry"
+            android:label="@string/purifier_tile"
+            android:icon="@drawable/ic_purifier_app"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Its shortcut, in Android's list of shortcuts to add -->
+        <activity
+            android:name=".PurifierShortcut"
+            android:label="@string/purifier_tile"
+            android:icon="@drawable/ic_purifier_app"
+            android:theme="@style/Theme.syncr.Invisible"
+            android:exported="true"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity >
 
         <!-- The "Send to PC" quick settings tile (ClipboardTile.kt) and its small box, which reads
              the clipboard and sends it (ClipTileBox.kt). Its own task, so SyncR doesn't come

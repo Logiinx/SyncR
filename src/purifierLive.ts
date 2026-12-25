@@ -125,6 +125,8 @@ export function startAirPurifier() {
     subscribeAirPurifier(copyForTile)
     subscribeVesync(copyForTile)
     copyForTile()
+    subscribeAirPurifier(showAppIcon)
+    showAppIcon()
   }
   // PC: the filter alert's card follows the readings and its setting
   if (isPcApp()) {
@@ -166,6 +168,18 @@ function copyForTile() {
   invoke('phone_purifier_link', { link }).catch((error) => {
     copied = undefined // tried again on the next change
     console.error('Purifier tile:', error)
+  })
+}
+
+// Phone: the mini remote's own icon among the apps, only while the module is on
+let iconShown: boolean | undefined
+function showAppIcon() {
+  const on = getAirPurifier().on && getAirPurifier().appIcon
+  if (on === iconShown) return
+  iconShown = on
+  invoke('phone_purifier_icon', { on }).catch((error) => {
+    iconShown = undefined // tried again on the next change
+    console.error('Purifier icon:', error)
   })
 }
 

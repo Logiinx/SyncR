@@ -28,6 +28,11 @@ export default function AirPurifierSection() {
       <fieldset className="settings-part" disabled={!settings.on}>
         <h4 className="settings-card-sub">{t('VeSync account')}</h4>
         {account?.signedIn ? <SignedIn email={account.email} on={settings.on} /> : <SignInRows email={account?.email ?? ''} />}
+        {isAndroidApp() && (
+          <SettingRow label={t('Purifier icon among your apps')} desc={t('Opens the mini remote, also from One Hand Operation.')}>
+            <input type="checkbox" checked={settings.appIcon} onChange={(e) => saveAirPurifier({ appIcon: e.target.checked })} />
+          </SettingRow>
+        )}
       </fieldset>
     </>
   )

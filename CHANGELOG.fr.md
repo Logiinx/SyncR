@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** téléphone : la mini-télécommande du purificateur montre qu’une commande est reçue
+- **Nouveau :** téléphone : ouvrez-la avec sa propre icône ou un raccourci (Paramètres → Purificateur d’air)
 - **Nouveau :** téléphone : « Réessayer » dedans quand une commande n’est pas passée
 - **Nouveau :** une barre en haut dit quand l’assistant administrateur est à mettre à jour (PC uniquement)
 - **Amélioré :** purificateur d’air : la minuterie dit aussi quand elle finit : « arrêt à 23:40 »

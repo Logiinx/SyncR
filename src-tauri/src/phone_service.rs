@@ -539,6 +539,12 @@ pub mod phone {
     run_with(&plugin, "purifierLink", json!({ "link": link })).await.map(|_| ())
   }
 
+  /// The purifier's own icon among the phone's apps, shown or not (PurifierEntry.kt)
+  #[tauri::command]
+  pub async fn phone_purifier_icon(plugin: State<'_, PhonePlugin>, on: bool) -> Result<(), String> {
+    run_with(&plugin, "purifierIcon", json!({ "on": on })).await.map(|_| ())
+  }
+
   #[derive(Deserialize)]
   struct Shared {
     cards: Value,
