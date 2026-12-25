@@ -22,16 +22,22 @@ use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWI
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, MapVirtualKeyExW, HKL, MAPVK_VK_TO_VSC_EX};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
-  GetWindowThreadProcessId, IsWindowVisible, KillTimer, PostMessageW, PostQuitMessage, SetTimer, SystemParametersInfoW, TranslateMessage,
-  EVENT_SYSTEM_FOREGROUND, GA_ROOTOWNER, GUITHREADINFO, MSG, SPI_GETTHREADLOCALINPUTSETTINGS, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY,
-  WM_INPUTLANGCHANGEREQUEST, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
+  GetWindowThreadProcessId, IsWindowVisible, KillTimer, PostMessageW, PostQuitMessage, SendMessageTimeoutW, SetTimer, SystemParametersInfoW,
+  TranslateMessage, EVENT_SYSTEM_FOREGROUND, GA_ROOTOWNER, GUITHREADINFO, MSG, SMTO_ABORTIFHUNG, SMTO_BLOCK, SPI_GETTHREADLOCALINPUTSETTINGS,
+  WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_INPUTLANGCHANGEREQUEST, WM_NULL, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const WATCH_TIMER: usize = 1;
 const WATCH_MS: u32 = 100;
 const FRONT_TIMER: usize = 2;
 const FRONT_MS: u32 = 30; // after a window comes to the front: Windows first brings the shared language to it (2–8 ms measured), asking before that is undone
-const ASK_AGAIN: u32 = 5; // an app that's slow to change its language is asked this many times more, 100 ms apart
+// A game takes a moment to wake up when you come back to it. Until then its language reads as the
+// old one, and Windows only brings the shared one over once it's awake: so the language is held
+// until the app has answered, with the right language, this many times in a row, 100 ms apart.
+const STEADY: u32 = 5;
+const ASK_AGAIN: u32 = 10; // an awake app that keeps another language is asked this many times more, then left alone
+const HOLD: u32 = 150; // looks at most, for an app that never answers (15 s or a little more)
+const ANSWER_MS: u32 = 30; // how long an app has to answer
 const LIST_CHANGED: u32 = WM_APP + 1;
 const CONTROLLER_CLASS: &str = "SyncRKeyboardLanguageControl";
 
@@ -190,15 +196,50 @@ struct Local {
   settling: bool, // another window just came to the front: nothing is read until FRONT_MS later
   front: isize, // the window in front, once settled
   title: String, // its title when last looked at
-  asked: Option<(HKL, u32)>, // the language asked for and not there yet, and how many times it's asked again
+  unread: bool, // the front window's language couldn't be read when it came
+  held: Option<(HKL, Hold)>, // the language the front window should have, until it's sure to stay
   last: Option<HKL>, // the language seen last (None: not read yet)
   apps: Switcher,
 }
 
 thread_local! {
   static LOCAL: RefCell<Local> = const {
-    RefCell::new(Local { controller: 0, hook: null_mut(), settling: false, front: 0, title: String::new(), asked: None, last: None, apps: Switcher { bound: None, before: None } })
+    RefCell::new(Local { controller: 0, hook: null_mut(), settling: false, front: 0, title: String::new(), unread: false, held: None, last: None, apps: Switcher { bound: None, before: None } })
   };
+}
+
+// Keeps the language of a window that just came to the front, until it's sure to stay
+struct Hold {
+  steady: u32,
+  asks: u32,
+  looks: u32,
+}
+
+#[derive(Debug, PartialEq)]
+enum Next {
+  Wait,
+  Ask,
+  Done, // from now on, a change is one made by hand
+}
+
+impl Hold {
+  fn new() -> Hold {
+    Hold { steady: 0, asks: 0, looks: 0 }
+  }
+
+  // right: it has its language now. awake: it answers.
+  fn look(&mut self, right: bool, awake: bool) -> Next {
+    self.looks += 1;
+    self.steady = if right && awake { self.steady + 1 } else { 0 };
+    if self.steady >= STEADY || self.looks >= HOLD {
+      return Next::Done;
+    }
+    if right || !awake {
+      return Next::Wait; // asleep: what was asked already waits for it
+    }
+    self.asks += 1;
+    if self.asks > ASK_AGAIN { Next::Done } else { Next::Ask }
+  }
 }
 
 // Which language to ask for as you go from app to app
@@ -208,10 +249,11 @@ struct Switcher {
 }
 
 impl Switcher {
-  // rule: the list's app now in front and its language (None: another app). now: the language in
-  // use, last: the one before this window came. own: Windows keeps one language per window, so
+  // rule: the list's app now in front and its language (None: another app).
+  // last: the language from before this window came. own: Windows keeps one language per window, so
   // there's nothing to bring back, and another window of the same app needs its own change.
-  fn next(&mut self, rule: Option<(&str, isize)>, now: isize, last: isize, own: bool, new_window: bool) -> Option<isize> {
+  // The language is given even when it's already in use: that may be an old reading (Hold).
+  fn next(&mut self, rule: Option<(&str, isize)>, last: isize, own: bool, new_window: bool) -> Option<isize> {
     let Some((id, layout)) = rule else {
       self.bound = None;
       return self.before; // kept until it could be asked for (asked_before)
@@ -223,7 +265,7 @@ impl Switcher {
       self.before = Some(last);
     }
     self.bound = Some((id.to_string(), layout));
-    (now != layout).then_some(layout)
+    Some(layout)
   }
 
   // The language from before was asked for (or is there already)
@@ -342,7 +384,9 @@ unsafe extern "system" fn front_changed(_hook: HWINEVENTHOOK, _event: u32, _wind
 // Another window came to the front: looked at in FRONT_MS
 fn settle(local: &mut Local) {
   local.settling = true;
-  local.asked = None;
+  if let (Some((wanted, _)), None) = (local.held.take(), &local.apps.bound) {
+    local.last = Some(wanted); // gone before the language from before was back: still the one to keep
+  }
   unsafe { SetTimer(local.controller as HWND, FRONT_TIMER, FRONT_MS, None) };
 }
 
@@ -360,24 +404,29 @@ fn settled(local: &mut Local) {
 fn look(local: &mut Local, new_window: bool) {
   let front = local.front as HWND;
   local.title = window_layout::title(front);
+  local.unread = false;
   let apps = lock(&CONFIG).as_ref().map(|config| config.apps.clone()).unwrap_or_default();
   if apps.is_empty() && local.apps.bound.is_none() && local.apps.before.is_none() {
     return;
   }
-  let (Some((root, exe, _)), Some(now)) = (app_of(front), language_now()) else { return };
+  let Some((root, exe, _)) = app_of(front) else { return };
+  let Some(now) = language_now() else {
+    local.unread = true; // looked at again once it can be read (watch)
+    return;
+  };
   let rule = window_layout::saved_app(&apps, &exe, &window_layout::title(root))
     .filter(|app| app.on)
     .and_then(|app| Some((app.id.as_str(), installed(app.layout)? as isize)));
   let last = local.last.unwrap_or(now) as isize;
-  let Some(layout) = local.apps.next(rule, now as isize, last, one_per_window(), new_window) else {
-    local.asked = None;
-    return;
+  let Some(layout) = local.apps.next(rule, last, one_per_window(), new_window) else {
+    if local.apps.bound.is_none() {
+      local.held = None;
+    }
+    return; // still in the same app, under another title: held as before
   };
-  if layout == now as isize {
+  if layout == now as isize || ask(layout as HKL) {
     local.apps.asked_before();
-  } else if ask(layout as HKL) {
-    local.apps.asked_before();
-    local.asked = Some((layout as HKL, ASK_AGAIN));
+    local.held = Some((layout as HKL, Hold::new()));
   }
 }
 
@@ -385,6 +434,12 @@ fn look(local: &mut Local, new_window: bool) {
 // administrator).
 fn ask(layout: HKL) -> bool {
   typing_window().is_some_and(|window| unsafe { PostMessageW(window, WM_INPUTLANGCHANGEREQUEST, 0, layout as LPARAM) } != 0)
+}
+
+// Whether the part you type in handles its messages (not while a game is waking up)
+fn awake() -> bool {
+  // Nothing else is handled on this thread while it waits (SMTO_BLOCK), so LOCAL isn't borrowed twice
+  typing_window().is_some_and(|window| unsafe { SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, ANSWER_MS, null_mut()) } != 0)
 }
 
 // Every 100 ms: a new language shows the badge (not the first one read)
@@ -396,17 +451,23 @@ fn watch(local: &mut Local) {
   if front as isize != local.front {
     return settle(local);
   }
-  if window_layout::title(front) != local.title {
+  if local.unread {
+    look(local, true);
+  } else if window_layout::title(front) != local.title {
     look(local, false); // a browser's other tab, a file saved under another name
   }
   let Some(layout) = language_now() else { return };
-  if let Some((wanted, tries)) = local.asked {
-    if layout != wanted && tries > 0 {
+  if let Some((wanted, hold)) = local.held.as_mut() {
+    let (wanted, right) = (*wanted, layout == *wanted);
+    let next = hold.look(right, awake());
+    if next == Next::Ask {
       ask(wanted);
-      local.asked = Some((wanted, tries - 1));
+    }
+    if next == Next::Done {
+      local.held = None;
+    } else if !right {
       return; // no badge for the language in between
     }
-    local.asked = None;
   }
   let before = local.last.replace(layout);
   if before.is_some_and(|before| before != layout) {
@@ -508,49 +569,93 @@ mod tests {
   #[test]
   fn an_app_gets_its_language_and_leaving_brings_the_old_one_back() {
     let mut apps = switcher();
-    assert_eq!(apps.next(Some(("a", EN)), FR, FR, false, true), Some(EN));
+    assert_eq!(apps.next(Some(("a", EN)), FR, false, true), Some(EN));
     // Changed by hand inside it: left alone
-    assert_eq!(apps.next(Some(("a", EN)), FR, FR, false, true), None);
-    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+    assert_eq!(apps.next(Some(("a", EN)), FR, false, true), None);
+    assert_eq!(apps.next(None, EN, false, true), Some(FR));
     apps.asked_before();
-    assert_eq!(apps.next(None, FR, FR, false, true), None);
+    assert_eq!(apps.next(None, FR, false, true), None);
+  }
+
+  #[test]
+  fn a_language_that_is_there_already_is_still_held() {
+    let mut apps = switcher();
+    assert_eq!(apps.next(Some(("a", EN)), EN, false, true), Some(EN));
+  }
+
+  #[test]
+  fn held_until_the_app_is_awake_with_its_language() {
+    let mut hold = Hold::new();
+    for _ in 0..20 {
+      assert_eq!(hold.look(true, false), Next::Wait); // asleep, an old reading
+    }
+    assert_eq!(hold.look(false, true), Next::Ask); // awake: Windows brought the shared one over
+    for _ in 1..STEADY {
+      assert_eq!(hold.look(true, true), Next::Wait);
+    }
+    assert_eq!(hold.look(true, true), Next::Done);
+  }
+
+  #[test]
+  fn a_second_pause_starts_the_count_again() {
+    let mut hold = Hold::new();
+    hold.look(true, true);
+    assert_eq!(hold.look(true, false), Next::Wait);
+    for _ in 1..STEADY {
+      assert_eq!(hold.look(true, true), Next::Wait);
+    }
+    assert_eq!(hold.look(true, true), Next::Done);
+  }
+
+  #[test]
+  fn an_app_that_refuses_or_never_answers_is_left_alone() {
+    let mut hold = Hold::new();
+    for _ in 0..ASK_AGAIN {
+      assert_eq!(hold.look(false, true), Next::Ask);
+    }
+    assert_eq!(hold.look(false, true), Next::Done);
+    let mut hold = Hold::new();
+    for _ in 1..HOLD {
+      assert_eq!(hold.look(false, false), Next::Wait);
+    }
+    assert_eq!(hold.look(false, false), Next::Done);
   }
 
   #[test]
   fn from_one_app_to_another_keeps_the_first_language() {
     let mut apps = switcher();
-    apps.next(Some(("a", EN)), FR, FR, false, true);
-    assert_eq!(apps.next(Some(("b", EN)), EN, EN, false, true), None);
-    assert_eq!(apps.next(Some(("c", FR)), EN, EN, false, true), Some(FR));
-    assert_eq!(apps.next(Some(("a", EN)), FR, FR, false, true), Some(EN));
-    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+    apps.next(Some(("a", EN)), FR, false, true);
+    assert_eq!(apps.next(Some(("b", EN)), EN, false, true), Some(EN)); // the same one, held
+    assert_eq!(apps.next(Some(("c", FR)), EN, false, true), Some(FR));
+    assert_eq!(apps.next(Some(("a", EN)), FR, false, true), Some(EN));
+    assert_eq!(apps.next(None, EN, false, true), Some(FR));
   }
 
   #[test]
   fn refused_by_an_administrator_app_it_comes_back_in_the_next_one() {
     let mut apps = switcher();
-    apps.next(Some(("a", EN)), FR, FR, false, true);
-    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR)); // refused: asked_before not called
-    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+    apps.next(Some(("a", EN)), FR, false, true);
+    assert_eq!(apps.next(None, EN, false, true), Some(FR)); // refused: asked_before not called
+    assert_eq!(apps.next(None, EN, false, true), Some(FR));
     // Or back in the first app: French is still the one to bring back
-    assert_eq!(apps.next(Some(("a", EN)), EN, EN, false, true), None);
-    assert_eq!(apps.next(None, EN, EN, false, true), Some(FR));
+    assert_eq!(apps.next(Some(("a", EN)), EN, false, true), Some(EN));
+    assert_eq!(apps.next(None, EN, false, true), Some(FR));
   }
 
   #[test]
   fn with_one_language_per_window_nothing_is_brought_back() {
     let mut apps = switcher();
-    assert_eq!(apps.next(Some(("a", EN)), FR, FR, true, true), Some(EN));
-    assert_eq!(apps.next(Some(("a", EN)), FR, EN, true, true), Some(EN)); // its second window
-    assert_eq!(apps.next(Some(("a", EN)), FR, EN, true, false), None); // a new title, same window
-    assert_eq!(apps.next(None, FR, EN, true, true), None);
+    assert_eq!(apps.next(Some(("a", EN)), FR, true, true), Some(EN));
+    assert_eq!(apps.next(Some(("a", EN)), EN, true, true), Some(EN)); // its second window
+    assert_eq!(apps.next(Some(("a", EN)), EN, true, false), None); // a new title, same window
+    assert_eq!(apps.next(None, EN, true, true), None);
   }
 
   #[test]
   fn a_language_changed_in_the_list_counts_as_new() {
     let mut apps = switcher();
-    apps.next(Some(("a", EN)), FR, FR, false, true);
-    assert_eq!(apps.next(Some(("a", FR)), EN, EN, false, false), Some(FR));
+    apps.next(Some(("a", EN)), FR, false, true);
+    assert_eq!(apps.next(Some(("a", FR)), EN, false, false), Some(FR));
   }
 
   // With this PC's own languages: only what's true of any of them

@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** téléphone : « Réessayer » dedans quand une commande n’est pas passée
 - **Nouveau :** une barre en haut dit quand l’assistant administrateur est à mettre à jour (PC uniquement)
 - **Amélioré :** purificateur d’air : la minuterie dit aussi quand elle finit : « arrêt à 23:40 »
+- **Corrigé :** Langue du clavier : ne changeait pas toujours en revenant dans un jeu (PC uniquement)
 
 ## [3.2.0] - 2026-12-25
 
