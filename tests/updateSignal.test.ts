@@ -75,4 +75,10 @@ describe('pausing the chosen check', () => {
     noteSignal('v0.91.0')
     expect(signalsWork()).toBe(true)
   })
+
+  test('GitHub still answers with the version before the announced one: the notes work', () => {
+    noteSignal('v0.91.0')
+    noteFound('0.90.0')
+    expect(signalsWork()).toBe(true)
+  })
 })

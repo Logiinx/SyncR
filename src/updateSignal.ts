@@ -1,5 +1,6 @@
 import { instantOn } from './instantMail'
 import { read, write } from './localState'
+import { isNewer } from './releaseNotes'
 
 // Instant updates (PC): once a release is published, GitHub drops a note in instant mail's queue
 // (update-signal.yml → instantMail.ts → the 'update-signal' event → UpdateBanner.tsx). Once a
@@ -24,10 +25,10 @@ export function noteSignal(version: string) {
 }
 
 // A quiet check (not the one at start-up: the note may still be waiting in the queue) found
-// this version
+// this version. An older one than announced: GitHub's "latest" file isn't updated yet, the notes work.
 export function noteFound(version: string) {
   const signal = load()
-  if (signal.working && signal.version !== bare(version)) write(KEY, { ...signal, working: false })
+  if (signal.working && isNewer(version, signal.version)) write(KEY, { ...signal, working: false })
 }
 
 // Minutes between quiet checks: the chosen ones, or 6 hours while the notes work (never more

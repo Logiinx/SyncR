@@ -7,6 +7,16 @@ export interface Release {
   body: string[] // the lines under the version heading
 }
 
+// "1.10.0" is newer than "1.9.2"
+export function isNewer(version: string, than: string) {
+  const parts = (text: string) => text.replace(/^v/, '').split('.').map((part) => parseInt(part, 10) || 0)
+  const [a, b] = [parts(version), parts(than)]
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
+  }
+  return false
+}
+
 // "**Video**": an area's name, on a line of its own
 export const AREA = /^\*\*([^*]+)\*\*$/
 // " (PC only)" at the end of an area's name or a line: shown as a small dim tag (like Settings'

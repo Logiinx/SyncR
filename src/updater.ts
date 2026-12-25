@@ -6,6 +6,7 @@ import { savePendingEdits } from './db'
 import { t } from './i18n'
 import { endTransfers } from './phoneFiles'
 import { isAndroidApp, isPcApp } from './platform'
+import { isNewer } from './releaseNotes'
 
 // A newer version found by either app. install: downloads it (onProgress gets the downloaded
 // part, 0 to 1, or null if the size is unknown), then installs and restarts. It only returns on
@@ -32,11 +33,12 @@ export async function checkAppUpdate(): Promise<FoundUpdate | null> {
     install: async (onProgress) => {
       let total = 0
       let received = 0
-      await update.downloadAndInstall((event) => {
+      await update.download((event) => {
         if (event.event === 'Started') total = event.data.contentLength ?? 0
         if (event.event === 'Progress') received += event.data.chunkLength
         onProgress(event.event === 'Finished' ? 1 : total ? Math.min(1, received / total) : null)
       })
+      await savingUntilClosed(() => update.install())
       await relaunch()
     },
   }
@@ -58,6 +60,14 @@ export async function installUpdate(update: FoundUpdate, onProgress: (done: numb
   await update.install(onProgress)
 }
 
+// Installing closes SyncR at once, without telling the page (Windows' installer, Android). So what was
+// typed during the download is synced first, and saved until the very end.
+async function savingUntilClosed(install: () => Promise<unknown>) {
+  await finalSync()
+  const saving = window.setInterval(() => void savePendingEdits().catch(console.error), 150)
+  await install().finally(() => window.clearInterval(saving))
+}
+
 // ---------- The Android app ----------
 
 // GitHub's own page about the newest release (not a draft): it lets a web page read it. The test
@@ -68,16 +78,6 @@ const RELEASE_URL = __TEST_BUILD__
   : 'https://api.github.com/repos/Logiinx/SyncR/releases/latest' // i18n-ok
 
 type Release = { tag_name: string; body?: string; assets?: { name: string; browser_download_url: string }[] }
-
-// "1.10.0" is newer than "1.9.2"
-export function isNewer(version: string, than: string) {
-  const parts = (text: string) => text.replace(/^v/, '').split('.').map((part) => parseInt(part, 10) || 0)
-  const [a, b] = [parts(version), parts(than)]
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
-  }
-  return false
-}
 
 async function checkAndroidUpdate(): Promise<FoundUpdate | null> {
   const response = await fetch(RELEASE_URL, { cache: 'no-store' })
@@ -100,8 +100,7 @@ export async function mayInstall(open = false): Promise<boolean> {
 
 // The download runs in Android (UpdaterPlugin.kt): its progress is read 4 times a second (a
 // failed read is skipped: the bar waits for the next one; the download itself says if it failed).
-// Then what was typed meanwhile is synced, and saved until the end: Android closes SyncR to
-// install without telling it, a second or two later.
+// Android closes SyncR a second or two after install_update.
 async function installApk(url: string, onProgress: (done: number | null) => void) {
   let finished = false
   const timer = window.setInterval(() => {
@@ -114,9 +113,7 @@ async function installApk(url: string, onProgress: (done: number | null) => void
     await invoke('download_update', { url })
     finished = true
     onProgress(1)
-    await finalSync()
-    const saving = window.setInterval(() => void savePendingEdits().catch(console.error), 150)
-    await invoke('install_update').finally(() => window.clearInterval(saving))
+    await savingUntilClosed(() => invoke('install_update'))
   } catch (error) {
     throw new Error(apkErrorText(String(error)))
   } finally {

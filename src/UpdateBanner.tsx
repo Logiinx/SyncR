@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { percentText, t } from './i18n'
 import { richText } from './richText'
 import { Check, CircleArrowDown, TriangleAlert } from 'lucide-react'
@@ -9,6 +9,7 @@ import { checkWebUpdate, registerServiceWorker } from './pwa'
 import { checkAppUpdate, findUpdate, hasAppUpdater, installUpdate, mayInstall, type FoundUpdate } from './updater'
 import Spinner from './Spinner'
 import { updateRelease, WhatsNewDialog } from './WhatsNew'
+import { isNewer } from './releaseNotes'
 import { isAndroidApp, isPcApp } from './platform'
 
 // Asks the bar to check for a new version now (the update icon in the sidebar). Resolves once
@@ -43,6 +44,10 @@ function UpdateBanner() {
   const [update, setUpdate] = useState<FoundUpdate | null>(null)
   const [applyWebUpdate, setApplyWebUpdate] = useState<(() => void) | null>(null)
   const [installing, setInstalling] = useState(false)
+  const busy = useRef(false) // the same, for the checks running in the background
+  useEffect(() => {
+    busy.current = installing
+  }, [installing])
   // The downloaded part (0 to 1); null = downloading, size unknown; undefined = not yet
   const [progress, setProgress] = useState<number | null | undefined>(undefined)
   const [installError, setInstallError] = useState<string | null>(null)
@@ -53,15 +58,15 @@ function UpdateBanner() {
 
   useEffect(() => {
     // At start, then as often as chosen: SyncR can stay in the tray for days (the phone looks each
-    // time it comes back, pwa.ts). One already found stays as it is (it may be installing).
-    let foundOne = false
+    // time it comes back, pwa.ts). A newer one than the bar's takes its place, but not while installing.
+    let lastFound = ''
     const look = (atStart = false) => {
       lastLook = Date.now()
       void findUpdate().then((found) => {
         if (!found) return
-        foundOne = true
+        lastFound = found.version
         if (!atStart && isPcApp()) noteFound(found.version)
-        setUpdate((current) => current ?? found)
+        setUpdate((current) => (current && (busy.current || !isNewer(found.version, current.version)) ? current : found))
       })
     }
     look(true)
@@ -73,11 +78,12 @@ function UpdateBanner() {
     // Instant updates: a note from the release (instantMail.ts)
     let signalTimers: number[] = []
     const onSignal = (event: Event) => {
-      noteSignal((event as CustomEvent<string>).detail)
+      const announced = (event as CustomEvent<string>).detail
+      noteSignal(announced)
       signalTimers.forEach((id) => window.clearTimeout(id))
       // The first try waits for the minute since the last look (a flood of notes can't do more)
       const first = Math.max(0, lastLook + MIN_GAP_MS - Date.now())
-      signalTimers = AFTER_SIGNAL_MS.map((after) => window.setTimeout(() => !foundOne && look(), first + after))
+      signalTimers = AFTER_SIGNAL_MS.map((after) => window.setTimeout(() => (!lastFound || isNewer(announced, lastFound)) && look(), first + after))
     }
     window.addEventListener('update-signal', onSignal)
     // A function in state must be wrapped, or React would call it
@@ -100,7 +106,7 @@ function UpdateBanner() {
           lastLook = Date.now() // the quiet check counts from here too
           const found = await checkAppUpdate()
           if (found) {
-            setUpdate(found)
+            setUpdate((current) => (current && busy.current ? current : found))
             setNotice(null)
             return
           }

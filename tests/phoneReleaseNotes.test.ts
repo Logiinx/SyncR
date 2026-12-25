@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasPhoneChanges, phoneRelease } from '../src/releaseNotes'
+import { hasPhoneChanges, isNewer, phoneRelease } from '../src/releaseNotes'
 
 const release = (...body: string[]) => ({ version: '1.0.0', body })
 
@@ -31,4 +31,12 @@ describe("phone What's new", () => {
     expect(hasPhoneChanges([pcOnly])).toBe(false)
     expect(hasPhoneChanges([pcOnly, release('**Notes**', '- **Fixed:** three')])).toBe(true)
   })
+})
+
+it('compares versions number by number', () => {
+  expect(isNewer('v1.10.0', '1.9.2')).toBe(true)
+  expect(isNewer('1.9.2', '1.10.0')).toBe(false)
+  expect(isNewer('3.1.0', 'v3.1.0')).toBe(false)
+  expect(isNewer('3.1.1', '3.1')).toBe(true)
+  expect(isNewer('0.90.0', '')).toBe(true)
 })

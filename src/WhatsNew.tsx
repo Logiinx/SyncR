@@ -9,7 +9,7 @@ import CloseButton from './CloseButton'
 import { richText } from './richText'
 import { shortDate } from './dates'
 import { isAndroidApp, isPcApp } from './platform'
-import { AREA, PC_ONLY, hasPhoneChanges, phoneRelease, type Release } from './releaseNotes'
+import { AREA, PC_ONLY, hasPhoneChanges, isNewer, phoneRelease, type Release } from './releaseNotes'
 import { AppWindow, Bell, Check, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
 
 // After an update, shows once what changed since the version last used on this device.
@@ -38,14 +38,6 @@ const AREA_ICONS: Record<string, LucideIcon> = {
 // An area's last line, shown dimmer so the real changes stand out
 const SMALL_FIXES = /^\*\*(Small fixes|Petites corrections)\b/
 
-// "0.13.3" → [0, 13, 3], compared number by number
-function newer(a: string, b: string) {
-  const x = a.split('.').map(Number)
-  const y = b.split('.').map(Number)
-  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
-  return false
-}
-
 // The releases after `since`, up to this version, newest first (the changelog's order).
 // "Unreleased" has no version number, so it's skipped.
 function releasesSince(since: string): Release[] {
@@ -62,7 +54,7 @@ function releasesSince(since: string): Release[] {
     else if (line.startsWith('## ')) current = null
     else if (current && line.trim()) current.body.push(line)
   }
-  return releases.filter((r) => newer(r.version, since) && !newer(r.version, __APP_VERSION__))
+  return releases.filter((r) => isNewer(r.version, since) && !isNewer(r.version, __APP_VERSION__))
 }
 
 function ReleaseNotes({ release, showVersion }: { release: Release; showVersion: boolean }) {
@@ -182,7 +174,7 @@ export function WhatsNewDialog(props: {
 // The version last used here, when it was older than this one. Read once, before this one is saved.
 const updatedFrom = (() => {
   const seen = read<string | null>(SEEN_KEY, null)
-  return seen && newer(__APP_VERSION__, seen) ? seen : null
+  return seen && isNewer(__APP_VERSION__, seen) ? seen : null
 })()
 
 // Once SyncR can be seen: at once, or after the phone's fingerprint lock (AppLock.kt)
