@@ -147,6 +147,7 @@ fn config() -> Option<Config> {
 // This thread's own state (only the black screen thread touches it)
 struct Local {
   controller: HWND,
+  wanted: bool, // turned on by hand: still so while its screens are gone (monitors asleep), the black comes back with them
   blacks: Vec<(HWND, RECT)>, // empty: the black is off
   hook: HWINEVENTHOOK,       // hears the switches to another window while the black is on
   lit: bool,                 // click-through: lightened, the mouse moves over the black
@@ -165,7 +166,7 @@ struct Fade {
 
 thread_local! {
   static LOCAL: RefCell<Local> = const {
-    RefCell::new(Local { controller: null_mut(), blacks: Vec::new(), hook: null_mut(), lit: false, last_move: 0, alpha: 255, fade: None })
+    RefCell::new(Local { controller: null_mut(), wanted: false, blacks: Vec::new(), hook: null_mut(), lit: false, last_move: 0, alpha: 255, fade: None })
   };
   // Click-through: where the mouse was at the last check
   static MOUSE_POINT: Cell<(i32, i32)> = const { Cell::new((i32::MIN, i32::MIN)) };
@@ -213,13 +214,20 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
         turn_off();
       } else {
         show();
+        let on = is_on();
+        LOCAL.with_borrow_mut(|local| local.wanted = on);
       }
       0
     }
-    // New settings, or the screens changed (one more, one less, another size): placed again
+    // New settings, or the screens changed (one more, one less, another size): placed again. No
+    // screen picked any more: off.
     WM_REFRESH | WM_DISPLAYCHANGE => {
-      if is_on() {
-        show();
+      if LOCAL.with_borrow(|local| local.wanted) {
+        if config().is_some_and(|c| c.screens.is_empty()) {
+          turn_off();
+        } else {
+          show();
+        }
       }
       0
     }
@@ -450,6 +458,7 @@ fn hide() {
 
 // The black taken away: the widgets come back once it's gone
 fn turn_off() {
+  LOCAL.with_borrow_mut(|local| local.wanted = false);
   hide();
   set_covered(&[]);
 }

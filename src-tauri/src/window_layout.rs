@@ -36,11 +36,11 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, GetClientRect, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, FindWindowExW, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindow,
+  CreateWindowExW, DefWindowProcW, GetClientRect, DestroyIcon, DestroyWindow, GetIconInfo, HICON, ICONINFO, DispatchMessageW, EnumWindows, FindWindowExW, GetAncestor, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetMessageW, GetWindow,
   GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
   IsZoomed, KillTimer, PostMessageW, PostQuitMessage, SetTimer, TranslateMessage, CHILDID_SELF,
-  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW,
-  MONITORINFOF_PRIMARY, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_TIMER, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+  EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GA_ROOT, GUITHREADINFO, GUI_INMOVESIZE, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MSG, OBJID_WINDOW,
+  MONITORINFOF_PRIMARY, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_TIMER, WS_CAPTION, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 const CONTROLLER_CLASS: &str = "SyncRWindowLayoutControl";
@@ -361,7 +361,6 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       0
     }
     WM_CLOSE => {
-      send_places();
       let followed: Vec<isize> = LOCAL.with_borrow(|local| local.tracked.iter().map(|tracked| tracked.window).collect());
       for window in followed {
         untrack(window, false);
@@ -529,6 +528,7 @@ fn save_front() {
   let Some(place) = place_of(window) else { return };
   let title = title(window);
   let known = saved_app(&apps(), &exe, &title).cloned();
+  placed_by_hand(window);
   let id = known.as_ref().map(|app| app.id.clone());
   let name = shown_name(window, &exe, &path);
   if let Some(app) = APP.get() {
@@ -574,7 +574,7 @@ fn restore_front() {
   match app {
     Some(app) if !app.on() => badge(false, &words.turned_off, &app.name),
     Some(app) if !movable(window) => badge(false, &words.admin, &app.name),
-    Some(app) if put_back(window, &app, true) => badge(true, &words.put_back, &app.name),
+    Some(app) if put_back(window, &app) => badge(true, &words.put_back, &app.name),
     Some(app) => badge(false, &words.screen_not_connected, &app.name),
     None => badge(false, &words.not_saved, &name_of(window)),
   }
@@ -595,7 +595,7 @@ fn restore_all() {
     done.push(app.id.clone());
     if !movable(window) {
       admin += 1;
-    } else if put_back(window, &app, true) {
+    } else if put_back(window, &app) {
       moved += 1;
     } else {
       no_screen += 1;
@@ -653,6 +653,7 @@ fn to_corner(corner: Corner) {
     badge(false, &words().admin, &name_of(window));
     return;
   }
+  placed_by_hand(window);
   let zoomed = unsafe { IsZoomed(window) } != 0;
   if zoomed {
     change(window, Action::Restore, [0; 4]);
@@ -962,7 +963,9 @@ fn opened(window: HWND, first: bool) {
   if !first && !only_window(window, &app, &apps) {
     return;
   }
-  put_back(window, &app, false);
+  if !left_full(window, &app) {
+    put_back(window, &app);
+  }
   let controller = *lock(&CONTROLLER) as HWND;
   LOCAL.with_borrow_mut(|local| {
     local.pending.retain(|(pending, _, _)| *pending != window as isize);
@@ -972,6 +975,19 @@ fn opened(window: HWND, first: bool) {
   if app.remember {
     track(window, &app.id);
   }
+}
+
+// Placed by hand right after it opened (a shortcut): not put back over that
+fn placed_by_hand(window: HWND) {
+  LOCAL.with_borrow_mut(|local| local.pending.retain(|(pending, _, _)| *pending != window as isize));
+}
+
+// The user holds it with the mouse, to move or size it
+fn held_by_mouse(window: HWND) -> bool {
+  let mut info: GUITHREADINFO = unsafe { std::mem::zeroed() };
+  info.cbSize = size_of::<GUITHREADINFO>() as u32;
+  // info has its size set, as Windows asks
+  unsafe { GetGUIThreadInfo(GetWindowThreadProcessId(window, null_mut()), &mut info) != 0 && info.flags & GUI_INMOVESIZE != 0 }
 }
 
 // A window that just showed: moved again if the app moved it away
@@ -989,8 +1005,11 @@ fn recheck(controller: HWND) {
       wait_for(handle, true); // the app minimized it right after showing it
       continue;
     }
-    if !in_place(handle, app) {
-      put_back(handle, app, false);
+    if held_by_mouse(handle) {
+      continue; // moved by hand already
+    }
+    if !in_place(handle, app) && !left_full(handle, app) {
+      put_back(handle, app);
     }
     if checks > 1 {
       left.push((window, id, checks - 1));
@@ -1013,7 +1032,7 @@ fn put_back_syncr() {
   let Some(app) = app_of(window, &apps()) else { return };
   fill_icons(window, &app);
   if app.on() {
-    put_back(window, &app, false);
+    put_back(window, &app);
   }
 }
 
@@ -1023,7 +1042,8 @@ fn put_back_syncr() {
 // saved when the user moves it, sizes it, maximizes it or snaps it, sent a moment after the moves
 // stop, or right away when it closes or hides. Not saved: while it's just been put back, while it's
 // minimized (it keeps its normal place), and right after a screen change (Windows or a game moved
-// it): its place from before then stays. Only its app's thread is watched, not every app's.
+// it): its place from before then stays. The same in full screen (a video, F11, a game): that isn't
+// a place it was left at. Only its app's thread is watched, not every app's.
 
 // Follows the right windows after the list changed: none for apps no longer "Where I left it", one
 // for each that has none yet
@@ -1126,14 +1146,42 @@ fn moved(window: HWND) {
   if screens_changed() || unsafe { IsIconic(window) } != 0 {
     return;
   }
-  let Some(place) = place_of(window) else { return };
+  // Full screen: an unsent place goes too, it may be a step on the way there (a maximized browser is
+  // un-maximized first). Out of it again, its place is noted again.
+  let full = full_screen(window);
+  let place = if full { None } else { place_of(window) };
+  if place.is_none() && !full {
+    return;
+  }
   LOCAL.with_borrow_mut(|local| {
     if let Some(tracked) = local.tracked.iter_mut().find(|tracked| tracked.window == key) {
-      tracked.place = Some(place);
+      tracked.place = place;
     }
   });
   let controller = *lock(&CONTROLLER) as HWND;
   unsafe { SetTimer(controller, MOVED_TIMER, MOVED_MS, None) };
+}
+
+// It covers its whole screen, without a title bar: a video or a page in full screen, a game
+fn full_screen(window: HWND) -> bool {
+  if unsafe { IsZoomed(window) != 0 || GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION } {
+    return false;
+  }
+  let monitor = monitor_device(unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) });
+  matches!((frame(window), monitor), (Some(frame), Some((_, screen))) if near(&frame, &screen, 0))
+}
+
+// A "Where I left it" game that opens in full screen by itself: left so, as its saved place is only
+// the one of its normal window. (Saved in full screen by hand: put back there.)
+fn left_full(window: HWND, app: &App) -> bool {
+  let place = &app.place;
+  let saved_full = || {
+    monitors().iter().any(|monitor| {
+      let (width, height) = (monitor.rect.right - monitor.rect.left, monitor.rect.bottom - monitor.rect.top);
+      monitor.path == place.screen && (place.x, place.y, place.width, place.height) == (0, 0, width, height)
+    })
+  };
+  app.remember && full_screen(window) && !saved_full()
 }
 
 // Every followed window's unsent place
@@ -1291,24 +1339,22 @@ fn screen_paths() -> Vec<(String, String)> {
     }
   }
   let paths: Vec<(String, String)> = crate::screens::screen_names().into_iter().map(|name| (name.device, name.path)).collect();
-  *cache = Some((now, paths.clone()));
+  // A screen without an answer (just plugged in, waking up): asked again next time
+  let all = now.iter().all(|(device, _)| paths.iter().any(|(name, _)| name == device));
+  *cache = all.then(|| (now, paths.clone()));
   paths
 }
 
 // Moves a window to its saved place and size (Position off: its size where it is; Size off: its
-// own size at the saved place). by_hand: a shortcut (a minimized window comes back too). Its saved
-// screen not connected: left where it is (for now), false.
-fn put_back(window: HWND, app: &App, by_hand: bool) -> bool {
+// own size at the saved place). Its saved screen not connected: left where it is (for now), false.
+fn put_back(window: HWND, app: &App) -> bool {
   let place = &app.place;
   let monitor = if app.position { monitors().into_iter().find(|monitor| monitor.path == place.screen) } else { None };
   if app.position && monitor.is_none() {
     return false;
   }
   if unsafe { IsIconic(window) } != 0 {
-    if !by_hand {
-      return true;
-    }
-    change(window, Action::Restore, [0; 4]);
+    return true;
   }
   if place.maximized {
     maximize(window, app, monitor.as_ref());

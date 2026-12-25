@@ -21,19 +21,24 @@ pub struct ScreenName {
 
 #[tauri::command]
 pub fn screen_names() -> Vec<ScreenName> {
+  // None: the screens changed between its two questions, asked again
+  (0..3).find_map(|_| ask()).unwrap_or_default()
+}
+
+fn ask() -> Option<Vec<ScreenName>> {
   let mut path_count = 0u32;
   let mut mode_count = 0u32;
   if unsafe { GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count) } != 0 {
-    return Vec::new();
+    return None;
   }
   let mut paths: Vec<DISPLAYCONFIG_PATH_INFO> = vec![unsafe { std::mem::zeroed() }; path_count as usize];
   let mut modes: Vec<DISPLAYCONFIG_MODE_INFO> = vec![unsafe { std::mem::zeroed() }; mode_count as usize];
   // The buffers hold the counts just asked for; Windows lowers the counts to what it wrote
   if unsafe { QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &mut path_count, paths.as_mut_ptr(), &mut mode_count, modes.as_mut_ptr(), null_mut()) } != 0 {
-    return Vec::new();
+    return None;
   }
   paths.truncate(path_count as usize);
-  paths
+  let names = paths
     .iter()
     .filter_map(|path| {
       let mut source: DISPLAYCONFIG_SOURCE_DEVICE_NAME = unsafe { std::mem::zeroed() };
@@ -50,7 +55,8 @@ pub fn screen_names() -> Vec<ScreenName> {
       let ok = unsafe { DisplayConfigGetDeviceInfo(&mut source.header) == 0 && DisplayConfigGetDeviceInfo(&mut target.header) == 0 };
       ok.then(|| ScreenName { device: wide(&source.viewGdiDeviceName), path: wide(&target.monitorDevicePath), name: wide(&target.monitorFriendlyDeviceName) })
     })
-    .collect()
+    .collect();
+  Some(names)
 }
 
 // A Windows text that ends at its first zero
