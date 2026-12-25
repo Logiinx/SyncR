@@ -4,24 +4,7 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
-**Video** (PC only)
-- **Better:** a channel’s latest videos open smoothly: no flash, pictures all at once
-- **Fixed:** YouTube: “Go to a time” and the time of day on hover did nothing
-- **Fixed:** YouTube: subtitles went back off when they were slow to arrive
-- **Fixed:** black bars once the video window was no longer maximized
-- **Fixed:** Mark all as watched took every video, not only those shown
-- **Fixed:** Clear watched videos ignored the search and cleared them all
-- **Fixed:** the Follow button of a channel’s latest videos couldn’t be confirmed
-- **Fixed:** an old watched video could come back as a new one
-- **Fixed:** pop-ups for videos you had already added, queued or opened
-- **Fixed:** a video added to a full Queue disappeared from it
-- **Fixed:** Cancel while a channel or playlist was being looked up still added it
-- **Fixed:** Twitch videos taken for subscribers only when Twitch was busy
-- **Fixed:** a double click on a video opened its window twice
-- **Fixed:** Other POV: a slow search could play the wrong streamer
-- **Fixed:** the next episode sometimes didn’t join the Queue
-- **Fixed:** clearer titles went back to the originals in a channel’s latest videos
-- **Small fixes:** folder rules and names, drag count, games of lives, Other POV names
+## [3.2.0] - 2026-12-25
 
 **App**
 - **Better:** phone: updates install with one tap, without Android’s question
@@ -64,6 +47,25 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** text from the phone lost its line breaks in some Windows apps (PC only)
 - **Small fixes:** names on hover, button highlights, “0 files” row, mouse battery on unlock
 
+**Video** (PC only)
+- **Better:** a channel’s latest videos open smoothly: no flash, pictures all at once
+- **Fixed:** YouTube: “Go to a time” and the time of day on hover did nothing
+- **Fixed:** YouTube: subtitles went back off when they were slow to arrive
+- **Fixed:** black bars once the video window was no longer maximized
+- **Fixed:** Mark all as watched took every video, not only those shown
+- **Fixed:** Clear watched videos ignored the search and cleared them all
+- **Fixed:** the Follow button of a channel’s latest videos couldn’t be confirmed
+- **Fixed:** an old watched video could come back as a new one
+- **Fixed:** pop-ups for videos you had already added, queued or opened
+- **Fixed:** a video added to a full Queue disappeared from it
+- **Fixed:** Cancel while a channel or playlist was being looked up still added it
+- **Fixed:** Twitch videos taken for subscribers only when Twitch was busy
+- **Fixed:** a double click on a video opened its window twice
+- **Fixed:** Other POV: a slow search could play the wrong streamer
+- **Fixed:** the next episode sometimes didn’t join the Queue
+- **Fixed:** clearer titles went back to the originals in a channel’s latest videos
+- **Small fixes:** folder rules and names, drag count, games of lives, Other POV names
+
 **Mail** (PC only)
 - **Better:** emails with slow web images show without waiting for them
 - **Fixed:** the end of some emails was missing, mostly from Apple Mail
@@ -76,17 +78,6 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** big attached files failed on a slow connection
 - **Small fixes:** returned emails say why, blank newsletters, quick Mark as unread
 
-**Games**
-- **Fixed:** a game you put back in To buy left it again if you own it on Steam
-- **Fixed:** no price on a game you had just added to To buy
-- **Fixed:** a dragged game drifted from the mouse when the scale isn’t 100% (PC only)
-- **Fixed:** a trailer’s sound went on after closing SyncR to the tray (PC only)
-- **Fixed:** price chart and next sales out of date after days without a restart
-- **Fixed:** Steam stayed unconnected if you closed Settings right after pasting
-- **Fixed:** “Not sold” on every game while Steam was down
-- **Fixed:** HowLongToBeat times and price charts missing after a brief hiccup
-- **Small fixes:** Steam messages in French, window of a game removed on the other device
-
 **Notes**
 - **Better:** going from one note to another is about twice as fast with long notes
 - **Fixed:** “3.” then Enter could change the numbers of the list just above
@@ -98,11 +89,6 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a tab opened while “Delete note?” was showing got lost
 - **Fixed:** strange signs instead of accents on some link cards
 
-**Board**
-- **Fixed:** dragged cards didn’t follow the mouse when the app scale isn’t 100%
-- **Fixed:** a new card moved into a group opened for editing again
-- **Fixed:** Undo did nothing for a card deleted right after you made it
-
 **Reminders**
 - **Better:** Postpone and Move also understand “1er janvier” and “dec 24th”
 - **Fixed:** all-day alerts an hour early or late around a clock change
@@ -112,11 +98,27 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** disconnecting Google Calendar signed out Mail and your other devices too
 - **Small fixes:** alerts right after connecting Google Calendar, message on an empty list
 
+**Games**
+- **Fixed:** a game you put back in To buy left it again if you own it on Steam
+- **Fixed:** no price on a game you had just added to To buy
+- **Fixed:** a dragged game drifted from the mouse when the scale isn’t 100% (PC only)
+- **Fixed:** a trailer’s sound went on after closing SyncR to the tray (PC only)
+- **Fixed:** price chart and next sales out of date after days without a restart
+- **Fixed:** Steam stayed unconnected if you closed Settings right after pasting
+- **Fixed:** “Not sold” on every game while Steam was down
+- **Fixed:** HowLongToBeat times and price charts missing after a brief hiccup
+- **Small fixes:** Steam messages in French, window of a game removed on the other device
+
 **Sync**
 - **Fixed:** red cloud when your two devices sent something at the same moment
 - **Fixed:** a cut connection made the next sync send the same things again
 - **Fixed:** signing in to another Dropbox account now asks for its passphrase
 - **Small fixes:** green tint cut short, lock screen stuck as the PIN lock goes off
+
+**Board**
+- **Fixed:** dragged cards didn’t follow the mouse when the app scale isn’t 100%
+- **Fixed:** a new card moved into a group opened for editing again
+- **Fixed:** Undo did nothing for a card deleted right after you made it
 
 ## [3.1.0] - 2026-12-24
 

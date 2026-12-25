@@ -4,24 +4,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
-**Vidéo** (PC uniquement)
-- **Amélioré :** les dernières vidéos d’une chaîne s’ouvrent en douceur : sans flash, images d’un coup
-- **Corrigé :** YouTube : « Aller à un moment » et l’heure au survol ne faisaient rien
-- **Corrigé :** YouTube : les sous-titres lents à arriver s’éteignaient aussitôt
-- **Corrigé :** bandes noires quand la fenêtre vidéo n’était plus agrandie
-- **Corrigé :** Tout marquer comme vu prenait toutes les vidéos, pas seulement celles affichées
-- **Corrigé :** Effacer les vidéos vues ignorait la recherche et les effaçait toutes
-- **Corrigé :** le bouton Suivre des dernières vidéos d’une chaîne ne pouvait pas être validé
-- **Corrigé :** une ancienne vidéo déjà vue pouvait revenir comme nouvelle
-- **Corrigé :** alertes pour des vidéos déjà ajoutées, mises en file ou ouvertes
-- **Corrigé :** une vidéo ajoutée à une file d’attente pleine en disparaissait
-- **Corrigé :** Annuler pendant la recherche d’une chaîne ou d’une playlist l’ajoutait quand même
-- **Corrigé :** vidéos Twitch prises pour réservées aux abonnés quand Twitch était surchargé
-- **Corrigé :** un double clic sur une vidéo ouvrait sa fenêtre deux fois
-- **Corrigé :** Autre POV : une recherche lente pouvait lancer le mauvais streamer
-- **Corrigé :** l’épisode suivant ne rejoignait pas toujours la file d’attente
-- **Corrigé :** les titres plus clairs repartaient dans les dernières vidéos d’une chaîne
-- **Petites corrections :** règles et noms des dossiers, nombre de vidéos glissées, jeux des lives Twitch, noms d’Autre POV
+## [3.2.0] - 2026-12-25
 
 **Application**
 - **Amélioré :** téléphone : mises à jour en un appui, sans la question d’Android
@@ -64,6 +47,25 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** le texte du téléphone perdait ses sauts de ligne dans certaines applis Windows (PC uniquement)
 - **Petites corrections :** noms au survol, petits boutons, ligne « 0 fichier », batterie de la souris au déverrouillage
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** les dernières vidéos d’une chaîne s’ouvrent en douceur : sans flash, images d’un coup
+- **Corrigé :** YouTube : « Aller à un moment » et l’heure au survol ne faisaient rien
+- **Corrigé :** YouTube : les sous-titres lents à arriver s’éteignaient aussitôt
+- **Corrigé :** bandes noires quand la fenêtre vidéo n’était plus agrandie
+- **Corrigé :** Tout marquer comme vu prenait toutes les vidéos, pas seulement celles affichées
+- **Corrigé :** Effacer les vidéos vues ignorait la recherche et les effaçait toutes
+- **Corrigé :** le bouton Suivre des dernières vidéos d’une chaîne ne pouvait pas être validé
+- **Corrigé :** une ancienne vidéo déjà vue pouvait revenir comme nouvelle
+- **Corrigé :** alertes pour des vidéos déjà ajoutées, mises en file ou ouvertes
+- **Corrigé :** une vidéo ajoutée à une file d’attente pleine en disparaissait
+- **Corrigé :** Annuler pendant la recherche d’une chaîne ou d’une playlist l’ajoutait quand même
+- **Corrigé :** vidéos Twitch prises pour réservées aux abonnés quand Twitch était surchargé
+- **Corrigé :** un double clic sur une vidéo ouvrait sa fenêtre deux fois
+- **Corrigé :** Autre POV : une recherche lente pouvait lancer le mauvais streamer
+- **Corrigé :** l’épisode suivant ne rejoignait pas toujours la file d’attente
+- **Corrigé :** les titres plus clairs repartaient dans les dernières vidéos d’une chaîne
+- **Petites corrections :** règles et noms des dossiers, nombre de vidéos glissées, jeux des lives Twitch, noms d’Autre POV
+
 **Mail** (PC uniquement)
 - **Amélioré :** les e-mails aux images web lentes s’affichent sans les attendre
 - **Corrigé :** la fin de certains e-mails manquait, surtout ceux d’Apple Mail
@@ -76,17 +78,6 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** les gros fichiers joints échouaient avec une connexion lente
 - **Petites corrections :** e-mails non remis expliqués, newsletters vides, Marquer non lu rapide
 
-**Jeux**
-- **Corrigé :** un jeu remis dans À acheter en repartait si vous l’avez sur Steam
-- **Corrigé :** pas de prix sur un jeu tout juste ajouté à À acheter
-- **Corrigé :** un jeu glissé s’écartait de la souris si l’échelle n’est pas à 100 % (PC uniquement)
-- **Corrigé :** le son d’une bande-annonce continuait avec SyncR dans la zone de notification (PC uniquement)
-- **Corrigé :** graphique des prix et prochaines soldes dépassés après des jours sans redémarrer
-- **Corrigé :** Steam restait non connecté si vous fermiez les Paramètres juste après avoir collé
-- **Corrigé :** « Pas en vente » sur tous les jeux quand Steam était en panne
-- **Corrigé :** durées HowLongToBeat et graphiques des prix absents après un bref raté
-- **Petites corrections :** messages de Steam en français, fenêtre d’un jeu retiré sur l’autre appareil
-
 **Notes**
 - **Amélioré :** passer d’une longue note à une autre est environ deux fois plus rapide
 - **Corrigé :** « 3. » puis Entrée pouvait changer les numéros de la liste juste au-dessus
@@ -98,11 +89,6 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** un onglet ouvert pendant la question « Supprimer la note ? » était perdu
 - **Corrigé :** signes étranges à la place des accents sur certaines cartes de liens
 
-**Board**
-- **Corrigé :** les cartes glissées ne suivaient pas la souris si l’échelle n’est pas à 100 %
-- **Corrigé :** une nouvelle carte mise dans un groupe s’ouvrait de nouveau en modification
-- **Corrigé :** Annuler ne faisait rien pour une carte supprimée juste après sa création
-
 **Rappels**
 - **Amélioré :** Reporter et Déplacer comprennent aussi « 1er janvier » et « dec 24th »
 - **Corrigé :** alertes d’une journée entière décalées d’une heure autour d’un changement d’heure
@@ -112,11 +98,27 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** déconnecter Google Agenda déconnectait aussi Mail et vos autres appareils
 - **Petites corrections :** alertes dès la connexion à Google Agenda, message sur une liste vide
 
+**Jeux**
+- **Corrigé :** un jeu remis dans À acheter en repartait si vous l’avez sur Steam
+- **Corrigé :** pas de prix sur un jeu tout juste ajouté à À acheter
+- **Corrigé :** un jeu glissé s’écartait de la souris si l’échelle n’est pas à 100 % (PC uniquement)
+- **Corrigé :** le son d’une bande-annonce continuait avec SyncR dans la zone de notification (PC uniquement)
+- **Corrigé :** graphique des prix et prochaines soldes dépassés après des jours sans redémarrer
+- **Corrigé :** Steam restait non connecté si vous fermiez les Paramètres juste après avoir collé
+- **Corrigé :** « Pas en vente » sur tous les jeux quand Steam était en panne
+- **Corrigé :** durées HowLongToBeat et graphiques des prix absents après un bref raté
+- **Petites corrections :** messages de Steam en français, fenêtre d’un jeu retiré sur l’autre appareil
+
 **Synchronisation**
 - **Corrigé :** nuage rouge quand vos deux appareils envoyaient quelque chose en même temps
 - **Corrigé :** après une coupure, la synchro suivante renvoyait les mêmes choses
 - **Corrigé :** se connecter à un autre compte Dropbox demande maintenant sa phrase secrète
 - **Petites corrections :** teinte verte écourtée, verrouillage bloqué quand le code PIN est désactivé
+
+**Board**
+- **Corrigé :** les cartes glissées ne suivaient pas la souris si l’échelle n’est pas à 100 %
+- **Corrigé :** une nouvelle carte mise dans un groupe s’ouvrait de nouveau en modification
+- **Corrigé :** Annuler ne faisait rien pour une carte supprimée juste après sa création
 
 ## [3.1.0] - 2026-12-24
 
