@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-25
+
 **App**
 - **New:** phone: the purifier’s mini remote shows when a command is received
 - **New:** phone: open it with its own icon or shortcut (Settings → Air purifier)

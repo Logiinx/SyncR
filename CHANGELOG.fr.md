@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-25
+
 **Application**
 - **Nouveau :** téléphone : la mini-télécommande du purificateur montre qu’une commande est reçue
 - **Nouveau :** téléphone : ouvrez-la avec sa propre icône ou un raccourci (Paramètres → Purificateur d’air)
