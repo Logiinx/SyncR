@@ -15,7 +15,7 @@ vi.mock('../src/localState', () => ({
 const watchedSet: string[] = []
 let watchedChange = (_watched: boolean) => {} // the open video's Watched mark, ticked in the list
 // A Twitch stream's next part (videoParts.ts): on this device, and Twitch's answer
-const part = { id: 'twitch-456', platform: 'twitch' as const, title: 'Subathon, part 2', channelId: 'c', url: 'https://www.twitch.tv/videos/456', thumbnail: null, watched: false, duration: 7200, live: true }
+const part = { id: 'twitch-456', platform: 'twitch' as const, title: 'Subathon, part 2 | !sub', channelId: 'c', url: 'https://www.twitch.tv/videos/456', thumbnail: null, watched: false, duration: 7200, live: true }
 let knownPart: typeof part | null = null
 let askedPart: { part: typeof part | null; end: number | null } = { part: null, end: 0 }
 vi.mock('../src/videoParts', () => ({ PART_GAP: 30 * 60_000, knownNextPart: async () => knownPart, askNextPart: async () => askedPart }))
@@ -284,7 +284,7 @@ test('a double click on a video opens the window once', async () => {
 test('a stream’s next part plays on at its end, whatever the setting', async () => {
   knownPart = part
   await playLiveToItsEnd(true, false)
-  await vi.waitFor(() => expect(played()?.args.title).toBe('Subathon, part 2'))
+  await vi.waitFor(() => expect(played()?.args.title).toBe('Subathon, part 2 | !sub'))
   expect(calls.some((call) => call.command === 'close_video_player')).toBe(false)
 })
 
@@ -304,7 +304,7 @@ test('a part that can still come (a restart) is waited for at the end', async ()
   askedPart = { part, end: Date.now() } // the restart: Twitch has it a minute later
   await vi.advanceTimersByTimeAsync(60_000)
   vi.useRealTimers()
-  await vi.waitFor(() => expect(played()?.args.title).toBe('Subathon, part 2'))
+  await vi.waitFor(() => expect(played()?.args.title).toBe('Subathon, part 2 | !sub'))
 })
 
 test('no next part comes within 10 min: the usual end', async () => {

@@ -11,6 +11,7 @@ import { askNextPart, knownNextPart, PART_GAP } from './videoParts'
 import { nextInPlaylist } from './videoPlaylists'
 import { findPov, povNames, sameMoment, startOf, type PovFound } from './videoPov'
 import { nearlyDone, resumePosition, savePosition, videoClock } from './videoPositions'
+import { shortTitle } from './videoShortTitle'
 import { leaveQueue, queueOpened, queueStarted } from './videoQueue'
 import { isPcApp } from './platform'
 
@@ -1058,7 +1059,7 @@ function searchPart(video: PlayableVideo) {
       if (current !== video) return 'none'
       if (answer?.part) {
         partNext = answer.part
-        shownNext = { title: answer.part.title, thumbnail: answer.part.thumbnail }
+        shownNext = { title: shortTitle(answer.part), thumbnail: answer.part.thumbnail }
         const open = await invoke<boolean>('video_player_upcoming', { upcoming: shownNext }).catch(() => true)
         return open ? 'found' : 'closed'
       }
@@ -1091,7 +1092,7 @@ async function findNext(video: PlayableVideo, playlistId = playlist, list = upNe
 // The same for a video about to start, for its ⏭
 async function nextToShow(video: PlayableVideo, playlistId: string | null, after: UpNext[]): Promise<ShownNext> {
   const found = await findNext(video, playlistId, playlistId ? [] : after).catch(() => null)
-  return found ? { title: found.next.video.title, thumbnail: found.next.video.thumbnail ?? null } : null
+  return found ? { title: shortTitle(found.next.video), thumbnail: found.next.video.thumbnail ?? null } : null
 }
 
 function goNext(from: PlayableVideo, atEnd: boolean) {

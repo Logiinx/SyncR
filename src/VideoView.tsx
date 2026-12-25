@@ -32,6 +32,7 @@ import VideoLogo, { ChannelBadge, ChannelPicture } from './VideoLogo'
 import { LoadedList, VideoPlaceholders } from './VideoPlaceholders'
 import { playVideo, type UpNext } from './videoPlayer'
 import { linkIn, linksIn, onVideoSite, pasteAction, pasteActionDone, pasteLine, pasteLink, subscribePaste, type SkippedLink } from './videoPaste'
+import { shortTitle } from './videoShortTitle'
 import { hideChannel, isLive, showChannel, showOlder, showYours, tryAgain, useLatestVideos, useShownChannel, type LatestVideo, type ShownChannel } from './videoChannel'
 import { changePlaylist, playlistAddress, removePlaylist } from './videoPlaylists'
 import { resumePosition, useResumePosition } from './videoPositions'
@@ -194,7 +195,7 @@ function ListCard({ at, title, shows, videos, playlists = 0 }: ListCardContent &
       {shows('listLatest') && latest && (
         <>
           <span className="video-card-line">{t('Latest video: {day}', { day: videoDay(latest) })}</span>
-          <span className="video-card-latest">{latest.title}</span>
+          <span className="video-card-latest">{shortTitle(latest)}</span>
         </>
       )}
     </>
@@ -339,13 +340,15 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   const withCard = VIDEO_PIECES.some(shows)
   const resting = withCard && hover.open
   const moments = useMoments(video, resting && shows('videoMoments'))
-  // The card shows the whole title: no browser tooltip then. In the list, only on a title that's cut.
+  // The card shows the whole title: no browser tooltip then. In the list, only on a title that's cut
+  // or shown without its !commands.
   const tooltips = !withCard || !shows('videoDetails')
   const titleRef = useRef<HTMLSpanElement>(null)
+  const short = shortTitle(video)
   useLayoutEffect(() => {
     const title = titleRef.current
-    if (title && !tooltips) title.title = resting && !tile && title.scrollHeight > title.clientHeight + 1 ? video.title : ''
-  }, [resting, tile, tooltips, video.title])
+    if (title && !tooltips) title.title = resting && !tile && (short !== video.title || title.scrollHeight > title.clientHeight + 1) ? video.title : ''
+  }, [resting, tile, tooltips, short, video.title])
   const key = rowKey(video.id, playlistId, queued)
   // A playlist's name takes the channel's place (from): no channel picture then
   const channelIcon = from ? null : video.channelIcon
@@ -396,7 +399,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   )
   const texts = (grown: boolean) => (
     <span className="video-text">
-      <span ref={grown ? undefined : titleRef} className={grown && shows('videoDetails') ? 'video-title whole' : 'video-title'} title={tooltips ? video.title : undefined}>{video.title}</span>
+      <span ref={grown ? undefined : titleRef} className={grown && shows('videoDetails') ? 'video-title whole' : 'video-title'} title={tooltips ? video.title : undefined}>{grown && shows('videoDetails') ? video.title : short}</span>
       {latest ? dateLine : <span className="video-who">
         {channelIcon && (channelLink ? <span className="video-channel-link" {...channelLink}><ChannelBadge src={channelIcon} platform={video.platform} /></span> : <ChannelBadge src={channelIcon} platform={video.platform} />)}
         <span className="video-who-lines">
@@ -2445,7 +2448,7 @@ function VideoView() {
           x={moving.x}
           y={moving.y}
           onClose={() => setMoving(null)}
-          header={{ title: moving.video.title, subtitle: moving.video.channel }} // what was right-clicked, like Mail's
+          header={{ title: shortTitle(moving.video), subtitle: moving.video.channel }} // what was right-clicked, like Mail's
           // Its folder first (the suggested one, then the side list), then what to do with it, with
           // "Open in …" just above the red one, like every menu (mockup video-right-click-menus.html A)
           items={moving.latest && !moving.latest.inLists ? [

@@ -12,6 +12,7 @@ import { QUEUED_FADE_SECONDS, type QueuedNote } from './queuedNote'
 import { usePopupCardSize, type VideoAlert } from './videoAlerts'
 import VideoLogo from './VideoLogo'
 import { videoClock } from './videoPositions'
+import { shortTitle } from './videoShortTitle'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
 
 // New videos of bell channels in the desktop pop-up (videoAlerts.ts), below the emails. The same
@@ -78,7 +79,7 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
             <span className="video-alert-main">
               {video.thumbnail && <img className="video-alert-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" />}
               <span className="video-alert-text">
-                <span className="reminder-alert-text">{video.title}</span>
+                <span className="reminder-alert-text">{shortTitle(video)}</span>
                 {video.duration > 0 && <span className="reminder-alert-note">{videoClock(video.duration)}</span>}
               </span>
             </span>
@@ -111,7 +112,7 @@ function VideoRow({ shown: { video, channel }, fading, onAction }: {
         <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
           {video.thumbnail ? <img className="video-line-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" /> : <span className="video-line-thumb" />}
           <span className="card-line-name">{channel}</span>
-          <span className="card-line-text">{video.title}</span>
+          <span className="card-line-text">{shortTitle(video)}</span>
         </button>
         <LineButtons buttons={videoButtons(onAction)} />
       </div>
@@ -173,7 +174,7 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
             </span>
             <span className="video-alert-text">
               <span className="reminder-alert-text queued-heading">{note.already ? t('Already in the Queue') : t('Added to queue')}</span>
-              <span className="queued-title" title={video.title}>{video.title}</span>
+              <span className="queued-title" title={video.title}>{shortTitle(video)}</span>
               <span className="queued-meta">
                 <VideoLogo platform={video.platform} size={12} />
                 <span className="mail-alert-account" title={note.channel}>{note.channel}</span>
