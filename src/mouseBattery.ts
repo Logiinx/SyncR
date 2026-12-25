@@ -75,7 +75,6 @@ export function startMouseBattery() {
   const left = loadLowAlert()
   const evening = eveningNow(Date.now(), current.evening)
   if (!current.on || !left?.evening || evening === null || eveningNow(left.at, current.evening) !== evening) saveLowAlert(null)
-  if (current.on) send()
   // The strip's tooltip, in the app's language: after each check and when the language changes
   let latest: MouseBatteryStatus | null = null
   const sendTip = () => {
@@ -87,6 +86,7 @@ export function startMouseBattery() {
     sendTip()
     checkLow(event.payload)
   })
+  if (current.on) send() // after listening: the next check comes only a minute after the first
   onLanguageChange(sendTip)
 }
 

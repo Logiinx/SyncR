@@ -38,7 +38,7 @@ async function start(settings: Record<string, unknown> = { on: true, low: 15, ev
 
 // One check's answer (null: no answer)
 function check(percent: number | null, charging = false) {
-  const last = percent === null ? null : { percent, charging, millivolts: 3800, at: 0 }
+  const last = percent === null ? null : { percent, charging, millivolts: 3800, at: Date.now() }
   env.handlers.get('mouse-battery')!({ payload: { last, answering: percent !== null } })
 }
 

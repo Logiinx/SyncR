@@ -211,7 +211,7 @@ fn run(app: AppHandle, receiver: Receiver<()>) {
 // Like recv_timeout, but also ends when the pointer moves: Ok(true)
 fn wait_or_pointer(receiver: &Receiver<()>, wait: Duration) -> Result<bool, RecvTimeoutError> {
   let end = Instant::now() + wait;
-  let start = pointer();
+  let mut start = pointer();
   loop {
     let left = end.saturating_duration_since(Instant::now());
     if left.is_zero() {
@@ -222,10 +222,10 @@ fn wait_or_pointer(receiver: &Receiver<()>, wait: Duration) -> Result<bool, Recv
       Err(RecvTimeoutError::Timeout) => {}
       Err(gone) => return Err(gone),
     }
-    if let (Some(before), Some(now)) = (start, pointer()) {
-      if before != now {
-        return Ok(true);
-      }
+    match (start, pointer()) {
+      (Some(before), Some(now)) if before != now => return Ok(true),
+      (None, now) => start = now, // the PC was locked: watched from here
+      _ => {}
     }
   }
 }

@@ -55,6 +55,15 @@ describe('readings kept', () => {
     expect(addReading(h, { at: 5, percent: 40, charging: false, mv: 0 })).toBe(h)
   })
 
+  test('a clock that was ahead: its readings go, the next ones are added', () => {
+    let h = feed(empty(), [[0, 90, true], [MIN, 80], [20 * MIN, 75]])
+    h = feed(h, [[20 * DAY, 70]]) // the clock jumped 20 days ahead
+    h = feed(h, [[30 * MIN, 70], [31 * MIN, 65]]) // and was set right
+    expect(h.readings.map((r) => r.at / MIN)).toEqual([0, 1, 20, 30, 31])
+    expect(h.cycles).toHaveLength(1)
+    expect(h.cycles[0]).toMatchObject({ unplugged: MIN, end: 31 * MIN, endPercent: 65 })
+  })
+
   test('readings older than 30 days go, cycles stay', () => {
     let h = feed(empty(), [[0, 90, true], [MIN, 80]])
     h = feed(h, [[31 * DAY, 20]])

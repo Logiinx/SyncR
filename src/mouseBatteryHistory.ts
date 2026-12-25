@@ -67,7 +67,13 @@ export function recordStatus(status: MouseBatteryStatus) {
 
 // Pure: the history with this reading in it (the same object when there's nothing to save)
 export function addReading(history: History, reading: Reading): History {
-  const readings = history.readings
+  let readings = history.readings
+  const latest = readings[readings.length - 1]
+  // The PC's clock was ahead when these were saved: they go, else nothing is added until that time comes
+  if (latest && latest.at - reading.at > EVERY) {
+    readings = readings.filter((r) => r.at < reading.at)
+    history = { readings, cycles: history.cycles.filter((c) => c.unplugged < reading.at).map((c) => (c.end > reading.at ? { ...c, end: reading.at } : c)) }
+  }
   const previous = readings[readings.length - 1]
   if (previous && reading.at <= previous.at) return history // the same check again
   const changed = !previous || previous.percent !== reading.percent || previous.charging !== reading.charging

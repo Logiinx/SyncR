@@ -69,7 +69,8 @@ struct MenuState {
   area: RECT,             // the monitor it covers (screen pixels)
   open_at: Option<(POINT, bool)>, // clicked while it was being made: opened there once its page is in (true: the pop-up)
   away: u32,              // seconds the mouse has been off the owner while it waits
-  making: u32,            // seconds it has been loading
+  making: u32,            // seconds it has been loading, or open without showing
+  menu: isize,            // the menu's own window (0: not built yet)
   made: u64,              // which menu (each one made gets the next number): a late one knows it's not wanted
 }
 const NO_AREA: RECT = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -81,6 +82,7 @@ static STATE: Mutex<MenuState> = Mutex::new(MenuState {
   open_at: None,
   away: 0,
   making: 0,
+  menu: 0,
   made: 0,
 });
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
@@ -104,6 +106,7 @@ fn gone(state: &mut MenuState) {
   state.open_at = None;
   state.away = 0;
   state.making = 0;
+  state.menu = 0;
 }
 
 // Open (for any owner: it covers the whole monitor). "On top" then leaves the menu above the
@@ -252,6 +255,12 @@ fn make(area: RECT, open_at: Option<(POINT, bool)>) {
     // pass for a full-screen app, and "Hide during full screen" hid its owner while it was open
     if let Ok(hwnd) = menu.hwnd() {
       let window = hwnd.0 as HWND;
+      {
+        let mut state = lock(&STATE);
+        if mine(&state) {
+          state.menu = window as isize;
+        }
+      }
       // window is the menu's, alive: it's only destroyed from this app's own calls
       unsafe {
         let style = GetWindowLongPtrW(window, GWL_EXSTYLE);
@@ -320,13 +329,15 @@ fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT, popup: bool) {
 
 // Every second, from each owner (window: its window, null when it has none now): a waiting menu
 // last readied by it goes once the mouse has been off it for KEPT seconds (no window: at once);
-// one still loading after LOAD_LIMIT seconds goes too
+// one still loading after LOAD_LIMIT seconds goes too, or clicked but not showing by then (its page
+// died while it waited): else no click would open it again until SyncR restarts
 pub fn away(owner: Owner, window: HWND) {
   let mut state = lock(&STATE);
   if state.owner != owner {
     return;
   }
-  if state.stage == Stage::Making {
+  let unseen = state.stage == Stage::Open && state.menu != 0 && unsafe { IsWindowVisible(state.menu as HWND) } == 0;
+  if state.stage == Stage::Making || unseen {
     state.making += 1;
     if state.making >= LOAD_LIMIT {
       state.stage = Stage::Closing;
@@ -415,6 +426,7 @@ pub fn widget_menu(app: AppHandle, action: String, choice: Option<serde_json::Va
       if state.stage != Stage::Making {
         return;
       }
+      state.making = 0;
       match state.open_at.take() {
         Some((mouse, popup)) => {
           state.stage = Stage::Open;
