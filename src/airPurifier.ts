@@ -12,11 +12,10 @@ export interface AirPurifierSettings {
   on: boolean
   refresh: number // seconds between readings (purifierLive.ts); 0: only when the remote is open
   filterAlert: number // filter life (%) at which the PC's pop-up warns (filterAlert.ts); 0: never
-  appIcon: boolean // phone: the mini remote has its own icon among the apps (PurifierEntry.kt)
 }
 
 const KEY = 'syncr.airPurifier'
-const DEFAULTS: AirPurifierSettings = { on: false, refresh: 60, filterAlert: 10, appIcon: false }
+const DEFAULTS: AirPurifierSettings = { on: false, refresh: 60, filterAlert: 10 }
 // Settings → Air purifier → Refresh readings (5 s: many requests to VeSync, it may slow the account down)
 export const REFRESH_CHOICES = [5, 15, 30, 60, 300, 900, 1800, 0]
 // Settings → Air purifier → Filter alert (0: Off)

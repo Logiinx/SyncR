@@ -94,7 +94,7 @@ fn main() {
     "phone_lock_open",
     "phone_lock_set",
     "phone_purifier_link",
-    "phone_purifier_icon",
+    "phone_purifier_entries",
     "phone_shared_cards",
     "phone_shared_card_saved",
     "phone_pairing",

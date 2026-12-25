@@ -1,0 +1,4 @@
+<resources>
+    <!-- The test app’s own one, beside the real one -->
+    <string name="app_name">Purifier Dev</string>
+</resources>

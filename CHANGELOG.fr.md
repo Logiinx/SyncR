@@ -4,6 +4,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** téléphone : la mini-télécommande du purificateur a sa propre petite app, pour les panneaux d’apps
+- **Changé :** téléphone : Paramètres → Purificateur d’air : deux interrupteurs, sa propre app et son raccourci
+
 ## [3.2.1] - 2026-12-25
 
 **Application**

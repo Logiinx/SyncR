@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The updater hands the new APK to Android's installer (UpdaterPlugin.kt) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Settings → Air purifier removes the small "Purifier" app (PurifierApp.kt), Android asks -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Android 12+: SyncR updates itself without Android asking each time -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Android 17+: the link with the PC on the home Wi-Fi ("Nearby devices", PhonePlugin.kt) -->
@@ -47,9 +49,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <!-- Android's own "Open" (after an install, App info) takes this one first: never
-                     the "Purifier" icon below, which is an app icon of SyncR too -->
-                <category android:name="android.intent.category.INFO" />
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
@@ -175,7 +174,8 @@
 
         <!-- The purifier's mini remote without the tile (PurifierEntry.kt): one at a time, its own
              task, so SyncR doesn't come forward. configChanges: folding the phone keeps it open.
-             Exported: home screens and One Hand Operation start it themselves. -->
+             Exported: home screens, One Hand Operation and the small "Purifier" app (purifier/,
+             which knows it by this name) start it themselves. -->
         <activity
             android:name=".PurifierEntry"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode"
@@ -187,20 +187,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity="" />
-        <!-- Its icon among the apps: off until Settings → Air purifier turns it on -->
-        <activity-alias
-            android:name=".PurifierIcon"
-            android:targetActivity=".PurifierEntry"
-            android:label="@string/purifier_tile"
-            android:icon="@drawable/ic_purifier_app"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <!-- Its shortcut, in Android's list of shortcuts to add -->
+        <!-- Its shortcut, in Android's list of shortcuts to add (Settings → Air purifier can hide it) -->
         <activity
             android:name=".PurifierShortcut"
             android:label="@string/purifier_tile"

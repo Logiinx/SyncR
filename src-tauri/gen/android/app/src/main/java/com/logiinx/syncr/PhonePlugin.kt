@@ -43,8 +43,9 @@ class PurifierLinkArgs {
 }
 
 @InvokeArg
-class PurifierIconArgs {
-  var on = false
+class PurifierEntriesArgs {
+  var app: Boolean? = null
+  var shortcut: Boolean? = null
 }
 
 @InvokeArg
@@ -218,14 +219,26 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  // The purifier's own icon among the phone's apps (PurifierEntry.kt)
+  // { app, shortcut }: the mini remote's own app installed, its shortcut offered (PurifierApp.kt).
+  // With one of them given: changes it first (app: answers once Android's question is answered)
+  private val purifierApp by lazy { PurifierApp(activity) }
+
   @Command
-  fun purifierIcon(invoke: Invoke) {
+  fun purifierEntries(invoke: Invoke) {
+    val answer = { failed: String? ->
+      if (failed != null) invoke.reject(failed)
+      else invoke.resolve(JSObject().put("app", purifierApp.installed).put("shortcut", purifierApp.shortcutOn))
+    }
     try {
-      PurifierEntry.showIcon(activity, invoke.parseArgs(PurifierIconArgs::class.java).on)
-      invoke.resolve()
+      val args = invoke.parseArgs(PurifierEntriesArgs::class.java)
+      args.shortcut?.let { purifierApp.shortcutOn = it }
+      when (args.app) {
+        null, purifierApp.installed -> answer(null)
+        true -> purifierApp.install(answer)
+        false -> purifierApp.remove(answer)
+      }
     } catch (error: Exception) {
-      invoke.reject(error.message ?: "purifier icon")
+      answer(error.message ?: "purifier entries")
     }
   }
 

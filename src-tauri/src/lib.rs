@@ -667,7 +667,7 @@ pub fn run() {
       phone_service::phone::phone_lock_open,
       phone_service::phone::phone_lock_set,
       phone_service::phone::phone_purifier_link,
-      phone_service::phone::phone_purifier_icon,
+      phone_service::phone::phone_purifier_entries,
       phone_service::phone::phone_shared_cards,
       phone_service::phone::phone_shared_card_saved,
       phone_service::phone::phone_pairing,

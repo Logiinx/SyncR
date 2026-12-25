@@ -1,3 +1,4 @@
 include ':app'
+include ':purifier' // the small "Purifier" app, inside SyncR's APK
 
 apply from: 'tauri.settings.gradle'

@@ -103,4 +103,30 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
 }
 
+// The small "Purifier" app (purifier/) goes inside SyncR's APK as assets/purifier.apk
+abstract class CopyPurifierApp : DefaultTask() {
+    @get:InputDirectory
+    abstract val built: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val apk = built.get().asFile.listFiles { file -> file.extension == "apk" }!!.single()
+        apk.copyTo(assets.get().file("purifier.apk").asFile, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val type = variant.buildType!!
+        val copy = tasks.register<CopyPurifierApp>("copyPurifierApp${variant.name.replaceFirstChar { it.uppercase() }}") {
+            dependsOn(":purifier:assemble${type.replaceFirstChar { it.uppercase() }}")
+            built.set(rootProject.layout.projectDirectory.dir("purifier/build/outputs/apk/$type"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyPurifierApp::assets)
+    }
+}
+
 apply(from = file("tauri.build.gradle.kts"))

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import SecretField from './SecretField'
 import { FILTER_ALERT_LEVELS, REFRESH_CHOICES, problemText, refreshText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'
@@ -28,12 +29,51 @@ export default function AirPurifierSection() {
       <fieldset className="settings-part" disabled={!settings.on}>
         <h4 className="settings-card-sub">{t('VeSync account')}</h4>
         {account?.signedIn ? <SignedIn email={account.email} on={settings.on} /> : <SignInRows email={account?.email ?? ''} />}
-        {isAndroidApp() && (
-          <SettingRow label={t('Purifier icon among your apps')} desc={t('Opens the mini remote, also from One Hand Operation.')}>
-            <input type="checkbox" checked={settings.appIcon} onChange={(e) => saveAirPurifier({ appIcon: e.target.checked })} />
-          </SettingRow>
-        )}
+        {isAndroidApp() && <MiniRemoteRows />}
       </fieldset>
+    </>
+  )
+}
+
+// Phone: how the mini remote opens, besides its tile (mockup purifier-own-app.html, A). Both are
+// Android's own state (PurifierApp.kt), so read again when SyncR comes back in front: the small app
+// can be removed from the home screen, and Android's question may close without an answer.
+type Entries = { app: boolean; shortcut: boolean }
+
+function MiniRemoteRows() {
+  const [entries, setEntries] = useState<Entries | null>(null)
+  const [failed, setFailed] = useState(false) // installing or removing the small app
+
+  const ask = useCallback((change: Partial<Entries> = {}) => invoke<Entries>('phone_purifier_entries', change).then(setEntries), [])
+
+  useEffect(() => {
+    const look = () => void ask().catch((error) => console.error('Purifier entries:', error))
+    look()
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [ask])
+
+  function change(change: Partial<Entries>) {
+    setFailed(false)
+    ask(change).catch((error) => {
+      console.error('Purifier entries:', error)
+      if (change.app !== undefined) setFailed(true)
+    })
+  }
+
+  return (
+    <>
+      <h4 className="settings-card-sub">{t('Mini remote')}</h4>
+      <SettingRow
+        label={t('Its own app')}
+        desc={t('A small “Purifier” app, for One Hand Operation’s app panel.')}
+        status={failed ? { ok: false, text: t('It didn’t work: try again') } : null}
+      >
+        <input type="checkbox" disabled={!entries} checked={!!entries?.app} onChange={(e) => change({ app: e.target.checked })} />
+      </SettingRow>
+      <SettingRow label={t('Its shortcut')} desc={t('“Purifier” in Android’s list of shortcuts, for a swipe or the home screen.')}>
+        <input type="checkbox" disabled={!entries} checked={!!entries?.shortcut} onChange={(e) => change({ shortcut: e.target.checked })} />
+      </SettingRow>
     </>
   )
 }

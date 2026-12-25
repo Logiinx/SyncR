@@ -1047,8 +1047,13 @@ export const settings = {
     'Seulement quand la page Purificateur d’air est ouverte ; aussi à son ouverture ou au retour dans SyncR.',
   'Very often (5 s) means many requests to VeSync, which might slow your account down.':
     'Très souvent (5 s), cela fait beaucoup de requêtes à VeSync, qui pourrait ralentir votre compte.',
-  'Purifier icon among your apps': 'Icône Purificateur parmi vos apps',
-  'Opens the mini remote, also from One Hand Operation.': 'Ouvre la mini-télécommande, aussi depuis One Hand Operation.',
+  'Mini remote': 'Mini-télécommande',
+  'Its own app': 'Sa propre app',
+  'A small “Purifier” app, for One Hand Operation’s app panel.': 'Une petite app « Purificateur », pour le panneau d’apps de One Hand Operation.',
+  'It didn’t work: try again': 'Cela n’a pas marché : réessayez',
+  'Its shortcut': 'Son raccourci',
+  '“Purifier” in Android’s list of shortcuts, for a swipe or the home screen.':
+    '« Purificateur » dans la liste des raccourcis d’Android, pour un geste ou l’écran d’accueil.',
   // The remote (PurifierRemote.tsx)
   'Air purifier settings': 'Paramètres Purificateur d’air',
   'Air quality': 'Qualité de l’air',

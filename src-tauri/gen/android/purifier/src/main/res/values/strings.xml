@@ -1,0 +1,5 @@
+<resources>
+    <!-- French in values-fr -->
+    <string name="app_name">Purifier</string>
+    <string name="no_syncr">SyncR isn’t on this phone</string>
+</resources>

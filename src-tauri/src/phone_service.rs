@@ -539,10 +539,11 @@ pub mod phone {
     run_with(&plugin, "purifierLink", json!({ "link": link })).await.map(|_| ())
   }
 
-  /// The purifier's own icon among the phone's apps, shown or not (PurifierEntry.kt)
+  /// { app, shortcut }: is the mini remote's own small app installed, its shortcut offered
+  /// (PurifierApp.kt). Given one of them, changes it first; for the app, Android asks the user.
   #[tauri::command]
-  pub async fn phone_purifier_icon(plugin: State<'_, PhonePlugin>, on: bool) -> Result<(), String> {
-    run_with(&plugin, "purifierIcon", json!({ "on": on })).await.map(|_| ())
+  pub async fn phone_purifier_entries(plugin: State<'_, PhonePlugin>, app: Option<bool>, shortcut: Option<bool>) -> Result<Value, String> {
+    run_with(&plugin, "purifierEntries", json!({ "app": app, "shortcut": shortcut })).await
   }
 
   #[derive(Deserialize)]
