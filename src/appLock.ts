@@ -83,7 +83,11 @@ export function startAppLock(atStart: boolean) {
     const { lockAway, lockWithWindows } = loadBackground()
     invoke('lock_config', { on: pinLockOn(), away: lockAway, withWindows: lockWithWindows }).catch(console.error)
   }
-  onPinLockChange(follow)
+  onPinLockChange(() => {
+    // Locked just as the PIN lock was being turned off: no PIN would open the cover anymore
+    if (covered && !pinLockOn()) unlocked()
+    follow()
+  })
   onBackgroundChange(follow)
   follow()
 }

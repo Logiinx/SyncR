@@ -5,7 +5,7 @@ import { Check, RefreshCw, Unplug } from 'lucide-react'
 import { startAutoSync, stopAutoSync, syncByUser } from './autoSync'
 import { currentZoom } from './appearance'
 import ContextMenu from './ContextMenu'
-import { dropOldKey } from './crypto'
+import { dropOldKey, forgetForeignKey } from './crypto'
 import Dialog from './Dialog'
 import { finishConnect, isDropboxReturn } from './dropbox'
 import { finishConnect as finishGoogleConnect } from './google'
@@ -113,7 +113,7 @@ function SyncButton() {
     // `params`: an answer the Android app got through a link (signIn.ts), else the address.
     const finishSignIns = (params?: URLSearchParams) => {
       const justConnected = isDropboxReturn(params)
-      finishConnect(params)
+      finishConnect(params, forgetForeignKey)
         .then((error) => {
           setSignInError(error)
           if (justConnected && !error) setAskPassphrase(true) // (shows if there's no key here yet)

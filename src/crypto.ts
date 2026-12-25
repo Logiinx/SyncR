@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import { fromBase64, toBase64 } from './base64'
 import { db } from './db'
-import { download, upload } from './dropbox'
+import { download, listFolder, upload } from './dropbox'
 import { getSecret, setSecret, SYNC_KEY_SECRET } from './secrets'
 import { refreshPassphraseBox } from './pinLock' // (pinLock.ts imports this file too: both only call each other later)
 import { isPcApp, sealsLocalData } from './platform'
@@ -136,6 +136,26 @@ function refreshPinLock(key: CryptoKey, file: CryptoFile) {
 export const passphraseKey = (passphrase: string, salt: string, iterations: number) =>
   deriveKey(passphrase, fromBase64(salt), iterations)
 
+// True if the key belongs to the passphrase this file was made with
+async function keyFits(key: CryptoKey, file: CryptoFile) {
+  try {
+    return new TextDecoder().decode(await decrypt(key, fromBase64(file.check))) === CHECK_TEXT
+  } catch {
+    return false
+  }
+}
+
+// Just signed in to Dropbox with a key still here (Dropbox had ended the sign-in; Disconnect forgets
+// the key). Another account: the key goes, or everything would be sent locked with a key that no
+// passphrase there opens. No crypto.json but notes: kept, it may be all that opens them.
+export async function forgetForeignKey() {
+  const key = await getKey()
+  if (!key) return
+  const raw = await download(CRYPTO_FILE)
+  const fits = raw ? await keyFits(key, JSON.parse(new TextDecoder().decode(raw))) : (await listFolder('/notes')).length > 0
+  if (!fits) await forgetKey()
+}
+
 // The passphrase's salt and slow-key setting (Dropbox), if this device's sync key belongs to it.
 // null without sync, or if Dropbox can't be reached.
 export async function passphraseSettings() {
@@ -143,11 +163,7 @@ export async function passphraseSettings() {
   const raw = key && (await download(CRYPTO_FILE).catch(() => null))
   if (!key || !raw) return null
   const file: CryptoFile = JSON.parse(new TextDecoder().decode(raw))
-  try {
-    if (new TextDecoder().decode(await decrypt(key, fromBase64(file.check))) !== CHECK_TEXT) return null
-  } catch {
-    return null
-  }
+  if (!(await keyFits(key, file))) return null
   return { salt: file.salt, iterations: file.iterations }
 }
 
@@ -157,12 +173,7 @@ export async function unlock(passphrase: string) {
   if (!raw) throw new Error(t('No passphrase found in Dropbox'))
   const file: CryptoFile = JSON.parse(new TextDecoder().decode(raw))
   const key = await deriveKey(passphrase, fromBase64(file.salt), file.iterations)
-  try {
-    const text = new TextDecoder().decode(await decrypt(key, fromBase64(file.check)))
-    if (text !== CHECK_TEXT) return false
-  } catch {
-    return false
-  }
+  if (!(await keyFits(key, file))) return false
   await saveKey(key)
   refreshPinLock(key, file)
   return true

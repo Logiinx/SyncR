@@ -39,6 +39,8 @@ export const SyncEdits = Extension.create({
   },
 })
 
+const ends = new WeakMap<EditorView, ReturnType<typeof setTimeout>>()
+
 // Call right after the editor took the new version; before = what it showed until then
 export function showSyncEdits(editor: Editor, before: JSONContent) {
   if (!animationsOn() || editor.isDestroyed) return
@@ -55,9 +57,11 @@ export function showSyncEdits(editor: Editor, before: JSONContent) {
   )
   if (decorations.length === 0) return
   view.dispatch(view.state.tr.setMeta(key, DecorationSet.create(doc, decorations)).setMeta('addToHistory', false))
-  setTimeout(() => {
+  clearTimeout(ends.get(view)) // an earlier edit's end would cut this one short
+  const end = () => {
     if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, null).setMeta('addToHistory', false))
-  }, SHOWN_MS)
+  }
+  ends.set(view, setTimeout(end, SHOWN_MS))
 }
 
 // A change inside a closed section can't be seen: the section's title glows instead, once (the

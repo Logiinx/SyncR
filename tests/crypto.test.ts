@@ -20,6 +20,7 @@ vi.mock('../src/dropbox', () => ({
     env.dropbox.set(path, data)
     return 'rev'
   },
+  listFolder: async (folder: string) => [...env.dropbox.keys()].filter((path) => path.startsWith(`${folder}/`)),
 }))
 vi.mock('../src/secrets', () => ({
   SYNC_KEY_SECRET: 'sync-key',
@@ -179,6 +180,39 @@ describe('passphrase', () => {
       await one.forgetKey()
       expect(await one.getKey()).toBeUndefined()
     }
+  })
+})
+
+// Signed out by Dropbox (not by Disconnect): this device still has its key when it signs in again
+describe('signing in again with a key still here', () => {
+  test('the same Dropbox: the key stays, no passphrase asked', async () => {
+    const pc = await device(true)
+    await pc.createPassphrase(PASSPHRASE)
+    await pc.forgetForeignKey()
+    expect(await pc.getKey()).toBeDefined()
+  })
+
+  test('another account, with its own passphrase or none: the key goes, the passphrase is asked', async () => {
+    const pc = await device(true)
+    await pc.createPassphrase(PASSPHRASE)
+    env.dropbox.clear()
+    await pc.forgetForeignKey()
+    expect(await pc.getKey()).toBeUndefined()
+
+    await pc.createPassphrase(PASSPHRASE)
+    env.dropbox.clear()
+    await (await device(false)).createPassphrase('another passphrase')
+    await pc.forgetForeignKey()
+    expect(await pc.getKey()).toBeUndefined()
+  })
+
+  test('only crypto.json is missing, the notes are there: the key stays, nothing else opens them', async () => {
+    const pc = await device(true)
+    await pc.createPassphrase(PASSPHRASE)
+    env.dropbox.clear()
+    env.dropbox.set('/notes/a', new Uint8Array([1]))
+    await pc.forgetForeignKey()
+    expect(await pc.getKey()).toBeDefined()
   })
 })
 
