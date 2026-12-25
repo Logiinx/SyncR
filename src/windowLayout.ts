@@ -1,13 +1,12 @@
 import { useSyncExternalStore } from 'react'
-import { liveQuery } from 'dexie'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { changed, db } from './db'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
 import { currentZoom } from './appearance'
 import { ICON_SIZES, pngs, validIcons, type Icon, type Icons } from './appIcons'
 import { subscribe as onLanguageChange, t } from './i18n'
+import { syncedList } from './syncedList'
 
 // Window Layout module (PC, Settings → Window Layout): saved places for other apps' windows. The
 // work is in Rust (window_layout.rs): Ctrl+Alt+S there sends the window in front here, which adds
@@ -46,7 +45,7 @@ interface Settings {
 }
 
 const KEY = 'syncr.windowLayout' // on or off and hideBorders, this device
-const SETTING = 'windowlayout' // the list (lower case: Dropbox lists file names in lower case)
+const list = syncedList('windowlayout') // lower case: Dropbox lists file names in lower case
 
 const device = read<{ on?: boolean; hideBorders?: boolean }>(KEY, {})
 let current: Settings = { on: device.on === true, hideBorders: device.hideBorders === true, apps: [] }
@@ -92,9 +91,7 @@ export function deleteWindowApp(id: string) {
 
 async function saveApps(apps: WindowApp[]) {
   update({ apps })
-  const change = { value: apps, updatedAt: Date.now() }
-  if (!(await db.settings.update(SETTING, change))) await db.settings.put({ name: SETTING, ...change })
-  changed()
+  await list.save(apps)
 }
 
 let sentZoom = 0 // SyncR's scale in the last config (the icon sizes follow it)
@@ -207,9 +204,9 @@ function moreIcons({ id, icons, wanted }: { id: string; icons: Icon[]; wanted: n
 // Also in the dev server, to try Settings in the pane (nothing is sent there).
 export function followWindowLayout() {
   if (!isPcApp() && !import.meta.env.DEV) return
-  liveQuery(() => db.settings.get(SETTING)).subscribe((row) => {
+  list.follow((value) => {
     loaded = true
-    update({ apps: validApps(row?.value) })
+    update({ apps: validApps(value) })
   })
   if (isPcApp()) {
     void listen<Saved>('window-layout-saved', (event) => saved(event.payload))

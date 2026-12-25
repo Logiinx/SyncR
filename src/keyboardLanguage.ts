@@ -1,12 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { liveQuery } from 'dexie'
 import { invoke } from '@tauri-apps/api/core'
 import { validIcons, type Icons } from './appIcons'
-import { changed, db } from './db'
 import { capitalize, locale } from './i18n'
 import { read, write } from './localState'
 import { askOpenApps, pickAppFile, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
+import { syncedList } from './syncedList'
 
 // Keyboard language module (PC, Settings → Keyboard language). The work is in Rust
 // (keyboard_language.rs), two separate things:
@@ -43,7 +42,7 @@ interface Settings {
 }
 
 const KEY = 'syncr.keyboardLanguage' // on and appsOn, this device
-const SETTING = 'keyboardlanguage' // the list (lower case: Dropbox lists file names in lower case)
+const list = syncedList('keyboardlanguage') // lower case: Dropbox lists file names in lower case
 
 const device = read<{ on?: boolean; appsOn?: boolean }>(KEY, {})
 let current: Settings = { on: device.on === true, appsOn: device.appsOn === true, apps: [] }
@@ -81,9 +80,7 @@ function send() {
 
 async function saveApps(apps: LanguageApp[]) {
   update({ apps })
-  const change = { value: apps, updatedAt: Date.now() }
-  if (!(await db.settings.update(SETTING, change))) await db.settings.put({ name: SETTING, ...change })
-  changed()
+  await list.save(apps)
 }
 
 export function changeLanguageApp(id: string, change: Partial<LanguageApp>) {
@@ -169,5 +166,5 @@ export function startKeyboardLanguage() {
 // Main window, once the database is open (main.tsx): follows the list, also when sync brings it
 export function followLanguageApps() {
   if (!isPcApp()) return
-  liveQuery(() => db.settings.get(SETTING)).subscribe((row) => update({ apps: validApps(row?.value) }))
+  list.follow((value) => update({ apps: validApps(value) }))
 }

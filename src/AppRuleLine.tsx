@@ -102,6 +102,12 @@ interface TitleMatch {
 
 export function TitleRows({ app, about, onChange }: { app: TitleMatch; about: string; onChange: (change: Partial<TitleMatch>) => void }) {
   const [title, setTitle] = useState(app.title) // typed, saved when the box is left
+  // Another title came meanwhile (the window saved again, sync): leaving the box would bring the old one back
+  const [shown, setShown] = useState(app.title)
+  if (shown !== app.title) {
+    setShown(app.title)
+    setTitle(app.title)
+  }
   const saveTitle = () => {
     if (title.trim() && title.trim() !== app.title) onChange({ title: title.trim() })
     else setTitle(app.title) // emptied: back to the saved text

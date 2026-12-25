@@ -18,18 +18,21 @@ export function useMonitors(onRead?: (monitors: Monitor[], main: Monitor | null)
   const [main, setMain] = useState<Monitor | null>(null)
   const [names, setNames] = useState<ScreenName[]>([])
   useEffect(() => {
-    Promise.all([availableMonitors(), primaryMonitor()])
-      .then(([monitors, main]) => {
+    // All together: a screen clicked before its own name is known would be saved under the wrong one
+    const screenNames = isPcApp()
+      ? invoke<ScreenName[]>('screen_names').catch((error): ScreenName[] => {
+          console.error(error)
+          return []
+        })
+      : []
+    Promise.all([availableMonitors(), primaryMonitor(), screenNames])
+      .then(([monitors, main, names]) => {
+        setNames(names)
         setMonitors(monitors)
         setMain(main)
         onRead?.(monitors, main)
       })
       .catch((error) => console.error(error))
-    if (isPcApp()) {
-      invoke<ScreenName[]>('screen_names')
-        .then(setNames)
-        .catch((error) => console.error(error))
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, [])
   return { monitors, main, names }

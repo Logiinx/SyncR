@@ -1,15 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import { liveQuery } from 'dexie'
 import { invoke } from '@tauri-apps/api/core'
 import { setUpHelper } from './adminHelper'
 import { validIcons, type Icons } from './appIcons'
-import { changed, db } from './db'
 import type { PopupCorner } from './desktop'
 import { onHardwareChange, storedHardware } from './hardware'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { read, write } from './localState'
 import { askOpenApps, pickAppFile, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
+import { syncedList } from './syncedList'
 
 // Performance overlay module (PC, Settings → Performance overlay): over a full-screen game, a small
 // line with its frames per second (performance_overlay.rs, which finds the game and draws the line;
@@ -58,7 +57,7 @@ export const CORNERS: [PopupCorner, () => string][] = [
 ]
 
 const KEY = 'syncr.performanceOverlay'
-const SETTING = 'performanceoverlay' // the list (lower case: Dropbox lists file names in lower case)
+const list = syncedList('performanceoverlay') // the list (lower case: Dropbox lists file names in lower case)
 const DEFAULTS: PerformanceOverlaySettings = {
   on: false,
   size: 150,
@@ -162,11 +161,9 @@ export function togglePerformanceOverlay(on: boolean) {
   if (on) void setUpHelper(true)
 }
 
-async function saveApps(list: OverlayApp[]) {
-  showApps(list)
-  const change = { value: list, updatedAt: Date.now() }
-  if (!(await db.settings.update(SETTING, change))) await db.settings.put({ name: SETTING, ...change })
-  changed()
+async function saveApps(next: OverlayApp[]) {
+  showApps(next)
+  await list.save(next)
 }
 
 function showApps(list: OverlayApp[]) {
@@ -224,5 +221,5 @@ export function startPerformanceOverlay() {
     fahrenheit = now.fahrenheit
     if (current.on) send()
   })
-  liveQuery(() => db.settings.get(SETTING)).subscribe((row) => showApps(validApps(row?.value)))
+  list.follow((value) => showApps(validApps(value)))
 }
