@@ -532,6 +532,9 @@ fn place() {
 
 fn hide(local: &mut Local) {
   local.tooltip = None;
+  if !local.strip.is_null() {
+    widget_menu::away(Owner::SpotifyStrip, null_mut()); // a waiting menu goes with it
+  }
   taskbar::remove(std::mem::replace(&mut local.strip, null_mut()));
   local.drawn = None;
   local.open = 0.0;

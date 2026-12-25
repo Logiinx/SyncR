@@ -12,7 +12,8 @@
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use base64::Engine;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager as _};
@@ -36,9 +37,12 @@ mod volume;
 mod widget;
 
 const CHECK_EVERY: Duration = Duration::from_secs(1);
-// Spotify may give the new song's words before its cover: the cover is read again this many times
-// (one per check) after a song change, in case it was still the last song's
-const COVER_READS: u8 = 3;
+// Spotify may give the new song's words before its cover: the cover is read again at each check for
+// this long after a song change, in case it was still the last song's (a time, not a number of
+// checks: Windows' signals bring several within a moment)
+const COVER_FOR: Duration = Duration::from_secs(5);
+// Windows' media info not ready (the PC just started) or gone: asked again after this
+const MANAGER_RETRY: Duration = Duration::from_secs(3);
 const COVER_MAX: u32 = 4 * 1024 * 1024; // bytes; a cover is usually about 30 KB
 // The cover's pixels for the strip and the widget: this many on each side (the strip's largest,
 // 40 px, at 400% scale), made smaller by them as needed
@@ -144,14 +148,16 @@ pub struct Cover {
 
 // The settings while on (None: off), the song now, its cover's pixels, Spotify's volume (None:
 // unknown), the volume as the strip shows it while the wheel turns (the page's words, in its
-// language: "{percent}" stands for the number) and the reading thread's channel (dropping it ends
-// the thread)
+// language: "{percent}" stands for the number) and the reading thread's channel
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None);
 static SONG: Mutex<Option<Song>> = Mutex::new(None);
 static COVER: Mutex<Option<Arc<Cover>>> = Mutex::new(None);
 static VOLUME: Mutex<Option<u8>> = Mutex::new(None);
 static VOLUME_LINE: Mutex<String> = Mutex::new(String::new());
 static WORKER: Mutex<Option<Sender<Ask>>> = Mutex::new(None);
+// The number of the latest start or stop: a reading thread with another one ends at its next check.
+// (Its channel never closes by itself: Windows' signals keep a sender.)
+static RUNS: AtomicU64 = AtomicU64::new(0);
 static TIMELINE: Mutex<Option<Timeline>> = Mutex::new(None);
 // Just after a jump: until then, a place read far from it is Spotify not there yet (ignored)
 static JUMPED: Mutex<Option<Instant>> = Mutex::new(None);
@@ -479,6 +485,7 @@ pub fn strip_refresh() {
 pub fn spotify_config(app: AppHandle, config: Config) {
   let mut worker = lock(&WORKER);
   if !config.on {
+    RUNS.fetch_add(1, Ordering::SeqCst); // before the rest is emptied: the thread fills nothing after this
     *lock(&CONFIG) = None;
     *lock(&SONG) = None;
     *lock(&COVER) = None;
@@ -497,9 +504,10 @@ pub fn spotify_config(app: AppHandle, config: Config) {
   }
   let (sender, receiver) = mpsc::channel();
   let wake = sender.clone();
+  let number = RUNS.fetch_add(1, Ordering::SeqCst) + 1;
   strip::start();
   widget::start(app.clone());
-  std::thread::spawn(move || run(app, receiver, wake));
+  std::thread::spawn(move || run(app, receiver, wake, number));
   *worker = Some(sender);
 }
 
@@ -533,20 +541,44 @@ impl Drop for Followed {
   }
 }
 
-fn run(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
+// The module is still on, and this thread its latest
+fn current(number: u64) -> bool {
+  RUNS.load(Ordering::SeqCst) == number
+}
+
+// What the reading thread found, kept only while it's the current one: the module turned off
+// meanwhile emptied it, and it stays empty
+fn put<T>(number: u64, place: &Mutex<T>, value: T) {
+  let mut now = lock(place);
+  if current(number) {
+    *now = value;
+  }
+}
+
+fn run(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>, number: u64) {
   // COM for the volume (Windows' mixer); undone when the thread ends
   let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
-  read_loop(app, receiver, wake);
+  let mut told = false;
+  while current(number) {
+    match Manager::RequestAsync().and_then(|op| op.join()) {
+      Ok(manager) => read_loop(&app, &manager, &receiver, &wake, number),
+      Err(error) if !told => {
+        log::warn!("Spotify: Windows' media info isn't available: {error}");
+        told = true;
+      }
+      Err(_) => {}
+    }
+    if current(number) {
+      std::thread::sleep(MANAGER_RETRY);
+    }
+  }
   if com {
     unsafe { CoUninitialize() };
   }
 }
 
-fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
-  let Some(manager) = Manager::RequestAsync().and_then(|op| op.join()).ok() else {
-    log::warn!("Spotify: Windows' media info isn't available");
-    return;
-  };
+// Until the module is turned off, or Windows' media info stops answering (run asks for it again)
+fn read_loop(app: &AppHandle, manager: &Manager, receiver: &Receiver<Ask>, wake: &Sender<Ask>, number: u64) {
   // Apps playing something come or go: check now. The signals arrive on Windows' threads, so
   // they only send a message; the reading is done here.
   let signal = wake.clone();
@@ -556,13 +588,16 @@ fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
   }));
   let mut followed: Option<Followed> = None;
   let mut cover_key = String::new(); // the song whose cover was read (title, artist, album)
-  let mut cover_reads = 0u8;
+  let mut cover_until = Instant::now();
   let mut hold = video_pause::Hold::default();
-  loop {
-    let session = spotify_session(&manager);
+  while current(number) {
+    let (session, lost) = match spotify_session(manager) {
+      Ok(session) => (session, false),
+      Err(_) => (None, true),
+    };
     match (&session, &followed) {
       (None, Some(_)) => followed = None,
-      (Some(session), None) => followed = follow(session, &wake),
+      (Some(session), None) => followed = follow(session, wake),
       _ => {}
     }
     let mut song = session.as_ref().and_then(read_song);
@@ -571,30 +606,32 @@ fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
       let last = lock(&SONG).clone();
       if key != cover_key {
         cover_key = key;
-        cover_reads = COVER_READS;
+        cover_until = Instant::now() + COVER_FOR;
       } else if let Some(last) = last {
         song.cover = last.cover;
       }
-      if cover_reads > 0 {
-        cover_reads -= 1;
+      if song.cover.is_none() || Instant::now() < cover_until {
         if let Some((cover, pixels)) = session.as_ref().and_then(|session| read_cover(session, song.cover.as_deref())) {
           if let Some(pixels) = pixels {
-            *lock(&COVER) = Some(Arc::new(pixels));
+            put(number, &COVER, Some(Arc::new(pixels)));
           } else if song.cover.as_deref() != Some(cover.as_str()) {
-            *lock(&COVER) = None; // a new picture Windows couldn't decode
+            put(number, &COVER, None); // a new picture Windows couldn't decode
           }
           song.cover = Some(cover);
         }
       }
       if song.cover.is_none() {
-        *lock(&COVER) = None;
+        put(number, &COVER, None);
       }
     } else {
       cover_key.clear();
-      *lock(&COVER) = None;
+      put(number, &COVER, None);
     }
     let changed = {
       let mut shown = lock(&SONG);
+      if !current(number) {
+        break; // turned off meanwhile
+      }
       let changed = *shown != song;
       *shown = song.clone();
       changed
@@ -603,43 +640,43 @@ fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
     let open = |trailer: bool| {
       if trailer { app.get_webview(crate::trailer_player::TRAILER).is_some() } else { app.get_window(crate::video_window::VIDEO_WINDOW).is_some() }
     };
-    if let (Some(video_pause::Do::Play), Some(followed)) = (hold.check(open, Instant::now()), &followed) {
-      control(&followed.session, Ask::Play);
+    if let (Some(video_pause::Do::Play), Some(session)) = (hold.check(open, Instant::now()), &session) {
+      control(session, Ask::Play);
     }
     let volume = if session.is_some() { volume::read() } else { None };
-    let volume_changed = set_volume(volume);
+    let volume_changed = set_volume(number, volume);
     let timeline = session.as_ref().zip(song.as_ref()).and_then(|(session, song)| read_timeline(session, song.playing));
-    let timeline_changed = set_timeline(timeline);
+    let timeline_changed = set_timeline(number, timeline);
     if changed {
       let _ = app.emit("spotify", song);
     }
     if changed || volume_changed || timeline_changed {
       refresh();
     }
-    // A message: something changed (Windows' signals) or a button was clicked; closed: the
-    // module was turned off. Several at once: each click done, then one read.
-    let mut next = match receiver.recv_timeout(CHECK_EVERY) {
-      Ok(what) => Some(what),
-      Err(RecvTimeoutError::Timeout) => None,
-      Err(RecvTimeoutError::Disconnected) => break,
-    };
+    if lost {
+      break;
+    }
+    // A message: something changed (Windows' signals) or a button was clicked. Several at once:
+    // each click done, then one read. The session just read is asked, not the followed one, which
+    // may be of a Spotify closed and opened again since.
+    let mut next = receiver.recv_timeout(CHECK_EVERY).ok();
     while let Some(what) = next {
       match what {
         Ask::Volume(notches) => {
           if let Some(volume) = volume::change(notches) {
-            set_volume(Some(volume));
+            set_volume(number, Some(volume));
             refresh();
           }
         }
         Ask::Heard { trailer, video, heard } => {
           let on = lock(&CONFIG).as_ref().is_some_and(|config| config.pause_for_videos);
-          if let (Some(video_pause::Do::Pause), Some(followed)) = (hold.heard(trailer, video, heard, on), &followed) {
-            control(&followed.session, Ask::Pause);
+          if let (Some(video_pause::Do::Pause), Some(session)) = (hold.heard(trailer, video, heard, on), &session) {
+            control(session, Ask::Pause);
           }
         }
         what => {
-          if let Some(session) = followed.as_ref().map(|followed| &followed.session) {
-            control(session, what);
+          if session.as_ref().is_some_and(|session| !control(session, what)) {
+            followed = None; // followed again, in case it's another one by now
           }
         }
       }
@@ -653,31 +690,40 @@ fn read_loop(app: AppHandle, receiver: Receiver<Ask>, wake: Sender<Ask>) {
 }
 
 // true: it differs from the last one
-fn set_volume(volume: Option<u8>) -> bool {
+fn set_volume(number: u64, volume: Option<u8>) -> bool {
   let mut known = lock(&VOLUME);
+  if !current(number) {
+    return false;
+  }
   let changed = *known != volume;
   *known = volume;
   changed
 }
 
-// Kept unless it differs: by more than a second from where it's counted (Windows' own time steps),
-// or just after a jump, by more than JUMP_WAIT's guess (Spotify not there yet). true: it changed.
-fn set_timeline(read: Option<Timeline>) -> bool {
+// Kept unless it differs (same_place). true: it changed.
+fn set_timeline(number: u64, read: Option<Timeline>) -> bool {
   let mut known = lock(&TIMELINE);
+  if !current(number) {
+    return false;
+  }
   let jumped = lock(&JUMPED).is_some_and(|until| Instant::now() < until);
   let keep = match (*known, read) {
     (None, None) => true,
-    (Some(known), Some(read)) => {
-      let same = (known.length, known.playing, known.seekable, known.start) == (read.length, read.playing, read.seekable, read.start);
-      let off = (known.now() - read.now()).abs();
-      (same && off < 1.0) || (jumped && off > 2.0)
-    }
+    (Some(known), Some(read)) => same_place(&known, &read, jumped),
     _ => false,
   };
   if !keep {
     *known = read;
   }
   !keep
+}
+
+// The place read is no news: within a second of where it's counted (Windows' own time steps), or
+// just after a jump, far from it (Spotify not there yet). Another length: another song, always news.
+fn same_place(known: &Timeline, read: &Timeline, jumped: bool) -> bool {
+  let same = (known.length, known.playing, known.seekable, known.start) == (read.length, read.playing, read.seekable, read.start);
+  let off = (known.now() - read.now()).abs();
+  (same && off < 1.0) || (jumped && known.length == read.length && off > 2.0)
 }
 
 // Where Spotify is in the song, from Windows: its place when Windows last heard from it, counted
@@ -705,18 +751,19 @@ fn read_timeline(session: &Session, playing: bool) -> Option<Timeline> {
 }
 
 // Spotify's session among the apps Windows knows are playing something (its id is "Spotify.exe",
-// or longer for the Microsoft Store version)
-fn spotify_session(manager: &Manager) -> Option<Session> {
-  let sessions = manager.GetSessions().ok()?;
-  (0..sessions.Size().ok()?).filter_map(|i| sessions.GetAt(i).ok()).find(|session| {
+// or longer for the Microsoft Store version). An error: Windows' media info stopped answering.
+fn spotify_session(manager: &Manager) -> windows::core::Result<Option<Session>> {
+  let sessions = manager.GetSessions()?;
+  Ok((0..sessions.Size()?).filter_map(|i| sessions.GetAt(i).ok()).find(|session| {
     session.SourceAppUserModelId().is_ok_and(|id| id.to_string_lossy().to_lowercase().contains("spotify"))
-  })
+  }))
 }
 
-// Spotify does it (like the media keys); its new state comes back through its change signals
-fn control(session: &Session, what: Ask) {
+// Spotify does it (like the media keys); its new state comes back through its change signals.
+// false: it wasn't taken
+fn control(session: &Session, what: Ask) -> bool {
   let done = match what {
-    Ask::Check | Ask::Volume(_) | Ask::Heard { .. } => return,
+    Ask::Check | Ask::Volume(_) | Ask::Heard { .. } => return true,
     Ask::Toggle => session.TryTogglePlayPauseAsync(),
     Ask::Pause => session.TryPauseAsync(),
     Ask::Play => session.TryPlayAsync(),
@@ -724,9 +771,11 @@ fn control(session: &Session, what: Ask) {
     Ask::Next => session.TrySkipNextAsync(),
     Ask::Seek(place) => session.TryChangePlaybackPositionAsync(place),
   };
-  if !done.and_then(|op| op.join()).unwrap_or(false) {
+  let taken = done.and_then(|op| op.join()).unwrap_or(false);
+  if !taken {
     log::warn!("Spotify: the button wasn't taken");
   }
+  taken
 }
 
 fn follow(session: &Session, wake: &Sender<Ask>) -> Option<Followed> {
@@ -950,7 +999,10 @@ fn shrink(cover: &Cover, side: usize) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
-  use super::{clock, frame_colors, hue, main_color, shade, TINT};
+  use super::{clock, frame_colors, hue, main_color, put, same_place, shade, Timeline, RUNS, TINT};
+  use std::sync::atomic::Ordering;
+  use std::sync::Mutex;
+  use std::time::Instant;
 
   fn tint(pixels: &[u8]) -> Option<u32> {
     main_color(pixels).map(|main| shade(main, TINT))
@@ -1009,6 +1061,27 @@ mod tests {
     assert_eq!(frame_colors("cover", None), Some([0x2a2a2a; 2]));
     assert_eq!(frame_colors("coverFading", None), Some([0x2a2a2a; 2]));
     assert_eq!(frame_colors("none", main), None);
+  }
+
+  #[test]
+  fn just_after_a_jump_only_the_same_song_waits() {
+    let timeline = |at: f64, length: f64| Timeline { at, read: Instant::now(), length, start: 0, playing: false, seekable: true };
+    let jumped_to = timeline(100.0, 200.0);
+    assert!(same_place(&jumped_to, &timeline(20.0, 200.0), true)); // Spotify not there yet
+    assert!(!same_place(&jumped_to, &timeline(20.0, 200.0), false));
+    assert!(!same_place(&jumped_to, &timeline(0.0, 180.0), true)); // the next song
+    assert!(same_place(&jumped_to, &timeline(100.4, 200.0), false));
+  }
+
+  #[test]
+  fn a_thread_from_before_fills_nothing() {
+    let place = Mutex::new(0);
+    let number = RUNS.fetch_add(1, Ordering::SeqCst) + 1;
+    put(number, &place, 1);
+    assert_eq!(*place.lock().unwrap(), 1);
+    RUNS.fetch_add(1, Ordering::SeqCst); // turned off
+    put(number, &place, 2);
+    assert_eq!(*place.lock().unwrap(), 1);
   }
 
   #[test]

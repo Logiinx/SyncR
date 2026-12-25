@@ -31,7 +31,6 @@ const HOME: Line = Line { phase: Phase::Still, offset: 0.0, once: false };
 pub struct Scroll {
   song: Option<String>, // the song the lines belong to (a new one starts a trip)
   lines: [Line; 3],
-  hover: bool,
 }
 
 // One line as drawn: None = still (cut with "…"), else how far it slid and how much is past its
@@ -40,7 +39,7 @@ pub type Slid = Option<(f32, f32)>;
 
 impl Scroll {
   pub const fn new() -> Scroll {
-    Scroll { song: None, lines: [HOME; 3], hover: false }
+    Scroll { song: None, lines: [HOME; 3] }
   }
 
   // One frame. `song`: what identifies the song · `past`: how far each line goes past its room (0:
@@ -50,8 +49,6 @@ impl Scroll {
     if new_song {
       self.song = Some(song.to_string());
     }
-    let came = hover && !self.hover;
-    self.hover = hover;
     for (line, &past) in self.lines.iter_mut().zip(past.iter()) {
       if !allowed || past <= 0.0 {
         *line = HOME;
@@ -59,7 +56,8 @@ impl Scroll {
       }
       if new_song {
         *line = Line { phase: Phase::Wait(REST), offset: 0.0, once: true };
-      } else if came && line.phase == Phase::Still {
+      } else if hover && line.phase == Phase::Still {
+        // The mouse came over it, or the song plays again under the mouse
         line.phase = Phase::Wait(HOVER_WAIT);
       }
       // The mouse left a trip it started: home now, or slide back
@@ -145,6 +143,15 @@ mod tests {
     let (offset, _) = run(&mut scroll, 30.0, false, 0.1).unwrap();
     assert!(offset > 0.0);
     assert_eq!(run(&mut scroll, 30.0, false, 2.0), None); // slid back home
+  }
+
+  #[test]
+  fn played_again_under_the_mouse_it_slides() {
+    let mut scroll = Scroll::new();
+    scroll.step("song", [30.0, 0.0, 0.0], true, false, 0.1); // paused, the mouse on it
+    assert!(!scroll.moving());
+    let (offset, _) = run(&mut scroll, 30.0, true, 1.0).unwrap(); // ⏯ clicked: 0.5 s wait, then sliding
+    assert!(offset > 0.0);
   }
 
   #[test]
