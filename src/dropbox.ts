@@ -88,14 +88,15 @@ function loadAuth(): Auth | null {
   }
 }
 
-function saveAuth(auth: Auth | null) {
+// tell: false = the app isn't told yet (finishConnect)
+function saveAuth(auth: Auth | null, tell = true) {
   // Another account, or none: the saved file list of the old one no longer applies (sync.ts)
   if (auth?.refreshToken !== loadAuth()?.refreshToken) {
     forgetRemoteListing().catch((e) => console.warn('Could not forget the Dropbox file list', e))
     localStorage.removeItem('syncr.deviceNotedAt') // the next sync notes its time in that one (devices.ts)
   }
   void setSecret(DROPBOX_SECRET, auth ? JSON.stringify(auth) : null)
-  window.dispatchEvent(new Event('dropbox-change'))
+  if (tell) window.dispatchEvent(new Event('dropbox-change'))
 }
 
 export function isConnected() {
@@ -135,7 +136,8 @@ export function isDropboxReturn(params = addressParams()) {
 // Call once at startup. If we just came back from Dropbox, finish the sign-in. The Android app
 // also calls it with each answer that comes through a link (`params`).
 // Returns why the sign-in failed, if it did (shown after "Dropbox sign-in failed: ", SyncButton.tsx).
-export async function finishConnect(params?: URLSearchParams): Promise<string | null> {
+// beforeSync: runs once signed in, before the app hears of it and starts to sync.
+export async function finishConnect(params?: URLSearchParams, beforeSync = async () => {}): Promise<string | null> {
   const fromAddress = !params
   params ??= addressParams()
   if (!isDropboxReturn(params)) return null
@@ -169,16 +171,13 @@ export async function finishConnect(params?: URLSearchParams): Promise<string | 
     refreshToken: data.refresh_token,
     accessToken: data.access_token,
     expiresAt: Date.now() + data.expires_in * 1000,
-  })
+  }, false)
+  await beforeSync().catch((e) => console.warn('Could not check the sync key', e))
 
   // Remember who is connected, for the menu. Not essential, so errors are ignored.
-  try {
-    const account = await api('users/get_current_account')
-    const auth = loadAuth()
-    if (auth) saveAuth({ ...auth, name: account.email ?? account.name?.display_name })
-  } catch {
-    // ignore
-  }
+  const account = await api('users/get_current_account').catch(() => null)
+  const auth = loadAuth()
+  if (auth) saveAuth({ ...auth, name: account?.email ?? account?.name?.display_name })
   return null
 }
 
@@ -278,8 +277,9 @@ async function fetchToken() {
 }
 
 // A POST to Dropbox with the sign-in. If Dropbox rejects the access token (it can end a
-// session before the token's expiry), gets a fresh one and tries once more. "Too many requests"
-// (e.g. the other device writing at the same moment): waits as long as Dropbox asks, up to 3 times.
+// session before the token's expiry), gets a fresh one and tries once more. "Too many requests" or
+// "too many write operations" (e.g. the other device writing at the same moment): waits as long as
+// Dropbox asks, up to 3 times.
 async function authorizedPost(url: string, headers: Record<string, string>, body?: Uint8Array<ArrayBuffer> | string) {
   const send = async () =>
     request(
@@ -288,7 +288,7 @@ async function authorizedPost(url: string, headers: Record<string, string>, body
       typeof body === 'string' ? 0 : (body?.byteLength ?? 0),
     )
   let res = await send()
-  for (let tries = 0; res.status === 429 && tries < 3; tries++) {
+  for (let tries = 0; tries < BUSY_TRIES && (await isBusy(res)); tries++) {
     const wait = await retryAfterMs(res)
     await new Promise((resolve) => window.setTimeout(resolve, wait))
     res = await send()
@@ -298,6 +298,10 @@ async function authorizedPost(url: string, headers: Record<string, string>, body
   if (auth) saveAuth({ refreshToken: auth.refreshToken, name: auth.name }) // forget the access token
   return send()
 }
+
+const BUSY = 'too_many_write_operations' // i18n-ok: Dropbox's word for "another write is going on, ask again"
+const BUSY_TRIES = 3
+const isBusy = async (res: Response) => res.status === 429 || (res.status === 409 && (await res.clone().text()).includes(BUSY))
 
 // How long Dropbox asks to wait after "too many requests" (header or answer), 1 to 10 s
 async function retryAfterMs(res: Response) {
@@ -411,8 +415,9 @@ async function uploadBatch(files: Upload[]): Promise<(string | null | Error)[]> 
   // 1. The data, a few files at a time
   const sessions: string[] = []
   let next = 0
+  let failed = false // one couldn't be sent: the others stop too, the next sync sends them all again
   const send = async () => {
-    while (next < files.length) {
+    while (next < files.length && !failed) {
       const i = next++
       const res = await authorizedPost(
         'https://content.dropboxapi.com/2/files/upload_session/start',
@@ -423,9 +428,13 @@ async function uploadBatch(files: Upload[]): Promise<(string | null | Error)[]> 
       sessions[i] = (await res.json()).session_id
     }
   }
-  await Promise.all(Array.from({ length: Math.min(SENDS_AT_ONCE, files.length) }, send))
+  const stop = (error: unknown) => {
+    failed = true
+    throw error
+  }
+  await Promise.all(Array.from({ length: Math.min(SENDS_AT_ONCE, files.length) }, () => send().catch(stop)))
 
-  // 2. One write saves them all
+  // 2. One write saves them all. Those refused because Dropbox was busy: asked again a moment later.
   const entries = files.map((file, i) => ({
     cursor: { session_id: sessions[i], offset: file.data.byteLength },
     commit: {
@@ -435,8 +444,18 @@ async function uploadBatch(files: Upload[]): Promise<(string | null | Error)[]> 
       mute: true,
     },
   }))
-  const answer = await oneWriteAtATime(() => api('files/upload_session/finish_batch_v2', { entries }))
-  return answer.entries.map((entry: { '.tag': string; rev?: string }, i: number) => {
+  type Saved = { '.tag': string; rev?: string }
+  const finish = async (some: typeof entries): Promise<Saved[]> =>
+    (await oneWriteAtATime(() => api('files/upload_session/finish_batch_v2', { entries: some }))).entries
+  const saved = await finish(entries)
+  for (let tries = 1; tries <= BUSY_TRIES; tries++) {
+    const busy = saved.flatMap((entry, i) => (JSON.stringify(entry).includes(BUSY) ? [i] : []))
+    if (!busy.length) break
+    await new Promise((resolve) => window.setTimeout(resolve, tries * 1000))
+    const again = await finish(busy.map((i) => entries[i]))
+    busy.forEach((i, k) => (saved[i] = again[k]))
+  }
+  return saved.map((entry, i) => {
     const file = files[i]
     if (entry['.tag'] === 'success' && entry.rev) {
       ownWrites.set(file.path.toLowerCase(), entry.rev)

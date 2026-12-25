@@ -825,7 +825,8 @@ async function countGlows(
 export function localWins(local: SyncedRecord, remote: SyncedRecord) {
   if (remote.deleted && !local.deleted) return (local.restoredAt ?? 0) > remote.updatedAt
   if (local.deleted && !remote.deleted) return (remote.restoredAt ?? 0) <= local.updatedAt
-  return local.updatedAt >= remote.updatedAt
+  // The same moment: the same version (sent before, but Dropbox's answer got lost), nothing to send
+  return local.updatedAt > remote.updatedAt
 }
 
 const byId = (record: { id: string }) => record.id
@@ -859,9 +860,12 @@ async function syncRecords<T extends SyncedRecord, TInsert>(
     const changedHere = local !== undefined && (otherDropbox || local.updatedAt !== local.syncedUpdatedAt)
     const changedThere = remoteRev !== undefined && remoteRev !== local?.syncedRev
 
-    // Not in Dropbox, and deleted here, or synced before and unchanged (another device removed
+    // Deleted before it was ever sent: nothing to tell the others. The row stays like other deleted
+    // ones (Undo can bring it back), until it's old (removeOld).
+    if (local?.deleted && !remoteRev && !local.syncedRev) return
+    // Synced before and not in Dropbox anymore, and deleted or unchanged here (another device removed
     // an old deleted one): remove it here too. Otherwise it's new (or edited): uploaded below.
-    if (removeWhenGone && local && !remoteRev && (local.deleted || (local.syncedRev && !changedHere))) {
+    if (removeWhenGone && local && !remoteRev && local.syncedRev && (local.deleted || !changedHere)) {
       const removed = await db.transaction('rw', table, async () => {
         if ((await table.get(id))?.updatedAt !== local.updatedAt) return false
         await table.delete(id)

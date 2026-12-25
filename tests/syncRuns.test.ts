@@ -112,7 +112,7 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
 
 // ---------- This device and the other one ----------
 
-const { db, deleteNote, registerFlush, saveNoteContent } = await import('../src/db')
+const { db, deleteNote, registerFlush, saveNoteContent, setCardDeleted } = await import('../src/db')
 const { decrypt, encrypt } = await import('../src/crypto')
 const { waitForChanges } = await import('../src/dropbox')
 const { syncNow } = await import('../src/sync')
@@ -344,6 +344,31 @@ describe('Board, Games and settings', () => {
     expect((await db.cards.toArray()).map((row) => row.id)).toEqual(['b'])
   })
 
+  test('a card deleted before it was ever sent: Undo still brings it back', async () => {
+    await db.cards.add(card('a'))
+    await setCardDeleted('a', true)
+    await sync()
+    expect([...files.keys()].filter((path) => path.startsWith('/cards/'))).toEqual([]) // nothing to tell the others
+    await setCardDeleted('a', false)
+    await sync()
+    expect((await db.cards.get('a'))?.deleted).toBe(false)
+    expect((await inDropbox('/cards/a')).deleted).toBe(false)
+  })
+
+  test('cards saved, but the answer lost: not all sent again', async () => {
+    await db.cards.bulkAdd([card('a'), card('b'), card('c')])
+    after = (endpoint) => { if (endpoint === 'files/upload_session/finish_batch_v2') throw new TypeError('offline') }
+    await expect(sync()).rejects.toThrow('offline')
+    after = () => {}
+    const saved = files.get('/cards/a')!.rev
+    expect((await sync()).uploaded).toBe(0)
+    expect(files.get('/cards/a')!.rev).toBe(saved)
+    // An edit after that goes up as usual
+    await db.cards.update('a', { text: 'more', updatedAt: 2000 })
+    await sync()
+    expect((await inDropbox('/cards/a')).text).toBe('more')
+  })
+
   test('another, empty Dropbox: everything is sent there, nothing is removed here', async () => {
     await db.cards.bulkAdd([card('a'), card('b')])
     await db.settings.put({ name: 'color-rules', value: [1], updatedAt: 1000 })
@@ -357,6 +382,56 @@ describe('Board, Games and settings', () => {
     expect(await db.cards.count()).toBe(2)
     expect([...files.keys()].sort()).toEqual(['/cards/a', '/cards/b', '/notes/n', '/settings/color-rules'])
   })
+})
+
+// The other device is writing at the same moment: Dropbox says "too many write operations", try again
+describe('Dropbox busy with other writes', () => {
+  const busyOnce = (endpoint: string, reply: () => Response) => {
+    let asked = 0
+    before = async (asks) => { if (asks === endpoint && !asked++) return reply() }
+  }
+
+  test('one upload refused: sent again a moment later', async () => {
+    await db.notes.add(note('n', 'one', 1000))
+    busyOnce('files/upload', () => refused('path/too_many_write_operations/'))
+    await syncNow()
+    expect(files.has('/notes/n')).toBe(true)
+  })
+
+  test('a deletion refused: done a moment later', async () => {
+    await db.notes.add(note('n', 'one', 1000))
+    await sync()
+    await deleteNote('n')
+    busyOnce('files/delete_v2', () => refused('too_many_write_operations/'))
+    await syncNow()
+    expect(files.has('/notes/n')).toBe(false)
+  })
+
+  test('files of a batch refused: only those are sent again', async () => {
+    await db.notes.bulkAdd([note('a', 'a', 1000), note('b', 'b', 1000), note('c', 'c', 1000)])
+    busyOnce('files/upload_session/finish_batch_v2', () =>
+      json({
+        entries: [
+          { '.tag': 'success', rev: put('/notes/a', sessions.get([...sessions.keys()].at(-3)!)!) },
+          { '.tag': 'failure', failure: { '.tag': 'too_many_write_operations' } },
+          { '.tag': 'failure', failure: { '.tag': 'path', path: { '.tag': 'too_many_write_operations' } } },
+        ],
+      }))
+    expect((await syncNow()).uploaded).toBe(3)
+    expect((await inDropbox('/notes/b')).text).toBe('b')
+    expect((await inDropbox('/notes/c')).text).toBe('c')
+  })
+})
+
+test('the connection dies while many files are sent: the rest is not sent for nothing', async () => {
+  await db.notes.bulkAdd(Array.from({ length: 40 }, (_, i) => note(`n${i}`, 'x', 1000)))
+  let sent = 0
+  before = async (endpoint) => {
+    if (endpoint === 'files/upload_session/start' && ++sent === 2) throw new TypeError('offline')
+  }
+  await expect(syncNow()).rejects.toThrow('offline')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(sent).toBeLessThan(10)
 })
 
 // /devices/<id>: when each device last synced (devices.ts), for Settings → Sync
