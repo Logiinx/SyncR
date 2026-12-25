@@ -162,12 +162,22 @@ fn show_tray(app: tauri::AppHandle, shown: bool) -> Result<(), String> {
   Ok(())
 }
 
+// The page asked how SyncR started, so it runs and shows its window itself (the safety net in setup)
+#[cfg(windows)]
+static PAGE_RUNS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 // True when Windows started SyncR at sign-in ("Start with Windows" adds --hidden):
 // then the window stays hidden in the tray if "Start hidden in the tray" is on
 // (WindowControls.tsx asks this and decides)
 #[cfg(windows)]
 #[tauri::command]
 fn started_hidden() -> bool {
+  PAGE_RUNS.store(true, std::sync::atomic::Ordering::Relaxed);
+  hidden_start()
+}
+
+#[cfg(windows)]
+fn hidden_start() -> bool {
   std::env::args().any(|arg| arg == "--hidden")
 }
 
@@ -839,12 +849,15 @@ pub fn run() {
 
         // Safety net: if the page never shows the window (e.g. it failed to load),
         // show it after 3 seconds anyway, so the app can't run invisibly.
-        // Not when started hidden: then the tray icon is the way back.
-        if !started_hidden() {
+        // Not when started hidden: then the tray icon is the way back. Nor once the page runs: closed
+        // to the tray within those 3 seconds, the window came back.
+        if !hidden_start() {
           if let Some(window) = app.get_webview_window("main") {
             std::thread::spawn(move || {
               std::thread::sleep(std::time::Duration::from_secs(3));
-              let _ = window.show();
+              if !PAGE_RUNS.load(std::sync::atomic::Ordering::Relaxed) {
+                let _ = window.show();
+              }
             });
           }
         }
@@ -882,7 +895,7 @@ pub fn run() {
           tray = tray.icon(icon.clone());
         }
         let tray = tray.build(app)?;
-        if !started_hidden() {
+        if !hidden_start() {
           tray.set_visible(false)?;
         }
       }

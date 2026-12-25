@@ -22,6 +22,9 @@ export const SOUNDS: { id: SoundId; name: TextKey }[] = [
 ]
 
 let audio: AudioContext | null = null
+// Paused after the last note, else it keeps computing silence for as long as SyncR runs
+const PAUSE_AFTER_MS = 3000 // the longest sound lasts 1.5 s
+let pauseTimer: number | undefined
 
 // The sounds chosen for reminders and for new emails
 export const playReminderSound = () => playSound(loadBackground().reminderSoundId)
@@ -31,7 +34,10 @@ export async function playSound(id: SoundId) {
   if (id === 'none') return
   try {
     audio ??= new AudioContext()
+    window.clearTimeout(pauseTimer)
     if (audio.state === 'suspended') await audio.resume()
+    window.clearTimeout(pauseTimer) // another sound asked during the wait
+    pauseTimer = window.setTimeout(() => void audio?.suspend(), PAUSE_AFTER_MS)
     const start = audio.currentTime + 0.02
     switch (id) {
       case 'chime':
