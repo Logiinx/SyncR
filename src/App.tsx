@@ -51,6 +51,7 @@ import { startCalendarChecks } from './calendarEvents'
 import { startNoteHistory } from './noteHistory'
 import UpdateBanner from './UpdateBanner'
 import WhatsNew, { UpdatedLine } from './WhatsNew'
+import HelperBanner from './HelperBanner'
 import SyncButton from './SyncButton'
 import PhoneButton from './PhoneButton'
 import WindowControls from './WindowControls'
@@ -462,6 +463,7 @@ function App() {
         <WindowControls />
       </header>
       <UpdateBanner />
+      <HelperBanner />
       <UpdatedLine />
 
       <div className="body" ref={bodyRef}>

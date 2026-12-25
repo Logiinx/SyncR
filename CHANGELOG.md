@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **New:** a bar at the top says when the admin helper needs its update (PC only)
+
 ## [3.2.0] - 2026-12-25
 
 **App**

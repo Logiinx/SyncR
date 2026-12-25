@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Nouveau :** une barre en haut dit quand l’assistant administrateur est à mettre à jour (PC uniquement)
+
 ## [3.2.0] - 2026-12-25
 
 **Application**

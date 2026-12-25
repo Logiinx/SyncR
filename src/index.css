@@ -10736,6 +10736,11 @@ button {
   font-size: 0.9em;
 }
 
+/* The admin helper's (HelperBanner.tsx) waits while SyncR's own shows */
+.update-banner + .update-banner {
+  display: none;
+}
+
 .update-banner.failed {
   --edge: var(--error);
 }
