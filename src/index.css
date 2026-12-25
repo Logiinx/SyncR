@@ -14497,6 +14497,7 @@ button.history-row.selected {
 
 .video-page-name {
   font-size: 1.07em;
+  font-weight: 600;
 }
 
 .video-toolbar .reminders-tools {
@@ -14723,14 +14724,15 @@ button.history-row.selected {
 }
 
 /* The Queue and New, side by side (user, 2026-12-25, mockup video-tab-redesign-2.html 3); one above the
-   other in a narrow window, one alone as wide as the page. --next: the big video's width. */
+   other in a narrow window (under 1320 px New's title would go under the bar's buttons), one alone as
+   wide as the page. --next: the big video's width. */
 .video-tops {
   --next: clamp(260px, 44cqw, 460px);
   display: grid;
   gap: 14px;
 }
 
-@container video-column (width >= 1240px) {
+@container video-column (width >= 1320px) {
   .video-tops.two {
     --next: clamp(260px, 29cqw, 460px);
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
@@ -14845,7 +14847,7 @@ button.history-row.selected {
   padding: 5px 12px 5px 9px;
   border-radius: 6px;
   background: var(--text);
-  color: #111;
+  color: var(--bg);
   font-weight: 600;
 }
 
@@ -15017,6 +15019,11 @@ button.history-row.selected {
   height: 20px;
   margin: 0 4px;
   background: var(--border-strong);
+}
+
+/* Alone at a line's end (hideLoneDividers): it keeps its room, so nothing changes line */
+.video-chip-divider.alone {
+  visibility: hidden;
 }
 
 /* "Group by" (user, 2026-12-25, mockup video-tab-redesign-2.html 3) keeps the right end of the first

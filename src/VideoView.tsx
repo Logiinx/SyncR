@@ -490,6 +490,13 @@ function VideoRow({ video, isNew, playlistId, kept = !!playlistId, lastWatched, 
   )
 }
 
+// "7 videos · 4 h": the Queue's title and the list's headings
+function countAndTime(videos: FeedVideo[]) {
+  const seconds = timeLeft(videos)
+  const count = plural(videos.length, '{n} video', '{n} videos')
+  return seconds > 0 ? `${count} · ${playtimeText(seconds)}` : count
+}
+
 // Gives CSS the bar's height, for what's pinned under it. Measured before the
 // list loads, so its scroll is put back in the right layout.
 function useBarHeight(columnRef: RefObject<HTMLDivElement | null>) {
@@ -559,6 +566,15 @@ function useQueueTopFit(boxRef: RefObject<HTMLUListElement | null>, shown: strin
   }, [boxRef, shown])
 }
 
+// The folder buttons wrap: a divider with nothing after it on its line, or before it, doesn't show
+function hideLoneDividers(chips: HTMLElement) {
+  for (const divider of chips.querySelectorAll<HTMLElement>('.video-chip-divider')) {
+    const [before, after] = [divider.previousElementSibling, divider.nextElementSibling] as (HTMLElement | null)[]
+    const alone = !before || !after || after.offsetTop > divider.offsetTop + divider.offsetHeight || before.offsetTop + before.offsetHeight < divider.offsetTop
+    divider.classList.toggle('alone', alone)
+  }
+}
+
 // The folder buttons' height goes to CSS (--chips-height), so the list's headings pin under them. So
 // many lines of them that they'd take over a third of the page (a tiny window): they scroll away.
 function useChipsHeight(chipsRef: RefObject<HTMLElement | null>, on: boolean) {
@@ -569,6 +585,7 @@ function useChipsHeight(chipsRef: RefObject<HTMLElement | null>, on: boolean) {
     if (!chips || !main || !page) return
     const fit = () => {
       const height = exactHeight(chips)
+      hideLoneDividers(chips)
       const tall = height > page.clientHeight / 3
       chips.classList.toggle('scrolls', tall)
       main.style.setProperty('--chips-height', `${tall ? 0 : height}px`)
@@ -579,6 +596,10 @@ function useChipsHeight(chipsRef: RefObject<HTMLElement | null>, on: boolean) {
     watch.observe(page)
     return () => watch.disconnect()
   }, [chipsRef, on])
+  // A name or a count that changes can move them too, the height staying the same
+  useLayoutEffect(() => {
+    if (chipsRef.current) hideLoneDividers(chipsRef.current)
+  })
 }
 
 // A month picked in the More menu scrolls its heading to the top: measured where it is in the list,
@@ -1296,7 +1317,7 @@ function VideoView() {
           <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
           <span className="video-text">
             <span className="video-title">{t('Queue')}</span>
-            {queuedShown.length > 0 && <span className="video-meta">{plural(queuedShown.length, '{n} video', '{n} videos')}</span>}
+            {queuedShown.length > 0 && <span className="video-meta">{countAndTime(queuedShown.map(({ video }) => video))}</span>}
           </span>
         </li>
         {queueInside()}
@@ -1535,8 +1556,6 @@ function VideoView() {
   function groupRows(): ReactNode[] {
     return groups.flatMap((group) => {
       const head = groupHead(group)
-      const seconds = timeLeft(group.videos)
-      const count = plural(group.videos.length, '{n} video', '{n} videos')
       const id = `group ${groupBy} ${group.key}` // i18n-ok
       return [
         ...(head ? [
@@ -1547,7 +1566,7 @@ function VideoView() {
             icon={head.icon}
             title={head.title}
             count={group.videos.length}
-            countText={seconds > 0 ? `${count} · ${playtimeText(seconds)}` : count}
+            countText={countAndTime(group.videos)}
           />,
         ] : []),
         ...group.videos.map((video) => videoRow(video, listOrder)),
@@ -2079,6 +2098,7 @@ function VideoView() {
             <>
               <BackButton onClick={() => setList('towatch')} title={t('Back to your videos')} />
               <span className="video-page-name">{t('Watched|list')}</span>
+              {watchedList.length > 0 && <span className="video-meta">{plural(watchedList.length, '{n} video', '{n} videos')}</span>}
             </>
           )}
           {list === 'watched' && !!listFollows?.length && (
