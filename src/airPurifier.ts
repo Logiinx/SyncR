@@ -94,13 +94,14 @@ export function problemText(problem: VesyncProblem) {
 export interface PurifierLive {
   status: PurifierStatus | null // the last reading (kept when a check fails: shown dimmed)
   at: number // when it was read (ms), 0: never
+  tried: number // the last check, failed or not (ms), 0: never
   problem: VesyncProblem | null // the last check failed
   checking: boolean
   failed: { text: string; at: number } | null // the last change VeSync refused (the remote shows it)
 }
 
 export const LIVE_KEY = 'syncr.airPurifier.live'
-const EMPTY_LIVE: PurifierLive = { status: null, at: 0, problem: null, checking: false, failed: null }
+const EMPTY_LIVE: PurifierLive = { status: null, at: 0, tried: 0, problem: null, checking: false, failed: null }
 export const loadLive = (): PurifierLive => ({ ...EMPTY_LIVE, ...read<Partial<PurifierLive>>(LIVE_KEY, {}) })
 
 // The latest state in another window than the main one (the remote): followed through "storage" events

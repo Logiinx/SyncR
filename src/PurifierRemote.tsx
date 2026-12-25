@@ -97,7 +97,7 @@ export function PurifierPanel({ live, change, onSettings }: { live: PurifierLive
           <Air status={status} />
           {live.problem && <p className="purifier-remote-problem">{problemText(live.problem)}</p>}
           {refused && <p className="purifier-remote-problem">{t('Last change not made · {reason}', { reason: refused })}</p>}
-          <Controls status={status} timerLeft={timerLeft(status, live.at, now)} change={change} />
+          <Controls status={status} timerLeft={timerLeft(status, now)} change={change} />
           {confirmReset ? (
             <div className="purifier-remote-foot">
               <span>{t('Reset the filter to {percent}?', { percent: percentText(100) })}</span>
@@ -248,10 +248,10 @@ function Controls({ status, timerLeft, change }: { status: PurifierStatus; timer
   )
 }
 
-// Seconds the timer has left now: VeSync's count at the reading, minus the time since
-function timerLeft(status: PurifierStatus, at: number, now: number) {
+// Seconds the timer has left now: VeSync's count when it was read (or the one just set), minus the time since
+function timerLeft(status: PurifierStatus, now: number) {
   if (!status.on || !status.timer) return null
-  return Math.max(0, status.timer.remain - Math.max(0, now - at) / 1000)
+  return Math.max(0, status.timer.remain - Math.max(0, now - status.timer.since) / 1000)
 }
 
 // "2 h 14 min", "45 min" (under a minute: "1 min")

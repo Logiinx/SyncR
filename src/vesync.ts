@@ -368,7 +368,8 @@ export interface PurifierStatus {
   childLock: boolean
   preference: AutoPreference | null // in Auto mode
   roomSize: number | null // sent back with the preference, as the app does
-  timer: { id: number; total: number; remain: number } | null // seconds; it turns the purifier off
+  // It turns the purifier off: seconds in all, and left at `since` (ms)
+  timer: { id: number; total: number; remain: number; since: number } | null
 }
 
 // The status request answers with the purifier's last full report, which it sends about every
@@ -419,7 +420,7 @@ async function listedPurifier(signedIn: Account): Promise<Record<string, unknown
 // The purifier's timer (null: none)
 export async function readTimer(): Promise<PurifierStatus['timer']> {
   const timers = ((await command('getTimer')).timers ?? []) as Record<string, unknown>[]
-  return timers[0] ? { id: Number(timers[0].id), total: Number(timers[0].total), remain: Number(timers[0].remain) } : null
+  return timers[0] ? { id: Number(timers[0].id), total: Number(timers[0].total), remain: Number(timers[0].remain), since: Date.now() } : null
 }
 
 export const setPower = (on: boolean) => command('setSwitch', { enabled: on, id: 0 })

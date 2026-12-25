@@ -117,7 +117,7 @@ export function startAirPurifier() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') return clearTimeout(timer)
       const every = getAirPurifier().refresh || 60 // "Only when opened": at most once a minute
-      if (Date.now() - live.at >= every * 1000) void checkNow()
+      if (Date.now() - live.tried >= every * 1000) void checkNow()
       else plan()
     })
   // Phone: the quick settings tile's copy of the sign-in, only while the module is on
@@ -185,7 +185,7 @@ function plan() {
   if (!active() || every <= 0 || unconfirmed.length > 0) return // confirming: its own reads, then plan()
   if (isAndroidApp() && (!watched || document.visibilityState === 'hidden')) return
   const wait = (live.problem === 'busy' ? Math.max(every, BUSY_WAIT) : every) * 1000
-  timer = setTimeout(() => void checkNow(), Math.max(0, live.at + wait - Date.now()))
+  timer = setTimeout(() => void checkNow(), Math.max(0, live.tried + wait - Date.now()))
 }
 
 // Read the purifier now (the remote opened, "Check again"); one at a time
@@ -197,6 +197,9 @@ export function checkNow(): Promise<void> {
   update({ checking: true })
   reading = readStatus()
     .then((read) => {
+      // A change was made while it was read: it may still show the state from before. The changes
+      // stay on screen, and the read after the last one tells.
+      if (pending > 0) return update({ checking: false })
       held = held.filter((change) => !shows(read, change.command) && Date.now() < change.until)
       const status = held.reduce((shown, change) => applied(shown, change.command), read)
       if (unconfirmed.length > 0 && !unconfirmed.every((command) => shows(status, command)) && confirmTries < CONFIRM_WAITS.length) {
@@ -205,11 +208,11 @@ export function checkNow(): Promise<void> {
         return update({ checking: false }) // the changes stay on screen
       }
       unconfirmed = []
-      update({ status, at: Date.now(), problem: null, checking: false })
+      update({ status, at: Date.now(), tried: Date.now(), problem: null, checking: false })
     })
     .catch((error) => {
       unconfirmed = [] // no answer: the regular checks take over
-      update({ problem: problemOf(error), at: Date.now(), checking: false })
+      update({ problem: problemOf(error), tried: Date.now(), checking: false }) // `at` stays the reading's
     })
     .finally(() => {
       reading = null
@@ -326,7 +329,7 @@ export function applied(status: PurifierStatus, command: PurifierCommand): Purif
       return { ...status, childLock: command.on }
     case 'timer':
       if (command.seconds <= 0) return { ...status, timer: null }
-      return { ...status, on: true, timer: { id: -1, total: command.seconds, remain: command.seconds } }
+      return { ...status, on: true, timer: { id: -1, total: command.seconds, remain: command.seconds, since: Date.now() } }
     case 'resetFilter':
       return { ...status, filter: 100 }
   }

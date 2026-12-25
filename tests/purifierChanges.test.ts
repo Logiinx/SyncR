@@ -10,6 +10,9 @@ const env = vi.hoisted(() => ({
   device: { display: false, childLock: false, on: true, mode: 'auto', level: 1, preference: 'default' },
   report: { display: false, childLock: false, preference: 'default' }, // the late full report
   powerFails: [] as { problem: string; code: number | null }[], // the next "turn on/off" answers, in order
+  readTakes: 0, // ms: a read shows the state from when it was asked
+  offline: false,
+  timer: null as { id: number; total: number; remain: number; since: number } | null,
 }))
 
 vi.mock('../src/i18n', () => ({
@@ -32,23 +35,29 @@ vi.mock('../src/vesync', () => {
     VesyncError,
     vesyncReady: () => true,
     subscribeVesync: () => () => {},
-    readStatus: async () => ({
-      on: env.device.on,
-      mode: env.device.mode,
-      level: env.device.level,
-      filter: 80,
-      airLevel: 1,
-      pm25: 5,
-      display: env.report.display,
-      childLock: env.report.childLock,
-      preference: env.report.preference,
-      roomSize: 20,
-      timer: null,
-    }),
+    readStatus: async () => {
+      if (env.offline) throw new VesyncError('offline')
+      const status = {
+        on: env.device.on,
+        mode: env.device.mode,
+        level: env.device.level,
+        filter: 80,
+        airLevel: 1,
+        pm25: 5,
+        display: env.report.display,
+        childLock: env.report.childLock,
+        preference: env.report.preference,
+        roomSize: 20,
+        timer: env.timer,
+      }
+      if (env.readTakes) await new Promise((resolve) => setTimeout(resolve, env.readTakes))
+      return status
+    },
     setDisplay: async (on: boolean) => void (env.device.display = on),
     setChildLock: async (on: boolean) => void (env.device.childLock = on),
     setPreference: async (preference: string) => void (env.device.preference = preference),
     setPower: async (on: boolean) => {
+      if (env.readTakes) await new Promise((resolve) => setTimeout(resolve, env.readTakes))
       const fail = env.powerFails.shift()
       if (fail) throw new VesyncError(fail.problem, '', fail.code)
       env.device.on = on
@@ -77,6 +86,9 @@ beforeEach(async () => {
   env.device = { display: false, childLock: false, on: true, mode: 'auto', level: 1, preference: 'default' }
   env.report = { display: false, childLock: false, preference: 'default' }
   env.powerFails = []
+  env.readTakes = 0
+  env.offline = false
+  env.timer = null
   await settle()
   await checkNow()
 })
@@ -151,4 +163,32 @@ test('refused with an unknown code: back as before, the code shown', async () =>
   expect(env.device.on).toBe(true)
   expect(getLive().status?.on).toBe(true)
   expect(getLive().failed?.text).toBe('VeSync answered with an error (11000000)')
+})
+
+test('a change made while the purifier is being read is not undone by that read', async () => {
+  env.readTakes = 1000
+  void checkNow() // the remote just opened
+  await vi.advanceTimersByTimeAsync(500)
+  send({ kind: 'power', on: false })
+  const seen: unknown[] = []
+  for (let i = 0; i < 100; i++) {
+    await vi.advanceTimersByTimeAsync(100)
+    seen.push(getLive().status?.on)
+  }
+  expect(env.device.on).toBe(false)
+  expect(seen).not.toContain(true)
+  expect(getLive().checking).toBe(false)
+})
+
+test('checks that fail keep the time of the last reading, so its timer goes on', async () => {
+  env.timer = { id: 1, total: 7200, remain: 7200, since: Date.now() }
+  await checkNow()
+  const { at, status } = getLive()
+  env.offline = true
+  await vi.advanceTimersByTimeAsync(60_000)
+  await checkNow()
+  expect(getLive().problem).toBe('offline')
+  expect(getLive().at).toBe(at)
+  expect(getLive().tried).toBe(at + 60_000)
+  expect(getLive().status).toEqual(status)
 })
