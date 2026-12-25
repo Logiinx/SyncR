@@ -13,7 +13,7 @@
 // included, as Windows gives it) and is maximized there.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
-use crate::badge::{Badge, Click, Mark};
+use crate::badge::{Badge, Click, Look, Mark};
 use crate::hardware::helper::shared::{Action, Move};
 use crate::hotkeys::{self, Shortcut};
 use std::cell::RefCell;
@@ -175,7 +175,7 @@ fn words() -> Words {
 fn badge(done: bool, text: &str, name: &str) {
   let text = if name.is_empty() { text.to_string() } else { format!("{text} · {name}") };
   let mark = if done { Mark::Done } else { Mark::NotDone };
-  crate::badge::show(Badge { mark: Some(mark), text, click: Click::Nothing });
+  crate::badge::show(Badge { look: Look::Note { mark, text }, click: Click::Nothing });
 }
 
 // What Ctrl+Alt+S sends to the page

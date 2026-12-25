@@ -9,7 +9,7 @@
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use crate::background_apps::background_apps;
-use crate::badge::{self, Badge, Click};
+use crate::badge::{self, Badge, Click, Look};
 use crate::window_layout::{self, AppRule, Icon};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
@@ -470,12 +470,14 @@ fn watch(local: &mut Local) {
     }
   }
   let before = local.last.replace(layout);
-  if before.is_some_and(|before| before != layout) {
+  if let Some(before) = before.filter(|&before| before != layout) {
     if local.apps.bound.is_none() {
       local.apps.before = None; // changed by hand outside the list's apps: that's the one to keep
     }
     if lock(&CONFIG).as_ref().is_some_and(|config| config.badge) {
-      badge::show(Badge { mark: None, text: short_name(layout), click: Click::NextLanguage });
+      let on = side(&layouts(), before, layout);
+      let names = if on == 0 { [layout, before] } else { [before, layout] }.map(short_name);
+      badge::show(Badge { look: Look::Switch { names, on }, click: Click::NextLanguage });
     }
   }
 }
@@ -510,6 +512,13 @@ fn installed(wanted: u32) -> Option<HKL> {
   let list = layouts();
   let same = list.iter().find(|&&layout| number(layout) == wanted);
   same.or_else(|| list.iter().find(|&&layout| number(layout) & 0xFFFF == wanted & 0xFFFF)).copied()
+}
+
+// The side of the badge the new language is on (0: left, 1: right): both in Windows' order, so each
+// one keeps its side
+fn side(list: &[HKL], before: HKL, now: HKL) -> usize {
+  let place = |layout: HKL| list.iter().position(|&one| one == layout).unwrap_or(list.len());
+  usize::from(place(now) > place(before))
 }
 
 // "FR", "EN"…: the language part of Windows' name for it, else its number
@@ -564,6 +573,15 @@ mod tests {
 
   fn switcher() -> Switcher {
     Switcher { bound: None, before: None }
+  }
+
+  #[test]
+  fn each_language_keeps_its_side_of_the_badge() {
+    let (fr, en, de) = (FR as HKL, EN as HKL, 0x0407_0407 as HKL);
+    let list = [fr, en, de];
+    assert_eq!([side(&list, fr, en), side(&list, en, fr)], [1, 0]);
+    assert_eq!([side(&list, en, de), side(&list, de, fr)], [1, 0]);
+    assert_eq!(side(&list, fr, 0x0410_0410 as HKL), 1); // just added in Windows, not listed yet
   }
 
   #[test]

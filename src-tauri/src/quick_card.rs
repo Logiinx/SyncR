@@ -9,7 +9,7 @@
 // also with the shortcut's setting off; the video waits until the box closes.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
-use crate::badge::{Badge, Click, Mark};
+use crate::badge::{Badge, Click, Look, Mark};
 use crate::widget_place::{monitor_dpi, work_area};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -142,7 +142,7 @@ fn close_box(app: &AppHandle) {
 // SyncR waits for its PIN: a badge says so
 pub fn locked() -> bool {
   let Some(text) = lock(&CONFIG).locked.clone() else { return false };
-  crate::badge::show(Badge { mark: Some(Mark::NotDone), text, click: Click::Nothing });
+  crate::badge::show(Badge { look: Look::Note { mark: Mark::NotDone, text }, click: Click::Nothing });
   true
 }
 
@@ -403,7 +403,7 @@ pub fn quick_card(app: AppHandle, action: String, width: Option<f64>, height: Op
     }
     "saved" | "not-saved" => {
       let mark = if action == "saved" { Mark::Done } else { Mark::NotDone };
-      crate::badge::show(Badge { mark: Some(mark), text: text.unwrap_or_default(), click: Click::Nothing });
+      crate::badge::show(Badge { look: Look::Note { mark, text: text.unwrap_or_default() }, click: Click::Nothing });
     }
     _ => {}
   }

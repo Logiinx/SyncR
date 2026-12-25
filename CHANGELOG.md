@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** phone: “Try again” there when a command didn’t go through
 - **New:** a bar at the top says when the admin helper needs its update (PC only)
 - **Better:** air purifier: the timer also says when it ends, like “off at 23:40”
+- **Better:** keyboard badge: FR and EN side by side, the blue slides to the new one (PC only)
 - **Fixed:** Keyboard language: sometimes didn’t switch when going back to a game (PC only)
 
 ## [3.2.0] - 2026-12-25

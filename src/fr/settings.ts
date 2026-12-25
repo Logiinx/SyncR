@@ -300,7 +300,7 @@ export const settings = {
   'Never darker than the darkness above.': 'Jamais plus sombre que l’obscurité au-dessus.',
   // Keyboard language (KeyboardLanguageSettings.tsx)
   'Keyboard language': 'Langue du clavier',
-  'A FR or EN badge each time the language changes.': 'Un badge FR ou EN à chaque changement de langue.',
+  'A small FR EN badge each time the language changes.': 'Un petit badge FR EN à chaque changement de langue.',
   'For a moment, in a corner of a screen (Alerts → Badges). A click on it switches to the next language. Off: nothing shows. This device only.':
     'Un instant, dans un coin d’écran (Alertes → Badges). Un clic dessus passe à la langue suivante. Désactivé : rien ne s’affiche. Cet appareil uniquement.',
   'Switches to the next language, in any app.': 'Passe à la langue suivante, dans toutes les applications.',

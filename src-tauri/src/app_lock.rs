@@ -5,7 +5,7 @@
 // page's changes as messages.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
-use crate::badge::{Badge, Click, Mark};
+use crate::badge::{Badge, Click, Look, Mark};
 use crate::mouse_battery::wide;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -57,7 +57,7 @@ pub fn app_locked(app: AppHandle, locked: bool, badge: Option<String>) {
   LOCKED.store(locked, Ordering::Relaxed);
   crate::messages_window::hide_while_locked(&app, locked);
   if let Some(text) = badge {
-    crate::badge::show(Badge { mark: Some(Mark::Done), text, click: Click::Nothing });
+    crate::badge::show(Badge { look: Look::Note { mark: Mark::Done, text }, click: Click::Nothing });
   }
 }
 

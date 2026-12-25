@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { animationsOn } from './animations'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
 import type { PopupCorner } from './desktop'
 import type { StripSize } from './hardware'
 
 // The badge (PC, Settings → Alerts → Badges): where and how big the small box shows that Keyboard
-// language ("FR") and Window Layout ("✓ Saved · Discord") show for a moment. Kept on this device,
+// language ("FR EN") and Window Layout ("✓ Saved · Discord") show for a moment. Kept on this device,
 // never synced (the screens are this PC's). The badge itself is in Rust (badge.rs): this sends it
 // the settings, at start and on every change.
 
@@ -54,15 +55,18 @@ export function useBadge() {
 
 function send() {
   if (!isPcApp()) return
-  const colors = badgeColors()
-  sentColors = JSON.stringify(colors)
-  invoke('badge_config', { config: { ...current, colors } }).catch(console.error)
+  const look = badgeLook()
+  sentLook = JSON.stringify(look)
+  invoke('badge_config', { config: { ...current, ...look } }).catch(console.error)
 }
 
+// What it takes from the rest of the app: the colors, and Settings → Animations
+let sentLook = ''
+const badgeLook = () => ({ colors: badgeColors(), animations: animationsOn() })
+
 // The badge follows Appearance → Background (gray, Black, OLED): the colors of SyncR's menus and
-// windows, as [red, green, blue], plus the ✓ (green) and ✕ (dim). A canvas turns any CSS color
-// into #rrggbb.
-let sentColors = ''
+// windows, as [red, green, blue], plus the ✓ (green), the ✕ (dim) and the blue box (accent,
+// bright while it moves). A canvas turns any CSS color into #rrggbb.
 function badgeColors() {
   const css = getComputedStyle(document.documentElement)
   const context = document.createElement('canvas').getContext('2d')
@@ -73,15 +77,16 @@ function badgeColors() {
     const hex = String(context.fillStyle)
     return /^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) : undefined
   }
-  const [background, border, text, green, dim] = ['--bg-overlay', '--border-strong', '--text', '--text-green', '--text-dim'].map(rgb)
-  return background && border && text && green && dim ? { background, border, text, green, dim } : null
+  const names = ['--bg-overlay', '--border-strong', '--text', '--text-green', '--text-dim', '--accent', '--text-blue']
+  const [background, border, text, green, dim, accent, bright] = names.map(rgb)
+  return background && border && text && green && dim && accent && bright ? { background, border, text, green, dim, accent, bright } : null
 }
 
-// Main window only (main.tsx), once at start. Background changed (a class on the page): the new
-// colors go to the badge.
+// Main window only (main.tsx), once at start. Background or Animations changed (a class on the
+// page): they go to the badge.
 export function startBadge() {
   send()
   new MutationObserver(() => {
-    if (JSON.stringify(badgeColors()) !== sentColors) send()
+    if (JSON.stringify(badgeLook()) !== sentLook) send()
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 }

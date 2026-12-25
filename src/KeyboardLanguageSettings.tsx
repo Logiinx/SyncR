@@ -22,7 +22,7 @@ export default function KeyboardLanguageSection() {
     <>
       <ModuleSwitch
         name={t('Keyboard language')}
-        desc={t('A FR or EN badge each time the language changes.')}
+        desc={t('A small FR EN badge each time the language changes.')}
         about={t('For a moment, in a corner of a screen (Alerts → Badges). A click on it switches to the next language. Off: nothing shows. This device only.')}
         on={settings.on}
         onChange={(on) => saveKeyboardLanguage({ on })}
