@@ -16060,11 +16060,13 @@ button.history-row.selected {
   gap: 0 12px;
 }
 
-/* A moment from inside the video over its picture (videoMoments.ts), and which of the three */
+/* A moment from inside the video over its picture (videoMoments.ts), and which of the three. The mouse
+   goes through them: gone from under it, the row wouldn't hear it leave and its card would stay open */
 .video-moment {
   position: absolute;
   inset: 0;
   visibility: hidden;
+  pointer-events: none;
 }
 
 .video-moment.on {
@@ -16072,6 +16074,7 @@ button.history-row.selected {
 }
 
 .video-moment-marks {
+  pointer-events: none;
   position: absolute;
   top: 6px;
   left: 6px;

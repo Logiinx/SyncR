@@ -1,7 +1,8 @@
 import { db, type VideoFollow, type VideoGame, type VideoRow } from './db'
 import { t } from './i18n'
 
-// The Video tab's requests to Twitch's website: the games played in past streams.
+// The Video tab's requests to Twitch's website: the games played in past streams, and pictures from
+// inside a video.
 // Twitch's official list of a channel's videos has no games. Its website's data has them, with
 // every game change, so the app asks for it directly (like the own Twitch player), with the
 // public id of Twitch's website.
@@ -82,4 +83,17 @@ export async function searchTwitchGames(text: string): Promise<string[]> {
     `{ searchCategories(query: ${JSON.stringify(text)}, first: 8) { edges { node { displayName } } } }`,
   )
   return (data.searchCategories?.edges ?? []).map((edge) => edge.node.displayName)
+}
+
+// The address of a video's strip: ten pictures from inside it, under each other (320 × 180 each), for
+// its hover card (videoMoments.ts). Twitch makes it once a stream is over; before, the address is
+// there but refuses. Kept in memory: it doesn't change. null: a deleted video.
+const strips = new Map<string, string>()
+export async function twitchStrip(id: string): Promise<string | null> {
+  const known = strips.get(id)
+  if (known) return known
+  const data = await askTwitchSite<{ video: { animatedPreviewURL: string | null } | null }>(`{ video(id: ${JSON.stringify(id)}) { animatedPreviewURL } }`)
+  const url = data.video?.animatedPreviewURL ?? null
+  if (url) strips.set(id, url)
+  return url
 }

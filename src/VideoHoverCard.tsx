@@ -31,11 +31,11 @@ export function VideoThumb({ video, opened, moments }: { video: CardVideo; opene
       )}
       {moments && (
         <>
-          {moments.urls.map((url, i) => (
-            <img key={url} className={i === moments.at ? 'video-moment on' : 'video-moment'} src={url} alt="" decoding="sync" referrerPolicy="no-referrer" />
+          {moments.list.map(({ url, part }, i) => (
+            <img key={i} className={i === moments.at ? 'video-moment on' : 'video-moment'} style={{ objectViewBox: part }} src={url} alt="" decoding="sync" referrerPolicy="no-referrer" />
           ))}
           <span className="video-moment-marks">
-            {moments.urls.map((url, i) => <span key={url} className={i === moments.at ? 'on' : undefined} />)}
+            {moments.list.map((_, i) => <span key={i} className={i === moments.at ? 'on' : undefined} />)}
           </span>
         </>
       )}
