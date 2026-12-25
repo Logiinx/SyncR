@@ -9,6 +9,7 @@ import { moduleOn } from './modules'
 import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from './videoFolders'
 import { learn, putBackOf, teachersOf } from './videoSuggest'
 import { fileNewVideos } from './videoFiling'
+import { twitchPlaceholder } from './videoPicture'
 import { checkPlaylists, nextInPlaylist, playlistFailures, playOrder } from './videoPlaylists'
 import { forgetPositions } from './videoPositions'
 import { passingStatus, showError } from './hiccups'
@@ -522,7 +523,6 @@ async function alertNewVideos(follow: VideoFollow, found: string[], every: numbe
 // After the end too, while the picture is still Twitch's "processing" one (it shows a "?" while
 // live, and often still right after the end): until the real one comes, 3 days after the end at most.
 const PICTURE_WAIT = 3 * 24 * 3600_000
-const twitchPlaceholder = (thumbnail: string | null | undefined) => !!thumbnail?.includes('/_404/')
 async function refreshLiveAdded() {
   const waiting = (video: AddedVideo) =>
     twitchPlaceholder(video.thumbnail) && Date.now() < video.published + video.duration * 1000 + PICTURE_WAIT
@@ -908,13 +908,13 @@ export async function addOrFindVideo(link: string, add = true) {
   // A playlist's videos show only in it
   const livePlaylists = new Set(playlists.filter((playlist) => !playlist.deleted).map((playlist) => playlist.id))
   const playlistId = lists.find((list) => livePlaylists.has(list.id) && list.videos.some((episode) => episode.id === videoId))?.id
-  if (playlistId) return { followId, channel: channelName, video: playable, already: 'playlist' as const, playlistId }
+  if (playlistId) return { followId, channel: channelName, channelIcon: channel.icon as string | null, video: playable, already: 'playlist' as const, playlistId }
   if (!mark?.cleared && (added || (row && follow && videoKept(follow, row)))) {
-    return { followId, channel: channelName, video: playable, already: mark?.watched ? ('watched' as const) : ('towatch' as const) }
+    return { followId, channel: channelName, channelIcon: channel.icon as string | null, video: playable, already: mark?.watched ? ('watched' as const) : ('towatch' as const) }
   }
-  if (!add) return { followId, channel: channelName, video: playable, already: null }
+  if (!add) return { followId, channel: channelName, channelIcon: channel.icon as string | null, video: playable, already: null }
   await putAdded(platform, channel, video, added, mark)
-  return { followId, channel: channelName, video: { ...playable, watched: false }, already: null }
+  return { followId, channel: channelName, channelIcon: channel.icon as string | null, video: { ...playable, watched: false }, already: null }
 }
 
 // Saves a video among the added ones: it shows in To watch

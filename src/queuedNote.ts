@@ -10,6 +10,7 @@ export interface QueuedNote {
   video: PlayableVideo
   playlistId?: string
   channel: string
+  channelIcon?: string | null
   already: boolean // it was in the Queue already
   at: number // ms; also the card's key, so a newer one starts its own fade
 }

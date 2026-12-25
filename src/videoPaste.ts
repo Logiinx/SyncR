@@ -17,7 +17,7 @@ import { isPcApp } from './platform'
 // What happened, for the Video tab to show it
 export type PastedLink =
   | { kind: 'video'; followId: string; added: boolean }
-  | { kind: 'queued'; video: PlayableVideo; playlistId?: string; channel: string; already: boolean }
+  | { kind: 'queued'; video: PlayableVideo; playlistId?: string; channel: string; channelIcon: string | null; already: boolean }
   | { kind: 'playlist'; playlistId: string }
   | { kind: 'channel'; link: string }
 
@@ -127,7 +127,7 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
     return { kind: 'playlist', playlistId: (await addPlaylist(url.href, true))! } // null: only once stopped
   }
   try {
-    const { followId, video, already, playlistId, channel } = await addOrFindVideo(url.href)
+    const { followId, video, already, playlistId, channel, channelIcon } = await addOrFindVideo(url.href)
     const start = linkTime(url)
     if (loadPlayerSettings().copiedLink === 'play') {
       playVideo(video, playlistId, start)
@@ -140,7 +140,7 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
     if (video.watched) await setWatched(video.id, false)
     keepLinkTime(video, start)
     queueFirst(video.id)
-    return { kind: 'queued', video: { ...video, watched: false }, playlistId, channel, already: wasQueued }
+    return { kind: 'queued', video: { ...video, watched: false }, playlistId, channel, channelIcon, already: wasQueued }
   } catch (e) {
     // i18n-ok: the Worker's answer, not shown
     if ((e as { code?: string }).code === 'channel-link') return { kind: 'channel', link: url.href }
@@ -234,8 +234,8 @@ export async function pasteLink(url: URL | null, fromShortcut: boolean) {
     else if (result.kind === 'playlist') action = { kind: 'show', id: result.playlistId }
     // From the shortcut, a video doesn't move the tab you may not be looking at: the pop-up says it
     else if (result.kind === 'queued' && fromShortcut) {
-      const { video, playlistId, channel, already } = result
-      saveQueuedNote({ video, playlistId, channel, already, at: Date.now() })
+      const { video, playlistId, channel, channelIcon, already } = result
+      saveQueuedNote({ video, playlistId, channel, channelIcon, already, at: Date.now() })
     }
     else if (result.kind === 'queued') action = { kind: 'queue' }
     else if (result.added && !fromShortcut) action = { kind: 'show', id: result.followId }

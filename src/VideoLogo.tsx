@@ -1,4 +1,6 @@
 // The Twitch and YouTube logos in their own colors (shapes shared with link cards: siteLogos.ts)
+import type { CSSProperties } from 'react'
+import { realPicture } from './videoPicture'
 import { PLAY_PATH as PLAY, TWITCH_PATH as TWITCH, YOUTUBE_PATH as YOUTUBE } from './siteLogos'
 
 function VideoLogo({ platform, size = 15 }: { platform: 'twitch' | 'youtube'; size?: number }) {
@@ -22,6 +24,22 @@ function VideoLogo({ platform, size = 15 }: { platform: 'twitch' | 'youtube'; si
 // A channel's picture (group rows, Follows window); an empty circle until it has one
 export function ChannelPicture({ src }: { src: string | null | undefined }) {
   return src ? <img className="video-follow-icon" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="video-follow-icon" />
+}
+
+// In a video's picture, when it has none yet (a stream still live): its channel's, round, in the middle
+export function ChannelFace({ src }: { src: string | null | undefined }) {
+  return src ? <img className="video-face" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} /> : null
+}
+
+// A video's small picture in the pop-up's cards (className: its size)
+export function SmallPicture({ className, thumbnail, channelIcon, platform }: { className: string; thumbnail?: string | null; channelIcon?: string | null; platform: 'twitch' | 'youtube' }) {
+  const picture = realPicture(thumbnail)
+  if (picture) return <img className={className} src={picture} alt="" referrerPolicy="no-referrer" />
+  return (
+    <span className={channelIcon ? `${className} no-picture` : className} style={{ '--site': `var(--${platform})` } as CSSProperties}>
+      <ChannelFace src={channelIcon} />
+    </span>
+  )
 }
 
 // A video's channel beside its name and date (list, grid, Queue, hover cards): its picture with the

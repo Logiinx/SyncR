@@ -10,8 +10,9 @@ import { plural, t } from './i18n'
 import { formatDue } from './reminders'
 import { QUEUED_FADE_SECONDS, type QueuedNote } from './queuedNote'
 import { usePopupCardSize, type VideoAlert } from './videoAlerts'
-import VideoLogo from './VideoLogo'
+import VideoLogo, { SmallPicture } from './VideoLogo'
 import { videoClock } from './videoPositions'
+import { realPicture } from './videoPicture'
 import { shortTitle } from './videoShortTitle'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
 
@@ -77,7 +78,7 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
               <VideoLogo platform={video.platform} /> {formatDue(alert.at)} · <span className="mail-alert-account">{channel}</span>
             </span>
             <span className="video-alert-main">
-              {video.thumbnail && <img className="video-alert-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" />}
+              {(realPicture(video.thumbnail) || channelIcon) && <SmallPicture className="video-alert-thumb" thumbnail={video.thumbnail} channelIcon={channelIcon} platform={video.platform} />}
               <span className="video-alert-text">
                 <span className="reminder-alert-text">{shortTitle(video)}</span>
                 {video.duration > 0 && <span className="reminder-alert-note">{videoClock(video.duration)}</span>}
@@ -101,7 +102,7 @@ const videoButtons = (onAction: (action: VideoAlertAction) => void): BarButton[]
 // An older video, as one line below the newest one's card (like an email's row): a small
 // picture, the channel (semi-bold), the title (dim), then the card's 3 actions as icons. The
 // site only by its color (strip). A click on the line plays it, like the card.
-function VideoRow({ shown: { video, channel }, fading, onAction }: {
+function VideoRow({ shown: { video, channel, channelIcon }, fading, onAction }: {
   shown: Shown
   fading: boolean
   onAction: (action: VideoAlertAction) => void
@@ -110,7 +111,7 @@ function VideoRow({ shown: { video, channel }, fading, onAction }: {
     <DragRow className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
       <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
         <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
-          {video.thumbnail ? <img className="video-line-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" /> : <span className="video-line-thumb" />}
+          <SmallPicture className="video-line-thumb" thumbnail={video.thumbnail} channelIcon={channelIcon} platform={video.platform} />
           <span className="card-line-name">{channel}</span>
           <span className="card-line-text">{shortTitle(video)}</span>
         </button>
@@ -169,7 +170,7 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
         <button className="reminder-alert-body" onClick={onOpen} title={t('Show the Queue')}>
           <span className="video-alert-main">
             <span className="queued-thumb">
-              {video.thumbnail ? <img className="video-alert-thumb" src={video.thumbnail} alt="" referrerPolicy="no-referrer" /> : <span className="video-alert-thumb" />}
+              <SmallPicture className="video-alert-thumb" thumbnail={video.thumbnail} channelIcon={note.channelIcon} platform={video.platform} />
               <span className="queued-badge">{note.already ? <List size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3.5} />}</span>
             </span>
             <span className="video-alert-text">

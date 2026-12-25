@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Eye, ThumbsUp, type LucideIcon } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { ageText, clockTime, fullDate } from './dates'
@@ -6,7 +6,8 @@ import { compactNumber, plural, t, type TextKey } from './i18n'
 import type { FeedVideo } from './video'
 import type { CardPiece } from './videoCards'
 import type { Moments } from './videoMoments'
-import VideoLogo, { ChannelBadge } from './VideoLogo'
+import VideoLogo, { ChannelBadge, ChannelFace } from './VideoLogo'
+import { realPicture } from './videoPicture'
 import { videoClock, type VideoPosition } from './videoPositions'
 import { useVideoStats } from './videoStats'
 
@@ -21,16 +22,19 @@ export const LiveBadge = () => (
   </span>
 )
 
-// A video's picture with its length, and how far it was watched when it was stopped partway (on
+// A video's picture (its channel's when it has none yet) with its length, and how far it was watched when it was stopped partway (on
 // the row: the time shows it on hover; on its card: always). moments: pictures from inside the video,
 // drawn over it while the mouse rests on it (videoMoments.ts)
 export function VideoThumb({ video, opened, moments }: { video: CardVideo; opened: VideoPosition | null; moments?: Moments | null }) {
+  const picture = realPicture(video.thumbnail)
+  const face = !picture && !video.gone && video.channelIcon
   return (
-    <span className="video-thumb">
-      {video.thumbnail && !video.gone && (
+    <span className={face ? 'video-thumb no-picture' : 'video-thumb'} style={face ? { '--site': `var(--${video.platform})` } as CSSProperties : undefined}>
+      {face && <ChannelFace src={face} />}
+      {picture && !video.gone && (
         <img
-          key={video.thumbnail} // another picture (a stream that ended): not hidden like one that failed
-          src={video.thumbnail}
+          key={picture} // another picture (a stream that ended): not hidden like one that failed
+          src={picture}
           alt=""
           loading="lazy"
           referrerPolicy="no-referrer"
@@ -98,7 +102,7 @@ export function VideoCardContent({ video, withStats }: { video: CardVideo; withS
   const day = exactDay(video)
   return (
     <>
-      {video.thumbnail && !video.gone && <VideoThumb video={video} opened={null} />}
+      {(realPicture(video.thumbnail) || video.channelIcon) && !video.gone && <VideoThumb video={video} opened={null} />}
       <span className="video-card-title">{video.title}</span>
       {/* DeArrow's title above (videoTitles.ts): YouTube's own under it, dim */}
       {video.originalTitle && <span className="video-card-original">{video.originalTitle}</span>}

@@ -4,6 +4,7 @@ import { db, type VideoFollow, type VideoMark } from './db'
 import { t } from './i18n'
 import { igdbProxyFetch } from './igdb'
 import { addedFollowId, channelKey, findChannel, notStarted, useVideoFeed, videoMarkId, type FeedVideo, type ListedVideo } from './video'
+import { realPicture } from './videoPicture'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
 
 // A channel's latest videos on its page, followed or not (user, 2026-12-21; a page of its own since
@@ -120,10 +121,10 @@ async function readKnown(platform: string, listed: ListedVideo[]): Promise<Known
 
 // The first pictures, loaded before their rows show: they'd pop in one by one
 async function loadPictures(videos: ListedVideo[]) {
-  const loads = videos.slice(0, FIRST_PICTURES).filter((video) => video.thumbnail).map((video) => {
+  const loads = videos.slice(0, FIRST_PICTURES).flatMap((video) => realPicture(video.thumbnail) ?? []).map((address) => {
     const picture = new Image()
     picture.referrerPolicy = 'no-referrer' // like the rows' own (VideoThumb)
-    picture.src = video.thumbnail!
+    picture.src = address
     return picture.decode().catch(() => undefined)
   })
   await Promise.race([Promise.all(loads), new Promise((done) => setTimeout(done, PICTURES_WAIT))])

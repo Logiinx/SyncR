@@ -15759,6 +15759,26 @@ button.history-row.selected {
   object-fit: cover;
 }
 
+/* No picture yet (a stream still live: Twitch gives a "?"): the channel's in the middle, over a dark tint
+   of its site (user, 2026-12-26, mockup video-channel-page.html). Also the pop-up's small pictures. */
+.no-picture {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* the box's height, not the picture's */
+  place-items: center;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--site) 28%, var(--bg)), var(--bg-raised));
+}
+
+.queued-thumb .video-alert-thumb.no-picture {
+  display: grid;
+}
+
+.no-picture .video-face {
+  width: auto;
+  height: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
 /* Started but not finished: in the site's color (user: SyncR's blue was hard to see) */
 .video-progress {
   position: absolute;
@@ -16305,8 +16325,9 @@ button.history-row.selected {
   color: var(--text-dim);
 }
 
-/* A watched video in a playlist: it stays, grayed */
-.video-row.seen .video-title {
+/* A watched video in a playlist, Rewatch or a channel's latest: it stays, grayed */
+.video-row.seen .video-title,
+.video-row.seen .video-date {
   color: var(--text-dim);
 }
 
