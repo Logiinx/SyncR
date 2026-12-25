@@ -93,6 +93,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Board**
 - **Corrigé :** les cartes glissées ne suivaient pas la souris si l’échelle n’est pas à 100 %
 - **Corrigé :** une nouvelle carte mise dans un groupe s’ouvrait de nouveau en modification
+- **Corrigé :** Annuler ne faisait rien pour une carte supprimée juste après sa création
 
 **Rappels**
 - **Amélioré :** Reporter et Déplacer comprennent aussi « 1er janvier » et « dec 24th »
@@ -101,6 +102,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** une nouvelle date de sortie effaçait la couleur et l’alerte de l’événement du jeu
 - **Corrigé :** fermer un événement pendant l’enregistrement pouvait fermer le suivant
 - **Petites corrections :** alertes dès la connexion à Google Agenda, message sur une liste vide
+
+**Synchronisation**
+- **Corrigé :** nuage rouge quand vos deux appareils envoyaient quelque chose en même temps
+- **Corrigé :** après une coupure, la synchro suivante renvoyait les mêmes choses
+- **Corrigé :** se connecter à un autre compte Dropbox demande maintenant sa phrase secrète
+- **Petites corrections :** teinte verte écourtée, verrouillage bloqué quand le code PIN est désactivé
 
 ## [3.1.0] - 2026-12-24
 

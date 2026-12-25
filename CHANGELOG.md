@@ -93,6 +93,7 @@ All notable changes to SyncR. Newest version first.
 **Board**
 - **Fixed:** dragged cards didn’t follow the mouse when the app scale isn’t 100%
 - **Fixed:** a new card moved into a group opened for editing again
+- **Fixed:** Undo did nothing for a card deleted right after you made it
 
 **Reminders**
 - **Better:** Postpone and Move also understand “1er janvier” and “dec 24th”
@@ -101,6 +102,12 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a game’s new release day reset its event’s color and alert
 - **Fixed:** closing an event while it saved could close the next one you opened
 - **Small fixes:** alerts right after connecting Google Calendar, message on an empty list
+
+**Sync**
+- **Fixed:** red cloud when your two devices sent something at the same moment
+- **Fixed:** a cut connection made the next sync send the same things again
+- **Fixed:** signing in to another Dropbox account now asks for its passphrase
+- **Small fixes:** green tint cut short, lock screen stuck as the PIN lock goes off
 
 ## [3.1.0] - 2026-12-24
 
