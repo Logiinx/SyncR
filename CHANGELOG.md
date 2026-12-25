@@ -38,6 +38,10 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a pop-up could stay missing right after another one closed (PC only)
 - **Fixed:** the phone could show as not connected just after reconnecting (PC only)
 - **Fixed:** phone: sending to the PC could fail while it was reconnecting
+- **Fixed:** phone: a link shared to the PC could arrive as a picture
+- **Fixed:** phone: SyncR could crash after closing the purifier’s mini remote
+- **Fixed:** your own reply to a phone chat popped up like a new message (PC only)
+- **Fixed:** a phone card’s reply box could reopen and take the keyboard (PC only)
 - **Fixed:** text from the phone lost its line breaks in some Windows apps (PC only)
 - **Small fixes:** full names on hover, small buttons clearer under the mouse, “0 files” row
 

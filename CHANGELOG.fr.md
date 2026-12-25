@@ -38,6 +38,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** une fenêtre d’alerte pouvait manquer juste après la fermeture d’une autre (PC uniquement)
 - **Corrigé :** le téléphone pouvait s’afficher non connecté juste après s’être reconnecté (PC uniquement)
 - **Corrigé :** téléphone : un envoi vers le PC pouvait échouer pendant la reconnexion
+- **Corrigé :** téléphone : un lien partagé vers le PC pouvait arriver en image
+- **Corrigé :** téléphone : SyncR pouvait planter après avoir fermé la mini-télécommande du purificateur
+- **Corrigé :** votre propre réponse à un chat du téléphone s’affichait comme un nouveau message (PC uniquement)
+- **Corrigé :** le champ de réponse d’une carte du téléphone pouvait se rouvrir et prendre le clavier (PC uniquement)
 - **Corrigé :** le texte du téléphone perdait ses sauts de ligne dans certaines applis Windows (PC uniquement)
 - **Petites corrections :** noms entiers au survol, petits boutons plus nets sous la souris, ligne « 0 fichier »
 
