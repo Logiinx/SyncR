@@ -101,6 +101,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** un événement déplacé deux fois de suite pouvait rester au premier jour
 - **Corrigé :** une nouvelle date de sortie effaçait la couleur et l’alerte de l’événement du jeu
 - **Corrigé :** fermer un événement pendant l’enregistrement pouvait fermer le suivant
+- **Corrigé :** déconnecter Google Agenda déconnectait aussi Mail et vos autres appareils
 - **Petites corrections :** alertes dès la connexion à Google Agenda, message sur une liste vide
 
 **Synchronisation**

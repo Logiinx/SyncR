@@ -101,6 +101,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** an event moved twice in a row could stay on the first day
 - **Fixed:** a game’s new release day reset its event’s color and alert
 - **Fixed:** closing an event while it saved could close the next one you opened
+- **Fixed:** disconnecting Google Calendar signed out Mail and your other devices too
 - **Small fixes:** alerts right after connecting Google Calendar, message on an empty list
 
 **Sync**

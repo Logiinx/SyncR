@@ -52,7 +52,8 @@ vi.stubGlobal('window', { dispatchEvent: () => true, addEventListener: () => {},
 const page = { href: 'http://localhost:5173/', origin: 'http://localhost:5173', hostname: 'localhost' }
 vi.stubGlobal('location', page)
 vi.stubGlobal('history', { replaceState: (_: unknown, __: string, url: string) => void (page.href = url) })
-vi.stubGlobal('fetch', async () => new Response('{}'))
+const direct: string[] = [] // asked without the proxy
+vi.stubGlobal('fetch', async (url: string) => (direct.push(url), new Response('{}')))
 
 const google = await import('../src/google')
 const gmail = await import('../src/gmail')
@@ -67,6 +68,7 @@ beforeEach(() => {
   env.secrets.clear()
   storage.clear()
   asks.length = 0
+  direct.length = 0
   page.href = 'http://localhost:5173/'
 })
 
@@ -88,10 +90,19 @@ test('Calendar: a renewal finishing after Disconnect does not sign in again', as
   store('google', { refreshToken: 'old' })
   const call = quiet(google.calendarApi('x'))
   await settle()
-  await google.disconnect()
+  google.disconnect()
   asks[0].answer({ access_token: 'late', expires_in: 3600 })
   await call
   expect(google.isConnected()).toBe(false)
+})
+
+test('Calendar: Disconnect signs out this device only, Google is told nothing', async () => {
+  store('google', { refreshToken: 'old' })
+  store('gmail', [{ email: 'a@example.test', refreshToken: 'mail' }])
+  google.disconnect()
+  expect(google.isConnected()).toBe(false)
+  expect(stored('gmail')).toHaveLength(1)
+  expect(direct).toEqual([])
 })
 
 test('Calendar: the old sign-in refused late leaves the new one alone', async () => {

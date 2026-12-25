@@ -1136,7 +1136,7 @@ function CalendarRow() {
     setBusy(true)
     setMessage(null)
     try {
-      if (connected) await disconnectGoogle()
+      if (connected) disconnectGoogle()
       else {
         // Phone/browser: leaves the app. PC app: waits here for the sign-in in the browser
         if (isPcApp()) setMessage(t('Finish the sign-in in your browser…'))

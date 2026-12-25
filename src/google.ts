@@ -176,19 +176,10 @@ export function idTokenClaims(idToken?: string): { name?: string; email?: string
 // The Google profile's name, for Settings ("Connected as …")
 const profileName = (idToken?: string) => idTokenClaims(idToken).name || undefined
 
-export async function disconnect() {
-  const auth = loadAuth()
-  try {
-    if (auth) {
-      await fetch('https://oauth2.googleapis.com/revoke', {
-        method: 'POST',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        body: new URLSearchParams({ token: auth.refreshToken }),
-      })
-    }
-  } catch {
-    // Offline or already revoked: forget it locally anyway
-  }
+// Forgets the sign-in on this device only. Its access isn't revoked at Google, like a Gmail account
+// removed (gmail.ts removeAccount): Google would revoke SyncR's whole access for that account, so
+// Mail and the other devices would be signed out too.
+export function disconnect() {
   saveAuth(null)
 }
 
