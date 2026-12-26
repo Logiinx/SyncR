@@ -22,8 +22,9 @@ const lists = (saved: object) => {
   return { line, unfolded }
 }
 
-test('at first: the real frames on the line, the lows and the graph unfolded', () => {
-  expect(lists({})).toEqual({ line: ['real'], unfolded: ['real', 'low1', 'low01', 'time', 'graph'] })
+test('at first: the real frames and what limits them on the line, everything unfolded', () => {
+  expect(lists({})).toEqual({ line: ['real', 'limitedBy'], unfolded: READINGS })
+  expect(savedOverlay({}).size).toBe(125)
 })
 
 test('settings made before are carried over', () => {
@@ -43,7 +44,7 @@ test('settings made before are carried over', () => {
 
 test('the lists win over old switches, without what is unknown', () => {
   expect(lists({ line: [], unfolded: ['later', 'time', 'real'], detailed: true } as object)).toEqual({ line: [], unfolded: ['real', 'time'] })
-  expect(lists({ line: ['graph', 'time'], unfolded: 'broken' } as object)).toEqual({ line: ['time'], unfolded: ['real', 'low1', 'low01', 'time', 'graph'] })
+  expect(lists({ line: ['graph', 'time'], unfolded: 'broken' } as object)).toEqual({ line: ['time'], unfolded: READINGS })
 })
 
 test('ticking changes one list only', () => {
@@ -51,6 +52,6 @@ test('ticking changes one list only', () => {
   tickReading('line', 'gpuMemUsed', true)
   tickReading('unfolded', 'low1', false)
   const { line, unfolded } = JSON.parse(stored.get('syncr.performanceOverlay')!)
-  expect(line).toEqual(['real', 'gpuMemUsed'])
-  expect(unfolded).toEqual(['real', 'low01', 'time', 'graph'])
+  expect(line).toEqual(['real', 'limitedBy', 'gpuMemUsed'])
+  expect(unfolded).toEqual(READINGS.filter((reading) => reading !== 'low1'))
 })

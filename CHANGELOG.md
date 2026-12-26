@@ -25,6 +25,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** phone: the purifier’s mini remote confirms with one small line
 - **Better:** more cut names show in full when you hover them
 - **Changed:** updates are a small button in the title bar, no longer a bar under it
+- **Changed:** Performance overlay: starts smaller and shows more, if never set up (PC only)
 - **Small fixes:** “Opacity” in the Spotify widget’s menu, error wording, corners
 
 ## [3.3.0] - 2026-12-26

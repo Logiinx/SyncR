@@ -25,6 +25,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** téléphone : la mini-télécommande du purificateur confirme par une petite ligne
 - **Amélioré :** plus de noms coupés s’affichent en entier au survol
 - **Changé :** les mises à jour sont un petit bouton dans la barre de titre, plus une barre dessous
+- **Changé :** Overlay de performances : au départ plus petit et plus complet, si jamais réglé (PC uniquement)
 - **Petites corrections :** « Opacité » dans le menu du widget Spotify, messages d’erreur, coins
 
 ## [3.3.0] - 2026-12-26

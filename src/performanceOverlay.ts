@@ -61,10 +61,10 @@ const KEY = 'syncr.performanceOverlay'
 const list = syncedList('performanceoverlay') // the list (lower case: Dropbox lists file names in lower case)
 const DEFAULTS: PerformanceOverlaySettings = {
   on: false,
-  size: 150,
+  size: 125,
   word: true,
-  line: ['real'],
-  unfolded: ['real', 'low1', 'low01', 'time', 'graph'],
+  line: ['real', 'limitedBy'],
+  unfolded: [...READINGS],
   everyMs: 1000,
   otherScreen: false,
   corner: 'top-left',
@@ -83,8 +83,9 @@ interface Before {
   dlssPreset?: boolean
 }
 
-function fromSwitches({ real = true, detailed, hardware, dlssVersion, dlssPreset }: Before) {
-  const first = real ? ['real'] : []
+function fromSwitches({ real, detailed, hardware, dlssVersion, dlssPreset }: Before): Record<OverlayPlace, string[]> {
+  if ([real, detailed, hardware, dlssVersion, dlssPreset].every((saved) => saved === undefined)) return DEFAULTS
+  const first = real === false ? [] : ['real']
   const both = [...first, 'low1', 'low01', 'time', ...(dlssVersion ? ['dlssVersion'] : []), ...(dlssPreset ? ['dlssPreset'] : []), ...(hardware ? ['cpuTemp', 'gpuTemp', 'gpuMemUsed'] : [])]
   return { line: detailed ? both : first, unfolded: [...both, 'graph', ...(hardware ? ['cpuLoad', 'gpuLoad'] : [])] }
 }
