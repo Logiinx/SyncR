@@ -25,6 +25,8 @@ mod dlss;
 #[cfg(windows)]
 mod performance_coach;
 #[cfg(windows)]
+mod performance_coach_box;
+#[cfg(windows)]
 mod performance_overlay;
 #[cfg(windows)]
 mod quick_card;

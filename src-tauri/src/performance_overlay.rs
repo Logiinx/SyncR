@@ -23,6 +23,7 @@
 // while one of theirs shows.
 // "Limited by": what holds the frames per second back, found out in performance_coach.rs from the pictures
 // counted and the graphics card's load (look: .claude/mockups/performance-overlay-limited-by.html, 1A and 2A).
+// The coach: a box under the line that says what to change in the game's settings (performance_coach_box.rs).
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -36,12 +37,14 @@ use crate::hotkeys::{self, Shortcut};
 use crate::keyboard_language::{app_of, OpenApp};
 use crate::mouse_battery::gdi::Canvas;
 use crate::performance_coach::{Limit, Limits};
+use crate::performance_coach_box::{self as coach, Say, Talk};
 use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, other_monitor, whole_area};
 use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+use tauri::Emitter;
 use windows::Win32::Graphics::Direct2D::Common::{
   D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN, D2D1_PIXEL_FORMAT, D2D_RECT_F,
 };
@@ -71,7 +74,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 const TIMER: usize = 1;
 const MOUSE_TIMER: usize = 2;
 const MOUSE_EVERY: u32 = 50; // ms between looks at the mouse and Ctrl, only while the line shows
-const WM_PRESSED: u32 = WM_APP + 1; // one of the two shortcuts: 1 hides, 0 unfolds
+const WM_PRESSED: u32 = WM_APP + 1; // one of the shortcuts: a Press
 const LOOK_EVERY: u32 = 1000; // ms between looks for a game
 const COUNT_EVERY: u32 = 500; // ms at most between two counts, while there is one: it leaves with the game, even when its numbers change slowly
 const RAISE_EVERY: Duration = Duration::from_secs(2); // between two times it's put back on top
@@ -124,6 +127,12 @@ const GRAPH_GAP: f32 = 5.0; // between the columns and it
 const GRAPH: (u32, f32) = (0x6fa9f2, 1.2); // its color and thickness
 const ROWS_RULE: f32 = 11.0; // over the rows of DLSS, the CPU and GPU, when something is above: a rule and the room around it
 const ROW: (f32, f32) = (12.0, 18.0); // its letters, its height
+// The coach's box: its letters, a line's height
+const SAY_TITLE: (f32, f32) = (13.0, 17.0);
+const SAY_TEXT: (f32, f32) = (12.0, 17.0);
+const SAY_FOOT: (f32, f32) = (11.0, 14.0);
+const SAY_FOOT_GAP: f32 = 5.0; // over the last one
+const SAY_INK: u32 = 0xc4c4c4; // its sentence
 const GB: f64 = 1024.0 * 1024.0 * 1024.0; // like the Hardware widget
 const GRAPH_TOP: f64 = 3.0; // the graph's top: this many times the usual wait, so an even game stays low and a stutter stands out
 
@@ -145,6 +154,7 @@ pub struct Config {
   background: u32, // how solid its box is, in %
   hide_from_capture: bool, // recordings and screenshots don't see it
   apps: Vec<App>, // added by hand
+  coach: coach::Config,
   words: Words,
 }
 
@@ -168,7 +178,7 @@ enum Reading {
 
 impl Config {
   fn finds_limit(&self) -> bool {
-    self.line.contains(&Reading::LimitedBy) || self.unfolded.contains(&Reading::LimitedBy)
+    self.coach.on || self.line.contains(&Reading::LimitedBy) || self.unfolded.contains(&Reading::LimitedBy)
   }
 }
 
@@ -262,6 +272,10 @@ fn lock() -> MutexGuard<'static, Shared> {
 pub fn performance_overlay_config(app: tauri::AppHandle, config: Config) {
   let mut shared = lock();
   let (was_on, on) = (shared.config.is_some(), config.on);
+  let coach = on && config.coach.on;
+  if shared.config.as_ref().is_some_and(|config| config.coach.on) != coach {
+    hotkeys::set_on(&app, &[Shortcut::GameCoach], coach);
+  }
   shared.config = on.then_some(config); // while it runs, the next count reads it
   if was_on == on {
     return;
@@ -279,11 +293,18 @@ pub fn performance_overlay_config(app: tauri::AppHandle, config: Config) {
   }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Press {
+  Unfold,
+  Hide,
+  Coach,
+}
+
 // One of its shortcuts (hotkeys.rs)
-pub fn pressed(hide: bool) {
+pub fn pressed(press: Press) {
   let controller = lock().controller;
   if controller != 0 {
-    unsafe { PostMessageW(controller as HWND, WM_PRESSED, WPARAM::from(hide), 0) };
+    unsafe { PostMessageW(controller as HWND, WM_PRESSED, press as WPARAM, 0) };
   }
 }
 
@@ -360,6 +381,7 @@ struct Choice {
   program: u32,
   open: bool,
   hidden: bool,
+  talk: Option<Talk>, // None: the coach is off
 }
 
 // A game that draws nothing: "–" everywhere
@@ -499,6 +521,7 @@ fn not_a_game(exe: &str) -> bool {
 
 // Only the overlay's thread touches it
 struct Local {
+  app: tauri::AppHandle,
   controller: HWND,
   hardware: ForOverlay,
   every: u32, // the timer's ms
@@ -534,7 +557,7 @@ struct Look {
   scale: f32,
   radius: f32, // its corners', in pixels
   against: Option<Corner>, // right in this corner: only the box's opposite corner is round
-  open: Option<Open>, // None: folded
+  open: Option<Open>, // None: only the line
 }
 
 #[derive(Clone, PartialEq)]
@@ -560,8 +583,24 @@ impl Form {
   }
 }
 
+// A line of the coach's box
+#[derive(Clone, PartialEq)]
+struct Said {
+  part: Part,
+  text: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+  Title,
+  Text,
+  Foot,
+}
+
+// What is under the line (over it in the bottom corners)
 #[derive(Clone, PartialEq)]
 struct Open {
+  say: Vec<Said>, // the coach's box; the rest is the unfolded one
   columns: Vec<(String, String)>, // three at most: name, value
   graph: Option<Vec<f32>>, // from the oldest: 0 at the bottom, 1 at the top
   rows: Vec<(String, String)>, // what limits it, DLSS, the CPU and GPU: name, value
@@ -596,7 +635,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, hardware: ForOverlay::new(&app), every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, hardware: ForOverlay::new(&app), app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -629,7 +668,8 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       0
     }
     WM_PRESSED => {
-      change(wparam != 0);
+      let press = [Press::Unfold, Press::Hide, Press::Coach].into_iter().find(|press| *press as WPARAM == wparam);
+      press.map(change);
       0
     }
     WM_CLOSE => {
@@ -658,7 +698,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
 unsafe extern "system" fn overlay_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
   match message {
     WM_LBUTTONUP => {
-      change(false);
+      change(Press::Unfold);
       0
     }
     WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
@@ -666,13 +706,14 @@ unsafe extern "system" fn overlay_proc(window: HWND, message: u32, wparam: WPARA
   }
 }
 
-// Hides the line or shows it again, or unfolds or folds it, over the game in front
-fn change(hide: bool) {
+// Hides the line or shows it again, unfolds or folds it, or opens or closes the coach's box, over the
+// game in front
+fn change(press: Press) {
   let changed = LOCAL.with(|local| {
     let mut local = local.try_borrow_mut().ok()?;
     let local = local.as_mut()?;
     local.game.as_ref()?;
-    local.choice.press(hide);
+    local.choice.press(press);
     Some(())
   });
   if changed.is_some() {
@@ -689,6 +730,9 @@ fn tick() {
     let count_every = config.every_ms.clamp(100, COUNT_EVERY);
     if !local.count(&config, count_every) {
       local.hide();
+    }
+    if let Some(report) = local.choice.talk.as_mut().and_then(Talk::report) {
+      let _ = local.app.emit_to("main", "coach-game", report);
     }
     local.watch_hardware(&config);
     local.watch_mouse();
@@ -716,12 +760,33 @@ unsafe extern "system" fn moved(_hook: HWINEVENTHOOK, _event: u32, window: HWND,
 }
 
 impl Choice {
-  fn press(&mut self, hide: bool) {
-    if hide {
-      self.hidden = !self.hidden;
-    } else {
-      self.open = self.hidden || !self.open; // unfolding also brings a hidden one back
-      self.hidden = false;
+  // Unfolding or the coach also brings a hidden one back
+  fn press(&mut self, press: Press) {
+    match press {
+      Press::Hide => self.hidden = !self.hidden,
+      Press::Unfold => {
+        self.open = self.hidden || !self.open;
+        self.hidden = false;
+      }
+      Press::Coach => {
+        let Some(talk) = &mut self.talk else { return };
+        // Open, but hidden with the line: it's only seen again
+        if !self.hidden || !talk.is_open() {
+          talk.press();
+        }
+        self.hidden = false;
+      }
+    }
+  }
+
+  // The coach follows the game from its start, also with its box closed
+  fn follow(&mut self, window: HWND, config: &coach::Config) {
+    if !config.on {
+      self.talk = None;
+    } else if self.talk.as_ref().is_none_or(|talk| talk.outdated(config)) {
+      let exe = app_of(window).map(|(_, exe, _)| exe);
+      let game = !exe.as_deref().is_some_and(not_a_game); // one of those can be in the page's list
+      self.talk = Some(Talk::new(exe, game, config));
     }
   }
 }
@@ -831,6 +896,7 @@ impl Local {
     if self.choice.program != program {
       self.choice = Choice { program, ..Default::default() };
     }
+    self.choice.follow(window, &config.coach);
     let Some(game) = self.game.as_mut() else { return false };
     if self.choice.hidden {
       game.numbers = None;
@@ -859,7 +925,13 @@ impl Local {
     };
     let real = game.split.real(&count);
     if let Some(load) = self.hardware.readings().gpu_load.filter(|_| config.finds_limit()) {
-      game.limits.add(Instant::now(), count.shown, load);
+      let now = Instant::now();
+      let lately = game.limits.add(now, count.shown, load);
+      // Only while it's played: many games slow down behind another window
+      let played = game.playing && process_of(unsafe { GetForegroundWindow() }) == process_of(window);
+      if let (Some(talk), Some(lately)) = (self.choice.talk.as_mut().filter(|_| played), lately) {
+        talk.add(now, lately);
+      }
     }
     game.playing |= added || count.shown >= LEAST;
     if game.playing {
@@ -874,27 +946,39 @@ impl Local {
     game.playing && self.show(window, config).is_some()
   }
 
-  // Unfolded or with all its readings only where it fits: a small window keeps the short line alone
+  // Unfolded or with all its readings only where it fits: a small window keeps the short line alone,
+  // with the coach's box if there is room
   fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
-    let forms = [self.choice.open.then_some(Form::Open), Some(Form::Line), Some(Form::Short)];
-    forms.into_iter().flatten().find_map(|form| {
+    let no_card = self.hardware.readings().no_gpu;
+    let say = self.choice.talk.as_mut().and_then(|talk| talk.says(Instant::now(), no_card, &config.coach));
+    let say = say.and_then(|say| self.painter.as_ref()?.say(&say));
+    let forms = [self.choice.open.then_some(Form::Open), Some(Form::Line), Some(Form::Short)].into_iter().flatten();
+    let with = say.iter().flat_map(|say| forms.clone().map(move |form| (form, say.as_slice())));
+    with.chain(forms.clone().map(|form| (form, &[][..]))).find_map(|(form, say)| {
       let asked = form.readings(config).iter().any(|reading| matches!(reading, Reading::DlssVersion | Reading::DlssPreset));
       let dlss = self.game.as_ref().filter(|_| asked).and_then(|game| {
         let path = || program(window).map(|(_, path)| String::from_utf16_lossy(&path).into());
         self.dlss.read(game.draws, path)
       });
-      self.show_as(window, config, form, dlss)
+      self.show_as(window, config, form, say, dlss)
     })
   }
 
-  fn show_as(&mut self, window: HWND, config: &Config, form: Form, dlss: Option<Dlss>) -> Option<()> {
+  fn show_as(&mut self, window: HWND, config: &Config, form: Form, say: &[Said], dlss: Option<Dlss>) -> Option<()> {
     let game = self.game.as_mut()?;
     let (monitor, area) = spot_of(window, game.added, config.other_screen)?;
     let screen = monitor_dpi(monitor) as f32 / 96.0;
     let edge = edge_on(monitor, config.edge);
     let numbers = game.numbers.as_ref()?;
-    let readings = form.readings(config);
+    // With the coach's box, the line says what limits the game, ticked or not
+    let mut readings = form.readings(config).to_vec();
+    if form == Form::Line && !say.is_empty() && !readings.contains(&Reading::LimitedBy) {
+      readings.push(Reading::LimitedBy);
+    }
+    let readings = readings.as_slice();
     let hardware = self.hardware.readings();
+    let mut open = if form == Form::Open { Open::new(&numbers.count, &game.limits, dlss, &hardware, readings, config) } else { Open::empty(config.corner) };
+    open.say = say.to_vec();
     let look = Look {
       total: whole((!stopped(&numbers.count)).then_some(numbers.count.shown)),
       real: numbers.real.filter(|_| readings.contains(&Reading::Real)).map(|real| format!("{real:.0}")),
@@ -904,7 +988,7 @@ impl Local {
       scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
       radius: RADIUS * screen,
       against: (config.edge == 0).then_some(config.corner),
-      open: (form == Form::Open).then(|| Open::new(&numbers.count, &game.limits, dlss, &hardware, readings, config)).filter(|open| !open.is_empty()),
+      open: Some(open).filter(|open| !open.is_empty()),
     };
 
     if self.overlay.is_null() {
@@ -1111,29 +1195,68 @@ impl Open {
       }
     }
     let graph = || count.waits.iter().skip_while(|wait| **wait == 0).map(|wait| (f64::from(*wait) / 10.0 / usual / GRAPH_TOP).min(1.0) as f32).collect();
-    Open { columns, graph: ticked.contains(&Reading::Graph).then(graph), rows, right: !config.corner.left(), bottom: !config.corner.top() }
+    Open { columns, graph: ticked.contains(&Reading::Graph).then(graph), rows, ..Open::empty(config.corner) }
+  }
+
+  fn empty(corner: Corner) -> Open {
+    Open { say: Vec::new(), columns: Vec::new(), graph: None, rows: Vec::new(), right: !corner.left(), bottom: !corner.top() }
   }
 
   // Nothing ticked, or nothing to say here: only the line, not an empty box
   fn is_empty(&self) -> bool {
-    self.columns.is_empty() && self.graph.is_none() && self.rows.is_empty()
+    self.say.is_empty() && !self.is_unfolded()
   }
 
-  // Where its parts start, from the top of the first one: the graph, the rows, then the end
-  fn tops(&self) -> (f32, f32, f32) {
-    let columns = if self.columns.is_empty() { 0.0 } else { NAME.1 + VALUE.1 };
-    let graph = if self.graph.is_some() && columns > 0.0 { columns + GRAPH_GAP } else { columns };
+  fn is_unfolded(&self) -> bool {
+    !self.columns.is_empty() || self.graph.is_some() || !self.rows.is_empty()
+  }
+
+  // The top of each line of the coach's box, then its end
+  fn say_tops(&self) -> (Vec<f32>, f32) {
+    let mut top = 0.0;
+    let mut tops = Vec::new();
+    for (index, said) in self.say.iter().enumerate() {
+      if said.part == Part::Foot && index > 0 && self.say[index - 1].part != Part::Foot {
+        top += SAY_FOOT_GAP;
+      }
+      tops.push(top);
+      top += said.part.size().1;
+    }
+    (tops, top)
+  }
+
+  // Where its parts start, from the top of the first one: the columns (after the coach's box and a rule),
+  // the graph, the rows, then the end
+  fn tops(&self) -> (f32, f32, f32, f32) {
+    let said = self.say_tops().1;
+    if !self.is_unfolded() {
+      return (said, said, said, said);
+    }
+    let start = if said > 0.0 { said + ROWS_RULE } else { 0.0 };
+    let columns = if self.columns.is_empty() { start } else { start + NAME.1 + VALUE.1 };
+    let graph = if self.graph.is_some() && columns > start { columns + GRAPH_GAP } else { columns };
     let under = if self.graph.is_some() { graph + GRAPH_HEIGHT + 1.0 } else { columns };
     if self.rows.is_empty() {
-      return (graph, under, under);
+      return (start, graph, under, under);
     }
-    let rows = if under > 0.0 { under + ROWS_RULE } else { 0.0 };
-    (graph, rows, rows + ROW.1 * self.rows.len() as f32)
+    let rows = if under > start { under + ROWS_RULE } else { start };
+    (start, graph, rows, rows + ROW.1 * self.rows.len() as f32)
   }
 
   // All of it, the line too
   fn height(&self) -> f32 {
-    HEIGHT + AROUND.0 + self.tops().2 + AROUND.1
+    HEIGHT + AROUND.0 + self.tops().3 + AROUND.1
+  }
+}
+
+impl Part {
+  // Its letters, a line's height
+  fn size(self) -> (f32, f32) {
+    match self {
+      Part::Title => SAY_TITLE,
+      Part::Text => SAY_TEXT,
+      Part::Foot => SAY_FOOT,
+    }
   }
 }
 
@@ -1146,6 +1269,7 @@ struct Painter {
   word: IDWriteTextFormat,
   value: IDWriteTextFormat,
   row: IDWriteTextFormat,
+  title: IDWriteTextFormat, // the coach's box; its sentence is written as `row`, its last line as `word`
 }
 
 struct Text {
@@ -1167,8 +1291,44 @@ impl Painter {
       let (total, real) = (format(DWRITE_FONT_WEIGHT_SEMI_BOLD, FONT_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, FONT_SIZE)?);
       let (word, value) = (format(DWRITE_FONT_WEIGHT_NORMAL, WORD_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, VALUE.0)?);
       let row = format(DWRITE_FONT_WEIGHT_NORMAL, ROW.0)?;
-      Some(Painter { d2d, write, total, real, word, value, row })
+      let title = format(DWRITE_FONT_WEIGHT_SEMI_BOLD, SAY_TITLE.0)?;
+      Some(Painter { d2d, write, total, real, word, value, row, title })
     }
+  }
+
+  fn format(&self, part: Part) -> &IDWriteTextFormat {
+    match part {
+      Part::Title => &self.title,
+      Part::Text => &self.row,
+      Part::Foot => &self.word,
+    }
+  }
+
+  // The coach's words, cut into the lines of its box
+  fn say(&self, say: &Say) -> Option<Vec<Said>> {
+    let mut lines = Vec::new();
+    for (part, text) in [(Part::Title, &say.title), (Part::Text, &say.text), (Part::Foot, &say.foot)] {
+      lines.extend(self.wrap(text, self.format(part))?.into_iter().map(|text| Said { part, text }));
+    }
+    Some(lines)
+  }
+
+  fn wrap(&self, text: &str, format: &IDWriteTextFormat) -> Option<Vec<String>> {
+    let text: Vec<u16> = text.encode_utf16().collect();
+    let mut metrics = [DWRITE_LINE_METRICS::default(); 8]; // far more than it ever needs
+    let mut count = 0;
+    unsafe {
+      let layout = self.write.CreateTextLayout(&text, format, OPEN_WIDTH, 1_000.0).ok()?;
+      layout.GetLineMetrics(Some(&mut metrics), &mut count).ok()?;
+    }
+    let (mut lines, mut start) = (Vec::new(), 0);
+    for line in metrics.iter().take(count as usize) {
+      let end = start + line.length as usize;
+      lines.push(String::from_utf16_lossy(text.get(start..end)?).trim_end().to_string());
+      start = end;
+    }
+    lines.retain(|line| !line.is_empty());
+    Some(lines)
   }
 
   fn text(&self, text: &str, format: &IDWriteTextFormat) -> Option<Text> {
@@ -1251,20 +1411,33 @@ impl Painter {
       line_top += down;
       let top = if open.bottom { AROUND.1 } else { HEIGHT + AROUND.0 };
       rules.push(snap(if open.bottom { open.height() - HEIGHT - 2.0 } else { HEIGHT + 1.0 }));
-      let (graph_top, rows_top, _) = open.tops();
+      let (start, graph_top, rows_top, _) = open.tops();
       let inside = size.0 as f32 / scale - 2.0 * PAD_SIDE;
+      let baseline = |(size, height): (f32, f32), top: f32| snap(top) + text_baseline(size, height, scale, true) / scale;
+      // On the side of the screen's corner when the line is longer
+      let say_left = if open.right { snap(PAD_SIDE + inside - OPEN_WIDTH) } else { PAD_SIDE };
+      for (said, down) in open.say.iter().zip(open.say_tops().0) {
+        let ink = match said.part {
+          Part::Title => TEXT,
+          Part::Text => SAY_INK,
+          Part::Foot => REAL,
+        };
+        texts.push((self.text(&said.text, self.format(said.part))?, say_left, baseline(said.part.size(), top + down), ink));
+      }
+      if !open.say.is_empty() && open.is_unfolded() {
+        rules.push(snap(top + start - ROWS_RULE + 5.0));
+      }
       for (index, (name, value)) in open.columns.iter().enumerate() {
         let left = snap(PAD_SIDE + inside / open.columns.len() as f32 * index as f32);
-        let baseline = |(size, height): (f32, f32), top: f32| snap(top) + text_baseline(size, height, scale, true) / scale;
-        texts.push((self.text(name, &self.word)?, left, baseline(NAME, top), REAL));
-        texts.push((self.text(value, &self.value)?, left, baseline(VALUE, top + NAME.1), TEXT));
+        texts.push((self.text(name, &self.word)?, left, baseline(NAME, top + start), REAL));
+        texts.push((self.text(value, &self.value)?, left, baseline(VALUE, top + start + NAME.1), TEXT));
       }
       graph = open.graph.as_ref().and_then(|points| self.graph(points, (PAD_SIDE, top + graph_top, inside)));
-      if !open.rows.is_empty() && rows_top > 0.0 {
+      if !open.rows.is_empty() && rows_top > start {
         rules.push(snap(top + rows_top - ROWS_RULE + 5.0));
       }
       for (index, (name, value)) in open.rows.iter().enumerate() {
-        let baseline = snap(top + rows_top + ROW.1 * index as f32) + text_baseline(ROW.0, ROW.1, scale, true) / scale;
+        let baseline = baseline(ROW, top + rows_top + ROW.1 * index as f32);
         let (name, value) = (self.text(name, &self.row)?, self.text(value, &self.row)?);
         let left = left_of(PAD_SIDE + inside, &value);
         texts.push((name, PAD_SIDE, baseline, REAL));
@@ -1416,7 +1589,7 @@ mod tests {
     }
     for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
       for points in [0, 1, 40, 100, 200] {
-        let open = Open { columns: columns.clone(), graph: Some(vec![0.3; points]), rows: Vec::new(), right, bottom };
+        let open = Open { say: Vec::new(), columns: columns.clone(), graph: Some(vec![0.3; points]), rows: Vec::new(), right, bottom };
         let look = Look { total: "160".into(), real: Some("80".into()), word: true, details: Vec::new(), background: 80, scale: 1.5, radius: 8.0, against: None, open: Some(open) };
         let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
         assert_eq!((picture.width, picture.height), (366, 144));
@@ -1430,7 +1603,7 @@ mod tests {
   fn shortcuts_hide_and_unfold() {
     let mut choice = Choice::default();
     let mut press = |hide: bool| {
-      choice.press(hide);
+      choice.press(if hide { Press::Hide } else { Press::Unfold });
       (choice.hidden, choice.open)
     };
     assert_eq!(press(false), (false, true));
@@ -1502,7 +1675,9 @@ mod tests {
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
     let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit"}}"#;
-    serde_json::from_str(sent).unwrap()
+    let mut sent: serde_json::Value = serde_json::from_str(sent).unwrap();
+    sent["coach"] = serde_json::from_str(&coach::tests::sent(false, "")).unwrap();
+    serde_json::from_value(sent).unwrap()
   }
 
   #[test]
@@ -1635,6 +1810,58 @@ mod tests {
     }
     // The card's load is read even while only the other form shows it
     assert!(!config.finds_limit() && Config { unfolded: ticked.to_vec(), ..config.clone() }.finds_limit() && Config { line: ticked.to_vec(), ..config }.finds_limit());
+  }
+
+  // The coach's box: as wide as the unfolded one, its lines cut where they must, above what is unfolded
+  #[test]
+  fn the_coach_has_its_room() {
+    let (painter, config) = (Painter::new().unwrap(), config());
+    let say = |title: &str, text: &str, foot: &str| painter.say(&Say { title: title.into(), text: text.into(), foot: foot.into() }).unwrap();
+    let parts = |said: &[Said]| said.iter().map(|said| said.part).collect::<Vec<_>>();
+    let short = say("Balanced ✓", "Keep these settings.", "Closes by itself");
+    assert!(parts(&short) == [Part::Title, Part::Text, Part::Foot]);
+    let (title, text) = ("Freiné par le processeur", "Baisser les graphismes n’aidera pas beaucoup. Essayez la distance d’affichage, les foules ou la physique.");
+    let long = say(title, text, "Au moins 90 · Ctrl+Alt+T : terminer");
+    assert!(parts(&long) == [Part::Title, Part::Text, Part::Text, Part::Text, Part::Foot], "{}", long.len());
+    assert_eq!(long[1..4].iter().map(|said| said.text.as_str()).collect::<Vec<_>>().join(" "), text);
+    assert!(long.iter().all(|said| painter.text(&said.text, painter.format(said.part)).unwrap().width <= OPEN_WIDTH));
+    assert!(say("A", "B", "").len() == 2);
+    let size = |said: &[Said], ticked: &[Reading], corner: Corner, details: Vec<Detail>, scale: f32| {
+      let open = if ticked.is_empty() { Open::empty(corner) } else { Open::new(&COUNT, &Limits::default(), None, &hardware(62.0), ticked, &Config { corner, ..config.clone() }) };
+      let look = Look { total: "160".into(), real: None, word: true, details, background: 80, scale, radius: 8.0, against: None, open: Some(Open { say: said.to_vec(), ..open }) };
+      let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
+      (picture.width, picture.height)
+    };
+    let every = details(&COUNT, &Limits::default(), None, &hardware(62.0), &ALL, &config);
+    for corner in [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight] {
+      // 24 for the line, 7 + 6 around, then its lines and the 5 over the last
+      assert_eq!((size(&short, &[], corner, Vec::new(), 1.0), size(&long, &[], corner, Vec::new(), 1.0)), ((244, 90), (244, 124)));
+      assert_eq!(size(&short, &[], corner, Vec::new(), 1.5), (366, 135));
+      // With what is unfolded: a rule in between
+      assert_eq!(size(&short, &[Reading::Low1, Reading::Graph], corner, Vec::new(), 1.0), (244, 90 + 11 + 59));
+      assert_eq!(size(&short, &[Reading::CpuLoad], corner, Vec::new(), 1.0), (244, 90 + 11 + 18));
+      // Under a longer line
+      let wide = size(&short, &[], corner, every.clone(), 1.0);
+      assert!(wide.0 > 300 && wide.1 == 90);
+    }
+  }
+
+  #[test]
+  fn the_coach_s_shortcut() {
+    let coach: coach::Config = serde_json::from_str(&coach::tests::sent(true, r#"{"exe":"Game.exe","highest":false,"quiet":true,"last":null}"#)).unwrap();
+    let mut choice = Choice { talk: Some(Talk::new(Some("Game.exe".into()), true, &coach)), ..Default::default() };
+    let mut press = |press: Press| {
+      choice.press(press);
+      (choice.hidden, choice.talk.as_ref().is_some_and(Talk::is_open))
+    };
+    assert_eq!((press(Press::Coach), press(Press::Coach)), ((false, true), (false, false)));
+    // Hidden with the line: it comes back, open, whatever it was
+    assert_eq!((press(Press::Hide), press(Press::Coach)), ((true, false), (false, true)));
+    assert_eq!((press(Press::Hide), press(Press::Coach)), ((true, true), (false, true)));
+    // Off: nothing
+    let mut off = Choice { hidden: true, ..Default::default() };
+    off.press(Press::Coach);
+    assert!(off.hidden && off.talk.is_none());
   }
 
   // Longer than the short line, the same height, still while its numbers change; each part of the box

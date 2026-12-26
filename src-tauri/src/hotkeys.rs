@@ -9,6 +9,7 @@
 // is stopped, and the page told. It keeps nothing, and every other key goes on as usual.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
+use crate::performance_overlay::Press;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ptr::{null, null_mut};
 use std::sync::{mpsc, Mutex, MutexGuard, OnceLock};
@@ -44,6 +45,7 @@ pub enum Shortcut {
   SwitchLanguage,
   UnfoldOverlay,
   HideOverlay,
+  GameCoach,
 }
 
 impl Shortcut {
@@ -226,8 +228,9 @@ fn run(app: &AppHandle, shortcut: Shortcut) {
     Shortcut::VideoLink => crate::link_shortcut::pressed(app),
     Shortcut::SendToPhone => crate::phone_clipboard::pc::send_copied(app),
     Shortcut::SwitchLanguage => crate::keyboard_language::switch_to_next(),
-    Shortcut::UnfoldOverlay => crate::performance_overlay::pressed(false),
-    Shortcut::HideOverlay => crate::performance_overlay::pressed(true),
+    Shortcut::UnfoldOverlay => crate::performance_overlay::pressed(Press::Unfold),
+    Shortcut::HideOverlay => crate::performance_overlay::pressed(Press::Hide),
+    Shortcut::GameCoach => crate::performance_overlay::pressed(Press::Coach),
   }
 }
 

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { setUpHelper } from './adminHelper'
 import { validIcons, type Icons } from './appIcons'
+import { coachConfig, startCoach } from './coach'
 import type { PopupCorner } from './desktop'
 import { onHardwareChange, storedHardware } from './hardware'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
@@ -143,7 +144,7 @@ export function overlayWords() {
 function send() {
   if (!isPcApp()) return
   const { fahrenheit } = storedHardware()
-  const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), words: overlayWords() }
+  const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), coach: coachConfig(), words: overlayWords() }
   invoke('performance_overlay_config', { config }).catch(console.error)
 }
 
@@ -219,6 +220,7 @@ function validApps(value: unknown): OverlayApp[] {
 export function startPerformanceOverlay() {
   if (!isPcApp()) return
   onLanguageChange(() => current.on && send())
+  startCoach(() => current.on && send())
   let { fahrenheit } = storedHardware()
   onHardwareChange((now) => {
     if (now.fahrenheit === fahrenheit) return

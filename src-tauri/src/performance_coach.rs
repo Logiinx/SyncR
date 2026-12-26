@@ -1,9 +1,9 @@
 // What holds a game's frames per second back, and how good its settings are: the thinking behind the
-// performance overlay's "Limited by" and its coach (performance_overlay.rs shows it).
+// performance overlay's "Limited by" and its coach (performance_coach_box.rs says it, performance_overlay.rs
+// shows it).
 // Only from the pictures counted and the graphics card's load. No window and nothing of Windows in here:
 // it can be tried on recordings of real games by itself.
 // Nothing here may panic, as there.
-#![allow(dead_code)] // the coach is ready, its box over the game not yet: goes with it
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -123,9 +123,23 @@ pub enum Verdict {
 }
 
 impl Verdict {
-  const ALL: [Verdict; 8] = [
+  pub const ALL: [Verdict; 8] = [
     Verdict::Heavy, Verdict::Processor, Verdict::OwnLimit, Verdict::Room, Verdict::OverIdeal, Verdict::Balanced, Verdict::Faster, Verdict::Top,
   ];
+
+  // As the page keeps it (coach.ts)
+  pub fn name(self) -> &'static str {
+    match self {
+      Verdict::Heavy => "heavy",
+      Verdict::Processor => "processor",
+      Verdict::OwnLimit => "ownLimit",
+      Verdict::Room => "room",
+      Verdict::OverIdeal => "overIdeal",
+      Verdict::Balanced => "balanced",
+      Verdict::Faster => "faster",
+      Verdict::Top => "top",
+    }
+  }
 
   // Nothing left to change
   pub fn found(self) -> bool {
@@ -199,11 +213,14 @@ pub struct Coach {
   soon: Judge,
   sure: Judge,
   found: bool,
+  limits: VecDeque<(Duration, bool)>, // over SOON: whether a frame limit held it, when, in time played
+  limited: bool,
+  results: [(u32, f64); 8], // for each of Verdict::ALL: the counts it was the result, and their frames per second added up
 }
 
 impl Coach {
   pub fn new(aim: Aim) -> Coach {
-    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false }
+    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, limits: VecDeque::new(), limited: false, results: [(0, 0.0); 8] }
   }
 
   pub fn add(&mut self, at: Instant, lately: Lately) {
@@ -215,11 +232,45 @@ impl Coach {
     self.soon.add(self.played, self.aim, lately);
     self.sure.add(self.played, self.aim, lately);
     self.found |= self.sure.now.is_some_and(Verdict::found);
+    self.limits.push_back((self.played, lately.limit == Limit::Fps));
+    while self.limits.front().is_some_and(|first| self.played.saturating_sub(first.0) > SOON) {
+      self.limits.pop_front();
+    }
+    let otherwise = self.limits.iter().filter(|(_, limited)| *limited != self.limited).count() as f64;
+    if otherwise >= self.limits.len() as f64 * NEARLY_ALL {
+      self.limited = !self.limited;
+    }
+    for (verdict, (counts, shown)) in Verdict::ALL.into_iter().zip(&mut self.results) {
+      if self.sure.now == Some(verdict) {
+        *counts += 1;
+        *shown += lately.shown;
+      }
+    }
+  }
+
+  pub fn aim(&self) -> Aim {
+    self.aim
+  }
+
+  pub fn played(&self) -> Duration {
+    self.played
+  }
+
+  // The result it had the longest, and its frames per second then, on average
+  pub fn mostly(&self) -> Option<(Verdict, f64)> {
+    let (verdict, (counts, shown)) = Verdict::ALL.into_iter().zip(self.results).max_by_key(|(_, (counts, _))| *counts)?;
+    (counts > 0).then(|| (verdict, shown / f64::from(counts)))
   }
 
   // What to do now, while the settings are being changed: sooner, and it may change its mind
   pub fn advice(&self) -> Option<Verdict> {
     self.soon.now
+  }
+
+  // Whether a frame limit holds the game, over the same time as the advice. A limit just under what the
+  // card can do comes and goes in "Limited by": the coach would change its sentence each time.
+  pub fn limited(&self) -> bool {
+    self.limited
   }
 
   // How the game runs, once it's sure
@@ -321,6 +372,9 @@ mod tests {
     assert_eq!((coach.advice(), coach.result()), (Some(Heavy), Some(Balanced)));
     play(&mut coach, at, 60, |_| heavy);
     assert_eq!((coach.result(), coach.found()), (Some(Heavy), true));
+    assert_eq!(coach.mostly().map(|(verdict, _)| verdict), Some(Balanced));
+    play(&mut coach, at + Duration::from_secs(60), 200, |_| heavy);
+    assert_eq!(coach.mostly(), Some((Heavy, 70.0)));
   }
 
   #[test]
@@ -341,6 +395,22 @@ mod tests {
   }
 
   #[test]
+  fn a_limit_at_the_border_stays_put() {
+    let (limit, card) = (lately(160.0, 90.0, Limit::Fps), lately(158.0, 97.0, Limit::Gpu));
+    let mut coach = Coach::new(Aim::Highest);
+    let at = play(&mut coach, Instant::now(), 40, |_| limit);
+    assert!(coach.limited());
+    // Taking turns every few seconds, either one more often: nothing moves
+    let mut at = at;
+    for part in 0..600 {
+      at = play(&mut coach, at, 1, |_| if part % 10 < 6 { card } else { limit });
+      assert!(coach.limited());
+    }
+    play(&mut coach, at, 30, |_| card);
+    assert!(!coach.limited());
+  }
+
+  #[test]
   fn counts_only_time_played() {
     let good = lately(120.0, 95.0, Limit::Gpu);
     let mut coach = Coach::new(LOOKS);
@@ -350,6 +420,6 @@ mod tests {
     assert_eq!(coach.result(), None);
     play(&mut coach, at, 15, |_| good);
     assert_eq!(coach.result(), Some(Verdict::Balanced));
-    assert!(coach.sure.votes.len() <= 182 && coach.soon.votes.len() <= 62);
+    assert!(coach.sure.votes.len() <= 182 && coach.soon.votes.len() <= 62 && coach.limits.len() <= 62);
   }
 }

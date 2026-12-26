@@ -49,6 +49,7 @@ const DEFAULTS = {
   sendToPhone: keys('CA', 'C', 67),
   unfoldOverlay: keys('CA', 'F', 70),
   hideOverlay: keys('CAS', 'F', 70),
+  gameCoach: keys('CA', 'T', 84),
   switchLanguage: null, // no keys until you choose some (user, 2026-12-23)
 } satisfies Record<string, Keys | null>
 
@@ -72,6 +73,7 @@ export function shortcutName(id: ShortcutId) {
     case 'sendToPhone': return t('Send the copied text to the phone')
     case 'unfoldOverlay': return t('Unfold the performance overlay')
     case 'hideOverlay': return t('Hide the performance overlay')
+    case 'gameCoach': return t('Open or close the game coach')
     case 'switchLanguage': return t('Switch the keyboard language')
     default: return t('Move it to a corner')
   }
@@ -313,6 +315,9 @@ export function startShortcuts() {
     send()
   })
 }
+
+// Nothing either while another app has the keys
+export const workingShortcutText = (id: ShortcutId) => (taken.includes(id) ? undefined : shortcutText(id))
 
 export const useTakenShortcuts = () => useSyncExternalStore(subscribe, () => taken)
 

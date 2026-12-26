@@ -1,0 +1,423 @@
+// The performance overlay's coach: when its box shows over a game, and what it says (its thinking:
+// performance_coach.rs, its drawing: performance_overlay.rs). Look: .claude/mockups/performance-coach.html.
+// It opens with its shortcut, and by itself in a game whose balance was never found, until it's found
+// or closed. A balance found once, then a whole session without it: said once, at the next start.
+// What it found is kept by the page, for each game (coach.ts), told through Report.
+// No window and nothing of Windows in here. Nothing here may panic, as in performance_overlay.rs.
+
+use crate::performance_coach::{Aim, Coach, Lately, Verdict};
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+const CLOSES_AFTER: Duration = Duration::from_secs(10); // once found
+const LAST_TIME_FOR: Duration = Duration::from_secs(20);
+const REPORT_EVERY: Duration = Duration::from_secs(60); // of play
+
+// What the page sends (coach.ts)
+#[derive(serde::Deserialize, Clone)]
+pub struct Config {
+  pub on: bool,
+  least: f64, // frames per second, for the games that aim for looks too
+  ideal: f64,
+  games: Vec<Known>,
+  words: Words,
+}
+
+#[derive(serde::Deserialize, Clone)]
+pub struct Known {
+  exe: String,
+  highest: bool, // it aims for as many frames per second as possible
+  quiet: bool, // found or closed once: it no longer opens by itself
+  last: Option<Last>, // its balance was found once, but not in the last session
+}
+
+#[derive(serde::Deserialize, Clone)]
+struct Last {
+  verdict: String,
+  shown: f64,
+}
+
+// In the app's language. A shortcut's words are empty while it has no keys.
+#[derive(serde::Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Words {
+  messages: BTreeMap<Message, (String, String)>, // a title and a sentence; {n}: frames per second
+  least: String, // "At least 90"
+  between: String, // "90 to 160"
+  highest: String,
+  new_game: String,
+  closes: String,
+  done: String, // "Ctrl+Alt+T: done"
+  close: String,
+  again: String,
+}
+
+#[derive(serde::Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[serde(rename_all = "camelCase")]
+enum Message {
+  Measuring,
+  Heavy,
+  Processor,
+  OwnLimit,
+  Room,
+  RoomLimit, // the same, at a frame limit
+  OverIdeal,
+  LooksBalanced, // not sure yet
+  Balanced,
+  Faster,
+  FasterLimit,
+  LooksTop,
+  Top,
+  NoCard,
+  LastSlow, // last time
+  LastRoom,
+  LastFaster,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Say {
+  pub title: String,
+  pub text: String,
+  pub foot: String, // may be empty
+}
+
+// How a game went, for the page
+#[derive(serde::Serialize, Clone, PartialEq, Debug)]
+pub struct Report {
+  exe: String,
+  verdict: Option<&'static str>, // what it mostly was this time (None: not known yet), at these frames per second
+  shown: f64,
+  minutes: f64, // played
+  found: bool, // this time
+  closed: bool,
+  told: bool, // it said that last time was different
+}
+
+impl Config {
+  fn known(&self, exe: &str) -> Option<&Known> {
+    self.games.iter().find(|game| game.exe.eq_ignore_ascii_case(exe))
+  }
+
+  fn aim(&self, exe: Option<&str>) -> Aim {
+    if exe.and_then(|exe| self.known(exe)).is_some_and(|game| game.highest) { Aim::Highest } else { Aim::Looks { least: self.least, ideal: self.ideal } }
+  }
+}
+
+// One game, for as long as it's played with the same aim
+pub struct Talk {
+  exe: Option<String>, // None: a game that doesn't let Windows say its name. Nothing is kept of it.
+  coach: Coach,
+  open: bool,
+  by_itself: bool,
+  heard: bool, // the game's numbers have come
+  sure: Option<Verdict>, // found, at the last count
+  closes: Option<(Verdict, Instant)>, // just found: closes by itself then
+  last: Option<Last>, // to say
+  until: Option<Instant>, // said until then
+  closed: bool,
+  told: bool,
+  result: Option<Verdict>, // already in a report
+  reported: Duration, // in time played
+  report_now: bool,
+}
+
+impl Talk {
+  // game: false for an app that is none, though the line shows over it
+  pub fn new(exe: Option<String>, game: bool, config: &Config) -> Talk {
+    let known = exe.as_deref().and_then(|exe| config.known(exe));
+    let opens = game && exe.is_some() && !known.is_some_and(|game| game.quiet);
+    let last = known.and_then(|game| game.last.clone()).filter(|_| !opens);
+    let coach = Coach::new(config.aim(exe.as_deref()));
+    Talk {
+      exe, coach, open: opens, by_itself: opens, heard: false, sure: None, closes: None, last, until: None, closed: false, told: false, result: None,
+      reported: Duration::ZERO, report_now: false,
+    }
+  }
+
+  // The page changed what the game aims for
+  pub fn outdated(&self, config: &Config) -> bool {
+    self.coach.aim() != config.aim(self.exe.as_deref())
+  }
+
+  pub fn add(&mut self, at: Instant, lately: Lately) {
+    self.heard = true;
+    self.coach.add(at, lately);
+    let result = self.coach.result();
+    let sure = result.filter(|result| result.found());
+    if let (true, None, Some(found)) = (self.open, self.sure, sure) {
+      self.closes = Some((found, at + CLOSES_AFTER));
+    }
+    self.sure = sure;
+    self.report_now |= result != self.result;
+    self.result = result;
+  }
+
+  pub fn is_open(&self) -> bool {
+    self.open
+  }
+
+  // Its shortcut
+  pub fn press(&mut self) {
+    self.last = None;
+    self.by_itself = false;
+    self.open = !self.open;
+    if !self.open {
+      self.close();
+    }
+  }
+
+  fn close(&mut self) {
+    (self.open, self.closes, self.closed, self.report_now) = (false, None, true, true);
+  }
+
+  // What its box says now. None: no box.
+  pub fn says(&mut self, now: Instant, no_card: bool, config: &Config) -> Option<Say> {
+    if self.closes.is_some_and(|(_, at)| now >= at) {
+      self.close();
+    }
+    if self.last.is_some() {
+      return self.last_time(now, config);
+    }
+    // By itself only once there is something to measure
+    if !self.open || (self.by_itself && (no_card || !self.heard)) {
+      return None;
+    }
+    let words = &config.words;
+    if no_card {
+      return say(words, Message::NoCard, 0.0, &[&words.done]);
+    }
+    let (message, goal) = self.message(words);
+    let foot: &[&str] = match self.closes {
+      Some(_) => &[&words.closes],
+      None if self.by_itself => &[&words.new_game, &words.close],
+      None => &[goal, &words.done],
+    };
+    say(words, message, 0.0, foot)
+  }
+
+  fn message<'a>(&self, words: &'a Words) -> (Message, &'a str) {
+    let goal = if self.coach.aim() == Aim::Highest { &words.highest } else { &words.between };
+    let limited = self.coach.limited();
+    let Some(advice) = self.closes.map(|(found, _)| found).or(self.coach.advice()) else { return (Message::Measuring, goal) };
+    let sure = self.sure == Some(advice) || self.closes.is_some();
+    match advice {
+      Verdict::Heavy => (Message::Heavy, &words.least),
+      Verdict::Processor => (Message::Processor, &words.least),
+      Verdict::OwnLimit => (Message::OwnLimit, &words.least),
+      Verdict::Room => (if limited { Message::RoomLimit } else { Message::Room }, goal),
+      Verdict::OverIdeal => (Message::OverIdeal, goal),
+      Verdict::Balanced => (if sure { Message::Balanced } else { Message::LooksBalanced }, goal),
+      Verdict::Faster => (if limited { Message::FasterLimit } else { Message::Faster }, goal),
+      Verdict::Top => (if sure { Message::Top } else { Message::LooksTop }, goal),
+    }
+  }
+
+  fn last_time(&mut self, now: Instant, config: &Config) -> Option<Say> {
+    let until = *self.until.get_or_insert(now + LAST_TIME_FOR);
+    if !self.told {
+      (self.told, self.report_now) = (true, true);
+    }
+    let last = if now < until { self.last.clone() } else { None };
+    if last.is_none() {
+      self.last = None;
+    }
+    let last = last?;
+    let verdict = Verdict::ALL.into_iter().find(|verdict| verdict.name() == last.verdict)?;
+    let message = match verdict {
+      Verdict::Heavy | Verdict::Processor | Verdict::OwnLimit => Message::LastSlow,
+      Verdict::Room | Verdict::OverIdeal => Message::LastRoom,
+      Verdict::Faster => Message::LastFaster,
+      Verdict::Balanced | Verdict::Top => return None,
+    };
+    say(&config.words, message, last.shown, &[&config.words.again])
+  }
+
+  // For the page, when there is something new to keep
+  pub fn report(&mut self) -> Option<Report> {
+    let played = self.coach.played();
+    if !self.report_now && played < self.reported + REPORT_EVERY {
+      return None;
+    }
+    (self.report_now, self.reported) = (false, played);
+    let mostly = self.coach.mostly();
+    Some(Report {
+      exe: self.exe.clone()?,
+      verdict: mostly.map(|(verdict, _)| verdict.name()),
+      shown: mostly.map_or(0.0, |(_, shown)| shown.round()),
+      minutes: (played.as_secs_f64() / 6.0).round() / 10.0,
+      found: self.coach.found(),
+      closed: self.closed,
+      told: self.told,
+    })
+  }
+}
+
+fn say(words: &Words, message: Message, shown: f64, foot: &[&str]) -> Option<Say> {
+  let (title, text) = words.messages.get(&message)?;
+  let foot: Vec<&str> = foot.iter().copied().filter(|part| !part.is_empty()).collect();
+  Some(Say { title: title.clone(), text: text.replace("{n}", &format!("{shown:.0}")), foot: foot.join(" · ") })
+}
+
+#[cfg(test)]
+pub mod tests {
+  use super::*;
+  use crate::performance_coach::Limit;
+
+  // As the page sends it (coach.ts): each message is its own name here
+  pub fn sent(on: bool, games: &str) -> String {
+    let names = [
+      "measuring", "heavy", "processor", "ownLimit", "room", "roomLimit", "overIdeal", "looksBalanced", "balanced", "faster", "fasterLimit", "looksTop",
+      "top", "noCard", "lastSlow", "lastRoom", "lastFaster",
+    ];
+    let messages = names.map(|name| format!(r#""{name}":["{name}","{{n}}"]"#)).join(",");
+    let words = format!(
+      r#"{{"messages":{{{messages}}},"least":"At least 90","between":"90 to 160","highest":"Highest FPS","newGame":"New game","closes":"Closes by itself","done":"T: done","close":"T: close","again":"T: tune it again"}}"#
+    );
+    format!(r#"{{"on":{on},"least":90,"ideal":160,"games":[{games}],"words":{words}}}"#)
+  }
+
+  fn config(on: bool, games: &str) -> Config {
+    serde_json::from_str(&sent(on, games)).unwrap()
+  }
+
+  const fn lately(shown: f64, load: f64, limit: Limit) -> Lately {
+    Lately { shown, load, limit }
+  }
+  const GOOD: Lately = lately(120.0, 95.0, Limit::Gpu);
+  const HEAVY: Lately = lately(70.0, 97.0, Limit::Gpu);
+  const ROOM: Lately = lately(180.0, 60.0, Limit::Cpu);
+
+  struct Playing {
+    talk: Talk,
+    config: Config,
+    at: Instant,
+    reports: Vec<Report>,
+  }
+
+  impl Playing {
+    fn new(exe: Option<&str>, game: bool, games: &str) -> Playing {
+      let config = config(true, games);
+      Playing { talk: Talk::new(exe.map(Into::into), game, &config), config, at: Instant::now(), reports: Vec::new() }
+    }
+
+    // What it says after this many more seconds: its title and its foot
+    fn play(&mut self, seconds: u64, lately: Lately) -> Option<(String, String)> {
+      let mut said = None;
+      for _ in 0..seconds * 2 {
+        self.at += Duration::from_millis(500);
+        self.talk.add(self.at, lately);
+        said = self.talk.says(self.at, false, &self.config);
+        self.reports.extend(self.talk.report());
+      }
+      said.map(|say| (say.title, say.foot))
+    }
+
+    fn press(&mut self) {
+      self.talk.press();
+      self.reports.extend(self.talk.report());
+    }
+  }
+
+  fn text(title: &str, foot: &str) -> Option<(String, String)> {
+    Some((title.into(), foot.into()))
+  }
+
+  #[test]
+  fn guides_a_new_game_to_its_balance() {
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    assert!(game.talk.says(game.at, false, &game.config).is_none()); // nothing measured yet
+    assert_eq!(game.play(5, HEAVY), text("measuring", "New game · T: close"));
+    assert_eq!(game.play(30, HEAVY), text("heavy", "New game · T: close"));
+    assert_eq!(game.play(45, GOOD), text("looksBalanced", "New game · T: close"));
+    // Found: it says so, then goes, and stays away whatever comes
+    let mut seconds = 0;
+    while game.play(1, GOOD) != text("balanced", "Closes by itself") {
+      seconds += 1;
+      assert!(seconds < 60);
+    }
+    assert_eq!(game.play(8, GOOD), text("balanced", "Closes by itself"));
+    assert_eq!((game.play(3, GOOD), game.play(300, HEAVY)), (None, None));
+    let last = game.reports.last().unwrap();
+    assert!(last.found && last.closed && !last.told && last.exe == "Game.exe", "{last:?}");
+    // One a minute, and one for each change
+    assert!((6..=14).contains(&game.reports.len()), "{:?}", game.reports.len());
+  }
+
+  #[test]
+  fn opens_only_where_it_should() {
+    let quiet = |more: &str| format!(r#"{{"exe":"game.exe","highest":false,"quiet":true,"last":{}}}"#, if more.is_empty() { "null" } else { more });
+    // A result already, no name, no game
+    assert_eq!(Playing::new(Some("Game.exe"), true, &quiet("")).play(60, HEAVY), None);
+    assert_eq!(Playing::new(None, true, "").play(60, HEAVY), None);
+    assert_eq!(Playing::new(Some("chrome.exe"), false, "").play(60, HEAVY), None);
+    // Closed by hand: told at once, and it stays closed until pressed again
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    game.play(40, HEAVY);
+    game.press();
+    assert!(game.reports.last().is_some_and(|report| report.closed && !report.found));
+    assert_eq!(game.play(60, HEAVY), None);
+    game.press();
+    assert_eq!(game.play(1, HEAVY), text("heavy", "At least 90 · T: done"));
+    // Without a name, by hand: it works, and nothing is kept
+    let mut game = Playing::new(None, true, "");
+    game.press();
+    assert_eq!((game.play(120, ROOM), game.reports.len()), (text("room", "90 to 160 · T: done"), 0));
+    // No NVIDIA card
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    assert!(game.talk.says(game.at, true, &game.config).is_none());
+    game.press();
+    game.press();
+    assert_eq!(game.talk.says(game.at, true, &game.config).map(|say| say.title), Some("noCard".into()));
+  }
+
+  // Opened in a game that is balanced: it stays, until the settings were changed and are good again
+  #[test]
+  fn stays_open_when_asked() {
+    let mut game = Playing::new(Some("Game.exe"), true, r#"{"exe":"Game.exe","highest":false,"quiet":true,"last":null}"#);
+    game.play(120, GOOD);
+    game.press();
+    assert_eq!(game.play(60, GOOD), text("balanced", "90 to 160 · T: done"));
+    assert_eq!(game.play(28, ROOM), text("room", "90 to 160 · T: done"));
+    assert_eq!(game.play(80, ROOM), text("room", "90 to 160 · T: done"));
+    assert_eq!(game.play(40, GOOD), text("looksBalanced", "90 to 160 · T: done"));
+    assert_eq!(game.play(60, GOOD), None);
+  }
+
+  #[test]
+  fn says_once_that_last_time_was_different() {
+    let known = |verdict: &str| format!(r#"{{"exe":"Game.exe","highest":false,"quiet":true,"last":{{"verdict":"{verdict}","shown":88}}}}"#);
+    let mut game = Playing::new(Some("Game.exe"), true, &known("heavy"));
+    let said = game.talk.says(game.at, false, &game.config).unwrap();
+    assert_eq!((said.title.as_str(), said.text.as_str(), said.foot.as_str()), ("lastSlow", "88", "T: tune it again"));
+    assert_eq!(game.play(19, GOOD), text("lastSlow", "T: tune it again"));
+    assert!(game.reports.len() == 1 && game.reports[0].told && !game.reports[0].closed);
+    assert_eq!(game.play(100, GOOD), None);
+    // Its shortcut opens the box instead
+    let mut game = Playing::new(Some("Game.exe"), true, &known("room"));
+    assert_eq!(game.play(5, GOOD), text("lastRoom", "T: tune it again"));
+    game.press();
+    assert_eq!(game.play(5, GOOD), text("measuring", "90 to 160 · T: done"));
+    // Something a newer SyncR kept
+    assert_eq!(Playing::new(Some("Game.exe"), true, &known("other")).play(30, GOOD), None);
+  }
+
+  #[test]
+  fn aims_for_the_highest() {
+    let mut game = Playing::new(Some("Game.exe"), true, r#"{"exe":"Game.exe","highest":true,"quiet":false,"last":null}"#);
+    assert_eq!(game.play(100, lately(240.0, 60.0, Limit::Fps)), text("fasterLimit", "New game · T: close"));
+    assert_eq!(game.play(40, lately(310.0, 97.0, Limit::Gpu)), text("faster", "New game · T: close"));
+    game.press();
+    game.press();
+    assert_eq!(game.play(40, lately(420.0, 70.0, Limit::Cpu)), text("looksTop", "Highest FPS · T: done"));
+    assert_eq!(game.play(42, lately(420.0, 70.0, Limit::Cpu)), text("top", "Closes by itself"));
+    // Another choice on the page: it starts again
+    assert!(!game.talk.outdated(&game.config) && game.talk.outdated(&config(true, "")));
+  }
+
+  #[test]
+  fn leaves_out_keys_it_doesn_t_have() {
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    (game.config.words.close, game.config.words.done) = (String::new(), String::new());
+    assert_eq!(game.play(5, GOOD), text("measuring", "New game"));
+  }
+}
