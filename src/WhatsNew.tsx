@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
 import { currentLanguage, frenchSpaces, t } from './i18n'
 import changelog from '../CHANGELOG.md?raw'
@@ -10,11 +11,12 @@ import { richText } from './richText'
 import { shortDate } from './dates'
 import { isAndroidApp, isPcApp } from './platform'
 import { AREA, PC_ONLY, hasPhoneChanges, isNewer, phoneRelease, type Release } from './releaseNotes'
-import { AppWindow, Bell, Check, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
+import UpdateChip, { DONE_MS } from './UpdateChip'
+import { AppWindow, Bell, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
 
 // After an update, shows once what changed since the version last used on this device.
 // The text comes from CHANGELOG.md or CHANGELOG.fr.md, built into the app. A new device shows nothing.
-// On a phone, a version with only PC changes shows a small line instead (UpdatedLine).
+// On a phone, a version with only PC changes shows a small message instead (UpdatedChip).
 
 const SEEN_KEY = 'syncr.lastVersion'
 
@@ -124,7 +126,7 @@ export function updateRelease(version: string, notes: string): Release {
 }
 
 // The notes window. The title names this version (or the update's); with several releases each
-// gets its own heading. With onUpdate (the update bar's "What's new"): an "Update now" button.
+// gets its own heading. With onUpdate (the update button's "What's new"): an "Update now" button.
 export function WhatsNewDialog(props: {
   releases: Release[]
   version?: string
@@ -180,11 +182,9 @@ const updatedFrom = (() => {
 // Once SyncR can be seen: at once, or after the phone's fingerprint lock (AppLock.kt)
 const onceSeen = () => (isAndroidApp() ? invoke<void>('phone_lock_open').catch(console.error) : Promise.resolve())
 
-const LINE_MS = 5000 // like the "SyncR is up to date" line (UpdateBanner)
-
-// On a phone, after an update with only PC changes: a line under the title bar for a few seconds,
-// so it's clear the update worked. Its link opens those changes.
-export function UpdatedLine() {
+// On a phone, after an update with only PC changes: a message in the title bar for a few seconds,
+// so it's clear the update worked. A tap opens those changes.
+export function UpdatedChip() {
   const [shown, setShown] = useState(
     () => !isPcApp() && !!updatedFrom && releasesSince(updatedFrom).length > 0 && !hasPhoneChanges(releasesSince(updatedFrom)),
   )
@@ -195,7 +195,7 @@ export function UpdatedLine() {
     let timer = 0
     let left = false
     void onceSeen().then(() => {
-      if (!left) timer = window.setTimeout(() => setShown(false), LINE_MS)
+      if (!left) timer = window.setTimeout(() => setShown(false), DONE_MS)
     })
     return () => {
       left = true
@@ -205,17 +205,10 @@ export function UpdatedLine() {
 
   if (!shown || !updatedFrom) return null
   return (
-    <div className="update-notice">
-      <Check size={13} className="update-notice-ok" />
-      <span>
-        {t('Updated to v{version}', { version: __APP_VERSION__ })}
-        {' · '}
-        <button className="text-link" onClick={() => setOpen(true)}>
-          {t('PC changes only')}
-        </button>
-      </span>
-      {open && <WhatsNewDialog releases={releasesSince(updatedFrom)} withPc onClose={() => setShown(false)} />}
-    </div>
+    <>
+      <UpdateChip look="done" label={t('Updated to v{version}', { version: __APP_VERSION__ })} onClick={() => setOpen(true)} />
+      {open && createPortal(<WhatsNewDialog releases={releasesSince(updatedFrom)} withPc onClose={() => setShown(false)} />, document.body)}
+    </>
   )
 }
 

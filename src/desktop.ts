@@ -26,7 +26,7 @@ export interface Background {
   phonePopupScreen: string | null // like popupScreen, for the phone's own window
   phonePopupScreenSpot: ScreenSpot | null
   phonePopupHand: HandPlace | null // where it was moved by hand (phonePopupPlace 'by-hand')
-  updateCheck: number // minutes between quiet looks for a new version (0: only at start-up, UpdateBanner.tsx)
+  updateCheck: number // minutes between quiet looks for a new version (0: only at start-up, UpdateButton.tsx)
   lockAway: number // minutes without touching the PC before SyncR locks (0: never; needs the PIN lock, appLock.ts)
   lockWithWindows: boolean // also locks when Windows does
 }

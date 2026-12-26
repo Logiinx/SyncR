@@ -1182,7 +1182,7 @@ function MailDragChoice({ value, onChange }: { value: MailDrag; onChange: (value
   )
 }
 
-// How often the PC looks for a new version while it runs (UpdateBanner.tsx; 0: only at start-up)
+// How often the PC looks for a new version while it runs (UpdateButton.tsx; 0: only at start-up)
 const updateChoices = () => [
   { minutes: 1, name: t('Every minute') },
   { minutes: 15, name: t('Every 15 minutes') },

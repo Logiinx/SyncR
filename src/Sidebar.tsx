@@ -13,7 +13,7 @@ import Spinner from './Spinner'
 import { db, noteTitle, type Note } from './db'
 import { REMINDERS_TAB } from './reminders'
 import { GAMES_TAB } from './games'
-import { checkForUpdates } from './UpdateBanner'
+import { checkForUpdates } from './UpdateButton'
 import { searchNotes, type Snippet } from './noteSearch'
 import { dayTime } from './dates'
 import { isPcApp } from './platform'
@@ -182,7 +182,7 @@ function Sidebar({ peek, onHover, activeId, onOpen, onClose, onMenu, onSettings,
           <button className="footer-button" onClick={onSettings}>
             <Settings size={15} /> {t('Settings')}
           </button>
-          {/* Check for updates: the result shows in the bar at the top; the loading ring while checking */}
+          {/* Check for updates: the result shows in the title bar; the loading ring while checking */}
           <button
             className="footer-icon"
             onClick={async () => {

@@ -4476,7 +4476,7 @@ button {
 }
 
 /* A short note fills its page exactly (a click under the text writes at its end), whatever sits above
-   it: an update bar, a conflict copy's line, the search row. Any taller, it would scroll and open with
+   it: a conflict copy's line, the search row. Any taller, it would scroll and open with
    its first line under the toolbar. */
 .note-column > .page,
 .note-column > .page > .editor {
@@ -11012,95 +11012,114 @@ button {
   color: var(--error);
 }
 
-/* ---------- Update banner ---------- */
+/* ---------- Updates in the title bar (UpdateChip.tsx) ---------- */
 
-/* A slim dark bar under the tabs with a blue left edge (red when the update failed):
-   icon, text, and "Update now" at the end. While downloading, a thin blue line along its
-   bottom fills up. */
-.update-banner {
-  --edge: var(--link);
-  position: relative;
+/* Blue "Update", quiet "Updating… 45%" and "✓ Up to date", red "Update failed": always the same
+   height and place, so nothing moves from one to the next */
+.update-chip {
+  flex-shrink: 0;
+  align-self: center;
   display: flex;
-  gap: 10px;
   align-items: center;
-  min-height: 36px;
-  padding: 4px 12px 4px 14px;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--edge) 12%, var(--bg-raised)); /* faintly blue, red when it failed (user 2026-12-15, 4B) */
-  font-size: 0.9em;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 26px;
+  margin-right: 4px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* The admin helper's (HelperBanner.tsx) waits while SyncR's own shows */
-.update-banner + .update-banner {
+.update-chip > svg {
+  flex-shrink: 0;
+}
+
+/* One at a time: SyncR's own first, the admin helper's waits */
+.update-chip ~ .update-chip {
   display: none;
 }
 
-.update-banner.failed {
-  --edge: var(--error);
-}
-
-.update-icon {
-  flex-shrink: 0;
-  color: var(--edge);
-}
-
-.update-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.update-text b,
-.update-text strong {
-  font-weight: 600;
-}
-
-.update-dim {
-  color: var(--text-dim);
-}
-
-.update-button {
-  flex-shrink: 0;
-  padding: 3px 12px;
-  border-radius: 6px;
+.update-chip.ready {
   background: var(--accent);
+  color: var(--text);
 }
 
-.update-button:hover:not(:disabled) {
-  filter: brightness(1.2);
+.update-chip.failed {
+  background: color-mix(in srgb, var(--error) 28%, var(--bg));
+  color: var(--text);
 }
 
-/* The admin prompt was asked from Settings meanwhile */
-.update-button:disabled {
-  opacity: 0.6; /* like a window's main button */
-  cursor: default;
+.update-chip.failed > svg {
+  color: var(--error);
 }
 
-.update-progress {
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--link);
-  transition: width 0.2s var(--ease-open);
-}
-
-/* "Checking…", "Up to date", "Couldn't check": a small gray line, gone after a few seconds */
-.update-notice {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 5px 14px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-dim);
-  font-size: 0.82em;
-}
-
-.update-notice-ok {
+.update-chip.done > svg {
   color: var(--ok);
 }
 
-.update-notice-error {
-  color: var(--error);
+.update-chip:is(.ready, .failed):hover {
+  filter: brightness(1.2);
+}
+
+/* A narrow window or phone: only the icon while it waits (for days, maybe), the tabs need the room */
+@media (max-width: 699px) {
+  .update-chip:is(.ready, .failed) {
+    position: relative;
+    padding: 0 9px;
+  }
+
+  .update-chip:is(.ready, .failed) > span {
+    display: none;
+  }
+
+  /* As tall to a finger as the bar */
+  .update-chip:is(.ready, .failed)::before {
+    content: '';
+    position: absolute;
+    inset: -7px -3px;
+  }
+}
+
+button.update-chip.done:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Its box, dropping down from it like a menu */
+.update-box {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw / var(--zoom, 1) - 24px));
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-overlay);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+  font-size: 14px;
+  animation: menu-in var(--open-small) var(--ease-open);
+}
+
+.update-box b {
+  font-weight: 600;
+}
+
+.update-box p {
+  margin: 2px 0 12px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere; /* an error's long address */
+  user-select: text;
+}
+
+.update-box-buttons {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
 }
 
 /* ---------- Games tab (GamesView.tsx) ---------- */

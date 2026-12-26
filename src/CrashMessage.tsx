@@ -5,7 +5,7 @@ import CrashBoundary, { type Crash } from './CrashBoundary'
 import { savePendingEdits, savesDone } from './db'
 import { t, useLanguage } from './i18n'
 import { restartIfInTray } from './trayRestart'
-import UpdateBanner from './UpdateBanner'
+import UpdateButton from './UpdateButton'
 import { useCopy } from './useCopy'
 import Window from './Window'
 import WindowControls from './WindowControls'
@@ -85,7 +85,7 @@ function restartedBefore() {
   }
 }
 
-// Everything crashed. The window's buttons and the update bar stay: an update may be the fix.
+// Everything crashed. The window's buttons and the update button stay: an update may be the fix.
 export function CrashScreen({ crash }: { crash: Crash }) {
   useLanguage()
   const [again] = useState(() => crash.ranFor < AGAIN_MS && restartedBefore())
@@ -98,11 +98,11 @@ export function CrashScreen({ crash }: { crash: Crash }) {
   return (
     <div className="lock-screen">
       <header className="lock-screen-bar" data-tauri-drag-region>
+        <CrashBoundary fallback={() => null}>
+          <UpdateButton />
+        </CrashBoundary>
         <WindowControls />
       </header>
-      <CrashBoundary fallback={() => null}>
-        <UpdateBanner />
-      </CrashBoundary>
       <div className="lock-screen-body" data-tauri-drag-region>
         <Message
           crash={crash}

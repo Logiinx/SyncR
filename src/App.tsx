@@ -49,9 +49,9 @@ import { useMissed } from './mailAlerts'
 import MailView from './MailView'
 import { startCalendarChecks } from './calendarEvents'
 import { startNoteHistory } from './noteHistory'
-import UpdateBanner from './UpdateBanner'
-import WhatsNew, { UpdatedLine } from './WhatsNew'
-import HelperBanner from './HelperBanner'
+import UpdateButton from './UpdateButton'
+import WhatsNew, { UpdatedChip } from './WhatsNew'
+import HelperUpdateButton from './HelperUpdateButton'
 import SyncButton from './SyncButton'
 import PhoneButton from './PhoneButton'
 import WindowControls from './WindowControls'
@@ -458,13 +458,13 @@ function App() {
           onReorder={reorderTabs}
         />
         <div className="drag-space" data-tauri-drag-region />
+        <UpdateButton />
+        <HelperUpdateButton />
+        <UpdatedChip />
         <PhoneButton />
         <SyncButton />
         <WindowControls />
       </header>
-      <UpdateBanner />
-      <HelperBanner />
-      <UpdatedLine />
 
       <div className="body" ref={bodyRef}>
         {!sidebarOpen && (

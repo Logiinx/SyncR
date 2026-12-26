@@ -19,7 +19,7 @@ interface Helper {
 
 let current: Helper = { state: null, asking: false, failed: false }
 const watchers = new Set<() => void>()
-const quiet = new Set<() => void>() // told too, but nothing is asked for them (HelperBanner.tsx)
+const quiet = new Set<() => void>() // told too, but nothing is asked for them (HelperUpdateButton.tsx)
 let timer = 0
 const CHECK_MS = 2000 // only while Settings shows it
 

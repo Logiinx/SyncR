@@ -110,7 +110,7 @@ function pause(ms: number) {
 type Received = { ackId: string; message?: { data?: string; attributes?: Record<string, string> } }
 
 // The queue also gets "a new version is out" notes from the release (update-signal.yml, with
-// the attribute syncr=update and the version as data): those go to UpdateBanner.tsx, not to
+// the attribute syncr=update and the version as data): those go to UpdateButton.tsx, not to
 // the mail check.
 export function sortSignals(received: Received[]) {
   let mail = false

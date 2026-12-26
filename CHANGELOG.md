@@ -15,7 +15,7 @@ All notable changes to SyncR. Newest version first.
 
 **Notes**
 - **Better:** cards of Twitch videos and clips show their real title and picture
-- **Fixed:** under an update bar, a short note opened with its first line hidden
+- **Fixed:** a short note could open with its first line hidden
 
 **App**
 - **New:** Performance overlay: a coach says what to change in a game’s settings (PC only)
@@ -24,6 +24,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Performance overlay: “Limited by” says if it’s the GPU, CPU or a limit (PC only)
 - **Better:** phone: the purifier’s mini remote confirms with one small line
 - **Better:** more cut names show in full when you hover them
+- **Changed:** updates are a small button in the title bar, no longer a bar under it
 - **Small fixes:** “Opacity” in the Spotify widget’s menu, error wording, corners
 
 ## [3.3.0] - 2026-12-26

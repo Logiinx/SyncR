@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Check, CircleArrowDown, TriangleAlert } from 'lucide-react'
 import { askAdmin, helperOutdated, useKnownAdminHelper } from './adminHelper'
 import { useHardware } from './hardware'
 import { t } from './i18n'
 import { usePerformanceOverlay } from './performanceOverlay'
 import { isPcApp } from './platform'
-import { richText } from './richText'
-import Spinner from './Spinner'
+import UpdateChip, { DONE_MS, UpdateBox } from './UpdateChip'
 import { useWindowLayout } from './windowLayout'
 
-const DONE_MS = 5000 // like the "SyncR is up to date" line (UpdateBanner)
-
-// After a SyncR update, the admin helper may need its own (one admin prompt): the same slim bar as
-// UpdateBanner's, until it's done (user, 2026-12-25, mockup .claude/mockups/admin-helper-update.html, A).
-// Only when a module that is on needs it, with what's missing until then.
-function HelperBanner() {
+// After a SyncR update, the admin helper may need its own (one admin prompt): the same button in the
+// title bar as SyncR's updates (UpdateChip.tsx), until it's done. Only when a module that is on
+// needs it, with what's missing until then.
+function HelperUpdateButton() {
   const [needed, setNeeded] = useState(false)
   const [working, setWorking] = useState(false) // its own button was pressed
   const { state, asking, failed } = useKnownAdminHelper()
@@ -33,15 +29,9 @@ function HelperBanner() {
   }, [done])
 
   if (!needed || !missing.length) return null
-  if (done) {
-    return (
-      <div className="update-notice">
-        <Check size={13} className="update-notice-ok" />
-        {t('The admin helper is up to date.')}
-      </div>
-    )
-  }
+  if (done) return <UpdateChip look="done" label={t('Up to date')} title={t('The admin helper is up to date.')} />
   if (state !== 'outdated') return null // removed in Settings
+  if (working) return <UpdateChip look="working" label={t('Updating…')} title={t('Updating the admin helper…')} />
 
   const onUpdate = async () => {
     setWorking(true)
@@ -50,26 +40,19 @@ function HelperBanner() {
   }
 
   return (
-    <div className={failed ? 'update-banner failed' : 'update-banner'}>
-      {working ? <Spinner /> : failed ? <TriangleAlert size={16} className="update-icon" /> : <CircleArrowDown size={16} className="update-icon" />}
-      <span className="update-text">
-        {working ? (
-          t('Updating the admin helper…')
-        ) : failed ? (
-          t('The admin helper’s update failed.')
-        ) : (
-          <>
-            {richText(t('**The admin helper** needs an update too.'))}{' '}
-            <span className="update-dim">{t('Until then: {list}.', { list: missing.join(', ') })}</span>
-          </>
-        )}
-      </span>
-      {!working && (
-        <button className="update-button" disabled={asking} onClick={() => void onUpdate()}>
-          {failed ? t('Try again') : t('Update')}
-        </button>
+    <UpdateChip
+      look={failed ? 'failed' : 'ready'}
+      label={failed ? t('Update failed') : t('Update')}
+      box={() => (
+        <UpdateBox
+          title={failed ? t('The admin helper’s update failed') : t('Admin helper update')}
+          text={t('Until then: {list}.', { list: missing.join(', ') })}
+          button={failed ? t('Try again') : t('Update now')}
+          disabled={asking}
+          onClick={() => void onUpdate()}
+        />
       )}
-    </div>
+    />
   )
 }
 
@@ -86,4 +69,4 @@ function useMissing() {
   return missing
 }
 
-export default HelperBanner
+export default HelperUpdateButton
