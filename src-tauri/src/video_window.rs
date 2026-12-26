@@ -223,6 +223,28 @@ fn moment_picture(sent: &[u8]) -> Option<String> {
   (sent.starts_with(&[0xFF, 0xD8, 0xFF]) && sent.len() <= 1_000_000).then(|| STANDARD.encode(sent))
 }
 
+// The open video's saved moments (playerMoments.ts): its id, how many, and the list, private words and
+// pictures. The video's page may be YouTube's own, so it's only told how many (tell_moments). The list
+// goes to moments.html, our page in a frame over the video: a site can show that frame, never read it.
+static MOMENTS: std::sync::Mutex<Option<(String, u32, serde_json::Value)>> = std::sync::Mutex::new(None);
+
+fn tell_moments(app: &tauri::AppHandle) {
+  let Some(site) = app.get_webview(VIDEO_SITE) else { return };
+  let told = MOMENTS.lock().unwrap().as_ref().map(|(video, count, _)| serde_json::json!({ "video": video, "count": count }));
+  if let Some(told) = told {
+    let _ = site.eval(format!("window.syncrMoments?.({told})"));
+  }
+}
+
+// Gives back whether the window is still open
+#[tauri::command]
+pub fn video_player_moments(app: tauri::AppHandle, video: String, count: u32, list: serde_json::Value) -> bool {
+  let open = app.get_webview(VIDEO_SITE).is_some();
+  *MOMENTS.lock().unwrap() = open.then_some((video, count, list));
+  tell_moments(&app);
+  open
+}
+
 // from: the label of the page asking. sent: the body of its question (only /moment has one).
 pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http::Uri, range: Option<String>, sent: Vec<u8>) -> tauri::http::Response<Vec<u8>> {
   use tauri::http::Response;
@@ -232,7 +254,7 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
     if kind == "text/html" {
       response = response.header(
         "Content-Security-Policy",
-        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://gql.twitch.tv https://api.betterttv.net https://api.frankerfacez.com https://7tv.io; media-src blob: data:; img-src https://static-cdn.jtvnw.net https://i.ytimg.com https://cdn.betterttv.net https://cdn.frankerfacez.com https://cdn.7tv.app 'self' blob:; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://gql.twitch.tv https://api.betterttv.net https://api.frankerfacez.com https://7tv.io; media-src blob: data:; frame-src 'self'; img-src https://static-cdn.jtvnw.net https://i.ytimg.com https://cdn.betterttv.net https://cdn.frankerfacez.com https://cdn.7tv.app 'self' blob:; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
       );
     }
     response.body(body).unwrap_or_default()
@@ -283,6 +305,37 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
     "/rnnoise.js" | "/rnnoise.wasm" => {
       let (kind, body): (&str, &[u8]) = if path == "/rnnoise.js" { ("text/javascript", include_bytes!("../player/rnnoise.js")) } else { ("application/wasm", include_bytes!("../player/rnnoise.wasm")) };
       return Response::builder().status(200).header("Content-Type", kind).header("Access-Control-Allow-Origin", "*").body(body.to_vec()).unwrap_or_default();
+    }
+    // The saved moments' list, in its frame. Its data can't be read from another site's page: no
+    // permission is given for that (no Access-Control-Allow-Origin), nor to load it as something else.
+    "/moments.js" => return answer(200, "text/javascript", include_bytes!("../player/moments.js").to_vec()),
+    "/moments.html" => {
+      return Response::builder()
+        .status(200)
+        .header("Content-Type", "text/html")
+        .header(
+          "Content-Security-Policy",
+          "default-src 'none'; script-src 'self'; connect-src 'self'; img-src data: https://static-cdn.jtvnw.net https://i.ytimg.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        )
+        .body(include_bytes!("../player/moments.html").to_vec())
+        .unwrap_or_default();
+    }
+    "/moments.json" => {
+      let list = MOMENTS.lock().unwrap().as_ref().map(|(_, _, list)| list.to_string()).unwrap_or_else(|| "{}".into());
+      return Response::builder()
+        .status(200)
+        .header("Content-Type", "application/json")
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Cross-Origin-Resource-Policy", "same-origin")
+        .header("Cache-Control", "no-store")
+        .body(list.into_bytes())
+        .unwrap_or_default();
+    }
+    // A player's page just started: how many there are, again. Also open to any site in the window:
+    // that number is all it can learn.
+    "/moments-asked" => {
+      tell_moments(&app);
+      return answer(204, "text/plain", Vec::new());
     }
     // The list asked while the window opened (start_early_list); 204: none, the page asks itself
     "/early" => {

@@ -173,6 +173,7 @@ const media = {
 }
 
 let streamStart = null // ms, the time of day's start; timeline.js fills it in from Twitch's answer
+let savedMoments = { video: '', count: 0 }
 const controls = playerControls({
   root: document,
   box: player,
@@ -196,6 +197,9 @@ const controls = playerControls({
     speedChosen: (rate) => fetch(`https://syncr-video.localhost/speed?rate=${Math.round(rate * 100)}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
     // "Note at 12:34…" (video_window.rs /moment)
     noteMoment: (at, picture) => fetch(`/moment?t=${at}&video=twitch-${encodeURIComponent(videoId)}`, { method: 'POST', body: picture, cache: 'no-store' }).catch(() => controls.momentDone()),
+    // The saved ones: how many, and their list (video_window.rs /moments.html)
+    moments: () => (savedMoments.video === `twitch-${videoId}` ? savedMoments.count : 0),
+    momentsPage: '/moments.html',
     startedAt: () => streamStart,
     skimming: (seconds, forward) => skimTo(seconds, forward),
     smoothJumps: true, // the sound fades around each jump (controls.js, FADE)
@@ -216,6 +220,8 @@ const { $, icon, clock, dayAt, setHeader, percentText, numbers, wake, flash, loa
 window.syncrUpcoming = (shown) => controls.setNext(shown)
 // The box of "Note at 12:34…" is closed (video_window.rs, moment_done)
 window.syncrMomentDone = () => controls.momentDone()
+window.syncrMoments = (told) => { savedMoments = told }
+fetch('/moments-asked', { cache: 'no-store' }).catch(() => {}) // told before this page was ready: again
 
 // ---- The window takes the video's shape (video_window.rs) ------------------------------------------------
 let shapeSent = ''

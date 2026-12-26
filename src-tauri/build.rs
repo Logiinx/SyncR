@@ -34,6 +34,7 @@ fn main() {
     "video_player_watched",
     "video_player_fit",
     "video_player_upcoming",
+    "video_player_moments",
     "close_video_player",
     "open_trailer_player",
     "place_trailer_player",

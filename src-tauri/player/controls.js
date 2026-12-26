@@ -14,6 +14,8 @@
 //            noteMoment(seconds, picture): "Note at…" was clicked (the video is paused by then), with
 //            the picture shown at that second (a JPEG's bytes, null: none); the app calls
 //            momentDone() once its box is closed,
+//            moments(): how many moments of this video are saved, momentsPage: the address of their
+//            list, a page shown in a frame (moments.html says why),
 //            skimming(seconds, forward): a quick jump (5 s buttons, arrows, number keys) heads there,
 //            pictureWhileJumping(seconds): true when that spot has its own preview picture (the tip
 //            shows it while a quick jump loads: YouTube),
@@ -60,6 +62,8 @@ function playerControls(env, media) {
     copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     clock: '<path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/>',
     note: '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>', // Lucide PenLine
+    moments: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>', // Lucide Bookmark: the saved ones
+    chevronRight: '<path d="m9 18 6-6-6-6"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     skipStart: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>', // Lucide ChevronsRight: past the waiting screen
     skipBack: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>', // Lucide ChevronsLeft: back to it
@@ -122,6 +126,7 @@ function playerControls(env, media) {
   <div id="endcard" hidden><div id="endcard-picture"></div><div id="endcard-text"><div id="endcard-label"></div><div id="endcard-title"></div></div><button id="endcard-close">${icon('close')}</button></div>
   <div id="menus"><div id="menu-side" hidden></div><div id="menu" hidden></div></div>
   <div id="context" hidden></div>
+  <div id="moments-box" hidden></div>
   <div id="parts-box" hidden><div id="parts-list"></div></div>
   <div id="spinner"><span></span></div>
   <div id="flash"></div>
@@ -674,7 +679,7 @@ function playerControls(env, media) {
     if (!box.classList.contains('quiet')) placeLine()
     box.classList.add('quiet')
   }
-  const keepShowing = () => dragging !== null || jumpTip || !$('menu').hidden || !$('context').hidden || !$('parts-box').hidden || !$('goto').hidden || $('bottom').matches(':hover') || !!hooks.keepShowing?.()
+  const keepShowing = () => dragging !== null || jumpTip || !$('menu').hidden || contextOpen() || !$('parts-box').hidden || !$('goto').hidden || $('bottom').matches(':hover') || !!hooks.keepShowing?.()
   function wake() {
     box.classList.remove('quiet')
     clearTimeout(quietTimer)
@@ -986,7 +991,13 @@ function playerControls(env, media) {
   // ---- Right-click on the picture: copy the video's link, or the link at the current second ----
   // Same look as the ⚙️ menu, at the mouse, kept inside the player.
   let skipClick = false
-  const closeContext = () => { $('context').hidden = true }
+  const contextOpen = () => !$('context').hidden || !$('moments-box').hidden
+  function closeContext() {
+    $('context').hidden = true
+    closeMoments()
+    momentsFrame = null
+    $('moments-box').textContent = ''
+  }
   async function copyText(text) {
     let copied = true
     try {
@@ -1043,6 +1054,7 @@ function playerControls(env, media) {
   }
   env.surface.addEventListener('contextmenu', (event) => {
     if (!media.link) return
+    closeContext() // still open: the menu key, not the mouse
     closeMenu()
     closeParts()
     closeGoTo()
@@ -1072,6 +1084,29 @@ function playerControls(env, media) {
     // Teaches the channel its waiting screen by hand (startSkip.js): { allowed, hint, run() }, or none
     const remember = hooks.rememberStart?.()
     if (remember) line('skipStart', labels.rememberStart, remember.run, remember.allowed, remember.hint)
+    // The ones already saved: a line that opens their list
+    const saved = hooks.moments?.() || 0
+    if (saved && labels.moments) {
+      const separator = document.createElement('div')
+      separator.className = 'menu-separator'
+      menu.append(separator)
+      line('moments', labels.moments)
+      const row = menu.lastChild
+      row.classList.add('menu-moments')
+      const value = document.createElement('span')
+      value.className = 'menu-value'
+      value.textContent = saved
+      value.insertAdjacentHTML('beforeend', html(icon('chevronRight')))
+      row.append(value)
+      row.onclick = () => openMoments(saved, false)
+      prepareMoments()
+      // Opens at once under the mouse; over another line it stays a little
+      menu.onpointerover = ({ target }) => {
+        clearTimeout(momentsTimer)
+        if (row.contains(target)) openMoments(saved, true)
+        else if (target !== menu) momentsTimer = setTimeout(closeMoments, MOMENTS_STAY)
+      }
+    } else menu.onpointerover = null
     menu.hidden = false
     // In the player's own pixels: the app's scale is a zoom on it
     const area = box.getBoundingClientRect()
@@ -1082,14 +1117,91 @@ function playerControls(env, media) {
     menu.style.top = `${Math.max(8, Math.min(y, box.offsetHeight - menu.offsetHeight - 8))}px`
     wake()
   })
+
+  // ---- The saved moments' list, beside the right-click menu --------------------------------------
+  // In a frame: this page may be YouTube's, which must not read your words (video_window.rs, MOMENTS).
+  // It only says when it's ready, which second was clicked, or to close.
+  const MOMENT_ROW = 44 // as in moments.html
+  const MOMENTS_STAY = 300 // ms: time to cross the lines above on the way to the list's first moments
+  let momentsFrame = null
+  let momentsTimer
+  // Loaded as the menu opens, so the list is there once it shows
+  function prepareMoments() {
+    momentsFrame = document.createElement('iframe')
+    momentsFrame.src = hooks.momentsPage
+    momentsFrame.style.visibility = 'hidden' // until its lines are there: an empty frame can be white
+    const back = document.createElement('button')
+    back.className = 'menu-item menu-back'
+    back.innerHTML = html(icon('chevronLeft'))
+    back.append(labels.menuBack)
+    back.onclick = () => {
+      closeMoments()
+      $('context').hidden = false
+    }
+    $('moments-box').replaceChildren(back, momentsFrame)
+  }
+  function closeMoments() {
+    clearTimeout(momentsTimer)
+    $('moments-box').hidden = true
+    $('context').querySelector('.menu-moments')?.classList.remove('open')
+  }
+  // On the menu's right, else its left. No room on either side: in its place, with a way back, only
+  // on a click (a hover never takes the menu away from under the mouse).
+  function openMoments(count, byHover) {
+    clearTimeout(momentsTimer)
+    const menu = $('context')
+    const list = $('moments-box')
+    if (!list.hidden) return
+    const from = { left: menu.offsetLeft, top: menu.offsetTop, width: menu.offsetWidth, height: menu.offsetHeight }
+    list.hidden = false
+    list.classList.remove('instead', 'unfold', 'to-left')
+    const width = list.offsetWidth
+    const onRight = from.left + from.width + 6
+    const onLeft = from.left - 6 - width
+    const beside = onRight + width <= box.offsetWidth - 8 ? onRight : onLeft >= 8 ? onLeft : null
+    if (beside === null && byHover) {
+      list.hidden = true
+      return
+    }
+    list.classList.toggle('instead', beside === null)
+    menu.hidden = beside === null
+    momentsFrame.style.height = `${count * MOMENT_ROW + 12}px` // squeezed when the player is lower: it scrolls
+    const { offsetHeight: height } = list
+    // Its top with the menu's; shorter than it: its bottom, where the line is
+    const top = beside !== null && height < from.height ? from.top + from.height - height : from.top
+    const left = beside ?? Math.min(from.left, box.offsetWidth - width - 8)
+    list.style.left = `${Math.max(8, left)}px`
+    list.style.top = `${Math.max(8, Math.min(top, box.offsetHeight - height - 8))}px`
+    if (beside === null) return
+    menu.querySelector('.menu-moments').classList.add('open')
+    list.classList.toggle('to-left', beside === onLeft)
+    list.classList.add('unfold')
+  }
+  $('moments-box').onpointerenter = () => clearTimeout(momentsTimer)
+  addEventListener('message', ({ source, data }) => {
+    if (!momentsFrame || source !== momentsFrame.contentWindow) return
+    const at = data?.syncrMoment
+    if (at === 'ready') momentsFrame.style.visibility = ''
+    if (at !== 'close' && !Number.isFinite(at)) return
+    closeContext()
+    if (at === 'close') return
+    // Plays from there, also when paused (paused while it loads, YouTube only says it's loading). The
+    // end had stopped it: once there, as play() at the end starts from 0:00
+    const { ended } = video
+    const paused = media.paused() || video.paused
+    if (ended) video.addEventListener('seeked', () => media.play(), { once: true })
+    farJump(at)
+    if (paused && !ended) media.play()
+  })
   // A press anywhere else closes it (on the picture, without also playing or pausing)
   addEventListener('pointerdown', (event) => {
     skipClick = false
-    if ($('context').hidden || event.composedPath().includes($('context'))) return
+    if (!contextOpen() || event.composedPath().some((one) => one === $('context') || one === $('moments-box'))) return
     closeContext()
     skipClick = event.button === 0
   }, true)
-  addEventListener('blur', closeContext)
+  // A click in the saved moments' list takes the keyboard to their frame: not a click elsewhere
+  addEventListener('blur', () => { if (!momentsFrame || focused() !== momentsFrame) closeContext() })
   addEventListener('resize', closeContext)
   // The keyboard always stays with the page: Space on a clicked button would press it again
   const focused = () => env.root.activeElement
@@ -2762,6 +2874,21 @@ const CONTROLS_CSS = `
     background: var(--bg, #161616); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text, #e4e4e4);
   }
   #context .menu-item { justify-content: flex-start; white-space: nowrap; }
+  #context .menu-value { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .menu-moments.open { background: var(--hover, #262626); }
+  /* The saved moments (moments.html in a frame), like #menu-side */
+  #moments-box {
+    position: absolute; z-index: 6; display: flex; flex-direction: column; width: 300px; max-width: calc(100% - 16px); max-height: calc(100% - 16px);
+    box-sizing: border-box; border-radius: 8px; overflow: hidden; pointer-events: auto;
+    background: var(--bg, #161616); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text, #e4e4e4);
+  }
+  #moments-box iframe { display: block; flex: 0 1 auto; width: 100%; min-height: 0; border: 0; color-scheme: dark; }
+  #moments-box .menu-back { flex: none; display: none; width: calc(100% - 12px); margin: 6px 6px 0; }
+  #moments-box.instead .menu-back { display: flex; }
+  #moments-box.unfold { animation: unfold-right 0.16s cubic-bezier(0.32, 0.72, 0, 1); }
+  #moments-box.unfold.to-left { animation-name: unfold; }
+  @keyframes unfold-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  .no-animations #moments-box { animation: none; }
   #parts-box { position: absolute; top: 18px; left: 12px; bottom: 70px; z-index: 5; display: flex; align-items: flex-end; pointer-events: none; }
   #parts-list {
     min-width: 250px; max-width: 340px; max-height: 100%; overflow: auto; box-sizing: border-box; pointer-events: auto;

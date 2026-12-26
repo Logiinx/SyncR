@@ -16,6 +16,7 @@ import { nearlyDone, resumePosition, savePosition, videoClock } from './videoPos
 import { shortTitle } from './videoShortTitle'
 import { leaveQueue, queueOpened, queueStarted } from './videoQueue'
 import { isPcApp } from './platform'
+import { watchMoments } from './playerMoments'
 
 // The video player window (desktop only; video_window.rs, open_video_player). In a browser, videos just
 // open in a new tab.
@@ -385,6 +386,7 @@ function controlsData() {
       copyLink: t('Copy link'),
       copyLinkAt: t('Copy link at {time}'),
       noteAt: t('Note at {time}…'),
+      moments: t('Moments|video'), // the ones already saved (playerMoments.ts)
       loadedUntil: t('Loaded until {end}'),
       linkCopied: t('Link copied'),
       linkNotCopied: t('Couldn’t copy the link'),
@@ -1156,6 +1158,7 @@ async function switchVideo(from: PlayableVideo, next: PlayableVideo, playlistId:
   if (!open) return false
   startWatching(next, playlistId, after, openedByHand)
   followWatched(next)
+  watchMoments(next.id)
   return true
 }
 
@@ -1195,6 +1198,7 @@ export function playVideo(video: PlayableVideo, playlistId?: string, start?: num
         fit: loadPlayerSettings().fitWindow,
       })
       followWatched(video)
+      watchMoments(video.id)
     })
     .catch((error) => {
       console.error('Video player failed', error)

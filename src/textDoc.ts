@@ -33,6 +33,9 @@ function line(text: string): JSONContent[] {
   return pieces
 }
 
+// The other way: a block's words, whatever is in it
+export const wordsIn = (node: JSONContent): string => node.text ?? (node.type === 'hardBreak' ? '\n' : (node.content ?? []).map(wordsIn).join(''))
+
 export function textDoc(text: string): JSONContent {
   return {
     type: 'doc',

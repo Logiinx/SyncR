@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **New:** “Note at 12:34…” keeps the exact picture; one card per video in a note
+- **New:** right-click the player: “Moments” lists the ones you saved, click to go there
 - **Better:** New and Rewatch’s buttons: hover for their total time, like the others
 - **Fixed:** a channel’s page says again where you have each video: folder, Queue, watched
 - **Fixed:** chat over the video on the left: skip and “Back” buttons no longer cover it

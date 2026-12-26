@@ -333,6 +333,8 @@ export const video = {
   'Chapters': 'Chapitres',
   'Copy link at {time}': 'Copier le lien à {time}',
   'Note at {time}…': 'Noter à {time}…',
+  'Moments|video': 'Moments',
+  'No words': 'Sans texte',
   'Play from {time}': 'Lire à partir de {time}',
   'Add your words': 'Ajoutez vos mots',
   'Delete this moment': 'Supprimer ce moment',

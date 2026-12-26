@@ -884,6 +884,7 @@
       if (chaptersRead) controls.drawTime()
     }, 1000)
 
+    let savedMoments = { video: '', count: 0 }
     const controls = playerControls({
       root,
       box,
@@ -916,6 +917,9 @@
         speedChosen: (rate) => fetch(`https://syncr-video.localhost/speed?rate=${Math.round(rate * 100)}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
         // "Note at 12:34…" (video_window.rs /moment)
         noteMoment: (at, picture) => fetch(`https://syncr-video.localhost/moment?t=${at}&video=youtube-${encodeURIComponent(player.getVideoData().video_id)}`, { method: 'POST', body: picture, mode: 'no-cors', cache: 'no-store' }).catch(() => controls.momentDone()),
+        // The saved ones: how many, and their list, which this page can't read (video_window.rs /moments.html)
+        moments: () => (savedMoments.video === `youtube-${player.getVideoData().video_id}` ? savedMoments.count : 0),
+        momentsPage: 'https://syncr-video.localhost/moments.html',
         rememberStart: () => rememberStart(),
         // Like the Twitch player's Progress bar panel (timeline.js)
         menu: ({ panel }) => panel('progress', labels.barTitle, '', ({ row, title, drawing }) => {
@@ -936,6 +940,8 @@
     setSpeed = controls.setChannelSpeed
     // The box of "Note at 12:34…" is closed (video_window.rs, moment_done)
     window.syncrMomentDone = () => controls.momentDone()
+    window.syncrMoments = (told) => { savedMoments = told }
+    fetch('https://syncr-video.localhost/moments-asked', { mode: 'no-cors', cache: 'no-store' }).catch(() => {}) // told before this page was ready: again
     // The chapters button (after the time and its "● LIVE"): an icon and the current chapter's name; a
     // click lists them, like the Twitch player's games button. Hidden without chapters.
     const chaptersButton = document.createElement('button')

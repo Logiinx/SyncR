@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title></title>
+<!-- The open video's saved moments, in a frame beside the player's right-click menu (controls.js,
+     openMoments). A page of its own because the player's page may be YouTube's: a site can't read
+     what's in a frame of another address, so your words and pictures stay ours. -->
+<style>
+  /* The same font as the app (index.css, 'SyncR UI'): keep the numbers the same */
+  @font-face {
+    font-family: 'SyncR UI';
+    font-weight: 400;
+    src: local('Segoe UI'), local('SegoeUI');
+    ascent-override: 101%;
+    descent-override: 32.5%;
+    line-gap-override: 0%;
+  }
+  :root { color-scheme: dark; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; padding: 6px; background: var(--bg, #161616); color: var(--text, #e4e4e4); font: 13px 'SyncR UI', sans-serif; user-select: none; cursor: default; }
+  /* A line: the same as the player's lists of games and chapters (controls.js, .part-line) */
+  button { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 12px 0 8px; box-sizing: border-box; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { background: var(--hover, #262626); }
+  .picture { flex: none; width: 64px; height: 36px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
+  .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .words.none, .time { color: var(--text-dim, #9a9a9a); }
+  .time { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+</style>
+<body>
+<script src="/moments.js"></script>
+</body>
+</html>

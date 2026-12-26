@@ -8,6 +8,7 @@ import { copyImage, showAttachment } from './image'
 import { openLink } from './links'
 import type { MenuItem } from './ContextMenu'
 import { siteLogo } from './siteLogos'
+import { wordsIn } from './textDoc'
 import { openLinkOrPlay, playsHere } from './videoLinks'
 import { momentLink } from './videoPlayer'
 import { videoClock } from './videoPositions'
@@ -40,9 +41,8 @@ const titleOf = (attrs: Partial<MomentsVideo>) => shortTitle({ platform: platfor
 // The card in plain text (search, the note's name, copying it): the video, then "12:34 your words"
 export function momentsText(card: JSONContent) {
   const { channel, ...attrs } = (card.attrs ?? {}) as MomentsVideo
-  const wordsOf = (node: JSONContent): string => node.text ?? (node.type === 'hardBreak' ? '\n' : (node.content ?? []).map(wordsOf).join(''))
   const moments = (card.content ?? []).map((moment) => {
-    const words = (moment.content ?? []).map(wordsOf).join('\n')
+    const words = (moment.content ?? []).map(wordsIn).join('\n')
     return `${videoClock(moment.attrs?.at ?? 0)} ${words}`.trimEnd()
   })
   return [[titleOf(attrs), channel].filter(Boolean).join(' · '), ...moments].join('\n')

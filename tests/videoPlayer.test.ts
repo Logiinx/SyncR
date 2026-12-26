@@ -36,6 +36,8 @@ vi.mock('../src/video', () => ({
 // Another streamer's POV: the answer to each name looked up, once the test gives it
 const povAnswers = new Map<string, (answer: unknown) => void>()
 vi.mock('../src/videoPov', () => ({ findPov: (typed: string) => new Promise((answer) => povAnswers.set(typed, answer)), povNames: () => [], startOf: async () => 0, sameMoment: () => 60 }))
+vi.mock('../src/playerMoments', () => ({ watchMoments: (id: string) => void momentsOf.push(id) }))
+const momentsOf: string[] = [] // whose saved moments the player's menu gets
 vi.mock('../src/videoPlaylists', () => ({ nextInPlaylist: async () => null }))
 const queued: string[] = [] // put first (opened by hand)
 const joined: string[] = [] // joined at the top only when not in it (opened by ⏭ or one after another)

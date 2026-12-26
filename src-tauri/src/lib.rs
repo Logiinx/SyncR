@@ -720,6 +720,7 @@ pub fn run() {
       video_window::video_player_watched,
       video_window::video_player_fit,
       video_window::video_player_upcoming,
+      video_window::video_player_moments,
       video_window::close_video_player,
       trailer_player::open_trailer_player,
       trailer_player::place_trailer_player,
