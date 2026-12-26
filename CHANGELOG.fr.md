@@ -34,6 +34,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Board**
 - **Amélioré :** une carte ou un groupe déposé glisse à sa place
 - **Amélioré :** les cartes se déplacent aussi par leurs cartes de lien (PC uniquement)
+- **Corrigé :** un tout petit geste déplaçait une carte vers le haut, ou dans le groupe au-dessus
 
 **Application**
 - **Nouveau :** téléphone : la mini-télécommande du purificateur a sa propre petite app, pour les panneaux d’apps

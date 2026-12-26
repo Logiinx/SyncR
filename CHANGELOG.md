@@ -34,6 +34,7 @@ All notable changes to SyncR. Newest version first.
 **Board**
 - **Better:** a dropped card or group glides into its place
 - **Better:** cards can also be dragged by their link cards (PC only)
+- **Fixed:** a tiny drag moving a card up, or into the group above
 
 **App**
 - **New:** phone: the purifier’s mini remote as its own small app, for app panels

@@ -39,6 +39,7 @@ import { currentZoom } from './appearance'
 const MIN_WIDTH = 200
 const MAX_WIDTH = 600
 const HOLD_MS = 300 // touch screens: hold a card this long before it moves (a swipe scrolls)
+const NUDGE = 12 // px: moved less than this, a card mostly stays where it was
 const GAP = 6 // px between cards (.board-cards gap)
 
 // Priority cards first, then the others; inside each part, in their order (new = bottom)
@@ -237,6 +238,7 @@ function Board({ onClose }: Props) {
     let index = 0
     let shift = 0
     let startY = 0
+    let pushed = 0 // how far the "Priority" zone moved the cards down
     let zone: HTMLElement | null = null
     const contentY = (clientY: number) => (clientY - list.getBoundingClientRect().top) / currentZoom() + list.scrollTop
 
@@ -274,7 +276,7 @@ function Board({ onClose }: Props) {
       // The zone pushed the cards down: keep the dragged one under the pointer
       startY = contentY(start.y) + (dragged.offsetTop - topBefore)
       // The others slide down for it: drawn where they were first, then update() lets them go
-      const pushed = dragged.offsetTop - topBefore
+      pushed = dragged.offsetTop - topBefore
       if (pushed) {
         list!.classList.add('settling')
         for (const el of others) if (el !== zone) el.style.transform = `translateY(${-pushed}px)`
@@ -292,9 +294,14 @@ function Board({ onClose }: Props) {
       if (!dragged) return
       const dy = contentY(pointerY) - startY
       dragged.style.transform = `translateY(${dy}px)` // lifted by its shadow; no scaling (blurry, then snaps)
+      // The zone moved the others under a card that stays with the pointer: that alone isn't passing
+      // them, so it's made up for: in full for a nudge, then less and less as the card really moves.
+      const moved = Math.abs(dy + pushed)
+      const makeUp = Math.max(0, pushed - Math.max(0, moved - NUDGE) / 2)
       // The leading edge (top when moving up, bottom when moving down) passing another card's
       // middle swaps them, so a tall card doesn't have to cover a short one first.
-      const edge = dragged.offsetTop + dy + (dy > 0 ? dragged.offsetHeight : 0)
+      const way = dy + makeUp
+      const edge = dragged.offsetTop + way + (way > 0 ? dragged.offsetHeight : 0)
       // j = how many of the other cards (and the separator) end up above it
       let j = others.findIndex((el) => edge < el.offsetTop + el.offsetHeight / 2)
       if (j === -1) j = others.length
@@ -305,7 +312,7 @@ function Board({ onClose }: Props) {
       // The card (or group, for a header) an element shows
       const cardOf = (el?: HTMLElement) =>
         el && allCards.find((c) => c.id === el.closest<HTMLElement>('[data-card-id]')?.dataset.cardId)
-      const y = contentY(pointerY)
+      const y = contentY(pointerY) + makeUp
 
       // Which open group it goes in: the pointer decides (below the middle of its header, above
       // its bottom), not the card's edge, which for a tall card can be far past the group. The
@@ -330,13 +337,15 @@ function Board({ onClose }: Props) {
 
       // Pointer over the middle of a folded group: into it. The group then stays where it is
       // (the spot is kept on the dragged card's side of it), so it doesn't slide away from the pointer.
+      // A small target: where the pointer really is, once the card moves for real.
+      const aimedY = moved > NUDGE ? contentY(pointerY) : y
       const h = isGroup
         ? -1
         : others.findIndex(
             (el) =>
               el.classList.contains('card-group-head') &&
               el.parentElement!.classList.contains('folded') &&
-              Math.abs(y - (el.offsetTop + el.offsetHeight / 2)) < el.offsetHeight * 0.3,
+              Math.abs(aimedY - (el.offsetTop + el.offsetHeight / 2)) < el.offsetHeight * 0.3,
           )
       const intoHead = h >= 0 ? others[h] : undefined
       if (intoHead) j = index <= h ? Math.min(j, h) : Math.max(j, h + 1)
