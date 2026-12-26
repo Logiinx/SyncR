@@ -11037,6 +11037,11 @@ button {
   flex-shrink: 0;
 }
 
+/* An even height in the even button: its own (17.4px) put the words up to 1px low */
+.update-chip > span {
+  line-height: 16px;
+}
+
 /* One at a time: SyncR's own first, the admin helper's waits */
 .update-chip ~ .update-chip {
   display: none;
