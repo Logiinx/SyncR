@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-26
+
 **Video** (PC only)
 - **New:** the Queue shows its next three videos big, the others small below
 - **New:** a New button lists only the new videos
@@ -27,6 +29,10 @@ All notable changes to SyncR. Newest version first.
 - **Removed:** the buttons on pictures in Grid and the Queue: right-click instead
 - **Removed:** Settings → Video: the sides of the column and of the Queue
 
+**App**
+- **New:** phone: the purifier’s mini remote as its own small app, for app panels
+- **Changed:** phone: Settings → Air purifier: two switches, its own app and its shortcut
+
 **Notes**
 - **Better:** a selected link card stays a card, tinted blue (PC only)
 - **Fixed:** link cards can be selected by dragging the mouse over them (PC only)
@@ -35,10 +41,6 @@ All notable changes to SyncR. Newest version first.
 - **Better:** a dropped card or group glides into its place
 - **Better:** cards can also be dragged by their link cards (PC only)
 - **Fixed:** a tiny drag moving a card up, or into the group above
-
-**App**
-- **New:** phone: the purifier’s mini remote as its own small app, for app panels
-- **Changed:** phone: Settings → Air purifier: two switches, its own app and its shortcut
 
 ## [3.2.1] - 2026-12-25
 

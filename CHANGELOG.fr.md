@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-26
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** la file montre ses trois prochaines vidéos en grand, les autres en petit dessous
 - **Nouveau :** un bouton Nouveautés ne liste que les nouvelles vidéos
@@ -27,6 +29,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Supprimé :** les boutons sur les images en Grille et dans la file : clic droit à la place
 - **Supprimé :** Paramètres → Vidéo : les côtés de la colonne et de la file d’attente
 
+**Application**
+- **Nouveau :** téléphone : la mini-télécommande du purificateur a sa propre petite app, pour les panneaux d’apps
+- **Changé :** téléphone : Paramètres → Purificateur d’air : deux interrupteurs, sa propre app et son raccourci
+
 **Notes**
 - **Amélioré :** une carte de lien sélectionnée reste une carte, teintée de bleu (PC uniquement)
 - **Corrigé :** les cartes de lien se sélectionnent en glissant la souris dessus (PC uniquement)
@@ -35,10 +41,6 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** une carte ou un groupe déposé glisse à sa place
 - **Amélioré :** les cartes se déplacent aussi par leurs cartes de lien (PC uniquement)
 - **Corrigé :** un tout petit geste déplaçait une carte vers le haut, ou dans le groupe au-dessus
-
-**Application**
-- **Nouveau :** téléphone : la mini-télécommande du purificateur a sa propre petite app, pour les panneaux d’apps
-- **Changé :** téléphone : Paramètres → Purificateur d’air : deux interrupteurs, sa propre app et son raccourci
 
 ## [3.2.1] - 2026-12-25
 
