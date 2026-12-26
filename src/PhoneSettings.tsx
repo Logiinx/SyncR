@@ -521,7 +521,7 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
       else if (wrong) setError(t('Wrong code 3 times. The PC shows a new one: type it.'))
       else if (message === 'stopped') setError(t('Wrong code too many times. On the PC: Settings → Phone → Pair… for a new code.'))
       else if (message === 'not-pairing') setError(t('{name} isn’t showing a code. On the PC: Settings → Phone → Pair…', { name: pc.name }))
-      else setError(t('Could not reach {name}: {error}', { name: pc.name, error: message }))
+      else setError(t('Couldn’t reach {name}: {error}', { name: pc.name, error: message }))
     }
   }
 

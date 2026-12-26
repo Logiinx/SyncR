@@ -121,7 +121,7 @@ export async function findChannel(typed: string): Promise<VideoChannel> {
   if (answer?.error === 'not-a-channel') throw new Error(t('This isn’t a channel. Write name for Twitch or @name for YouTube, or paste the channel’s link.'))
   // i18n-ok: the Worker's answer, not shown
   if (answer?.error === 'channel-not-found') throw new Error(t('No channel found at this link'))
-  throw new Error(t('Could not look up this channel: {error}', { error: answer?.error ?? response.status }))
+  throw new Error(t('Couldn’t look up this channel: {error}', { error: answer?.error ?? response.status }))
 }
 
 export const looksLikeYouTube = (link: string) => /youtu|^\s*@/i.test(link)
@@ -887,7 +887,7 @@ export async function addOrFindVideo(link: string, add = true) {
   const answer = await response.json().catch(() => null)
   if (!response.ok || !answer?.video) {
     const problem = ADD_VIDEO_ERRORS[answer?.error]
-    const message = problem ? problem() : t('Could not add this video: {error}', { error: answer?.error ?? response.status })
+    const message = problem ? problem() : t('Couldn’t add this video: {error}', { error: answer?.error ?? response.status })
     throw Object.assign(new Error(message), { code: String(answer?.error ?? '') })
   }
   const { platform, channel, video } = answer

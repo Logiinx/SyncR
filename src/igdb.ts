@@ -63,7 +63,7 @@ export async function igdbProxyFetch(path: string, body: string, timeoutMs: numb
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
-    throw Object.assign(new Error(t('Could not reach SyncR’s proxy (offline, or wrong address?)')), { offline: true })
+    throw Object.assign(new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)')), { offline: true })
   }
 }
 
@@ -82,7 +82,7 @@ export async function igdb<T>(endpoint: string, query: string, connection?: Igdb
       signal: AbortSignal.timeout(30_000),
     })
   } catch {
-    throw new Error(t('Could not reach SyncR’s proxy (offline, or wrong address?)'))
+    throw new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'))
   }
   if (response.status === 401) throw new Error(t('Wrong proxy password'))
   if (!response.ok) throw new Error(t('Game search failed ({status}): {details}', { status: response.status, details: await response.text() }))
@@ -91,7 +91,7 @@ export async function igdb<T>(endpoint: string, query: string, connection?: Igdb
   }
   // Cut halfway: said like offline, not in the browser's own words
   return response.json().catch(() => {
-    throw new Error(t('Could not reach SyncR’s proxy (offline, or wrong address?)'))
+    throw new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'))
   })
 }
 

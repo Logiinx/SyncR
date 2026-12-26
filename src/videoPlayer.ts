@@ -791,7 +791,7 @@ async function lookPov(video: PlayableVideo, typed: string) {
     else if (answer.problem === 'gone') problem(t('Twitch no longer has this video, so its moment is unknown'))
     else problem(t('{name} wasn’t live then, or that VOD is gone', { name: answer.name ?? typed }))
   } catch (error) {
-    problem(t('Could not look it up: {error}', { error: error instanceof Error ? error.message : String(error) }))
+    problem(t('Couldn’t look it up: {error}', { error: error instanceof Error ? error.message : String(error) }))
   }
 }
 

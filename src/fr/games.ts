@@ -259,7 +259,7 @@ export const games = {
 
   // The proxy connection
   'Set up the proxy first (Settings → Accounts)': 'Configurez d’abord le proxy (Paramètres → Comptes)',
-  'Could not reach SyncR’s proxy (offline, or wrong address?)': 'Impossible de joindre le proxy de SyncR (hors ligne ou mauvaise adresse ?)',
+  'Couldn’t reach SyncR’s proxy (offline, or wrong address?)': 'Impossible de joindre le proxy de SyncR (hors ligne ou mauvaise adresse ?)',
   'Wrong proxy password': 'Mauvais mot de passe du proxy',
   'Game search failed ({status}): {details}': 'Échec de la recherche de jeux ({status}) : {details}',
   'The proxy address is wrong (it answered with a web page)': 'L’adresse du proxy est erronée (il a répondu par une page web)',

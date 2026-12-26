@@ -124,7 +124,7 @@ async function run(manual = false, heard = false): Promise<SyncResult | undefine
     if (!enabled) return // signed out or locked meanwhile: the cloud stays "off"
     const message =
       e instanceof DOMException && e.name === 'TimeoutError'
-        ? t('Dropbox is not answering')
+        ? t('Dropbox isn’t answering')
         : e instanceof Error
           ? e.message
           : String(e)

@@ -801,7 +801,7 @@ export const settings = {
   'Wrong code · {n} tries left': 'Code erroné · {n} essais restants',
   'Wrong code 3 times. The PC shows a new one: type it.': 'Code erroné 3 fois. Le PC en affiche un nouveau : tapez-le.',
   '{name} isn’t showing a code. On the PC: Settings → Phone → Pair…': '{name} n’affiche pas de code. Sur le PC : Paramètres → Téléphone → Associer…',
-  'Could not reach {name}: {error}': 'Impossible de joindre {name} : {error}',
+  'Couldn’t reach {name}: {error}': 'Impossible de joindre {name} : {error}',
   'Not paired · forgotten on {name}': 'Non associé · oublié sur {name}',
   'Not connected · last seen {time}': 'Non connecté · vu à {time}',
   'Not connected · last seen {date}': 'Non connecté · vu le {date}',

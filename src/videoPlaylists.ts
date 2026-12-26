@@ -130,7 +130,7 @@ export async function addPlaylist(link: string, keepChecking: boolean, stopped =
     if (code === 'playlist-not-found') throw new Error(t('No playlist found at this link. It may be private.'))
     // i18n-ok: the Worker's answer, not shown
     if (code?.startsWith('Unknown endpoint')) throw new Error(t('Your Worker needs its latest version for playlists.'))
-    throw new Error(t('Could not add this playlist: {error}', { error: e instanceof Error ? e.message : String(e) }), { cause: e })
+    throw new Error(t('Couldn’t add this playlist: {error}', { error: e instanceof Error ? e.message : String(e) }), { cause: e })
   }
   if (stopped()) return null
   const id = alertMarkId(`playlist-${found.id}`) // i18n-ok

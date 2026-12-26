@@ -88,7 +88,7 @@ export const sync = {
   '{n} conflict copies created.': '{n} copies de conflit créées.',
   '{n} item in Dropbox couldn’t be read and was skipped (saved with another passphrase?).': '{n} élément de Dropbox n’a pas pu être lu et a été ignoré (enregistré avec une autre phrase secrète ?).',
   '{n} items in Dropbox couldn’t be read and were skipped (saved with another passphrase?).': '{n} éléments de Dropbox n’ont pas pu être lus et ont été ignorés (enregistrés avec une autre phrase secrète ?).',
-  'Dropbox is not answering': 'Dropbox ne répond pas',
+  'Dropbox isn’t answering': 'Dropbox ne répond pas',
   'You’re offline. Changes will sync when you’re back online.': 'Vous êtes hors ligne. Les modifications seront synchronisées à votre retour en ligne.',
   'Sync is already running': 'La synchronisation est déjà en cours',
   'A note changed in Dropbox during sync': 'Une note a changé dans Dropbox pendant la synchronisation',

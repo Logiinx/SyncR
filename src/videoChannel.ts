@@ -109,7 +109,7 @@ async function ask(channel: ShownChannel, back?: number) {
   const body = { platform: channel.platform, id: channel.channelId, ...(back && { back: new Date(back).toISOString() }) }
   const response = await igdbProxyFetch('video/list', JSON.stringify(body), 60_000)
   const answer = await response.json().catch(() => null)
-  if (!response.ok || !Array.isArray(answer?.videos)) throw new Error(t('Could not read this channel’s videos: {error}', { error: answer?.error ?? response.status }))
+  if (!response.ok || !Array.isArray(answer?.videos)) throw new Error(t('Couldn’t read this channel’s videos: {error}', { error: answer?.error ?? response.status }))
   return answer.videos as ListedVideo[]
 }
 

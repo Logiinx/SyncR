@@ -257,7 +257,7 @@ export async function insertImages(editor: Editor, files: File[]) {
       editor.chain().focus().command(outOfTitle).insertContent({ type: 'image', attrs }).command(cursorBelow(attrs.id)).run()
     } catch (error) {
       console.error(error)
-      showAppMessage(t('Image'), t('This image could not be added. Its format may not be supported.'))
+      showAppMessage(t('Image'), t('This image couldn’t be added. Its format may not be supported.'))
     }
   }
 }

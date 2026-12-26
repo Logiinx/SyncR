@@ -43,7 +43,7 @@ async function steamApi<T>(path: string, body: object, timeoutMs = 20_000): Prom
     throw new Error(known ? t(known) : answer?.error ?? t('Steam failed ({status})', { status: response.status }))
   }
   // Cut halfway, or a page instead (a hotel's Wi-Fi sign-in): nothing in it, not "no games"
-  if (!answer) throw new Error(t('Could not reach SyncR’s proxy (offline, or wrong address?)'))
+  if (!answer) throw new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'))
   return answer
 }
 // The proxy's own errors you can do something about (the others, about its settings, stay in English)

@@ -28,7 +28,7 @@ const active = new Set<{ startedAt: number; controller: AbortController }>()
 async function request(url: string, init: RequestInit, bytes = 0) {
   const controller = new AbortController()
   const entry = { startedAt: Date.now(), controller }
-  const timeout = new DOMException(t('Dropbox is not answering'), 'TimeoutError')
+  const timeout = new DOMException(t('Dropbox isn’t answering'), 'TimeoutError')
   let timer = window.setTimeout(() => controller.abort(timeout), timeoutFor(bytes))
   active.add(entry)
   try {
