@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from './i18n'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Folder, FolderOutput, FolderPlus, Plus, StickyNote } from 'lucide-react'
@@ -24,7 +24,7 @@ import GameCard from './GameCard'
 import GameDialog from './GameDialog'
 import { removeGameQuestion } from './games'
 import Dialog, { type DialogRequest } from './Dialog'
-import { showCardTint, useKeepTexts, useList, useSlideIn } from './animations'
+import { fadeCopy, glideFrom, landFrom, placesOf, showCardTint, stopGlides, useKeepTexts, useList, useSlideIn } from './animations'
 import { takeCardToShow } from './remindMe'
 import { svgIcon } from './svgIcons'
 import { currentZoom } from './appearance'
@@ -116,7 +116,7 @@ function Board({ onClose }: Props) {
     return () => window.removeEventListener('show-card', show)
   }, [])
 
-  useEffect(() => settle.current?.(), [rows])
+  useLayoutEffect(() => settle.current?.(), [rows]) // before it's drawn: nothing blinks
 
   // Touch: once a card moves, the finger mustn't scroll the list. Added once, not at each press:
   // Chrome decides when a touch starts whether a touchmove listener may block scrolling.
@@ -210,8 +210,9 @@ function Board({ onClose }: Props) {
 
   // Moving a card (or a group, by its header): press on it and drag (on a touch screen, hold it
   // a moment first, so a swipe still scrolls). It follows the pointer and the others slide out
-  // of the way. Where it is when you let go decides the spot: above the separator = priority,
-  // below = normal. Moves are CSS transforms set directly, so React doesn't redraw on each move.
+  // of the way; let go, it glides into its place. Where it is when you let go decides the spot:
+  // above the separator = priority, below = normal. Moves are CSS transforms set directly, so React
+  // doesn't redraw on each move.
   // A card can also go into or out of a group: under an open group's header or among its cards
   // = in it (the group's line turns blue), past its bottom = out; over the middle of a folded
   // group = into it (the pile lights up). Groups only move among the cards, never into a group.
@@ -242,6 +243,7 @@ function Board({ onClose }: Props) {
     function begin() {
       const draggedEl = list!.querySelector<HTMLElement>(`[data-card-id="${id}"]`)
       if (!draggedEl) return
+      stopGlides(list!.querySelectorAll('.gliding')) // the last one dropped, still on its way
       const topBefore = draggedEl.offsetTop
       // All cards on the Board on one side (no separator): a temporary zone takes its place, so
       // the card can still change side. All normal: "Priority" at the top; all priority: "Normal"
@@ -271,6 +273,14 @@ function Board({ onClose }: Props) {
       shift = dragged.offsetHeight + GAP
       // The zone pushed the cards down: keep the dragged one under the pointer
       startY = contentY(start.y) + (dragged.offsetTop - topBefore)
+      // The others slide down for it: drawn where they were first, then update() lets them go
+      const pushed = dragged.offsetTop - topBefore
+      if (pushed) {
+        list!.classList.add('settling')
+        for (const el of others) if (el !== zone) el.style.transform = `translateY(${-pushed}px)`
+        void list!.offsetHeight
+        list!.classList.remove('settling')
+      }
       started = true
       cardMoving.current = true
       list!.classList.add('dragging')
@@ -407,12 +417,24 @@ function Board({ onClose }: Props) {
       window.addEventListener('click', swallow, { capture: true, once: true })
       window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
 
+      // Everything to its real place at once, then each glides there from where it was on screen
+      // (the card dropped into a folded group: it fades). Redrawn in another group, it's a new element.
+      const held = lifted.getBoundingClientRect()
+      const shadow = getComputedStyle(lifted).boxShadow
+      const fade = target?.into ? fadeCopy(lifted, list!) : null
+      let places = placesOf(others)
       const putBack = () => {
+        list!.classList.add('settling')
         zone?.remove()
         for (const el of items) el.style.transform = ''
         for (const el of list!.querySelectorAll('.card-group')) el.classList.remove('drop-target', 'drop-into')
         lifted.classList.remove('lifted')
         list!.classList.remove('dragging')
+        glideFrom(places)
+        const card = list!.querySelector(`[data-card-id="${CSS.escape(id)}"]`)
+        if (card) landFrom(card, held, shadow)
+        else fade?.()
+        requestAnimationFrame(() => list!.classList.remove('settling'))
       }
       const moved =
         e?.type === 'pointerup' &&
@@ -420,19 +442,24 @@ function Board({ onClose }: Props) {
         (target.groupId !== groupNow ||
           (!target.into && (target.priority !== card!.priority || target.order !== card!.order)))
       if (moved && target) {
-        // Once the new order is on screen, drop the transforms without animation
+        // Once the new order is on the page. Those still sliding aside meanwhile: where they are now.
+        let frame = requestAnimationFrame(function look() {
+          places = placesOf(others)
+          frame = requestAnimationFrame(look)
+        })
+        list!.classList.add('dropping')
         settle.current = () => {
           settle.current = null
-          list!.classList.add('settling')
+          cancelAnimationFrame(frame)
           putBack()
-          requestAnimationFrame(() => list!.classList.remove('settling'))
+          window.setTimeout(() => list!.classList.remove('dropping'), 50)
         }
         if (target.into) moveToGroup(id, target.groupId!)
         else moveCard(id, target.priority, target.order, isGroup ? undefined : target.groupId)
         window.setTimeout(() => settle.current?.(), 500) // in case the list didn't change
       } else {
         lifted.classList.toggle('priority', card!.priority) // undo the preview
-        putBack() // not moved: everything slides back
+        putBack() // not moved: everything glides back
       }
     }
 

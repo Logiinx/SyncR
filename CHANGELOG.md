@@ -13,6 +13,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** dragging a video: cards grow, shrink and glide into place
 - **Better:** near the folders, a dragged video is a small picture that slides in
 - **Better:** no need to aim exactly: the nearest folder lights up
+- **Better:** a dragged folder button glides into its place
 - **Better:** a channel’s videos open on their own page, starting at the top
 - **Better:** Twitch titles in the lists no longer end with chat !commands
 - **Better:** a live stream shows its channel’s picture instead of a “?”
@@ -31,6 +32,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** link cards can be selected by dragging the mouse over them (PC only)
 
 **Board**
+- **Better:** a dropped card or group glides into its place
 - **Better:** cards can also be dragged by their link cards (PC only)
 
 **App**

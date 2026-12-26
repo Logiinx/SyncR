@@ -27,7 +27,7 @@ import { clueReason } from './videoWhy'
 import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
-import { inOrder, saveSectionOrder, useSectionOrder, withLevelOrder } from './videoSections'
+import { inOrder, saveSectionOrder, useSectionOrder, withLastInside, withLevelOrder } from './videoSections'
 import VideoLogo, { ChannelBadge, ChannelPicture } from './VideoLogo'
 import { LoadedList, VideoPlaceholders } from './VideoPlaceholders'
 import { playVideo, type UpNext } from './videoPlayer'
@@ -565,9 +565,11 @@ function useSmallPerRow(columnRef: RefObject<HTMLDivElement | null>) {
 
 // The folder buttons wrap: a divider with nothing after it on its line, or before it, doesn't show
 function hideLoneDividers(chips: HTMLElement) {
+  // Its place, wherever it still is on its way there (animations.ts glide)
+  const topOf = (el: HTMLElement) => el.offsetTop - (el.matches('.gliding') ? parseFloat(getComputedStyle(el).top) || 0 : 0)
   for (const divider of chips.querySelectorAll<HTMLElement>('.video-chip-divider')) {
     const [before, after] = [divider.previousElementSibling, divider.nextElementSibling] as (HTMLElement | null)[]
-    const alone = !before || !after || after.offsetTop > divider.offsetTop + divider.offsetHeight || before.offsetTop + before.offsetHeight < divider.offsetTop
+    const alone = !before || !after || topOf(after) > topOf(divider) + divider.offsetHeight || topOf(before) + before.offsetHeight < topOf(divider)
     divider.classList.toggle('alone', alone)
   }
 }
@@ -1658,12 +1660,13 @@ function VideoView() {
     if (target === folder.parentId || isInside(target, folder.id) || isInside(target, MUSIC)) return false
     return (target === REWATCH ? 0 : folderLevel(allFolders, target)) + folderHeight(folder) <= MAX_LEVELS
   }
-  // Last inside its new folder (that level saved whole: those never dragged have no place yet)
+  // Last inside its new folder (both levels saved whole: those never dragged have no place yet)
   function nestInto(folder: VideoFolder, target: string) {
     const name = target === REWATCH ? 'rewatch' : 'towatch' // i18n-ok
     const inside = inSavedOrder(target, allFolders.filter((other) => other.parentId === target && other.id !== folder.id))
-    const saved = (name === 'rewatch' ? savedRewatchOrder : savedOrder).filter((id) => id !== folder.id)
-    void saveSectionOrder(name, withLevelOrder(saved, [...inside.map((other) => other.id), folder.id]))
+    const saved = name === 'rewatch' ? savedRewatchOrder : savedOrder
+    const leaving = name === (folder.parentId === REWATCH ? 'rewatch' : 'towatch') ? (topOrder.includes(folder.id) ? topOrder : foldersInside(folder.parentId!).map((other) => other.id)) : []
+    void saveSectionOrder(name, withLastInside(withLevelOrder(saved, leaving), inside.map((other) => other.id), folder.id))
     void moveFolder(folder.id, target)
   }
   const foldersInside = (id: string) => inSavedOrder(id, allFolders.filter((folder) => folder.parentId === id))

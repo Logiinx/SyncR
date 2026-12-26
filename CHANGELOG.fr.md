@@ -13,6 +13,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** vidéo déplacée : les cartes changent de taille et glissent à leur place
 - **Amélioré :** près des dossiers, la vidéo déplacée devient une petite image qui y glisse
 - **Amélioré :** plus besoin de viser juste : le dossier le plus proche s’allume
+- **Amélioré :** un bouton de dossier déplacé glisse à sa place
 - **Amélioré :** les vidéos d’une chaîne s’ouvrent sur leur propre page, dès le haut
 - **Amélioré :** les titres Twitch des listes ne finissent plus par des !commandes
 - **Amélioré :** un direct montre l’image de sa chaîne au lieu d’un « ? »
@@ -31,6 +32,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** les cartes de lien se sélectionnent en glissant la souris dessus (PC uniquement)
 
 **Board**
+- **Amélioré :** une carte ou un groupe déposé glisse à sa place
 - **Amélioré :** les cartes se déplacent aussi par leurs cartes de lien (PC uniquement)
 
 **Application**

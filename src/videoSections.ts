@@ -99,6 +99,14 @@ export function withLevelOrder(saved: string[], ids: string[]) {
   return next
 }
 
+// A folder put last inside another (inside: those there, in their order). It keeps its place among the
+// ones it leaves: it still shows there until its move is saved, and mustn't jump meanwhile.
+export function withLastInside(saved: string[], inside: string[], id: string) {
+  const rest = saved.filter((key) => !inside.includes(key))
+  const at = rest.includes(id) ? rest.indexOf(id) : rest.length
+  return [...rest.slice(0, at), ...inside, id, ...rest.slice(at + 1)]
+}
+
 export async function saveSectionOrder(name: OrderName, next: string[]) {
   setOrder(name, next) // right away, before the database answers
   const row = { value: next, updatedAt: Date.now() }

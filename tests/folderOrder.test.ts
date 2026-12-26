@@ -10,7 +10,7 @@ import type { VideoFolder } from '../src/db'
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, textKey: (text: string) => text }))
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
 
-const { inOrder, withLevelOrder } = await import('../src/videoSections')
+const { inOrder, withLastInside, withLevelOrder } = await import('../src/videoSections')
 const { liveFolders } = await import('../src/videoFolders')
 
 const folder = (id: string, parentId: string | null = null): VideoFolder => ({ id, name: id, parentId, channel: null, deleted: false, updatedAt: 1 })
@@ -40,6 +40,20 @@ describe('a level put in a new order', () => {
         // Nothing else moves among itself, nothing doubled
         const others = (list: string[]) => list.filter((one) => !ids.includes(one))
         expect(others(next)).toEqual(others(saved))
+        expect(new Set(next).size).toBe(next.length)
+      }),
+    )
+  })
+})
+
+describe('a folder put last inside another', () => {
+  test('last there, and nothing changes place where it was', () => {
+    const key = fc.constantFrom('a', 'b', 'c', 'd', 'm', 'n', 'x')
+    fc.assert(
+      fc.property(fc.uniqueArray(key), fc.uniqueArray(fc.constantFrom('a', 'b', 'c', 'd'), { minLength: 1 }), fc.uniqueArray(fc.constantFrom('m', 'n')), (saved, leaving, inside) => {
+        const next = withLastInside(withLevelOrder(saved, leaving), inside, leaving[0])
+        expect(inOrder(next, [...leaving].sort())).toEqual(leaving)
+        expect(inOrder(next, [leaving[0], ...inside].sort())).toEqual([...inside, leaving[0]])
         expect(new Set(next).size).toBe(next.length)
       }),
     )

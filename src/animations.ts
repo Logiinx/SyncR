@@ -127,14 +127,14 @@ export function useListItem(ref: RefObject<HTMLElement | null>) {
     if (!el || !list) return
     const seen = listSeen.get(list)
     if (seen === undefined) listSeen.set(list, performance.now())
-    else if (performance.now() - seen > 300 && animationsOn()) {
+    else if (performance.now() - seen > 300 && animationsOn() && !dropping(list)) {
       // Measured without a running one (React runs this twice in development); sync's tint stays
       el.getAnimations().forEach((animation) => animation.id !== TINT_ID && animation.cancel())
       itemIn(el, list)
       if (takeGlow(el.dataset.cardId, 'added')) syncTint(el, 'added')
     }
     return () => {
-      if (!animationsOn()) return
+      if (!animationsOn() || dropping(list)) return
       const copy = el.cloneNode(true) as HTMLElement
       const next = el.nextSibling
       queueMicrotask(() => {
@@ -145,6 +145,9 @@ export function useListItem(ref: RefObject<HTMLElement | null>) {
     }
   }, [])
 }
+
+// A Board card just dropped (Board.tsx), in another group too: it glides, it doesn't grow in or shrink out
+const dropping = (list: Element) => !!list.closest('.dropping')
 
 // A list that can be empty (the Board, a group): known as on screen even before its first item
 export function useList(ref: RefObject<HTMLElement | null>) {
@@ -340,16 +343,21 @@ function itemIn(el: HTMLElement, list: Element) {
 
 // tinted: deleted by sync, so it's red for a moment first (syncTint)
 function itemOut(copy: HTMLElement, list: Element, next: Node | null, tinted = false) {
-  // Not found as the item itself (it has the same ids)
-  for (const el of [copy, ...copy.querySelectorAll('[data-card-id], [data-line], [data-item]')]) {
-    for (const name of ['data-card-id', 'data-line', 'data-item']) el.removeAttribute(name)
-  }
-  copy.classList.add('closing')
-  copy.inert = true
+  asCopy(copy)
   list.insertBefore(copy, next)
   const tint = tinted ? syncTint(copy, 'removed') : undefined
   if (tint) void tint.finished.finally(() => shrinkAway(copy, list))
   else shrinkAway(copy, list)
+}
+
+// Not found as the item itself (it has the same ids), nothing in it reacts
+const ITEM_IDS = ['data-card-id', 'data-line', 'data-item', 'data-block', 'data-nest', 'data-opens', 'data-drop-folder']
+function asCopy(copy: HTMLElement) {
+  for (const el of [copy, ...copy.querySelectorAll(ITEM_IDS.map((name) => `[${name}]`).join())]) {
+    for (const name of ITEM_IDS) el.removeAttribute(name)
+  }
+  copy.classList.add('closing')
+  copy.inert = true
 }
 
 function shrinkAway(copy: HTMLElement, list: Element) {
@@ -361,41 +369,89 @@ function shrinkAway(copy: HTMLElement, list: Element) {
     // screen pixels (.gliding, index.css), never a transform (soft text, then a 1px snap). Tiles
     // leaving together glide the others once (each glide measures the whole grid).
     if (!glideBatches.has(list)) {
-      glideBatches.set(list, new Map([...list.children].map((child) => [child, child.getBoundingClientRect()])))
+      glideBatches.set(list, placesOf(list.children))
       queueMicrotask(() => glideAll(list)) // after the other tiles that finished in this frame
     }
     copy.remove()
   })
 }
 
-const glideBatches = new Map<Element, Map<Element, DOMRect>>()
+const glideBatches = new Map<Element, Places>()
 
 function glideAll(list: Element) {
   const before = glideBatches.get(list)!
   glideBatches.delete(list)
-  const others = [...before.keys()].filter((child) => child.parentElement === list)
-  // A glide still running (two removed quickly) stops, so "after" is the tile's real place
-  others.forEach((child) => {
-    child.getAnimations().forEach((glide) => glide.id === GLIDE_ID && glide.cancel())
-    child.classList.remove('gliding')
-  })
-  const zoom = currentZoom()
+  glideFrom(new Map([...before].filter(([child]) => child.parentElement === list)))
+}
+
+// Where things are on screen, before they change place
+type Places = Map<Element, DOMRect>
+export const placesOf = (els: Iterable<Element>): Places => new Map([...els].map((el) => [el, el.getBoundingClientRect()]))
+
+// Now in their new places: each glides there from where it was. None of them inside another (it would
+// move twice).
+export function glideFrom(before: Places) {
+  if (!animationsOn()) return
+  // A glide still running (two removed quickly) stops, so "after" is the real place
+  stopGlides(before.keys())
   const offScreen = (box: DOMRect) => box.bottom < 0 || box.top > innerHeight
-  others.forEach((child) => {
-    const from = before.get(child)!
-    const after = child.getBoundingClientRect()
-    if (offScreen(from) && offScreen(after)) return
-    const dx = (from.left - after.left) / zoom
-    const dy = (from.top - after.top) / zoom
-    if (dx || dy) glide(child, dx, dy)
+  const after = placesOf([...before.keys()].filter((el) => el.isConnected))
+  after.forEach((to, el) => {
+    const from = before.get(el)!
+    if (!offScreen(from) || !offScreen(to)) glide(el, from, to)
   })
 }
 
-function glide(el: Element, dx: number, dy: number) {
+export function stopGlides(els: Iterable<Element>) {
+  for (const el of els) {
+    el.getAnimations().forEach((animation) => animation.id === GLIDE_ID && animation.cancel())
+    el.classList.remove('gliding', 'landing')
+  }
+}
+
+// Let go after a drag: it glides to its place from where it was held, over the others, losing the
+// shadow it was lifted with
+export function landFrom(el: Element, held: DOMRect, shadow: string) {
+  if (!animationsOn()) return
+  stopGlides([el])
+  const own = getComputedStyle(el).boxShadow
+  const and = own === 'none' ? '' : `${own}, ` // i18n-ok
+  el.classList.add('landing')
+  glide(el, held, el.getBoundingClientRect(), [{ boxShadow: and + shadow }, { boxShadow: `${and}0 0 0 transparent` }]) // i18n-ok
+}
+
+// Let go where it no longer shows (into a folded group, into a folder): a copy of it fades where it was
+// held. Copied now, shown when what this returns is called (it's gone by then). box: what it's put in.
+export function fadeCopy(el: HTMLElement, box: HTMLElement) {
+  const copy = el.cloneNode(true) as HTMLElement
+  const held = el.getBoundingClientRect()
+  asCopy(copy)
+  return () => {
+    if (!animationsOn()) return
+    const corner = box.getBoundingClientRect()
+    const zoom = currentZoom()
+    Object.assign(copy.style, {
+      position: 'absolute',
+      margin: '0',
+      transform: 'none',
+      left: `${(held.left - corner.left) / zoom + box.scrollLeft - box.clientLeft}px`,
+      top: `${(held.top - corner.top) / zoom + box.scrollTop - box.clientTop}px`,
+      width: `${held.width / zoom}px`,
+      height: `${held.height / zoom}px`,
+    })
+    box.append(copy)
+    void play(copy, [{ opacity: 1 }, { opacity: 0 }], TIMING.closeSmall)!.finished.finally(() => copy.remove())
+  }
+}
+
+function glide(el: Element, from: DOMRect, to: DOMRect, more: Keyframe[] = [{}, {}]) {
+  const zoom = currentZoom()
+  const [dx, dy] = [(from.left - to.left) / zoom, (from.top - to.top) / zoom]
+  if (Math.hypot(dx, dy) < 0.5 && !more[0].boxShadow) return
   el.classList.add('gliding')
-  const frames = [{ '--glide-x': `${dx}px`, '--glide-y': `${dy}px` }, { '--glide-x': '0px', '--glide-y': '0px' }]
+  const frames = [{ '--glide-x': `${dx}px`, '--glide-y': `${dy}px`, ...more[0] }, { '--glide-x': '0px', '--glide-y': '0px', ...more[1] }]
   const animation = el.animate(frames, { id: GLIDE_ID, duration: TIMING.openSmall, easing: EASE_OPEN })
-  animation.onfinish = () => el.classList.remove('gliding')
+  animation.onfinish = () => el.classList.remove('gliding', 'landing')
 }
 
 const GLIDE_ID = 'glide' // i18n-ok

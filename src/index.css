@@ -7109,8 +7109,8 @@ button {
   inset: 0;
 }
 
-/* Games grid: the other tiles glide to their places after one is removed (animations.ts,
-   glide): by their position on whole screen pixels, never a transform (see "Side panels") */
+/* Games grid: the other tiles glide to their places after one is removed; the Board's cards and
+   Video's folder buttons after a drag (animations.ts, glide): by their position on whole screen pixels, never a transform (see "Side panels") */
 @property --glide-x {
   syntax: '<length>';
   inherits: false;
@@ -7127,6 +7127,11 @@ button {
   position: relative;
   left: round(var(--glide-x), var(--device-px, 1px));
   top: round(var(--glide-y), var(--device-px, 1px));
+}
+
+/* The one let go: over the others */
+.gliding.landing {
+  z-index: 2;
 }
 
 @property --cover {

@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { animationsOn, coverIn, EASE_CLOSE, EASE_OPEN, TIMING } from './animations'
+import { animationsOn, coverIn, EASE_CLOSE, EASE_OPEN, fadeCopy, glideFrom, landFrom, placesOf, stopGlides, TIMING } from './animations'
 import { currentZoom } from './appearance'
 import { EDGE, edgeScroll } from './edgeScroll'
 import { addedFirst, type FeedVideo } from './video'
@@ -859,7 +859,8 @@ type QueueSpot = { head: HTMLElement } | { rows: HTMLElement[]; place: number }
 // its level that way (up a level: right-click Move out). The mouse on the middle half of another
 // folder's button (data-nest, one canNest takes): into it, that button blue, the dragged one just under
 // its name, the others back in place. Places are measured once, from the line's own corner (in CSS
-// pixels: no zoom), so they stay right while the page scrolls. Esc puts it back.
+// pixels: no zoom), so they stay right while the page scrolls. Let go, it glides into its place, like the
+// Board's cards (into another folder: it fades there, the others close up). Esc puts it back.
 export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, canNest, nest }: {
   reorder: (ids: string[]) => void // the level's folders, in their new order
   canNest: (id: string) => boolean
@@ -926,6 +927,7 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
   }
 
   function lift() {
+    stopGlides(items) // the last one dropped, still on its way
     const zoom = currentZoom()
     const boxOf = (el: HTMLElement): Box => {
       const box = el.getBoundingClientRect()
@@ -978,17 +980,32 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
     window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
     const dropped = e?.type === 'pointerup'
     for (const el of targets) el.classList.remove('drop-into')
-    // Without the slide: everything shows in its new place at once, nothing slides back
-    buttons!.classList.remove('dragging', 'reordering')
-    chip.classList.remove('lifted')
-    for (const el of items) if (el !== chip) el.style.transform = ''
+    const held = chip.getBoundingClientRect()
+    const shadow = getComputedStyle(chip).boxShadow
+    const rest = items.filter((el) => el !== chip)
+    let places = placesOf(rest)
     if (dropped && into) {
-      // It stays shown under that folder until the buttons are drawn with it inside
+      // It stays shown under that folder until the buttons are drawn with it inside (its line open: it
+      // glides there)
+      const id = CSS.escape(chip.dataset.block!)
+      const fade = fadeCopy(chip, buttons!)
+      const since = performance.now()
       nest(into.dataset.nest!)
-      window.setTimeout(() => (chip.style.transform = ''), 1000)
+      const settle = () => {
+        if (chip.isConnected && performance.now() - since < 1000) {
+          places = placesOf(rest)
+          return void requestAnimationFrame(settle)
+        }
+        putBack()
+        glideFrom(places)
+        const now = buttons!.querySelector(`[data-block="${id}"]`)
+        if (now) landFrom(now, held, shadow)
+        else fade()
+      }
+      settle()
       return
     }
-    chip.style.transform = ''
+    putBack()
     if (dropped && place !== index) {
       const ids = others.map((el) => el.dataset.block!)
       ids.splice(place, 0, chip.dataset.block!)
@@ -998,6 +1015,15 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
         changed({ dropped: true })
       })
     }
+    glideFrom(places)
+    if (chip.isConnected) landFrom(chip, held, shadow)
+  }
+
+  // Without the slide: everything in its place at once
+  function putBack() {
+    buttons!.classList.remove('dragging', 'reordering')
+    chip.classList.remove('lifted')
+    for (const el of items) el.style.transform = ''
   }
 
   window.addEventListener('pointermove', move)
