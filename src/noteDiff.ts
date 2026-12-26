@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/react'
+import { videoClock } from './videoPositions'
 
 // Compares two versions of a note (a conflict copy and its original, ConflictCompare.tsx).
 // Each version becomes a list of lines (paragraphs, headings, list and checklist items, section
@@ -15,7 +16,7 @@ export interface Token {
 }
 
 export interface Line {
-  kind: string // 'paragraph', 'heading-2', 'bullet', 'numbered', 'task', 'task-done', 'section', 'code', 'quote', 'row', 'image', 'rule'
+  kind: string // 'paragraph', 'heading-2', 'bullet', 'numbered', 'task', 'task-done', 'section', 'code', 'quote', 'row', 'image', 'moment', 'rule'
   depth: number // nesting (lists, sections), for the indent
   number?: string // numbered list: "3." (shown only, not compared, so inserting an item
   // doesn't make every later item look changed)
@@ -96,6 +97,14 @@ function toLines(doc: JSONContent | null): Line[] {
       case 'image':
         // Its id counts, or another picture in the same place would look unchanged
         return add('image', depth, [{ text: '[image]', marks: undefined, markKey: node.attrs?.id ?? '' }], path)
+      case 'videoMoments':
+      case 'videoMoment': {
+        // A video's title, then each moment's time (its picture counts, as for an image), above its words
+        const { title, at = 0, image } = node.attrs ?? {}
+        const shown = node.type === 'videoMoments' ? title : videoClock(at)
+        add('moment', depth, [{ text: shown ?? '', marks: undefined, markKey: image ?? '' }], path)
+        return children((child, _, childPath) => walk(child, node.type === 'videoMoments' ? depth + 1 : depth, 'paragraph', childPath))
+      }
       case 'horizontalRule':
         return add('rule', depth, [], path)
       case 'tableRow': {

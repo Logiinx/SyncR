@@ -25,14 +25,15 @@ import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
 import { useFoldAnimation, useListItem } from './animations'
 import { currentZoom } from './appearance'
 import { linkMenu } from './linkPreviews'
+import { momentMenu } from './momentsCard'
 import { Image, imageAt, imageMenuItems, imageSpot, type ImageSpot } from './image'
 import { syncSoon } from './autoSync'
 
 const SAVE_DELAY_MS = 500
 const OWN_PRESS_MS = 1000 // editing that ends this soon after a press on the card ended because of it
-// A link card and a folded link group's line (linkPreviews.ts): a click opens them, a double-click
+// A link card, a folded link group's line (linkPreviews.ts) and the picture of a video's moment (momentsCard.ts): a click opens them, a double-click
 // doesn't edit the card. Dragged with the mouse, they move the card like the rest of it (user, 2026-12-25).
-const LINK_CARD_PARTS = '.link-card, .link-group-summary'
+const LINK_CARD_PARTS = '.link-card, .link-group-summary, .moment-shot'
 
 const LISTS = ['bulletList', 'orderedList', 'taskList']
 
@@ -345,7 +346,9 @@ function Card({ card, autoFocus, onNewShown, onDelete, onImageDeleted, onPress, 
         // is on the "⋯" button instead, so the two never open together
         if (window.matchMedia('(pointer: coarse)').matches) return
         event.preventDefault()
-        const link = editor ? linkMenu(editor, event.target as HTMLElement, editing) : null
+        const on = event.target as HTMLElement
+        // On a video's moment, Delete is the card's own
+        const link = editor ? (momentMenu(editor, on, false) ?? linkMenu(editor, on, editing)) : null
         const picture = editor && (event.target as HTMLElement).closest('.note-image')
         const image = picture
           ? { src: picture.querySelector('img')?.getAttribute('src') ?? '', spot: imageSpot(editor, picture) }

@@ -829,7 +829,7 @@ function backFromPov() {
 }
 
 // The open video from that second, as the player's "Copy link at" gives it (player.js, video-watch.js)
-export function momentLink(video: PlayableVideo, at: number) {
+export function momentLink(video: Pick<PlayableVideo, 'id' | 'platform'>, at: number) {
   const id = video.id.slice(video.platform.length + 1)
   return video.platform === 'youtube'
     ? `https://youtu.be/${id}?t=${at}`

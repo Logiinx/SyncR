@@ -114,10 +114,20 @@ function androidEnterInTitle(view: EditorView, event: Event): boolean {
 // the section instead, which opens.
 
 // A command to run before inserting such a thing: from a title, the cursor goes to an empty first
-// line in the section. Anywhere else: nothing changes.
+// line in the section; from the words of a video's moment (momentsCard.ts, plain lines too), to an
+// empty line under its card. Anywhere else: nothing changes.
 export function outOfTitle({ tr, view, dispatch }: CommandProps) {
   const { $from } = tr.selection
-  if (!dispatch || $from.parent.type.name !== 'detailsSummary') return true
+  if (!dispatch) return true
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name !== 'videoMoments') continue
+    const under = $from.after(depth)
+    const next = tr.doc.nodeAt(under)
+    if (next?.type.name !== 'paragraph' || next.childCount) tr.insert(under, tr.doc.type.schema.nodes.paragraph.create())
+    tr.setSelection(TextSelection.create(tr.doc, under + 1))
+    return true
+  }
+  if ($from.parent.type.name !== 'detailsSummary') return true
   openSectionAt(view, $from)
   const top = $from.after() + 1
   const first = tr.doc.nodeAt(top)

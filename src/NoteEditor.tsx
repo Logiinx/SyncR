@@ -22,6 +22,7 @@ import ContextMenu from './ContextMenu'
 import { Image, imageAt, imageMenuItems, imageSizeItem, imageSpot, type ImageSpot } from './image'
 import { OpenLinksOnClick } from './links'
 import { LinkPreviews, linkMenu } from './linkPreviews'
+import { inMoment, momentMenu, VideoMoment, VideoMoments } from './momentsCard'
 import { tableExtensions } from './tables'
 import { ColorRules } from './colorRules'
 import { EmptyLineAbove, ListAfterBreak, ListEnter } from './lists'
@@ -54,14 +55,15 @@ export const STARTER = { link: false, codeBlock: false, blockquote: false, bulle
 // Also used by the Board's cards (Card.tsx), so they edit the same way as notes
 export const extensions = [
   StarterKit.configure(STARTER),
-  // Typing "---" makes a divider, but not in a section's title, which can't hold one (dragSections.ts)
+  // Typing "---" makes a divider, but not in a section's title or a video moment's words, which
+  // can't hold one (dragSections.ts, momentsCard.ts)
   HorizontalRule.extend({
     addInputRules() {
       const rules = this.parent?.() ?? []
       for (const rule of rules) {
         const { handler } = rule
         rule.handler = (props) =>
-          props.state.doc.resolve(props.range.from).parent.type.name === 'detailsSummary' ? null : handler(props)
+          props.state.doc.resolve(props.range.from).parent.type.name === 'detailsSummary' || inMoment(props.state) ? null : handler(props)
       }
       return rules
     },
@@ -109,7 +111,13 @@ export const extensions = [
   TabStaysInNote,
   SmartTypography,
   // Collapsible sections. Open/closed isn't saved, so they're always closed when a note opens.
-  Details.configure({
+  // Not from a video moment's words: it would cut its card in two (momentsCard.ts).
+  Details.extend({
+    addCommands() {
+      const commands = this.parent!()
+      return { ...commands, setDetails: () => (props) => !inMoment(props.state) && commands.setDetails!()(props) }
+    },
+  }).configure({
     persist: false,
     renderToggleButton: ({ element, isOpen }) => {
       element.innerHTML = CHEVRON
@@ -122,6 +130,8 @@ export const extensions = [
   DragSections,
   SlashMenu,
   Image,
+  VideoMoments,
+  VideoMoment,
   // Checklists. Typing "[ ] " at the start of a line also makes one; Tab indents an item.
   TaskList,
   TaskItem.configure({ nested: true }),
@@ -301,11 +311,11 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
   }, [])
 
   // Right-click (long press on a phone) on an image: menu with "Copy image", "Size" and "Delete image". In a table:
-  // the table menu. On a link card: its menu (linkPreviews.ts). Elsewhere in the note, the normal
+  // the table menu. On a link card or a video's moment: its menu (linkPreviews.ts, momentsCard.ts). Elsewhere in the note, the normal
   // menu (copy, paste, spelling) stays.
   function onContextMenu(e: React.MouseEvent) {
     const target = e.target as HTMLElement
-    const menu = linkMenu(editor, target, editor.isEditable)
+    const menu = momentMenu(editor, target, true) ?? linkMenu(editor, target, editor.isEditable)
     if (menu) {
       e.preventDefault()
       setCardMenu({ ...menu, x: e.clientX, y: e.clientY })

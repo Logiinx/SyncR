@@ -114,10 +114,10 @@ const textOf = (tokens: Token[]) => tokens.map((token) => token.text).join('')
 
 // A removed line: shown where it was. Right after the line before it when that one is at the
 // same level (a removed list item stays in its list), else before the next line still in the
-// note (or at the end). Images, separator lines and table rows: nothing (no text to show).
+// note (or at the end). Images, videos' moments, separator lines and table rows: nothing (no text of yours to show).
 function goneLine(doc: PmNode, line: Line, before: Row[], after: Row[]): Decoration[] {
   const text = textOf(line.tokens).trim()
-  if (!text || line.kind === 'image' || line.kind === 'rule' || line.kind === 'row') return []
+  if (!text || line.kind === 'image' || line.kind === 'moment' || line.kind === 'rule' || line.kind === 'row') return []
   const kept = (row: Row | undefined) => (row && row.op !== 'removed' ? (row.op === 'changed' ? row.after : row.line) : undefined)
   const node = (other: Line) => find(doc, other.kind === 'code' ? other.path.slice(0, -1) : other.path)
   const previous = kept(before.findLast((row) => row.op !== 'removed'))

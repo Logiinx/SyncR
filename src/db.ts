@@ -763,11 +763,12 @@ export async function deleteNote(id: string) {
   changed()
 }
 
-// The ids of the images (attachments) used in a note
+// The ids of the images (attachments) used in a note: its pictures, and those of a video's moments
 export function imageIds(content: JSONContent | null): string[] {
   const ids: string[] = []
   const walk = (node: JSONContent) => {
     if (node.type === 'image' && node.attrs?.id) ids.push(node.attrs.id)
+    if (node.type === 'videoMoment' && node.attrs?.image) ids.push(node.attrs.image)
     node.content?.forEach(walk)
   }
   if (content) walk(content)

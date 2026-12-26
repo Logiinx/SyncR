@@ -96,6 +96,27 @@ function showing(id: string, change: 1 | -1) {
   else onScreen.delete(id)
 }
 
+// Shows a stored picture in img. While it isn't on this device yet (sync is still downloading it),
+// its box has the class "missing". Gives what to call once it's no longer shown.
+export function showAttachment(id: string, img: HTMLImageElement, box: HTMLElement) {
+  showing(id, 1)
+  const load = async () => {
+    const url = await attachmentUrl(id)
+    box.classList.toggle('missing', !url)
+    if (url) {
+      img.src = url
+      window.removeEventListener('attachments-changed', load)
+    }
+  }
+  // Sync downloaded images: try again
+  window.addEventListener('attachments-changed', load)
+  void load()
+  return () => {
+    window.removeEventListener('attachments-changed', load)
+    showing(id, -1)
+  }
+}
+
 // After inserting an image, the image is selected, so typing or pasting would replace it.
 // Instead, put the cursor on the line below it (adding an empty line if there's none).
 // (Found by its id: put in the middle of a text, it isn't always the selected thing.)
@@ -168,19 +189,7 @@ export const Image = Node.create<{ resizable: boolean }>({
       showSize(node.attrs)
       const img = document.createElement('img')
       box.append(img)
-      showing(id, 1)
-
-      const load = async () => {
-        const url = await attachmentUrl(id)
-        box.classList.toggle('missing', !url)
-        if (url) {
-          img.src = url
-          window.removeEventListener('attachments-changed', load)
-        }
-      }
-      // Sync downloaded images: try again
-      window.addEventListener('attachments-changed', load)
-      load()
+      const hide = showAttachment(id, img, box)
 
       // Click / tap = full-screen view (dragging the image doesn't count as a click)
       img.addEventListener('click', () => openImageViewer(img.src))
@@ -200,10 +209,7 @@ export const Image = Node.create<{ resizable: boolean }>({
         },
         // The handle's presses are its own: the editor doesn't select or drag the picture with them
         stopEvent: (e) => e.target instanceof Element && !!e.target.closest('.note-image-handle'),
-        destroy: () => {
-          window.removeEventListener('attachments-changed', load)
-          showing(id, -1)
-        },
+        destroy: hide,
       }
     }
   },
