@@ -214,6 +214,7 @@ export const video = {
   'No videos match': 'Aucune vidéo ne correspond',
   'No watched videos yet': 'Aucune vidéo vue pour le moment',
   'No longer available': 'Plus disponible',
+  'No longer on {site}': 'Plus sur {site}',
   New: 'Nouvelle',
   Live: 'En direct',
   'Back to To watch': 'Remettre dans À regarder',

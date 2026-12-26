@@ -7,6 +7,7 @@ import { t } from './i18n'
 import { copyImage, showAttachment } from './image'
 import { openLink } from './links'
 import type { MenuItem } from './ContextMenu'
+import { askVideoGone, isVideoGone, onVideoGone } from './momentsGone'
 import { siteLogo } from './siteLogos'
 import { wordsIn } from './textDoc'
 import { openLinkOrPlay, playsHere } from './videoLinks'
@@ -16,7 +17,8 @@ import { shortTitle } from './videoShortTitle'
 
 // The card of a video's moments, in notes and Board cards ("Note at 12:34…" in the player; mockup
 // video-moments.html 1A + 2A): the video's title and channel, then each moment, its picture beside
-// your words. All of it is in the note, so it stays readable once the site has deleted the video.
+// your words. All of it is in the note, so it stays readable once the site has deleted the video:
+// it then says so, and its pictures no longer play (momentsGone.ts).
 // One moment: your words first, the video under them (.single in index.css).
 
 type Platform = 'youtube' | 'twitch'
@@ -36,6 +38,7 @@ export interface MomentAttrs {
 
 const platformOf = (video: string): Platform => (video.startsWith('youtube-') ? 'youtube' : 'twitch')
 const linkAt = (video: string, at: number) => momentLink({ id: video, platform: platformOf(video) }, at)
+const goneWords = (video: string) => t('No longer on {site}', { site: platformOf(video) === 'youtube' ? 'YouTube' : 'Twitch' })
 const titleOf = (attrs: Partial<MomentsVideo>) => shortTitle({ platform: platformOf(attrs.video ?? ''), title: attrs.title ?? '' })
 
 // The card in plain text (search, the note's name, copying it): the video, then "12:34 your words"
@@ -101,23 +104,37 @@ export const VideoMoments = Node.create({
         title.title = now.attrs.title
         const line = element('span', 'link-card-line')
         line.innerHTML = siteLogo(linkAt(video, 0))
+        const gone = isVideoGone(video)
         const about = [channel && element('span', 'card-author', channel), published && shortDate(published)].filter((one) => !!one)
         about.forEach((one, i) => (i ? line.append(' · ', one as string) : line.append(one as string)))
+        if (gone) line.append(element('span', 'moments-gone-dot', ' · '), element('span', 'moments-gone', goneWords(video)))
         head.replaceChildren(title, line)
         dom.classList.toggle('single', now.childCount === 1)
+        dom.classList.toggle('gone', gone)
       }
       show(node)
       let shown = node
+      let stop = () => {}
+      const watch = (video: string) => {
+        stop()
+        stop = onVideoGone(video, () => show(shown))
+        askVideoGone(video)
+      }
+      watch(node.attrs.video)
+      // A note left open for days: asked again (once a day at most)
+      dom.addEventListener('pointerenter', () => askVideoGone(shown.attrs.video))
       return {
         dom,
         contentDOM: list,
         update: (now) => {
           if (now.type !== shown.type) return false
           if (!now.sameMarkup(shown) || now.childCount !== shown.childCount) show(now)
+          if (now.attrs.video !== shown.attrs.video) watch(now.attrs.video)
           shown = now
           return true
         },
         ignoreMutation: (change) => change.type !== 'selection' && !list.contains(change.target),
+        destroy: () => stop(),
       }
     }
   },
@@ -188,22 +205,24 @@ export const VideoMoment = Node.create({
         else shot.classList.add('missing')
       }
 
-      const href = () => {
+      const video = (): string | null => {
         const pos = getPos()
         const card = typeof pos === 'number' ? editor.state.doc.resolve(pos).parent : null
-        return card?.type.name === 'videoMoments' ? linkAt(card.attrs.video, at) : null
+        return card?.type.name === 'videoMoments' ? card.attrs.video : null
       }
       // Like a link card: a click plays it and leaves the cursor where it is
       shot.addEventListener('mousedown', (event) => event.preventDefault())
       shot.addEventListener('mouseenter', () => {
-        const link = href()
-        shot.title = !link ? '' : playsHere(link) ? t('Play from {time}', { time: videoClock(at) }) : t('Open in browser')
+        const id = video()
+        if (!id) shot.title = ''
+        else if (isVideoGone(id)) shot.title = goneWords(id)
+        else shot.title = playsHere(linkAt(id, at)) ? t('Play from {time}', { time: videoClock(at) }) : t('Open in browser')
       })
       shot.addEventListener('click', (event) => {
         event.preventDefault()
         event.stopPropagation()
-        const link = href()
-        if (link && event.detail <= 1) openLinkOrPlay(link) // a double-click opens it once
+        const id = video()
+        if (id && !isVideoGone(id) && event.detail <= 1) openLinkOrPlay(linkAt(id, at)) // a double-click opens it once
       })
 
       const empty = (now: PMNode) => dom.classList.toggle('no-words', now.childCount === 1 && !now.firstChild!.childCount)
@@ -259,7 +278,8 @@ function linesOf(content: Fragment, schema: Schema) {
 }
 
 // The right-click menu (long press) on a moment's picture, or on the video's title; null elsewhere:
-// the words keep the normal menu. canDelete: with "Delete this moment".
+// the words keep the normal menu. canDelete: with "Delete this moment". Video gone from its site:
+// nothing that needs it (a link to it leads nowhere).
 export function momentMenu(editor: Editor, target: HTMLElement, canDelete: boolean) {
   const cardPart = target.closest<HTMLElement>('.moments-card')
   const shot = target.closest<HTMLElement>('.moment-shot')
@@ -274,14 +294,15 @@ export function momentMenu(editor: Editor, target: HTMLElement, canDelete: boole
   const at: number = moment?.attrs.at ?? 0
   const time = videoClock(at)
   const href = linkAt(card.attrs.video, at)
+  const gone = isVideoGone(card.attrs.video)
   const items: MenuItem[] = []
-  if (moment && playsHere(href)) items.push({ label: t('Play from {time}', { time }), icon: Play, onClick: () => openLinkOrPlay(href) })
-  items.push({ label: moment ? t('Copy link at {time}', { time }) : t('Copy link'), icon: Copy, onClick: () => void navigator.clipboard.writeText(href) })
+  if (!gone && moment && playsHere(href)) items.push({ label: t('Play from {time}', { time }), icon: Play, onClick: () => openLinkOrPlay(href) })
+  if (!gone) items.push({ label: moment ? t('Copy link at {time}', { time }) : t('Copy link'), icon: Copy, onClick: () => void navigator.clipboard.writeText(href) })
   const src = shot?.querySelector('img')?.getAttribute('src') ?? ''
   if (moment) items.push({ label: t('Copy image'), icon: Copy, disabled: !src, hint: !src && moment.attrs.image ? t('Still downloading') : undefined, onClick: () => void copyImage(src) })
-  items.push({ label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(href) })
+  if (!gone) items.push({ label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(href) })
   const menu = { items, header: { title: titleOf(card.attrs), subtitle: (card.attrs.channel as string | null) ?? undefined } }
-  if (!canDelete) return menu
+  if (!canDelete) return items.length ? menu : null
   // The last moment goes with its card. Only what was right-clicked: a sync meanwhile can move things.
   const whole = !moment || card.childCount === 1
   const pos = whole ? cardPos : momentPos!

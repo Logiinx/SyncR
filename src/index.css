@@ -4975,6 +4975,25 @@ button {
   user-select: none;
 }
 
+/* The site has deleted the video: said after the date (on a line of its own where there's no room,
+   see the end), and its pictures no longer play */
+.moments-gone {
+  color: color-mix(in srgb, var(--warn) 40%, var(--text-gray));
+  white-space: nowrap;
+}
+
+.moments-card.gone .link-card-line {
+  white-space: normal;
+}
+
+.moments-card.gone .moment-shot {
+  cursor: default;
+}
+
+.moments-card.gone .moment-play {
+  display: none;
+}
+
 .moments-list {
   display: flex;
   flex-direction: column;
@@ -5097,8 +5116,26 @@ button {
   font-size: 13px;
 }
 
+@container (max-width: 480px) {
+  .moments-card.single .moments-gone-dot {
+    display: none;
+  }
+
+  .moments-card.single .moments-gone {
+    display: block;
+  }
+}
+
 /* Narrow (a Board card, a phone): one moment has its picture on top */
 @container (max-width: 340px) {
+  .moments-gone-dot {
+    display: none;
+  }
+
+  .moments-gone {
+    display: block;
+  }
+
   .moment-row {
     gap: 8px;
   }
