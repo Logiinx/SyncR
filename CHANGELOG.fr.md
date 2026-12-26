@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
+- **Petites corrections :** « · » en trop sur les playlists
 
 ## [3.3.0] - 2026-12-26
 

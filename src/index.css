@@ -16054,7 +16054,7 @@ button.history-row.selected {
   white-space: nowrap;
 }
 
-.video-extra::before {
+.video-extra:not(:first-child)::before {
   content: '· ';
 }
 
