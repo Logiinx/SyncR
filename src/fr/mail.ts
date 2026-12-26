@@ -73,10 +73,10 @@ export const mail = {
   // Gmail connection
   'Gmail: sign-in cancelled.': 'Gmail : connexion annulée.',
   'Gmail: {error}': 'Gmail : {error}',
-  'Gmail sign-in expired. Please try again.': 'La connexion à Gmail a expiré. Veuillez réessayer.',
+  'Gmail sign-in expired. Try again.': 'La connexion à Gmail a expiré. Réessayez.',
   'Gmail: SyncR needs the permission to read your emails. Add the account again and keep it ticked.': 'Gmail : SyncR a besoin de l’autorisation de lire vos e-mails. Ajoutez à nouveau le compte et laissez-la cochée.',
   'Gmail sign-in failed ({status}): {details}': 'Échec de la connexion à Gmail ({status}) : {details}',
-  'Gmail: Google didn’t say which account it is. Please try again.': 'Gmail : Google n’a pas indiqué de quel compte il s’agit. Veuillez réessayer.',
+  'Gmail: Google didn’t say which account it is. Try again.': 'Gmail : Google n’a pas indiqué de quel compte il s’agit. Réessayez.',
   '{email} signed in again, without the Pub/Sub permission: instant mail is off until “Sign in…” under Instant mail.': '{email} reconnecté, sans l’autorisation Pub/Sub : l’e-mail instantané est désactivé jusqu’à « Se connecter… » sous E-mail instantané.',
   '{email} signed in again.': '{email} reconnecté.',
   '{email} added.': '{email} ajouté.',

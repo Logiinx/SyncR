@@ -98,7 +98,7 @@ export const sync = {
   'it expired': 'elle a expiré',
   'Dropbox answered {status}': 'Dropbox a répondu {status}',
   'Not connected to Dropbox': 'Non connecté à Dropbox',
-  'Dropbox sign-in expired. Please connect again.': 'La connexion à Dropbox a expiré. Veuillez vous reconnecter.',
+  'Dropbox sign-in expired. Connect again.': 'La connexion à Dropbox a expiré. Reconnectez-vous.',
   'Dropbox error ({status})': 'Erreur Dropbox ({status})',
   'Dropbox {endpoint} failed ({status}): {details}': 'Échec de Dropbox {endpoint} ({status}) : {details}',
   'Dropbox download failed ({status})': 'Échec du téléchargement Dropbox ({status})',

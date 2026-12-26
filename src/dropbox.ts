@@ -266,7 +266,7 @@ async function fetchToken() {
     // Other errors (also 400s) may pass: keep the sign-in, sync tries again later.
     if ((await res.text()).includes('invalid_grant')) {
       saveAuth(null)
-      throw new Error(t('Dropbox sign-in expired. Please connect again.'))
+      throw new Error(t('Dropbox sign-in expired. Connect again.'))
     }
     throw new Error(t('Dropbox error ({status})', { status: res.status }))
   }

@@ -97,8 +97,8 @@ export async function signInInBrowser(url: string) {
     return new URLSearchParams(await invoke<string>('google_sign_in', { url }))
   } catch (error) {
     if (error === 'replaced') throw new Error(t('Replaced by a newer Google sign-in'))
-    if (error === 'timeout') throw new Error(t('Google sign-in timed out. Please try again.'))
-    if (error === 'busy') throw new Error(t('Google can’t answer SyncR: another program is in the way. Please try again later.'))
+    if (error === 'timeout') throw new Error(t('Google sign-in timed out. Try again.'))
+    if (error === 'busy') throw new Error(t('Google can’t answer SyncR: another program is in the way. Try again later.'))
     throw error
   }
 }
@@ -130,7 +130,7 @@ async function finish(params: URLSearchParams): Promise<Result> {
 
   if (error) return fail(error === 'access_denied' ? t('Google Calendar: sign-in cancelled.') : t('Google Calendar: {error}', { error }))
   // Not the latest sign-in started here (an older tab, or a link from someone else)
-  if (!verifier || !code || !ownState) return fail(t('Google Calendar sign-in expired. Please try again.'))
+  if (!verifier || !code || !ownState) return fail(t('Google Calendar sign-in expired. Try again.'))
   // Google's consent page lets the user untick the calendar permission
   if (!granted.split(' ').includes(SCOPE)) {
     return fail(t('Google Calendar: SyncR needs the calendar permission. Connect again and keep it ticked.'))
@@ -202,7 +202,7 @@ async function accessToken() {
     // means that. Other errors may pass: keep the sign-in, try again later.
     if (answer.includes('invalid_grant')) {
       saveAuth(null)
-      throw new Error(t('Google Calendar sign-in expired. Please connect again.'))
+      throw new Error(t('Google Calendar sign-in expired. Connect again.'))
     }
     throw Object.assign(new Error(t('Google Calendar error ({status})', { status: res.status })), { status: res.status })
   }

@@ -124,7 +124,7 @@ async function finish(params: URLSearchParams): Promise<Result> {
   const ownState = isOwnSignInState('gmail', params.get('state'))
   if (error) return fail(error === 'access_denied' ? t('Gmail: sign-in cancelled.') : t('Gmail: {error}', { error }))
   // Not the latest sign-in started here (an older tab, or a link from someone else)
-  if (!verifier || !code || !ownState) return fail(t('Gmail sign-in expired. Please try again.'))
+  if (!verifier || !code || !ownState) return fail(t('Gmail sign-in expired. Try again.'))
   // Google's consent page lets the user untick the Gmail permission
   if (!granted.split(' ').includes(SCOPE)) {
     return fail(t('Gmail: SyncR needs the permission to read your emails. Add the account again and keep it ticked.'))
@@ -133,7 +133,7 @@ async function finish(params: URLSearchParams): Promise<Result> {
   if (!res.ok) return fail(t('Gmail sign-in failed ({status}): {details}', { status: res.status, details: await res.text() }))
   const data = await res.json()
   const email = idTokenClaims(data.id_token).email
-  if (!email) return fail(t('Gmail: Google didn’t say which account it is. Please try again.'))
+  if (!email) return fail(t('Gmail: Google didn’t say which account it is. Try again.'))
 
   accessTokens.set(email, { token: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 })
   const tokens = {
