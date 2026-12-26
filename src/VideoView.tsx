@@ -2417,8 +2417,7 @@ function VideoView() {
               : folderMenu.folder.id === REWATCH
               ? [
                   { label: t('New folder inside'), icon: FolderPlus, onClick: () => newFolderInside(folderMenu.folder) },
-                  { ...queueItem(true), divider: true },
-                  startOverItem(folderStartOver(folderMenu.folder)),
+                  { ...startOverItem(folderStartOver(folderMenu.folder)), divider: true },
                 ]
               : [
                   // The mockup's order (Edit, New folder inside, Move out of …, Delete), with Rewatch's own lines before Delete

@@ -6,7 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Fixed:** a channel’s page says again where you have each video: folder, Queue, watched
-- **Small fixes:** stray “·” on playlists
+- **Small fixes:** stray “·” on playlists, Queue line in Rewatch’s menu
 
 ## [3.3.0] - 2026-12-26
 
