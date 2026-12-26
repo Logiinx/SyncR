@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Vidéo** (PC uniquement)
+- **Amélioré :** boutons Nouveautés et À revoir : leur durée totale au survol
 - **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
 - **Petites corrections :** « · » en trop sur les playlists, menus des dossiers
 

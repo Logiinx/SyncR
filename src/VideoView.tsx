@@ -1624,7 +1624,7 @@ function VideoView() {
     block?: string // the folder's id, among those of its line it can be dragged between
     nest?: string // a folder dragged onto it goes inside this one (videoDrag.ts dragFolder)
     onMenu?: (x: number, y: number) => void
-    count?: number
+    noDot?: boolean // new videos inside, but no blue dot on it
   } = {}) {
     return (
       <button
@@ -1645,8 +1645,8 @@ function VideoView() {
       >
         {icon}
         <span className="video-chip-name">{label}</span>
-        {videos.some(tagNew) && <span className="video-new-mark" title={t('New videos')} />}
-        <span className="video-chip-count">{decimal(more.count ?? videos.length, 0)}</span>
+        {!more.noDot && videos.some(tagNew) && <span className="video-new-mark" title={t('New videos')} />}
+        <span className="video-chip-count">{decimal(videos.length, 0)}</span>
       </button>
     )
   }
@@ -1686,8 +1686,8 @@ function VideoView() {
     const videos = [...filterVideos(`f:${folder.id}`), ...playlistsInside(folder.id).flatMap(playlistCounted)]
     // In Rewatch: no blue dot, like Rewatch's button (its videos never count). In Music: no drops,
     // as songs only move by their menu and other videos can't go there.
-    return chip(`f:${folder.id}`, folderIconBox(folder), folder.name, rewatchIds.has(folder.id) ? [] : videos, {
-      count: videos.length,
+    return chip(`f:${folder.id}`, folderIconBox(folder), folder.name, videos, {
+      noDot: rewatchIds.has(folder.id),
       drop: ofMusic ? undefined : folder.id,
       opens: ofMusic ? undefined : opensOnDrag(folder.id),
       reorder,
@@ -1698,15 +1698,15 @@ function VideoView() {
   }
   // A playlist in a folder: a button after that folder's others
   const playlistChip = (entry: (typeof playlists)[number]) =>
-    chip(`p:${entry.playlist.id}`, <span className="video-toc-icon plain"><ListVideo size={18} /></span>, entry.playlist.name, playlistInRewatch(entry.playlist) ? [] : playlistCounted(entry), {
-      count: playlistCounted(entry).length,
+    chip(`p:${entry.playlist.id}`, <span className="video-toc-icon plain"><ListVideo size={18} /></span>, entry.playlist.name, playlistCounted(entry), {
+      noDot: playlistInRewatch(entry.playlist),
       onMenu: (x, y) => setPlaylistMenu({ playlist: entry.playlist, x, y }),
     })
   const rewatch = folders.find((folder) => folder.id === REWATCH)
   const music = allFolders.find((folder) => folder.id === MUSIC)
   // Rewatch and Music open from the More menu (user, 2026-12-25, mockup video-tab-redesign-2.html): their
   // button only shows while they, or a folder in them, are what the list shows
-  const rewatchCount = (feed?.rewatch.length ?? 0) + (feed?.playlists ?? []).filter(({ playlist }) => playlistInRewatch(playlist)).flatMap(playlistCounted).length
+  const rewatchVideos = [...(feed?.rewatch ?? []), ...(feed?.playlists ?? []).filter(({ playlist }) => playlistInRewatch(playlist)).flatMap(playlistCounted)]
   const newSongs = !!feed?.music.some(tagNew)
   const isOpen = (key: string) => lit === key || pickedKeys.has(key)
   // The playlists in no folder of yours (those in the old Added by you too)
@@ -1747,11 +1747,11 @@ function VideoView() {
         <div className="video-chip-top">
           <div className="video-chip-line">
             {/* Its dot is its icon; not there with nothing new */}
-            {newOnes.length > 0 && chip('new', <span className="video-toc-icon plain"><span className="video-new-mark" /></span>, t('New|videos'), [], { count: newOnes.length })}
+            {newOnes.length > 0 && chip('new', <span className="video-toc-icon plain"><span className="video-new-mark" /></span>, t('New|videos'), newOnes, { noDot: true })}
             {chip('all', <span className="video-toc-icon plain"><Layers size={18} /></span>, t('All|videos'), towatchBase)}
             {chip('sort', <span className="video-toc-icon plain video-toc-sort"><Inbox size={18} /></span>, t('To sort'), filterVideos('sort'), { drop: '' })}
-            {isOpen('rewatch') && chip('rewatch', <span className="video-toc-icon plain video-toc-rewatch"><Repeat size={18} /></span>, t('Rewatch'), [], {
-              count: rewatchCount,
+            {isOpen('rewatch') && chip('rewatch', <span className="video-toc-icon plain video-toc-rewatch"><Repeat size={18} /></span>, t('Rewatch'), rewatchVideos, {
+              noDot: true,
               drop: REWATCH,
               opens: opensOnDrag(REWATCH),
               nest: REWATCH,
@@ -2340,7 +2340,7 @@ function VideoView() {
                   { label: checking ? t('Checking…') : t('Check for new videos'), icon: RefreshCw, disabled: checking || (!follows?.length && !feed?.playlists.length), hint: !follows?.length && !feed?.playlists.length ? t('No follows yet') : undefined, onClick: () => void checkVideosNow() },
                   { label: t('Follows'), icon: Users, disabled: !follows?.length, hint: follows?.length ? undefined : t('No follows yet'), onClick: () => setListOpen(true) },
                   { label: t('Search'), divider: true, icon: Search, detail: 'Ctrl+F', detailRight: true, onClick: openSearch }, // i18n-ok
-                  { label: t('Rewatch'), icon: Repeat, detail: decimal(rewatchCount, 0), detailRight: true, onClick: () => openPlace('rewatch') },
+                  { label: t('Rewatch'), icon: Repeat, detail: decimal(rewatchVideos.length, 0), detailRight: true, onClick: () => openPlace('rewatch') },
                   ...(anyMusic ? [{ label: t('Music'), icon: Music, detail: decimal(feed?.music.length ?? 0, 0), detailRight: true, onClick: () => openPlace('music') }] : []),
                   // Where each month starts in the list: a click splits it by month and scrolls there
                   {
