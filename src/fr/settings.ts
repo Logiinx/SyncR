@@ -550,6 +550,12 @@ export const settings = {
   '1% low': '1 % low',
   '0.1% low': '0,1 % low',
   'Frame time': 'Temps d’image',
+  'Limit': 'Limite',
+  'Limited by': 'Limité par',
+  'Last minute': 'Dernière minute',
+  'Frame limit': 'Limite d’images',
+  'What holds the frames per second back. “GPU”: the graphics card, so lower graphics settings give more. “CPU”: the processor, so lowering them barely helps, and raising them often costs little. “FPS”: a frame limit or V-Sync. “–” for the first seconds. Needs an NVIDIA card.':
+    'Ce qui limite les images par seconde. « GPU » : la carte graphique, donc baisser les réglages graphiques en donne plus. « CPU » : le processeur, donc les baisser n’aide presque pas, et les monter coûte souvent peu. « FPS » : une limite d’images ou la V-Sync. « – » les premières secondes. Il faut une carte NVIDIA.',
   'Real frames': 'Images réelles',
   'A second number, when a game generates frames.': 'Un second nombre, quand un jeu génère des images.',
   'Frames per second': 'Images par seconde',

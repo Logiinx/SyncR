@@ -65,6 +65,7 @@ function Line({ settings, ticked, short = true }: { settings: Settings; ticked: 
       {ticked.includes('real') && <><i /><span className="drawn-overlay-real">80</span></>}
       {!short && (
         <>
+          <Detail name={words.limit} values={pick(ticked, [['limitedBy', 'GPU']])} />
           <Detail name={words.short1} values={pick(ticked, [['low1', LOW1]])} />
           <Detail name={words.short01} values={pick(ticked, [['low01', LOW01]])} />
           <Detail values={pick(ticked, [['time', frameTime()]])} />
@@ -87,7 +88,8 @@ function Unfolded({ settings }: { settings: Settings }) {
   const ticked = settings.unfolded
   const { cpu, gpu } = hardwareValues(ticked, false)
   const columns = ([['low1', words.low1, LOW1], ['low01', words.low01, LOW01], ['time', words.time, frameTime()]] as const).filter(([reading]) => ticked.includes(reading))
-  const rows = ([['DLSS', dlssValues(ticked, false)], ['CPU', cpu], ['GPU', gpu]] as const).filter(([, values]) => values.length > 0)
+  const limit = (values: string[]) => pick(ticked, values.map((value) => ['limitedBy', value]))
+  const rows = ([[words.limitedBy, limit(['GPU'])], [words.lastMinute, limit([`GPU ${percentText(91)}`, `CPU ${percentText(9)}`])], ['DLSS', dlssValues(ticked, false)], ['CPU', cpu], ['GPU', gpu]] as const).filter(([, values]) => values.length > 0)
   const graph = ticked.includes('graph')
   return (
     <>

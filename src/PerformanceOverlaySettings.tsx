@@ -121,6 +121,7 @@ const readingGroups = (): { name?: string; rows: { reading: Reading | 'fps'; lab
       { reading: 'low1', label: t('1% low'), about: t('How low it drops: the slowest 1% of the last minute.') },
       { reading: 'low01', label: t('0.1% low'), about: t('The slowest 0.1% of the last minute: the worst stutters. “–” until there are 1000 frames.') },
       { reading: 'time', label: t('Frame time'), about: t('The time between two frames.') },
+      { reading: 'limitedBy', label: t('Limited by'), about: t('What holds the frames per second back. “GPU”: the graphics card, so lower graphics settings give more. “CPU”: the processor, so lowering them barely helps, and raising them often costs little. “FPS”: a frame limit or V-Sync. “–” for the first seconds. Needs an NVIDIA card.') },
       { reading: 'graph', label: t('Last 10 seconds'), about: t('The time between frames, drawn as a line: a spike is a stutter. Only unfolded.') },
     ],
   },

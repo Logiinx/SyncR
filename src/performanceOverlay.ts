@@ -17,7 +17,7 @@ import { syncedList } from './syncedList'
 
 // What it can show besides the frames per second, always there (performance_overlay.rs has the same
 // names). The last 10 seconds: unfolded only.
-export const READINGS = ['real', 'low1', 'low01', 'time', 'graph', 'dlssVersion', 'dlssPreset', 'cpuTemp', 'cpuLoad', 'gpuTemp', 'gpuLoad', 'gpuMemUsed'] as const
+export const READINGS = ['real', 'low1', 'low01', 'time', 'limitedBy', 'graph', 'dlssVersion', 'dlssPreset', 'cpuTemp', 'cpuLoad', 'gpuTemp', 'gpuLoad', 'gpuMemUsed'] as const
 export type Reading = (typeof READINGS)[number]
 export type OverlayPlace = 'line' | 'unfolded'
 
@@ -133,6 +133,10 @@ export function overlayWords() {
     preset: t('Preset {letter}'),
     ownPreset: t('game’s preset'),
     off: t('Off'),
+    limit: t('Limit'),
+    limitedBy: t('Limited by'),
+    lastMinute: t('Last minute'),
+    frameLimit: t('Frame limit'),
   }
 }
 

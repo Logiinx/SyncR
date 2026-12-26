@@ -18,6 +18,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** sous une barre de mise à jour, une note courte s’ouvrait première ligne cachée
 
 **Application**
+- **Nouveau :** Overlay de performances : « Limité par » dit si c’est le GPU, le CPU ou une limite (PC uniquement)
 - **Amélioré :** téléphone : la mini-télécommande du purificateur confirme par une petite ligne
 - **Amélioré :** plus de noms coupés s’affichent en entier au survol
 - **Petites corrections :** « Opacité » dans le menu du widget Spotify, messages d’erreur, coins

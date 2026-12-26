@@ -21,6 +21,8 @@
 // The page's two lists choose the readings of each (look: .claude/mockups/performance-overlay-choose-readings.html, A):
 // the line's and the unfolded box's. The CPU and GPU (hardware.rs) and DLSS (dlss.rs) are read only
 // while one of theirs shows.
+// "Limited by": what holds the frames per second back, found out here from the pictures counted and the
+// graphics card's load (Limits; look: .claude/mockups/performance-overlay-limited-by.html, 1A and 2A).
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -36,6 +38,7 @@ use crate::mouse_battery::gdi::Canvas;
 use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, other_monitor, whole_area};
 use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -97,7 +100,7 @@ const HEIGHT: f32 = 24.0;
 const PAD_SIDE: f32 = 9.0;
 const GAP: f32 = 7.0; // on each side of the thin line, and before the word
 const SEPARATOR: f32 = 12.0; // its height
-const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0, 25.0, 19.0, 25.0, 44.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "Off", "62°", "41%", "58°", "97%", "11.2 GB"
+const LEAST_WIDTHS: Widths = [26.0, 17.0, 14.5, 14.5, 37.0, 19.0, 19.0, 25.0, 19.0, 25.0, 44.0, 26.0]; // three digits, two digits, then the details: "91", "91", "6.3 ms", "Off", "62°", "41%", "58°", "97%", "11.2 GB", "GPU"
 const DETAIL_GAP: f32 = 4.0; // between a detail's name and its value, and between two values
 const CPU: &str = "CPU"; // like "FPS", the same in every language
 const GPU: &str = "GPU";
@@ -152,6 +155,7 @@ enum Reading {
   Low1,
   Low01,
   Time,
+  LimitedBy, // what holds the frames per second back
   Graph, // the last 10 s, unfolded only
   DlssVersion,
   DlssPreset,
@@ -160,6 +164,12 @@ enum Reading {
   GpuTemp,
   GpuLoad,
   GpuMemUsed,
+}
+
+impl Config {
+  fn finds_limit(&self) -> bool {
+    self.line.contains(&Reading::LimitedBy) || self.unfolded.contains(&Reading::LimitedBy)
+  }
 }
 
 impl Reading {
@@ -193,6 +203,10 @@ struct Words {
   preset: String, // "Preset {letter}"
   own_preset: String, // the game's own: not known which
   off: String,
+  limit: String, // on the line, before "GPU", "CPU" or "FPS"
+  limited_by: String, // the unfolded box's two rows
+  last_minute: String,
+  frame_limit: String,
 }
 
 #[derive(serde::Deserialize, Clone)]
@@ -302,6 +316,7 @@ struct Game {
   playing: bool, // it has shown enough pictures once
   split: Split,
   numbers: Option<Numbers>, // on the line now (None: nothing yet, or a loading screen)
+  limits: Limits,
   widths: Widths,
 }
 
@@ -336,7 +351,7 @@ fn still_added(added: bool, rule: Option<Option<bool>>) -> Option<bool> {
 }
 
 // The widest each number has been (DIPs), so the box stays still: all, real, then the details
-type Widths = [f32; 11];
+type Widths = [f32; 12];
 
 // What you chose for the game being played, forgotten at the next one. Kept apart from Game: that one
 // goes each time another window covers the game.
@@ -379,6 +394,78 @@ impl Split {
     }
     self.real = count.real.unwrap_or(self.real);
     self.on.then_some(self.real)
+  }
+}
+
+// What holds the frames per second back
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Limit {
+  Gpu,
+  Cpu,
+  Fps, // a frame limit, or V-Sync
+}
+
+// Tried on a recording of a real game (2026-12-26): right 99 % of the time, 89 % in its worst part
+const LIMIT_OVER: Duration = Duration::from_secs(8); // looked at together
+const LIMIT_LEAST: Duration = Duration::from_millis(4400); // before the first answer
+const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a loading screen, hidden): starts afresh
+const LIMIT_MINUTE: Duration = Duration::from_secs(60);
+const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back
+const AT_TOP: f64 = 0.012; // this close to the top counts as at it
+
+// The graphics card holds the game back when it's almost fully loaded. If it isn't, a frame limit keeps
+// bringing the frames per second back to the same top; the processor lets them go up and down.
+#[derive(Default)]
+struct Limits {
+  recent: VecDeque<(Instant, f64, f64)>, // pictures a second, the card's load in %
+  now: Option<Limit>, // None: not known yet
+  against: u32, // answers in a row that say otherwise
+  minute: VecDeque<(Instant, Limit)>, // what `now` was, over the last minute
+}
+
+impl Limits {
+  fn add(&mut self, at: Instant, shown: f64, load: f64) {
+    if self.recent.back().is_some_and(|last| at.duration_since(last.0) > LIMIT_PAUSE) {
+      *self = Limits::default();
+    }
+    self.recent.push_back((at, shown, load));
+    while self.recent.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_OVER) {
+      self.recent.pop_front();
+    }
+    let Some(answer) = self.answer(at) else { return };
+    self.against = if self.now == Some(answer) { 0 } else { self.against + 1 };
+    // Three in a row, so the word doesn't flicker
+    if self.now.is_none() || self.against == 3 {
+      (self.now, self.against) = (Some(answer), 0);
+    }
+    self.minute.extend(self.now.map(|now| (at, now)));
+    while self.minute.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_MINUTE) {
+      self.minute.pop_front();
+    }
+  }
+
+  fn answer(&self, at: Instant) -> Option<Limit> {
+    if at.duration_since(self.recent.front()?.0) < LIMIT_LEAST {
+      return None;
+    }
+    let count = self.recent.len();
+    if self.recent.iter().map(|(_, _, load)| load).sum::<f64>() / count as f64 >= CARD_FULL {
+      return Some(Limit::Gpu);
+    }
+    let mut rates: Vec<f64> = self.recent.iter().map(|(_, shown, _)| *shown).collect();
+    rates.sort_by(f64::total_cmp);
+    let top = rates.get(count * 9 / 10)?; // not the very highest: one odd count
+    let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * AT_TOP).count();
+    Some(if at_top * 2 >= count { Limit::Fps } else { Limit::Cpu })
+  }
+
+  // How much of the last minute each one held it back, in %: the two biggest
+  fn shares(&self) -> Vec<(Limit, f64)> {
+    let share = |limit: Limit| self.minute.iter().filter(|(_, was)| *was == limit).count() as f64 * 100.0 / self.minute.len().max(1) as f64;
+    let mut shares: Vec<_> = [Limit::Gpu, Limit::Cpu, Limit::Fps].map(|limit| (limit, share(limit))).into_iter().filter(|(_, share)| *share >= 0.5).collect();
+    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+    shares.truncate(2);
+    shares
   }
 }
 
@@ -549,7 +636,7 @@ impl Form {
 struct Open {
   columns: Vec<(String, String)>, // three at most: name, value
   graph: Option<Vec<f32>>, // from the oldest: 0 at the bottom, 1 at the top
-  rows: Vec<(&'static str, String)>, // DLSS, the CPU and GPU: name, value
+  rows: Vec<(String, String)>, // what limits it, DLSS, the CPU and GPU: name, value
   right: bool, // the line stays in its corner of the box
   bottom: bool,
 }
@@ -712,10 +799,16 @@ impl Choice {
 }
 
 impl Local {
-  // The CPU and GPU are read only while they show
+  // The CPU and GPU are read only while they show. The card's load also while "Limited by" is ticked for
+  // the other form, or its last minute would be empty when you unfold.
   fn watch_hardware(&mut self, config: &Config) {
     let shows = self.shown.as_ref().map_or(&[][..], |shown| shown.form.readings(config));
-    self.hardware.ask(shows.iter().filter_map(|reading| reading.sensor()).collect());
+    let mut sensors: Vec<_> = shows.iter().filter_map(|reading| reading.sensor()).collect();
+    let load = "gpuLoad";
+    if self.shown.is_some() && config.finds_limit() && !sensors.contains(&load) {
+      sensors.push(load);
+    }
+    self.hardware.ask(sensors);
   }
 
   // Looks at the mouse only while the line shows
@@ -804,7 +897,7 @@ impl Local {
     if !self.game.as_ref().is_some_and(|game| (game.window, game.program, game.added) == (window, program, added)) {
       let draws = drawing_process(program);
       let playing = self.kept.as_ref().is_some_and(|kept| (kept.window, kept.program) == (window, program));
-      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, widths: LEAST_WIDTHS });
+      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, limits: Limits::default(), widths: LEAST_WIDTHS });
       self.watch_moves(added.then_some(window));
     }
     if self.choice.program != program {
@@ -837,6 +930,9 @@ impl Local {
       return stays && self.show(window, config).is_some();
     };
     let real = game.split.real(&count);
+    if let Some(load) = self.hardware.readings().gpu_load.filter(|_| config.finds_limit()) {
+      game.limits.add(Instant::now(), count.shown, load);
+    }
     game.playing |= added || count.shown >= LEAST;
     if game.playing {
       self.kept = Some(Kept { window, owner: process_of(window), program, added });
@@ -875,12 +971,12 @@ impl Local {
       total: whole((!stopped(&numbers.count)).then_some(numbers.count.shown)),
       real: numbers.real.filter(|_| readings.contains(&Reading::Real)).map(|real| format!("{real:.0}")),
       word: config.word,
-      details: if form == Form::Line { details(&numbers.count, dlss, &hardware, readings, config) } else { Vec::new() },
+      details: if form == Form::Line { details(&numbers.count, &game.limits, dlss, &hardware, readings, config) } else { Vec::new() },
       background: config.background.min(100),
       scale: screen * config.size.clamp(50, 300) as f32 / 100.0,
       radius: RADIUS * screen,
       against: (config.edge == 0).then_some(config.corner),
-      open: (form == Form::Open).then(|| Open::new(&numbers.count, dlss, &hardware, readings, config)).filter(|open| !open.is_empty()),
+      open: (form == Form::Open).then(|| Open::new(&numbers.count, &game.limits, dlss, &hardware, readings, config)).filter(|open| !open.is_empty()),
     };
 
     if self.overlay.is_null() {
@@ -994,12 +1090,34 @@ fn gpu_values(hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config
   values.into_iter().filter(|(reading, ..)| !hardware.no_gpu && ticked.contains(reading)).map(|(_, room, value)| (room, value)).collect()
 }
 
+// Not without an NVIDIA card: nothing says its load
+fn shows_limit(hardware: &ForOverlayReadings, ticked: &[Reading]) -> bool {
+  !hardware.no_gpu && ticked.contains(&Reading::LimitedBy)
+}
+
+fn limit_name(limit: Limit, fps: &str) -> String {
+  match limit {
+    Limit::Gpu => GPU,
+    Limit::Cpu => CPU,
+    Limit::Fps => fps,
+  }
+  .to_string()
+}
+
+// "GPU 55% · CPU 45%"; "FPS" for a limit, as on the line: its whole name is too long here in French
+fn shares_text(limits: &Limits, config: &Config) -> String {
+  let shares: Vec<String> = limits.shares().into_iter().map(|(limit, share)| format!("{} {}", limit_name(limit, WORD), load_text(Some(share), config))).collect();
+  if shares.is_empty() { UNKNOWN.to_string() } else { shares.join(" · ") }
+}
+
 // The line, after the frames per second: its ticked readings
-fn details(count: &Count, dlss: Option<Dlss>, hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config) -> Vec<Detail> {
+fn details(count: &Count, limits: &Limits, dlss: Option<Dlss>, hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config) -> Vec<Detail> {
   let words = &config.words;
   let detail = |name: &str, values: Vec<(usize, String)>| Detail { name: name.to_string(), values };
   let one = |reading: Reading, room: usize, value: String| if ticked.contains(&reading) { vec![(room, value)] } else { Vec::new() };
+  let limit = limits.now.filter(|_| !stopped(count)).map_or(UNKNOWN.to_string(), |limit| limit_name(limit, WORD));
   let mut details = vec![
+    detail(&words.limit, if shows_limit(hardware, ticked) { vec![(11, limit)] } else { Vec::new() }),
     detail(&words.short1, one(Reading::Low1, 2, whole(count.low1))),
     detail(&words.short01, one(Reading::Low01, 3, whole(count.low01))),
     detail("", one(Reading::Time, 4, wait_text(count, words))),
@@ -1043,7 +1161,7 @@ fn joined(values: Vec<(usize, String)>) -> String {
 }
 
 impl Open {
-  fn new(count: &Count, dlss: Option<Dlss>, hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config) -> Open {
+  fn new(count: &Count, limits: &Limits, dlss: Option<Dlss>, hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config) -> Open {
     let words = &config.words;
     let usual = usual_wait(count);
     let columns = [
@@ -1052,10 +1170,16 @@ impl Open {
       (Reading::Time, &words.time, wait_text(count, words)),
     ];
     let columns = columns.into_iter().filter(|(reading, ..)| ticked.contains(reading)).map(|(_, name, value)| (name.clone(), value)).collect();
-    let mut rows: Vec<_> = dlss.map(|dlss| (dlss_name(dlss), dlss_text(dlss, ticked, words, false))).into_iter().collect();
+    let mut rows = Vec::new();
+    if shows_limit(hardware, ticked) {
+      let known = limits.now.filter(|_| !stopped(count));
+      rows.push((words.limited_by.clone(), known.map_or(UNKNOWN.to_string(), |limit| limit_name(limit, &words.frame_limit))));
+      rows.push((words.last_minute.clone(), known.map_or(UNKNOWN.to_string(), |_| shares_text(limits, config))));
+    }
+    rows.extend(dlss.map(|dlss| (dlss_name(dlss).to_string(), dlss_text(dlss, ticked, words, false))));
     for (name, values) in [(CPU, cpu_values(hardware, ticked, config, false)), (GPU, gpu_values(hardware, ticked, config, false))] {
       if !values.is_empty() {
-        rows.push((name, joined(values)));
+        rows.push((name.to_string(), joined(values)));
       }
     }
     let graph = || count.waits.iter().skip_while(|wait| **wait == 0).map(|wait| (f64::from(*wait) / 10.0 / usual / GRAPH_TOP).min(1.0) as f32).collect();
@@ -1398,7 +1522,7 @@ mod tests {
     let painter = Painter::new().unwrap();
     // Which corners of the box have a see-through pixel: top left, top right, bottom left, bottom right
     let round = |against: Option<Corner>, scale: f32, open: bool| {
-      let open = open.then(|| Open::new(&COUNT, None, &NOTHING, &ALL, &config()));
+      let open = open.then(|| Open::new(&COUNT, &Limits::default(), None, &NOTHING, &ALL, &config()));
       let look = Look { total: "160".into(), real: None, word: true, details: Vec::new(), background: 80, scale, radius: 8.0, against, open };
       let mut picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
       let (width, height) = (picture.width, picture.height);
@@ -1431,8 +1555,8 @@ mod tests {
   fn a_stopped_game_says_nothing() {
     let config = config();
     assert!(stopped(&STOPPED) && !stopped(&COUNT));
-    assert!(details(&STOPPED, None, &NOTHING, &ALL, &config).iter().flat_map(|detail| &detail.values).all(|(_, value)| value == UNKNOWN));
-    let open = Open::new(&STOPPED, None, &NOTHING, &ALL, &config);
+    assert!(details(&STOPPED, &Limits::default(), None, &NOTHING, &ALL, &config).iter().flat_map(|detail| &detail.values).all(|(_, value)| value == UNKNOWN));
+    let open = Open::new(&STOPPED, &Limits::default(), None, &NOTHING, &ALL, &config);
     assert!(open.columns.iter().all(|(_, value)| value == UNKNOWN) && open.graph.is_some_and(|graph| graph.is_empty()));
   }
 
@@ -1449,7 +1573,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit"}}"#;
     serde_json::from_str(sent).unwrap()
   }
 
@@ -1478,10 +1602,10 @@ mod tests {
     let read = hardware(61.6);
     let line = |hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config| {
       let part = |detail: Detail| format!("{}={}", detail.name, detail.values.into_iter().map(|(_, value)| value).collect::<Vec<_>>().join(" "));
-      details(&COUNT, None, hardware, ticked, config).into_iter().map(part).collect::<Vec<_>>().join(" | ")
+      details(&COUNT, &Limits::default(), None, hardware, ticked, config).into_iter().map(part).collect::<Vec<_>>().join(" | ")
     };
     let rows = |hardware: &ForOverlayReadings, ticked: &[Reading], config: &Config| {
-      Open::new(&COUNT, None, hardware, ticked, config).rows.into_iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(" | ")
+      Open::new(&COUNT, &Limits::default(), None, hardware, ticked, config).rows.into_iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(" | ")
     };
     use Reading::*;
     assert_eq!(line(&read, &ALL, &config), "1%=128 | 0.1%=– | =6.2 ms | CPU=62° 41% | GPU=58° 97% 11.2 GB");
@@ -1497,14 +1621,14 @@ mod tests {
     // No NVIDIA card: its part is left out
     let no_gpu = ForOverlayReadings { no_gpu: true, ..NOTHING };
     assert_eq!((line(&no_gpu, &[CpuTemp, GpuTemp, GpuMemUsed], &config), rows(&no_gpu, &ALL, &config)), ("CPU=–".into(), "CPU=–".into()));
-    assert!(Open::new(&COUNT, None, &no_gpu, &[Real, GpuTemp], &config).is_empty());
+    assert!(Open::new(&COUNT, &Limits::default(), None, &no_gpu, &[Real, GpuTemp], &config).is_empty());
     // °F, French
     config.fahrenheit = true;
     (config.words.point, config.words.memory, config.words.memory_of) = (",".into(), "{n} Go".into(), "{used} / {total} Go".into());
     assert_eq!(line(&read, &[Time, CpuTemp, GpuMemUsed], &config), "=6,2 ms | CPU=143° | GPU=11,2 Go");
     assert_eq!(rows(&read, &[GpuMemUsed], &config), "GPU=11,2 / 15,9 Go");
     // The unfolded columns and graph
-    let open = |ticked: &[Reading]| Open::new(&COUNT, None, &read, ticked, &config);
+    let open = |ticked: &[Reading]| Open::new(&COUNT, &Limits::default(), None, &read, ticked, &config);
     let names = |ticked: &[Reading]| open(ticked).columns.into_iter().map(|(name, _)| name).collect::<Vec<_>>();
     assert_eq!((names(&[Time, Low1]), names(&[Graph])), (vec!["1% low".to_string(), "Frame time".to_string()], Vec::new()));
     assert!(open(&[Graph]).graph.is_some() && open(&[Low1]).graph.is_none());
@@ -1539,9 +1663,84 @@ mod tests {
     assert_eq!((both(forced, &version), both(own, &version)), (texts("310.9", "310.9"), texts("3.7", "3.7")));
     assert_eq!((both(forced, &preset), both(own, &preset)), (texts("Preset L", "Preset L"), texts("Game’s preset", "Game’s preset")));
     // Before the CPU, on the line and in the rows
-    assert_eq!(details(&COUNT, Some(forced), &NOTHING, &ALL, &config).iter().skip(3).map(|detail| detail.name.as_str()).collect::<Vec<_>>(), ["DLSS", "CPU", "GPU"]);
-    let rows = Open::new(&COUNT, Some(own), &NOTHING, &ALL, &config).rows;
-    assert_eq!(rows[..2], [("DLSS RR", "3.7 · game’s preset".to_string()), ("CPU", "–".to_string())]);
+    assert_eq!(details(&COUNT, &Limits::default(), Some(forced), &NOTHING, &ALL, &config).iter().skip(3).map(|detail| detail.name.as_str()).collect::<Vec<_>>(), ["DLSS", "CPU", "GPU"]);
+    let rows = Open::new(&COUNT, &Limits::default(), Some(own), &NOTHING, &ALL, &config).rows;
+    assert_eq!(rows[..2], [("DLSS RR", "3.7 · game’s preset"), ("CPU", "–")].map(|(name, value)| (name.to_string(), value.to_string())));
+  }
+
+  // Counts twice a second for this many seconds, from `from` on: the frames per second at each one, and the card's load
+  fn limited(limits: &mut Limits, from: Instant, seconds: u64, shown: fn(u64) -> f64, load: f64) -> Instant {
+    for half in 0..seconds * 2 {
+      limits.add(from + Duration::from_millis(half * 500), shown(half), load);
+    }
+    from + Duration::from_secs(seconds)
+  }
+  const EVEN: fn(u64) -> f64 = |half| if half % 7 == 3 { 117.0 } else { 120.0 + (half % 3) as f64 * 0.2 }; // a limit, and a dip now and then
+  const UNEVEN: fn(u64) -> f64 = |half| 185.0 + (half as f64 * 0.7).sin() * 25.0;
+
+  #[test]
+  fn finds_what_limits_it() {
+    let start = Instant::now();
+    let after = |seconds: u64, shown: fn(u64) -> f64, load: f64| {
+      let mut limits = Limits::default();
+      limited(&mut limits, start, seconds, shown, load);
+      limits.now
+    };
+    assert_eq!((after(4, EVEN, 55.0), after(5, EVEN, 55.0)), (None, Some(Limit::Fps)));
+    assert_eq!((after(20, EVEN, 55.0), after(20, UNEVEN, 75.0)), (Some(Limit::Fps), Some(Limit::Cpu)));
+    // The card first: even or not
+    assert_eq!((after(20, UNEVEN, 94.0), after(20, EVEN, 94.0)), (Some(Limit::Gpu), Some(Limit::Gpu)));
+    // Settings changed while playing: it follows, and the last minute says both
+    let mut limits = Limits::default();
+    let later = limited(&mut limits, start, 34, UNEVEN, 75.0);
+    assert_eq!(limits.shares(), [(Limit::Cpu, 100.0)]);
+    let later = limited(&mut limits, later, 20, UNEVEN, 97.0);
+    let shares = limits.shares();
+    assert!(limits.now == Some(Limit::Gpu) && shares.len() == 2 && shares[0].0 == Limit::Cpu && (shares[0].1 + shares[1].1 - 100.0).abs() < 0.01, "{shares:?}");
+    // Only the last minute is kept
+    let later = limited(&mut limits, later, 70, UNEVEN, 97.0);
+    assert_eq!(limits.shares(), [(Limit::Gpu, 100.0)]);
+    assert!(limits.recent.len() <= 17 && limits.minute.len() <= 121);
+    // A loading screen: afresh
+    limits.add(later + Duration::from_secs(5), 120.0, 50.0);
+    assert!(limits.now.is_none() && limits.shares().is_empty());
+  }
+
+  #[test]
+  fn writes_what_limits_it() {
+    let (mut config, read, ticked) = (config(), hardware(62.0), [Reading::LimitedBy, Reading::Low1]);
+    let line = |count: &Count, limits: &Limits, hardware: &ForOverlayReadings, config: &Config| {
+      details(count, limits, None, hardware, &ticked, config).into_iter().map(|detail| format!("{} {}", detail.name, detail.values[0].1)).collect::<Vec<_>>().join(" | ")
+    };
+    let rows = |count: &Count, limits: &Limits, hardware: &ForOverlayReadings, config: &Config| {
+      Open::new(count, limits, None, hardware, &ticked, config).rows.into_iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(" | ")
+    };
+    let at = Instant::now();
+    let with = |list: &[Limit]| Limits { now: list.last().copied(), minute: list.iter().map(|limit| (at, *limit)).collect(), ..Default::default() };
+    use Limit::*;
+    let mixed = with(&[Cpu, Cpu, Cpu, Gpu]);
+    assert_eq!(line(&COUNT, &mixed, &read, &config), "Limit GPU | 1% 128");
+    assert_eq!(rows(&COUNT, &mixed, &read, &config), "Limited by=GPU | Last minute=CPU 75% · GPU 25%");
+    assert_eq!((line(&COUNT, &with(&[Fps]), &read, &config), rows(&COUNT, &with(&[Fps]), &read, &config)), ("Limit FPS | 1% 128".into(), "Limited by=Frame limit | Last minute=FPS 100%".into()));
+    // Not known yet, a game that draws nothing, no NVIDIA card
+    assert_eq!((line(&COUNT, &with(&[]), &read, &config), rows(&COUNT, &with(&[]), &read, &config)), ("Limit – | 1% 128".into(), "Limited by=– | Last minute=–".into()));
+    assert_eq!((line(&STOPPED, &mixed, &read, &config), rows(&STOPPED, &mixed, &read, &config)), ("Limit – | 1% –".into(), "Limited by=– | Last minute=–".into()));
+    let no_gpu = ForOverlayReadings { no_gpu: true, ..NOTHING };
+    assert_eq!((line(&COUNT, &mixed, &no_gpu, &config), rows(&COUNT, &mixed, &no_gpu, &config)), ("1% 128".into(), String::new()));
+    // The longest rows, in French, fit; on the line its room is the same for the three words
+    let painter = Painter::new().unwrap();
+    (config.words.frame_limit, config.words.last_minute, config.words.percent) = ("Limite d’images".into(), "Dernière minute".into(), "{percent} %".into());
+    let open = Open::new(&COUNT, &with(&[Fps, Fps, Fps, Cpu]), None, &read, &ticked, &config);
+    for (name, value) in &open.rows {
+      let width = painter.text(name, &painter.row).unwrap().width + painter.text(value, &painter.row).unwrap().width;
+      assert!(width + 10.0 < OPEN_WIDTH, "{name} {value}: {width}");
+    }
+    for word in [CPU, GPU, WORD, UNKNOWN] {
+      let width = painter.text(word, &painter.value).unwrap().width;
+      assert!(width <= LEAST_WIDTHS[11], "{word}: {width}");
+    }
+    // The card's load is read even while only the other form shows it
+    assert!(!config.finds_limit() && Config { unfolded: ticked.to_vec(), ..config.clone() }.finds_limit() && Config { line: ticked.to_vec(), ..config }.finds_limit());
   }
 
   // Longer than the short line, the same height, still while its numbers change; each part of the box
@@ -1553,16 +1752,16 @@ mod tests {
     let mut widths = LEAST_WIDTHS;
     let mut size = |look: Look| painter.draw(&look, &mut widths).map(|picture| (picture.width, picture.height)).unwrap();
     let short = size(look(Vec::new(), None, 1.0));
-    let first = size(look(details(&COUNT, None, &hardware(62.0), &ALL, &config), None, 1.0));
+    let first = size(look(details(&COUNT, &Limits::default(), None, &hardware(62.0), &ALL, &config), None, 1.0));
     assert!(first.1 == 24 && (440..=560).contains(&first.0) && short.0 < 110, "{short:?} {first:?}");
-    assert_eq!(size(look(details(&Count { low01: Some(91.0), ..COUNT }, None, &hardware(58.0), &ALL, &config), None, 1.0)), first);
+    assert_eq!(size(look(details(&Count { low01: Some(91.0), ..COUNT }, &Limits::default(), None, &hardware(58.0), &ALL, &config), None, 1.0)), first);
     for (scale, height) in [(1.0, 143), (1.5, 215), (2.0, 286)] {
       for (right, bottom) in [(false, false), (true, true)] {
-        let open = Open { right, bottom, ..Open::new(&COUNT, None, &hardware(62.0), &ALL, &config) };
+        let open = Open { right, bottom, ..Open::new(&COUNT, &Limits::default(), None, &hardware(62.0), &ALL, &config) };
         assert_eq!(size(look(Vec::new(), Some(open), scale)).1, height);
         // The longest text, in French, fits too
-        let mut open = Open { right, bottom, ..Open::new(&COUNT, None, &hardware(62.0), &ALL, &config) };
-        open.rows.insert(0, (DLSS_RR, "310.9 · preset du jeu".to_string()));
+        let mut open = Open { right, bottom, ..Open::new(&COUNT, &Limits::default(), None, &hardware(62.0), &ALL, &config) };
+        open.rows.insert(0, (DLSS_RR.to_string(), "310.9 · preset du jeu".to_string()));
         let three = size(look(Vec::new(), Some(open), scale));
         assert_eq!(three, ((244.0 * scale) as i32 as _, ((143.0 + ROW.1) * scale).ceil() as i32 as _));
       }
@@ -1570,7 +1769,7 @@ mod tests {
     use Reading::*;
     for (ticked, height) in [(&[Low1, Graph][..], 96), (&[Time], 68), (&[Graph], 60), (&[CpuLoad], 55), (&[CpuLoad, GpuLoad], 73), (&[Low1, CpuLoad], 97), (&[Graph, CpuLoad], 89)] {
       for bottom in [false, true] {
-        let open = Open { bottom, ..Open::new(&Count { waits: vec![62; 100], ..COUNT }, None, &hardware(62.0), ticked, &config) };
+        let open = Open { bottom, ..Open::new(&Count { waits: vec![62; 100], ..COUNT }, &Limits::default(), None, &hardware(62.0), ticked, &config) };
         assert_eq!(size(look(Vec::new(), Some(open), 1.0)), (244, height));
       }
     }

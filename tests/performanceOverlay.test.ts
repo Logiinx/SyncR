@@ -29,10 +29,10 @@ test('settings made before are carried over', () => {
   expect(lists({ real: false })).toEqual({ line: [], unfolded: ['low1', 'low01', 'time', 'graph'] })
   // Unfolded only, as the line wasn't detailed
   expect(lists({ hardware: true, dlssPreset: true }).line).toEqual(['real'])
-  expect(lists({ hardware: true, dlssPreset: true }).unfolded).toEqual(READINGS.filter((reading) => reading !== 'dlssVersion'))
+  expect(lists({ hardware: true, dlssPreset: true }).unfolded).toEqual(READINGS.filter((reading) => reading !== 'dlssVersion' && reading !== 'limitedBy'))
   // The detailed line had no loads
   const all = { real: true, detailed: true, hardware: true, dlssVersion: true, dlssPreset: true }
-  expect(lists(all)).toEqual({ line: ['real', 'low1', 'low01', 'time', 'dlssVersion', 'dlssPreset', 'cpuTemp', 'gpuTemp', 'gpuMemUsed'], unfolded: [...READINGS] })
+  expect(lists(all)).toEqual({ line: ['real', 'low1', 'low01', 'time', 'dlssVersion', 'dlssPreset', 'cpuTemp', 'gpuTemp', 'gpuMemUsed'], unfolded: READINGS.filter((reading) => reading !== 'limitedBy') }) // newer than the switches
   // The old switches go, the rest stays
   const now = savedOverlay({ ...all, size: 200 })
   expect(now.size).toBe(200)

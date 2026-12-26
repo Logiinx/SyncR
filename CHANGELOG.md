@@ -18,6 +18,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** under an update bar, a short note opened with its first line hidden
 
 **App**
+- **New:** Performance overlay: “Limited by” says if it’s the GPU, CPU or a limit (PC only)
 - **Better:** phone: the purifier’s mini remote confirms with one small line
 - **Better:** more cut names show in full when you hover them
 - **Small fixes:** “Opacity” in the Spotify widget’s menu, error wording, corners
