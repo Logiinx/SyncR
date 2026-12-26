@@ -10,6 +10,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** chat over the video on the left: skip and “Back” buttons no longer cover it
 - **Small fixes:** stray “·” on playlists, folder and player menus, button looks
 
+**App**
+- **Better:** phone: the purifier’s mini remote confirms with one small line
+
 ## [3.3.0] - 2026-12-26
 
 **Video** (PC only)

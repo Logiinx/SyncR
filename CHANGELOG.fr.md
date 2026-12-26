@@ -10,6 +10,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** chat sur la vidéo, à gauche : les boutons passer et « Retour » ne le couvrent plus
 - **Petites corrections :** « · » en trop sur les playlists, menus des dossiers et du lecteur, boutons
 
+**Application**
+- **Amélioré :** téléphone : la mini-télécommande du purificateur confirme par une petite ligne
+
 ## [3.3.0] - 2026-12-26
 
 **Vidéo** (PC uniquement)

@@ -8,15 +8,12 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableString
-import android.text.Spanned
+import android.os.SystemClock
 import android.text.format.DateFormat
-import android.text.style.ImageSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -40,9 +37,9 @@ import kotlin.math.min
 // bottom of the screen. Air ring + power, fan speed, timer, the reading's age and
 // "Open SyncR". Shows the tile's last reading at once, then reads. Changes show at once and are
 // sent in order; refused: back as before with a message (as the PC remote, purifierLive.ts) and
-// "Try again". While one is sent, its button is outlined and the bottom edge says "Sending…"; once
-// VeSync has passed it to the purifier, both are green with a ✓ for a moment, with a short
-// vibration (mockup .claude/mockups/purifier-remote-received.html: C).
+// "Try again". While one is sent, its button is outlined (the foot says "Sending…" only when it's
+// slow); once VeSync has passed it to the purifier, the button takes its normal look and the foot
+// says "✓ Speed 2" for a moment, with a short vibration (mockup purifier-remote-calmer.html: A).
 // Off: grayed, still usable (a speed or a timer turns it on first). SyncR's dark colors.
 class PurifierRemote(
   owner: Context, // the tile, or PurifierEntry
@@ -61,7 +58,9 @@ class PurifierRemote(
   }
 
   // A change shown before a reading does: kept until one shows it, or HOLD after it was sent
-  private class Pending(val change: Change, var sentAt: Long = Long.MAX_VALUE)
+  private class Pending(val change: Change, var sentAt: Long = Long.MAX_VALUE) {
+    val madeAt = SystemClock.uptimeMillis() // the Handler's clock
+  }
 
   private val main = Handler(Looper.getMainLooper())
   private val worker = Executors.newSingleThreadExecutor() // VeSync requests, one at a time
@@ -100,6 +99,7 @@ class PurifierRemote(
     }
   }
   private val checkNow = Runnable { check() }
+  private val slowSeen = Runnable { renderFoot() }
   private val receivedSeen = Runnable {
     received = null
     render()
@@ -188,6 +188,7 @@ class PurifierRemote(
     main.removeCallbacks(receivedSeen)
     received = null
     render()
+    main.postDelayed(slowSeen, SENDING_AFTER)
     worker.execute {
       val error = try {
         run(change, before)
@@ -215,7 +216,7 @@ class PurifierRemote(
     }
   }
 
-  // The purifier has it: green for a moment, felt too (unless Android's touch vibrations are off)
+  // The purifier has it: said in the foot for a moment, felt too (unless Android's touch vibrations are off)
   private fun showReceived(change: Change) {
     received = change
     main.removeCallbacks(receivedSeen)
@@ -292,13 +293,10 @@ class PurifierRemote(
 
     power.visibility = if (status == null) View.GONE else View.VISIBLE
     val powerSent = sending.any { it.change is Change.Power }
-    val powerReceived = received is Change.Power
-    power.background = when {
-      powerSent -> box(Color.TRANSPARENT, LINK, 6)
-      powerReceived -> box(GREEN, GREEN_EDGE, 6)
-      else -> box(if (on) ACCENT else Color.TRANSPARENT, if (on) ACCENT_EDGE else BORDER_STRONG, 6)
-    }
-    power.imageTintList = ColorStateList.valueOf(if (powerSent) LINK else if (on || powerReceived) Color.WHITE else DIM)
+    power.background =
+      if (powerSent) box(Color.TRANSPARENT, LINK, 6)
+      else box(if (on) ACCENT else Color.TRANSPARENT, if (on) ACCENT_EDGE else BORDER_STRONG, 6)
+    power.imageTintList = ColorStateList.valueOf(if (powerSent) LINK else if (on) Color.WHITE else DIM)
     power.contentDescription = string(if (on) R.string.purifier_turn_off else R.string.purifier_turn_on)
 
     val line = failed?.let { string(R.string.purifier_not_made, it.text) } ?: problem?.let { problemText(it) }
@@ -312,10 +310,10 @@ class PurifierRemote(
         "auto" -> 0
         "manual" -> status.level.takeIf { it in 1..3 }
         else -> null // Sleep, set elsewhere
-      }, on, sending.firstNotNullOfOrNull { speedCell(it.change) }, received?.let { speedCell(it) })
+      }, on, sending.firstNotNullOfOrNull { speedCell(it.change) })
       val timer = status.timer?.takeIf { on }
       timers.show(if (timer == null) 0 else TIMERS.indexOf(timer.total).takeIf { it >= 0 }, on,
-        sending.firstNotNullOfOrNull { timerCell(it.change) }, received?.let { timerCell(it) })
+        sending.firstNotNullOfOrNull { timerCell(it.change) })
       timerLabel.text = timer?.let {
         val left = left(it)
         val end = DateFormat.getTimeFormat(context).format(Date(System.currentTimeMillis() + left * 1000))
@@ -325,24 +323,22 @@ class PurifierRemote(
     renderFoot()
   }
 
-  // The bottom edge: "Sending…", then green "✓ Speed 2"; else the reading's age and "Open SyncR"
+  // The foot's left side: a small green "✓ Speed 2", "Sending…" for a slow change, else the
+  // reading's age. The quick readings after a change don't show ("Checking…" only for an old one).
   private fun renderFoot() {
-    val sent = sending.isNotEmpty()
-    val done = received.takeIf { !sent }
-    foot.background = if (done != null) footGreen else null
-    spinner.visibility = if (sent) View.VISIBLE else View.GONE
+    val slow = sending.any { SystemClock.uptimeMillis() - it.madeAt >= SENDING_AFTER }
+    val done = received.takeIf { !slow }
+    spinner.visibility = if (slow) View.VISIBLE else View.GONE
     check.visibility = if (done != null) View.VISIBLE else View.GONE
     footText.text = when {
-      sent -> string(R.string.purifier_sending)
+      slow -> string(R.string.purifier_sending)
       done != null -> receivedText(done)
-      reads > 0 -> string(R.string.purifier_checking)
+      reads > 0 && System.currentTimeMillis() - readAt >= FRESH -> string(R.string.purifier_checking)
       readAt == 0L -> ""
       else -> ageText(readAt)
     }
-    footText.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (sent || done != null) 14f else 12f)
-    footText.setTextColor(if (sent) LINK else if (done != null) Color.WHITE else DIM)
-    footText.typeface = if (done != null) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-    open.visibility = if (sent || done != null) View.INVISIBLE else View.VISIBLE // keeps the height
+    footText.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (slow || done != null) 13f else 12f)
+    footText.setTextColor(if (slow) LINK else if (done != null) GREEN else DIM)
   }
 
   private fun speedCell(change: Change) = when (change) {
@@ -366,7 +362,7 @@ class PurifierRemote(
     val frame = LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL
       background = box(BG, BORDER_STRONG, 20)
-      setPadding(dp(1), dp(1), dp(1), dp(1)) // the foot's green stays inside the frame
+      setPadding(dp(1), dp(1), dp(1), dp(1)) // inside the edge
     }
     val root = LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL
@@ -440,7 +436,7 @@ class PurifierRemote(
     controls.addView(units(timers))
     root.addView(controls)
 
-    // Foot, the whole bottom edge: the reading's age (or a change on its way, renderFoot), "Open
+    // Foot: the reading's age (or a change just received, renderFoot), "Open
     // SyncR" (Settings → Air purifier when VeSync signed out)
     foot = LinearLayout(context).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -449,12 +445,12 @@ class PurifierRemote(
       setPadding(dp(15), 0, dp(15), 0)
     }
     spinner = ProgressBar(context).apply { indeterminateTintList = ColorStateList.valueOf(LINK) }
-    foot.addView(spinner, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(7) })
+    foot.addView(spinner, LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(6) })
     check = ImageView(context).apply {
       setImageResource(R.drawable.ic_check)
-      imageTintList = ColorStateList.valueOf(Color.WHITE)
+      imageTintList = ColorStateList.valueOf(GREEN)
     }
-    foot.addView(check, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(7) })
+    foot.addView(check, LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(6) })
     footText = text(12f, DIM)
     foot.addView(footText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     open = text(13f, LINK).apply {
@@ -473,12 +469,12 @@ class PurifierRemote(
   }
 
   // A row of choices like SyncR's (FillSwitch): sunken track, the chosen one filled blue; off: the
-  // chosen one gray, the others fainter; one being sent outlined, then green with a ✓. The
+  // chosen one gray, the others fainter; one being sent outlined. The
   // frame and the gaps belong to the nearest choice (no dead spots between them: the user found
   // some on the PC).
   @SuppressLint("ViewConstructor")
   private inner class Choices(
-    private val labels: List<String>,
+    labels: List<String>,
     weights: List<Float>,
     gapBefore: Int = -1, // a wider gap before this choice (the timer: minutes | hours)
     private val pick: (Int) -> Unit,
@@ -501,35 +497,19 @@ class PurifierRemote(
       setPadding(dp(3), dp(3), dp(3), dp(3))
     }
 
-    fun show(picked: Int?, on: Boolean, sent: Int?, done: Int?) {
+    fun show(picked: Int?, on: Boolean, sent: Int?) {
       cells.forEachIndexed { i, cell ->
         val chosen = i == picked
         cell.background = when {
           i == sent -> box(Color.TRANSPARENT, LINK, 6)
-          i == done -> box(GREEN, GREEN_EDGE, 6)
           chosen -> box(if (on) ACCENT else BORDER_STRONG, Color.TRANSPARENT, 6)
           else -> null
         }
         cell.setTextColor(when {
           i == sent -> LINK
-          i == done -> Color.WHITE
           chosen -> if (on) Color.WHITE else DIM
           else -> if (on) DIM else FAINT
         })
-        cell.text = if (i == done && i != sent) ticked(cell, labels[i]) else labels[i]
-      }
-    }
-
-    // "✓ 30"; the name alone where both don't fit (big text size)
-    private fun ticked(cell: TextView, name: String): CharSequence {
-      val size = dp(14)
-      if (cell.paint.measureText(name) + size + dp(1) > cell.width) return name
-      val tick = context.getDrawable(R.drawable.ic_check)?.mutate() ?: return name
-      tick.setTint(Color.WHITE)
-      // The room after it is part of the picture's box
-      val spaced = InsetDrawable(tick, 0, 0, dp(1), 0).apply { setBounds(0, 0, size + dp(1), size) }
-      return SpannableString(" $name").apply {
-        setSpan(ImageSpan(spaced, if (Build.VERSION.SDK_INT >= 29) ImageSpan.ALIGN_CENTER else ImageSpan.ALIGN_BASELINE), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
     }
 
@@ -596,15 +576,6 @@ class PurifierRemote(
 
   private fun margins(top: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
-  // The foot when a change was received: green up to the window's rounded corners
-  private val footGreen by lazy {
-    val corner = dp(19).toFloat()
-    GradientDrawable().apply {
-      setColor(GREEN)
-      cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, corner, corner, corner, corner)
-    }
-  }
-
   private fun box(fill: Int, edge: Int, radius: Int) = GradientDrawable().apply {
     setColor(fill)
     cornerRadius = dp(radius).toFloat()
@@ -660,6 +631,8 @@ class PurifierRemote(
     private const val NAME = "Levoit Core 300S"
     private const val TICK = 15_000L // ms
     private const val RECEIVED_SHOWN = 3_000L // ms
+    private const val SENDING_AFTER = 2_000L // ms: a change on its way longer than this says so
+    private const val FRESH = 60_000L // ms: a reading this recent is read again without saying so
     private const val HOLD = 9_000L // ms: a change no reading shows is dropped after the last check
     private val CHECKS = listOf(3_000L, 5_000L, 10_000L) // ms after a change was sent
     private val TIMERS = listOf(0, 600, 1200, 1800, 3600, 7200, 14400) // seconds, as PurifierRemote.tsx
@@ -678,8 +651,7 @@ class PurifierRemote(
     private val ACCENT_EDGE = Color.parseColor("#3d6597")
     private val LINK = Color.parseColor("#7aa7e0")
     private val WARN = Color.parseColor("#e0a040")
-    private val GREEN = Color.parseColor("#2f5a3a")
-    private val GREEN_EDGE = Color.parseColor("#437a50")
+    private val GREEN = Color.parseColor("#7ccb8c")
     // The ring's colors, 1 very good … 4 poor: blue, green, orange, red
     private val LEVELS = listOf("#6fa9f2", "#7ccb8c", "#f0a052", "#f0716b").map { Color.parseColor(it) }
   }
