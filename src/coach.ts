@@ -151,15 +151,19 @@ function messages() {
     looksTop: [t('Looks as fast as it gets'), sure],
     top: [t('As fast as it gets'), t('Lower graphics won’t give much more.')],
     noCard: [t('No coach on this PC'), t('Needs an NVIDIA card.')],
+    stuttersNow: [t('It stutters'), t('Often calms down by itself: keep playing.')],
+    stuttersStill: [t('Enough frames, but it stutters'), t('Try restarting the game, or a lower view distance or crowds.')],
     lastSlow: [t('Not balanced last time'), t('It was mostly too slow, around {n}.')],
     lastRoom: [t('Not balanced last time'), t('It had room for better graphics, around {n}.')],
     lastFaster: [t('Could be faster'), t('Last time, it stayed under its top, around {n}.')],
+    lastStutters: [t('Not balanced last time'), t('It ran around {n}, but kept stuttering.')],
   }
 }
 
 // A result in words, as the box says it
 export function resultWords({ verdict, held }: CoachResult): string[] | undefined {
   const all: Record<string, string[] | undefined> = messages()
+  if (verdict === 'stutters') return [t('Stutters'), all.stuttersStill![1]] // the box's title is too long for the list
   return (held === 'fps' && all[`${verdict}Limit`]) || all[verdict]
 }
 
@@ -168,7 +172,7 @@ export function onScale({ verdict, shown, load }: CoachResult) {
   const { least, ideal } = settings
   const between = (from: number, to: number, part: number) => from + (to - from) * Math.min(1, Math.max(0, part))
   switch (verdict) {
-    case 'balanced': case 'top': return 50
+    case 'balanced': case 'top': case 'stutters': return 50
     case 'faster': return 20 // how much more it could do isn't known
     case 'room': case 'overIdeal': return between(67, 96, Math.max((80 - load) / 40, (shown / ideal - 1) * 2)) // from 80 % on, the card is well used
     default: return between(4, 33, (shown / least - 0.5) * 2) // half of what it should be, or less: the far left

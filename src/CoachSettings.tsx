@@ -18,7 +18,7 @@ export default function CoachSettings() {
       <SettingRow
         label={t('Game coach')}
         desc={t('What to change in a game’s settings.')}
-        about={t('A box under the line. In a new game it opens by itself, until the game is balanced or you close it. “Balanced”: enough frames per second, with the graphics card well used. Needs an NVIDIA card.')}
+        about={t('A box under the line. In a new game it opens by itself, until the game is balanced or you close it. “Balanced”: enough frames per second, no regular stutters, and the graphics card well used. Needs an NVIDIA card.')}
       >
         <input type="checkbox" checked={settings.on} onChange={(e) => saveCoach({ on: e.target.checked })} />
       </SettingRow>

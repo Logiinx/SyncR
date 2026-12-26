@@ -69,9 +69,12 @@ enum Message {
   LooksTop,
   Top,
   NoCard,
+  StuttersNow, // enough frames, but it stutters: it may calm down
+  StuttersStill, // for minutes
   LastSlow, // last time
   LastRoom,
   LastFaster,
+  LastStutters,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -146,8 +149,10 @@ impl Talk {
     forgotten || self.coach.aim() != config.aim(self.exe.as_deref())
   }
 
-  pub fn add(&mut self, at: Instant, lately: Lately) {
+  // waits: the longest one in each tenth of the last 10 s (hardware_helper.rs, Count)
+  pub fn add(&mut self, at: Instant, lately: Lately, waits: &[u32]) {
     self.heard = true;
+    self.coach.add_waits(at, lately, waits);
     self.coach.add(at, lately);
     let result = self.coach.result();
     let sure = result.filter(|result| result.found());
@@ -219,6 +224,9 @@ impl Talk {
     let goal = if self.coach.aim() == Aim::Highest { &words.highest } else { &words.between };
     let limited = self.coach.limited();
     let Some(advice) = self.closes.map(|(found, _)| found).or(self.coach.advice()) else { return (Message::Measuring, goal) };
+    if let (true, None, Some(lasts)) = (advice.found(), self.closes, self.coach.stuttering()) {
+      return (if lasts { Message::StuttersStill } else { Message::StuttersNow }, goal);
+    }
     let sure = self.sure == Some(advice) || self.closes.is_some();
     match advice {
       Verdict::Heavy => (Message::Heavy, &words.least),
@@ -229,6 +237,7 @@ impl Talk {
       Verdict::Balanced => (if sure { Message::Balanced } else { Message::LooksBalanced }, goal),
       Verdict::Faster => (if limited { Message::FasterLimit } else { Message::Faster }, goal),
       Verdict::Top => (if sure { Message::Top } else { Message::LooksTop }, goal),
+      Verdict::Stutters => (Message::StuttersStill, goal), // never an advice: said above
     }
   }
 
@@ -242,6 +251,7 @@ impl Talk {
       Verdict::Heavy | Verdict::Processor | Verdict::OwnLimit => Message::LastSlow,
       Verdict::Room | Verdict::OverIdeal => Message::LastRoom,
       Verdict::Faster => Message::LastFaster,
+      Verdict::Stutters => Message::LastStutters,
       Verdict::Balanced | Verdict::Top => return None,
     };
     say(&config.words, message, last.shown, &[&config.words.again])
@@ -284,7 +294,7 @@ pub mod tests {
   pub fn sent(on: bool, games: &str) -> String {
     let names = [
       "measuring", "heavy", "processor", "ownLimit", "room", "roomLimit", "overIdeal", "looksBalanced", "balanced", "faster", "fasterLimit", "looksTop",
-      "top", "noCard", "lastSlow", "lastRoom", "lastFaster",
+      "top", "noCard", "stuttersNow", "stuttersStill", "lastSlow", "lastRoom", "lastFaster", "lastStutters",
     ];
     let messages = names.map(|name| format!(r#""{name}":["{name}","{{n}}"]"#)).join(",");
     let words = format!(
@@ -319,10 +329,14 @@ pub mod tests {
 
     // What it says after this many more seconds: its title and its foot
     fn play(&mut self, seconds: u64, lately: Lately) -> Option<(String, String)> {
+      self.stutter(seconds, lately, &[])
+    }
+
+    fn stutter(&mut self, seconds: u64, lately: Lately, waits: &[u32]) -> Option<(String, String)> {
       let mut said = None;
       for _ in 0..seconds * 2 {
         self.at += Duration::from_millis(500);
-        self.talk.add(self.at, lately);
+        self.talk.add(self.at, lately, waits);
         said = self.talk.says(self.at, false, &self.config);
         if said.is_some() {
           self.talk.shown(self.at);
@@ -450,6 +464,27 @@ pub mod tests {
     assert_eq!(game.play(5, GOOD), text("measuring", "90 to 160 · T: done"));
     // Something a newer SyncR kept
     assert_eq!(Playing::new(Some("Game.exe"), true, &known("other")).play(30, GOOD), None);
+  }
+
+  #[test]
+  fn waits_while_it_stutters() {
+    // 60 ms twice in 10 s, at 120 pictures a second
+    let waits: Vec<u32> = (0..100).map(|step| if step % 50 == 3 { 600 } else { 85 }).collect();
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    assert_eq!(game.stutter(150, GOOD, &waits), text("stuttersNow", "New game · T: close"));
+    assert!(game.reports.iter().all(|report| report.verdict.is_none() && !report.found));
+    assert_eq!(game.stutter(250, GOOD, &waits), text("stuttersStill", "New game · T: close"));
+    assert!(game.reports.last().is_some_and(|report| report.verdict == Some("stutters") && report.shown == 120.0 && !report.found));
+    // Too heavy: that first. Good and calm again: found.
+    assert_eq!(game.stutter(60, HEAVY, &waits), text("heavy", "New game · T: close"));
+    let mut seconds = 0;
+    while game.play(1, GOOD) != text("balanced", "Closes by itself") {
+      seconds += 1;
+      assert!(seconds < 120);
+    }
+    // Last time it did
+    let mut game = Playing::new(Some("Game.exe"), true, r#"{"exe":"Game.exe","highest":false,"quiet":true,"last":{"verdict":"stutters","shown":120}}"#);
+    assert_eq!(game.play(5, GOOD), text("lastStutters", "T: tune it again"));
   }
 
   #[test]

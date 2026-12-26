@@ -138,11 +138,14 @@ pub enum Verdict {
   // Highest
   Faster, // lower graphics would still give more
   Top, // the processor holds it back: lower graphics barely help
+  // Either
+  Stutters, // it would be found, but it has kept stuttering for minutes
 }
 
 impl Verdict {
-  pub const ALL: [Verdict; 8] = [
+  pub const ALL: [Verdict; 9] = [
     Verdict::Heavy, Verdict::Processor, Verdict::OwnLimit, Verdict::Room, Verdict::OverIdeal, Verdict::Balanced, Verdict::Faster, Verdict::Top,
+    Verdict::Stutters,
   ];
 
   // As the page keeps it (coach.ts)
@@ -156,6 +159,7 @@ impl Verdict {
       Verdict::Balanced => "balanced",
       Verdict::Faster => "faster",
       Verdict::Top => "top",
+      Verdict::Stutters => "stutters",
     }
   }
 
@@ -223,6 +227,64 @@ impl Judge {
   }
 }
 
+// A stutter: a picture that comes this much later than usual (both), up to a second (longer: a stop)
+const STUTTER_TIMES: f64 = 2.5;
+const STUTTER_OVER: f64 = 15.0; // ms
+const STUTTER_LONGEST: f64 = 1000.0; // ms
+const STUTTERS_OVER: Duration = Duration::from_secs(60); // of play, looked at together
+const STUTTERS_MANY: u32 = 6; // from then on it stutters
+const STUTTERS_FEW: u32 = 4; // down to that it's calm again
+const STUTTERS_EVERY: Duration = Duration::from_secs(5); // the last 10 s come each time: read this often, each part once
+const STUTTERS_LAST: Duration = Duration::from_secs(300); // of play: many games stutter at first, then calm down by themselves
+
+// Whether the game stutters, from the longest wait in each tenth of a second
+#[derive(Default)]
+struct Stutters {
+  since: Option<Instant>, // read up to there
+  last: Option<Instant>,
+  seen: VecDeque<(Duration, u32)>, // how many, when, in time played
+  began: Option<Duration>, // it stutters since then, in time played
+}
+
+impl Stutters {
+  // waits: the last 10 s, in tenths of a ms (0: nothing), the newest last and not over yet
+  fn add(&mut self, at: Instant, played: Duration, shown: f64, waits: &[u32]) {
+    // A loading screen, or back from another window: what came before isn't play
+    let stopped = self.last.is_none_or(|last| at.saturating_duration_since(last) > LIMIT_PAUSE);
+    self.last = Some(at);
+    let Some(since) = self.since.filter(|_| !stopped) else {
+      self.since = Some(at);
+      return;
+    };
+    let passed = at.saturating_duration_since(since);
+    if passed < STUTTERS_EVERY {
+      return;
+    }
+    self.since = Some(at);
+    let usual = 1000.0 / shown.max(0.1);
+    let (mut count, mut before) = (0, 0);
+    let steps = (passed.as_millis() / 100) as usize;
+    for wait in waits.iter().rev().skip(1).take(steps) {
+      let ms = f64::from(*wait) / 10.0;
+      // A long one fills every tenth it covers: once
+      if *wait != before && ms > usual * STUTTER_TIMES && ms > usual + STUTTER_OVER && ms < STUTTER_LONGEST {
+        count += 1;
+      }
+      before = *wait;
+    }
+    self.seen.push_back((played, count));
+    while self.seen.front().is_some_and(|first| played.saturating_sub(first.0) >= STUTTERS_OVER) {
+      self.seen.pop_front();
+    }
+    let many: u32 = self.seen.iter().map(|(_, count)| count).sum();
+    if many >= STUTTERS_MANY {
+      self.began = self.began.or(Some(played));
+    } else if many <= STUTTERS_FEW {
+      self.began = None;
+    }
+  }
+}
+
 // How the game ran while one verdict was the result: the counts that agree, and what they add up to
 #[derive(Clone, Copy, Default)]
 struct Tally {
@@ -249,12 +311,18 @@ pub struct Coach {
   found: bool,
   limits: VecDeque<(Duration, bool)>, // over SOON: whether a frame limit held it, when, in time played
   limited: bool,
-  results: [Tally; 8], // Verdict::ALL
+  stutters: Stutters,
+  results: [Tally; Verdict::ALL.len()],
 }
 
 impl Coach {
   pub fn new(aim: Aim) -> Coach {
-    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, limits: VecDeque::new(), limited: false, results: [Tally::default(); 8] }
+    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, limits: VecDeque::new(), limited: false, stutters: Stutters::default(), results: [Tally::default(); Verdict::ALL.len()] }
+  }
+
+  // The longest wait in each tenth of the last 10 s, before the count they came with
+  pub fn add_waits(&mut self, at: Instant, lately: Lately, waits: &[u32]) {
+    self.stutters.add(at, self.played, lately.shown, waits);
   }
 
   pub fn add(&mut self, at: Instant, lately: Lately) {
@@ -265,7 +333,7 @@ impl Coach {
     }
     self.soon.add(self.played, self.aim, lately);
     self.sure.add(self.played, self.aim, lately);
-    self.found |= self.sure.now.is_some_and(Verdict::found);
+    self.found |= self.result().is_some_and(Verdict::found);
     self.limits.push_back((self.played, lately.limit == Limit::Fps));
     while self.limits.front().is_some_and(|first| self.played.saturating_sub(first.0) > SOON) {
       self.limits.pop_front();
@@ -275,7 +343,7 @@ impl Coach {
       self.limited = !self.limited;
     }
     // Only the counts that agree with the result: it stays a while after the game has changed
-    let agrees = self.sure.votes.back().map(|(_, vote)| *vote).filter(|vote| self.sure.now == Some(*vote));
+    let agrees = self.sure.votes.back().filter(|(_, vote)| self.sure.now == Some(*vote)).and(self.result());
     for (verdict, tally) in Verdict::ALL.into_iter().zip(&mut self.results) {
       if agrees == Some(verdict) {
         tally.counts += 1;
@@ -316,9 +384,17 @@ impl Coach {
     self.limited
   }
 
-  // How the game runs, once it's sure
+  // How the game runs, once it's sure. Never found while it stutters; found before that, it stays.
   pub fn result(&self) -> Option<Verdict> {
-    self.sure.now
+    match self.stuttering() {
+      Some(lasts) if !self.found && self.sure.now.is_some_and(Verdict::found) => lasts.then_some(Verdict::Stutters),
+      _ => self.sure.now,
+    }
+  }
+
+  // None: no. true: for minutes, so it won't calm down by itself any more.
+  pub fn stuttering(&self) -> Option<bool> {
+    self.stutters.began.map(|began| self.played.saturating_sub(began) >= STUTTERS_LAST)
   }
 
   // It has been found once: stays, whatever a later part of the game does
@@ -473,6 +549,79 @@ mod tests {
     }
     play(&mut coach, at, 30, |_| card);
     assert!(!coach.limited());
+  }
+
+  // Ten seconds of waits at 120 pictures a second, a stutter of 60 ms in every `each`th tenth (0: none)
+  fn waits(each: usize) -> Vec<u32> {
+    (0..100).map(|step| if each > 0 && step % each == 3 { 600 + step as u32 } else { 85 }).collect()
+  }
+  fn stutter(coach: &mut Coach, from: Instant, seconds: u64, lately: Lately, waits: &[u32]) -> Instant {
+    for half in 0..seconds * 2 {
+      let at = from + Duration::from_millis(half * 500);
+      coach.add_waits(at, lately, waits);
+      coach.add(at, lately);
+    }
+    from + Duration::from_secs(seconds)
+  }
+
+  #[test]
+  fn is_not_found_while_it_stutters() {
+    use Verdict::*;
+    let good = lately(120.0, 95.0, Limit::Gpu);
+    let mut coach = Coach::new(LOOKS);
+    let at = stutter(&mut coach, Instant::now(), 200, good, &waits(50)); // 12 a minute
+    assert_eq!((coach.advice(), coach.result(), coach.stuttering(), coach.found()), (Some(Balanced), None, Some(false), false));
+    assert_eq!(coach.went(), None);
+    // Calm: found within the minute
+    let at = stutter(&mut coach, at, 60, good, &waits(0));
+    assert_eq!((coach.result(), coach.stuttering(), coach.found()), (Some(Balanced), None, true));
+    // Found once: that stays, though it stutters again for long
+    stutter(&mut coach, at, 500, good, &waits(20));
+    assert_eq!((coach.result(), coach.stuttering()), (Some(Balanced), Some(true)));
+    assert_eq!(coach.went().map(|went| went.verdict), Some(Balanced));
+  }
+
+  #[test]
+  fn says_when_it_keeps_stuttering() {
+    use Verdict::*;
+    let (good, heavy) = (lately(120.0, 95.0, Limit::Gpu), lately(70.0, 97.0, Limit::Gpu));
+    let mut coach = Coach::new(LOOKS);
+    let at = stutter(&mut coach, Instant::now(), 400, good, &waits(50));
+    assert_eq!((coach.result(), coach.stuttering(), coach.found()), (Some(Stutters), Some(true), false));
+    assert_eq!(coach.went(), Some(Went { verdict: Stutters, lately: good }));
+    // Too heavy as well: that first
+    stutter(&mut coach, at, 100, heavy, &waits(50));
+    assert_eq!(coach.result(), Some(Heavy));
+    let mut coach = Coach::new(Aim::Highest);
+    stutter(&mut coach, Instant::now(), 400, lately(400.0, 60.0, Limit::Cpu), &waits(50));
+    assert_eq!(coach.result(), Some(Stutters));
+  }
+
+  #[test]
+  fn counts_each_stutter_once() {
+    let count = |waits: &[u32], shown: f64| {
+      let (mut stutters, start) = (Stutters::default(), Instant::now());
+      stutters.add(start, Duration::ZERO, shown, waits);
+      for half in 1..=20 {
+        stutters.add(start + Duration::from_millis(half * 500), Duration::from_millis(half * 500), shown, waits);
+      }
+      stutters.seen.iter().map(|(_, count)| count).sum::<u32>()
+    };
+    // Read twice in 10 s, the last 5 s each time: one at 9 s is seen in both here, as the list doesn't move
+    let one = |waits: std::ops::Range<usize>, tenths: u32| {
+      let mut list = vec![85; 100];
+      list[waits].fill(tenths);
+      list
+    };
+    assert_eq!((count(&one(0..0, 0), 120.0), count(&one(90..91, 600), 120.0), count(&one(88..92, 3500), 120.0)), (0, 2, 2));
+    // Too old, not over yet, a stop, a little late, and late but not for a game this slow
+    assert_eq!([count(&one(30..31, 600), 120.0), count(&one(99..100, 600), 120.0), count(&one(80..95, 14_000), 120.0), count(&one(90..91, 220), 120.0)], [0; 4]);
+    assert_eq!((count(&one(90..91, 600), 30.0), count(&one(90..91, 900), 30.0)), (0, 2));
+    // Back from another window: what happened there doesn't count
+    let (mut stutters, start) = (Stutters::default(), Instant::now());
+    stutters.add(start, Duration::ZERO, 120.0, &waits(5));
+    stutters.add(start + Duration::from_secs(8), Duration::ZERO, 120.0, &waits(5));
+    assert!(stutters.seen.is_empty());
   }
 
   #[test]

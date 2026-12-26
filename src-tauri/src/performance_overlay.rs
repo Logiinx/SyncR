@@ -935,7 +935,7 @@ impl Local {
       game.front = front;
       let lately = game.limits.add(now, count.shown, load);
       if let (Some(talk), Some(lately)) = (self.choice.talk.as_mut().filter(|_| front && game.playing), lately) {
-        talk.add(now, lately);
+        talk.add(now, lately, &count.waits);
       }
     }
     game.playing |= added || count.shown >= LEAST;

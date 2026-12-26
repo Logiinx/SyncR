@@ -57,13 +57,13 @@ test('a short session never replaces a result that is sure', () => {
 test('every verdict Rust has gets its words and its place on the scale', () => {
   const rust = readFileSync('src-tauri/src/performance_coach.rs', 'utf8')
   const verdicts = [...rust.matchAll(/Verdict::\w+ => "(\w+)"/g)].map(([, name]) => name)
-  expect(verdicts).toHaveLength(8)
+  expect(verdicts).toHaveLength(9)
   const at = (verdict: string, shown = 120, load = 90, held = 'gpu') => onScale({ verdict, shown, load, held, goal: '', sure: true })
   for (const verdict of verdicts) {
     for (const held of ['gpu', 'cpu', 'fps']) expect(resultWords({ verdict, shown: 1, load: 1, held, goal: '', sure: true })?.join()).not.toMatch(/[{✓]|^$/)
     for (const shown of [0, 40, 89, 500]) {
       const place = at(verdict, shown, 50)
-      if (['balanced', 'top'].includes(verdict)) expect(place).toBe(50)
+      if (['balanced', 'top', 'stutters'].includes(verdict)) expect(place).toBe(50)
       else if (['room', 'overIdeal'].includes(verdict)) expect(place > 64 && place <= 96).toBe(true)
       else expect(place >= 4 && place < 36).toBe(true)
     }
@@ -97,7 +97,7 @@ test('Rust gets what it knows', () => {
   expect(Object.keys(messages).sort()).toEqual(names('enum Message {').map((name) => name[0].toLowerCase() + name.slice(1)).sort())
   expect(['messages', ...Object.keys(words)].sort()).toEqual(names('struct Words {').map((name) => name.replace(/_(\w)/g, (_, letter) => letter.toUpperCase())).sort())
   // {n} is left only where Rust fills it
-  expect(Object.entries(messages).filter(([, texts]) => texts.join().includes('{')).map(([name]) => name)).toEqual(['lastSlow', 'lastRoom', 'lastFaster'])
+  expect(Object.entries(messages).filter(([, texts]) => texts.join().includes('{')).map(([name]) => name)).toEqual(['lastSlow', 'lastRoom', 'lastFaster', 'lastStutters'])
 })
 
 test('its page changes what Rust gets', async () => {
