@@ -148,7 +148,7 @@ export function VideoCards({ shown, fading, onAction }: {
 // "Added to queue" (queuedNote.ts): a copied video the link shortcut sent to the Queue. A
 // confirmation, not an alert: the message is the heading, in green (added) or blue (already
 // there), also the strip and a badge on the picture; then the title, the site's logo, channel
-// and length. A click on it or Show queue shows the Queue; Watch now plays it (bar: CardBar); ✕ or after a few
+// and length. A click on it or Show the Queue shows the Queue; Watch now plays it (bar: CardBar); ✕ or after a few
 // seconds it goes (ReminderPopup.tsx). A line at the bottom counts those seconds down; full
 // while the mouse is over the pop-up (the count starts again after).
 export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
@@ -187,7 +187,7 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
         <CardBar
           buttons={[
             { label: t('Watch now'), icon: <Play size={15} />, primary: true, onClick: onWatch },
-            { label: t('Show queue'), icon: <ListVideo size={15} />, onClick: onOpen },
+            { label: t('Show the Queue'), icon: <ListVideo size={15} />, onClick: onOpen },
             { label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onClose },
           ]}
         />
