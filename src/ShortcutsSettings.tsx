@@ -10,6 +10,7 @@ import { useWindowLayout } from './windowLayout'
 import { useBlackScreen } from './blackScreen'
 import { useQuickCard } from './quickCardSave'
 import { useHardware } from './hardware'
+import { useCoach } from './coach'
 import { usePerformanceOverlay } from './performanceOverlay'
 import { useSpotify } from './spotify'
 import { usePairing } from './phoneLink'
@@ -37,6 +38,7 @@ export default function ShortcutsSection() {
   const hardware = useHardware()
   const spotify = useSpotify()
   const overlay = usePerformanceOverlay()
+  const coach = useCoach()
   const paired = usePairing() !== null // its shortcut exists only then (phoneClipboard.ts)
   const pinLock = usePinLock() // Lock SyncR too (appLock.ts)
   const video = hasVideo() && videoAllowed && videoModule
@@ -119,7 +121,7 @@ export default function ShortcutsSection() {
         pc && paired && { id: 'sendToPhone' },
         pc && overlay.on && { id: 'unfoldOverlay', desc: t('Or Ctrl + click on it.') },
         pc && overlay.on && { id: 'hideOverlay', desc: t('Until you press again, or the next game.') },
-        pc && overlay.on && { id: 'gameCoach', desc: t('In a game: what to change in its settings.') },
+        pc && overlay.on && coach.on && { id: 'gameCoach', desc: t('In a game: what to change in its settings.') },
         pc && { id: 'switchLanguage', desc: t('The next one in Windows’ list.') },
         widgets && { name: t('Widget size'), desc: t('Over the Hardware monitor or Spotify widget.'), keys: [keys('Ctrl', t('Wheel|mouse'))] }, // i18n-ok
         pc && hardware.on && { name: t('Move the frozen moment'), desc: t('In the Hardware monitor’s graph, after a click on it.'), keys: ['←', '→'] },

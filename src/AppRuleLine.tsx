@@ -18,14 +18,16 @@ export const appColor = (index: number) => `var(--text-${COLORS[index % COLORS.l
 // its title if one is matched, what the rule does in dim under it, then a switch that turns the rule
 // off without deleting it (user, 2026-12-23, mockup keyboard-language-apps.html B). A click anywhere
 // else on the line opens its settings under it (children, grayed while it's off). No settings (no
-// onOpen): no arrow, and the click flips the switch, as on the other rows with one.
-export default function AppRuleLine({ icon, name, title, detail, on, onChange, open = false, onOpen, hot, onHot, onMenu, color, children }: {
+// onOpen): no arrow, and the click flips the switch, as on the other rows with one. side: something else
+// in the switch's place (the coach's games: how each one runs).
+export default function AppRuleLine({ icon, name, title, detail, on = true, onChange, side, open = false, onOpen, hot, onHot, onMenu, color, children }: {
   icon: React.ReactNode
   name: string
   title?: string
   detail: string
-  on: boolean
-  onChange: (on: boolean) => void
+  on?: boolean
+  onChange?: (on: boolean) => void
+  side?: React.ReactNode
   open?: boolean
   onOpen?: () => void
   hot?: boolean // lit from elsewhere too (its window on the picture)
@@ -41,7 +43,7 @@ export default function AppRuleLine({ icon, name, title, detail, on, onChange, o
     <div className={`app-rule${on ? '' : ' turned-off'}`} style={{ '--app-color': color } as React.CSSProperties}>
       <div
         className={`settings-row app-rule-line${hot ? ' hot' : ''}`}
-        onClick={(e) => usable(e) && !(e.target as Element).closest('input') && (onOpen ? onOpen() : onChange(!on))}
+        onClick={(e) => usable(e) && !(e.target as Element).closest('input') && (onOpen ? onOpen() : onChange?.(!on))}
         onContextMenu={(e) => usable(e) && onMenu(e)}
         onMouseEnter={() => onHot?.(true)}
         onMouseLeave={() => onHot?.(false)}
@@ -58,7 +60,7 @@ export default function AppRuleLine({ icon, name, title, detail, on, onChange, o
           </span>
         </Name>
         <span className="settings-row-control">
-          <input type="checkbox" aria-label={name} checked={on} onChange={(e) => onChange(e.target.checked)} />
+          {side ?? <input type="checkbox" aria-label={name} checked={on} onChange={(e) => onChange?.(e.target.checked)} />}
         </span>
       </div>
       {open && <fieldset className="settings-part" disabled={!on}>{children}</fieldset>}

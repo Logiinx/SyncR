@@ -16,6 +16,19 @@ pub enum Limit {
   Fps, // a frame limit, or V-Sync
 }
 
+impl Limit {
+  const ALL: [Limit; 3] = [Limit::Gpu, Limit::Cpu, Limit::Fps];
+
+  // As the page keeps it (coach.ts)
+  pub fn name(self) -> &'static str {
+    match self {
+      Limit::Gpu => "gpu",
+      Limit::Cpu => "cpu",
+      Limit::Fps => "fps",
+    }
+  }
+}
+
 // Tried on recordings of two real games (2026-12-26): right 99 % of the time, 89 % in the worst part
 const LIMIT_OVER: Duration = Duration::from_secs(8); // looked at together
 const LIMIT_LEAST: Duration = Duration::from_millis(4400); // before the first answer
@@ -27,7 +40,7 @@ const AT_TOP: f64 = 0.012; // this close to the top counts as at it
 const STEADY: f64 = 0.004; // the same with a card nearly full, where a limit has to be plain to see
 
 // The last LIMIT_OVER, on average
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Lately {
   pub shown: f64,
   pub load: f64,
@@ -92,7 +105,7 @@ impl Limits {
   // How much of the last minute each one held it back, in %: the two biggest
   pub fn shares(&self) -> Vec<(Limit, f64)> {
     let share = |limit: Limit| self.minute.iter().filter(|(_, was)| *was == limit).count() as f64 * 100.0 / self.minute.len().max(1) as f64;
-    let mut shares: Vec<_> = [Limit::Gpu, Limit::Cpu, Limit::Fps].map(|limit| (limit, share(limit))).into_iter().filter(|(_, share)| *share >= 0.5).collect();
+    let mut shares: Vec<_> = Limit::ALL.map(|limit| (limit, share(limit))).into_iter().filter(|(_, share)| *share >= 0.5).collect();
     shares.sort_by(|a, b| b.1.total_cmp(&a.1));
     shares.truncate(2);
     shares
@@ -205,6 +218,22 @@ impl Judge {
   }
 }
 
+// How the game ran while one verdict was the result: the counts that agree, and what they add up to
+#[derive(Clone, Copy, Default)]
+struct Tally {
+  counts: u32,
+  shown: f64,
+  load: f64,
+  limits: [u32; 3], // Limit::ALL
+}
+
+// How the game went: a result, and what it was on average then
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Went {
+  pub verdict: Verdict,
+  pub lately: Lately,
+}
+
 // One game, for as long as it's played with the same aim
 pub struct Coach {
   aim: Aim,
@@ -215,12 +244,12 @@ pub struct Coach {
   found: bool,
   limits: VecDeque<(Duration, bool)>, // over SOON: whether a frame limit held it, when, in time played
   limited: bool,
-  results: [(u32, f64); 8], // for each of Verdict::ALL: the counts it was the result, and their frames per second added up
+  results: [Tally; 8], // Verdict::ALL
 }
 
 impl Coach {
   pub fn new(aim: Aim) -> Coach {
-    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, limits: VecDeque::new(), limited: false, results: [(0, 0.0); 8] }
+    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, limits: VecDeque::new(), limited: false, results: [Tally::default(); 8] }
   }
 
   pub fn add(&mut self, at: Instant, lately: Lately) {
@@ -240,10 +269,16 @@ impl Coach {
     if otherwise >= self.limits.len() as f64 * NEARLY_ALL {
       self.limited = !self.limited;
     }
-    for (verdict, (counts, shown)) in Verdict::ALL.into_iter().zip(&mut self.results) {
-      if self.sure.now == Some(verdict) {
-        *counts += 1;
-        *shown += lately.shown;
+    // Only the counts that agree with the result: it stays a while after the game has changed
+    let agrees = self.sure.votes.back().map(|(_, vote)| *vote).filter(|vote| self.sure.now == Some(*vote));
+    for (verdict, tally) in Verdict::ALL.into_iter().zip(&mut self.results) {
+      if agrees == Some(verdict) {
+        tally.counts += 1;
+        tally.shown += lately.shown;
+        tally.load += lately.load;
+        for (limit, counts) in Limit::ALL.into_iter().zip(&mut tally.limits) {
+          *counts += u32::from(limit == lately.limit);
+        }
       }
     }
   }
@@ -256,10 +291,13 @@ impl Coach {
     self.played
   }
 
-  // The result it had the longest, and its frames per second then, on average
-  pub fn mostly(&self) -> Option<(Verdict, f64)> {
-    let (verdict, (counts, shown)) = Verdict::ALL.into_iter().zip(self.results).max_by_key(|(_, (counts, _))| *counts)?;
-    (counts > 0).then(|| (verdict, shown / f64::from(counts)))
+  // The result it had the longest. Once found, that one: what came before was with other settings.
+  pub fn went(&self) -> Option<Went> {
+    let results = Verdict::ALL.into_iter().zip(self.results).filter(|(verdict, tally)| tally.counts > 0 && (verdict.found() || !self.found));
+    let (verdict, tally) = results.max_by_key(|(_, tally)| tally.counts)?;
+    let (limit, _) = Limit::ALL.into_iter().zip(tally.limits).max_by_key(|(_, counts)| *counts)?;
+    let each = |sum: f64| sum / f64::from(tally.counts);
+    Some(Went { verdict, lately: Lately { shown: each(tally.shown), load: each(tally.load), limit } })
   }
 
   // What to do now, while the settings are being changed: sooner, and it may change its mind
@@ -372,9 +410,25 @@ mod tests {
     assert_eq!((coach.advice(), coach.result()), (Some(Heavy), Some(Balanced)));
     play(&mut coach, at, 60, |_| heavy);
     assert_eq!((coach.result(), coach.found()), (Some(Heavy), true));
-    assert_eq!(coach.mostly().map(|(verdict, _)| verdict), Some(Balanced));
     play(&mut coach, at + Duration::from_secs(60), 200, |_| heavy);
-    assert_eq!(coach.mostly(), Some((Heavy, 70.0)));
+    assert_eq!(coach.went().map(|went| went.verdict), Some(Balanced));
+  }
+
+  #[test]
+  fn tells_how_it_went() {
+    use Verdict::*;
+    let (good, heavy, room) = (lately(120.0, 95.0, Limit::Gpu), lately(70.0, 97.0, Limit::Gpu), lately(180.0, 60.0, Limit::Cpu));
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 60, |_| heavy);
+    assert_eq!(coach.went(), None);
+    // The longest one, with only its own numbers
+    let at = play(&mut coach, at, 300, |_| heavy);
+    assert_eq!(coach.went(), Some(Went { verdict: Heavy, lately: heavy }));
+    let at = play(&mut coach, at, 200, |_| room);
+    assert_eq!(coach.went().map(|went| went.verdict), Some(Heavy));
+    // Found: that one, though the others lasted longer
+    play(&mut coach, at, 120, |_| good);
+    assert_eq!(coach.went(), Some(Went { verdict: Balanced, lately: good }));
   }
 
   #[test]

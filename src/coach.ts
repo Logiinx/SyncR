@@ -1,12 +1,15 @@
+import { useSyncExternalStore } from 'react'
 import { listen } from '@tauri-apps/api/event'
+import { validIcons, type Icons } from './appIcons'
 import { t } from './i18n'
 import { read, write } from './localState'
+import { askOpenApps, withNewIcons } from './openApps'
 import { onShortcutsChange, workingShortcutText } from './shortcuts'
 
 // The performance overlay's coach (PC; user, 2026-12-26, mockup performance-coach.html): a box under
 // the overlay's line that says what to change in a game's settings. Rust finds it out and shows it
 // (performance_coach.rs, performance_coach_box.rs); here: its settings, its words and what it found
-// in each game. Kept on this device: it depends on this PC's graphics card.
+// in each game (its page: CoachSettings.tsx). Kept on this device: it depends on this PC's graphics card.
 
 export interface CoachSettings {
   on: boolean
@@ -14,8 +17,22 @@ export interface CoachSettings {
   ideal: number // over it, better graphics are worth it
 }
 
+// How a game ran, on average while `verdict` was its result
+export interface CoachResult {
+  verdict: string // Verdict in performance_coach.rs
+  shown: number // frames per second
+  load: number // the graphics card's, in %
+  held: string // what held them back: gpu, cpu or fps (a limit)
+  goal: string // what the game aimed for then (goalOf)
+  sure: boolean // found, or a long enough session: a short one no longer replaces it
+}
+
 export interface CoachGame {
   exe: string // the program's file name
+  name?: string // both from its window, the first time it's played
+  icons?: Icons
+  played?: number // when, the last time
+  result?: CoachResult
   highest?: boolean // it aims for as many frames per second as possible, whatever the two numbers
   quiet?: boolean // found or closed once: the box no longer opens by itself
   found?: boolean // its balance was found, and no session has said otherwise since
@@ -27,6 +44,8 @@ export interface CoachReport {
   exe: string
   verdict: string | null // null: not known yet
   shown: number
+  load: number
+  held: string | null
   minutes: number // played this time
   found: boolean // this time
   closed: boolean
@@ -38,21 +57,74 @@ const GAMES_KEY = 'syncr.coachGames'
 const DEFAULTS: CoachSettings = { on: true, least: 90, ideal: 160 }
 const LONG_ENOUGH = 10 // minutes: a shorter session says nothing about the settings
 
-const settings: CoachSettings = { ...DEFAULTS, ...read<Partial<CoachSettings>>(KEY, {}) }
+// What the two numbers can be: 30 for a slow game, up to a fast screen's
+export const LEAST = [30, 40, 50, 60, 75, 90, 100, 120, 144]
+export const IDEAL = [40, 50, 60, 75, 90, 100, 120, 144, 160, 180, 200, 240, 360]
+
+let settings: CoachSettings = { ...DEFAULTS, ...read<Partial<CoachSettings>>(KEY, {}) }
 let games = validGames(read<unknown>(GAMES_KEY, []))
+let tellRust = () => {}
+const listeners = new Set<() => void>()
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export const useCoach = () => useSyncExternalStore(subscribe, () => settings)
+export const useCoachGames = () => useSyncExternalStore(subscribe, () => games)
 
 function validGames(value: unknown): CoachGame[] {
-  return Array.isArray(value) ? value.filter((game) => typeof game?.exe === 'string') : []
+  if (!Array.isArray(value)) return []
+  return value.filter((game) => typeof game?.exe === 'string').map((game) => ({ ...game, icons: validIcons(game.icons) }))
+}
+
+function saveGames(next: CoachGame[]) {
+  games = next
+  write(GAMES_KEY, games)
+  listeners.forEach((listener) => listener())
+  tellRust()
+}
+
+// "Ideally" stays above "At least"
+export function saveCoach(change: Partial<CoachSettings>) {
+  settings = { ...settings, ...change }
+  if (settings.ideal <= settings.least) settings.ideal = IDEAL.find((ideal) => ideal > settings.least)!
+  write(KEY, settings)
+  // Said with the numbers of before
+  if (change.least || change.ideal) games = games.map((game) => ({ ...game, last: undefined }))
+  saveGames(games)
 }
 
 const sameExe = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
+// What a game aims for. Changed, the coach starts afresh there: its box opens by itself again.
+export function aimHighest(exe: string, highest: boolean) {
+  saveGames(games.map((game) => (sameExe(game.exe, exe) ? { ...game, highest, quiet: false, found: false, last: undefined } : game)))
+}
+
+// A new game again, if it's played again
+export function forgetGame(exe: string) {
+  saveGames(games.filter((game) => !sameExe(game.exe, exe)))
+}
+
+const goalOf = (game: CoachGame) => (game.highest ? 'highest' : `${settings.least}-${settings.ideal}`)
+
+// Its result. None: not known yet, also after its goal has changed.
+export const resultOf = (game: CoachGame) => (game.result?.goal === goalOf(game) ? game.result : undefined)
+
 // The list with this report in it, the game played last first
-export function withReport(list: CoachGame[], { exe, verdict, shown, minutes, found, closed, told }: CoachReport): CoachGame[] {
+export function withReport(list: CoachGame[], { exe, verdict, shown, load, held, minutes, found, closed, told }: CoachReport): CoachGame[] {
   const before = list.find((game) => sameExe(game.exe, exe)) ?? { exe }
   const different = !found && verdict !== null && minutes >= LONG_ENOUGH
+  const [goal, sure] = [goalOf(before), found || minutes >= LONG_ENOUGH]
+  const replaces = verdict !== null && held !== null && (sure || !before.result?.sure || before.result.goal !== goal)
   const game: CoachGame = {
     ...before,
+    played: Date.now(),
+    result: replaces ? { verdict, shown, load, held, goal, sure } : before.result,
     quiet: before.quiet || closed || found,
     found: found || (!!before.found && !told), // said once: not again until it's found again
     last: different ? { verdict, shown } : found || told ? undefined : before.last,
@@ -60,13 +132,11 @@ export function withReport(list: CoachGame[], { exe, verdict, shown, minutes, fo
   return [game, ...list.filter((other) => !sameExe(other.exe, exe))]
 }
 
-function words() {
+// A title and a sentence each. Rust fills the {n} that is left: the frames per second last time.
+function messages() {
   const { least, ideal } = settings
-  const keys = workingShortcutText('gameCoach')
-  const withKeys = (text: string) => (keys ? text.replace('{keys}', keys) : '')
   const sure = t('Keep playing about a minute, to be sure.')
-  // A title and a sentence each. Rust fills the {n} that is left: the frames per second last time.
-  const messages = {
+  return {
     measuring: [t('Measuring…'), t('Play a busy part for about 30 seconds.')],
     heavy: [t('Too heavy'), t('Lower the graphics a little.')],
     processor: [t('Held back by the processor'), t('Lower graphics won’t help much. Try view distance, crowds or physics.')],
@@ -75,18 +145,44 @@ function words() {
     roomLimit: [t('Room for better graphics'), t('Raise the quality: you should keep the same frames.')],
     overIdeal: [t('Room for better graphics'), t('Raise the quality, or set a frame limit around {n}.', { n: ideal })],
     looksBalanced: [t('Looks balanced'), sure],
-    balanced: [`${t('Balanced')} ✓`, t('Keep these settings.')],
+    balanced: [t('Balanced'), t('Keep these settings.')],
     faster: [t('Could be faster'), t('Lower the graphics: each step should give more frames.')],
     fasterLimit: [t('Held by your frame limit'), t('Fine if you chose it. If not, remove it.')],
     looksTop: [t('Looks as fast as it gets'), sure],
-    top: [`${t('As fast as it gets')} ✓`, t('Lower graphics won’t give much more.')],
+    top: [t('As fast as it gets'), t('Lower graphics won’t give much more.')],
     noCard: [t('No coach on this PC'), t('Needs an NVIDIA card.')],
     lastSlow: [t('Not balanced last time'), t('It was mostly too slow, around {n}.')],
     lastRoom: [t('Not balanced last time'), t('It had room for better graphics, around {n}.')],
     lastFaster: [t('Could be faster'), t('Last time, it stayed under its top, around {n}.')],
   }
+}
+
+// A result in words, as the box says it
+export function resultWords({ verdict, held }: CoachResult): string[] | undefined {
+  const all: Record<string, string[] | undefined> = messages()
+  return (held === 'fps' && all[`${verdict}Limit`]) || all[verdict]
+}
+
+// Where its mark is on the scale, in %: too slow, balanced (from 36 to 64), room for better graphics
+export function onScale({ verdict, shown, load }: CoachResult) {
+  const { least, ideal } = settings
+  const between = (from: number, to: number, part: number) => from + (to - from) * Math.min(1, Math.max(0, part))
+  switch (verdict) {
+    case 'balanced': case 'top': return 50
+    case 'faster': return 20 // how much more it could do isn't known
+    case 'room': case 'overIdeal': return between(67, 96, Math.max((80 - load) / 40, (shown / ideal - 1) * 2)) // from 80 % on, the card is well used
+    default: return between(4, 33, (shown / least - 0.5) * 2) // half of what it should be, or less: the far left
+  }
+}
+
+function words() {
+  const { least, ideal } = settings
+  const keys = workingShortcutText('gameCoach')
+  const withKeys = (text: string) => (keys ? text.replace('{keys}', keys) : '')
+  const said = messages()
+  const done = ([title, text]: string[]) => [`${title} ✓`, text]
   return {
-    messages,
+    messages: { ...said, balanced: done(said.balanced), top: done(said.top) },
     least: t('At least {n}', { n: least }),
     between: t('{least} to {ideal}', { least, ideal }),
     highest: t('Highest FPS'),
@@ -107,12 +203,39 @@ export function coachConfig() {
   }
 }
 
+// Its name and icon, taken while it runs: its window's title first, as a game's file often has a code
+// name or none ("PathOfExileSteam"). A few tries (its window may have no title yet), as it reads every
+// open app's file.
+const TRIES = 5
+const tries = new Map<string, number>()
+
+async function nameGame(exe: string) {
+  const game = games.find((game) => sameExe(game.exe, exe))
+  if (!game || (game.name && Object.keys(game.icons ?? {}).length)) return
+  const tried = tries.get(game.exe) ?? 0
+  if (tried >= TRIES) return
+  tries.set(game.exe, tried + 1)
+  const { apps } = await askOpenApps()
+  const app = apps.find((app) => sameExe(app.exe, exe))
+  if (app) saveGames(games.map((game) => (sameExe(game.exe, exe) ? { ...game, name: app.title.trim() || app.name, icons: app.icons } : game)))
+}
+
+// The icon sizes the list misses (SyncR's scale or a screen changed), for the games running now
+export async function readGameIcons() {
+  if (!games.length) return
+  const { apps, wanted } = await askOpenApps()
+  // Matched by the file: the name here is the window's
+  const named = apps.map((app) => ({ ...app, name: '' }))
+  const filled = withNewIcons(games.map(({ exe, icons }) => ({ exe, name: '', icons: icons ?? {} })), { apps: named, wanted })
+  if (filled) saveGames(games.map((game) => ({ ...game, icons: filled.find(({ exe }) => exe === game.exe)?.icons ?? game.icons })))
+}
+
 // Main window only. changed: something Rust has to know.
 export function startCoach(changed: () => void) {
+  tellRust = changed
   void listen<CoachReport>('coach-game', ({ payload }) => {
-    games = withReport(games, payload)
-    write(GAMES_KEY, games)
-    changed()
+    saveGames(withReport(games, payload))
+    nameGame(payload.exe).catch(console.error)
   })
   onShortcutsChange(changed)
 }

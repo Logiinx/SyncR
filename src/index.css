@@ -9972,6 +9972,84 @@ button {
   filter: grayscale(1);
 }
 
+/* A game in the coach's list (CoachSettings.tsx, mockup performance-coach.html): how it runs, then where
+   that is on a scale: too slow, balanced (green), room for better graphics */
+.coach-state {
+  display: block;
+  width: 100%;
+  font-size: 0.85em;
+  line-height: 1.35;
+}
+
+.coach-scale {
+  position: relative;
+  display: block;
+  height: 6px;
+  margin: 6px 0 3px;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+
+.coach-scale::before {
+  content: '';
+  position: absolute;
+  left: 36%;
+  width: 28%;
+  height: 100%;
+  background: color-mix(in srgb, var(--ok) 60%, var(--bg));
+}
+
+.coach-scale > i {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 12px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.settings-part:disabled .coach-state {
+  color: var(--text-off);
+}
+
+.settings-part:disabled .coach-scale {
+  opacity: 0.4;
+}
+
+.coach-facts {
+  position: relative;
+  margin: 0;
+  padding: 4px 0 6px 14px;
+  font-size: 13px;
+  line-height: 22px;
+}
+
+/* The same line as a setting under another (settings-row-sub), going on into the next one */
+.coach-facts::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: -8px;
+  left: 0;
+  width: 2px;
+  background: var(--border-strong);
+}
+
+.coach-facts > div {
+  display: flex;
+  gap: 10px;
+}
+
+.coach-facts dt {
+  flex: 0 0 110px;
+  color: var(--text-dim);
+}
+
+.coach-facts dd {
+  margin: 0;
+}
+
 /* "Add app…" (AddAppWindow.tsx, mockup add-app-window.html B): a search box, the running apps on
    two lines each, "Choose a file…" at the bottom. One height, so searching never moves it. */
 .dialog.add-app {

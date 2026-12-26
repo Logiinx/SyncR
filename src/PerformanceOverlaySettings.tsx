@@ -5,6 +5,7 @@ import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
+import CoachSettings from './CoachSettings'
 import ShortcutRow from './ShortcutRow'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { DrawnGroup } from './SettingsDrawings'
@@ -37,6 +38,7 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
       />
       <fieldset className="settings-part" disabled={!settings.on}>
         <AdminHelperRow page="overlay" onShow={onShowHelper} />
+        <CoachSettings />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
         <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it.')} about={t('Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
         <ShortcutRow id="hideOverlay" label={t('Hide it')} desc={t('Until you press again, or the next game.')} />

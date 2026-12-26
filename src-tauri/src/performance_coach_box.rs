@@ -85,8 +85,10 @@ pub struct Say {
 #[derive(serde::Serialize, Clone, PartialEq, Debug)]
 pub struct Report {
   exe: String,
-  verdict: Option<&'static str>, // what it mostly was this time (None: not known yet), at these frames per second
-  shown: f64,
+  verdict: Option<&'static str>, // what it mostly was this time, or its balance once found (None: not known yet)
+  shown: f64, // then, on average: frames per second, the card's load in %, and what held them back
+  load: f64,
+  held: Option<&'static str>,
   minutes: f64, // played
   found: bool, // this time
   closed: bool,
@@ -105,7 +107,7 @@ impl Config {
 
 // One game, for as long as it's played with the same aim
 pub struct Talk {
-  exe: Option<String>, // None: a game that doesn't let Windows say its name. Nothing is kept of it.
+  exe: Option<String>, // None: no game, or one that doesn't let Windows say its name. Nothing is kept of it.
   coach: Coach,
   open: bool,
   by_itself: bool,
@@ -129,7 +131,7 @@ impl Talk {
     let last = known.and_then(|game| game.last.clone()).filter(|_| !opens);
     let coach = Coach::new(config.aim(exe.as_deref()));
     Talk {
-      exe, coach, open: opens, by_itself: opens, heard: false, sure: None, closes: None, last, until: None, closed: false, told: false, result: None,
+      exe: exe.filter(|_| game), coach, open: opens, by_itself: opens, heard: false, sure: None, closes: None, last, until: None, closed: false, told: false, result: None,
       reported: Duration::ZERO, report_now: false,
     }
   }
@@ -239,11 +241,13 @@ impl Talk {
       return None;
     }
     (self.report_now, self.reported) = (false, played);
-    let mostly = self.coach.mostly();
+    let went = self.coach.went();
     Some(Report {
       exe: self.exe.clone()?,
-      verdict: mostly.map(|(verdict, _)| verdict.name()),
-      shown: mostly.map_or(0.0, |(_, shown)| shown.round()),
+      verdict: went.map(|went| went.verdict.name()),
+      shown: went.map_or(0.0, |went| went.lately.shown.round()),
+      load: went.map_or(0.0, |went| went.lately.load.round()),
+      held: went.map(|went| went.lately.limit.name()),
       minutes: (played.as_secs_f64() / 6.0).round() / 10.0,
       found: self.coach.found(),
       closed: self.closed,
@@ -339,6 +343,7 @@ pub mod tests {
     assert_eq!((game.play(3, GOOD), game.play(300, HEAVY)), (None, None));
     let last = game.reports.last().unwrap();
     assert!(last.found && last.closed && !last.told && last.exe == "Game.exe", "{last:?}");
+    assert_eq!((last.verdict, last.shown, last.load, last.held), (Some("balanced"), 120.0, 95.0, Some("gpu")));
     // One a minute, and one for each change
     assert!((6..=14).contains(&game.reports.len()), "{:?}", game.reports.len());
   }
@@ -349,7 +354,8 @@ pub mod tests {
     // A result already, no name, no game
     assert_eq!(Playing::new(Some("Game.exe"), true, &quiet("")).play(60, HEAVY), None);
     assert_eq!(Playing::new(None, true, "").play(60, HEAVY), None);
-    assert_eq!(Playing::new(Some("chrome.exe"), false, "").play(60, HEAVY), None);
+    let mut browser = Playing::new(Some("chrome.exe"), false, "");
+    assert_eq!((browser.play(120, HEAVY), browser.reports.len()), (None, 0));
     // Closed by hand: told at once, and it stays closed until pressed again
     let mut game = Playing::new(Some("Game.exe"), true, "");
     game.play(40, HEAVY);

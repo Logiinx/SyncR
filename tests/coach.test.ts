@@ -8,13 +8,16 @@ vi.mock('../src/i18n', () => ({ t: (text: string, vars: Record<string, unknown> 
 let keys: string | undefined = 'Ctrl+Alt+T'
 vi.mock('../src/shortcuts', () => ({ workingShortcutText: () => keys, onShortcutsChange: () => {} }))
 let tell: (event: { payload: unknown }) => void = () => {}
+vi.mock('../src/appearance', () => ({ currentZoom: () => 1 }))
+const open = { apps: [] as object[], wanted: [20] }
+vi.mock('../src/openApps', async () => ({ ...(await vi.importActual<object>('../src/openApps')), askOpenApps: async () => open }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (_: string, run: typeof tell) => void (tell = run) }))
 const stored = new Map<string, string>([['syncr.coachGames', '[{"exe":"Old.exe","found":true,"quiet":true,"last":{"verdict":"heavy","shown":70}},{"broken":1},null]']])
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
-const { coachConfig, startCoach, withReport } = await import('../src/coach')
+const { IDEAL, LEAST, aimHighest, coachConfig, forgetGame, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
 
-const report = (more: object) => ({ exe: 'Game.exe', verdict: null, shown: 0, minutes: 1, found: false, closed: false, told: false, ...more })
+const report = (more: object) => ({ exe: 'Game.exe', verdict: null, shown: 0, load: 0, held: null, minutes: 1, found: false, closed: false, told: false, ...more })
 const after = (...reports: object[]) => reports.reduce<ReturnType<typeof withReport>>((list, more) => withReport(list, report(more)), [])[0]
 
 test('a game stays quiet once found or closed', () => {
@@ -38,6 +41,39 @@ test('a long session without its balance is said once', () => {
   expect(after({ found: true }, heavy, {}).last).toEqual(last)
 })
 
+test('a short session never replaces a result that is sure', () => {
+  const heavy = { verdict: 'heavy', shown: 70, load: 97, held: 'gpu' }
+  const room = { verdict: 'room', shown: 180, load: 60, held: 'cpu' }
+  const balanced = { verdict: 'balanced', shown: 120, load: 95, held: 'gpu', found: true }
+  expect(after({ minutes: 20 }).result).toBeUndefined()
+  expect(after({ ...heavy, minutes: 2 }).result).toMatchObject({ ...heavy, sure: false })
+  // Being tuned: the latest one counts
+  expect(after({ ...heavy, minutes: 2 }, { ...room, minutes: 5 }).result).toMatchObject(room)
+  expect(after(balanced, { ...room, minutes: 5 }, {}).result).toMatchObject({ verdict: 'balanced', sure: true })
+  expect(after(balanced, { ...room, minutes: 10 }).result).toMatchObject({ verdict: 'room', sure: true })
+  expect(after(balanced).played).toBeGreaterThan(Date.now() - 5000)
+})
+
+test('every verdict Rust has gets its words and its place on the scale', () => {
+  const rust = readFileSync('src-tauri/src/performance_coach.rs', 'utf8')
+  const verdicts = [...rust.matchAll(/Verdict::\w+ => "(\w+)"/g)].map(([, name]) => name)
+  expect(verdicts).toHaveLength(8)
+  const at = (verdict: string, shown = 120, load = 90, held = 'gpu') => onScale({ verdict, shown, load, held, goal: '', sure: true })
+  for (const verdict of verdicts) {
+    for (const held of ['gpu', 'cpu', 'fps']) expect(resultWords({ verdict, shown: 1, load: 1, held, goal: '', sure: true })?.join()).not.toMatch(/[{✓]|^$/)
+    for (const shown of [0, 40, 89, 500]) {
+      const place = at(verdict, shown, 50)
+      if (['balanced', 'top'].includes(verdict)) expect(place).toBe(50)
+      else if (['room', 'overIdeal'].includes(verdict)) expect(place > 64 && place <= 96).toBe(true)
+      else expect(place >= 4 && place < 36).toBe(true)
+    }
+  }
+  expect(at('heavy', 85)).toBeGreaterThan(at('heavy', 60))
+  expect(at('room', 120, 45)).toBeGreaterThan(at('room', 120, 75))
+  expect(resultWords({ verdict: 'room', shown: 1, load: 1, held: 'fps', goal: '', sure: true })?.[1]).toMatch('same frames')
+  expect(resultWords({ verdict: 'something newer', shown: 1, load: 1, held: 'gpu', goal: '', sure: true })).toBeUndefined()
+})
+
 test('one line per game, the last played first, the rest kept', () => {
   const list = [{ exe: 'Other.exe' }, { exe: 'GAME.exe', highest: true }]
   expect(withReport(list, report({}))).toMatchObject([{ exe: 'GAME.exe', highest: true }, { exe: 'Other.exe' }])
@@ -47,11 +83,13 @@ test('Rust gets what it knows', () => {
   let sent = 0
   startCoach(() => sent++)
   expect(coachConfig().games).toEqual([{ exe: 'Old.exe', highest: false, quiet: true, last: { verdict: 'heavy', shown: 70 } }])
-  tell({ payload: report({ closed: true, verdict: 'heavy', shown: 70, minutes: 20 }) })
+  tell({ payload: report({ closed: true, verdict: 'heavy', shown: 70, load: 97, held: 'gpu', minutes: 20 }) })
   expect(sent).toBe(1)
   // Never found: its last session isn't worth a word
   expect(coachConfig().games[0]).toEqual({ exe: 'Game.exe', highest: false, quiet: true, last: null })
   expect(JSON.parse(stored.get('syncr.coachGames')!)).toHaveLength(2)
+  const [first] = JSON.parse(stored.get('syncr.coachGames')!)
+  expect(resultOf(first)).toMatchObject({ verdict: 'heavy', held: 'gpu' })
 
   const rust = readFileSync('src-tauri/src/performance_coach_box.rs', 'utf8')
   const names = (block: string) => [...rust.split(block)[1].split('\n}')[0].matchAll(/^ {2}(\w+)[,:]/gm)].map(([, name]) => name)
@@ -60,6 +98,45 @@ test('Rust gets what it knows', () => {
   expect(['messages', ...Object.keys(words)].sort()).toEqual(names('struct Words {').map((name) => name.replace(/_(\w)/g, (_, letter) => letter.toUpperCase())).sort())
   // {n} is left only where Rust fills it
   expect(Object.entries(messages).filter(([, texts]) => texts.join().includes('{')).map(([name]) => name)).toEqual(['lastSlow', 'lastRoom', 'lastFaster'])
+})
+
+test('its page changes what Rust gets', async () => {
+  let sent = 0
+  startCoach(() => sent++)
+  const config = (exe: string) => coachConfig().games.find((game) => game.exe === exe)
+  const kept = () => JSON.parse(stored.get('syncr.coachGames')!)
+  // Another aim: starts afresh, its result waits
+  expect(config('Game.exe')?.quiet).toBe(true)
+  aimHighest('game.exe', true)
+  expect(config('Game.exe')).toEqual({ exe: 'Game.exe', highest: true, quiet: false, last: null })
+  expect(resultOf(kept()[0])).toBeUndefined()
+  aimHighest('Game.exe', false)
+  expect(resultOf(kept()[0])).toMatchObject({ verdict: 'heavy' })
+  // The two numbers: "ideally" stays above
+  saveCoach({ least: 120 })
+  expect(coachConfig()).toMatchObject({ least: 120, ideal: 160 })
+  expect(resultOf(kept()[0])).toBeUndefined()
+  expect(config('Old.exe')).toMatchObject({ quiet: true, last: null })
+  for (const least of LEAST) {
+    saveCoach({ ideal: 40 })
+    saveCoach({ least })
+    expect(coachConfig().ideal).toBeGreaterThan(least)
+    expect(IDEAL).toContain(coachConfig().ideal)
+  }
+  saveCoach({ least: 90, ideal: 160 })
+  expect(resultOf(kept()[0])).toMatchObject({ verdict: 'heavy' })
+  // Its name and icon come once, from its window
+  open.apps = [{ exe: 'GAME.exe', name: 'GameSteam', title: ' My Game ', icons: { 20: 'data:image/png,a' } }]
+  tell({ payload: report({}) })
+  await vi.waitFor(() => expect(kept()[0]).toMatchObject({ exe: 'Game.exe', name: 'My Game', icons: { 20: 'data:image/png,a' } }))
+  open.apps = [{ exe: 'Game.exe', name: 'GameSteam', title: 'Loading', icons: { 20: 'data:image/png,a', 30: 'data:image/png,b' } }]
+  tell({ payload: report({}) })
+  open.wanted = [30]
+  await readGameIcons()
+  expect(kept()[0]).toMatchObject({ name: 'My Game', icons: { 30: 'data:image/png,b' } })
+  sent = 0
+  forgetGame('game.exe')
+  expect([sent, kept().map((game: { exe: string }) => game.exe)]).toEqual([1, ['Old.exe']])
 })
 
 test('no keys, no words about them', () => {

@@ -20,6 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Nouveau :** Overlay de performances : un coach dit quoi changer dans les réglages d’un jeu (PC uniquement)
 - **Nouveau :** Ctrl+Alt+T dans un jeu l’ouvre ; tout seul dans un nouveau, jusqu’à l’équilibre (PC uniquement)
+- **Nouveau :** la même page liste vos jeux : comment chacun tourne, quoi faire (PC uniquement)
 - **Nouveau :** Overlay de performances : « Limité par » dit si c’est le GPU, le CPU ou une limite (PC uniquement)
 - **Amélioré :** téléphone : la mini-télécommande du purificateur confirme par une petite ligne
 - **Amélioré :** plus de noms coupés s’affichent en entier au survol
