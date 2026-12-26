@@ -14517,6 +14517,12 @@ button.history-row.selected {
   align-self: stretch;
 }
 
+/* Follow and Group by on a channel's page: as high as the others there, not as the folder buttons */
+.video-toolbar .video-chip {
+  height: auto;
+  align-self: stretch;
+}
+
 /* The clock while Watched is open: blue, like a playlist's order button when on */
 .video-toolbar .reminders-refresh.on,
 .video-toolbar .reminders-refresh.on:hover {
