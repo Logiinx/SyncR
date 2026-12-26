@@ -265,9 +265,8 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
 // in Rewatch (kept), it stays there grayed once watched. In Rewatch: when it was last watched.
 // Beside the picture: title (2 lines), then the channel's picture beside its name and the line with
 // the date and extras; the row is as high as its picture. New: a blue dot after the date, not once started (its bar shows it). In the
-// Queue group (queued: that group's id): a card, dragged only to change its place in the Queue: a big
-// one has its title, the time left and who it's from on the picture, a small one its title under it
-// (when Twitch deletes it too, when soon). A playlist's video shows its playlist (from) instead of its channel; one of
+// Queue group (queued: that group's id): a card, dragged only to change its place in the Queue: its
+// title, who it's from and the time left under the picture (when Twitch deletes it too, when soon). A playlist's video shows its playlist (from) instead of its channel; one of
 // Rewatch's in To watch's group (ofRewatch) gets a ↻ icon, Music's a music note. after: the videos after it in its list, for ⏭.
 // toQueue: it can be dragged into the Queue (videoDrag.ts); a playlist's video only there.
 // Picking several videos (Ctrl+click, Shift+click a range; user, 2026-11-18): a row's part of it.
