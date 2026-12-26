@@ -634,7 +634,7 @@ function noteFor(video: PlayableVideo, way: Way) {
 // What the bar shows (public/video-bar.html): it has its own storage and no access to the app's
 // translations or colors, so it gets them in its address.
 function barData(video: PlayableVideo, way: Way) {
-  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-red', '--text-green', '--text-blue', '--accent'])
+  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-red', '--text-green', '--text-blue', '--accent', '--error'])
   const data = {
     title: video.title,
     live: !!video.live, // the badge before the title

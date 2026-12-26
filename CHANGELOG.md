@@ -8,7 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** New and Rewatch’s buttons: hover for their total time, like the others
 - **Fixed:** a channel’s page says again where you have each video: folder, Queue, watched
 - **Fixed:** chat over the video on the left: skip and “Back” buttons no longer cover it
-- **Small fixes:** stray “·” on playlists, folder menus, hover cards’ setting, button looks
+- **Small fixes:** stray “·” on playlists, folder and player menus, button looks
 
 ## [3.3.0] - 2026-12-26
 

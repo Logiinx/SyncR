@@ -8,7 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** boutons Nouveautés et À revoir : leur durée totale au survol
 - **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
 - **Corrigé :** chat sur la vidéo, à gauche : les boutons passer et « Retour » ne le couvrent plus
-- **Petites corrections :** « · » en trop sur les playlists, menus des dossiers, réglage des cartes au survol, boutons
+- **Petites corrections :** « · » en trop sur les playlists, menus des dossiers et du lecteur, boutons
 
 ## [3.3.0] - 2026-12-26
 
