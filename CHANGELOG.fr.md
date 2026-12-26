@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** « Noter à 12:34… » garde l’image exacte ; une carte par vidéo dans une note
 - **Amélioré :** boutons Nouveautés et À revoir : leur durée totale au survol
 - **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
 - **Corrigé :** chat sur la vidéo, à gauche : les boutons passer et « Retour » ne le couvrent plus

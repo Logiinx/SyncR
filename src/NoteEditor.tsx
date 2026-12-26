@@ -219,8 +219,8 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
     // Text from the quick card goes in here, not in the saved note under this editor. Asked again
     // after a save that failed, it's in already: only saved.
     const added = new Set<string>()
-    const stopAdding = onAddToNote(note.id, async (id, text, saved) => {
-      if (!added.has(id) && !addToEditor(editor, text, saved)) return false
+    const stopAdding = onAddToNote(note.id, async (id, what, saved) => {
+      if (!added.has(id) && !addToEditor(editor, what, saved)) return false
       added.add(id)
       window.clearTimeout(saveTimer.current)
       saveTimer.current = undefined

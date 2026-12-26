@@ -13,7 +13,12 @@ import type { Editor } from '@tiptap/react'
 // Text added at the end of a note by the quick card (addToNote.ts, quickCardSave.ts): nothing that
 // was in the note may ever change.
 
-vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
+vi.mock('../src/i18n', () => ({ t: (text: string) => text, currentLanguage: () => 'en', locale: () => 'en', plural: (_: number, one: string) => one }))
+vi.mock('../src/videoPlayer', () => ({ momentLink: () => '' }))
+vi.mock('../src/videoLinks', () => ({ openLinkOrPlay: () => {}, playsHere: () => false }))
+const addAttachment = vi.hoisted(() => vi.fn(async (_file: Blob) => ({ id: 'shot-1', width: 640, height: 360 })))
+vi.mock('../src/image', () => ({ copyImage: () => {}, showAttachment: () => () => {}, addAttachment }))
+vi.mock('../src/links', () => ({ openLink: () => {} }))
 vi.mock('../src/autoSync', () => ({ syncSoon: () => {} }))
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false, invoke: async () => null }))
 vi.stubGlobal('window', new EventTarget())
@@ -21,9 +26,11 @@ vi.stubGlobal('window', new EventTarget())
 const { addToEditor, addToNote, onAddToNote, withText } = await import('../src/addToNote')
 const { db, saveNoteContent } = await import('../src/db')
 const { saveQuickText } = await import('../src/quickCardSave')
+const { VideoMoment, VideoMoments } = await import('../src/momentsCard')
 
 const schema = getSchema([
   StarterKit, Details, DetailsSummary, DetailsContent, TaskList, TaskItem.configure({ nested: true }), Table, TableRow, TableCell, TableHeader,
+  VideoMoments, VideoMoment,
 ])
 type Blocks = JSONContent[]
 const p = (text = ''): JSONContent => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' })
@@ -222,26 +229,84 @@ describe('saving', () => {
     expect((await db.notes.get('n'))!.text).toBe('Shopping\ntyped last\n\nmilk')
   })
 
-  const moment = { title: 'Boss run', url: 'https://youtu.be/abcdefghijk?t=754', at: '12:34' }
-  const address = { type: 'paragraph', content: [{ type: 'text', text: moment.url, marks: [{ type: 'link', attrs: { href: moment.url } }] }] }
+  const info = { video: 'youtube-abcdefghijk', title: 'Boss run', channel: 'Someone', published: 5 }
+  const moment = { title: 'Boss run', url: 'https://youtu.be/abcdefghijk?t=754', at: '12:34', card: { ...info, at: 754, shot: '/9j/', picture: 'https://i.ytimg.com/a.jpg' } }
+  const saved = (words: string[], image: string | null = 'shot-1', at = 754) => ({
+    type: 'videoMoment', attrs: { at, image, picture: image ? null : 'https://i.ytimg.com/a.jpg' }, content: words.map(p),
+  })
+  const cardOf = (...content: Blocks) => ({ type: 'videoMoments', attrs: info, content })
 
-  it('a moment of a video goes under the words, as a link of its own', async () => {
+  it('a moment of a video is a card, the words in it, with its picture', async () => {
     await add('n', doc(p('Shopping')))
-    await saveQuickText({ id: 'h1', text: 'Dodge left', note: 'n', moment })
-    expect((await db.notes.get('n'))!.content).toEqual(doc(p('Shopping'), p(), p('Dodge left'), address))
-    await saveQuickText({ id: 'h2', text: 'Dodge left', moment })
-    expect((await db.cards.get('h2'))!.content).toEqual(doc(p('Dodge left'), address))
+    await saveQuickText({ id: 'h1', text: 'Dodge left\nthen jump', note: 'n', moment })
+    const one = cardOf(saved(['Dodge left', 'then jump']))
+    expect(await db.notes.get('n')).toMatchObject({ content: doc(p('Shopping'), p(), one, p()), text: 'Shopping\n\nBoss run · Someone\n12:34 Dodge left\nthen jump\n' })
+    await saveQuickText({ id: 'h2', text: 'Dodge left\nthen jump', moment })
+    expect(await db.cards.get('h2')).toMatchObject({ content: doc(one), text: 'Boss run · Someone\n12:34 Dodge left\nthen jump' })
+    expect(await addAttachment.mock.calls[0][0].text()).toHaveLength(3)
   })
 
-  it('a moment without words is only its link', async () => {
+  it('a moment without words still has an empty line for them', async () => {
     await saveQuickText({ id: 'i1', text: '', moment })
-    expect((await db.cards.get('i1'))!.content).toEqual(doc(address))
+    expect((await db.cards.get('i1'))!.content).toEqual(doc(cardOf(saved(['']))))
   })
 
-  it('link cards off: the video’s title too', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => '{"style":"off"}' })
-    await saveQuickText({ id: 'j1', text: 'Dodge left', moment })
-    vi.stubGlobal('localStorage', undefined)
-    expect((await db.cards.get('j1'))!.content).toEqual(doc(p('Dodge left'), p('Boss run'), address))
+  it('no picture, or one that can’t be kept: the video’s own', async () => {
+    await saveQuickText({ id: 'j1', text: 'x', moment: { ...moment, card: { ...moment.card, shot: null } } })
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    addAttachment.mockRejectedValueOnce(new Error('disk full'))
+    await saveQuickText({ id: 'j2', text: 'x', moment })
+    for (const id of ['j1', 'j2']) expect((await db.cards.get(id))!.content).toEqual(doc(cardOf(saved(['x'], null))))
+  })
+})
+
+describe('another moment of a video already in the note', () => {
+  const moment = (at: number, text = ''): JSONContent => ({ type: 'videoMoment', attrs: { at, image: null, picture: null }, content: [p(text)] })
+  const card = (video: string, ...content: Blocks): JSONContent => ({ type: 'videoMoments', attrs: { video, title: `About ${video}`, channel: null, published: null }, content })
+  const times = (content: JSONContent): number[] => (content.type === 'videoMoment' ? [content.attrs!.at] : (content.content ?? []).flatMap(times))
+
+  it('joins its card, by time, also in a section; nothing else changes, open or not', () => {
+    const other = card('twitch-2', moment(5, 'other'))
+    const at = fc.integer({ min: 1, max: 30 })
+    fc.assert(
+      fc.property(fc.array(at, { minLength: 1, maxLength: 5 }), at, fc.boolean(), word, (all, time, inSection, text) => {
+        const old = card('twitch-1', ...all.sort((a, b) => a - b).map((one) => moment(one, 'old')))
+        const before = asNote(doc(p('one'), other, inSection ? section('s', p('in'), old) : old, p('end')))
+        const added = card('twitch-1', moment(time, text))
+        const after = withText(before, added)!
+        const editor = open(before.content)
+        expect(addToEditor(editor, added, before.content)).toBe(true)
+        expect(asNote(editor.state.doc.toJSON())).toEqual(asNote(after.content))
+        expect(after.text).toBe(asNote(after.content).text)
+        expect(times(after.content)).toEqual([5, ...[...all, time].sort((a, b) => a - b)])
+        // Taken out again, the note is what it was
+        undo(editor.state, editor.view.dispatch)
+        expect(editor.state.doc.toJSON()).toEqual(before.content)
+      }),
+      { numRuns: 300 },
+    )
+  })
+
+  it('at the same second: after the one there', () => {
+    const note = asNote(doc(card('twitch-1', moment(7, 'first'))))
+    expect(withText(note, card('twitch-1', moment(7, 'second')))!.text).toBe('About twitch-1\n0:07 first\n0:07 second')
+  })
+
+  it('another video gets a card of its own at the end, the same in the open note', () => {
+    const before = asNote(doc(p('one'), card('twitch-1', moment(7))))
+    const added = card('twitch-2', moment(3, 'new'))
+    const editor = open(before.content)
+    expect(addToEditor(editor, added, before.content)).toBe(true)
+    expect(blocks(editor)).toEqual([...before.content.content!, p(), added, p()])
+    expect(withText(before, added)).toEqual({ content: editor.state.doc.toJSON(), text: asNote(editor.state.doc.toJSON()).text })
+  })
+
+  it('an extension that would change something else: the open note is left alone', () => {
+    const meddler = new Plugin({ appendTransaction: (trs, _old, state) => (trs.some((tr) => tr.docChanged) && state.doc.textContent.startsWith('one') ? state.tr.insertText('X', 1) : null) })
+    const before = doc(p('one'), card('twitch-1', moment(7)))
+    const editor = open(before, [meddler])
+    const was = blocks(editor)
+    expect(addToEditor(editor, card('twitch-1', moment(9)), null)).toBe(false)
+    expect(blocks(editor)).toEqual(was)
   })
 })

@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import type { JSONContent } from '@tiptap/react'
 import { addToNote } from './addToNote'
 import { isLocked, onLockChange } from './appLock'
 import { syncSoon } from './autoSync'
+import { fromBase64 } from './base64'
 import { createCard, db, noteTitle } from './db'
 import { t } from './i18n'
+import { addAttachment } from './image'
 import { read, write } from './localState'
+import { momentsText, type MomentsVideo } from './momentsCard'
 import { isPcApp } from './platform'
 import { textDoc } from './textDoc'
 
@@ -80,19 +84,32 @@ export interface QuickText {
   moment?: Moment | null
 }
 
-// A moment of the video in the player ("Note at 12:34…", videoPlayer.ts)
+// A moment of the video in the player ("Note at 12:34…", videoPlayer.ts). The box shows its title
+// and time, and gives the whole of it back with the words.
 export interface Moment {
   title: string
   url: string // plays from that second
   at: string // "12:34"
+  card: MomentsVideo & {
+    at: number // seconds
+    shot: string | null // the picture being watched (a JPEG, in base64)
+    picture: string | null // without one: the address of the video's own picture
+  }
 }
 
-// The moment under the text: its address on a line of its own, which shows as a link card with the
-// time (linkPreviews.ts, which keeps this setting). Link cards off here: its title above it.
-function withMoment(text: string, moment?: Moment | null) {
-  if (!moment) return text
-  const noCards = read<{ style?: string }>('syncr.linkPreviews', {}).style === 'off'
-  return [text, noCards && moment.title, moment.url].filter(Boolean).join('\n')
+// The moment as a card of its own (momentsCard.ts), the words in it. A picture that can't be kept
+// doesn't stop the note: the video's own then.
+async function momentCard(words: string, { card: { at, shot, picture, ...video } }: Moment): Promise<JSONContent> {
+  let image: string | null = null
+  if (shot) {
+    try {
+      image = (await addAttachment(new Blob([fromBase64(shot)], { type: 'image/jpeg' }))).id
+    } catch (error) {
+      console.error('Picture of a moment not kept', error)
+    }
+  }
+  const moment = { type: 'videoMoment', attrs: { at, image, picture: image ? null : picture }, content: textDoc(words).content }
+  return { type: 'videoMoments', attrs: { ...video }, content: [moment] }
 }
 
 // Where each saved text went, by its id
@@ -100,18 +117,19 @@ const saved = new Map<string, string>()
 
 // Saves it and tells where it went, in the badge's words. A note that's gone, or that couldn't
 // take the text without changing something else in it: a Board card instead.
-export async function saveQuickText({ id, text: words, note: noteId, moment }: QuickText) {
+export async function saveQuickText({ id, text, note: noteId, moment }: QuickText) {
   const before = saved.get(id)
   if (before) return before
-  const text = withMoment(words, moment)
+  const added = moment ? await momentCard(text, moment) : text
   let place = t('Board')
   const note = noteId ? await db.notes.get(noteId) : undefined
-  if (note && (await addToNote(note.id, id, text))) {
+  if (note && (await addToNote(note.id, id, added))) {
     const name = noteTitle(note)
     place = name.length > BADGE_MAX ? `${name.slice(0, BADGE_MAX).trimEnd()}…` : name
   } else {
     if (noteId) place = (await db.notes.get(noteId)) ? t('Board (note not changed)') : t('Board (note not found)')
-    await createCard({ id, content: textDoc(text), text, priority: false })
+    const card = typeof added === 'string' ? { content: textDoc(added), text: added } : { content: { type: 'doc', content: [added] }, text: momentsText(added) }
+    await createCard({ id, ...card, priority: false })
   }
   saved.set(id, place)
   return place

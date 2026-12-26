@@ -195,7 +195,7 @@ const controls = playerControls({
     // And its speed (video_window.rs /speed)
     speedChosen: (rate) => fetch(`https://syncr-video.localhost/speed?rate=${Math.round(rate * 100)}&video=twitch-${encodeURIComponent(videoId)}`, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}),
     // "Note at 12:34…" (video_window.rs /moment)
-    noteMoment: (at) => fetch(`/moment?t=${at}&video=twitch-${encodeURIComponent(videoId)}`, { cache: 'no-store' }).catch(() => controls.momentDone()),
+    noteMoment: (at, picture) => fetch(`/moment?t=${at}&video=twitch-${encodeURIComponent(videoId)}`, { method: 'POST', body: picture, cache: 'no-store' }).catch(() => controls.momentDone()),
     startedAt: () => streamStart,
     skimming: (seconds, forward) => skimTo(seconds, forward),
     smoothJumps: true, // the sound fades around each jump (controls.js, FADE)

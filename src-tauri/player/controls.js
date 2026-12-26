@@ -11,8 +11,9 @@
 //   hooks: { fillTip, startedAt: () => when the stream started (ms) or null (the time of day, Go to's times of day), menu({ title, row, pick, choices, panel, element }): its part of the ⚙️ menu,
 //            keys: { key: action }, keyHelp: { key: its text in ⚙️ → Keyboard shortcuts }, keepShowing,
 //            beforeMenu, pictureClick: () => true when it did something,
-//            noteMoment(seconds): "Note at…" was clicked (the video is paused by then); the app
-//            calls momentDone() once its box is closed,
+//            noteMoment(seconds, picture): "Note at…" was clicked (the video is paused by then), with
+//            the picture shown at that second (a JPEG's bytes, null: none); the app calls
+//            momentDone() once its box is closed,
 //            skimming(seconds, forward): a quick jump (5 s buttons, arrows, number keys) heads there,
 //            pictureWhileJumping(seconds): true when that spot has its own preview picture (the tip
 //            shows it while a quick jump loads: YouTube),
@@ -1006,10 +1007,32 @@ function playerControls(env, media) {
   // Once it's closed, or couldn't open, the video goes on if it was playing.
   let playAfterNote = false
   let goneOnAt = -1000
-  function noteMoment(at) {
+  async function noteMoment(at, shot) {
     playAfterNote = !media.paused()
     if (playAfterNote) media.pause()
-    hooks.noteMoment(at)
+    hooks.noteMoment(at, await jpegOf(shot))
+  }
+  // The picture on screen, kept as the menu opens: the video goes on under it. 640 px at most.
+  function takeShot() {
+    const { videoWidth, videoHeight } = video
+    if (!videoWidth || video.readyState < 2) return null
+    const scale = Math.min(1, 640 / Math.max(videoWidth, videoHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(videoWidth * scale)
+    canvas.height = Math.round(videoHeight * scale)
+    const context = canvas.getContext('2d')
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    return canvas
+  }
+  // null when the browser refuses to give it: the note goes without
+  async function jpegOf(shot) {
+    try {
+      const blob = shot && await new Promise((done) => shot.toBlob(done, 'image/jpeg', 0.85))
+      return blob ? await blob.arrayBuffer() : null
+    } catch {
+      return null
+    }
   }
   function momentDone() {
     if (playAfterNote && media.paused()) {
@@ -1042,7 +1065,10 @@ function playerControls(env, media) {
     }
     line('copy', labels.copyLink, () => copyText(media.link()))
     line('clock', (labels.copyLinkAt || '{time}').replace('{time}', clock(at)), () => copyText(media.link(at)), at > 0)
-    if (hooks.noteMoment && labels.noteAt) line('note', labels.noteAt.replace('{time}', clock(at)), () => noteMoment(at), at > 0)
+    if (hooks.noteMoment && labels.noteAt) {
+      const shot = at > 0 ? takeShot() : null
+      line('note', labels.noteAt.replace('{time}', clock(at)), () => noteMoment(at, shot), at > 0)
+    }
     // Teaches the channel its waiting screen by hand (startSkip.js): { allowed, hint, run() }, or none
     const remember = hooks.rememberStart?.()
     if (remember) line('skipStart', labels.rememberStart, remember.run, remember.allowed, remember.hint)

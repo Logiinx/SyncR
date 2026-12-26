@@ -693,7 +693,8 @@ pub fn run() {
       let from = context.webview_label().to_string();
       let uri = request.uri().clone();
       let range = request.headers().get("Range").and_then(|value| value.to_str().ok()).map(str::to_owned);
-      tauri::async_runtime::spawn(async move { responder.respond(video_window::player_answer(app, from, uri, range).await) });
+      let sent = request.into_body();
+      tauri::async_runtime::spawn(async move { responder.respond(video_window::player_answer(app, from, uri, range, sent).await) });
     })
     // "Save as" window for an email's attached files (save_attachment)
     .plugin(tauri_plugin_dialog::init())

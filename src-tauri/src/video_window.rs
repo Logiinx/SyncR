@@ -216,8 +216,15 @@ fn query_value<'a>(uri: &'a tauri::http::Uri, name: &str) -> Option<&'a str> {
   uri.query()?.split('&').find_map(|pair| pair.split_once('=').filter(|(key, _)| *key == name)).map(|(_, value)| value)
 }
 
-// from: the label of the page asking
-pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http::Uri, range: Option<String>) -> tauri::http::Response<Vec<u8>> {
+// The picture sent with "Note at 12:34…" (controls.js, about 40 KB), as text. Anything else than a
+// small JPEG: none. Only its first bytes are checked: the app shows it as a picture, nothing more.
+fn moment_picture(sent: &[u8]) -> Option<String> {
+  use base64::{engine::general_purpose::STANDARD, Engine};
+  (sent.starts_with(&[0xFF, 0xD8, 0xFF]) && sent.len() <= 1_000_000).then(|| STANDARD.encode(sent))
+}
+
+// from: the label of the page asking. sent: the body of its question (only /moment has one).
+pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http::Uri, range: Option<String>, sent: Vec<u8>) -> tauri::http::Response<Vec<u8>> {
   use tauri::http::Response;
   use tauri::Emitter;
   let answer = |status: u16, kind: &str, body: Vec<u8>| {
@@ -379,15 +386,15 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
       return answer(204, "text/plain", Vec::new());
     }
     // "Note at 12:34…" (controls.js): the quick card's box, about that second of the open video. Also
-    // open to any site in the window: it only counts with the player in front, only a number and the
-    // video's id pass (the title and the link come from the app, which only takes the open video),
-    // and nothing is saved without Enter in the box. The video waits for moment_done.
+    // open to any site in the window: it only counts with the player in front, only a number, the
+    // video's id and a small picture pass (the title and the link come from the app, which only takes
+    // the open video), and nothing is saved without Enter in the box. The video waits for moment_done.
     "/moment" => {
       let at = query_value(&uri, "t").and_then(|t| t.parse::<u32>().ok()).filter(|t| (1..1_000_000).contains(t));
       let video = query_value(&uri, "video").filter(|id| id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
       match (at, video) {
         (Some(at), Some(video)) if from == VIDEO_SITE && player_in_front(&app) && !super::quick_card::locked() => {
-          let _ = app.emit_to("main", "video-moment", serde_json::json!({ "at": at, "video": video }));
+          let _ = app.emit_to("main", "video-moment", serde_json::json!({ "at": at, "video": video, "shot": moment_picture(&sent) }));
         }
         _ => moment_done(&app, false),
       }

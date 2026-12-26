@@ -7,9 +7,10 @@ import { locale, t } from './i18n'
 import { openLink } from './links'
 import { read, write } from './localState'
 import { addOrFindVideo, channelKey, followOfChannel, loadFollowsNow, markOpened, setFollowStartSkip, setWatched, watchWatched } from './video'
-import { askNextPart, knownNextPart, PART_GAP } from './videoParts'
+import { askNextPart, knownNextPart, knownVideo, PART_GAP } from './videoParts'
 import { nextInPlaylist } from './videoPlaylists'
 import { realPicture } from './videoPicture'
+import type { Moment } from './quickCardSave'
 import { findPov, povNames, sameMoment, startOf, type PovFound } from './videoPov'
 import { nearlyDone, resumePosition, savePosition, videoClock } from './videoPositions'
 import { shortTitle } from './videoShortTitle'
@@ -836,6 +837,15 @@ export function momentLink(video: Pick<PlayableVideo, 'id' | 'platform'>, at: nu
     : `https://www.twitch.tv/videos/${id}?t=${Math.floor(at / 3600)}h${Math.floor((at % 3600) / 60)}m${at % 60}s`
 }
 
+// A moment of the open video, with all its card will show (momentsCard.ts): it stays readable once the
+// site has deleted the video
+async function momentOf(video: PlayableVideo, at: number, shot: string | null): Promise<Moment> {
+  const start = povFrom ? povStart : null // a POV found by its streamer isn't in the lists
+  const published = await knownVideo(video.id).then((known) => known?.published ?? start, () => start)
+  const card = { video: video.id, title: video.title, channel: headerData(video).channel || null, published, at, shot, picture: realPicture(video.thumbnail) }
+  return { title: video.title, url: momentLink(video, at), at: videoClock(at), card }
+}
+
 // The bar's clicks that need the app. Listens from the first video on.
 let listening = false
 function listenToBar() {
@@ -911,10 +921,10 @@ function listenToBar() {
   void listen<{ rate: number; video: string }>('video-speed', ({ payload: { rate, video } }) => {
     if (current?.id === video) saveSpeed(current, rate / 100)
   })
-  // "Note at 12:34…" (video_window.rs /moment): the quick card's box opens over the video, with its
-  // title and its link at that second. Not the open video's: null, the player just goes on.
-  void listen<{ at: number; video: string }>('video-moment', ({ payload: { at, video } }) => {
-    const moment = current?.id === video && currentWay === 'own' ? { title: current.title, url: momentLink(current, at), at: videoClock(at) } : null
+  // "Note at 12:34…" (video_window.rs /moment): the quick card's box opens over the video, about that
+  // second and with the picture shown then. Not the open video's: null, the player just goes on.
+  void listen<{ at: number; video: string; shot: string | null }>('video-moment', async ({ payload: { at, video, shot } }) => {
+    const moment = current?.id === video && currentWay === 'own' ? await momentOf(current, at, shot) : null
     void invoke('quick_card_moment', { moment }).catch((error) => console.error('Note at a moment failed', error))
   })
   // Our own Twitch player found something worth saying (player.js). A site could fake this

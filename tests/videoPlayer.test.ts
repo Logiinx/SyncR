@@ -18,7 +18,8 @@ let watchedChange = (_watched: boolean) => {} // the open video's Watched mark, 
 const part = { id: 'twitch-456', platform: 'twitch' as const, title: 'Subathon, part 2 | !sub', channelId: 'c', url: 'https://www.twitch.tv/videos/456', thumbnail: null, watched: false, duration: 7200, live: true }
 let knownPart: typeof part | null = null
 let askedPart: { part: typeof part | null; end: number | null } = { part: null, end: 0 }
-vi.mock('../src/videoParts', () => ({ PART_GAP: 30 * 60_000, knownNextPart: async () => knownPart, askNextPart: async () => askedPart }))
+vi.mock('../src/videoParts', () => ({ PART_GAP: 30 * 60_000, knownNextPart: async () => knownPart, askNextPart: async () => askedPart, knownVideo: () => known() }))
+let known: () => Promise<{ published: number } | undefined> = async () => undefined
 vi.mock('../src/video', () => ({
   addOrFindVideo: async () => ({ video: { ...part, thumbnail: undefined } }),
   markOpened: async (id: string) => void opened.push(id),
@@ -575,10 +576,16 @@ test('the compressor: "Use on every channel" shares one choice, each channel kee
   expect(compressorGiven()).toEqual({ on: true, strength: 'none' })
 })
 
-test('Note at a moment: the open video’s title and its link at that second', async () => {
+test('Note at a moment: the open video’s title, its link at that second, and all its card needs', async () => {
   await openAndPlayTo(900)
-  send('video-moment', { at: 754, video: 'youtube-abcdefghijk' })
-  expect(calls.at(-1)).toEqual({ command: 'quick_card_moment', args: { moment: { title: 'A video', url: 'https://youtu.be/abcdefghijk?t=754', at: '12:34' } } })
+  const dates: [typeof known, number | null][] = [[async () => ({ published: 5 }), 5], [async () => undefined, null], [() => Promise.reject(new Error('closed')), null]]
+  for (const [answer, published] of dates) {
+    known = answer
+    send('video-moment', { at: 754, video: 'youtube-abcdefghijk', shot: '/9j/' })
+    await settle()
+    const card = { video: 'youtube-abcdefghijk', title: 'A video', channel: null, published, at: 754, shot: '/9j/', picture: null }
+    expect(calls.at(-1)).toEqual({ command: 'quick_card_moment', args: { moment: { title: 'A video', url: 'https://youtu.be/abcdefghijk?t=754', at: '12:34', card } } })
+  }
 })
 
 test('Note at a moment of another video: no box, the player goes on', async () => {

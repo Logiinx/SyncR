@@ -40,6 +40,7 @@ pub struct Moment {
   title: String,
   url: String, // plays from that second
   at: String,  // "12:34"
+  card: serde_json::Value, // what its card needs (videoPlayer.ts to quickCardSave.ts), only passed on
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

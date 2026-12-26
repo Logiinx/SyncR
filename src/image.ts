@@ -41,7 +41,7 @@ async function prepareImage(file: Blob): Promise<{ blob: Blob; width: number; he
 }
 
 // Saves an image on this device and returns what the note needs to show it.
-async function addAttachment(file: Blob) {
+export async function addAttachment(file: Blob) {
   const { blob, width, height } = await prepareImage(file)
   const id = crypto.randomUUID()
   await db.attachments.add({ id, blob: await readyBlob(blob), createdAt: Date.now() }) // readyBlob: see sealing.ts
