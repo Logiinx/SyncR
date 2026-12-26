@@ -1,29 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
-import { Blend, ChartLine, EyeOff, Flame, Fullscreen, LayoutList, ListChecks, Lock, MousePointerClick, Palette, Pin, Scaling, Settings, Square, Thermometer, Timer } from 'lucide-react'
+import { ChartLine, Flame, LayoutList, ListChecks, MousePointerClick, Settings, Thermometer, Timer } from 'lucide-react'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import { percentText, secondsText, t } from './i18n'
-import { BACKGROUNDS, CLICK_THROUGH, FRAMES, type HardwareSettings, LOOKS, type MenuChoice, SIZES, SPEEDS, THEMES, WIDGET_GROUPS, clickThroughAbout, groupName, sensorLabel, storedHardware } from './hardware'
+import { secondsText, t } from './i18n'
+import { BACKGROUNDS, CLICK_THROUGH, FRAMES, LOOKS, type MenuChoice, SPEEDS, THEMES, WIDGET_GROUPS, clickThroughAbout, groupName, sensorLabel, storedHardware } from './hardware'
 import type { MenuProps } from './widgetMenu'
+import { useWidgetMenu } from './widgetMenuItems'
 
 // The Hardware widget's right-click menu, in the widgets' menu page (widgetMenu.tsx). It reads the
 // settings saved on this device (same origin as the main window) and sends each change to the
 // main window, which saves it (hardware.ts).
 export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps<MenuChoice> & { onGraph: () => void }) {
-  const [settings, setSettings] = useState<HardwareSettings>(storedHardware)
-
-  const change = (part: Partial<HardwareSettings>) => {
-    setSettings((now) => ({ ...now, ...part }))
-    void send('choice', { change: part })
-  }
-  // A look, theme, frame, background or size under the mouse shows on the widget at once. Leaving waits a moment, so
-  // going from one to the next doesn't flash the saved one in between.
-  const back = useRef<number | undefined>(undefined)
-  const preview = (part: Partial<HardwareSettings>) => (on: boolean) => {
-    clearTimeout(back.current)
-    if (on) void send('choice', { preview: part })
-    else back.current = window.setTimeout(() => void send('choice', { preview: null }), 100)
-  }
-  useEffect(() => () => clearTimeout(back.current), [])
+  const menu = useWidgetMenu(storedHardware, send)
+  const { settings, change } = menu
 
   // Every reading, under its hardware's name, as in Settings → Hardware
   const shown = WIDGET_GROUPS.flatMap(({ icon, sensors }) =>
@@ -37,9 +24,7 @@ export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps
     })),
   )
   const items: MenuItem[] = [
-    { label: t('Always on top'), icon: Pin, section: t('Window'), checked: settings.onTop, onClick: () => change({ onTop: !settings.onTop }) },
-    { label: t('Hide during full screen'), icon: Fullscreen, disabled: !settings.onTop, hint: settings.onTop ? undefined : t('Only when it’s always on top'), checked: settings.hideFullScreen, onClick: () => change({ hideFullScreen: !settings.hideFullScreen }) },
-    { label: t('Lock position and size'), icon: Lock, checked: settings.locked, onClick: () => change({ locked: !settings.locked }) },
+    ...menu.windowItems(),
     {
       label: t('Click-through'),
       icon: MousePointerClick,
@@ -55,18 +40,7 @@ export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps
     },
     { label: t('Graph'), icon: ChartLine, divider: true, section: t('Readings'), hint: t('The last hour or 24 hours. A left click on the widget opens it too.'), onClick: onGraph },
     { label: t('What to show'), icon: ListChecks, submenu: { title: t('What to show'), items: shown } },
-    {
-      label: t('Refresh every'),
-      icon: Timer,
-      submenu: {
-        title: t('Refresh every'),
-        items: SPEEDS.map((ms) => ({
-          label: secondsText(ms),
-          checked: settings.everyMs === ms,
-          onClick: () => change({ everyMs: ms }),
-        })),
-      },
-    },
+    menu.list(t('Refresh every'), Timer, 'everyMs', SPEEDS.map((ms) => [ms, () => secondsText(ms)] as const), false),
     {
       label: t('Temperatures in'),
       icon: Thermometer,
@@ -79,75 +53,13 @@ export default function HardwareMenu({ x, y, send, onGraph, onClose }: MenuProps
       },
     },
     { label: t('Hot colors'), icon: Flame, checked: settings.hot, onClick: () => change({ hot: !settings.hot }) },
-    {
-      label: t('Layout'),
-      icon: LayoutList,
-      divider: true,
-      section: t('Appearance'),
-      submenu: {
-        title: t('Layout'),
-        items: LOOKS.map(([look, label]) => ({
-          label: label(),
-          checked: settings.look === look,
-          onPreview: preview({ look }),
-          onClick: () => change({ look }),
-        })),
-      },
-    },
-    {
-      label: t('Theme'),
-      icon: Palette,
-      submenu: {
-        title: t('Theme'),
-        items: THEMES.map(([theme, label]) => ({
-          label: label(),
-          checked: settings.theme === theme,
-          onPreview: preview({ theme }),
-          onClick: () => change({ theme }),
-        })),
-      },
-    },
-    {
-      label: t('Frame'),
-      icon: Square,
-      submenu: {
-        title: t('Frame'),
-        items: FRAMES.map(([frame, label]) => ({
-          label: label(),
-          checked: settings.frame === frame,
-          onPreview: preview({ frame }),
-          onClick: () => change({ frame }),
-        })),
-      },
-    },
-    {
-      label: t('Opacity'),
-      icon: Blend,
-      submenu: {
-        title: t('Opacity'),
-        items: BACKGROUNDS.map((background) => ({
-          label: percentText(background),
-          checked: settings.background === background,
-          onPreview: preview({ background }),
-          onClick: () => change({ background }),
-        })),
-      },
-    },
-    {
-      label: t('Size'),
-      icon: Scaling,
-      submenu: {
-        title: t('Size'),
-        items: SIZES.map((size) => ({
-          label: percentText(size),
-          checked: settings.size === size,
-          onPreview: preview({ size }),
-          onClick: () => change({ size }),
-        })),
-      },
-    },
+    { ...menu.list(t('Layout'), LayoutList, 'look', LOOKS), divider: true, section: t('Appearance') },
+    menu.theme(THEMES),
+    menu.frame(FRAMES),
+    menu.opacity(BACKGROUNDS),
+    menu.size(),
     { label: t('Hardware monitor settings…'), icon: Settings, divider: true, onClick: () => void send('settings') },
-    { label: t('Hide widget'), icon: EyeOff, onClick: () => void send('choice', { hide: true }) },
+    menu.hide(),
   ]
 
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} />
