@@ -14,6 +14,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Petites corrections :** « · » en trop, menus des dossiers et du lecteur, boutons, nom de la file
 
 **Notes**
+- **Amélioré :** les cartes des vidéos et clips Twitch montrent leur vrai titre et leur image
 - **Corrigé :** sous une barre de mise à jour, une note courte s’ouvrait première ligne cachée
 
 **Application**

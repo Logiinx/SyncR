@@ -17,6 +17,7 @@ import { read, write } from './localState'
 import { shortDate } from './dates'
 import { svgIcon, type SvgIconName } from './svgIcons'
 import { siteLogo } from './siteLogos'
+import { shortTitle } from './videoShortTitle'
 import { animationsOn, growOpen, shrinkThen } from './animations'
 import { mainDomain } from './mainDomain'
 import { LinkCardSelector, type Range } from './selectLinkCards'
@@ -42,7 +43,7 @@ export interface LinkPreview {
   handle?: string | null // tweet
   likes?: number | null // tweet
   date?: number | null // tweet, video (released)
-  views?: number | null // video (YouTube, only through the owner's key)
+  views?: number | null // video (YouTube: only through the owner's key)
   score?: number | null // reddit: votes
   comments?: number | null // reddit (none for a comment)
 }
@@ -230,6 +231,13 @@ const UNUSED_FOR = 60 * DAY // a card not shown for that long is removed (shown 
 // Raised when the proxy's answers change: older cards are read again (shown meanwhile)
 const CACHE_VERSION = 3
 
+// A Twitch video's or clip's empty page, from before the proxy asked Twitch itself: only "Twitch" and
+// its slogan
+const isTwitchPage = (preview: LinkPreview) => preview.kind === 'page' && preview.site === 'Twitch' && preview.title === 'Twitch'
+// A card with something missing, asked again each day like a failed one: no title (YouTube's empty
+// pages, the same way), Twitch's empty page, or no picture (a stream still live: it comes at the end)
+const isUnfinished = (preview: LinkPreview | null) => !preview?.title || isTwitchPage(preview) || (preview.kind === 'video' && !preview.image)
+
 // In memory: undefined = not asked yet, null = no card (the link stays a link)
 const previews = new Map<string, LinkPreview | null>()
 const asking = new Set<string>()
@@ -331,9 +339,7 @@ async function ask(url: string) {
       previews.set(url, row.preview)
       redrawSoon()
       if (Date.now() - (row.usedAt ?? 0) > DAY) void db.linkPreviews.update(key, { usedAt: Date.now() })
-      // A card without a title (e.g. YouTube's empty pages, before the proxy asked YouTube itself)
-      // is asked again like a failed one
-      const fresh = Date.now() - row.fetchedAt < (row.preview?.title ? FRESH_FOR : RETRY_AFTER)
+      const fresh = Date.now() - row.fetchedAt < (isUnfinished(row.preview) ? RETRY_AFTER : FRESH_FOR)
       if (fresh && row.version === CACHE_VERSION) return
     }
     // No proxy set up: plain links, asked again once it is
@@ -346,8 +352,9 @@ async function ask(url: string) {
     if (!response.ok) return askLater(url)
     const answer = await response.json()
     const preview: LinkPreview | null = answer.error ? null : answer
-    // Keep an older card rather than replacing it with nothing (unless the proxy changed since)
-    if (!preview && row?.preview && row.version === CACHE_VERSION) return
+    // Keep an older card rather than replacing it with nothing (unless it says nothing either, or the
+    // proxy changed since)
+    if (!preview && row?.preview && !isTwitchPage(row.preview) && row.version === CACHE_VERSION) return
     await db.linkPreviews.put({ url: key, preview, fetchedAt: Date.now(), usedAt: Date.now(), version: CACHE_VERSION })
     previews.set(url, preview)
     redrawSoon()
@@ -399,11 +406,15 @@ const textFirst = (preview: LinkPreview) => postFirst() && preview.kind === 'twe
 // "Name @handle"
 const byline = (preview: LinkPreview) => `${preview.author ?? ''}${preview.handle ? ` @${preview.handle}` : ''}`.trim()
 
+// A Twitch title without the chat !commands at its end, as in the Video tab and on a moments card
+const videoTitle = ({ kind, site, title }: LinkPreview) =>
+  kind === 'video' && site === 'Twitch' && title ? shortTitle({ platform: 'twitch', title }) : title
+
 // What every style shows, from the preview: title and site
 function parts(href: string, preview: LinkPreview) {
   const tweet = preview.kind === 'tweet'
   return {
-    title: (textFirst(preview) ? preview.description : tweet && preview.handle ? byline(preview) : preview.title) ?? href,
+    title: (textFirst(preview) ? preview.description : tweet && preview.handle ? byline(preview) : videoTitle(preview)) ?? href,
     site: preview.site ?? hostOf(href),
   }
 }
@@ -415,7 +426,7 @@ function extrasLine(href: string, preview: LinkPreview, first?: string | HTMLEle
   const items: (string | HTMLElement)[] = first ? [first] : []
   const moment = momentOf(href)
   if (moment) items.push(moment)
-  // A YouTube video: "channel · date · 👁 views" (user's order)
+  // A YouTube or Twitch video: "channel · date · 👁 views" (user's order)
   if (preview.kind === 'video') return dotLine([...items, ...videoExtras(preview)])
   if (preview.stars != null) items.push(counted('star', preview.stars, '{count} star', '{count} stars'))
   if (preview.language) items.push(preview.language)

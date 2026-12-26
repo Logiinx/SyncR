@@ -14,6 +14,7 @@ All notable changes to SyncR. Newest version first.
 - **Small fixes:** stray “·”, folder and player menus, button looks, Queue wording
 
 **Notes**
+- **Better:** cards of Twitch videos and clips show their real title and picture
 - **Fixed:** under an update bar, a short note opened with its first line hidden
 
 **App**

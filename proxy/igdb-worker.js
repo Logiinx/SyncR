@@ -411,7 +411,7 @@ async function steam(env, endpoint, request) {
 // { error } when the page can't be read.
 // GitHub repos come from GitHub's API, posts on X (x.com, twitter.com, fxtwitter.com…) from
 // fxtwitter's API (X itself shows nothing to programs), Reddit from vxreddit (see
-// redditPreview), other pages from their meta tags.
+// redditPreview), YouTube and Twitch videos from their APIs, other pages from their meta tags.
 const PREVIEW_HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; SyncR-LinkPreview/1.0)' }
 const TWEET_HOSTS = ['x.com', 'twitter.com', 'fxtwitter.com', 'fixupx.com', 'vxtwitter.com', 'fixvx.com']
 // GitHub's white logo (its usual one is black, unseen on SyncR's dark cards)
@@ -617,6 +617,46 @@ async function youtubePreview(env, url, owner) {
   return { ...preview, title: data.title ?? null, author: data.author_name ?? null, image: medium, date: null, views: null }
 }
 
+// Twitch videos and clips: their page is empty for programs ("Twitch" and its slogan), so Twitch's
+// API is asked, like for the Video tab: title, channel, picture, date and views. Free, so the friend
+// password gets it too. Other Twitch pages (channels, categories): null, their meta tags are fine.
+const TWITCH_ICON = 'https://www.twitch.tv/favicon.ico'
+function twitchClip(url) {
+  const host = url.hostname.toLowerCase().replace(/^(www|m)\./, '')
+  const parts = url.pathname.split('/').filter(Boolean)
+  // clips.twitch.tv/Name, twitch.tv/channel/clip/Name and twitch.tv/clip/Name
+  const id =
+    host === 'clips.twitch.tv'
+      ? parts[0] === 'embed' ? url.searchParams.get('clip') : parts[0]
+      : host === 'twitch.tv'
+        ? parts[0] === 'clip' ? parts[1] : parts[1] === 'clip' ? parts[2] : null
+        : null
+  return /^[\w-]+$/.test(id ?? '') ? id : null
+}
+
+async function twitchPreview(env, url) {
+  const link = videoLink(url.href)
+  const id = link?.platform === 'twitch' ? link.id : null
+  const clip = id ? null : twitchClip(url)
+  if (!id && !clip) return null
+  const found = (await askTwitch(env, id ? `videos?id=${id}` : `clips?id=${clip}`)).data?.[0]
+  if (!found) return { error: 'Video not found' } // deleted
+  // A stream still live has no picture yet (none, or Twitch's gray "processing" one)
+  const image = found.thumbnail_url && !found.thumbnail_url.includes('/_404/') ? found.thumbnail_url : null
+  return {
+    url: url.href,
+    kind: 'video',
+    site: 'Twitch',
+    title: found.title,
+    description: null,
+    image: image?.replace('%{width}', '640').replace('%{height}', '360') ?? null,
+    icon: TWITCH_ICON,
+    author: (id ? found.user_name : found.broadcaster_name) || null,
+    date: Date.parse(id ? found.published_at : found.created_at) || null,
+    views: found.view_count ?? null,
+  }
+}
+
 const charsetIn = (text) => text?.match(/charset\s*=\s*["']?\s*([\w-]+)/i)?.[1]
 function decodeParts(parts, charset) {
   try {
@@ -689,7 +729,7 @@ async function linkPreview(env, request, owner) {
         ? await tweetPreview(url)
         : isRedditHost(host)
           ? await redditPreview(url)
-          : await youtubePreview(env, url, owner)
+          : (await youtubePreview(env, url, owner)) ?? (await twitchPreview(env, url))
   const preview = special ?? (await pagePreview(url))
   if (host === 'github.com' && !preview.error) preview.icon = GITHUB_ICON
   return preview

@@ -49,3 +49,42 @@ test('link cards: accents of pages in an older character set', async () => {
   site = () => new Response('<html><head><title>Le café</title></head>', { headers: { 'Content-Type': 'text/html' } })
   expect((await (await ask('preview', { url: 'https://new.test/' })).json()).title).toBe('Le café')
 })
+
+test('link cards: Twitch videos and clips come from Twitch, not from their empty page', async () => {
+  const asked: string[] = []
+  const preview = async (url: string) => {
+    const response = await ask('preview', { url })
+    return { status: response.status, ...(await response.json()) }
+  }
+  const video = { title: 'Raid night !sub', user_name: 'Mira', published_at: '2026-12-01T20:00:00Z', view_count: 1200, thumbnail_url: 'https://t.test/a-%{width}x%{height}.jpg' }
+  const clip = { title: 'The jump', broadcaster_name: 'Mira', created_at: '2026-12-02T20:00:00Z', view_count: 7, thumbnail_url: 'https://t.test/clip.jpg' }
+  let twitch = () => Response.json({ data: [video] })
+  site = (url) => {
+    asked.push(url)
+    return url.includes('api.twitch.tv') ? twitch() : new Response('<head><title>Twitch</title></head>', { headers: { 'Content-Type': 'text/html' } })
+  }
+  const isVideo = { status: 200, kind: 'video', site: 'Twitch', title: 'Raid night !sub', author: 'Mira', date: Date.parse(video.published_at), views: 1200, image: 'https://t.test/a-640x360.jpg' }
+  for (const url of ['https://www.twitch.tv/videos/123?t=1h2m3s', 'https://m.twitch.tv/videos/123', 'https://twitch.tv/mira/v/123']) {
+    expect(await preview(url)).toMatchObject({ ...isVideo, url })
+    expect(asked.pop()).toMatch(/videos\?id=123$/)
+  }
+  // A stream still live: no picture yet
+  for (const thumbnail_url of ['', 'https://vod-secure.twitch.tv/_404/404_processing_%{width}x%{height}.png']) {
+    twitch = () => Response.json({ data: [{ ...video, thumbnail_url }] })
+    expect((await preview('https://twitch.tv/videos/123')).image).toBe(null)
+  }
+  twitch = () => Response.json({ data: [clip] })
+  for (const url of ['https://clips.twitch.tv/Some-Clip_1', 'https://www.twitch.tv/mira/clip/Some-Clip_1?x=1', 'https://clips.twitch.tv/embed?clip=Some-Clip_1&parent=a']) {
+    expect(await preview(url)).toMatchObject({ kind: 'video', title: 'The jump', author: 'Mira', image: 'https://t.test/clip.jpg', views: 7 })
+    expect(asked.pop()).toMatch(/clips\?id=Some-Clip_1$/)
+  }
+  // Deleted: no card. Twitch busy: asked again later, not "deleted".
+  twitch = () => Response.json({ data: [] })
+  expect(await preview('https://twitch.tv/videos/123')).toEqual({ status: 200, error: 'Video not found' })
+  twitch = () => new Response('', { status: 503 })
+  expect((await preview('https://twitch.tv/videos/123')).status).toBe(502)
+  // Channels, a channel's list of videos or clips, and categories: their page says enough
+  asked.length = 0
+  for (const url of ['https://www.twitch.tv/mira', 'https://www.twitch.tv/mira/videos', 'https://www.twitch.tv/mira/clips', 'https://www.twitch.tv/directory']) expect((await preview(url)).kind).toBe('page')
+  expect(asked.filter((url) => url.includes('api.twitch.tv'))).toEqual([])
+})
