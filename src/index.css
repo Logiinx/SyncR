@@ -15024,21 +15024,15 @@ button.history-row.selected {
 }
 
 /* A video dragged (videoDrag.ts): the buttons that can't take it fade, by their colors (text stays
-   sharp), the one under the mouse turns blue like the list's rows. Over the lifted row, which slides
-   under them (like the bar's Queue strip), so they stay in sight. */
-.video-chips.dragging,
-.video-chips.landing {
-  z-index: 3;
+   sharp), the one it goes into turns blue like the list's rows. The card held is in their box, over its
+   background and under the lines, so they stay in sight as it comes near (user, 2026-12-26, mockup
+   video-drag-motion.html 6A). */
+.video-chips:has(> .video-top-copy) > :not(.video-top-copy) {
+  z-index: 3; /* the copy: 2 */
 }
 
-/* Up to the page's left edge meanwhile: the lifted row doesn't stick out beside them */
-.video-chips.dragging:not(.reordering)::before,
-.video-chips.landing::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 0 -100vw;
-  z-index: -1;
-  background: var(--bg);
+.video-chips > .video-list.video-top-copy.video-top-copy:has(> .small) {
+  z-index: 4; /* only a small picture then, beside them */
 }
 
 .video-chips.dragging,
@@ -15471,6 +15465,78 @@ button.history-row.selected {
   }
 }
 
+/* On the folder buttons' lines: only its picture (6A; a playlist's heading: its icon and name). The texts fold
+   up, no fade: they stay sharp when they come back. */
+.video-top-copy > .video-row {
+  transition: box-shadow 0.18s var(--ease-open);
+}
+
+.video-list.video-top-copy:not(.video-cards, .grid) > .video-row {
+  overflow: clip;
+}
+
+.video-top-copy .video-row-open {
+  transition: gap var(--open-small) var(--ease-open), padding var(--open-small) var(--ease-open);
+}
+
+.video-top-copy .video-thumb {
+  transition: width var(--open-small) var(--ease-open);
+}
+
+.video-top-copy .video-row:not(.video-group) .video-text {
+  flex: none;
+  overflow: clip;
+  transition: height var(--open-small) var(--ease-open);
+}
+
+.video-top-copy > .video-row.small {
+  --frame: 0px;
+  border-bottom: none;
+}
+
+.video-list.video-top-copy > .video-row.small:not(.video-group) > .video-row-open {
+  gap: 0;
+  padding: 0;
+}
+
+.video-top-copy > .video-row.small .video-thumb {
+  width: 110px; /* videoDrag.ts SMALL */
+}
+
+.video-top-copy > .video-row.small:not(.video-group) .video-text {
+  height: 0;
+}
+
+.video-top-copy > .video-row.small :is(.video-row-action, .video-meta) {
+  display: none;
+}
+
+.video-top-copy > .video-row.small.video-group .video-title {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow-wrap: anywhere;
+}
+
+/* Dropped on a folder: its picture on its way into the button (videoDrag.ts flyInto), without its times */
+.video-flying {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 21;
+  pointer-events: none;
+}
+
+.video-flying > .video-thumb {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.video-flying > .video-thumb > :not(img, .video-face) {
+  display: none;
+}
+
 /* Let go: over the others while it glides into its place */
 .video-row.landing {
   position: relative;
@@ -15482,8 +15548,17 @@ button.history-row.selected {
   visibility: hidden;
 }
 
-/* Dropped on a folder and leaving the list (videoDrag.ts landInFolder): its place closes up empty,
-   while a copy fades where it was dropped */
+/* A playlist's heading stays pinned meanwhile; its copy isn't: the pinned place would push it down */
+.video-row.video-toc-head:is(.lifted, .landing) {
+  position: sticky;
+}
+
+.video-top-copy > .video-row.video-toc-head.lifted {
+  position: relative;
+  top: 0;
+}
+
+/* Dropped on a folder and leaving the list (videoDrag.ts landInFolder): its place closes up empty */
 .video-row.sent > * {
   visibility: hidden;
 }
@@ -15501,7 +15576,7 @@ button.history-row.selected {
 
 .count-badge.drag-count {
   position: fixed;
-  z-index: 21; /* over the folder buttons and the Queue's dragged copy (.video-top-copy) */
+  z-index: 21; /* over the folder buttons and the copy held (.video-top-copy) */
   right: auto;
   pointer-events: none;
   min-width: 22px;

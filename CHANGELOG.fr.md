@@ -11,6 +11,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** la souris posée sur une vidéo : son image en montre trois moments
 - **Nouveau :** Paramètres → Vidéo : la vitesse d’ouverture des cartes au survol, ou « Tout de suite »
 - **Amélioré :** vidéo déplacée : les cartes changent de taille et glissent à leur place
+- **Amélioré :** près des dossiers, la vidéo déplacée devient une petite image qui y glisse
+- **Amélioré :** plus besoin de viser juste : le dossier le plus proche s’allume
 - **Amélioré :** les vidéos d’une chaîne s’ouvrent sur leur propre page, dès le haut
 - **Amélioré :** les titres Twitch des listes ne finissent plus par des !commandes
 - **Amélioré :** un direct montre l’image de sa chaîne au lieu d’un « ? »

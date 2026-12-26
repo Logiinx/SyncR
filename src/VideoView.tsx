@@ -334,7 +334,8 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   const deletion = deletionSoon ? twitchDeletionText(video.published, video.keep!) : null
   const rowRef = useRef<HTMLLIElement>(null)
   const restProps = useSeenOnRest(video.id, isNew && !opened)
-  const hover = useRowHover(() => rowRef.current?.querySelector('.video-grown:not(.closing)'))
+  // The grown card, or a List row's details: gone at once, they'd take the press on them along (no click, no drag)
+  const hover = useRowHover(() => rowRef.current?.querySelector('.video-grown:not(.closing), .video-row-open .video-details'))
   const shows = useCardPieces()
   const withCard = VIDEO_PIECES.some(shows)
   const resting = withCard && hover.open

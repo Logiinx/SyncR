@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { animationsOn, EASE_CLOSE, EASE_OPEN, TIMING } from './animations'
+import { animationsOn, coverIn, EASE_CLOSE, EASE_OPEN, TIMING } from './animations'
 import { currentZoom } from './appearance'
 import { EDGE, edgeScroll } from './edgeScroll'
 import { addedFirst, type FeedVideo } from './video'
@@ -112,43 +112,93 @@ function placeOutline(list: HTMLElement) {
 
 // The video held: a copy over the page follows the mouse, its row stays hidden in its place. Over a place
 // of the Queue it takes that place's size (1B), but for a List row, as wide as the list. It stays under the
-// mouse at the same spot of the card, whatever its size.
+// mouse at the same spot of the card, whatever its size. On the folder buttons' lines it's only its picture,
+// beside the mouse, as a card would hide them (6A). It lies in the buttons' box: over its background, under
+// the buttons (index.css), which stay in sight as it comes near.
+const SMALL = 110 // px, the small picture's width
+const SMALL_HEADING = 200 // a playlist's heading has no picture: its icon and name
+const TO_SMALL_MS = 180 // from its spot under the mouse to beside it
 type Held = ReturnType<typeof holdCopy>
-function holdCopy(row: HTMLElement, page: HTMLElement, x: number, y: number) {
+function holdCopy(row: HTMLElement, page: HTMLElement, buttons: HTMLElement | null, x: number, y: number) {
   const zoom = currentZoom()
   const box = row.getBoundingClientRect()
   const spot = { x: (x - box.left) / box.width, y: (y - box.top) / box.height }
   const queued = row.dataset.queueGroup !== undefined
   const grid = !queued && !!row.closest('.video-list.grid') && !row.classList.contains('video-group')
   const own = { width: box.width / zoom, big: row.classList.contains('big') }
+  const heading = row.classList.contains('video-group')
+  const textWidth = row.querySelector<HTMLElement>('.video-text')?.offsetWidth
   row.classList.add('lifted')
   const card = row.cloneNode(true) as HTMLElement
+  // A List row's texts keep their width while it gets small: cut by its edge, not wrapped again
+  if (!queued && !grid && !heading) card.querySelector<HTMLElement>('.video-text')!.style.width = `${textWidth}px`
   card.style.transform = card.style.width = card.style.gridColumn = ''
   const holder = document.createElement('ul')
   holder.append(card)
   // As in its own list, or as a card of the Queue
   const look = (inQueue: boolean) => (holder.className = `video-list video-top-copy${inQueue ? ' video-cards' : grid ? ' grid' : ''}`)
+  let small = false
+  let width = own.width // when it isn't small
+  const setWidth = () => (holder.style.width = `${small ? (heading ? SMALL_HEADING : SMALL) : width}px`)
   function size(slot: Slot | null) {
     const to = slot && (queued || grid) ? slot : own
     look(queued || to !== own)
     card.classList.toggle('big', to.big)
-    holder.style.width = `${to.width}px`
+    width = to.width
+    setWidth()
   }
   size(null)
-  page.append(holder)
+  // From under the mouse (0) to beside it (1)
+  let beside = 0
+  let lastFrame = 0
+  let linesEnd: number | null = null // the buttons' last line's bottom, followed smoothly: a folder's line can open
+  // Beside the mouse, but under all the lines, so it hides no button; over them near the window's bottom
+  function smallPlace(toX: number, toY: number, passed: number) {
+    const lines = linesOf(buttons!)
+    linesEnd = linesEnd === null || !animationsOn() ? lines.bottom : linesEnd + (lines.bottom - linesEnd) * (1 - Math.exp(-passed / 60))
+    const height = ((heading ? 44 : (SMALL * 9) / 16) + 8) * zoom
+    const top = Math.max(toY + 18 * zoom, linesEnd + 6 * zoom)
+    const pageRight = page.getBoundingClientRect().left + page.clientWidth * zoom
+    return {
+      x: Math.min(toX + 14 * zoom, pageRight - ((heading ? SMALL_HEADING : SMALL) + 8) * zoom),
+      y: top + height > window.innerHeight ? Math.min(toY - 10 * zoom, lines.top) - height : top,
+    }
+  }
+  ;(buttons ?? page).append(holder)
   row.classList.add('copied')
   return {
     card,
     size,
+    setSmall(on: boolean) {
+      if (on === small) return
+      small = on
+      card.classList.toggle('small', on)
+      setWidth()
+    },
+    // Its picture (a heading: its icon), which goes into a folder's button
+    picture: () => card.querySelector<HTMLElement>('.video-thumb') ?? card.querySelector<HTMLElement>('.video-row-open > :first-child'),
     box: () => card.getBoundingClientRect(),
     follow(toX: number, toY: number) {
-      const { width, height } = card.getBoundingClientRect()
-      holder.style.transform = `translate(${(toX - spot.x * width) / zoom}px, ${(toY - spot.y * height) / zoom}px)`
+      const now = performance.now()
+      const passed = lastFrame ? now - lastFrame : 0
+      lastFrame = now
+      const step = animationsOn() ? passed / TO_SMALL_MS : 1
+      beside = Math.max(0, Math.min(1, beside + (small ? step : -step)))
+      const at = card.getBoundingClientRect()
+      let left = toX - spot.x * at.width
+      let top = toY - spot.y * at.height
+      if (beside && buttons) {
+        const to = smallPlace(toX, toY, passed)
+        const part = beside * beside * (3 - 2 * beside) // slow at both ends
+        left += (to.x - left) * part
+        top += (to.y - top) * part
+      } else linesEnd = null
+      holder.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`
       row.classList.add('lifted', 'copied') // drawn again meanwhile (its picks dropping), it would lose them
     },
     remove: () => holder.remove(),
     // Nowhere to glide to: it fades where it is
-    fade: () => holder.animate([{ opacity: 1 }, { opacity: 0 }], { duration: animationsOn() ? TIMING.closeSmall : 1, easing: EASE_CLOSE, fill: 'forwards' }).finished.finally(() => holder.remove()),
+    fade: (ms = TIMING.closeSmall) => holder.animate([{ opacity: 1 }, { opacity: 0 }], { duration: animationsOn() ? ms : 1, easing: EASE_CLOSE, fill: 'forwards' }).finished.finally(() => holder.remove()),
   }
 }
 
@@ -172,6 +222,10 @@ function land(el: HTMLElement | null, held: Held) {
     list.style.gridTemplateRows ||= getComputedStyle(list).gridTemplateRows
     first.width = `${from.width / zoom}px`
     last.width = `${to.width / zoom}px`
+  } else if (from.width < to.width - 1) {
+    // A row let go as its small picture: it opens from that width
+    first.clipPath = `inset(0 ${(to.width - from.width) / zoom}px 0 0)`
+    last.clipPath = 'inset(0)' // i18n-ok
   }
   el.classList.add('landing')
   const glide = el.animate([first, last], { duration: TIMING.openSmall, easing: EASE_OPEN })
@@ -181,20 +235,93 @@ function land(el: HTMLElement | null, held: Held) {
     list.style.gridTemplateRows = ''
   })
 }
+
+// Dropped on a folder: its picture slides into the button, smaller on the way, and the button stays lit until
+// it's in (5A). Over once that's done.
+const INTO_MS = 300
+function flyInto(button: HTMLElement, held: Held, page: HTMLElement) {
+  const picture = held.picture()
+  const from = picture?.getBoundingClientRect()
+  const to = button.getBoundingClientRect()
+  void held.fade(INTO_MS * 0.3)
+  if (!picture || !from?.width || !to.width || !animationsOn()) return Promise.resolve()
+  const zoom = currentZoom()
+  const flying = document.createElement('div')
+  flying.className = 'video-flying'
+  flying.append(picture.cloneNode(true))
+  page.append(flying)
+  const box = (x: number, y: number, width: number, height: number): Keyframe => ({ transform: `translate(${x / zoom}px, ${y / zoom}px)`, width: `${width / zoom}px`, height: `${height / zoom}px` })
+  // An icon keeps its size
+  const [width, height] = picture.matches('.video-thumb') ? [32 * zoom, 18 * zoom] : [from.width, from.height]
+  button.classList.add('drop-into')
+  return flying
+    .animate(
+      [
+        { ...box(from.left, from.top, from.width, from.height), opacity: 1 },
+        { opacity: 1, offset: 0.65 },
+        { ...box(to.left + (to.width - width) / 2, to.top + (to.height - height) / 2, width, height), opacity: 0 },
+      ],
+      { duration: INTO_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+    )
+    .finished.catch(() => {})
+    .then(() => {
+      flying.remove()
+      button.classList.remove('drop-into')
+    })
+}
+
+// A video that went into a folder and still shows in the list: it comes back in its place, softly (not under
+// what's pinned, which the fade would cover)
+function comeBack(row: HTMLElement | null) {
+  const box = row?.getBoundingClientRect()
+  if (row && box && animationsOn() && row.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 4))) coverIn(row)
+}
+
 // A video's card in the Queue, or its row in the list
 const queueCard = (page: HTMLElement, id: string) => page.querySelector<HTMLElement>(`.${QUEUE_BOX} [data-queue-id="${CSS.escape(id)}"]`)
 const listRow = (page: HTMLElement, id: string) => page.querySelector<HTMLElement>(`.video-list:not(.${QUEUE_BOX}, .video-top-copy) > [data-item="${CSS.escape(id)}"]`)
 
 // To watch's folder buttons (VideoView's folderButtons), pinned over the list: places to drop a video
-// on. The mouse is on them by its height only: beside them is still their line.
+// on. The mouse is on them by its height only: beside them is still their line. No need to be exact (6A): a bit
+// over or under the lines counts too, and between or beside buttons the nearest that takes it is the one.
 const BUTTONS = '.video-chips'
 const BUTTON = '.video-chip'
 const buttonsOf = (page: HTMLElement) => page.querySelector<HTMLElement>(BUTTONS)
-function onButtons(buttons: HTMLElement | null, y: number) {
-  const box = buttons?.getBoundingClientRect()
-  return !!box && y >= box.top && y < box.bottom
+const AROUND = 10 // px over and under the lines
+const BESIDE = 60 // px beside a button
+function linesOf(buttons: HTMLElement) {
+  const lines = [...buttons.children].filter((el) => !el.matches('.video-top-copy')).map((el) => el.getBoundingClientRect())
+  return { top: lines[0].top, bottom: lines[lines.length - 1].bottom }
 }
-const buttonAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>(BUTTON) ?? null
+function onButtons(buttons: HTMLElement | null, y: number) {
+  if (!buttons) return false
+  const { top, bottom } = linesOf(buttons)
+  const around = AROUND * currentZoom()
+  return y >= top - around && y < bottom + around
+}
+// Those that take it; the others fade (again each time: opening a folder draws them again)
+function takingButtons(buttons: HTMLElement | null, takes: (el: HTMLElement) => boolean) {
+  return [...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? [])].filter((el) => {
+    const taken = takes(el)
+    el.classList.toggle('no-drop', !taken)
+    return taken
+  })
+}
+// The one under the mouse, whether it takes it or not, else the nearest that does: on its line first
+function aimedAt(x: number, y: number, taking: HTMLElement[]) {
+  const under = document.elementFromPoint(x, y)?.closest<HTMLElement>(BUTTON)
+  if (under) return under
+  const zoom = currentZoom()
+  let nearest: { el: HTMLElement; dx: number; dy: number } | null = null
+  for (const el of taking) {
+    const box = el.getBoundingClientRect()
+    const dx = Math.max(box.left - x, x - box.right, 0)
+    const dy = Math.max(box.top - y, y - box.bottom, 0)
+    if (dx > BESIDE * zoom || dy > AROUND * zoom) continue
+    if (!nearest || dy < nearest.dy || (dy === nearest.dy && dx < nearest.dx)) nearest = { el, dx, dy }
+  }
+  return nearest?.el ?? null
+}
 
 // The mouse in the Queue's own pixels (offsetLeft / offsetTop: no scroll, no transforms), from its title
 // line, which never moves; the mouse is in the screen's (zoom)
@@ -370,20 +497,22 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   function tick() {
     if (!row.isConnected) return end()
     const listBottom = list!.getBoundingClientRect().bottom
+    // Just over the buttons, between them and the Queue: on them already, not out for a moment
+    const overButtons = onButtons(buttons, pointerY) || (pointerY > listBottom && onButtons(buttons, pointerY + AROUND * currentZoom()))
     const under = pointerY > listBottom // it leaves, the page scrolls there
-    const overButtons = onButtons(buttons, pointerY)
     if (overButtons) {
       // Nothing scrolls while aiming at a button
     } else if (under) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? listBottom)
     else scrollQueue(page!, pointerY)
     const at = queuePoint(list!, pointerX, pointerY)
     // Over the buttons: only one that takes it takes it out of the Queue
-    const button = overButtons ? buttonAt(pointerX, pointerY) : null
+    const taking = takingButtons(buttons, buttonTakes)
+    const button = overButtons ? aimedAt(pointerX, pointerY, taking) : null
     const target = button && buttonTakes(button) ? button : null
     opening.at(button)
     out = overButtons ? !!target : under
-    held?.card.classList.toggle('leaving', out)
-    for (const el of buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []) el.classList.toggle('no-drop', !buttonTakes(el))
+    held?.card.classList.toggle('leaving', out && !target)
+    held?.setSmall(overButtons && taking.length > 0)
     setOver(target)
     place = overButtons ? index : Math.min(slotAt(slots, at, list!), others.length) // not on one that takes it: back to its place
     // Each of the others to its place in the new order (out: they close up behind it)
@@ -402,7 +531,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     finishMoves()
     onLift?.()
     slots = slotsOf(list!, rows).slice(0, rows.length)
-    held = holdCopy(row, page!, startX, startY)
+    held = holdCopy(row, page!, buttons, startX, startY)
     pinCards(list!, rows, slots)
     list!.classList.add('dragging', 'reordering')
     buttons?.classList.add('dragging')
@@ -436,7 +565,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     list!.classList.remove('dragging')
     buttons?.classList.remove('dragging')
     for (const el of buttons?.querySelectorAll(BUTTON) ?? []) el.classList.remove('no-drop')
-    opening.end()
+    const into = e?.type === 'pointerup' && out ? target : null
+    if (!into) opening.end()
     const id = (el: HTMLElement | undefined) => el?.dataset.queueId ?? null
     if (e?.type === 'pointerup' && (out || place !== index)) {
       // Drawn in the new order at once, then the transforms go without sliding (already in place)
@@ -453,7 +583,11 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
       }
       list!.classList.remove('reordering')
       resetCards(list!)
-      land(out ? listRow(page!, video.id) : row, held!)
+      if (into) {
+        // Now that the Queue closed up: a line less moves the buttons
+        void flyInto(into, held!, page!).then(opening.end)
+        comeBack(listRow(page!, video.id))
+      } else land(out ? listRow(page!, video.id) : row, held!)
       return
     }
     // Not moved: the others slide back, and so does it
@@ -570,11 +704,9 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     badge.textContent = String(many.count)
     page!.append(badge)
   }
-  // Over the folder buttons, which hide the row: next to the mouse
-  function placeBadge(byMouse: boolean) {
+  function placeBadge() {
     if (!badge) return
     const zoom = currentZoom()
-    if (byMouse) return void Object.assign(badge.style, { left: `${pointerX / zoom + 12}px`, top: `${pointerY / zoom + 12}px` })
     const box = held!.box()
     const right = Math.min(box.right / zoom, page!.getBoundingClientRect().right / zoom - 16)
     Object.assign(badge.style, { left: `${right - badge.offsetWidth + 8}px`, top: `${box.top / zoom - 8}px` })
@@ -592,15 +724,15 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const overQueue = !!queueBox && !onStrip && !overButtons && pointerY < queueBox.getBoundingClientRect().bottom
     if (overQueue) scrollQueue(page!, pointerY)
     else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? strip?.getBoundingClientRect().bottom)
-    // The buttons that can't take it fade (again each time: opening a folder draws them again)
-    for (const el of buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []) el.classList.toggle('no-drop', !buttonTakes(el))
-    const button = overButtons ? buttonAt(pointerX, pointerY) : null
+    const taking = takingButtons(buttons, buttonTakes)
+    const button = overButtons ? aimedAt(pointerX, pointerY, taking) : null
     opening.at(button)
     spot = onStrip ? { head: strip! } : overQueue ? queueSpot(queueBox!) : null
     openGap(spot)
     setOver(spot ? ('head' in spot ? spot.head : null) : button && buttonTakes(button) ? button : null)
+    held?.setSmall(overButtons && taking.length > 0)
     held?.follow(pointerX, pointerY)
-    placeBadge(overButtons)
+    placeBadge()
     row.classList.toggle('home', !spot && !over) // its own place outlined: it goes back there
     frame = requestAnimationFrame(tick)
   }
@@ -612,7 +744,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     started = true
     finishMoves()
     onLift?.()
-    held = holdCopy(row, page!, startX, startY)
+    held = holdCopy(row, page!, buttons, startX, startY)
     liftMany()
     for (const el of many?.along ?? []) el.classList.add('along') // the other picked rows faint
     for (const el of lists) el.classList.add('dragging', 'reordering')
@@ -651,7 +783,8 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     for (const el of lists) el.classList.remove('dragging')
     buttons?.classList.remove('dragging')
     for (const el of buttons?.querySelectorAll(BUTTON) ?? []) el.classList.remove('no-drop')
-    opening.end()
+    if (toFolder) void flyInto(target, held!, page!).then(opening.end)
+    else opening.end()
     // Several: those that went stay faint until the list closes up without them; the others come back
     // when the picks drop (VideoView, once moved), or now when nothing was dropped
     if (!toFolder && !into) for (const el of many?.along ?? []) el.classList.remove('along')
@@ -659,7 +792,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       closeGap()
       if (toQueue) changed({ lifted: false })
       const moved = moveTo(folderOf(target))
-      landInFolder(row, held!, moved, buttons)
+      landInFolder(row, moved)
       if (many) void moved.catch(() => {}).then(() => window.setTimeout(() => many.along.forEach((el) => el.classList.contains('closing') || el.classList.remove('along')), LAND_WAIT_MS))
       return
     }
@@ -701,15 +834,11 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   window.addEventListener('keydown', onKey)
 }
 
-// Dropped on a folder: it stays where it was let go until the list is redrawn, instead of jumping
-// back to its place first ("landed somewhere a bit messy", user 2026-12-15). Leaving the list
-// (useListItems shrinks it out: the same element, marked closing), its place closes up empty while
-// the copy fades where it was dropped. Still shown (All videos, a channel): it glides back.
+// Dropped on a folder: its picture goes into the button (flyInto) while its place in the list stays empty,
+// until the list is redrawn. Leaving the list (useListItems shrinks it out: the same element, marked closing),
+// that place closes up. Still shown (All videos, a channel): it comes back there.
 const LAND_WAIT_MS = 100 // the list redraws a few frames after the move is saved (~40 ms in the pane)
-// The folder buttons stay over it meanwhile (.landing), as while it was dragged.
-function landInFolder(row: HTMLElement, held: Held, moved: Promise<void>, buttons: HTMLElement | null) {
-  buttons?.classList.add('landing')
-  const landed = () => buttons?.classList.remove('landing')
+function landInFolder(row: HTMLElement, moved: Promise<void>) {
   let since = 0
   const settle = (now: number) => {
     const leaving = row.classList.contains('closing')
@@ -717,9 +846,7 @@ function landInFolder(row: HTMLElement, held: Held, moved: Promise<void>, button
     if (row.isConnected && !leaving && now - since < LAND_WAIT_MS) return void requestAnimationFrame(settle)
     row.classList.remove('lifted', 'copied')
     if (leaving) row.classList.add('sent')
-    if (leaving || !row.isConnected) return void held.fade().then(landed, landed) // gone without shrinking: many at once, animations off
-    land(row, held)
-    window.setTimeout(landed, TIMING.openSmall)
+    else if (row.isConnected) comeBack(row)
   }
   void moved.catch(() => {}).then(() => requestAnimationFrame(settle))
 }
