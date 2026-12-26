@@ -2426,7 +2426,7 @@ function VideoView() {
                     label: t('New folder inside'),
                     icon: FolderPlus,
                     disabled: folderLevel(allFolders, folderMenu.folder.id) >= MAX_LEVELS,
-                    hint: t('3 levels at most'),
+                    hint: folderLevel(allFolders, folderMenu.folder.id) >= MAX_LEVELS ? t('3 levels at most') : undefined,
                     onClick: () => newFolderInside(folderMenu.folder),
                   },
                   // Out of its folder, one level up. A folder at the top (or in the old Added by you) can go to Rewatch.
