@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** “Group by” splits the list by length or by channel
 - **New:** rest the mouse on a video: its picture shows three moments from it
 - **New:** Settings → Video: how fast the hover cards open, or “At once”
+- **Better:** dragging a video: cards grow, shrink and glide into place
 - **Better:** a channel’s videos open on their own page, starting at the top
 - **Better:** Twitch titles in the lists no longer end with chat !commands
 - **Better:** a live stream shows its channel’s picture instead of a “?”

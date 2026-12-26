@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** « Grouper par » sépare la liste par durée ou par chaîne
 - **Nouveau :** la souris posée sur une vidéo : son image en montre trois moments
 - **Nouveau :** Paramètres → Vidéo : la vitesse d’ouverture des cartes au survol, ou « Tout de suite »
+- **Amélioré :** vidéo déplacée : les cartes changent de taille et glissent à leur place
 - **Amélioré :** les vidéos d’une chaîne s’ouvrent sur leur propre page, dès le haut
 - **Amélioré :** les titres Twitch des listes ne finissent plus par des !commandes
 - **Amélioré :** un direct montre l’image de sa chaîne au lieu d’un « ? »

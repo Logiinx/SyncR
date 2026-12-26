@@ -14756,6 +14756,33 @@ button.history-row.selected {
   box-shadow: 0 0 0 2px var(--text-blue);
 }
 
+/* Dragging: the free place's outline (user, 2026-12-26, mockup video-drag-motion.html 3B, seen on the
+   black backgrounds too), and on a list's row, which goes back to its own */
+.video-place {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--text-blue);
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--open-small) var(--ease-open), width var(--open-small) var(--ease-open), height var(--open-small) var(--ease-open), opacity 0.15s;
+}
+
+.video-place.shown {
+  opacity: 1;
+}
+
+.video-row.lifted.copied.home::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--text-blue);
+  border-radius: 8px;
+  visibility: visible;
+}
+
 /* Dragging: this one goes under "4 more" */
 .video-row.pushed-out {
   visibility: hidden;
@@ -15390,10 +15417,11 @@ button.history-row.selected {
   pointer-events: none;
 }
 
-/* A Queue row dragged to a new place, or a video into the Queue: the others slide to make room; once dropped
-   they're already in place, so no slide (settling) */
+/* A Queue row dragged to a new place, or a video into the Queue: the others slide to make room, growing or
+   shrinking on the way between a big and a small place (user, 2026-12-26, mockup video-drag-motion.html
+   2A); once dropped they're already in place, so no slide (settling) */
 .video-list.reordering .video-row:not(.lifted) {
-  transition: transform 0.15s var(--ease-open);
+  transition: transform var(--open-small) var(--ease-open), width var(--open-small) var(--ease-open);
 }
 
 .video-list.settling .video-row:not(.lifted) {
@@ -15405,17 +15433,49 @@ button.history-row.selected {
   opacity: 0.45;
 }
 
-/* A Queue video dragged (videoDrag.ts dragInQueue): its copy follows the mouse over everything, and
-   the row itself is hidden meanwhile */
+/* The video held (videoDrag.ts holdCopy): a copy follows the mouse, its row hidden meanwhile. On what
+   floats' color with a thin edge, as on black its shadow can't be seen; a frame around a card. */
 .video-top-copy {
+  --frame: 0px;
+}
+
+.video-list.video-top-copy.video-top-copy {
   position: fixed;
-  z-index: 20;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: block;
   margin: 0;
   pointer-events: none;
+  transition: width var(--open-small) var(--ease-open);
+}
+
+.video-list.video-top-copy.video-cards {
+  --frame: 6px;
 }
 
 .video-top-copy > .video-row {
   margin: 0;
+  border-radius: 6px;
+  background: var(--bg-overlay);
+  box-shadow:
+    0 0 0 var(--frame) var(--bg-overlay), 0 0 0 calc(var(--frame) + 1px) var(--border-strong),
+    0 8px 20px rgb(0 0 0 / 45%);
+  animation: video-held 0.18s var(--ease-open);
+}
+
+@keyframes video-held {
+  from {
+    background: transparent;
+    box-shadow: 0 0 0 var(--frame) transparent, 0 0 0 calc(var(--frame) + 1px) transparent, 0 8px 20px transparent;
+  }
+}
+
+/* Let go: over the others while it glides into its place */
+.video-row.landing {
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
 }
 
 .video-row.lifted.copied {
@@ -15433,8 +15493,9 @@ button.history-row.selected {
    count in the app's count badge, bigger; the other picked rows faint in place until dropped */
 .video-row.lifted.lifted-many {
   box-shadow:
-    4px 4px 0 -1px var(--bg-raised), 4px 4px 0 0 var(--border-strong),
-    8px 8px 0 -1px var(--bg-raised), 8px 8px 0 0 var(--border-strong),
+    0 0 0 var(--frame) var(--bg-overlay), 0 0 0 calc(var(--frame) + 1px) var(--border-strong),
+    5px 5px 0 var(--frame) var(--bg-raised), 5px 5px 0 calc(var(--frame) + 1px) var(--border-strong),
+    10px 10px 0 var(--frame) var(--bg-raised), 10px 10px 0 calc(var(--frame) + 1px) var(--border-strong),
     0 10px 26px rgb(0 0 0 / 55%);
 }
 
