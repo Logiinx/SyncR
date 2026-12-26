@@ -405,16 +405,19 @@ enum Limit {
   Fps, // a frame limit, or V-Sync
 }
 
-// Tried on a recording of a real game (2026-12-26): right 99 % of the time, 89 % in its worst part
+// Tried on recordings of two real games (2026-12-26): right 99 % of the time, 89 % in the worst part
 const LIMIT_OVER: Duration = Duration::from_secs(8); // looked at together
 const LIMIT_LEAST: Duration = Duration::from_millis(4400); // before the first answer
 const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a loading screen, hidden): starts afresh
 const LIMIT_MINUTE: Duration = Duration::from_secs(60);
-const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back
+const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
+const CARD_ALL_FULL: f64 = 98.5; // no limit then: a still scene is as steady as one
 const AT_TOP: f64 = 0.012; // this close to the top counts as at it
+const STEADY: f64 = 0.004; // the same with a card nearly full, where a limit has to be plain to see
 
-// The graphics card holds the game back when it's almost fully loaded. If it isn't, a frame limit keeps
-// bringing the frames per second back to the same top; the processor lets them go up and down.
+// A frame limit keeps bringing the frames per second back to the same top, also with the card nearly full
+// (a limit just under what it can do). Otherwise the graphics card holds the game back when it's almost
+// fully loaded, and the processor when it isn't.
 #[derive(Default)]
 struct Limits {
   recent: VecDeque<(Instant, f64, f64)>, // pictures a second, the card's load in %
@@ -449,14 +452,20 @@ impl Limits {
       return None;
     }
     let count = self.recent.len();
-    if self.recent.iter().map(|(_, _, load)| load).sum::<f64>() / count as f64 >= CARD_FULL {
+    let load = self.recent.iter().map(|(_, _, load)| load).sum::<f64>() / count as f64;
+    if load >= CARD_ALL_FULL {
       return Some(Limit::Gpu);
     }
     let mut rates: Vec<f64> = self.recent.iter().map(|(_, shown, _)| *shown).collect();
     rates.sort_by(f64::total_cmp);
     let top = rates.get(count * 9 / 10)?; // not the very highest: one odd count
-    let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * AT_TOP).count();
-    Some(if at_top * 2 >= count { Limit::Fps } else { Limit::Cpu })
+    let near = if load >= CARD_FULL { STEADY } else { AT_TOP };
+    let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * near).count();
+    Some(match at_top * 2 >= count {
+      true => Limit::Fps,
+      false if load >= CARD_FULL => Limit::Gpu,
+      false => Limit::Cpu,
+    })
   }
 
   // How much of the last minute each one held it back, in %: the two biggest
@@ -1688,8 +1697,9 @@ mod tests {
     };
     assert_eq!((after(4, EVEN, 55.0), after(5, EVEN, 55.0)), (None, Some(Limit::Fps)));
     assert_eq!((after(20, EVEN, 55.0), after(20, UNEVEN, 75.0)), (Some(Limit::Fps), Some(Limit::Cpu)));
-    // The card first: even or not
-    assert_eq!((after(20, UNEVEN, 94.0), after(20, EVEN, 94.0)), (Some(Limit::Gpu), Some(Limit::Gpu)));
+    // A limit with the card nearly full is still the limit; a full card is the card, steady or not
+    assert_eq!((after(20, UNEVEN, 94.0), after(20, EVEN, 94.0)), (Some(Limit::Gpu), Some(Limit::Fps)));
+    assert_eq!((after(20, UNEVEN, 100.0), after(20, EVEN, 100.0)), (Some(Limit::Gpu), Some(Limit::Gpu)));
     // Settings changed while playing: it follows, and the last minute says both
     let mut limits = Limits::default();
     let later = limited(&mut limits, start, 34, UNEVEN, 75.0);
