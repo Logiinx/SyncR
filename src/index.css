@@ -4485,19 +4485,31 @@ button {
   }
 }
 
+/* A short note fills its page exactly (a click under the text writes at its end), whatever sits above
+   it: an update bar, a conflict copy's line, the search row. Any taller, it would scroll and open with
+   its first line under the toolbar. */
+.note-column > .page,
+.note-column > .page > .editor {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-column > .page > * {
+  flex-shrink: 0;
+}
+
+.note-column > .page > .editor,
+.note-column > .page > .editor > .tiptap {
+  flex: 1 0 auto;
+}
+
 .editor .tiptap {
-  min-height: calc(100vh / var(--zoom, 1) - 133px);
   padding: 24px 32px;
   line-height: 1.6;
   outline: none;
   /* Settings → Font / Text size (appearance.ts) */
   font-family: var(--note-font, system-ui, sans-serif);
   font-size: var(--note-size, 16px);
-}
-
-/* The search row takes its height from a short note's empty space, so it doesn't start to scroll */
-.note-find ~ .editor .tiptap {
-  min-height: calc(100vh / var(--zoom, 1) - 145px - var(--find-box));
 }
 
 /* No automatic gap between lines: Enter = next line. Leave an empty line yourself for spacing. */
@@ -12717,7 +12729,6 @@ img[data-fade] {
 }
 
 .history-text .editor .tiptap {
-  min-height: 0;
   padding-top: 8px;
 }
 
