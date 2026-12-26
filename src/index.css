@@ -14610,7 +14610,7 @@ button.history-row.selected {
 
 /* A list with nothing left to do (AllDone.tsx: Video's To sort, user 2026-12-21, mockup
    video-sort-empty.html E, S1; the Mail tab, user 2026-12-22, mockup mail-empty.html A): a green ✓
-   and two lines, centered in the list's place; in To sort, closer to the Queue or New on top,
+   and two lines, centered in the list's place; in To sort, closer to the Queue on top,
    which takes the room */
 .all-done {
   display: flex;
@@ -15806,8 +15806,8 @@ button.history-row.selected {
   animation: cover-off var(--open-small) var(--ease-open);
 }
 
-/* Grid (the bar's switch, user, 2026-11-19): videos as tiles, as many per line as fit; folder,
-   playlist, channel and Queue rows stay full rows. Tiles aren't indented (only their headers). */
+/* Grid (the bar's switch, user, 2026-11-19): videos as tiles, as many per line as fit;
+   headings stay full rows. Tiles aren't indented (only their headers). */
 .video-list.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(192px, 100%), 1fr)); /* tiny window: one, as wide as it */
@@ -16379,8 +16379,7 @@ button.history-row.selected {
   color: var(--text);
 }
 
-/* Its folder's emoji and name after the icon, cut with … when long (the list only: the grid's
-   sits on the picture, icon only) */
+/* Its folder's emoji and name after the icon, cut with … when long (the list only) */
 .video-row-folder {
   align-items: center;
   gap: 6px;
@@ -16399,11 +16398,6 @@ button.history-row.selected {
   flex: none;
   width: 14px;
   height: 14px;
-}
-
-.video-list.grid .video-row-folder-name,
-.video-list.grid .video-row-folder-icon {
-  display: none;
 }
 
 /* A channel picked: "in <icon> Trips" above the list */

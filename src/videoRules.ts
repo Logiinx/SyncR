@@ -116,8 +116,8 @@ export function filesOnlyIn(folders: VideoFolder[], folderId: string, channel: s
     .map((folder) => ({ id: folder.id, change: { channelRules: orNone(folder.channelRules!.filter((rule) => rule.key !== channel)) } }))
 }
 
-// The folders as the column shows them: each under its parent, one step further right per level.
-// order: puts the ids of one level in the column's order.
+// The folders as a list: each under its parent, one step further right per level.
+// order: puts the ids of one level in your order.
 export function folderTree(folders: VideoFolder[], order: (ids: string[]) => string[]): { folder: VideoFolder; depth: number }[] {
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
   const level = (inside: VideoFolder[], depth: number): { folder: VideoFolder; depth: number }[] =>

@@ -164,15 +164,14 @@ function HeadingRow(props: {
   )
 }
 
-// What a playlist's card shows: everything inside (sub-folders and playlists too), how many playlists
+// What a playlist's card shows: everything inside
 interface ListCardContent {
   videos: FeedVideo[]
-  playlists?: number
 }
 
 // A playlist's card, shown after resting the mouse on its heading: what the row (at) doesn't say (user,
 // 2026-12-25): its whole name only when cut there, how many videos are left to watch, the time they take (minus where the started ones stopped), and its latest video
-function ListCard({ at, title, shows, videos, playlists = 0 }: ListCardContent & { at: RefObject<HTMLElement | null>; title: string; shows: (piece: CardPiece) => boolean }) {
+function ListCard({ at, title, shows, videos }: ListCardContent & { at: RefObject<HTMLElement | null>; title: string; shows: (piece: CardPiece) => boolean }) {
   const nameRef = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const own = at.current?.querySelector('.video-title')
@@ -185,7 +184,6 @@ function ListCard({ at, title, shows, videos, playlists = 0 }: ListCardContent &
   const counts = [
     allLeft ? plural(videos.length, '{n} video to watch', '{n} videos to watch') : plural(videos.length, '{n} video', '{n} videos'),
     allLeft || !videos.length ? '' : left.length ? plural(left.length, '{n} to watch', '{n} to watch') : t('all watched'),
-    playlists ? plural(playlists, '{n} playlist', '{n} playlists') : '',
   ].filter(Boolean)
   return (
     <>
@@ -1014,7 +1012,7 @@ function VideoView() {
     <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} place={pageKey !== null && inTheQueue.has(video.id) && queuePlace()} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
   )
   // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
-  // names the video's folder, unless that's the one picked (the grid: its icon only).
+  // names the video's folder, unless that's the one picked. A list's rows only.
   const folderButtonOf = (video: FeedVideo): FolderButton | undefined => {
     if (!folderButtonOn || list === 'watched' || video.gone) return undefined
     const folder = video.folderId && video.folderId !== ADDED && video.folderId !== MUSIC ? folderOf(video.folderId) : undefined

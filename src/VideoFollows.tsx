@@ -331,7 +331,6 @@ function followSummary(follow: VideoFollow) {
   return (rules.length ? rules : [t('All videos')]).join(' · ')
 }
 
-// The channels you follow: change or remove them
 // One or many videos by their links, put in To sort or a folder (DECISIONS.md "To watch, folders and
 // suggestions", step 6). places: where they can go ('' = To sort), each label (its name: a list
 // can't show icons) and indent. Some added: onAdded with what was skipped, and it closes. None: it stays open, saying why.
@@ -453,10 +452,7 @@ export function AddPlaylistDialog({ onAdded, onClose }: { onAdded: (playlistId: 
         {t('Playlist link')}
         <input autoFocus value={link} placeholder={t('Paste a YouTube playlist’s link')} onChange={(e) => setLink(e.target.value)} />
       </label>
-      <label className="dialog-check">
-        <input type="checkbox" checked={keepChecking} onChange={(e) => setKeepChecking(e.target.checked)} />
-        {t('Check for new videos once a day')}
-      </label>
+      <FormCheck label={t('Check for new videos once a day')} checked={keepChecking} onChange={setKeepChecking} />
       {error && <p className="dialog-error">{error}</p>}
       <div className="dialog-buttons">
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
@@ -466,6 +462,7 @@ export function AddPlaylistDialog({ onAdded, onClose }: { onAdded: (playlistId: 
   )
 }
 
+// The channels you follow: change or remove them
 export function FollowsWindow({ onClose }: { onClose: () => void }) {
   const follows = useFollows()
   const [editing, setEditing] = useState<VideoFollow | null>(null)

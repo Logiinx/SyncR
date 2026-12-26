@@ -58,7 +58,7 @@ export default function VideoFolderWindow({ title, confirmLabel, name: startName
       <label className="video-field">
         {t('Name')}
         <span className="video-folder-name">
-          {/* As the column will show it */}
+          {/* As its button will show it */}
           <span className="video-folder-picked" style={folderCircleStyle(color, tinted)} aria-hidden>
             <FolderIcon icon={icon} size={18} />
           </span>
