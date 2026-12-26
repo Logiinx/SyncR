@@ -251,7 +251,7 @@ function Box(props: { draft: Draft; setDraft: (draft: Draft) => void; notes: Not
       {draft.moment && (
         <div className="quick-card-moment">
           <Play size={14} />
-          <span>{draft.moment.title}</span>
+          <span title={draft.moment.title}>{draft.moment.title}</span>
           <span className="quick-card-time">{draft.moment.at}</span>
           <button tabIndex={-1} title={t('Without the video')} aria-label={t('Without the video')} onClick={() => setDraft({ ...draft, moment: null })}>
             <X size={14} />

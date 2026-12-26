@@ -254,7 +254,7 @@ function CallCard({ notice, app, onClose }: { notice: PhoneNotice; app: PhoneApp
           )}
           <span className="mail-card-who">
             <span className="mail-card-line">
-              <span className="mail-card-from">{name}</span>
+              <span className="mail-card-from" title={name}>{name}</span>
             </span>
             <span className="mail-card-account">
               <span className="call-card-state">
@@ -334,7 +334,7 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
         <Picture picture={notice.picture} app={app} appId={notice.app} />
         <span className="mail-card-who">
           <span className="mail-card-line">
-            <span className="mail-card-from">{name}</span>
+            <span className="mail-card-from" title={name}>{name}</span>
             <span className="mail-card-time">{formatDue(notice.time)}</span>
           </span>
           <span className="mail-card-account">

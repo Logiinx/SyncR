@@ -142,7 +142,7 @@ export function ChatView({ chat, app, notice, onBack }: {
         </button>
         <Picture picture={chat.picture} app={app} appId={chat.app} />
         <span className="phone-chat-who">
-          <span className="phone-chat-name">{chat.title || app?.name}</span>
+          <span className="phone-chat-name" title={chat.title || app?.name}>{chat.title || app?.name}</span>
           <span className="phone-chat-app">{app?.name ?? chat.app}</span>
         </span>
         {isPcApp() && chat.app === GOOGLE_MESSAGES && (

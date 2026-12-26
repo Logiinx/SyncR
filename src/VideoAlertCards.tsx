@@ -75,12 +75,12 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
         ) : (
           <button className="reminder-alert-body" onClick={() => onAction('video-play')} title={t('Watch')}>
             <span className="reminder-alert-due">
-              <VideoLogo platform={video.platform} /> {formatDue(alert.at)} · <span className="mail-alert-account">{channel}</span>
+              <VideoLogo platform={video.platform} /> {formatDue(alert.at)} · <span className="mail-alert-account" title={channel}>{channel}</span>
             </span>
             <span className="video-alert-main">
               {(realPicture(video.thumbnail) || channelIcon) && <SmallPicture className="video-alert-thumb" thumbnail={video.thumbnail} channelIcon={channelIcon} platform={video.platform} />}
               <span className="video-alert-text">
-                <span className="reminder-alert-text">{shortTitle(video)}</span>
+                <span className="reminder-alert-text" title={video.title}>{shortTitle(video)}</span>
                 {video.duration > 0 && <span className="reminder-alert-note">{videoClock(video.duration)}</span>}
               </span>
             </span>
@@ -112,8 +112,8 @@ function VideoRow({ shown: { video, channel, channelIcon }, fading, onAction }: 
       <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
         <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
           <SmallPicture className="video-line-thumb" thumbnail={video.thumbnail} channelIcon={channelIcon} platform={video.platform} />
-          <span className="card-line-name">{channel}</span>
-          <span className="card-line-text">{shortTitle(video)}</span>
+          <span className="card-line-name" title={channel}>{channel}</span>
+          <span className="card-line-text" title={video.title}>{shortTitle(video)}</span>
         </button>
         <LineButtons buttons={videoButtons(onAction)} />
       </div>

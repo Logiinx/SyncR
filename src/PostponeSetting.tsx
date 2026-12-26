@@ -51,7 +51,7 @@ export default function PostponeSetting() {
             {choices.map((choice) => {
               const name = postponeLabel(choice)
               return (
-                <span key={name} className="pick-tag">
+                <span key={name} className="pick-tag" title={name}>
                   <span>{name}</span>
                   <button
                     type="button"

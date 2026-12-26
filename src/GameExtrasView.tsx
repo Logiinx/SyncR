@@ -468,9 +468,9 @@ export function TrailerTheater(props: {
       <header className="trailer-theater-bar">
         <BackButton onClick={props.onBack} title={t('Back to the game')} />
         <div className="trailer-theater-info">
-          <h2>{props.title}</h2>
-          <p>{details.join(' · ')}</p>
-          {companies.length > 0 && <p>{companies.join(' · ')}</p>}
+          <h2 title={props.title}>{props.title}</h2>
+          <p title={details.join(' · ')}>{details.join(' · ')}</p>
+          {companies.length > 0 && <p title={companies.join(' · ')}>{companies.join(' · ')}</p>}
         </div>
         <button className="game-trailer-link" onClick={() => openLink(`https://www.youtube.com/watch?v=${trailer.id}`)}>
           {t('Open on YouTube')}
