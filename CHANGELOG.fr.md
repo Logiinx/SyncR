@@ -8,10 +8,15 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** boutons Nouveautés et À revoir : leur durée totale au survol
 - **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
 - **Corrigé :** chat sur la vidéo, à gauche : les boutons passer et « Retour » ne le couvrent plus
-- **Petites corrections :** « · » en trop sur les playlists, menus des dossiers et du lecteur, boutons
+- **Petites corrections :** « · » en trop, menus des dossiers et du lecteur, boutons, nom de la file
+
+**Notes**
+- **Corrigé :** sous une barre de mise à jour, une note courte s’ouvrait première ligne cachée
 
 **Application**
 - **Amélioré :** téléphone : la mini-télécommande du purificateur confirme par une petite ligne
+- **Amélioré :** plus de noms coupés s’affichent en entier au survol
+- **Petites corrections :** « Opacité » dans le menu du widget Spotify, messages d’erreur, coins
 
 ## [3.3.0] - 2026-12-26
 

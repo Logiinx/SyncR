@@ -8,10 +8,15 @@ All notable changes to SyncR. Newest version first.
 - **Better:** New and Rewatch’s buttons: hover for their total time, like the others
 - **Fixed:** a channel’s page says again where you have each video: folder, Queue, watched
 - **Fixed:** chat over the video on the left: skip and “Back” buttons no longer cover it
-- **Small fixes:** stray “·” on playlists, folder and player menus, button looks
+- **Small fixes:** stray “·”, folder and player menus, button looks, Queue wording
+
+**Notes**
+- **Fixed:** under an update bar, a short note opened with its first line hidden
 
 **App**
 - **Better:** phone: the purifier’s mini remote confirms with one small line
+- **Better:** more cut names show in full when you hover them
+- **Small fixes:** “Opacity” in the Spotify widget’s menu, error wording, corners
 
 ## [3.3.0] - 2026-12-26
 
