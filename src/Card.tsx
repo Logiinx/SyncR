@@ -25,7 +25,7 @@ import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
 import { useFoldAnimation, useListItem } from './animations'
 import { currentZoom } from './appearance'
 import { linkMenu } from './linkPreviews'
-import { momentMenu } from './momentsCard'
+import { isBlank, momentMenu } from './momentsCard'
 import { Image, imageAt, imageMenuItems, imageSpot, type ImageSpot } from './image'
 import { syncSoon } from './autoSync'
 
@@ -160,7 +160,7 @@ function Card({ card, autoFocus, onNewShown, onDelete, onImageDeleted, onPress, 
     onBlur: ({ editor }) => {
       setEditing(false)
       editor.setEditable(false, false)
-      if (editor.isEmpty && !hasTitle.current) {
+      if (isBlank(editor.state.doc) && !hasTitle.current) {
         window.clearTimeout(saveTimer.current)
         saveTimer.current = undefined
         return dropEmpty()
@@ -280,7 +280,7 @@ function Card({ card, autoFocus, onNewShown, onDelete, onImageDeleted, onPress, 
       pressedAt.current = -Infinity
       // Being written in: losing the focus decides (below, and onBlur above)
       if (!leftEmpty.current || element?.contains(document.activeElement)) return
-      if (editor.isEmpty && !hasTitle.current) dropEmpty()
+      if (isBlank(editor.state.doc) && !hasTitle.current) dropEmpty()
       leftEmpty.current = false
     }
     document.addEventListener('pointerdown', onPress, true)
@@ -309,7 +309,7 @@ function Card({ card, autoFocus, onNewShown, onDelete, onImageDeleted, onPress, 
     if (!editor) return
     setEditing(false)
     editor.setEditable(false, false)
-    if (editor.isEmpty && !titled) dropEmpty()
+    if (isBlank(editor.state.doc) && !titled) dropEmpty()
   }
 
   const folded = !!card.title && card.folded

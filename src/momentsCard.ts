@@ -1,4 +1,4 @@
-import { mergeAttributes, Node, type Editor, type JSONContent } from '@tiptap/react'
+import { isNodeEmpty, mergeAttributes, Node, type Editor, type JSONContent } from '@tiptap/react'
 import { Plugin, type EditorState } from '@tiptap/pm/state'
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model'
 import { Copy, ExternalLink, Play, Trash2 } from 'lucide-react'
@@ -144,12 +144,20 @@ export const VideoMoments = Node.create({
       new Plugin({
         props: {
           // The words are plain lines: lists, titles, tables… pasted in them become lines too, or the
-          // editor would cut the card in two to fit them
+          // editor would cut the card in two to fit them. Pictures and dividers go under the card.
           handlePaste: (view, _event, slice) => {
             if (!inMoment(view.state)) return false
-            const lines = linesOf(slice.content, view.state.schema)
-            if (!lines) return false
-            view.dispatch(view.state.tr.replaceSelection(new Slice(lines, 1, 1)).scrollIntoView().setMeta('paste', true))
+            const pasted = linesOf(slice.content, view.state.schema)
+            if (!pasted) return false
+            const { lines, others } = pasted
+            const { tr } = view.state
+            if (lines.length) tr.replaceSelection(new Slice(Fragment.from(lines), 1, 1))
+            else tr.deleteSelection()
+            const { $from } = tr.selection
+            for (let depth = $from.depth; depth > 0; depth--) {
+              if ($from.node(depth).type.name === 'videoMoments') tr.insert($from.after(depth), others)
+            }
+            view.dispatch(tr.scrollIntoView().setMeta('paste', true))
             return true
           },
         },
@@ -260,21 +268,34 @@ export function inMoment({ selection: { $from, $to } }: EditorState) {
   return false
 }
 
-// Pasted blocks as plain lines. null: they already are, or there's no text in them.
+// Nothing in a card or note. A moment without words isn't nothing, though the editor takes it for empty.
+export function isBlank(doc: PMNode) {
+  let moments = false
+  doc.descendants((node) => {
+    moments ||= node.type.name === 'videoMoments'
+    return !moments
+  })
+  return !moments && isNodeEmpty(doc)
+}
+
+// Pasted blocks as plain lines, and the ones that have no text (pictures, dividers). null: they
+// already are plain lines.
 function linesOf(content: Fragment, schema: Schema) {
   const lines: PMNode[] = []
+  const others: PMNode[] = []
   let plain = true
   content.forEach((node) => (plain &&= node.isInline || node.type.name === 'paragraph'))
   if (plain) return null
   content.descendants((node) => {
-    if (!node.isTextblock) return true
+    if (node.isBlock && node.isAtom) others.push(node)
+    if (!node.isTextblock) return !node.isAtom
     const fits = schema.nodes.paragraph.validContent(node.content)
     const words = node.textBetween(0, node.content.size, ' ', ' ')
     if (fits) lines.push(schema.nodes.paragraph.create(null, node.content))
     else if (words) lines.push(schema.nodes.paragraph.create(null, schema.text(words)))
     return false
   })
-  return lines.length ? Fragment.from(lines) : null
+  return { lines, others }
 }
 
 // The right-click menu (long press) on a moment's picture, or on the video's title; null elsewhere:

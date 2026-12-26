@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'
 import { getSchema, getText, getTextSerializersFromSchema, type JSONContent } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { EditorState, TextSelection } from '@tiptap/pm/state'
+import { EditorState, TextSelection, type Plugin, type Transaction } from '@tiptap/pm/state'
+import { Slice } from '@tiptap/pm/model'
 import { diffNotes } from '../src/noteDiff'
 
 // The card of a video's moments (momentsCard.ts)
@@ -18,7 +19,7 @@ vi.mock('../src/image', () => ({ copyImage: () => {}, showAttachment: () => () =
 vi.mock('../src/links', () => ({ openLink: () => {} }))
 vi.stubGlobal('window', new EventTarget())
 
-const { inMoment, momentsText, VideoMoment, VideoMoments } = await import('../src/momentsCard')
+const { inMoment, isBlank, momentsText, VideoMoment, VideoMoments } = await import('../src/momentsCard')
 const { imageIds } = await import('../src/db')
 
 const p = (text = ''): JSONContent => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' })
@@ -58,6 +59,32 @@ describe('a video’s moments', () => {
     state.doc.descendants((node, pos) => void (node.isTextblock && (spots[node.textContent] = pos + 1)))
     const at = (from: string, to = from) => inMoment(state.apply(state.tr.setSelection(TextSelection.create(state.doc, spots[from], spots[to]))))
     expect([at('one'), at('one', 'two'), at('Before'), at('Before', 'one'), at('one', '')]).toEqual([true, true, false, false, false])
+  })
+
+  it('without words, a card still has something in it', () => {
+    const blank = (...content: JSONContent[]) => isBlank(schema.nodeFromJSON(doc(...content)))
+    expect([blank(card(moment(75, null, ''))), blank(p(), card(moment(75, 'a', '')))]).toEqual([false, false])
+    expect([blank(p()), blank(p(), p()), blank(p('x'))]).toEqual([true, true, false])
+  })
+
+  it('stay in one card whatever is pasted in their words', () => {
+    const [plugin] = VideoMoments.config.addProseMirrorPlugins!.call({} as never) as Plugin[]
+    const start = doc(card(moment(75, 'a', 'one'), moment(90, 'b', 'two')), p('After'))
+    // Between "on" and "e"
+    const paste = (...content: JSONContent[]) => {
+      let state = EditorState.create({ schema, doc: schema.nodeFromJSON(start) })
+      state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 5)))
+      const view = { state, dispatch: (tr: Transaction) => void (state = state.apply(tr)) }
+      const handled = plugin.props.handlePaste!.call(plugin, view as never, null as never, new Slice(schema.nodeFromJSON(doc(...content)).content, 0, 0))
+      state.doc.check()
+      return [handled, state.doc.toJSON().content]
+    }
+    const rule = { type: 'horizontalRule' }
+    const list = { type: 'bulletList', content: [{ type: 'listItem', content: [p('x')] }, { type: 'listItem', content: [p('y')] }] }
+    const [, two] = start.content![0].content!
+    expect(paste(rule)).toEqual([true, [start.content![0], rule, p('After')]])
+    expect(paste(list, rule)).toEqual([true, [card(moment(75, 'a', 'onx', 'ye'), two), rule, p('After')]])
+    expect(paste(p('plain'))[0]).toBe(false) // the editor's own way
   })
 
   it('compare moment by moment', () => {
