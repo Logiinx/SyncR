@@ -220,7 +220,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
         {pieceRow('videoMoments', t('Moments from the video'))}
         {pieceRow('videoDetails', t('Whole title and exact date'))}
         {pieceRow('videoStats', t('Views and likes'))}
-        <h4 className="settings-card-sub">{t('Hover cards: playlists, channels and folders')}</h4>
+        <h4 className="settings-card-sub">{t('Hover cards: playlists')}</h4>
         {pieceRow('listCounts', t('Number of videos'))}
         {pieceRow('listTime', t('Time left'))}
         {pieceRow('listLatest', t('Latest video'))}

@@ -589,7 +589,7 @@ export const video = {
   'Moments from the video': 'Moments de la vidéo',
   'Whole title and exact date': 'Titre entier et date exacte',
   'Views and likes': 'Vues et j’aime',
-  'Hover cards: playlists, channels and folders': 'Cartes au survol : playlists, chaînes et dossiers',
+  'Hover cards: playlists': 'Cartes au survol : playlists',
   'Number of videos': 'Nombre de vidéos',
   'Time left': 'Temps restant',
   'Latest video': 'Dernière vidéo',
