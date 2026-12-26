@@ -187,7 +187,24 @@ impl Aim {
       Aim::Looks { .. } => Verdict::Balanced,
     }
   }
+
+  // Whether it takes more than a small change, for the verdicts that say which way to go. The page has
+  // the same numbers (coach.ts, isFar). `was`: it did until now, and it then takes a little more to leave it.
+  fn far(self, verdict: Verdict, lately: Lately, was: bool) -> bool {
+    let Aim::Looks { least, ideal } = self else { return false };
+    let (under, over, load) = if was { (0.85, 1.15, 65.0) } else { (FAR_UNDER, FAR_OVER, FAR_LOAD) };
+    match verdict {
+      Verdict::Heavy => lately.shown < least * under,
+      Verdict::OverIdeal => lately.shown > ideal * over,
+      Verdict::Room => lately.load < load, // at a frame limit the card slows down and looks busier: never too much said
+      _ => false,
+    }
+  }
 }
+
+const FAR_UNDER: f64 = 0.8;
+const FAR_OVER: f64 = 1.25;
+const FAR_LOAD: f64 = 60.0; // %
 
 const SOON: Duration = Duration::from_secs(30); // of play, for advice
 const SURE: Duration = Duration::from_secs(90); // of play, for a result
@@ -309,15 +326,16 @@ pub struct Coach {
   soon: Judge,
   sure: Judge,
   found: bool,
-  limits: VecDeque<(Duration, bool)>, // over SOON: whether a frame limit held it, when, in time played
+  recent: VecDeque<(Duration, Lately)>, // over SOON: when, in time played
   limited: bool,
+  far: (Option<Verdict>, bool), // for this advice: whether it takes a lot
   stutters: Stutters,
   results: [Tally; Verdict::ALL.len()],
 }
 
 impl Coach {
   pub fn new(aim: Aim) -> Coach {
-    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, limits: VecDeque::new(), limited: false, stutters: Stutters::default(), results: [Tally::default(); Verdict::ALL.len()] }
+    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, recent: VecDeque::new(), limited: false, far: (None, false), stutters: Stutters::default(), results: [Tally::default(); Verdict::ALL.len()] }
   }
 
   // The longest wait in each tenth of the last 10 s, before the count they came with
@@ -334,14 +352,20 @@ impl Coach {
     self.soon.add(self.played, self.aim, lately);
     self.sure.add(self.played, self.aim, lately);
     self.found |= self.result().is_some_and(Verdict::found);
-    self.limits.push_back((self.played, lately.limit == Limit::Fps));
-    while self.limits.front().is_some_and(|first| self.played.saturating_sub(first.0) > SOON) {
-      self.limits.pop_front();
+    self.recent.push_back((self.played, lately));
+    while self.recent.front().is_some_and(|first| self.played.saturating_sub(first.0) > SOON) {
+      self.recent.pop_front();
     }
-    let otherwise = self.limits.iter().filter(|(_, limited)| *limited != self.limited).count() as f64;
-    if otherwise >= self.limits.len() as f64 * NEARLY_ALL {
-      self.limited = !self.limited;
-    }
+    let share = |is: &dyn Fn(Lately) -> bool| self.recent.iter().filter(|(_, lately)| is(*lately)).count() as f64 / self.recent.len() as f64;
+    // Both only change once nearly all of it says otherwise, so the sentence doesn't go back and forth
+    let steady = |was: bool, share: f64| if was { share > 1.0 - NEARLY_ALL } else { share >= NEARLY_ALL };
+    let limited = steady(self.limited, share(&|lately| lately.limit == Limit::Fps));
+    let advice = self.soon.now;
+    let said = self.far.0 == advice; // another advice: no size said yet, so what most of it says
+    let was = said && self.far.1;
+    let far = advice.map_or(0.0, |advice| share(&|lately| self.aim.far(advice, lately, was)));
+    let far = if said { steady(was, far) } else { far >= 0.5 };
+    (self.limited, self.far) = (limited, (advice, far));
     // Only the counts that agree with the result: it stays a while after the game has changed
     let agrees = self.sure.votes.back().filter(|(_, vote)| self.sure.now == Some(*vote)).and(self.result());
     for (verdict, tally) in Verdict::ALL.into_iter().zip(&mut self.results) {
@@ -382,6 +406,11 @@ impl Coach {
   // card can do comes and goes in "Limited by": the coach would change its sentence each time.
   pub fn limited(&self) -> bool {
     self.limited
+  }
+
+  // Whether the advice takes a lot, not a little
+  pub fn far(&self) -> bool {
+    self.far.1
   }
 
   // How the game runs, once it's sure. Never found while it stutters; found before that, it stays.
@@ -551,6 +580,41 @@ mod tests {
     assert!(!coach.limited());
   }
 
+  #[test]
+  fn says_how_much() {
+    use Limit::*;
+    use Verdict::*;
+    let far = |verdict, shown, load| LOOKS.far(verdict, lately(shown, load, Gpu), false);
+    assert_eq!([far(Heavy, 71.0, 97.0), far(Heavy, 73.0, 97.0), far(OverIdeal, 201.0, 97.0), far(OverIdeal, 199.0, 97.0)], [true, false, true, false]);
+    assert_eq!([far(Room, 120.0, 59.0), far(Room, 120.0, 61.0), far(Balanced, 10.0, 10.0), far(Processor, 10.0, 10.0)], [true, false, false, false]);
+    assert!(!Aim::Highest.far(Heavy, lately(1.0, 1.0, Gpu), false));
+    assert!(LOOKS.far(Heavy, lately(76.0, 97.0, Gpu), true) && LOOKS.far(OverIdeal, lately(185.0, 97.0, Gpu), true) && LOOKS.far(Room, lately(120.0, 64.0, Cpu), true));
+    let (slow, close, room) = (lately(50.0, 97.0, Gpu), lately(82.0, 97.0, Gpu), lately(180.0, 50.0, Cpu));
+    // Said right from the first advice, also when the one before took a lot and this one doesn't
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 31, |_| slow);
+    assert_eq!((coach.advice(), coach.far()), (Some(Heavy), true));
+    let at = play(&mut coach, at, 15, |_| close);
+    assert_eq!((coach.advice(), coach.far()), (Some(Heavy), true));
+    let at = play(&mut coach, at, 15, |_| close);
+    assert_eq!((coach.advice(), coach.far()), (Some(Heavy), false));
+    let at = play(&mut coach, at, 20, |_| room);
+    assert_eq!((coach.advice(), coach.far()), (Some(Room), true));
+    let at = play(&mut coach, at, 20, |_| close);
+    assert_eq!((coach.advice(), coach.far()), (Some(Heavy), false));
+    // At the border, going over it every few seconds: it stays, whichever it was
+    let (under, over) = (lately(70.0, 97.0, Gpu), lately(78.0, 97.0, Gpu));
+    for first in [under, over] {
+      let mut at = play(&mut coach, at, 40, |_| first);
+      let was = coach.far();
+      assert_eq!(was, first == under);
+      for part in 0..300 {
+        at = play(&mut coach, at, 1, |_| if part % 10 < 5 { under } else { over });
+        assert_eq!(coach.far(), was);
+      }
+    }
+  }
+
   // Ten seconds of waits at 120 pictures a second, a stutter of 60 ms in every `each`th tenth (0: none)
   fn waits(each: usize) -> Vec<u32> {
     (0..100).map(|step| if each > 0 && step % each == 3 { 600 + step as u32 } else { 85 }).collect()
@@ -634,6 +698,6 @@ mod tests {
     assert_eq!(coach.result(), None);
     play(&mut coach, at, 15, |_| good);
     assert_eq!(coach.result(), Some(Verdict::Balanced));
-    assert!(coach.sure.votes.len() <= 182 && coach.soon.votes.len() <= 62 && coach.limits.len() <= 62);
+    assert!(coach.sure.votes.len() <= 182 && coach.soon.votes.len() <= 62 && coach.recent.len() <= 62);
   }
 }

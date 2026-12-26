@@ -139,11 +139,15 @@ function messages() {
   return {
     measuring: [t('Measuring…'), t('Play a busy part for about 30 seconds.')],
     heavy: [t('Too heavy'), t('Lower the graphics a little.')],
+    heavyFar: [t('Too heavy'), t('Lower the graphics a lot.')],
     processor: [t('Held back by the processor'), t('Lower graphics won’t help much. Try view distance, crowds or physics.')],
     ownLimit: [t('Held by your frame limit'), t('Raise it to {n} or more, or keep it if you chose it.', { n: least })],
-    room: [t('Room for better graphics'), t('Raise the quality: it should cost few frames.')],
-    roomLimit: [t('Room for better graphics'), t('Raise the quality: you should keep the same frames.')],
-    overIdeal: [t('Room for better graphics'), t('Raise the quality, or set a frame limit around {n}.', { n: ideal })],
+    room: [t('Room for better graphics'), t('Raise the quality a little: it should cost few frames.')],
+    roomFar: [t('Room for better graphics'), t('Raise the quality a lot: it should cost few frames.')],
+    roomLimit: [t('Room for better graphics'), t('Raise the quality a little: you should keep the same frames.')],
+    roomLimitFar: [t('Room for better graphics'), t('Raise the quality a lot: you should keep the same frames.')],
+    overIdeal: [t('Room for better graphics'), t('Raise the quality a little, or set a frame limit around {n}.', { n: ideal })],
+    overIdealFar: [t('Room for better graphics'), t('Raise the quality a lot, or set a frame limit around {n}.', { n: ideal })],
     looksBalanced: [t('Looks balanced'), sure],
     balanced: [t('Balanced'), t('Keep these settings.')],
     faster: [t('Could be faster'), t('Lower the graphics: each step should give more frames.')],
@@ -160,11 +164,26 @@ function messages() {
   }
 }
 
+// Whether it takes a lot, not a little: the numbers of performance_coach.rs (Aim::far)
+export const FAR = { under: 0.8, over: 1.25, load: 60 }
+
+function isFar({ verdict, shown, load }: CoachResult) {
+  switch (verdict) {
+    case 'heavy': return shown < settings.least * FAR.under
+    case 'overIdeal': return shown > settings.ideal * FAR.over
+    case 'room': return load < FAR.load
+    default: return false
+  }
+}
+
 // A result in words, as the box says it
-export function resultWords({ verdict, held }: CoachResult): string[] | undefined {
+export function resultWords(result: CoachResult): string[] | undefined {
+  const { verdict, held } = result
   const all: Record<string, string[] | undefined> = messages()
   if (verdict === 'stutters') return [t('Stutters'), all.stuttersStill![1]] // the box's title is too long for the list
-  return (held === 'fps' && all[`${verdict}Limit`]) || all[verdict]
+  const atLimit = `${verdict}Limit` // i18n-ok
+  const key = held === 'fps' && all[atLimit] ? atLimit : verdict
+  return (isFar(result) && all[`${key}Far`]) || all[key]
 }
 
 // Where its mark is on the scale, in %: too slow, balanced (from 36 to 64), room for better graphics

@@ -56,12 +56,16 @@ struct Words {
 #[serde(rename_all = "camelCase")]
 enum Message {
   Measuring,
-  Heavy,
+  Heavy, // a small change should do
+  HeavyFar, // a big one is needed, as in the other Far ones
   Processor,
   OwnLimit,
   Room,
+  RoomFar,
   RoomLimit, // the same, at a frame limit
+  RoomLimitFar,
   OverIdeal,
+  OverIdealFar,
   LooksBalanced, // not sure yet
   Balanced,
   Faster,
@@ -222,18 +226,20 @@ impl Talk {
 
   fn message<'a>(&self, words: &'a Words) -> (Message, &'a str) {
     let goal = if self.coach.aim() == Aim::Highest { &words.highest } else { &words.between };
-    let limited = self.coach.limited();
+    let (limited, far) = (self.coach.limited(), self.coach.far());
+    let size = |little: Message, lot: Message| if far { lot } else { little };
     let Some(advice) = self.closes.map(|(found, _)| found).or(self.coach.advice()) else { return (Message::Measuring, goal) };
     if let (true, None, Some(lasts)) = (advice.found(), self.closes, self.coach.stuttering()) {
       return (if lasts { Message::StuttersStill } else { Message::StuttersNow }, goal);
     }
     let sure = self.sure == Some(advice) || self.closes.is_some();
     match advice {
-      Verdict::Heavy => (Message::Heavy, &words.least),
+      Verdict::Heavy => (size(Message::Heavy, Message::HeavyFar), &words.least),
       Verdict::Processor => (Message::Processor, &words.least),
       Verdict::OwnLimit => (Message::OwnLimit, &words.least),
-      Verdict::Room => (if limited { Message::RoomLimit } else { Message::Room }, goal),
-      Verdict::OverIdeal => (Message::OverIdeal, goal),
+      Verdict::Room if limited => (size(Message::RoomLimit, Message::RoomLimitFar), goal),
+      Verdict::Room => (size(Message::Room, Message::RoomFar), goal),
+      Verdict::OverIdeal => (size(Message::OverIdeal, Message::OverIdealFar), goal),
       Verdict::Balanced => (if sure { Message::Balanced } else { Message::LooksBalanced }, goal),
       Verdict::Faster => (if limited { Message::FasterLimit } else { Message::Faster }, goal),
       Verdict::Top => (if sure { Message::Top } else { Message::LooksTop }, goal),
@@ -293,7 +299,7 @@ pub mod tests {
   // As the page sends it (coach.ts): each message is its own name here
   pub fn sent(on: bool, games: &str) -> String {
     let names = [
-      "measuring", "heavy", "processor", "ownLimit", "room", "roomLimit", "overIdeal", "looksBalanced", "balanced", "faster", "fasterLimit", "looksTop",
+      "measuring", "heavy", "heavyFar", "processor", "ownLimit", "room", "roomFar", "roomLimit", "roomLimitFar", "overIdeal", "overIdealFar", "looksBalanced", "balanced", "faster", "fasterLimit", "looksTop",
       "top", "noCard", "stuttersNow", "stuttersStill", "lastSlow", "lastRoom", "lastFaster", "lastStutters",
     ];
     let messages = names.map(|name| format!(r#""{name}":["{name}","{{n}}"]"#)).join(",");
@@ -311,7 +317,7 @@ pub mod tests {
     Lately { shown, load, limit }
   }
   const GOOD: Lately = lately(120.0, 95.0, Limit::Gpu);
-  const HEAVY: Lately = lately(70.0, 97.0, Limit::Gpu);
+  const HEAVY: Lately = lately(80.0, 97.0, Limit::Gpu);
   const ROOM: Lately = lately(180.0, 60.0, Limit::Cpu);
 
   struct Playing {
@@ -426,6 +432,17 @@ pub mod tests {
     // An app that is no game is never in the list
     let mut browser = Talk::new(Some("Game.exe".into()), false, &listed);
     assert!(!browser.outdated(&listed) && !browser.outdated(&game.config));
+  }
+
+  #[test]
+  fn says_a_little_or_a_lot() {
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    game.press();
+    let mut title = |shown, load, limit| game.play(45, lately(shown, load, limit)).unwrap().0;
+    assert_eq!([title(48.0, 97.0, Limit::Gpu), title(82.0, 97.0, Limit::Gpu)], ["heavyFar", "heavy"]);
+    assert_eq!([title(150.0, 50.0, Limit::Cpu), title(150.0, 70.0, Limit::Cpu)], ["roomFar", "room"]);
+    assert_eq!([title(120.0, 50.0, Limit::Fps), title(120.0, 70.0, Limit::Fps)], ["roomLimitFar", "roomLimit"]);
+    assert_eq!([title(300.0, 97.0, Limit::Gpu), title(180.0, 97.0, Limit::Gpu)], ["overIdealFar", "overIdeal"]);
   }
 
   // Opened in a game that is balanced: it stays, until the settings were changed and are good again

@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (_: string, run: typeof 
 const stored = new Map<string, string>([['syncr.coachGames', '[{"exe":"Old.exe","found":true,"quiet":true,"last":{"verdict":"heavy","shown":70}},{"broken":1},null]']])
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
-const { IDEAL, LEAST, aimHighest, coachConfig, forgetGame, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
+const { FAR, IDEAL, LEAST, aimHighest, coachConfig, forgetGame, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
 
 const report = (more: object) => ({ exe: 'Game.exe', verdict: null, shown: 0, load: 0, held: null, minutes: 1, found: false, closed: false, told: false, ...more })
 const after = (...reports: object[]) => reports.reduce<ReturnType<typeof withReport>>((list, more) => withReport(list, report(more)), [])[0]
@@ -72,6 +72,20 @@ test('every verdict Rust has gets its words and its place on the scale', () => {
   expect(at('room', 120, 45)).toBeGreaterThan(at('room', 120, 75))
   expect(resultWords({ verdict: 'room', shown: 1, load: 1, held: 'fps', goal: '', sure: true })?.[1]).toMatch('same frames')
   expect(resultWords({ verdict: 'something newer', shown: 1, load: 1, held: 'gpu', goal: '', sure: true })).toBeUndefined()
+})
+
+test('a little or a lot, with the same numbers as Rust', () => {
+  const rust = readFileSync('src-tauri/src/performance_coach.rs', 'utf8')
+  const number = (name: string) => Number(rust.match(new RegExp(`const ${name}: f64 = ([0-9.]+);`))?.[1])
+  expect(FAR).toEqual({ under: number('FAR_UNDER'), over: number('FAR_OVER'), load: number('FAR_LOAD') })
+  const said = (verdict: string, shown: number, load: number, held = 'gpu') => resultWords({ verdict, shown, load, held, goal: '', sure: true })![1]
+  expect([said('heavy', 71, 97), said('heavy', 73, 97)]).toEqual(['Lower the graphics a lot.', 'Lower the graphics a little.'])
+  expect([said('room', 120, 59, 'cpu'), said('room', 120, 60, 'cpu')]).toEqual(['Raise the quality a lot: it should cost few frames.', 'Raise the quality a little: it should cost few frames.'])
+  expect([said('room', 120, 59, 'fps'), said('room', 120, 60, 'fps')]).toEqual(['Raise the quality a lot: you should keep the same frames.', 'Raise the quality a little: you should keep the same frames.'])
+  expect([said('overIdeal', 201, 97), said('overIdeal', 200, 97)]).toEqual(['Raise the quality a lot, or set a frame limit around 160.', 'Raise the quality a little, or set a frame limit around 160.'])
+  // The others have no size
+  expect(said('processor', 20, 20, 'cpu')).toMatch('view distance')
+  expect(said('faster', 20, 20, 'fps')).toMatch('Fine if you chose it')
 })
 
 test('one line per game, the last played first, the rest kept', () => {
