@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import Dialog from './Dialog'
 import ShortcutRow, { CornersRow } from './ShortcutRow'
-import { SettingRow } from './SettingsCard'
+import { Column, Columns, SettingRow } from './SettingsCard'
 import { t } from './i18n'
 import { hasVideo, isPcApp } from './platform'
 import { useModuleOn } from './modules'
@@ -129,34 +129,39 @@ export default function ShortcutsSection() {
     },
   ]
 
+  const show = ({ title, lines }: Group) => {
+    const shown = (lines || []).filter((line): line is Line => !!line)
+    if (!shown.length) return null
+    return (
+      <Fragment key={title}>
+        <h4 className="settings-card-sub">{title}</h4>
+        {shown.map((line) =>
+          'id' in line ? (
+            line.id === 'corners' ? <CornersRow key="corners" /> : <ShortcutRow key={line.id} id={line.id} desc={line.desc} />
+          ) : (
+            <SettingRow key={line.name} label={line.name} desc={line.desc}>
+              <span className="settings-keys">
+                {line.keys.map((key) => (
+                  <kbd key={key} className="settings-key fixed">
+                    {key}
+                  </kbd>
+                ))}
+              </span>
+            </SettingRow>
+          ),
+        )}
+      </Fragment>
+    )
+  }
+
   return (
-    <>
-      {groups.map(({ title, lines }) => {
-        const shown = (lines || []).filter((line): line is Line => !!line)
-        if (!shown.length) return null
-        return (
-          <Fragment key={title}>
-            <h4 className="settings-card-sub">{title}</h4>
-            {shown.map((line) =>
-              'id' in line ? (
-                line.id === 'corners' ? <CornersRow key="corners" /> : <ShortcutRow key={line.id} id={line.id} desc={line.desc} />
-              ) : (
-                <SettingRow key={line.name} label={line.name} desc={line.desc}>
-                  <span className="settings-keys">
-                    {line.keys.map((key) => (
-                      <kbd key={key} className="settings-key fixed">
-                        {key}
-                      </kbd>
-                    ))}
-                  </span>
-                </SettingRow>
-              ),
-            )}
-          </Fragment>
-        )
-      })}
+    <Columns>
+      <Column />
+      {groups.slice(0, 4).map(show)}
+      <Column />
+      {groups.slice(4).map(show)}
       {pc && <BackToDefault />}
-    </>
+    </Columns>
   )
 }
 

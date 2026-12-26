@@ -5,7 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import { withIcon } from './richText'
 import Spinner from './Spinner'
 import Window from './Window'
-import { SettingRow } from './SettingsCard'
+import { Column, Columns, SettingRow } from './SettingsCard'
 import { decimal, lowerFirst, plural, t } from './i18n'
 import { clockTime, lineTime, nearDay, shortDate } from './dates'
 import { forgetPairing, ping, savePairing, useLink, usePairing, type LinkState, type Pairing } from './phoneLink'
@@ -134,15 +134,17 @@ export function PhoneSection({ background, onBackground }: {
       />
       {error && <p className="dialog-error settings-error">{error}</p>}
       {pairing && (
-        <>
+        <Columns>
+          <Column />
           <h4 className="settings-card-sub">{t('Pop-up')}</h4>
           <PhonePopupPlace background={background} onChange={onBackground} />
           <h4 className="settings-card-sub">{t('Files')}</h4>
           <PhoneFilesRows phone={pairing.name} />
+          <Column />
           {/* Last: the app list can be long */}
           <h4 className="settings-card-sub">{t('Notifications')}</h4>
           <PhoneAppsSettings />
-        </>
+        </Columns>
       )}
     </>
   )

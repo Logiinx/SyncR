@@ -7,7 +7,7 @@ import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
 import CoachSettings from './CoachSettings'
 import ShortcutRow from './ShortcutRow'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import { DrawnGroup } from './SettingsDrawings'
 import { percentText, secondsText, t } from './i18n'
 import {
@@ -36,8 +36,9 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
         on={settings.on}
         onChange={togglePerformanceOverlay}
       />
-      <fieldset className="settings-part" disabled={!settings.on}>
+      <SettingsPart disabled={!settings.on}>
         <AdminHelperRow page="overlay" onShow={onShowHelper} />
+        <Column />
         <CoachSettings />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
         <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it.')} about={t('Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
@@ -53,6 +54,7 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
             </select>
           </SettingRow>
         </DrawnGroup>
+        <Column />
         <h4 className="settings-card-sub">{t('Look')}</h4>
         <DrawnGroup<LookRow> first="corner" draw={(row) => <OverlayLookDrawing settings={settings} row={row} twoScreens={monitors > 1} />}>
           <SettingRow label={t('Size')} draws="corner">
@@ -108,7 +110,7 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
         </DrawnGroup>
         <h4 className="settings-card-sub">{t('Apps')}</h4>
         <OverlayApps />
-      </fieldset>
+      </SettingsPart>
     </>
   )
 }

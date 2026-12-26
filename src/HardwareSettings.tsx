@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAdminHelper, type HelperState } from './adminHelper'
 import { AdminHelperRow, helperTone } from './AdminHelperSettings'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import { decimal, percentText, secondsText, t } from './i18n'
 import {
   BACKGROUNDS,
@@ -68,8 +68,9 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
         onChange={toggleHardware}
       />
       {/* Off: everything about the widget grayed */}
-      <fieldset className="settings-part" disabled={!settings.on}>
+      <SettingsPart disabled={!settings.on}>
         <AdminHelperRow page="hardware" onShow={onShowHelper} />
+        <Column />
         <h4 className="settings-card-sub">{t('Readings')}</h4>
         <SettingRow
           label={t('Refresh every')}
@@ -163,6 +164,7 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
         <LimitsRow sensor="cpuTemp" label={groupName('cpu')} settings={settings} />
         <LimitsRow sensor="gpuTemp" label={groupName('gpu')} settings={settings} />
         {memTemp && <LimitsRow sensor="gpuMemTemp" label={t('GPU memory')} settings={settings} />}
+        <Column />
         <h4 className="settings-card-sub">{groupName('cpu', readings)}</h4>
         {helper !== 'unsupported' && row('cpuTemp')}
         {row('cpuLoad')}
@@ -179,7 +181,7 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
         {row('gpuFan')}
         <h4 className="settings-card-sub">{groupName('memory')}</h4>
         {row('ram')}
-      </fieldset>
+      </SettingsPart>
     </>
   )
 }

@@ -22,6 +22,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** Ctrl+Alt+T dans un jeu l’ouvre ; tout seul dans un nouveau, jusqu’à l’équilibre (PC uniquement)
 - **Nouveau :** la même page liste vos jeux : comment chacun tourne, quoi faire (PC uniquement)
 - **Nouveau :** Overlay de performances : « Limité par » dit si c’est le GPU, le CPU ou une limite (PC uniquement)
+- **Amélioré :** Paramètres plus larges dans une grande fenêtre, en deux colonnes : moins à défiler
 - **Amélioré :** téléphone : la mini-télécommande du purificateur confirme par une petite ligne
 - **Amélioré :** plus de noms coupés s’affichent en entier au survol
 - **Changé :** les mises à jour sont un petit bouton dans la barre de titre, plus une barre dessous

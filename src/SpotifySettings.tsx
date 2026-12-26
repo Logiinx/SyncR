@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import Dialog from './Dialog'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import { loadBackground } from './desktop'
 import { STRIP_SIZES, type StripSize, fullScreenDesc } from './hardware'
 import { t } from './i18n'
@@ -44,7 +44,7 @@ export default function SpotifySection() {
         on={settings.on}
         onChange={toggle}
       />
-      <fieldset className="settings-part" disabled={!settings.on}>
+      <SettingsPart disabled={!settings.on}>
         <SettingRow label={t('Show as')}>
           <select value={settings.showAs} onChange={(e) => saveSpotify({ showAs: e.target.value as ShowAs })}>
             {SHOW_AS.map(([id, name]) => (
@@ -71,6 +71,7 @@ export default function SpotifySection() {
             </span>
           )}
         </SettingRow>
+        <Column />
         {/* A group for the strip, one for the widget (grayed while it can't show), then both */}
         <h4 className={`settings-card-sub${strip ? '' : ' off'}`}>{t('Taskbar strip')}</h4>
         <SettingRow off={!strip} label={t('Size')} about={t('The floating widget’s size is in its right-click menu.')}>
@@ -91,6 +92,7 @@ export default function SpotifySection() {
         >
           <input type="checkbox" checked={settings.floatFullScreen} disabled={!strip || monitors < 2} onChange={(e) => saveSpotify({ floatFullScreen: e.target.checked })} />
         </SettingRow>
+        <Column />
         <h4 className={`settings-card-sub${widgetUsed ? '' : ' off'}`}>{t('Floating widget')}</h4>
         <SettingRow off={!widgetUsed} label={t('Theme')} desc={t('OLED: pure black, so the screen’s pixels stay off.')}>
           <select value={settings.theme} disabled={!widgetUsed} onChange={(e) => saveSpotify({ theme: e.target.value as SpotifySettings['theme'] })}>
@@ -143,7 +145,7 @@ export default function SpotifySection() {
         >
           <input type="checkbox" checked={settings.pauseForVideos} onChange={(e) => saveSpotify({ pauseForVideos: e.target.checked })} />
         </SettingRow>
-      </fieldset>
+      </SettingsPart>
       {quitWarning && (
         <Dialog
           request={{

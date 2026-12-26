@@ -7916,8 +7916,45 @@ button {
   background: var(--border);
 }
 
-.settings-page > .settings-card-sub:first-child {
+.settings-page > .settings-card-sub:first-child,
+.settings-page > .settings-columns:first-child > div:first-child > .settings-card-sub:first-child {
   margin-top: 8px;
+}
+
+/* A wide enough window (its room, whatever the app's scale): a wider Settings, its groups in two
+   columns (Columns in SettingsCard.tsx; user, 2026-12-27, mockup settings-wider.html B). What isn't in
+   them (a module's switch, a page with one group) is as wide as the left one: every page's controls
+   line up. The room needed: 250 + 40 + 10 (scrollbar) + 2 + two columns of 426 px + 40 between. */
+.dialog-backdrop:has(> .sidebar-settings) {
+  container: settings-room / inline-size;
+}
+
+@container settings-room (min-width: 1194px) {
+  .dialog.sidebar-settings {
+    width: min(1356px, 100%); /* most descriptions on one line */
+  }
+
+  .settings-body {
+    grid-template-columns: 250px minmax(0, 1fr); /* every name on one line, in French too */
+  }
+
+  .settings-page > .settings-columns,
+  .settings-page > .settings-part > .settings-columns {
+    display: grid; /* not in the search's results: one column */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+  }
+
+  /* Not Video's folder rules (two columns of their own), nor a question or menu opened from the page:
+     its shade covers the whole window */
+  .settings-page > :not(.settings-columns, .settings-part, .video-rules-width, .dialog-backdrop, .menu-backdrop),
+  .settings-page > .settings-part > :not(.settings-columns, .dialog-backdrop, .menu-backdrop) {
+    max-width: calc(50% - 20px);
+  }
+
+  .settings-page > .settings-columns:first-child > div > .settings-card-sub:first-child {
+    margin-top: 8px;
+  }
 }
 
 /* How the thing is right now, under its name (SettingRow's `state`): a dot and words in one color */
@@ -10170,6 +10207,13 @@ button {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 10px;
+}
+
+/* A wide Settings: room for the folders' names, the switches stay near theirs */
+@container settings-room (min-width: 1194px) {
+  .settings-page .video-rules {
+    grid-template-columns: 220px minmax(0, 440px);
+  }
 }
 
 /* In view while a long list of rules scrolls; scrolls on its own when it's longer than the page */

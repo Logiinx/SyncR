@@ -22,6 +22,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Ctrl+Alt+T in a game opens it; by itself in a new one, until balanced (PC only)
 - **New:** the same page lists your games: how each runs, and what to do (PC only)
 - **New:** Performance overlay: “Limited by” says if it’s the GPU, CPU or a limit (PC only)
+- **Better:** Settings is wider in a big window, in two columns: less scrolling
 - **Better:** phone: the purifier’s mini remote confirms with one small line
 - **Better:** more cut names show in full when you hover them
 - **Changed:** updates are a small button in the title bar, no longer a bar under it

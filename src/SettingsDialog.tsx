@@ -3,7 +3,7 @@ import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Cloud, Com
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
-import { aboutLabel, RowStatus, RulerSlider, SettingRow, Synced } from './SettingsCard'
+import { aboutLabel, Column, Columns, RowStatus, RulerSlider, SettingRow, Synced } from './SettingsCard'
 import { DrawnGroup, LinksDrawing, MailDragDrawing, type LinkRow, type MailRow } from './SettingsDrawings'
 import { SettingsResults, SettingsSearchBox } from './SettingsSearch'
 import InfoTip from './InfoTip'
@@ -383,7 +383,8 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   )
   const canHover = matchMedia('(hover: hover)').matches // a mouse (a phone can't hover)
   const linksCard = (
-    <>
+    <Columns>
+      <Column />
       <h4 className="settings-card-sub">{t('Look')}</h4>
       <DrawnGroup<LinkRow> first="cards" draw={(row) => <LinksDrawing links={links} row={row} />}>
         <SettingRow
@@ -454,6 +455,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           </select>
         </SettingRow>
       </DrawnGroup>
+      <Column />
       <h4 className="settings-card-sub">{t('Which links')}</h4>
       <SettingRow
         label={t('Cards for')}
@@ -475,10 +477,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         disabled={(links.style === 'off' && links.hover === 'off') || links.allSites}
         onChange={(sites) => updateLinks({ sites })}
       />
-    </>
+    </Columns>
   )
   const alertsCard = (
-    <>
+    <Columns>
+      <Column />
       {isPcApp() && (
         <>
           <h4 className="settings-card-sub">{t('Pop-up')}</h4>
@@ -486,6 +489,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           <BadgeSection />
         </>
       )}
+      <Column />
       <h4 className="settings-card-sub calendar-part">{t('Reminders')}</h4>
       <CalendarRow />
       <SettingRow label={t('Sound')}>
@@ -554,11 +558,13 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           </button>
         </SettingRow>
       )}
-    </>
+    </Columns>
   )
   const accountsCard = (
-    <>
+    <Columns>
+      <Column />
       <ProxyRows status={proxyStatus} />
+      <Column />
       <h4 className="settings-card-sub">{t('Other accounts')}</h4>
       <JumpRow
         label="Dropbox"
@@ -595,10 +601,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onClick={() => openSection('air-purifier')}
         />
       )}
-    </>
+    </Columns>
   )
   const lookCard = (
-    <>
+    <Columns>
+      <Column />
       <h4 className="settings-card-sub">{t('General')}</h4>
       <SettingRow label={t('Language')} synced>
         {languageChoice !== undefined && (
@@ -656,6 +663,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           </select>
         </span>
       </SettingRow>
+      <Column />
       <h4 className="settings-card-sub">{t('Colors')}</h4>
       <SettingRow
         label={t('Background')}
@@ -730,10 +738,11 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           )}
         />
       )}
-    </>
+    </Columns>
   )
   const windowCard = isPcApp() && (
-    <>
+    <Columns>
+      <Column />
       <h4 className="settings-card-sub">{t('Start and close')}</h4>
       <SettingRow label={t('Start with Windows')} desc={t('SyncR opens when you sign in to Windows.')}>
         <input
@@ -795,6 +804,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           ))}
         </select>
       </SettingRow>
+      <Column />
       <h4 className="settings-card-sub">{t('Privacy')}</h4>
       <SettingRow
         label={t('Lock with a PIN')}
@@ -843,7 +853,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
         />
       </SettingRow>
       <AdminHelperGroup />
-    </>
+    </Columns>
   )
   // Also from the search's results
   function openFolderRules() {

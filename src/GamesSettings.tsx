@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ModuleSwitch, RowStatus, SettingRow } from './SettingsCard'
+import { Column, ModuleSwitch, RowStatus, SettingRow, SettingsPart } from './SettingsCard'
 import { DrawnGroup, GamesDrawing } from './SettingsDrawings'
 import { richText } from './richText'
 import { connectSteam, followSteam, saveSteamFollow, saveSteamProfile, useSteamFollow, useSteamProfile, type SteamProfile } from './steam'
@@ -24,7 +24,8 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
         on={on}
         onChange={(next) => setModuleOn('games', next)}
       />
-      <fieldset className="settings-part" disabled={!on}>
+      <SettingsPart disabled={!on}>
+        <Column />
         <h4 className="settings-card-sub">{t('Lists')}</h4>
         <DrawnGroup draw={() => <GamesDrawing />}>
           <SettingRow
@@ -56,9 +57,10 @@ export default function GamesSection({ proxyReady }: { proxyReady: boolean }) {
             <input type="checkbox" checked={pricesRight} onChange={(e) => setPricesRight(e.target.checked)} />
           </SettingRow>
         </DrawnGroup>
+        <Column />
         <h4 className="settings-card-sub steam-part">Steam</h4>
         <SteamPart proxyReady={proxyReady} />
-      </fieldset>
+      </SettingsPart>
     </>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aboutLabel, ModuleSwitch, SettingRow } from './SettingsCard'
+import { aboutLabel, Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import InfoTip from './InfoTip'
 import ContextMenu from './ContextMenu'
 import PopupBell from './PopupBell'
@@ -29,10 +29,12 @@ export default function MailSection() {
           mailTurned(next)
         }}
       />
-      <fieldset className="settings-part" disabled={!on}>
+      <SettingsPart disabled={!on}>
+        <Column />
         <GmailPart />
+        <Column />
         <SafeSenders />
-      </fieldset>
+      </SettingsPart>
     </>
   )
 }

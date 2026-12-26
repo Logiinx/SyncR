@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Children, isValidElement, useState } from 'react'
 import InfoTip from './InfoTip'
 import Spinner from './Spinner'
 import { t } from './i18n'
@@ -84,6 +84,36 @@ export function ModuleSwitch({ name, desc, about, on, onChange }: {
     <SettingRow className="module-switch" label={name} desc={desc} about={about}>
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
     </SettingRow>
+  )
+}
+
+// A page in two columns when the window is wide (user, 2026-12-27, mockup settings-wider.html B): put
+// `<Column />` before what starts the left one, then the right one. What comes before the first stays
+// above both. A smaller window: one under the other. Fixed halves, so nothing changes side when a
+// list opens. Nothing on one side (not on this device): one column.
+export const Column = () => null
+
+export function Columns({ children }: { children: React.ReactNode }) {
+  const all = Children.toArray(children)
+  const [left, right] = all.flatMap((child, i) => (isValidElement(child) && child.type === Column ? [i] : []))
+  if (right === undefined || right === left + 1 || right === all.length - 1) return children
+  return (
+    <>
+      {all.slice(0, left)}
+      <div className="settings-columns">
+        <div>{all.slice(left + 1, right)}</div>
+        <div>{all.slice(right + 1)}</div>
+      </div>
+    </>
+  )
+}
+
+// A module's settings under its switch, grayed while it's off
+export function SettingsPart({ disabled, children }: { disabled: boolean; children: React.ReactNode }) {
+  return (
+    <fieldset className="settings-part" disabled={disabled}>
+      <Columns>{children}</Columns>
+    </fieldset>
   )
 }
 

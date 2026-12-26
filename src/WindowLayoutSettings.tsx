@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, TitleRows, appColor, useDeleteMenu } from './AppRuleLine'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import ShortcutRow, { CornersRow } from './ShortcutRow'
 import { shortcutName, useShortcutText } from './shortcuts'
 import { t } from './i18n'
@@ -28,8 +28,9 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
         on={settings.on}
         onChange={setWindowLayoutOn}
       />
-      <fieldset className="settings-part" disabled={!settings.on}>
+      <SettingsPart disabled={!settings.on}>
         <AdminHelperRow page="windows" onShow={onShowHelper} />
+        <Column />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
         <ShortcutRow id="saveWindow" desc={t('Works in any app.')} />
         <ShortcutRow id="restoreWindow" />
@@ -39,6 +40,7 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
           about={t('Windows keeps a thin border around each window. If a tool hides it, a 1–2 px gap shows at the screen edge: this moves the border just past it. Off: the border touches the edge, as Windows does.')}>
           <input type="checkbox" checked={settings.hideBorders} onChange={(e) => setHideBorders(e.target.checked)} />
         </SettingRow>
+        <Column />
         <h4 className="settings-card-sub">{t('Saved windows')}</h4>
         {settings.apps.length ? (
           <SavedWindows apps={settings.apps} />
@@ -47,7 +49,7 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
             ? t('No saved windows yet. Press {keys} on a window to save it.', { keys: saveKeys })
             : t('No saved windows yet. To save one, first give “{name}” its keys above.', { name: shortcutName('saveWindow') })}</p>
         )}
-      </fieldset>
+      </SettingsPart>
     </>
   )
 }

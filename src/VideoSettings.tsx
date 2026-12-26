@@ -4,7 +4,7 @@ import { Ellipsis, ListStart, Puzzle, Repeat, RefreshCw, Settings, Trash2 } from
 import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'
 import { colorMenuItems } from './cardColors'
-import { ModuleSwitch, RulerSlider, SettingRow } from './SettingsCard'
+import { Column, ModuleSwitch, RulerSlider, SettingRow, SettingsPart } from './SettingsCard'
 import { DrawnGroup, FolderButtonDrawing, PlayerBarDrawing } from './SettingsDrawings'
 import { setModuleOn, useModuleOn } from './modules'
 import { withIcon } from './richText'
@@ -127,7 +127,8 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
           if (!next) clearVideoAlerts()
         }}
       />
-      <fieldset className="settings-part" disabled={!on}>
+      <SettingsPart disabled={!on}>
+        <Column />
         <h4 className="settings-card-sub">{t('Colors')}</h4>
         {sections && (
           <>
@@ -224,6 +225,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
         {pieceRow('listCounts', t('Number of videos'))}
         {pieceRow('listTime', t('Time left'))}
         {pieceRow('listLatest', t('Latest video'))}
+        <Column />
         <h4 className="settings-card-sub">{t('Pop-up')}</h4>
         <SettingRow
           label={t('New video cards')}
@@ -411,7 +413,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
             </div>
           </>
         )}
-      </fieldset>
+      </SettingsPart>
       {sectionMenu && sections && (
         <ContextMenu
           x={sectionMenu.x}
