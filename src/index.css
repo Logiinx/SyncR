@@ -14763,7 +14763,7 @@ button.history-row.selected {
 
 /* Dragging: the free place's outline (user, 2026-12-26, mockup video-drag-motion.html 3B, seen on the
    black backgrounds too), and on a list's row, which goes back to its own */
-.video-place {
+.video-free-place {
   position: absolute;
   top: 0;
   left: 0;
@@ -14775,7 +14775,7 @@ button.history-row.selected {
   transition: transform var(--open-small) var(--ease-open), width var(--open-small) var(--ease-open), height var(--open-small) var(--ease-open), opacity 0.15s;
 }
 
-.video-place.shown {
+.video-free-place.shown {
   opacity: 1;
 }
 

@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** a channel’s page says again where you have each video: folder, Queue, watched
+
 ## [3.3.0] - 2026-12-26
 
 **Video** (PC only)

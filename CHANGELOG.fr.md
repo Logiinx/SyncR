@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
+
 ## [3.3.0] - 2026-12-26
 
 **Vidéo** (PC uniquement)

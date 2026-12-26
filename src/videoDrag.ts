@@ -89,7 +89,7 @@ const finishMoves = () => moves.forEach((finish) => finish())
 // video-drag-motion.html 3B)
 function placeOutline(list: HTMLElement) {
   const outline = document.createElement('li')
-  outline.className = 'video-place'
+  outline.className = 'video-free-place'
   outline.ariaHidden = 'true'
   return {
     at(slot: Slot | null) {
