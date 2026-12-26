@@ -100,7 +100,7 @@
   #stage.chat-right :is(#menus, #endcard) { right: calc(var(--chat-over) + 12px); }
   #stage.chat-right #flash { left: calc(50% - var(--chat-over) / 2); }
   #stage.chat-left :is(#ui, #spinner, #message) { left: var(--chat-over); }
-  #stage.chat-left #parts-box { left: calc(var(--chat-over) + 12px); }
+  #stage.chat-left :is(#parts-box, #jump-back, #start-skip, #start-back, #start-skip-card) { left: calc(var(--chat-over) + 12px); }
   #stage.chat-left #flash { left: calc(50% + var(--chat-over) / 2); }
   /* In a top corner the chat covers the header's end: the header stops before it */
   #stage.chat-top-right #header { padding-right: calc(var(--chat-over) + 20px); }
@@ -109,7 +109,7 @@
   #stage.chat-bottom-right #bottom { right: var(--chat-over); }
   #stage.chat-bottom-right :is(#menus, #endcard) { right: calc(var(--chat-over) + 12px); }
   #stage.chat-bottom-left #bottom { left: var(--chat-over); }
-  #stage.chat-bottom-left :is(#parts-box, #start-skip, #start-back, #start-skip-card) { left: calc(var(--chat-over) + 12px); }
+  #stage.chat-bottom-left :is(#parts-box, #jump-back, #start-skip, #start-back, #start-skip-card) { left: calc(var(--chat-over) + 12px); }
   /* Where the chat goes, in its menu (spotPicker in chat.js): small screens, the chosen part blue
      like the menu's switches */
   .spot-picker { padding: 4px 12px 6px; }
