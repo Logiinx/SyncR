@@ -21,8 +21,8 @@
 // The page's two lists choose the readings of each (look: .claude/mockups/performance-overlay-choose-readings.html, A):
 // the line's and the unfolded box's. The CPU and GPU (hardware.rs) and DLSS (dlss.rs) are read only
 // while one of theirs shows.
-// "Limited by": what holds the frames per second back, found out here from the pictures counted and the
-// graphics card's load (Limits; look: .claude/mockups/performance-overlay-limited-by.html, 1A and 2A).
+// "Limited by": what holds the frames per second back, found out in performance_coach.rs from the pictures
+// counted and the graphics card's load (look: .claude/mockups/performance-overlay-limited-by.html, 1A and 2A).
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -35,10 +35,10 @@ use crate::hardware::{ForOverlay, ForOverlayReadings};
 use crate::hotkeys::{self, Shortcut};
 use crate::keyboard_language::{app_of, OpenApp};
 use crate::mouse_battery::gdi::Canvas;
+use crate::performance_coach::{Limit, Limits};
 use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, other_monitor, whole_area};
 use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -394,87 +394,6 @@ impl Split {
     }
     self.real = count.real.unwrap_or(self.real);
     self.on.then_some(self.real)
-  }
-}
-
-// What holds the frames per second back
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Limit {
-  Gpu,
-  Cpu,
-  Fps, // a frame limit, or V-Sync
-}
-
-// Tried on recordings of two real games (2026-12-26): right 99 % of the time, 89 % in the worst part
-const LIMIT_OVER: Duration = Duration::from_secs(8); // looked at together
-const LIMIT_LEAST: Duration = Duration::from_millis(4400); // before the first answer
-const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a loading screen, hidden): starts afresh
-const LIMIT_MINUTE: Duration = Duration::from_secs(60);
-const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
-const CARD_ALL_FULL: f64 = 98.5; // no limit then: a still scene is as steady as one
-const AT_TOP: f64 = 0.012; // this close to the top counts as at it
-const STEADY: f64 = 0.004; // the same with a card nearly full, where a limit has to be plain to see
-
-// A frame limit keeps bringing the frames per second back to the same top, also with the card nearly full
-// (a limit just under what it can do). Otherwise the graphics card holds the game back when it's almost
-// fully loaded, and the processor when it isn't.
-#[derive(Default)]
-struct Limits {
-  recent: VecDeque<(Instant, f64, f64)>, // pictures a second, the card's load in %
-  now: Option<Limit>, // None: not known yet
-  against: u32, // answers in a row that say otherwise
-  minute: VecDeque<(Instant, Limit)>, // what `now` was, over the last minute
-}
-
-impl Limits {
-  fn add(&mut self, at: Instant, shown: f64, load: f64) {
-    if self.recent.back().is_some_and(|last| at.duration_since(last.0) > LIMIT_PAUSE) {
-      *self = Limits::default();
-    }
-    self.recent.push_back((at, shown, load));
-    while self.recent.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_OVER) {
-      self.recent.pop_front();
-    }
-    let Some(answer) = self.answer(at) else { return };
-    self.against = if self.now == Some(answer) { 0 } else { self.against + 1 };
-    // Three in a row, so the word doesn't flicker
-    if self.now.is_none() || self.against == 3 {
-      (self.now, self.against) = (Some(answer), 0);
-    }
-    self.minute.extend(self.now.map(|now| (at, now)));
-    while self.minute.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_MINUTE) {
-      self.minute.pop_front();
-    }
-  }
-
-  fn answer(&self, at: Instant) -> Option<Limit> {
-    if at.duration_since(self.recent.front()?.0) < LIMIT_LEAST {
-      return None;
-    }
-    let count = self.recent.len();
-    let load = self.recent.iter().map(|(_, _, load)| load).sum::<f64>() / count as f64;
-    if load >= CARD_ALL_FULL {
-      return Some(Limit::Gpu);
-    }
-    let mut rates: Vec<f64> = self.recent.iter().map(|(_, shown, _)| *shown).collect();
-    rates.sort_by(f64::total_cmp);
-    let top = rates.get(count * 9 / 10)?; // not the very highest: one odd count
-    let near = if load >= CARD_FULL { STEADY } else { AT_TOP };
-    let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * near).count();
-    Some(match at_top * 2 >= count {
-      true => Limit::Fps,
-      false if load >= CARD_FULL => Limit::Gpu,
-      false => Limit::Cpu,
-    })
-  }
-
-  // How much of the last minute each one held it back, in %: the two biggest
-  fn shares(&self) -> Vec<(Limit, f64)> {
-    let share = |limit: Limit| self.minute.iter().filter(|(_, was)| *was == limit).count() as f64 * 100.0 / self.minute.len().max(1) as f64;
-    let mut shares: Vec<_> = [Limit::Gpu, Limit::Cpu, Limit::Fps].map(|limit| (limit, share(limit))).into_iter().filter(|(_, share)| *share >= 0.5).collect();
-    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
-    shares.truncate(2);
-    shares
   }
 }
 
@@ -1677,45 +1596,6 @@ mod tests {
     assert_eq!(rows[..2], [("DLSS RR", "3.7 · game’s preset"), ("CPU", "–")].map(|(name, value)| (name.to_string(), value.to_string())));
   }
 
-  // Counts twice a second for this many seconds, from `from` on: the frames per second at each one, and the card's load
-  fn limited(limits: &mut Limits, from: Instant, seconds: u64, shown: fn(u64) -> f64, load: f64) -> Instant {
-    for half in 0..seconds * 2 {
-      limits.add(from + Duration::from_millis(half * 500), shown(half), load);
-    }
-    from + Duration::from_secs(seconds)
-  }
-  const EVEN: fn(u64) -> f64 = |half| if half % 7 == 3 { 117.0 } else { 120.0 + (half % 3) as f64 * 0.2 }; // a limit, and a dip now and then
-  const UNEVEN: fn(u64) -> f64 = |half| 185.0 + (half as f64 * 0.7).sin() * 25.0;
-
-  #[test]
-  fn finds_what_limits_it() {
-    let start = Instant::now();
-    let after = |seconds: u64, shown: fn(u64) -> f64, load: f64| {
-      let mut limits = Limits::default();
-      limited(&mut limits, start, seconds, shown, load);
-      limits.now
-    };
-    assert_eq!((after(4, EVEN, 55.0), after(5, EVEN, 55.0)), (None, Some(Limit::Fps)));
-    assert_eq!((after(20, EVEN, 55.0), after(20, UNEVEN, 75.0)), (Some(Limit::Fps), Some(Limit::Cpu)));
-    // A limit with the card nearly full is still the limit; a full card is the card, steady or not
-    assert_eq!((after(20, UNEVEN, 94.0), after(20, EVEN, 94.0)), (Some(Limit::Gpu), Some(Limit::Fps)));
-    assert_eq!((after(20, UNEVEN, 100.0), after(20, EVEN, 100.0)), (Some(Limit::Gpu), Some(Limit::Gpu)));
-    // Settings changed while playing: it follows, and the last minute says both
-    let mut limits = Limits::default();
-    let later = limited(&mut limits, start, 34, UNEVEN, 75.0);
-    assert_eq!(limits.shares(), [(Limit::Cpu, 100.0)]);
-    let later = limited(&mut limits, later, 20, UNEVEN, 97.0);
-    let shares = limits.shares();
-    assert!(limits.now == Some(Limit::Gpu) && shares.len() == 2 && shares[0].0 == Limit::Cpu && (shares[0].1 + shares[1].1 - 100.0).abs() < 0.01, "{shares:?}");
-    // Only the last minute is kept
-    let later = limited(&mut limits, later, 70, UNEVEN, 97.0);
-    assert_eq!(limits.shares(), [(Limit::Gpu, 100.0)]);
-    assert!(limits.recent.len() <= 17 && limits.minute.len() <= 121);
-    // A loading screen: afresh
-    limits.add(later + Duration::from_secs(5), 120.0, 50.0);
-    assert!(limits.now.is_none() && limits.shares().is_empty());
-  }
-
   #[test]
   fn writes_what_limits_it() {
     let (mut config, read, ticked) = (config(), hardware(62.0), [Reading::LimitedBy, Reading::Low1]);
@@ -1726,7 +1606,11 @@ mod tests {
       Open::new(count, limits, None, hardware, &ticked, config).rows.into_iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(" | ")
     };
     let at = Instant::now();
-    let with = |list: &[Limit]| Limits { now: list.last().copied(), minute: list.iter().map(|limit| (at, *limit)).collect(), ..Default::default() };
+    let with = |list: &[Limit]| {
+      let mut limits = Limits::default();
+      (limits.now, limits.minute) = (list.last().copied(), list.iter().map(|limit| (at, *limit)).collect());
+      limits
+    };
     use Limit::*;
     let mixed = with(&[Cpu, Cpu, Cpu, Gpu]);
     assert_eq!(line(&COUNT, &mixed, &read, &config), "Limit GPU | 1% 128");

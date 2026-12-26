@@ -1,0 +1,355 @@
+// What holds a game's frames per second back, and how good its settings are: the thinking behind the
+// performance overlay's "Limited by" and its coach (performance_overlay.rs shows it).
+// Only from the pictures counted and the graphics card's load. No window and nothing of Windows in here:
+// it can be tried on recordings of real games by itself.
+// Nothing here may panic, as there.
+#![allow(dead_code)] // the coach is ready, its box over the game not yet: goes with it
+
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+// What holds the frames per second back
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Limit {
+  Gpu,
+  Cpu,
+  Fps, // a frame limit, or V-Sync
+}
+
+// Tried on recordings of two real games (2026-12-26): right 99 % of the time, 89 % in the worst part
+const LIMIT_OVER: Duration = Duration::from_secs(8); // looked at together
+const LIMIT_LEAST: Duration = Duration::from_millis(4400); // before the first answer
+const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a loading screen, hidden): starts afresh
+const LIMIT_MINUTE: Duration = Duration::from_secs(60);
+const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
+const CARD_ALL_FULL: f64 = 98.5; // no limit then: a still scene is as steady as one
+const AT_TOP: f64 = 0.012; // this close to the top counts as at it
+const STEADY: f64 = 0.004; // the same with a card nearly full, where a limit has to be plain to see
+
+// The last LIMIT_OVER, on average
+#[derive(Clone, Copy)]
+pub struct Lately {
+  pub shown: f64,
+  pub load: f64,
+  pub limit: Limit,
+}
+
+// A frame limit keeps bringing the frames per second back to the same top, also with the card nearly full
+// (a limit just under what it can do). Otherwise the graphics card holds the game back when it's almost
+// fully loaded, and the processor when it isn't.
+#[derive(Default)]
+pub struct Limits {
+  recent: VecDeque<(Instant, f64, f64)>, // pictures a second, the card's load in %
+  pub now: Option<Limit>, // None: not known yet
+  against: u32, // answers in a row that say otherwise
+  pub minute: VecDeque<(Instant, Limit)>, // what `now` was, over the last minute
+}
+
+impl Limits {
+  // What the last seconds say, before `now` waits for three in a row: for the coach
+  pub fn add(&mut self, at: Instant, shown: f64, load: f64) -> Option<Lately> {
+    if self.recent.back().is_some_and(|last| at.duration_since(last.0) > LIMIT_PAUSE) {
+      *self = Limits::default();
+    }
+    self.recent.push_back((at, shown, load));
+    while self.recent.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_OVER) {
+      self.recent.pop_front();
+    }
+    let lately = self.lately(at)?;
+    let answer = lately.limit;
+    self.against = if self.now == Some(answer) { 0 } else { self.against + 1 };
+    // Three in a row, so the word doesn't flicker
+    if self.now.is_none() || self.against == 3 {
+      (self.now, self.against) = (Some(answer), 0);
+    }
+    self.minute.extend(self.now.map(|now| (at, now)));
+    while self.minute.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_MINUTE) {
+      self.minute.pop_front();
+    }
+    Some(lately)
+  }
+
+  fn lately(&self, at: Instant) -> Option<Lately> {
+    if at.duration_since(self.recent.front()?.0) < LIMIT_LEAST {
+      return None;
+    }
+    let count = self.recent.len();
+    let load = self.recent.iter().map(|(_, _, load)| load).sum::<f64>() / count as f64;
+    let mut rates: Vec<f64> = self.recent.iter().map(|(_, shown, _)| *shown).collect();
+    rates.sort_by(f64::total_cmp);
+    let top = rates.get(count * 9 / 10)?; // not the very highest: one odd count
+    let near = if load >= CARD_FULL { STEADY } else { AT_TOP };
+    let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * near).count();
+    let limit = match at_top * 2 >= count {
+      _ if load >= CARD_ALL_FULL => Limit::Gpu,
+      true => Limit::Fps,
+      false if load >= CARD_FULL => Limit::Gpu,
+      false => Limit::Cpu,
+    };
+    Some(Lately { shown: rates.iter().sum::<f64>() / count as f64, load, limit })
+  }
+
+  // How much of the last minute each one held it back, in %: the two biggest
+  pub fn shares(&self) -> Vec<(Limit, f64)> {
+    let share = |limit: Limit| self.minute.iter().filter(|(_, was)| *was == limit).count() as f64 * 100.0 / self.minute.len().max(1) as f64;
+    let mut shares: Vec<_> = [Limit::Gpu, Limit::Cpu, Limit::Fps].map(|limit| (limit, share(limit))).into_iter().filter(|(_, share)| *share >= 0.5).collect();
+    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+    shares.truncate(2);
+    shares
+  }
+}
+
+// --- The coach ---
+
+// What a game aims for
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Aim {
+  Looks { least: f64, ideal: f64 }, // the best graphics that still run between these two, in frames per second
+  Highest, // as many as possible
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Verdict {
+  // Looks
+  Heavy, // too few frames, because of the graphics card
+  Processor, // too few, because of the processor
+  OwnLimit, // too few, only because of a frame limit
+  Room, // enough, and the card isn't used much
+  OverIdeal, // more than ideal, with the card well used
+  Balanced,
+  // Highest
+  Faster, // lower graphics would still give more
+  Top, // the processor holds it back: lower graphics barely help
+}
+
+impl Verdict {
+  const ALL: [Verdict; 8] = [
+    Verdict::Heavy, Verdict::Processor, Verdict::OwnLimit, Verdict::Room, Verdict::OverIdeal, Verdict::Balanced, Verdict::Faster, Verdict::Top,
+  ];
+
+  // Nothing left to change
+  pub fn found(self) -> bool {
+    matches!(self, Verdict::Balanced | Verdict::Top)
+  }
+}
+
+impl Aim {
+  // `calm`: balanced until now. It then takes a little more to leave it, so a game at the border stays put.
+  fn verdict(self, lately: Lately, calm: bool) -> Verdict {
+    let Lately { shown, load, limit } = lately;
+    let (under, over, used) = if calm { (0.92, 1.1, 70.0) } else { (0.95, 1.05, 80.0) }; // of least, of ideal, the card's load in %
+    match self {
+      Aim::Highest if limit == Limit::Cpu => Verdict::Top,
+      Aim::Highest => Verdict::Faster,
+      Aim::Looks { least, .. } if shown < least * under => match limit {
+        Limit::Fps if load < 98.0 => Verdict::OwnLimit,
+        _ if limit == Limit::Gpu || load >= used => Verdict::Heavy,
+        _ => Verdict::Processor,
+      },
+      Aim::Looks { .. } if limit != Limit::Gpu && load < used => Verdict::Room,
+      Aim::Looks { ideal, .. } if limit != Limit::Fps && shown > ideal * over => Verdict::OverIdeal,
+      Aim::Looks { .. } => Verdict::Balanced,
+    }
+  }
+}
+
+const SOON: Duration = Duration::from_secs(30); // of play, for advice
+const SURE: Duration = Duration::from_secs(90); // of play, for a result
+const MOSTLY: f64 = 0.6; // this much of it agrees
+const NEARLY_ALL: f64 = 0.8; // the same to say it's found, or no longer
+const HARDLY: f64 = 0.2; // what so little of it still agrees with goes
+
+// One verdict over the last seconds of play. It changes only when most of them agree on another one.
+struct Judge {
+  over: Duration,
+  votes: VecDeque<(Duration, Verdict)>, // when, in time played
+  now: Option<Verdict>, // None: not known yet
+}
+
+impl Judge {
+  fn new(over: Duration) -> Judge {
+    Judge { over, votes: VecDeque::new(), now: None }
+  }
+
+  fn add(&mut self, played: Duration, aim: Aim, lately: Lately) {
+    self.votes.push_back((played, aim.verdict(lately, self.now == Some(Verdict::Balanced))));
+    while self.votes.front().is_some_and(|first| played.saturating_sub(first.0) > self.over) {
+      self.votes.pop_front();
+    }
+    if self.votes.front().is_none_or(|first| played.saturating_sub(first.0) + Duration::from_secs(1) < self.over) {
+      return;
+    }
+    let share = |verdict: Verdict| self.votes.iter().filter(|(_, vote)| *vote == verdict).count() as f64 / self.votes.len() as f64;
+    let Some((best, most)) = Verdict::ALL.map(|verdict| (verdict, share(verdict))).into_iter().max_by(|a, b| a.1.total_cmp(&b.1)) else { return };
+    let need = if best.found() || self.now.is_some_and(Verdict::found) { NEARLY_ALL } else { MOSTLY };
+    if most >= need {
+      self.now = Some(best);
+    } else if self.now.is_some_and(|now| share(now) < HARDLY) {
+      // Two others taking turns: neither is sure, but the old one is wrong. Never "found" this way.
+      self.now = Some(best).filter(|best| !best.found());
+    }
+  }
+}
+
+// One game, for as long as it's played with the same aim
+pub struct Coach {
+  aim: Aim,
+  last: Option<Instant>,
+  played: Duration, // without the loading screens and the stops
+  soon: Judge,
+  sure: Judge,
+  found: bool,
+}
+
+impl Coach {
+  pub fn new(aim: Aim) -> Coach {
+    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false }
+  }
+
+  pub fn add(&mut self, at: Instant, lately: Lately) {
+    let since = self.last.map_or(Duration::ZERO, |last| at.saturating_duration_since(last));
+    self.last = Some(at);
+    if since <= LIMIT_PAUSE {
+      self.played += since;
+    }
+    self.soon.add(self.played, self.aim, lately);
+    self.sure.add(self.played, self.aim, lately);
+    self.found |= self.sure.now.is_some_and(Verdict::found);
+  }
+
+  // What to do now, while the settings are being changed: sooner, and it may change its mind
+  pub fn advice(&self) -> Option<Verdict> {
+    self.soon.now
+  }
+
+  // How the game runs, once it's sure
+  pub fn result(&self) -> Option<Verdict> {
+    self.sure.now
+  }
+
+  // It has been found once: stays, whatever a later part of the game does
+  pub fn found(&self) -> bool {
+    self.found
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  // Counts twice a second for this many seconds, from `from` on: the frames per second at each one, and the card's load
+  fn limited(limits: &mut Limits, from: Instant, seconds: u64, shown: fn(u64) -> f64, load: f64) -> Instant {
+    for half in 0..seconds * 2 {
+      limits.add(from + Duration::from_millis(half * 500), shown(half), load);
+    }
+    from + Duration::from_secs(seconds)
+  }
+  const EVEN: fn(u64) -> f64 = |half| if half % 7 == 3 { 117.0 } else { 120.0 + (half % 3) as f64 * 0.2 }; // a limit, and a dip now and then
+  const UNEVEN: fn(u64) -> f64 = |half| 185.0 + (half as f64 * 0.7).sin() * 25.0;
+
+  #[test]
+  fn finds_what_limits_it() {
+    let start = Instant::now();
+    let after = |seconds: u64, shown: fn(u64) -> f64, load: f64| {
+      let mut limits = Limits::default();
+      limited(&mut limits, start, seconds, shown, load);
+      limits.now
+    };
+    assert_eq!((after(4, EVEN, 55.0), after(5, EVEN, 55.0)), (None, Some(Limit::Fps)));
+    assert_eq!((after(20, EVEN, 55.0), after(20, UNEVEN, 75.0)), (Some(Limit::Fps), Some(Limit::Cpu)));
+    // A limit with the card nearly full is still the limit; a full card is the card, steady or not
+    assert_eq!((after(20, UNEVEN, 94.0), after(20, EVEN, 94.0)), (Some(Limit::Gpu), Some(Limit::Fps)));
+    assert_eq!((after(20, UNEVEN, 100.0), after(20, EVEN, 100.0)), (Some(Limit::Gpu), Some(Limit::Gpu)));
+    // Settings changed while playing: it follows, and the last minute says both
+    let mut limits = Limits::default();
+    let later = limited(&mut limits, start, 34, UNEVEN, 75.0);
+    assert_eq!(limits.shares(), [(Limit::Cpu, 100.0)]);
+    let later = limited(&mut limits, later, 20, UNEVEN, 97.0);
+    let shares = limits.shares();
+    assert!(limits.now == Some(Limit::Gpu) && shares.len() == 2 && shares[0].0 == Limit::Cpu && (shares[0].1 + shares[1].1 - 100.0).abs() < 0.01, "{shares:?}");
+    // Only the last minute is kept
+    let later = limited(&mut limits, later, 70, UNEVEN, 97.0);
+    assert_eq!(limits.shares(), [(Limit::Gpu, 100.0)]);
+    assert!(limits.recent.len() <= 17 && limits.minute.len() <= 121);
+    // A loading screen: afresh
+    limits.add(later + Duration::from_secs(5), 120.0, 50.0);
+    assert!(limits.now.is_none() && limits.shares().is_empty());
+  }
+
+  const LOOKS: Aim = Aim::Looks { least: 90.0, ideal: 160.0 };
+  const fn lately(shown: f64, load: f64, limit: Limit) -> Lately {
+    Lately { shown, load, limit }
+  }
+  // Plays this many seconds, two counts a second, `each` for the count's number
+  fn play(coach: &mut Coach, from: Instant, seconds: u64, each: impl Fn(u64) -> Lately) -> Instant {
+    for half in 0..seconds * 2 {
+      coach.add(from + Duration::from_millis(half * 500), each(half));
+    }
+    from + Duration::from_secs(seconds)
+  }
+
+  #[test]
+  fn judges_each_case() {
+    use Limit::*;
+    use Verdict::*;
+    let looks = |shown, load, limit| LOOKS.verdict(lately(shown, load, limit), false);
+    assert_eq!([looks(82.0, 97.0, Gpu), looks(82.0, 60.0, Cpu), looks(60.0, 50.0, Fps), looks(60.0, 99.0, Fps)], [Heavy, Processor, OwnLimit, Heavy]);
+    assert_eq!([looks(188.0, 75.0, Cpu), looks(120.0, 55.0, Fps), looks(190.0, 97.0, Gpu)], [Room, Room, OverIdeal]);
+    // Steady at a limit with the card well used, just over ideal, a little under least
+    assert_eq!([looks(160.0, 90.0, Fps), looks(165.0, 99.0, Gpu), looks(87.0, 97.0, Gpu)], [Balanced; 3]);
+    // At the border: it stays balanced a little longer than it takes to become it
+    for (shown, load, limit, other) in [(84.0, 97.0, Gpu, Heavy), (172.0, 97.0, Gpu, OverIdeal), (120.0, 75.0, Fps, Room)] {
+      assert_eq!([false, true].map(|calm| LOOKS.verdict(lately(shown, load, limit), calm)), [other, Balanced]);
+    }
+    let highest = [Cpu, Gpu, Fps].map(|limit| Aim::Highest.verdict(lately(60.0, 80.0, limit), false));
+    assert_eq!(highest, [Top, Faster, Faster]);
+  }
+
+  #[test]
+  fn earns_balanced() {
+    use Verdict::*;
+    let (good, heavy) = (lately(120.0, 95.0, Limit::Gpu), lately(70.0, 97.0, Limit::Gpu));
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 28, |_| good);
+    assert_eq!((coach.advice(), coach.result()), (None, None));
+    let at = play(&mut coach, at, 40, |_| good);
+    assert_eq!((coach.advice(), coach.result(), coach.found()), (Some(Balanced), None, false));
+    let at = play(&mut coach, at, 25, |_| good);
+    assert_eq!((coach.result(), coach.found()), (Some(Balanced), true));
+    // A minute of a heavier place changes the advice, not the result. For good: both, but it was found.
+    let at = play(&mut coach, at, 60, |_| heavy);
+    assert_eq!((coach.advice(), coach.result()), (Some(Heavy), Some(Balanced)));
+    play(&mut coach, at, 60, |_| heavy);
+    assert_eq!((coach.result(), coach.found()), (Some(Heavy), true));
+  }
+
+  #[test]
+  fn is_never_balanced_by_luck() {
+    use Verdict::*;
+    let (good, heavy, room) = (lately(120.0, 95.0, Limit::Gpu), lately(70.0, 97.0, Limit::Gpu), lately(180.0, 60.0, Limit::Cpu));
+    // A quiet minute now and then in a game that's too heavy
+    let mut coach = Coach::new(LOOKS);
+    play(&mut coach, Instant::now(), 1200, |half| if half % 600 < 120 { good } else { heavy });
+    assert_eq!((coach.result(), coach.found()), (Some(Heavy), false));
+    // Balanced most of the time, but not nearly all: the old answer goes, and it isn't found
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 100, |_| room);
+    assert_eq!(coach.result(), Some(Room));
+    let turns = |half: u64| if half % 10 < 7 { good } else { heavy };
+    play(&mut coach, at, 300, turns);
+    assert_eq!((coach.result(), coach.found()), (None, false));
+  }
+
+  #[test]
+  fn counts_only_time_played() {
+    let good = lately(120.0, 95.0, Limit::Gpu);
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 50, |_| good);
+    // An hour away, then the rest of the time it needs
+    let at = play(&mut coach, at + Duration::from_secs(3600), 30, |_| good);
+    assert_eq!(coach.result(), None);
+    play(&mut coach, at, 15, |_| good);
+    assert_eq!(coach.result(), Some(Verdict::Balanced));
+    assert!(coach.sure.votes.len() <= 182 && coach.soon.votes.len() <= 62);
+  }
+}
