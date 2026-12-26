@@ -338,6 +338,7 @@ struct Game {
   split: Split,
   numbers: Option<Numbers>, // on the line now (None: nothing yet, or a loading screen)
   limits: Limits,
+  front: bool, // it was in front at the last count
   widths: Widths,
 }
 
@@ -783,7 +784,7 @@ impl Choice {
   fn follow(&mut self, window: HWND, config: &coach::Config) {
     if !config.on {
       self.talk = None;
-    } else if self.talk.as_ref().is_none_or(|talk| talk.outdated(config)) {
+    } else if self.talk.as_mut().is_none_or(|talk| talk.outdated(config)) {
       let exe = app_of(window).map(|(_, exe, _)| exe);
       let game = !exe.as_deref().is_some_and(not_a_game); // one of those can be in the page's list
       self.talk = Some(Talk::new(exe, game, config));
@@ -890,7 +891,7 @@ impl Local {
     if !self.game.as_ref().is_some_and(|game| (game.window, game.program, game.added) == (window, program, added)) {
       let draws = drawing_process(program);
       let playing = self.kept.as_ref().is_some_and(|kept| (kept.window, kept.program) == (window, program));
-      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, limits: Limits::default(), widths: LEAST_WIDTHS });
+      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, limits: Limits::default(), front: true, widths: LEAST_WIDTHS });
       self.watch_moves(added.then_some(window));
     }
     if self.choice.program != program {
@@ -926,10 +927,14 @@ impl Local {
     let real = game.split.real(&count);
     if let Some(load) = self.hardware.readings().gpu_load.filter(|_| config.finds_limit()) {
       let now = Instant::now();
+      // The coach hears only what is played: many games slow down behind another window
+      let front = process_of(unsafe { GetForegroundWindow() }) == process_of(window);
+      if front && !game.front {
+        game.limits.back();
+      }
+      game.front = front;
       let lately = game.limits.add(now, count.shown, load);
-      // Only while it's played: many games slow down behind another window
-      let played = game.playing && process_of(unsafe { GetForegroundWindow() }) == process_of(window);
-      if let (Some(talk), Some(lately)) = (self.choice.talk.as_mut().filter(|_| played), lately) {
+      if let (Some(talk), Some(lately)) = (self.choice.talk.as_mut().filter(|_| front && game.playing), lately) {
         talk.add(now, lately);
       }
     }
@@ -954,14 +959,18 @@ impl Local {
     let say = say.and_then(|say| self.painter.as_ref()?.say(&say));
     let forms = [self.choice.open.then_some(Form::Open), Some(Form::Line), Some(Form::Short)].into_iter().flatten();
     let with = say.iter().flat_map(|say| forms.clone().map(move |form| (form, say.as_slice())));
-    with.chain(forms.clone().map(|form| (form, &[][..]))).find_map(|(form, say)| {
+    let said = with.chain(forms.clone().map(|form| (form, &[][..]))).find_map(|(form, say)| {
       let asked = form.readings(config).iter().any(|reading| matches!(reading, Reading::DlssVersion | Reading::DlssPreset));
       let dlss = self.game.as_ref().filter(|_| asked).and_then(|game| {
         let path = || program(window).map(|(_, path)| String::from_utf16_lossy(&path).into());
         self.dlss.read(game.draws, path)
       });
-      self.show_as(window, config, form, say, dlss)
-    })
+      self.show_as(window, config, form, say, dlss).map(|_| !say.is_empty())
+    })?;
+    if let Some(talk) = self.choice.talk.as_mut().filter(|_| said) {
+      talk.shown(Instant::now());
+    }
+    Some(())
   }
 
   fn show_as(&mut self, window: HWND, config: &Config, form: Form, say: &[Said], dlss: Option<Dlss>) -> Option<()> {

@@ -111,6 +111,8 @@ pub struct Talk {
   coach: Coach,
   open: bool,
   by_itself: bool,
+  seen: bool, // its box has been on screen
+  listed: bool, // the page has this game in its list
   heard: bool, // the game's numbers have come
   sure: Option<Verdict>, // found, at the last count
   closes: Option<(Verdict, Instant)>, // just found: closes by itself then
@@ -131,14 +133,17 @@ impl Talk {
     let last = known.and_then(|game| game.last.clone()).filter(|_| !opens);
     let coach = Coach::new(config.aim(exe.as_deref()));
     Talk {
-      exe: exe.filter(|_| game), coach, open: opens, by_itself: opens, heard: false, sure: None, closes: None, last, until: None, closed: false, told: false, result: None,
+      listed: known.is_some(), exe: exe.filter(|_| game), coach, open: opens, by_itself: opens, seen: false, heard: false, sure: None, closes: None, last, until: None, closed: false, told: false, result: None,
       reported: Duration::ZERO, report_now: false,
     }
   }
 
-  // The page changed what the game aims for
-  pub fn outdated(&self, config: &Config) -> bool {
-    self.coach.aim() != config.aim(self.exe.as_deref())
+  // The page changed what the game aims for, or the game was deleted from its list: a new one again
+  pub fn outdated(&mut self, config: &Config) -> bool {
+    let listed = self.exe.as_deref().is_some_and(|exe| config.known(exe).is_some());
+    let forgotten = self.listed && !listed && self.exe.is_some();
+    self.listed = listed;
+    forgotten || self.coach.aim() != config.aim(self.exe.as_deref())
   }
 
   pub fn add(&mut self, at: Instant, lately: Lately) {
@@ -161,7 +166,12 @@ impl Talk {
   // Its shortcut
   pub fn press(&mut self) {
     self.last = None;
+    // About to open by itself, but not on screen yet: this only opens it sooner
+    let unseen = self.open && self.by_itself && !self.seen;
     self.by_itself = false;
+    if unseen {
+      return;
+    }
     self.open = !self.open;
     if !self.open {
       self.close();
@@ -170,6 +180,14 @@ impl Talk {
 
   fn close(&mut self) {
     (self.open, self.closes, self.closed, self.report_now) = (false, None, true, true);
+  }
+
+  // What it says is on screen (its box may not fit in a small window)
+  pub fn shown(&mut self, now: Instant) {
+    self.seen = true;
+    if self.last.is_some() && !self.told {
+      (self.told, self.report_now, self.until) = (true, true, Some(now + LAST_TIME_FOR));
+    }
   }
 
   // What its box says now. None: no box.
@@ -215,15 +233,10 @@ impl Talk {
   }
 
   fn last_time(&mut self, now: Instant, config: &Config) -> Option<Say> {
-    let until = *self.until.get_or_insert(now + LAST_TIME_FOR);
-    if !self.told {
-      (self.told, self.report_now) = (true, true);
-    }
-    let last = if now < until { self.last.clone() } else { None };
-    if last.is_none() {
+    if self.until.is_some_and(|until| now >= until) {
       self.last = None;
     }
-    let last = last?;
+    let last = self.last.clone()?;
     let verdict = Verdict::ALL.into_iter().find(|verdict| verdict.name() == last.verdict)?;
     let message = match verdict {
       Verdict::Heavy | Verdict::Processor | Verdict::OwnLimit => Message::LastSlow,
@@ -311,6 +324,9 @@ pub mod tests {
         self.at += Duration::from_millis(500);
         self.talk.add(self.at, lately);
         said = self.talk.says(self.at, false, &self.config);
+        if said.is_some() {
+          self.talk.shown(self.at);
+        }
         self.reports.extend(self.talk.report());
       }
       said.map(|say| (say.title, say.foot))
@@ -372,8 +388,30 @@ pub mod tests {
     let mut game = Playing::new(Some("Game.exe"), true, "");
     assert!(game.talk.says(game.at, true, &game.config).is_none());
     game.press();
-    game.press();
     assert_eq!(game.talk.says(game.at, true, &game.config).map(|say| say.title), Some("noCard".into()));
+  }
+
+  // Pressed before its box is there: it opens, and isn't taken for closed by hand
+  #[test]
+  fn an_early_press_opens_it() {
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    game.press();
+    assert!(game.talk.is_open() && game.reports.is_empty());
+    assert_eq!(game.play(5, HEAVY), text("measuring", "90 to 160 · T: done"));
+    game.press();
+    assert!(!game.talk.is_open() && game.reports.last().is_some_and(|report| report.closed));
+  }
+
+  // Deleted from the page's list while it's played: a new game again. Not listed yet isn't deleted.
+  #[test]
+  fn a_deleted_game_starts_again() {
+    let listed = config(true, r#"{"exe":"Game.exe","highest":false,"quiet":true,"last":null}"#);
+    let mut game = Playing::new(Some("Game.exe"), true, "");
+    assert!(!game.talk.outdated(&game.config) && !game.talk.outdated(&listed) && !game.talk.outdated(&listed));
+    assert!(game.talk.outdated(&game.config));
+    // An app that is no game is never in the list
+    let mut browser = Talk::new(Some("Game.exe".into()), false, &listed);
+    assert!(!browser.outdated(&listed) && !browser.outdated(&game.config));
   }
 
   // Opened in a game that is balanced: it stays, until the settings were changed and are good again
@@ -398,6 +436,13 @@ pub mod tests {
     assert_eq!(game.play(19, GOOD), text("lastSlow", "T: tune it again"));
     assert!(game.reports.len() == 1 && game.reports[0].told && !game.reports[0].closed);
     assert_eq!(game.play(100, GOOD), None);
+    // No room for it: still to say, for as long as the others
+    let mut game = Playing::new(Some("Game.exe"), true, &known("heavy"));
+    for second in 0..60 {
+      assert!(game.talk.says(game.at + Duration::from_secs(second), false, &game.config).is_some() && game.talk.report().is_none());
+    }
+    game.at += Duration::from_secs(60);
+    assert_eq!(game.play(19, GOOD), text("lastSlow", "T: tune it again"));
     // Its shortcut opens the box instead
     let mut game = Playing::new(Some("Game.exe"), true, &known("room"));
     assert_eq!(game.play(5, GOOD), text("lastRoom", "T: tune it again"));

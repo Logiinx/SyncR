@@ -82,6 +82,11 @@ impl Limits {
     Some(lately)
   }
 
+  // Back in the game: how it ran behind another window doesn't count in the next answers
+  pub fn back(&mut self) {
+    self.recent.clear();
+  }
+
   fn lately(&self, at: Instant) -> Option<Lately> {
     if at.duration_since(self.recent.front()?.0) < LIMIT_LEAST {
       return None;
@@ -360,6 +365,12 @@ mod tests {
     let later = limited(&mut limits, later, 70, UNEVEN, 97.0);
     assert_eq!(limits.shares(), [(Limit::Gpu, 100.0)]);
     assert!(limits.recent.len() <= 17 && limits.minute.len() <= 121);
+    // Slow behind another window, then back: only what comes after, and the last answer until then
+    let later = limited(&mut limits, later, 10, |_| 30.0, 50.0);
+    limits.back();
+    assert!(limits.now.is_some() && limits.add(later, 180.0, 97.0).is_none());
+    let later = limited(&mut limits, later, 5, |_| 180.0, 97.0);
+    assert_eq!(limits.add(later, 180.0, 97.0).map(|lately| lately.shown), Some(180.0));
     // A loading screen: afresh
     limits.add(later + Duration::from_secs(5), 120.0, 50.0);
     assert!(limits.now.is_none() && limits.shares().is_empty());
