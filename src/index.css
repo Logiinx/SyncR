@@ -14701,25 +14701,12 @@ button.history-row.selected {
   font-weight: 400;
 }
 
-/* Its ✓ floats over the picture's corner on hover */
 .video-cards .video-row {
   position: relative;
   container-type: inline-size;
   min-width: 0;
   border-bottom: none;
   border-radius: 6px;
-}
-
-.video-cards .video-row:not(.video-group) > .video-row-action {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 4px;
-  background: var(--bg);
-}
-
-.video-cards .video-row:not(.video-group) > .video-row-action:hover {
-  background: color-mix(in srgb, var(--text) 14%, var(--bg));
 }
 
 /* To watch: the Queue, the folder buttons, then the list under headings (user, 2026-12-25, mockup
@@ -15710,18 +15697,14 @@ button.history-row.selected {
   width: 100%;
 }
 
-/* ✓ (or ↩ and ✕) over the picture's top right (the LIVE tag has its top left), on hover like the list's */
+/* A channel's page: Add to queue over the picture's top right (the LIVE tag has its top left). The other
+   buttons are the list's only (user, 2026-12-26). */
 .video-list.grid > .video-row:not(.video-group) > .video-row-action {
   position: absolute;
   top: 10px;
   right: 10px;
   padding: 4px;
   background: var(--bg);
-}
-
-/* Same order as in the list, the last one in the corner (all are buttons, so of-type counts them) */
-.video-list.grid > .video-row:not(.video-group) > .video-row-action:nth-last-of-type(2) {
-  right: 40px;
 }
 
 .video-list.grid > .video-row:not(.video-group) > .video-row-action:hover {
@@ -16026,7 +16009,7 @@ button.history-row.selected {
   cursor: pointer;
 }
 
-/* Its ✓ stays where it is, over it */
+/* Its Add to queue (a channel's page) stays where it is, over it */
 .video-row:has(> .video-grown) > .video-row-action {
   z-index: 2;
 }
@@ -16036,8 +16019,8 @@ button.history-row.selected {
   overflow-wrap: anywhere;
 }
 
-/* Moved up at the window's bottom: its row's buttons, which stay in place, would be over the time */
-.video-grown.up .video-duration {
+/* Moved up at the window's bottom: its row's button, which stays in place, would be over the time */
+.video-row-action ~ .video-grown.up .video-duration {
   right: auto;
   left: 4px;
 }

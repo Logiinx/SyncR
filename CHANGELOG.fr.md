@@ -20,6 +20,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** la file d’attente est toujours en haut de la liste et défile avec elle
 - **Changé :** À revoir, Musique, la recherche et les mois sont maintenant dans le menu ⋯
 - **Changé :** chercher de nouvelles vidéos, Chaînes suivies et Paramètres vidéo y sont aussi
+- **Supprimé :** les boutons sur les images en Grille et dans la file : clic droit à la place
 - **Supprimé :** Paramètres → Vidéo : les côtés de la colonne et de la file d’attente
 
 **Notes**

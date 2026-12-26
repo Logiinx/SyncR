@@ -451,7 +451,9 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
         <VideoThumb video={video} opened={opened} moments={tile ? null : moments} />
         {texts(false)}
       </button>
-      {folderButton && (
+      {/* A list's row only: a card grows on hover, away from buttons on its corner, so its actions are in
+          its right-click menu (user, 2026-12-26). A channel's page keeps Add to queue. */}
+      {folderButton && !tile && (
         <button
           className={`video-row-action video-row-folder${folderButton.open ? ' menu-open' : ''}`}
           title={folderButton.name ? `${t('Move to folder')}\n${folderButton.name}` : t('Move to folder')}
@@ -471,7 +473,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
         >
           {latest.queued ? <Check size={16} /> : <ListPlus size={16} />}
         </button>
-      ) : video.watched ? (
+      ) : tile ? null : video.watched ? (
         <>
           <button className="video-row-action" title={t('Back to To watch')} onClick={() => void setWatched(video.id, false)}>
             <Undo2 size={16} />

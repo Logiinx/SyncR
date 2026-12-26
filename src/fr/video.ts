@@ -22,7 +22,7 @@ export const video = {
   Music: 'Musique',
   'Folder button on hover': 'Bouton dossier au survol',
   'On the video under the mouse, to move it to a folder.': 'Sur la vidéo sous la souris, pour la ranger dans un dossier.',
-  'Off: right-click the video instead.': 'Désactivé : clic droit sur la vidéo.',
+  'In List only. In Grid, or when off: right-click the video instead.': 'En liste seulement. En grille, ou si désactivé : clic droit sur la vidéo.',
   'Clearer YouTube titles (DeArrow)': 'Titres YouTube plus clairs (DeArrow)',
   'Less clickbait titles, picked by DeArrow’s users.': 'Des titres moins racoleurs, choisis par ceux de DeArrow.',
   'Watched videos': 'Vidéos vues',

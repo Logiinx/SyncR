@@ -20,6 +20,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** the Queue is always on top of the list and scrolls away with it
 - **Changed:** Rewatch, Music, Search and the months are now in the ⋯ menu
 - **Changed:** checking for new videos, Follows and Video settings are there too
+- **Removed:** the buttons on pictures in Grid and the Queue: right-click instead
 - **Removed:** Settings → Video: the sides of the column and of the Queue
 
 **Notes**

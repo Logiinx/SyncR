@@ -165,7 +165,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
           <SettingRow
             label={t('Folder button on hover')}
             desc={t('On the video under the mouse, to move it to a folder.')}
-            about={t('Off: right-click the video instead.')}
+            about={t('In List only. In Grid, or when off: right-click the video instead.')}
           >
             <input type="checkbox" checked={folderButton} onChange={(e) => setFolderButton(e.target.checked)} />
           </SettingRow>
