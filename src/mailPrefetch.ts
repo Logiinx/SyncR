@@ -26,6 +26,3 @@ export function loadMailBody(alert: MailAlert): Promise<MailBody> {
   }
   return body
 }
-
-// How many texts are kept (to check that nothing piles up)
-export const prefetchedCount = () => bodies.size

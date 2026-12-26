@@ -15,6 +15,7 @@ import { pickOnPhone, pickSaveFolder, saveFolder, sendToOn, setSendTo, useSends 
 import { PhoneSends } from './PhoneSends'
 import { shortFolder } from './phoneReceived'
 import type { Background } from './desktop'
+import { videoClock } from './videoPositions'
 
 // Settings → Phone (PC) and Settings → PC (phone): pair the two apps with a 6-digit code, or
 // forget the pairing (phoneLink.ts; mockup .claude/mockups/phone-pairing.html, 1A and 2A). The PC
@@ -26,10 +27,8 @@ type ShownCode = { code: string; until: number; renewed: boolean }
 
 const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`
 
-const minutes = (ms: number) => {
-  const seconds = Math.max(0, Math.ceil(ms / 1000))
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
+// The time left, "4:59"
+const timeLeft = (ms: number) => videoClock(Math.max(0, Math.ceil(ms / 1000)))
 
 // The PC: Pair… shows a code (the port opens) until the phone pairs, the code runs out, Cancel or
 // Settings closes. 3 wrong tries: a new code; 3 codes used up: pairing stops. Once paired: where
@@ -113,7 +112,7 @@ export function PhoneSection({ background, onBackground }: {
             <span className="pair-code-hint wrong">{t('Wrong code 3 times: here’s a new one')}</span>
           ) : (
             <span className="pair-code-hint">
-              {t('Waiting for the phone… · code valid {time}', { time: minutes(shown.until - now) })}
+              {t('Waiting for the phone… · code valid {time}', { time: timeLeft(shown.until - now) })}
             </span>
           )}
         </div>

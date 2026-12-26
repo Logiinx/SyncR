@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { changed, db } from './db'
-import { capitalize, locale, plural, t } from './i18n'
-import { clockTime, dayMonth, nearDay, shortDate, weekdayDate } from './dates'
+import { capitalize, plural, t } from './i18n'
+import { clockTime, dayMonth, nearDay, shortDate, weekdayDate, weekdayNames } from './dates'
 import type { PostponeRule } from './postponeTime'
 
 // The quick choices of a reminder card's Postpone (ReminderAlerts.tsx) and the words that show
@@ -79,8 +79,7 @@ export function postponeLabel(rule: PostponeRule): string {
     return withTime(text, rule.time)
   }
   if (rule.kind === 'weekday') {
-    const name = new Date(2024, 0, 7 + rule.weekday).toLocaleDateString(locale(), { weekday: 'short' }) // 7 Jan 2024: a Sunday
-    return withTime(capitalize(name), rule.time)
+    return withTime(capitalize(weekdayNames()[(rule.weekday + 6) % 7]), rule.time) // 0 = Sunday, the list starts on Monday
   }
   if (rule.kind === 'at') return clockOf(rule.time)
   const date = new Date(rule.year ?? new Date().getFullYear(), rule.month - 1, rule.day).getTime()

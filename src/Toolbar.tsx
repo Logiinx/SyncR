@@ -27,6 +27,7 @@ import {
 import { currentZoom } from './appearance'
 import ColorPicker from './ColorPicker'
 import ContextMenu from './ContextMenu'
+import { useCloseOutside } from './useCloseOutside'
 import { canMakeCodeBlock, codeBlockToParagraphs, selectionToCodeBlock } from './codeBlock'
 import { createCard, imageIds } from './db'
 import { textDoc } from './textDoc'
@@ -67,21 +68,7 @@ function Toolbar(props: { editor: Editor; noteId: string; title: string; conflic
 
   const [more, setMore] = useState<{ x: number; y: number } | null>(null) // the phone's "⋯" list
 
-  // Closes on a click elsewhere or Escape
-  useEffect(() => {
-    if (!colors) return
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement
-      if (!colorPanel.current?.contains(target) && !target.closest('.color-button')) setColors(null)
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setColors(null)
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [colors])
+  useCloseOutside(!!colors, colorPanel, '.color-button', () => setColors(null))
 
   function toggleColors(button: HTMLElement) {
     if (colors) return setColors(null)

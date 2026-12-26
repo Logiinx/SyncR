@@ -139,8 +139,6 @@ function snapshot(): VesyncAccount | null {
 // The account as Settings shows it: null = never signed in
 export const useVesyncAccount = () => useSyncExternalStore(subscribe, snapshot)
 
-export const modelOf = (purifier: Purifier) => MODELS.find((model) => model.types.includes(purifier.type)) ?? null
-
 // ── Requests ──
 
 let calls = 0

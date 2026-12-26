@@ -825,8 +825,10 @@ button {
   border-bottom: 1px solid var(--border);
 }
 
+/* 30 px icon buttons of the 📱 list: a chat's "‹" and ↗, the reply box's ✕ */
 .phone-chat-back,
-.phone-chat-open {
+.phone-chat-open,
+.phone-reply-close {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -838,7 +840,8 @@ button {
 }
 
 .phone-chat-back:hover,
-.phone-chat-open:hover {
+.phone-chat-open:hover,
+.phone-reply-close:hover {
   background: var(--hover);
   color: var(--text);
 }
@@ -1105,22 +1108,6 @@ button {
   background: color-mix(in srgb, var(--accent) 45%, var(--bg));
   color: var(--text-dim);
   cursor: default;
-}
-
-.phone-reply-close {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  color: var(--text-dim);
-}
-
-.phone-reply-close:hover {
-  background: var(--hover);
-  color: var(--text);
 }
 
 /* Not sent / a button not done on the phone: a red line under the field or the bar */
@@ -7680,7 +7667,8 @@ button {
 /* The row under the mouse lights up, a little wider than the row, so the eye follows a name to
    its control */
 @media (hover: hover) {
-  .settings-page .settings-row:hover::before {
+  .settings-page .settings-row:hover::before,
+  .phone-app-row:hover::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -10336,17 +10324,6 @@ button {
   border-bottom: none;
 }
 
-@media (hover: hover) {
-  .phone-app-row:hover::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 0 -8px;
-    border-radius: 6px;
-    background: var(--hover);
-  }
-}
-
 .settings-page .phone-app-row input {
   flex-shrink: 0;
   width: auto; /* not the windows' full-width fields */
@@ -10801,8 +10778,14 @@ button {
   background: var(--accent);
 }
 
-.update-button:hover {
+.update-button:hover:not(:disabled) {
   filter: brightness(1.2);
+}
+
+/* The admin prompt was asked from Settings meanwhile */
+.update-button:disabled {
+  opacity: 0.6; /* like a window's main button */
+  cursor: default;
 }
 
 .update-progress {
