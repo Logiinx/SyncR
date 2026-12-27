@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Better:** Queue: cards show the release date, hover for the time left
+
 ## [3.4.1] - 2026-12-27
 
 **App**

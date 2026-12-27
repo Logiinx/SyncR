@@ -15262,7 +15262,7 @@ button.history-row.selected {
   visibility: hidden;
 }
 
-/* Who it's from and the time left, as in the lists (user, 2026-12-25, mockup video-queue-channel.html B),
+/* Who it's from and the date, as in the lists (user, 2026-12-25, mockup video-queue-channel.html B),
    the channel's picture a bit smaller */
 .video-cards .video-channel-badge .video-follow-icon {
   width: 30px;
@@ -15280,17 +15280,39 @@ button.history-row.selected {
   font-weight: 600;
 }
 
-/* A small one that Twitch deletes soon: only that, on two lines rather than cut (its end says days or
-   hours); the picture has its time */
-.video-cards .video-row:not(.big) .video-queue-line.to-delete > .video-left {
-  display: none;
+/* Grown: the time left and Twitch's line go under the date when there's no room beside it, never cut.
+   Their "·" stands in the gap before them, so it's clipped away at the start of a line. */
+.video-grown .video-queue-line {
+  flex-wrap: wrap;
+  gap: 0 13px;
+  overflow-x: clip;
 }
 
-.video-cards .video-row:not(.big) .video-queue-line > .video-extra {
+.video-grown .video-queue-line > .video-extra {
+  position: relative;
+  flex: 0 1 auto;
+  overflow: visible;
   white-space: normal;
 }
 
-.video-cards .video-row:not(.big) .video-extra::before {
+.video-grown .video-queue-line > .video-extra::before {
+  position: absolute;
+  left: -7px;
+}
+
+/* A small one that Twitch deletes soon: that under its date, on two lines rather than cut (its end says
+   days or hours) */
+.video-cards .video-row:not(.big) .video-queue-line {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.video-cards .video-row:not(.big) .video-queue-line > .video-deletion {
+  flex: 1 0 100%;
+  white-space: normal;
+}
+
+.video-cards .video-row:not(.big) .video-deletion::before {
   content: none;
 }
 

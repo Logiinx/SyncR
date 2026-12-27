@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** File d’attente : date de sortie sur les cartes, temps restant au survol
+
 ## [3.4.1] - 2026-12-27
 
 **Application**

@@ -264,7 +264,7 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
 // Beside the picture: title (2 lines), then the channel's picture beside its name and the line with
 // the date and extras; the row is as high as its picture. New: a blue dot after the date, not once started (its bar shows it). In the
 // Queue group (queued: that group's id): a card, dragged only to change its place in the Queue: its
-// title, who it's from and the time left under the picture (when Twitch deletes it too, when soon). A playlist's video shows its playlist (from) instead of its channel; one of
+// title, who it's from and its date under the picture (when Twitch deletes it too, when soon; the time left once grown). A playlist's video shows its playlist (from) instead of its channel; one of
 // Rewatch's in To watch's group (ofRewatch) gets a ↻ icon, Music's a music note. after: the videos after it in its list, for ⏭.
 // toQueue: it can be dragged into the Queue (videoDrag.ts); a playlist's video only there.
 // Picking several videos (Ctrl+click, Shift+click a range; user, 2026-11-18): a row's part of it.
@@ -391,10 +391,12 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   )
   // The time left, or all of it when it isn't started
   const time = opened ? t('{time} left', { time: playtimeText(Math.max(0, opened.length - opened.t)) }) : video.duration > 0 ? playtimeText(video.duration) : ''
-  const queueLine = (time || deletion) && (
-    <span className={deletion ? 'video-meta video-queue-line to-delete' : 'video-meta video-queue-line'}>
-      {time && <span className="video-left">{time}</span>}
-      {deletion && <span className="video-extra">{deletion}</span>}
+  // A Queue card's: its date, and the time only once grown (user, 2026-12-27)
+  const queueLine = (grown: boolean) => (
+    <span className="video-meta video-queue-line">
+      <span className="video-date">{videoDay(video)}</span>
+      {grown && time && <span className="video-extra video-left">{time}</span>}
+      {deletion && <span className="video-extra video-deletion">{deletion}</span>}
     </span>
   )
   const texts = (grown: boolean) => (
@@ -410,7 +412,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
             {from ? <ListVideo size={15} className="video-logo" aria-label={t('Playlist')} /> : !channelIcon && <VideoLogo platform={video.platform} />}
             <span className={channelLink ? 'video-channel video-channel-link' : 'video-channel'} title={tooltips ? from ?? video.channel : undefined} {...channelLink}>{from ?? video.channel}</span>
           </span>
-          {queued ? queueLine : dateLine}
+          {queued ? queueLine(grown) : dateLine}
         </span>
       </span>}
       {/* A list's row has room for them under its texts (its height stays its picture's) */}
