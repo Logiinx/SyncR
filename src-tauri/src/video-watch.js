@@ -794,17 +794,37 @@
       if (heatOn) askHeat(shownFor)
       else controls.setHeat([])
     }
+    // What YouTube's website shows around a video: the curve and the channel's picture are both in
+    // it, so it's asked once for the two. null: no answer (asked again if needed).
+    let around = { id: '', answer: null }
+    const askAround = (id) => {
+      if (around.id === id) return around.answer
+      const answer = fetch('/youtubei/v1/next?prettyPrint=false', {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoId: id, context: { client: { ...WEBSITE_CLIENT, hl: 'en' } } }),
+      }).then((got) => (got.ok ? got.json() : null)).catch(() => null).then((got) => {
+        if (!got && around.answer === answer) around = { id: '', answer: null }
+        return got
+      })
+      around = { id, answer }
+      return answer
+    }
+    // The full-screen header's channel picture, when the app didn't know it (a channel not followed,
+    // a trailer, the next video played in full screen), like the Twitch player
+    const askPicture = async (id) => {
+      const parts = (await askAround(id))?.contents?.twoColumnWatchNextResults?.results?.results?.contents || []
+      const sizes = parts.map((part) => part.videoSecondaryInfoRenderer?.owner?.videoOwnerRenderer?.thumbnail?.thumbnails).find(Boolean) || []
+      const picture = (sizes.find((one) => one.width >= 88) || sizes[sizes.length - 1])?.url // shown at 44 px, twice that on a sharp screen
+      if (picture && shownFor === id) controls.setHeader({ picture })
+    }
     const askHeat = async (id) => {
       if (!heatOn) return
       try {
-        const answer = await fetch('/youtubei/v1/next?prettyPrint=false', {
-          method: 'POST',
-          credentials: 'omit',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ videoId: id, context: { client: { ...WEBSITE_CLIENT, hl: 'en' } } }),
-        })
-        if (!answer.ok) return
-        const markers = findHeat(await answer.json(), id) || []
+        const answer = await askAround(id)
+        if (!answer) return
+        const markers = findHeat(answer, id) || []
         if (shownFor !== id || !heatOn) return
         controls.setHeat(markers
           .map((one) => ({ start: Number(one.startMillis) / 1000, end: (Number(one.startMillis) + Number(one.durationMillis)) / 1000, value: Number(one.intensityScoreNormalized) }))
@@ -851,12 +871,14 @@
         const { author, title } = player.getVideoData()
         const sent = data.header || {}
         const first = shownFor === null
+        const picture = first || author === sent.channel ? sent.picture || null : null
         controls.setHeader({
           channel: (first && sent.channel) || author || '',
           title: (first && sent.title) || title || '',
-          picture: first || author === sent.channel ? sent.picture || null : null,
+          picture,
         })
         shownFor = id
+        if (!picture) askPicture(id)
         chapters = []
         previews = null
         sponsorParts = []

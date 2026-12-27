@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** File d’attente : date de sortie sur les cartes, temps restant au survol
+- **Corrigé :** plein écran : l’image de la chaîne sur toutes les vidéos YouTube
 
 ## [3.4.1] - 2026-12-27
 

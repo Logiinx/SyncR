@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Better:** Queue: cards show the release date, hover for the time left
+- **Fixed:** full screen: the channel’s picture on every YouTube video
 
 ## [3.4.1] - 2026-12-27
 
