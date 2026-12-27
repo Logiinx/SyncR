@@ -17,6 +17,8 @@
 //   L gpu | cpu | fps | -: what "Limited by" says
 //   C what the coach thinks (Talk::thinks) · D the game's DLSS
 //   M a moment you marked with the shortcut, with the PC's clock: "21:14"
+//   F the minute before that mark, picture by picture, as the admin helper wrote it (hardware-helper/src/
+//     shared.rs, MINUTE): P each picture, R each real frame, G each generated one, C the card's work on each
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -108,6 +110,13 @@ impl Recorder {
     session.marked = true;
     self.save(at, true);
     self.session.is_some()
+  }
+
+  // What came with that mark: the minute before it
+  pub fn minute(&mut self, at: Instant, minute: &str) {
+    let Some(session) = &mut self.session else { return };
+    session.line('F', at, minute);
+    self.save(at, true);
   }
 
   // Now and then while the game is played. rest: it's no longer counted for now, so nothing may wait.
@@ -344,6 +353,8 @@ mod tests {
     let path = folder.0.join("2026-12-27 21-14-03 Game.txt");
     let text = std::fs::read_to_string(&path).unwrap();
     assert_eq!(text.lines().filter(|line| line.starts_with('M')).collect::<Vec<_>>(), ["M 10000 21:14", "M 13000 21:14"]);
+    recorder.minute(at, "P6000,1000 R G C6000/500/500");
+    assert!(std::fs::read_to_string(&path).unwrap().ends_with("M 13000 21:14\nF 10000 P6000,1000 R G C6000/500/500\n"));
     // The game goes on in the same file, still short of a minute
     let at = play(&mut recorder, at, 10);
     recorder.save(at, true);

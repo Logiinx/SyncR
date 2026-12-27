@@ -222,8 +222,9 @@ impl Count {
 }
 
 impl Frames {
-  // None: that program shows nothing right now, or no helper of this version answers
-  pub fn count(&mut self, program: u32) -> Option<Count> {
+  // None: that program shows nothing right now, or no helper of this version answers. card: the helper
+  // follows the graphics card's work too, for `minute`.
+  pub fn count(&mut self, program: u32, card: bool) -> Option<Count> {
     if self.client.is_none() {
       if self.missing.is_some_and(|since| since.elapsed() < RETRY) {
         return None;
@@ -231,15 +232,25 @@ impl Frames {
       self.client = Client::connect(shared::FRAMES_PIPE);
       self.missing = self.client.is_none().then(Instant::now);
     }
+    count_from(&self.ask(program, if card { shared::COUNT_CARD } else { shared::COUNT }, FRAMES_LONGEST)?)
+  }
+
+  // Its last minute, picture by picture, as the helper writes it (shared.rs, MINUTE)
+  pub fn minute(&mut self, program: u32) -> Option<String> {
+    minute_from(&self.ask(program, shared::MINUTE, MINUTE_LONGEST)?).map(str::to_string)
+  }
+
+  fn ask(&mut self, program: u32, asked: u16, longest: usize) -> Option<String> {
     let mut question = [0u8; shared::FRAMES_BYTES];
-    question[..4].copy_from_slice(&shared::VERSION.to_le_bytes());
+    // The version's upper half is 0: there is room for what is asked
+    question[..4].copy_from_slice(&(shared::VERSION | u32::from(asked) << 16).to_le_bytes());
     question[4..].copy_from_slice(&program.to_le_bytes());
-    let Some(answer) = self.client.as_ref()?.line(&mut question, FRAMES_LONGEST) else {
+    let answer = self.client.as_ref()?.line(&mut question, longest);
+    if answer.is_none() {
       self.rest(); // gone (stopped, or being updated)
       self.missing = Some(Instant::now());
-      return None;
-    };
-    count_from(&answer)
+    }
+    answer
   }
 
   // No game any more: closes the pipe, so the helper stops listening
@@ -250,6 +261,13 @@ impl Frames {
 
 const MOST_WAITS: usize = 100;
 const FRAMES_LONGEST: usize = 1024; // 100 waits of the graph, at most 6 characters each, and the numbers
+const MINUTE_LONGEST: usize = 2 * 1024 * 1024; // 20,000 of each at most (frames.rs), usually under 200 KB
+
+fn minute_from(answer: &str) -> Option<&str> {
+  let minute = answer.strip_prefix(&format!("{} ok ", shared::VERSION))?;
+  // It goes in a file as it is: only what is expected
+  (minute.starts_with('P') && minute.bytes().all(|byte| byte.is_ascii_digit() || b"PRGC ,/-".contains(&byte))).then_some(minute)
+}
 
 // "<VERSION> ok <shown> <real> <1 % low> <0.1 % low> <graph>" (shared.rs)
 fn count_from(answer: &str) -> Option<Count> {
@@ -348,13 +366,16 @@ impl Client {
       return None;
     }
     let mut answer = Vec::new();
-    let mut chunk = [0u8; 64];
-    while !answer.contains(&b'\n') {
+    let mut chunk = [0u8; 4096];
+    loop {
       let read = self.transfer(false, &mut chunk)?;
       if read == 0 || answer.len() + read > longest {
         return None;
       }
       answer.extend_from_slice(&chunk[..read]);
+      if chunk[..read].contains(&b'\n') {
+        break;
+      }
     }
     let line = answer.split(|&byte| byte == b'\n').next()?;
     String::from_utf8(line.to_vec()).ok()
@@ -551,7 +572,44 @@ mod tests {
     let count = count_from(&format!("{} ok 160.2 80.1 128.0 - 62,63,0", shared::VERSION)).unwrap();
     assert_eq!((count.low1, count.low01, &count.waits), (Some(128.0), None, &vec![62, 63, 0]));
     assert!(count_from("1 ok 60.0 - - - 0").is_none()); // another version's
+    let minute = "P6000,1000,-1 R G C6000/500/500";
+    assert_eq!(minute_from(&format!("{} ok {minute}", shared::VERSION)), Some(minute));
+    for wrong in [format!("{} none", shared::VERSION), format!("1 ok {minute}"), format!("{} ok P1\tR", shared::VERSION), format!("{} ok ", shared::VERSION)] {
+      assert_eq!(minute_from(&wrong), None, "{wrong}");
+    }
     let together = |shown: f64, real: Option<f64>| Count { shown, real, ..count.clone() }.together();
     assert_eq!([together(160.0, None), together(61.0, Some(60.0)), together(158.0, Some(40.0)), together(160.0, Some(0.0)), together(900.0, Some(1.0))], [1, 1, 4, 1, 8]);
+  }
+
+  // Longer than the pipe holds at once: it comes in pieces, and too long is refused
+  #[test]
+  fn a_long_answer_comes_whole() {
+    use windows_sys::Win32::Foundation::GENERIC_READ;
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, ReadFile, WriteFile, FILE_FLAG_OVERLAPPED, FILE_WRITE_DATA, OPEN_EXISTING, PIPE_ACCESS_DUPLEX};
+    use windows_sys::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, PIPE_TYPE_BYTE, PIPE_WAIT};
+    use windows_sys::Win32::System::Threading::CreateEventW;
+    let long = format!("{} ok P{} R G C", shared::VERSION, vec!["1000"; 60_000].join(","));
+    for (longest, comes) in [(MINUTE_LONGEST, true), (FRAMES_LONGEST, false)] {
+      let name = wide(&format!(r"\\.\pipe\SyncR-test-{}-{longest}", std::process::id()));
+      // As the helper makes its own (hardware-helper/src/main.rs)
+      let server = unsafe { CreateNamedPipeW(name.as_ptr(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_WAIT, 1, 1024, 1024, 0, null()) } as usize;
+      let answer = format!("{long}\n");
+      let helper = std::thread::spawn(move || {
+        let (server, mut question, mut moved) = (server as HANDLE, [0u8; shared::FRAMES_BYTES], 0u32);
+        unsafe {
+          ConnectNamedPipe(server, null_mut());
+          ReadFile(server, question.as_mut_ptr(), question.len() as u32, &mut moved, null_mut());
+          WriteFile(server, answer.as_ptr(), answer.len() as u32, &mut moved, null_mut());
+          CloseHandle(server);
+        }
+      });
+      let pipe = unsafe { CreateFileW(name.as_ptr(), GENERIC_READ | FILE_WRITE_DATA, 0, null(), OPEN_EXISTING, FILE_FLAG_OVERLAPPED, null_mut()) };
+      assert_ne!(pipe, INVALID_HANDLE_VALUE);
+      let client = Client { pipe, event: unsafe { CreateEventW(null(), 1, 0, null()) } };
+      let line = client.line(&mut [0; shared::FRAMES_BYTES], longest);
+      drop(client); // a helper still writing stops
+      assert_eq!(line.as_deref(), comes.then_some(long.as_str()));
+      helper.join().unwrap();
+    }
   }
 }

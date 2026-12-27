@@ -5,13 +5,17 @@
 //   Vulkan, OpenGL): the graphics kernel's events, asked for only then, as every program writes those.
 // - Real frames: the frame numbers games with NVIDIA Reflex write, or the marks XeSS and AMD's
 //   frame generation put on the pictures they made. A game with neither: unknown.
+// - The graphics card's work on each picture (card.rs): the graphics kernel's events, only while the
+//   overlay records. Everything of the last minute can be asked for then (minute), when you mark a moment.
 // All times are the ones written in the events, never when they arrive: Windows hands events over
 // late and in uneven batches (65 in one second, 254 in the next). One buffer for all processor
 // cores keeps them in order, so everything before the newest picture is already here.
 // They're on Windows' steady counter, like now(), not the time of day: Windows corrects that one now
 // and then, and 2 s of difference would look like a game that shows nothing.
 
+use crate::card::{Card, Kind};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::fmt::Write;
 use std::ptr::null;
 use std::sync::Mutex;
 use std::thread::JoinHandle;
@@ -33,6 +37,12 @@ const D3D9_KEYWORD: u64 = 0x2;
 const KERNEL: GUID = GUID::from_u128(0x802EC45A_1E99_4B83_9920_87C98277BA9D);
 const KERNEL_PRESENT: u16 = 184;
 const KERNEL_KEYWORD: u64 = 0x8000000;
+// What it hands to the graphics card, packet by packet (card.rs): work, a wait, and the end of either
+const PACKET: u16 = 178;
+const PACKET_WAIT: u16 = 244;
+const PACKET_DONE: u16 = 180;
+const PACKET_KEYWORD: u64 = 0x1;
+const SHOWS: [u64; 2] = [3, 7]; // kinds of packet that show a picture
 const REFLEX: GUID = GUID::from_u128(0x0D216F06_82A6_4D49_BC4F_8F38AE56EFAB);
 // Where frame generation says which pictures it made
 const MADE: GUID = GUID::from_u128(0xECAA4712_4644_442F_B94C_A32F6CF8A499);
@@ -41,7 +51,6 @@ const FIRST_MADE: u8 = 50; // kinds of picture: 1 the game's own, 2 shown again,
 
 const SECOND: u64 = 10_000_000; // times are kept in 100 ns steps
 const KEPT: u64 = 60 * SECOND; // the lows are over the last minute
-const RECENT: u64 = 2 * SECOND; // the real frames are only needed over the last second
 // No picture for this long (a loading screen, Alt+Tab): no numbers, then everything starts afresh
 const PAUSE: u64 = 2 * SECOND;
 const GRAPH_STEP: u64 = SECOND / 10;
@@ -50,6 +59,7 @@ const MOST_TOGETHER: f64 = 8.0; // pictures per real frame; more would be a wron
 // Any program can write such events: never more than this is kept
 const MOST_CHAINS: usize = 16;
 const MOST_TIMES: usize = 120_000; // a minute at 2000 pictures a second
+const MOST_TOLD: usize = 20_000; // of each kind, in one answer: a minute at 333 a second, else its end
 
 // When each picture was shown, per window drawn into (DirectX: its swap chain)
 type Chains = HashMap<u64, VecDeque<u64>>;
@@ -61,6 +71,7 @@ struct Seen {
   kernel: Chains, // the same pictures seen from the graphics kernel: only used without DirectX ones
   real: VecDeque<(u64, u64)>,          // Reflex: when each real frame began, and its number
   made: VecDeque<(u64, u16)>,          // when a generated picture was marked, and by which event
+  card: Option<Card>, // None: its work isn't asked for
 }
 
 static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
@@ -99,11 +110,9 @@ impl Seen {
     if now.saturating_sub(newest) >= PAUSE {
       return None;
     }
-    // A program can draw into several windows (a launcher, tools): the busiest one is the game
     let since = newest.saturating_sub(SECOND);
-    let last_second = |times: &VecDeque<u64>| times.len() - times.partition_point(|time| *time <= since);
-    let times = chains.values().max_by_key(|times| last_second(times))?;
-    let count = last_second(times);
+    let times = busiest(chains, since)?;
+    let count = after(times, since);
     let shown = per_second(times.range(times.len() - count..).copied())?;
 
     let within = |time: u64| time > since && time <= newest;
@@ -124,6 +133,59 @@ impl Seen {
     // The wait that only the slowest one in `part` goes past, once there are enough to say so
     let low = |part: usize| (waits.len() >= part).then(|| SECOND as f64 / waits[waits.len() - 1 - waits.len() / part] as f64);
     Some(Stats { shown, real, low1: low(100), low01: low(1000), graph: graph(times, together) })
+  }
+}
+
+// A program can draw into several windows (a launcher, tools): the busiest one is the game
+fn busiest(chains: &Chains, since: u64) -> Option<&VecDeque<u64>> {
+  chains.values().max_by_key(|times| after(times, since))
+}
+
+fn after(times: &VecDeque<u64>, since: u64) -> usize {
+  times.len() - times.partition_point(|time| *time <= since)
+}
+
+impl Seen {
+  // The last minute, picture by picture, for a recording (shared.rs, MINUTE). None: no pictures there
+  fn minute(&self, chains: &Chains, now: u64) -> Option<String> {
+    let newest = chains.values().filter_map(|times| times.back().copied()).max()?;
+    let times = busiest(chains, newest.saturating_sub(SECOND))?;
+    let kept = |time: &u64| now.saturating_sub(*time) <= KEPT;
+    let mut text = String::from("P");
+    tell(&mut text, times.iter().copied().filter(kept).collect(), now);
+    let mut numbers = HashSet::new();
+    text.push_str(" R");
+    tell(&mut text, self.real.iter().filter(|(time, number)| kept(time) && numbers.insert(*number)).map(|(time, _)| *time).collect(), now);
+    // Both events can speak of the same picture (stats): the one that says more
+    let made = |event: u16| self.made.iter().filter(|(time, by)| *by == event && kept(time)).map(|(time, _)| *time).collect::<Vec<_>>();
+    let (one, two) = (made(1), made(2));
+    text.push_str(" G");
+    tell(&mut text, if two.len() > one.len() { two } else { one }, now);
+    text.push_str(" C");
+    let pictures: Vec<_> = self.card.iter().flat_map(|card| &card.pictures).filter(|picture| kept(&picture.handed)).collect();
+    let mut before = None;
+    for picture in &pictures[pictures.len().saturating_sub(MOST_TOLD)..] {
+      let ago = now.saturating_sub(picture.handed) / TOLD;
+      let _ = write!(text, "{}{}/{}/{}", if before.is_some() { "," } else { "" }, step(before, ago), picture.done.saturating_sub(picture.handed) / TOLD, picture.work / TOLD);
+      before = Some(ago);
+    }
+    Some(text)
+  }
+}
+
+const TOLD: u64 = SECOND / 100_000; // in hundredths of a ms
+
+// The first: how long ago. The others: how long after the one before.
+fn step(before: Option<u64>, ago: u64) -> i64 {
+  before.map_or(ago as i64, |before| before as i64 - ago as i64)
+}
+
+fn tell(text: &mut String, times: Vec<u64>, now: u64) {
+  let mut before = None;
+  for time in &times[times.len().saturating_sub(MOST_TOLD)..] {
+    let ago = now.saturating_sub(*time) / TOLD;
+    let _ = write!(text, "{}{}", if before.is_some() { "," } else { "" }, step(before, ago));
+    before = Some(ago);
   }
 }
 
@@ -167,7 +229,7 @@ pub struct Listener {
   session: CONTROLTRACE_HANDLE,
   thread: Option<JoinHandle<()>>,
   since: u64,   // when it began
-  kernel: bool, // the graphics kernel's events are asked for too
+  kernel: (bool, bool), // asked of the graphics kernel: its pictures, the card's work
 }
 
 impl Listener {
@@ -190,7 +252,7 @@ impl Listener {
       return None;
     }
     // From here on, dropping it ends the session
-    let mut listener = Listener { program, session, thread: None, since: now(), kernel: false };
+    let mut listener = Listener { program, session, thread: None, since: now(), kernel: (false, false) };
     let mut log = EVENT_TRACE_LOGFILEW { LoggerName: name.as_ptr().cast_mut(), ..Default::default() };
     log.Anonymous1.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD | PROCESS_TRACE_MODE_RAW_TIMESTAMP;
     log.Anonymous2.EventRecordCallback = Some(on_event);
@@ -245,26 +307,48 @@ impl Listener {
   }
 
   // Asks for the graphics kernel's events, or no longer. Windows can't limit those to one program:
-  // on_event leaves the others out.
-  fn hear_kernel(&mut self, on: bool) {
-    let wanted = [1u16, 1, KERNEL_PRESENT]; // as in hear
-    let mut filter = EVENT_FILTER_DESCRIPTOR { Ptr: wanted.as_ptr() as u64, Size: size_of_val(&wanted) as u32, Type: EVENT_FILTER_TYPE_EVENT_ID };
+  // on_event leaves the others out. What the card already has open isn't asked for: it held a game up 25 ms.
+  fn hear_kernel(&mut self, pictures: bool, card: bool) {
+    let mut ids: Vec<u16> = Vec::new();
+    ids.extend(pictures.then_some(KERNEL_PRESENT));
+    ids.extend(card.then_some([PACKET, PACKET_WAIT, PACKET_DONE]).into_iter().flatten());
+    let keywords = if pictures { KERNEL_KEYWORD } else { 0 } | if card { PACKET_KEYWORD } else { 0 };
+    let wanted: Vec<u16> = [1, ids.len() as u16].into_iter().chain(ids).collect(); // as in hear
+    let mut filter = EVENT_FILTER_DESCRIPTOR { Ptr: wanted.as_ptr() as u64, Size: size_of_val(wanted.as_slice()) as u32, Type: EVENT_FILTER_TYPE_EVENT_ID };
     let parameters =
       ENABLE_TRACE_PARAMETERS { Version: ENABLE_TRACE_PARAMETERS_VERSION_2, EnableFilterDesc: &mut filter, FilterDescCount: 1, ..Default::default() };
-    let (code, parameters) = if on { (EVENT_CONTROL_CODE_ENABLE_PROVIDER, &raw const parameters) } else { (EVENT_CONTROL_CODE_DISABLE_PROVIDER, null()) };
+    let (code, parameters) = if pictures || card { (EVENT_CONTROL_CODE_ENABLE_PROVIDER, &raw const parameters) } else { (EVENT_CONTROL_CODE_DISABLE_PROVIDER, null()) };
     // The session is running; the filter and what it points to outlive the call
-    let result = unsafe { EnableTraceEx2(self.session, &KERNEL, code, TRACE_LEVEL_VERBOSE as u8, KERNEL_KEYWORD, 0, 0, parameters) };
+    let result = unsafe { EnableTraceEx2(self.session, &KERNEL, code, TRACE_LEVEL_VERBOSE as u8, keywords, 0, 0, parameters) };
     if result == ERROR_SUCCESS {
-      self.kernel = on;
+      if self.kernel.1 != card {
+        if let Some(seen) = lock().as_mut() {
+          seen.card = card.then(Card::default);
+        }
+      }
+      self.kernel = (pictures, card);
     }
   }
 
-  // The numbers right now; None while the program shows nothing
-  pub fn stats(&mut self) -> Option<Stats> {
+  fn catch_up(&self) {
     let mut properties = Properties::new();
     // Windows holds events back for up to a second: it hands them over now. The session is running.
     unsafe { ControlTraceW(self.session, null(), &mut properties.base, EVENT_TRACE_CONTROL_FLUSH) };
     std::thread::sleep(std::time::Duration::from_millis(60)); // they arrive on the other thread
+  }
+
+  // The last minute, picture by picture (Seen::minute)
+  pub fn minute(&self) -> Option<String> {
+    let now = now(); // when it was asked
+    self.catch_up();
+    let seen = lock();
+    let seen = seen.as_ref()?;
+    seen.minute(if seen.stats(&seen.directx, now).is_some() { &seen.directx } else { &seen.kernel }, now)
+  }
+
+  // The numbers right now; None while the program shows nothing. card: its work is wanted too, for minute.
+  pub fn stats(&mut self, card: bool) -> Option<Stats> {
+    self.catch_up();
     let now = now();
     let (directx, kernel) = {
       let seen = lock();
@@ -273,8 +357,8 @@ impl Listener {
     };
     // Nothing through DirectX for a while: a game made with something else, or a loading screen
     let needed = directx.is_none() && now.saturating_sub(self.since) >= PAUSE;
-    if needed != self.kernel {
-      self.hear_kernel(needed);
+    if (needed, card) != self.kernel {
+      self.hear_kernel(needed, card);
     }
     directx.or(kernel)
   }
@@ -326,12 +410,22 @@ unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
     unsafe { std::slice::from_raw_parts(record.UserData as *const u8, record.UserDataLength as usize) }
   };
   let mut seen = lock();
-  let Some(seen) = seen.as_mut().filter(|seen| seen.program == header.ProcessId) else { return };
+  let Some(seen) = seen.as_mut() else { return };
   let (time, id) = (steady(header.TimeStamp), header.EventDescriptor.Id);
   let provider = |guid: &GUID| {
     let from = &header.ProviderId;
     (from.data1, from.data2, from.data3, from.data4) == (guid.data1, guid.data2, guid.data3, guid.data4)
   };
+  if id == PACKET_DONE && provider(&KERNEL) {
+    // Said by the card's driver, for any program: the queue (8), its kind (4), its number (4)
+    if let (Some(card), Some(queue), Some(packet)) = (&mut seen.card, number(data, 0, 8), number(data, 12, 4)) {
+      card.finished(time, queue, packet as u32);
+    }
+    return;
+  }
+  if seen.program != header.ProcessId {
+    return;
+  }
   if provider(&DXGI) || provider(&D3D9) {
     // The swap chain (4 bytes from a 32-bit program, else 8), then the flags (4)
     let size = if header.Flags as u32 & EVENT_HEADER_FLAG_32_BIT_HEADER != 0 { 4 } else { 8 };
@@ -343,6 +437,23 @@ unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
     };
     if picture {
       self::picture(&mut seen.directx, time, chain);
+    }
+  } else if provider(&KERNEL) && id == PACKET {
+    // The queue (8), the packet's kind (4), its number (4)
+    if let (Some(card), Some(queue), Some(kind), Some(packet)) = (&mut seen.card, number(data, 0, 8), number(data, 8, 4), number(data, 12, 4)) {
+      let shows = SHOWS.contains(&kind);
+      card.handed(time, queue, packet as u32, if shows { Kind::Show } else { Kind::Work });
+      if shows {
+        card.forget_stuck(time, PAUSE);
+      }
+      while card.pictures.len() > MOST_TIMES || card.pictures.front().is_some_and(|picture| time.saturating_sub(picture.handed) > KEPT) {
+        card.pictures.pop_front();
+      }
+    }
+  } else if provider(&KERNEL) && id == PACKET_WAIT {
+    // The queue (8), its number (4)
+    if let (Some(card), Some(queue), Some(packet)) = (&mut seen.card, number(data, 0, 8), number(data, 8, 4)) {
+      card.handed(time, queue, packet as u32, Kind::Wait);
     }
   } else if provider(&KERNEL) {
     // Something (4), the window (8), three numbers (4 each), then how it went (4): an error shows nothing
@@ -374,7 +485,7 @@ unsafe extern "system" fn on_event(record: *mut EVENT_RECORD) {
 }
 
 fn forget<T>(list: &mut VecDeque<(u64, T)>, now: u64) {
-  while list.len() > MOST_TIMES || list.front().is_some_and(|(time, _)| now.saturating_sub(*time) > RECENT) {
+  while list.len() > MOST_TIMES || list.front().is_some_and(|(time, _)| now.saturating_sub(*time) > KEPT) {
     list.pop_front();
   }
 }
@@ -574,8 +685,48 @@ mod tests {
     let seen = lock().as_ref().map(|seen| seen.stats(&seen.kernel, START + 3 * SECOND)).unwrap().unwrap();
     assert!(near(Some(seen.shown), 100.0) && near(seen.low1, 100.0), "{seen:?}");
 
+    // The last minute, picture by picture, with the card's work: 100 a second for 70 s, one of 30 ms
+    watch(13);
+    lock().as_mut().unwrap().card = Some(Card::default());
+    let packet = |program: u32, id: u16, time: u64, queue: u8, kind: u8, number: u32| {
+      let mut data = [0u8; 60];
+      (data[0], data[8]) = (queue, kind);
+      data[if id == PACKET_WAIT { 8..12 } else { 12..16 }].copy_from_slice(&number.to_le_bytes());
+      event(KERNEL, id, program, time, &mut data);
+    };
+    let ms = SECOND / 1000;
+    let mut time = START;
+    for index in 0..7000 {
+      time += if index == 6990 { 30 * ms } else { 10 * ms };
+      picture(13, time, 1, 0);
+      packet(13, PACKET, time + ms, 1, 0, index);
+      packet(13, PACKET_WAIT, time + ms, 2, 0, index * 2);
+      packet(13, PACKET, time + ms, 2, 7, index * 2 + 1);
+      packet(14, PACKET, time + ms, 3, 0, index); // another program's
+      packet(0, PACKET_DONE, time + 8 * ms, 3, 0, index);
+      packet(0, PACKET_DONE, time + 6 * ms, 1, 0, index); // 5 ms of work
+      packet(0, PACKET_DONE, time + 6 * ms, 2, 0, index * 2);
+      packet(0, PACKET_DONE, time + 6 * ms, 2, 0, index * 2 + 1);
+    }
+    let minute = |now: u64| lock().as_ref().map(|seen| seen.minute(&seen.directx, now)).unwrap();
+    let text = minute(time + 10 * ms).unwrap();
+    let parts: Vec<&str> = text.split(' ').collect();
+    let pictures: Vec<i64> = parts[0].strip_prefix('P').unwrap().split(',').map(|step| step.parse().unwrap()).collect();
+    assert_eq!((parts.len(), parts[1], parts[2]), (4, "R", "G"));
+    assert!((5990..=6000).contains(&pictures.len()) && (5_990_000..=6_000_000).contains(&pictures[0]), "{} {}", pictures.len(), pictures[0]);
+    assert_eq!(pictures[0] - pictures[1..].iter().sum::<i64>(), 1000); // the last one came 10 ms ago
+    assert_eq!(pictures[1..].iter().filter(|step| **step != 1000).collect::<Vec<_>>(), [&3000]);
+    let work: Vec<&str> = parts[3].strip_prefix('C').unwrap().split(',').collect();
+    assert!((5990..=6000).contains(&work.len()) && work[1..].iter().filter(|entry| **entry == "1000/500/500").count() == work.len() - 2, "{:?}", &work[..3]);
+    assert!(minute(time + KEPT + SECOND).unwrap().starts_with("P R G C"));
+    assert_eq!(lock().as_ref().unwrap().minute(&Chains::new(), time), None);
+
     // Broken or endless events: skipped, and never more kept than allowed
     watch(9);
+    lock().as_mut().unwrap().card = Some(Card::default());
+    for id in [PACKET, PACKET_WAIT, PACKET_DONE] {
+      event(KERNEL, id, 9, START, &mut [0; 11]);
+    }
     event(DXGI, DXGI_PRESENT, 9, START, &mut [0; 9]);
     event(MADE, 1, 9, START, &mut []);
     event(REFLEX, 0, 9, START, &mut [0; 12]); // no name

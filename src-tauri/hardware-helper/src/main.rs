@@ -22,6 +22,7 @@
 
 #![windows_subsystem = "windows"]
 
+mod card;
 mod frames;
 #[allow(dead_code)] // SyncR uses some of these that the helper doesn't
 mod shared;
@@ -315,10 +316,14 @@ fn answer_frames(syncr: &Path) {
     let mut listener: Option<frames::Listener> = None;
     if pipe.asked_by(syncr) {
       while let Some(bytes) = pipe.read_exact::<FRAMES_BYTES>() {
-        let [v0, v1, v2, v3, p0, p1, p2, p3] = bytes;
-        let program = u32::from_le_bytes([p0, p1, p2, p3]);
-        let answer = if u32::from_le_bytes([v0, v1, v2, v3]) != VERSION || program == 0 {
+        let [v0, v1, a0, a1, p0, p1, p2, p3] = bytes;
+        let (asked, program) = (u16::from_le_bytes([a0, a1]), u32::from_le_bytes([p0, p1, p2, p3]));
+        let answer = if u32::from(u16::from_le_bytes([v0, v1])) != VERSION || asked > MINUTE || program == 0 {
           FAILED.to_string()
+        } else if asked == MINUTE {
+          // Only of the game it already listens to
+          let heard = listener.as_ref().filter(|listener| listener.hears(program)).and_then(frames::Listener::minute);
+          heard.map_or(NONE.to_string(), |minute| format!("ok {minute}"))
         } else {
           if !listener.as_ref().is_some_and(|listener| listener.hears(program)) {
             drop(listener.take()); // the old one ends before the new one starts: they share a name
@@ -326,7 +331,7 @@ fn answer_frames(syncr: &Path) {
           }
           match &mut listener {
             None => FAILED.to_string(),
-            Some(listener) => listener.stats().map_or(NONE.to_string(), |stats| frames_text(&stats)),
+            Some(listener) => listener.stats(asked == COUNT_CARD).map_or(NONE.to_string(), |stats| frames_text(&stats)),
           }
         };
         if !pipe.write(format!("{VERSION} {answer}\n").as_bytes()) {
@@ -473,7 +478,7 @@ impl Pipe {
   fn write(&self, bytes: &[u8]) -> bool {
     use windows_sys::Win32::Storage::FileSystem::WriteFile;
     let mut written = 0u32;
-    // the pipe is open; bytes is a short line
+    // the pipe is open; bytes is one line
     unsafe { WriteFile(self.0, bytes.as_ptr(), bytes.len() as u32, &mut written, null_mut()) != 0 && written as usize == bytes.len() }
   }
 

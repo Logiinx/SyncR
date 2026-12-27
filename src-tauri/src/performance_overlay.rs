@@ -998,7 +998,9 @@ impl Local {
         return false;
       }
     }
-    let count = self.frames.count(game.draws);
+    // The card's work only for a game being recorded: Windows then says it of every program
+    let card = config.record && self.recorder.follows(program);
+    let count = self.frames.count(game.draws, card);
     let Some(game) = self.game.as_mut() else { return false };
     // None: a loading screen, or the helper isn't there (its row in Settings says so)
     let Some(count) = count else {
@@ -1083,7 +1085,7 @@ impl Local {
   // Said under the line only once it's in the file. Not while the line is hidden: nothing is recorded then.
   fn mark(&mut self) -> Option<()> {
     let config = lock().config.clone().filter(|config| config.record)?;
-    let program = self.game.as_ref()?.program;
+    let (program, draws) = self.game.as_ref().map(|game| (game.program, game.draws))?;
     if self.choice.hidden || !self.recorder.follows(program) {
       return None;
     }
@@ -1091,6 +1093,9 @@ impl Local {
     let clock = time.get(11..16)?; // "21:14", as everywhere in SyncR
     if !self.recorder.mark(now, clock) {
       return None;
+    }
+    if let Some(minute) = self.frames.minute(draws) {
+      self.recorder.minute(now, &minute);
     }
     self.noted = Some((config.words.marked.replace("{time}", clock), now));
     Some(())
