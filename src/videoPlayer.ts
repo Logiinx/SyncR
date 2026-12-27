@@ -436,7 +436,7 @@ function controlsData() {
       mostReplayed: t('Most replayed parts'),
       mostReplayedDetail: t('A curve above the bar, higher where people rewatch'),
       thinLine: t('Keep a thin line'),
-      thinLineDetail: t('Still shows the progress when the controls hide'),
+      thinLineDetail: t('Shows the progress when the controls hide. On a live, only if you’re behind'),
       previewStretch: t('Mark what the preview covers'),
       previewStretchDetail: t('A white band on the bar, from its start to its end'),
       tipLoaded: t('Show where loading ends'),

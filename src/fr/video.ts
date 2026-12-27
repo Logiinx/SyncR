@@ -390,7 +390,7 @@ export const video = {
   'Most replayed parts': 'Moments les plus revus',
   'A curve above the bar, higher where people rewatch': 'Une courbe sur la barre, plus haute si très revu',
   'Keep a thin line': 'Garder une ligne fine',
-  'Still shows the progress when the controls hide': 'La progression reste visible, commandes cachées',
+  'Shows the progress when the controls hide. On a live, only if you’re behind': 'La progression reste visible, commandes cachées. En direct, seulement si vous êtes en retard',
   'Mark what the preview covers': 'Marquer ce que couvre l’aperçu',
   'A white band on the bar, from its start to its end': 'Une bande blanche sur la barre, du début à la fin',
   'Show where loading ends': 'Montrer où s’arrête le chargement',

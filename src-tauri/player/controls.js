@@ -146,13 +146,24 @@ function playerControls(env, media) {
   }
   // The progress while the controls are hidden (mockup video-black-bars.html, 2B and 3A): right under
   // the picture, over its last pixels when there's no black below. A switch in ⚙️ → Progress bar, off
-  // by default, kept per player like Preview stretch. Not on a live: its end isn't known.
+  // by default, kept per player like Preview stretch. On a live, only while behind (user, 2026-12-27):
+  // at the live point it would just be full.
   const LINE_KEY = 'syncr-thin-line'
   const LINE_HEIGHT = 3 // px
   let lineOn = false
   try { lineOn = localStorage.getItem(LINE_KEY) === '1' } catch {}
   let lineWidth = 0 // in the screen's pixels, so its edges are sharp
   let lineFilled = -1
+  // Shows from LINE_BEHIND on, goes once back at the live point: a live's length grows in steps, so
+  // with one limit for both the line would blink near it
+  const LINE_BEHIND = 60 // seconds
+  let lineBehind = false
+  function liveLine(length) {
+    if (!media.live?.()) return true
+    if (media.atLive()) lineBehind = false
+    else if (length - target() > LINE_BEHIND) lineBehind = true
+    return lineBehind
+  }
   function toggleThinLine() {
     lineOn = !lineOn
     try { localStorage.setItem(LINE_KEY, lineOn ? '1' : '0') } catch {}
@@ -185,7 +196,7 @@ function playerControls(env, media) {
   // Several times a second, but touched only when it grows by a pixel
   function drawLine(part, length) {
     const line = $('thin-line')
-    line.hidden = !lineOn || !length || !!media.live?.()
+    line.hidden = !lineOn || !length || !liveLine(length)
     if (line.hidden || !lineWidth) return
     const filled = Math.round(Math.min(part, 1) * lineWidth)
     if (filled === lineFilled) return
