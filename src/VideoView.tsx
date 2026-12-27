@@ -791,7 +791,7 @@ function VideoView() {
     const label = plural(added.length, '{n} video added to {place}', '{n} videos added to {place}', { place })
     setUndo(skipped.length ? { label: `${label} · ${plural(skipped.length, '{n} link skipped', '{n} links skipped')}`, skipped } : { label })
   }
-  // A link pasted with Ctrl+V anywhere in the tab but a text field or a window, or copied before
+  // A link pasted with Ctrl+V anywhere but a text field, the Board or a window, or copied before
   // the shortcut (videoPaste.ts): its line at the bottom, then what to show once it's read
   const pasted = useSyncExternalStore(subscribePaste, pasteLine)
   const nextAction = useSyncExternalStore(subscribePaste, pasteAction)
@@ -807,8 +807,10 @@ function VideoView() {
   })
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.dialog')) return
+      // The path, not target.closest: a card that took the paste may have replaced the pasted-on
+      // word (a link, bold text), which is then no longer inside anything
+      const elsewhere = event.composedPath().some((el) => el instanceof Element && el.matches('input, textarea, select, [contenteditable="true"], .board'))
+      if (elsewhere || document.querySelector('.dialog')) return
       const text = event.clipboardData?.getData('text/plain') ?? ''
       // Several YouTube or Twitch links: Add videos, filled in (other links alone: a text, left alone)
       if (linksIn(text).filter(onVideoSite).length > 1) {

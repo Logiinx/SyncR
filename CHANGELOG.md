@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **Better:** YouTube live: closer to live, a step back only if the connection needs it
 - **Better:** a pasted link: its message shows at the bottom, the list no longer jumps
+- **Fixed:** a link pasted on the Board also opening in the Video tab
 
 **App**
 - **Better:** errors in tabs and windows: a clear box that says why, often a button to fix it
