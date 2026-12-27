@@ -153,10 +153,11 @@ impl Talk {
     forgotten || self.coach.aim() != config.aim(self.exe.as_deref())
   }
 
-  // waits: the longest one in each tenth of the last 10 s (hardware_helper.rs, Count)
-  pub fn add(&mut self, at: Instant, lately: Lately, waits: &[u32]) {
+  // waits, together: the longest one in each tenth of the last 10 s, and the pictures of each real frame
+  // (hardware_helper.rs, Count)
+  pub fn add(&mut self, at: Instant, lately: Lately, waits: &[u32], together: u32) {
     self.heard = true;
-    self.coach.add_waits(at, waits);
+    self.coach.add_waits(at, waits, together);
     self.coach.add(at, lately);
     let result = self.coach.result();
     let sure = result.filter(|result| result.found());
@@ -342,7 +343,7 @@ pub mod tests {
       let mut said = None;
       for _ in 0..seconds * 2 {
         self.at += Duration::from_millis(500);
-        self.talk.add(self.at, lately, waits);
+        self.talk.add(self.at, lately, waits, 1);
         said = self.talk.says(self.at, false, &self.config);
         if said.is_some() {
           self.talk.shown(self.at);

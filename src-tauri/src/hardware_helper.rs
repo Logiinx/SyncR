@@ -214,6 +214,13 @@ pub struct Count {
   pub waits: Vec<u32>, // the longest wait in each tenth of a second of the last 10 s, in tenths of a ms (0: nothing yet)
 }
 
+impl Count {
+  // Pictures for each real frame: the waits are already divided by it, by the same rule (frames.rs, stats)
+  pub fn together(&self) -> u32 {
+    self.real.filter(|real| *real > 0.0).map_or(1, |real| (self.shown / real).round().clamp(1.0, 8.0) as u32)
+  }
+}
+
 impl Frames {
   // None: that program shows nothing right now, or no helper of this version answers
   pub fn count(&mut self, program: u32) -> Option<Count> {
@@ -542,7 +549,9 @@ mod tests {
       assert_eq!(count(nothing), None, "{nothing}");
     }
     let count = count_from(&format!("{} ok 160.2 80.1 128.0 - 62,63,0", shared::VERSION)).unwrap();
-    assert_eq!((count.low1, count.low01, count.waits), (Some(128.0), None, vec![62, 63, 0]));
+    assert_eq!((count.low1, count.low01, &count.waits), (Some(128.0), None, &vec![62, 63, 0]));
     assert!(count_from("1 ok 60.0 - - - 0").is_none()); // another version's
+    let together = |shown: f64, real: Option<f64>| Count { shown, real, ..count.clone() }.together();
+    assert_eq!([together(160.0, None), together(61.0, Some(60.0)), together(158.0, Some(40.0)), together(160.0, Some(0.0)), together(900.0, Some(1.0))], [1, 1, 4, 1, 8]);
   }
 }

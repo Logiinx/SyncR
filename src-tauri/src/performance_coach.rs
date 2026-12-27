@@ -266,8 +266,9 @@ struct Stutters {
 }
 
 impl Stutters {
-  // waits: the last 10 s, in tenths of a ms (0: nothing), the newest last and not over yet
-  fn add(&mut self, at: Instant, played: Duration, waits: &[u32]) {
+  // waits: the last 10 s, in tenths of a ms (0: nothing), the newest last and not over yet. together: the
+  // pictures of each real frame, generated ones included, which share its wait (frames.rs).
+  fn add(&mut self, at: Instant, played: Duration, waits: &[u32], together: u32) {
     // A loading screen, or back from another window: what came before isn't play
     let stopped = self.last.is_none_or(|last| at.saturating_duration_since(last) > LIMIT_PAUSE);
     self.last = Some(at);
@@ -283,7 +284,7 @@ impl Stutters {
     self.since = Some(since + Duration::from_millis(steps as u64 * 100)); // the rest is for the next read
     // The last second is for the next read too: what comes after it isn't known yet
     let end = waits.len().saturating_sub(STUTTER_AROUND);
-    let count = (end.saturating_sub(steps)..end).filter(|step| stutter_ends(waits, *step)).count() as u32;
+    let count = (end.saturating_sub(steps)..end).filter(|step| stutter_ends(waits, together, *step)).count() as u32;
     self.seen.push_back((played, count));
     while self.seen.front().is_some_and(|first| played.saturating_sub(first.0) >= STUTTERS_OVER) {
       self.seen.pop_front();
@@ -299,18 +300,19 @@ impl Stutters {
 
 // Compared with the waits around it, not with the last seconds' average: a scene that runs slower (a film
 // at 30 a second) is no stutter, from its first picture on
-fn stutter_ends(waits: &[u32], step: usize) -> bool {
+fn stutter_ends(waits: &[u32], together: u32, step: usize) -> bool {
   let Some(wait) = waits.get(step) else { return false };
   // A long one fills every tenth it covers: once, where it ends
   if waits.get(step + 1) == Some(wait) {
     return false;
   }
   let around = waits.iter().skip(step.saturating_sub(STUTTER_AROUND)).take(step.min(STUTTER_AROUND) + 1 + STUTTER_AROUND);
-  let mut around: Vec<u32> = around.copied().filter(|wait| *wait > 0).collect();
+  let whole = |wait: u32| wait.saturating_mul(together); // the real frame's
+  let mut around: Vec<u32> = around.copied().map(whole).filter(|wait| *wait > 0).collect();
   around.dedup_by(|wait, before| wait == before && *wait >= STUTTER_LONG);
   around.sort_unstable();
   let Some(usual) = around.get(around.len() / 2) else { return false };
-  let (ms, usual) = (f64::from(*wait) / 10.0, f64::from(*usual) / 10.0);
+  let (ms, usual) = (f64::from(whole(*wait)) / 10.0, f64::from(*usual) / 10.0);
   ms > usual * STUTTER_TIMES && ms > usual + STUTTER_OVER && ms < STUTTER_LONGEST
 }
 
@@ -351,8 +353,8 @@ impl Coach {
   }
 
   // The longest wait in each tenth of the last 10 s, before the count they came with
-  pub fn add_waits(&mut self, at: Instant, waits: &[u32]) {
-    self.stutters.add(at, self.played, waits);
+  pub fn add_waits(&mut self, at: Instant, waits: &[u32], together: u32) {
+    self.stutters.add(at, self.played, waits, together);
   }
 
   pub fn add(&mut self, at: Instant, lately: Lately) {
@@ -634,7 +636,7 @@ mod tests {
   fn stutter(coach: &mut Coach, from: Instant, seconds: u64, lately: Lately, waits: &[u32]) -> Instant {
     for half in 0..seconds * 2 {
       let at = from + Duration::from_millis(half * 500);
-      coach.add_waits(at, waits);
+      coach.add_waits(at, waits, 1);
       coach.add(at, lately);
     }
     from + Duration::from_secs(seconds)
@@ -675,10 +677,13 @@ mod tests {
 
   // The stutters found in a game that goes on for this many tenths, read every 5 s from tenth 100 + `from` on
   fn count(game: &[u32], from: usize) -> u32 {
+    count_generated(game, from, 1)
+  }
+  fn count_generated(game: &[u32], from: usize, together: u32) -> u32 {
     let (mut stutters, start) = (Stutters::default(), Instant::now());
     for now in (100 + from..=game.len()).step_by(5) {
       let at = Duration::from_millis(now as u64 * 100);
-      stutters.add(start + at, at, &game[now - 100..now]);
+      stutters.add(start + at, at, &game[now - 100..now], together);
     }
     stutters.seen.iter().map(|(_, count)| count).sum()
   }
@@ -703,9 +708,19 @@ mod tests {
     assert_eq!((count(&slow(600), 0), count(&slow(900), 0)), (0, 1));
     // Back from another window: what happened there doesn't count
     let (mut stutters, start) = (Stutters::default(), Instant::now());
-    stutters.add(start, Duration::ZERO, &waits(5));
-    stutters.add(start + Duration::from_secs(8), Duration::ZERO, &waits(5));
+    stutters.add(start, Duration::ZERO, &waits(5), 1);
+    stutters.add(start + Duration::from_secs(8), Duration::ZERO, &waits(5), 1);
     assert!(stutters.seen.is_empty());
+  }
+
+  // 40 real frames a second, each with its generated ones: the same late frame counts as without them, and
+  // a stop of more than a second doesn't either
+  #[test]
+  fn generated_frames_hide_no_stutter() {
+    for together in [1, 2, 3, 4] {
+      let shared = |late: u32| (0..400).map(|step| if step == 200 { late / together } else { (250 + step % 3) / together }).collect::<Vec<u32>>();
+      assert_eq!([600, 800, 16_000].map(|late| count_generated(&shared(late), 0, together)), [0, 1, 0], "{together}");
+    }
   }
 
   // A film at 30 pictures a second in a fast game, and back: slower, not a stutter. One in the film is.
