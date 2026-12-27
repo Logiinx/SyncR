@@ -7923,7 +7923,7 @@ button {
 
 /* A wide enough window (its room, whatever the app's scale): a wider Settings, its groups in two
    columns (Columns in SettingsCard.tsx; user, 2026-12-27, mockup settings-wider.html B). What isn't in
-   them (a module's switch, a page with one group) is as wide as the left one: every page's controls
+   them (the admin helper, a page with one group) is as wide as the left one: every page's controls
    line up. The room needed: 250 + 40 + 10 (scrollbar) + 2 + two columns of 426 px + 40 between. */
 .dialog-backdrop:has(> .sidebar-settings) {
   container: settings-room / inline-size;
@@ -7947,7 +7947,7 @@ button {
 
   /* Not Video's folder rules (two columns of their own), nor a question or menu opened from the page:
      its shade covers the whole window */
-  .settings-page > :not(.settings-columns, .settings-part, .video-rules-width, .dialog-backdrop, .menu-backdrop),
+  .settings-page > :not(.settings-columns, .settings-part, .module-switch, .video-rules-width, .dialog-backdrop, .menu-backdrop),
   .settings-page > .settings-part > :not(.settings-columns, .dialog-backdrop, .menu-backdrop) {
     max-width: calc(50% - 20px);
   }
@@ -8271,6 +8271,35 @@ button {
     flex: 1;
     justify-content: flex-start;
     max-width: none;
+  }
+
+  /* A module's switch: a box across the page, the switch before its name, blue while on (user,
+     2026-12-27, mockup settings-page-switch-c.html C3). In the search's results, a row like the others */
+  .settings-page > .module-switch {
+    margin: 8px 0;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+
+  .settings-page > .module-switch:has(input:checked) {
+    border-color: color-mix(in srgb, var(--accent) 70%, var(--bg-overlay));
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg-overlay));
+  }
+
+  .settings-page > .module-switch:hover::before {
+    inset: 0; /* lights up inside its edge */
+    border-radius: 7px;
+  }
+
+  .settings-page > .module-switch > .settings-row-control {
+    flex: none;
+    order: -1;
+  }
+
+  .settings-page > .module-switch > .settings-row-label {
+    flex: 1;
   }
 
   /* A connection's check: under its control, the row's line still across the whole row */
