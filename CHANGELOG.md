@@ -4,6 +4,10 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Better:** a new version shows sooner after its release (PC only)
+- **Better:** Settings → App → Check for updates: ⓘ shows how fast the last one came (PC only)
+
 ## [3.4.2] - 2026-12-27
 
 **Video** (PC only)

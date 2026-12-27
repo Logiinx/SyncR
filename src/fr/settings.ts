@@ -238,6 +238,9 @@ export const settings = {
     'Pour vérifier maintenant : le bouton à côté de Paramètres, en bas de la barre latérale.',
   'Instant updates are on: new versions show within seconds, so this check runs every 6 hours at most, as a backup.':
     'Les mises à jour instantanées sont activées : les nouvelles versions s’affichent en quelques secondes, donc cette vérification n’a lieu que toutes les 6 heures au plus, en secours.',
+  'Last one announced: {version} ({time}), found after {duration}.': 'Dernière annoncée : {version} ({time}), trouvée après {duration}.',
+  'Last one announced: {version} ({time}), found right away.': 'Dernière annoncée : {version} ({time}), trouvée tout de suite.',
+  'Last one announced: {version} ({time}), not found yet.': 'Dernière annoncée : {version} ({time}), pas encore trouvée.',
   'Every minute': 'Toutes les minutes',
   'Every 15 minutes': 'Toutes les 15 min',
   'Every hour': 'Toutes les heures',

@@ -4,7 +4,7 @@ import { TriangleAlert } from 'lucide-react'
 import { percentText, t } from './i18n'
 import { finalSync } from './autoSync'
 import { loadBackground } from './desktop'
-import { checkEvery, noteFound, noteSignal } from './updateSignal'
+import { checkEvery, MIN_GAP_MS, noteFound, noteLooks } from './updateSignal'
 import { checkWebUpdate, registerServiceWorker } from './pwa'
 import { checkAppUpdate, findUpdate, hasAppUpdater, installUpdate, mayInstall, type FoundUpdate } from './updater'
 import UpdateChip, { AppLogo, DONE_MS, UpdateBox } from './UpdateChip'
@@ -23,12 +23,10 @@ export function checkForUpdates(): Promise<void> {
 // look? Read each time, so a new choice counts at once, and a PC waking from sleep looks right away.
 const TICK_MS = 60_000
 const EARLY_MS = 5_000 // a timer can fire a little early: don't wait a whole extra minute for it
-const MIN_GAP_MS = 60_000 // at most one look a minute, whatever the notes
-// After a note: look now, then again in case GitHub's "latest" file wasn't updated yet
-const AFTER_SIGNAL_MS = [0, 60_000, 180_000]
 // The Android app: every 3 hours while open, and each time it comes back (at most once a minute)
 const PHONE_EVERY_MS = 3 * 60 * 60_000
 let lastLook = 0
+let lastFound = '' // the version the last successful check found
 
 function lookDue() {
   const every = isPcApp() ? checkEvery(loadBackground().updateCheck) * 60_000 : PHONE_EVERY_MS
@@ -67,13 +65,12 @@ function UpdateButton() {
   useEffect(() => {
     // At start, then as often as chosen: SyncR can stay in the tray for days (the phone looks each
     // time it comes back, pwa.ts). A newer one than the button's takes its place, but not while installing.
-    let lastFound = ''
     const look = (atStart = false) => {
       lastLook = Date.now()
       void findUpdate().then((found) => {
         if (!found) return
         lastFound = found.version
-        if (!atStart && isPcApp()) noteFound(found.version)
+        if (isPcApp()) noteFound(found.version, !atStart)
         setUpdate((current) => (current && (busy.current || !isNewer(found.version, current.version)) ? current : found))
       })
     }
@@ -84,22 +81,15 @@ function UpdateButton() {
     }
     document.addEventListener('visibilitychange', onBack)
     // Instant updates: a note from the release (instantMail.ts)
-    let signalTimers: number[] = []
-    const onSignal = (event: Event) => {
-      const announced = (event as CustomEvent<string>).detail
-      noteSignal(announced)
-      signalTimers.forEach((id) => window.clearTimeout(id))
-      // The first try waits for the minute since the last look (a flood of notes can't do more)
-      const first = Math.max(0, lastLook + MIN_GAP_MS - Date.now())
-      signalTimers = AFTER_SIGNAL_MS.map((after) => window.setTimeout(() => (!lastFound || isNewer(announced, lastFound)) && look(), first + after))
-    }
+    const looks = noteLooks({ look, lastLook: () => lastLook, found: () => lastFound })
+    const onSignal = (event: Event) => looks.came((event as CustomEvent<string>).detail)
     window.addEventListener('update-signal', onSignal)
     // A function in state must be wrapped, or React would call it
     registerServiceWorker((apply) => setApplyWebUpdate(() => apply))
     return () => {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onBack)
-      signalTimers.forEach((id) => window.clearTimeout(id))
+      looks.stop()
       window.removeEventListener('update-signal', onSignal)
     }
   }, [])
@@ -114,6 +104,8 @@ function UpdateButton() {
           lastLook = Date.now() // the quiet check counts from here too
           const found = await checkAppUpdate()
           if (found) {
+            lastFound = found.version
+            if (isPcApp()) noteFound(found.version, false)
             setUpdate((current) => (current && busy.current ? current : found))
             setNotice(null)
             setAsked((n) => n + 1)

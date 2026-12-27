@@ -64,7 +64,8 @@ import { useVesyncAccount } from './vesync'
 import { folderOfStart, type SettingsStart } from './openSettings'
 import { useGmailAccounts } from './gmail'
 import { useInstantStatus } from './instantMail'
-import { signalsWork } from './updateSignal'
+import { lastNote, signalsWork } from './updateSignal'
+import { lineTime } from './dates'
 import { colorMenuItems } from './cardColors'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { SpecialIcon, type SpecialTab } from './tabIcons'
@@ -106,7 +107,7 @@ import { getKey } from './crypto'
 import { ALL_DAY_ALERTS, allDayAlertText, saveAllDayAlert, useAllDayAlert } from './eventAlerts'
 import PostponeSetting from './PostponeSetting'
 import SitesSetting from './SitesSetting'
-import { percentText, plural, t, useLanguage, validChoice } from './i18n'
+import { percentText, plural, secondsText, t, useLanguage, validChoice } from './i18n'
 import SecretField from './SecretField'
 import { isTouchScreen, useNarrow } from './useNarrow'
 import { read, write } from './localState'
@@ -793,6 +794,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
             {t('To check now: the button next to Settings, at the bottom of the sidebar.')}
             {/* instant (useInstantStatus above) re-renders this when the signals start or stop */}
             {instant.ok && signalsWork() && ` ${t('Instant updates are on: new versions show within seconds, so this check runs every 6 hours at most, as a backup.')}`}
+            {instant.ok && signalsWork() && ` ${lastNoteText()}`}
           </>
         }
       >
@@ -1190,6 +1192,19 @@ function MailDragChoice({ value, onChange }: { value: MailDrag; onChange: (value
       ))}
     </select>
   )
+}
+
+// The last release announced to this PC: when, and how long finding it took (tells a slow note from
+// a slow check, if an update ever shows late)
+function lastNoteText() {
+  const note = lastNote()
+  if (!note) return ''
+  const values = { version: note.version, time: lineTime(note.cameAt) }
+  if (!note.foundAt) return t('Last one announced: {version} ({time}), not found yet.', values)
+  const ms = note.foundAt - note.cameAt
+  if (ms < 1500) return t('Last one announced: {version} ({time}), found right away.', values)
+  const duration = ms < 120_000 ? secondsText(Math.round(ms / 1000) * 1000) : t('{n} min', { n: Math.round(ms / 60_000) })
+  return t('Last one announced: {version} ({time}), found after {duration}.', { ...values, duration })
 }
 
 // How often the PC looks for a new version while it runs (UpdateButton.tsx; 0: only at start-up)
