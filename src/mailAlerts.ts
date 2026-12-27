@@ -157,6 +157,11 @@ const HOLD_MS = 30_000
 const RECHECK_MS = [5_000, 15_000]
 const holding = new Map<string, number>() // per account: since when its history id is held
 let rechecks: ReturnType<typeof setTimeout>[] = []
+// For the problem log: since when each account was checked without a long pause (the PC asleep, offline),
+// and the last time. A mail that came in that time and was noticed this late says something is slow.
+const PAUSE_MS = 90_000
+const LATE_MS = 30_000
+const steady = new Map<string, { since: number; last: number }>()
 
 // Whether anything changed in the account's mailbox since the history id (new mail, mail read,
 // moved…), and the id to remember now. Gmail's "history" costs less than listing the unread
@@ -206,6 +211,9 @@ export async function checkMail() {
     for (const { email } of accounts) {
       try {
         const { changed, historyId } = await mailboxChange(email, history[email])
+        const [now, before] = [Date.now(), steady.get(email)]
+        const steadySince = before && now - before.last < PAUSE_MS ? before.since : now
+        steady.set(email, { since: steadySince, last: now })
         if (!changed) {
           history[email] = historyId
           continue
@@ -218,6 +226,8 @@ export async function checkMail() {
         const fresh = known ? unread.filter((m) => !known.includes(m.id)).slice(0, MAX_NEW) : [] // first check: none
         const since = checked[email] ? checked[email] - ARRIVAL_MARGIN_MS : 0
         const added = (await Promise.all(fresh.map((m) => fetchAlert(email, m.id)))).filter((a) => a.date > since)
+        const late = added.filter((a) => a.date > steadySince).map((a) => Date.now() - a.date).filter((ms) => ms > LATE_MS)
+        if (late.length) console.warn(`New mail noticed after ${Math.round(Math.max(...late) / 1000)} s`) // i18n-ok
         if (quiet.has(email)) missed = [...new Set([...added.map((alert) => alert.key), ...missed])]
         alerts = [
           ...(quiet.has(email) ? [] : added),

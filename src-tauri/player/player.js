@@ -1423,6 +1423,7 @@ async function load() {
   hls.on(Hls.Events.ERROR, (_, error) => {
     if (!error.fatal) return
     console.error(error.details, error.response?.code)
+    tellLog(`twitch-${error.details}`, `&status=${error.response?.code ?? ''}`)
     if (error.type === Hls.ErrorTypes.MEDIA_ERROR && Date.now() - recoveredAt > 10000) {
       recoveredAt = Date.now()
       hls.recoverMediaError()
@@ -1433,6 +1434,9 @@ async function load() {
   hls.loadSource(OWN_LIST)
   hls.attachMedia(video)
 }
+
+// For the problem log (video_window.rs): only a word and numbers
+const tellLog = (what, more = '') => fetch(`/player-log?what=${what}${more}`, { cache: 'no-store' }).catch(() => {})
 
 // Asks the bar to say something (videoPlayer.ts has the words, in the app's language)
 const tellBar = (code) => fetch(`/note?code=${code}&video=${encodeURIComponent(videoId)}`).catch(() => {})
@@ -1460,11 +1464,21 @@ function watchFrozen() {
     const atLiveEnd = live && video.duration - video.currentTime < 30
     if (document.hidden || navigator.onLine === false || atLiveEnd) return watchFrozen()
     console.error('No picture for 30 s')
+    tellLog('twitch-frozen')
     failed()
   }, FROZEN_AFTER)
 }
 video.addEventListener('waiting', watchFrozen)
 video.addEventListener('playing', () => clearTimeout(frozenTimer))
+// A live that stopped to load, not one just opened or jumped in
+let stoppedAt = 0
+video.addEventListener('waiting', () => { stoppedAt = live && everPlayed && !video.seeking ? performance.now() : 0 })
+for (const over of ['pause', 'seeking']) video.addEventListener(over, () => { stoppedAt = 0 })
+video.addEventListener('playing', () => {
+  const seconds = (performance.now() - stoppedAt) / 1000
+  if (stoppedAt && seconds >= 0.3) tellLog('twitch-live-stopped', `&seconds=${seconds}`)
+  stoppedAt = 0
+})
 
 player.focus()
 load()

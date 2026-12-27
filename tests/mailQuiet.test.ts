@@ -10,6 +10,7 @@ const env = vi.hoisted(() => ({
   accounts: [] as { email: string; enabled: boolean; alerts?: boolean }[],
   unread: {} as Record<string, string[]>, // account → unread message ids
   changed: true, // whether the mailbox changed since the last check
+  sentAgo: 0, // ms: when the new mail came
   refuse: 0, // the HTTP status Gmail refuses changes with (0: takes them)
 }))
 
@@ -28,7 +29,7 @@ vi.mock('../src/gmail', () => ({
     if (path.startsWith('history')) return { history: env.changed ? [{}] : [], historyId: '2' }
     if (path === 'profile') return { historyId: '1' }
     if (path.startsWith('messages?')) return { messages: (env.unread[email] ?? []).map((id) => ({ id, threadId: id })) }
-    return { threadId: 't', payload: { headers: [] }, snippet: '', internalDate: String(Date.now()) }
+    return { threadId: 't', payload: { headers: [] }, snippet: '', internalDate: String(Date.now() - env.sentAgo) }
   },
 }))
 vi.stubGlobal('window', { dispatchEvent: () => true, addEventListener: () => {} })
@@ -54,6 +55,7 @@ beforeEach(async () => {
   env.store.clear()
   env.raw.clear()
   env.changed = true
+  env.sentAgo = 0
   env.refuse = 0
   env.accounts = [{ email: 'loud@x', enabled: true }, { email: 'quiet@x', enabled: true, alerts: false }]
   env.unread = {}
@@ -62,6 +64,27 @@ beforeEach(async () => {
   mail = await import('../src/mailAlerts')
 })
 afterEach(() => vi.useRealTimers())
+
+test('a mail noticed late is said to the problem log, not one that came while the PC slept', async () => {
+  const said = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  env.changed = false
+  for (let minute = 0; minute < 3; minute++) {
+    await mail.checkMail()
+    vi.setSystemTime(Date.now() + 60_000)
+  }
+  env.changed = true
+  env.sentAgo = 45_000
+  env.unread = { 'loud@x': ['a'] }
+  await mail.checkMail()
+  expect(said.mock.calls).toEqual([['New mail noticed after 45 s']])
+  vi.setSystemTime(Date.now() + 3600_000) // asleep
+  env.sentAgo = 1800_000
+  env.unread = { 'loud@x': ['a', 'b'] }
+  await mail.checkMail()
+  expect(cards()).toEqual(['mail:loud@x:b', 'mail:loud@x:a'])
+  expect(said).toHaveBeenCalledTimes(1)
+  said.mockRestore()
+})
 
 describe('alerts off for an account', () => {
   test('its new mail is missed, not a card; the other account still pops up', async () => {

@@ -956,15 +956,20 @@ fn opened(window: HWND, first: bool) {
   fill_icons(window, &app); // also turned off: it's still in the list
   // Run as administrator, without the admin helper: Windows won't let SyncR move it, so it's left
   // alone (no badge: nothing was pressed)
-  if !app.on() || !movable(window) {
+  if !app.on() {
     return;
+  }
+  if !movable(window) {
+    return log::info!("{}: Windows doesn't let SyncR move it (runs as administrator?)", app.exe);
   }
   // Only the app's first window: another one stays where the app puts it
   if !first && !only_window(window, &app, &apps) {
-    return;
+    return log::info!("{}: another window of it is open, this one stays where it opened", app.exe);
   }
-  if !left_full(window, &app) {
-    put_back(window, &app);
+  if left_full(window, &app) {
+    log::info!("{}: opened in full screen, left so", app.exe);
+  } else if put_back(window, &app) {
+    log_place("opened, put back", window, &app);
   }
   let controller = *lock(&CONTROLLER) as HWND;
   LOCAL.with_borrow_mut(|local| {
@@ -1009,7 +1014,11 @@ fn recheck(controller: HWND) {
       continue; // moved by hand already
     }
     if !in_place(handle, app) && !left_full(handle, app) {
+      log_place("moved since, put back again", handle, app);
       put_back(handle, app);
+      if checks <= 1 && !in_place(handle, app) {
+        log_place("still not in its place, given up", handle, app);
+      }
     }
     if checks > 1 {
       left.push((window, id, checks - 1));
@@ -1318,6 +1327,21 @@ fn in_place(window: HWND, app: &App) -> bool {
   same_size && frame.left == monitor.rect.left + place.x && frame.top == monitor.rect.top + place.y
 }
 
+// For the problem log (problem_log.rs): a window in the wrong place is no error, so nothing else says it.
+// Never its title: that can be a private one.
+fn log_place(what: &str, window: HWND, app: &App) {
+  let place = &app.place;
+  let screen = monitors().into_iter().find(|monitor| monitor.path == place.screen).map(|monitor| monitor.rect);
+  let kind = |maximized: bool| if maximized { ", maximized" } else { "" };
+  let saved = match screen {
+    Some(rect) if app.position => format!("{},{}", rect.left + place.x, rect.top + place.y),
+    _ => "any place".to_string(),
+  };
+  let size = if app.size { format!("{}x{}", place.width, place.height) } else { "any size".to_string() };
+  let is = frame(window).map_or("unknown".to_string(), |now| format!("{},{} {}x{}", now.left, now.top, now.right - now.left, now.bottom - now.top));
+  log::info!("{}: {what}. Saved: {saved} {size}{}. Is: {is}{}", app.exe, kind(place.maximized), kind(unsafe { IsZoomed(window) } != 0));
+}
+
 fn monitor_path_of(window: HWND) -> Option<String> {
   let (device, _) = monitor_device(unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) })?;
   screen_paths().into_iter().find(|(name, _)| *name == device).map(|(_, path)| path)
@@ -1351,6 +1375,7 @@ fn put_back(window: HWND, app: &App) -> bool {
   let place = &app.place;
   let monitor = if app.position { monitors().into_iter().find(|monitor| monitor.path == place.screen) } else { None };
   if app.position && monitor.is_none() {
+    log::info!("{}: its saved screen isn't connected, left where it is", app.exe);
     return false;
   }
   if unsafe { IsIconic(window) } != 0 {

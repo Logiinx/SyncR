@@ -409,6 +409,8 @@
     // ({ at, end }): the same wherever it plays, so the lowest one gives the closest spot that holds.
     // back: seconds further back, learned from its stops, until another live.
     // landed: seconds behind real life where the last jump ended. proof: watching from `from` until then.
+    // For the problem log: seconds: how long it stopped; behind: real life; back: learned so far
+    const logLive = (what, seconds) => fetch(`https://syncr-video.localhost/player-log?what=${what}&seconds=${seconds}&behind=${hold.landed}&back=${hold.back}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
     const newLive = (video) => ({ video, ends: [], lowest: null, back: 0, landed: Infinity, landing: 0, from: 0, proof: 0, lastStop: 0, moved: 0, at: 0, seen: 0, stuck: 0 })
     let hold = newLive('')
     const lowestEnd = (since) => Math.min(...hold.ends.filter((one) => one.at >= since).map((one) => one.end))
@@ -518,6 +520,7 @@
         const { buffered } = element
         const last = buffered.length - 1
         if (now - hold.stuck > LIVE_LOST && last >= 0 && buffered.end(last) - currentTime > LIVE_ROUND) {
+          logLive('youtube-live-lost-piece', (now - hold.stuck) / 1000)
           hold.stuck = 0
           hold.lastStop = now
           if (buffered.start(last) > currentTime) element.currentTime = buffered.start(last) + 0.1
@@ -543,7 +546,10 @@
       if (!hold.ends.length) return watchFor(LIVE_CHECK, 0)
       hold.lowest = lowestEnd(0)
       const spare = leastLeft(0) - LIVE_LEAST - hold.back
-      if (spare > LIVE_SKIP) skipClosest(hold.lowest)
+      if (spare > LIVE_SKIP) {
+        logLive('youtube-live-closer', spare)
+        skipClosest(hold.lowest)
+      }
       else land() // here is where it holds, for now
       watchFor(LIVE_PROOF, spare > LIVE_SKIP ? liveFill() : 0)
     }
@@ -554,6 +560,7 @@
       }
       hold.lastStop = now
       hold.ends = [] // the late piece itself doesn't count
+      logLive('youtube-live-stopped', long / 1000)
       watchFor(LIVE_PROOF, LIVE_RECOVER)
     }
     setInterval(watchLive, 200)

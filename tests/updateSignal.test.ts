@@ -16,7 +16,7 @@ vi.mock('../src/localState', () => ({
   write: (key: string, value: unknown) => env.store.set(key, value),
 }))
 
-const { sortSignals } = await import('../src/instantMail')
+const { signalDelay, sortSignals } = await import('../src/instantMail')
 vi.doMock('../src/instantMail', () => ({ instantOn: () => env.instantOn }))
 const { checkEvery, lastNote, noteFound, noteLooks, noteSignal, signalsWork } = await import('../src/updateSignal')
 
@@ -34,6 +34,10 @@ describe('sorting the queue', () => {
     const broken = { ackId: 'c', message: { data: '%%%', attributes: { syncr: 'update' } } }
     expect(sortSignals([broken])).toEqual({ mail: false, versions: [''] })
     expect(sortSignals([{ ackId: 'd' }])).toEqual({ mail: true, versions: [] })
+    // How late it came: only of those sent while SyncR was waiting, not left from before
+    const at = (seconds: number) => ({ ackId: 'e', message: { publishTime: new Date(seconds * 1000).toISOString() } })
+    expect(signalDelay([at(10), at(105), at(110), { ackId: 'f' }], 100_000, 130_000)).toBe(25_000)
+    expect(signalDelay([at(10), { ackId: 'f', message: { publishTime: '?' } }], 100_000, 130_000)).toBe(0)
   })
 })
 

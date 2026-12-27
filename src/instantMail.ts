@@ -20,6 +20,7 @@ const RENEW_MS = 24 * 3600_000
 const PULL_TIMEOUT_MS = 120_000 // Pub/Sub may wait a while for a signal before answering
 const SHORT_PULL_MS = 5_000 // an empty answer faster than this: wait a moment before asking again
 const RETRY_MS = 60_000 // after an error (offline, setup not finished)
+const LATE_MS = 10_000 // a signal slower than this goes in the problem log
 const RETRY_WATCH_MS = 15 * 60_000 // one account's watch failed: not asked again every round
 
 export const loadProjectId = () => read<{ projectId: string }>(SETTING_KEY, { projectId: '' }).projectId
@@ -36,6 +37,8 @@ let status: InstantStatus = { ok: false, text: '' }
 
 function setStatus(next: InstantStatus) {
   if (next.ok === status.ok && next.text === status.text) return
+  // The problem log (problemLog.ts) says when it stops, why, and when it's back; not each normal start
+  if (next.text && !(next.ok && !status.text)) console.warn('Instant mail:', next.text) // i18n-ok
   status = next
   window.dispatchEvent(new Event('instant-mail-status'))
 }
@@ -107,7 +110,7 @@ function pause(ms: number) {
   })
 }
 
-type Received = { ackId: string; message?: { data?: string; attributes?: Record<string, string> } }
+type Received = { ackId: string; message?: { data?: string; attributes?: Record<string, string>; publishTime?: string } }
 
 // The queue also gets "a new version is out" notes from the release (update-signal.yml, with
 // the attribute syncr=update and the version as data): those go to UpdateButton.tsx, not to
@@ -120,6 +123,13 @@ export function sortSignals(received: Received[]) {
     else versions.push(readVersion(message.data))
   }
   return { mail, versions }
+}
+
+// For the problem log: how long the slowest signal took to come (ms), of those sent while SyncR was
+// already waiting for them. The others waited in the queue for the PC to wake up, or SyncR to start.
+export function signalDelay(received: Received[], waitingSince: number, now: number) {
+  const sent = received.map(({ message }) => Date.parse(message?.publishTime ?? '')).filter((at) => at >= waitingSince)
+  return sent.length ? now - Math.min(...sent) : 0
 }
 
 function readVersion(data: string | undefined) {
@@ -159,6 +169,8 @@ async function round(running: () => boolean): Promise<number> {
   const received: Received[] = answer?.receivedMessages ?? []
   const ackIds = received.map((m) => m.ackId)
   if (ackIds.length > 0) {
+    const late = signalDelay(received, startedAt, Date.now())
+    if (late > LATE_MS) console.warn(`Instant mail: a signal came after ${Math.round(late / 1000)} s`) // i18n-ok
     const { mail, versions } = sortSignals(received)
     for (const version of versions) window.dispatchEvent(new CustomEvent('update-signal', { detail: version }))
     // Which account changed doesn't matter: the check asks every account what changed (cheap)

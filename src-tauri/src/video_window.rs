@@ -363,6 +363,16 @@ pub async fn player_answer(app: tauri::AppHandle, from: String, uri: tauri::http
       }
       return answer(204, "text/plain", Vec::new());
     }
+    // For the problem log: a live that stopped to load, how far SyncR backs off (video-watch.js,
+    // player.js). Also open to any site in the window: all it can do is add a word and numbers there.
+    "/player-log" => {
+      let what = query_value(&uri, "what").filter(|what| (1..=40).contains(&what.len()) && what.bytes().all(|byte| byte.is_ascii_alphabetic() || byte == b'-'));
+      if let (Some(what), VIDEO_SITE) = (what, from.as_str()) {
+        let more: String = ["seconds", "behind", "back", "status"].iter().filter_map(|name| Some(format!(", {name} {:.1}", number(name)?))).collect();
+        log::info!("{what}{more}");
+      }
+      return answer(204, "text/plain", Vec::new());
+    }
     // The video's shape (player.js, video-watch.js). Also open to any site in the window: only
     // sensible numbers pass, and all it can do is change this window's size within the screen.
     "/fit" => {
