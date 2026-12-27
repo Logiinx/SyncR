@@ -637,6 +637,9 @@ export const settings = {
   'Numbers only: no video, no sound. They stay on this PC.': 'Des nombres : ni vidéo, ni son. Ils restent sur ce PC.',
   'How each game runs and what the coach says, to make the coach better. A game is saved once you have played it for a minute.':
     'Comment chaque jeu tourne et ce que dit le coach, pour améliorer le coach. Un jeu est enregistré après une minute de jeu.',
+  'Mark a moment': 'Marquer un moment',
+  'In the game, when the coach seems wrong or it stutters.': 'Dans le jeu, quand le coach semble se tromper ou que ça saccade.',
+  'Moment marked, {time}': 'Moment marqué, {time}',
   Saved: 'Enregistré',
   '{n} session': '{n} session',
   '{n} sessions': '{n} sessions',
@@ -1034,6 +1037,8 @@ export const settings = {
   'Hide the performance overlay': 'Masquer l’overlay de performances',
   'Open or close the game coach': 'Ouvrir ou fermer le coach de jeu',
   'In a game: what to change in its settings.': 'Dans un jeu : quoi changer dans ses réglages.',
+  'Mark a moment in a game': 'Marquer un moment dans un jeu',
+  'In its recording, when the coach seems wrong or it stutters.': 'Dans son enregistrement, quand le coach semble se tromper ou que ça saccade.',
   'Switch the keyboard language': 'Changer la langue du clavier',
   'The next one in Windows’ list.': 'La suivante dans la liste de Windows.',
   'This key changes place from one language to the other.': 'Cette touche change de place d’une langue à l’autre.',

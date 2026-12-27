@@ -50,6 +50,7 @@ const DEFAULTS = {
   unfoldOverlay: keys('CA', 'F', 70),
   hideOverlay: keys('CAS', 'F', 70),
   gameCoach: keys('CA', 'T', 84),
+  markMoment: keys('CA', 'M', 77),
   switchLanguage: null, // no keys until you choose some (user, 2026-12-23)
 } satisfies Record<string, Keys | null>
 
@@ -74,6 +75,7 @@ export function shortcutName(id: ShortcutId) {
     case 'unfoldOverlay': return t('Unfold the performance overlay')
     case 'hideOverlay': return t('Hide the performance overlay')
     case 'gameCoach': return t('Open or close the game coach')
+    case 'markMoment': return t('Mark a moment in a game')
     case 'switchLanguage': return t('Switch the keyboard language')
     default: return t('Move it to a corner')
   }

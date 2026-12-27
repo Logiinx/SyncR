@@ -46,6 +46,7 @@ pub enum Shortcut {
   UnfoldOverlay,
   HideOverlay,
   GameCoach,
+  MarkMoment,
 }
 
 impl Shortcut {
@@ -231,6 +232,7 @@ fn run(app: &AppHandle, shortcut: Shortcut) {
     Shortcut::UnfoldOverlay => crate::performance_overlay::pressed(Press::Unfold),
     Shortcut::HideOverlay => crate::performance_overlay::pressed(Press::Hide),
     Shortcut::GameCoach => crate::performance_overlay::pressed(Press::Coach),
+    Shortcut::MarkMoment => crate::performance_overlay::pressed(Press::Mark),
   }
 }
 

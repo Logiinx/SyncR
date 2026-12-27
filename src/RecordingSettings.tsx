@@ -6,10 +6,12 @@ import { fileSize } from './mailFiles'
 import { savePerformanceOverlay, usePerformanceOverlay } from './performanceOverlay'
 import { deleteRecordings, openRecordings, readRecordings, type Recordings } from './recordings'
 import { SettingRow } from './SettingsCard'
+import ShortcutRow from './ShortcutRow'
 
 const READ_EVERY = 10_000 // ms: a game may be playing on the other screen
 
-// Settings → Performance overlay → Recordings (PC, recordings.ts): on or off, then what is saved
+// Settings → Performance overlay → Recordings (PC, recordings.ts): on or off, the
+// shortcut that marks a moment in the game, then what is saved
 export default function RecordingSettings() {
   const { record } = usePerformanceOverlay()
   const [saved, setSaved] = useState<Recordings | null>(null)
@@ -42,6 +44,9 @@ export default function RecordingSettings() {
       >
         <input type="checkbox" checked={record} onChange={(e) => savePerformanceOverlay({ record: e.target.checked })} />
       </SettingRow>
+      <fieldset className="settings-part" disabled={!record}>
+        <ShortcutRow id="markMoment" label={t('Mark a moment')} desc={t('In the game, when the coach seems wrong or it stutters.')} />
+      </fieldset>
       {(record || !!saved?.sessions) && (
         <SettingRow
           label={t('Saved')}

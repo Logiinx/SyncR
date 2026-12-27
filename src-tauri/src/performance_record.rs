@@ -1,7 +1,8 @@
 // The performance overlay's recordings (Settings → Performance overlay → Recordings, off at first): what
 // the coach is given while a game is played, and what it says, so its rules can be tried again later on
 // real games (performance_coach.rs has them). Numbers only, in small text files on this PC, never sent.
-// One file per game played, once it has been played for a minute; the oldest go when they get too many.
+// One file per game played, once it has been played for a minute or a moment is marked; the oldest go when
+// they get too many.
 // Written every few seconds by the overlay's thread. A file that can't be written: tried again with a new
 // one. Nothing here may panic, as in performance_overlay.rs.
 //
@@ -15,6 +16,7 @@
 //   A looks <at least> <ideally> | highest: what the game aims for
 //   L gpu | cpu | fps | -: what "Limited by" says
 //   C what the coach thinks (Talk::thinks) · D the game's DLSS
+//   M a moment you marked with the shortcut, with the PC's clock: "21:14"
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -49,6 +51,7 @@ struct Session {
   text: String, // not in the file yet
   waits: Waits,
   said: [String; 4], // the last A, L, C and D lines: only a change is written
+  marked: bool, // you marked a moment in it
 }
 
 pub struct Recorder {
@@ -72,7 +75,7 @@ impl Recorder {
     self.end();
     let head = serde_json::json!({ "recording": 1, "syncr": self.version, "exe": exe, "started": now });
     let name = format!("{} {}.txt", now.replace(':', "-"), exe.strip_suffix(".exe").unwrap_or(exe));
-    self.session = Some(Session { program, file: None, name, start: at, last: at, saved: at, text: format!("{head}\n"), waits: Waits::default(), said: Default::default() });
+    self.session = Some(Session { program, file: None, name, start: at, last: at, saved: at, text: format!("{head}\n"), waits: Waits::default(), said: Default::default(), marked: false });
   }
 
   pub fn count(&mut self, at: Instant, sample: &Sample) {
@@ -98,6 +101,15 @@ impl Recorder {
     }
   }
 
+  // Your shortcut. Saved at once, however short the game was. clock: "21:14". false: it couldn't be.
+  pub fn mark(&mut self, at: Instant, clock: &str) -> bool {
+    let Some(session) = &mut self.session else { return false };
+    session.line('M', at, clock);
+    session.marked = true;
+    self.save(at, true);
+    self.session.is_some()
+  }
+
   // Now and then while the game is played. rest: it's no longer counted for now, so nothing may wait.
   pub fn save(&mut self, at: Instant, rest: bool) {
     let Some(session) = &mut self.session else { return };
@@ -105,7 +117,7 @@ impl Recorder {
       return;
     }
     session.saved = at;
-    if session.text.is_empty() || (session.file.is_none() && session.last.saturating_duration_since(session.start) < FROM) {
+    if session.text.is_empty() || (session.file.is_none() && !session.marked && session.last.saturating_duration_since(session.start) < FROM) {
       return;
     }
     let written = self.folder.as_deref().and_then(|folder| session.write(folder));
@@ -318,6 +330,30 @@ mod tests {
     assert_eq!(lines[3], "N 500 1 160.00 - 97 - - - - - 0:100:");
     assert_eq!((lines.len(), lines.iter().filter(|line| line.starts_with('L')).count()), (1 + 160 + 1, 1));
     assert!(recorder.follows(7) && !recorder.follows(8));
+  }
+
+  #[test]
+  fn a_marked_moment_is_saved_at_once() {
+    let folder = Folder::new("mark");
+    let mut recorder = Recorder::new(Some(folder.0.clone()), "1.2.3".to_string());
+    let start = Instant::now();
+    assert!(!recorder.mark(start, "21:14")); // no game
+    recorder.begin(7, "Game.exe", NOW, start);
+    let at = play(&mut recorder, start, 10);
+    assert!(recorder.mark(at, "21:14") && recorder.mark(at + Duration::from_secs(3), "21:14"));
+    let path = folder.0.join("2026-12-27 21-14-03 Game.txt");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text.lines().filter(|line| line.starts_with('M')).collect::<Vec<_>>(), ["M 10000 21:14", "M 13000 21:14"]);
+    // The game goes on in the same file, still short of a minute
+    let at = play(&mut recorder, at, 10);
+    recorder.save(at, true);
+    assert_eq!(std::fs::read_to_string(&path).unwrap().lines().filter(|line| line.starts_with('N')).count(), 40);
+    // Deleted, or no folder to write in: not said to be marked
+    delete_all(&folder.0).unwrap();
+    assert!(!recorder.mark(at, "21:15"));
+    let mut nowhere = Recorder::new(None, "1.2.3".to_string());
+    nowhere.begin(7, "Game.exe", NOW, start);
+    assert!(!nowhere.mark(start, "21:14"));
   }
 
   #[test]

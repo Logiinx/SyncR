@@ -25,6 +25,7 @@
 // counted and the graphics card's load (look: .claude/mockups/performance-overlay-limited-by.html, 1A and 2A).
 // The coach: a box under the line that says what to change in the game's settings (performance_coach_box.rs).
 // Recordings (off at first): what it counts and what the coach says, in small files (performance_record.rs).
+// A shortcut marks a moment in them, said under the line for 2 s (.claude/mockups/game-recordings.html, 2A).
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -80,6 +81,7 @@ const MOUSE_EVERY: u32 = 50; // ms between looks at the mouse and Ctrl, only whi
 const WM_PRESSED: u32 = WM_APP + 1; // one of the shortcuts: a Press
 const LOOK_EVERY: u32 = 1000; // ms between looks for a game
 const COUNT_EVERY: u32 = 500; // ms at most between two counts, while there is one: it leaves with the game, even when its numbers change slowly
+const NOTED_FOR: Duration = Duration::from_secs(2); // "Moment marked, 21:14"
 const RAISE_EVERY: Duration = Duration::from_secs(2); // between two times it's put back on top
 const LEAST: f64 = 10.0; // pictures a second to count as a game: a still page shows almost none
 const CONTROLLER_CLASS: &str = "SyncROverlayControl";
@@ -221,6 +223,7 @@ struct Words {
   limited_by: String, // the unfolded box's two rows
   last_minute: String,
   frame_limit: String,
+  marked: String, // "Moment marked, {time}"
 }
 
 #[derive(serde::Deserialize, Clone)]
@@ -280,6 +283,10 @@ pub fn performance_overlay_config(app: tauri::AppHandle, config: Config) {
   if shared.config.as_ref().is_some_and(|config| config.coach.on) != coach {
     hotkeys::set_on(&app, &[Shortcut::GameCoach], coach);
   }
+  let record = on && config.record;
+  if shared.config.as_ref().is_some_and(|config| config.record) != record {
+    hotkeys::set_on(&app, &[Shortcut::MarkMoment], record);
+  }
   shared.config = on.then_some(config); // while it runs, the next count reads it
   if was_on == on {
     return;
@@ -336,6 +343,7 @@ pub enum Press {
   Unfold,
   Hide,
   Coach,
+  Mark, // a moment in the recording
 }
 
 // One of its shortcuts (hotkeys.rs)
@@ -570,6 +578,7 @@ struct Local {
   game: Option<Game>,
   kept: Option<Kept>,
   recorder: Recorder,
+  noted: Option<(String, Instant)>, // the moment just marked, as shown, and since when
   choice: Choice,
   aside: Option<Choice>, // the game's before this one, for when it's back in front
   overlay: HWND, // null: not made yet
@@ -625,7 +634,7 @@ impl Form {
   }
 }
 
-// A line of the coach's box
+// A line of the coach's box, or the moment just marked, above it
 #[derive(Clone, PartialEq)]
 struct Said {
   part: Part,
@@ -634,6 +643,7 @@ struct Said {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
+  Note,
   Title,
   Text,
   Foot,
@@ -642,7 +652,7 @@ enum Part {
 // What is under the line (over it in the bottom corners)
 #[derive(Clone, PartialEq)]
 struct Open {
-  say: Vec<Said>, // the coach's box; the rest is the unfolded one
+  say: Vec<Said>, // the moment just marked, then the coach's box; the rest is the unfolded one
   columns: Vec<(String, String)>, // three at most: name, value
   graph: Option<Vec<f32>>, // from the oldest: 0 at the bottom, 1 at the top
   rows: Vec<(String, String)>, // what limits it, DLSS, the CPU and GPU: name, value
@@ -677,7 +687,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, hardware: ForOverlay::new(&app), recorder: Recorder::new(recordings_folder(&app).ok(), app.package_info().version.to_string()), app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), aside: None, overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, hardware: ForOverlay::new(&app), recorder: Recorder::new(recordings_folder(&app).ok(), app.package_info().version.to_string()), noted: None, app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), aside: None, overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -710,7 +720,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       0
     }
     WM_PRESSED => {
-      let press = [Press::Unfold, Press::Hide, Press::Coach].into_iter().find(|press| *press as WPARAM == wparam);
+      let press = [Press::Unfold, Press::Hide, Press::Coach, Press::Mark].into_iter().find(|press| *press as WPARAM == wparam);
       press.map(change);
       0
     }
@@ -748,13 +758,16 @@ unsafe extern "system" fn overlay_proc(window: HWND, message: u32, wparam: WPARA
   }
 }
 
-// Hides the line or shows it again, unfolds or folds it, or opens or closes the coach's box, over the
-// game in front
+// Hides the line or shows it again, unfolds or folds it, opens or closes the coach's box, or marks a
+// moment, over the game in front
 fn change(press: Press) {
   let changed = LOCAL.with(|local| {
     let mut local = local.try_borrow_mut().ok()?;
     let local = local.as_mut()?;
     local.game.as_ref()?;
+    if press == Press::Mark {
+      return local.mark();
+    }
     local.choice.press(press);
     Some(())
   });
@@ -837,6 +850,7 @@ impl Choice {
         }
         self.hidden = false;
       }
+      Press::Mark => {} // Local::mark
     }
   }
 
@@ -1066,21 +1080,41 @@ impl Local {
     self.recorder.say(Noted::Dlss, now, dlss);
   }
 
+  // Said under the line only once it's in the file. Not while the line is hidden: nothing is recorded then.
+  fn mark(&mut self) -> Option<()> {
+    let config = lock().config.clone().filter(|config| config.record)?;
+    let program = self.game.as_ref()?.program;
+    if self.choice.hidden || !self.recorder.follows(program) {
+      return None;
+    }
+    let (now, time) = (Instant::now(), local_time());
+    let clock = time.get(11..16)?; // "21:14", as everywhere in SyncR
+    if !self.recorder.mark(now, clock) {
+      return None;
+    }
+    self.noted = Some((config.words.marked.replace("{time}", clock), now));
+    Some(())
+  }
+
   // Unfolded or with all its readings only where it fits: a small window keeps the short line alone,
-  // with the coach's box if there is room
+  // with the coach's box if there is room. A moment just marked is said first: the rest makes room for it.
   fn show(&mut self, window: HWND, config: &Config) -> Option<()> {
     let no_card = self.hardware.readings().no_gpu;
     let say = self.choice.talk.as_mut().and_then(|talk| talk.says(Instant::now(), no_card, &config.coach));
     let say = say.and_then(|say| self.painter.as_ref()?.say(&say));
+    self.noted.take_if(|(_, since)| since.elapsed() >= NOTED_FOR);
+    let noted = self.noted.as_ref().map(|(text, _)| Said { part: Part::Note, text: text.clone() });
+    let notes = [noted.as_ref().map(Some), Some(None)].into_iter().flatten();
     let forms = [self.choice.open.then_some(Form::Open), Some(Form::Line), Some(Form::Short)].into_iter().flatten();
     let with = say.iter().flat_map(|say| forms.clone().map(move |form| (form, say.as_slice())));
-    let said = with.chain(forms.clone().map(|form| (form, &[][..]))).find_map(|(form, say)| {
+    let ways = with.chain(forms.clone().map(|form| (form, &[][..])));
+    let said = notes.flat_map(|note| ways.clone().map(move |(form, say)| (note, form, say))).find_map(|(note, form, say)| {
       let asked = form.readings(config).iter().any(|reading| matches!(reading, Reading::DlssVersion | Reading::DlssPreset));
       let dlss = self.game.as_ref().filter(|_| asked).and_then(|game| {
         let path = || program(window).map(|(_, path)| String::from_utf16_lossy(&path).into());
         self.dlss.read(game.draws, path)
       });
-      self.show_as(window, config, form, say, dlss).map(|_| !say.is_empty())
+      self.show_as(window, config, form, note, say, dlss).map(|_| !say.is_empty())
     })?;
     if let Some(talk) = self.choice.talk.as_mut().filter(|_| said) {
       talk.shown(Instant::now());
@@ -1088,7 +1122,7 @@ impl Local {
     Some(())
   }
 
-  fn show_as(&mut self, window: HWND, config: &Config, form: Form, say: &[Said], dlss: Option<Dlss>) -> Option<()> {
+  fn show_as(&mut self, window: HWND, config: &Config, form: Form, note: Option<&Said>, say: &[Said], dlss: Option<Dlss>) -> Option<()> {
     let game = self.game.as_mut()?;
     let (monitor, area) = spot_of(window, game.added, config.other_screen)?;
     let screen = monitor_dpi(monitor) as f32 / 96.0;
@@ -1102,7 +1136,7 @@ impl Local {
     let readings = readings.as_slice();
     let hardware = self.hardware.readings();
     let mut open = if form == Form::Open { Open::new(&numbers.count, &game.limits, dlss, &hardware, readings, config) } else { Open::empty(config.corner) };
-    open.say = say.to_vec();
+    open.say = note.into_iter().chain(say).cloned().collect();
     let look = Look {
       total: whole((!stopped(&numbers.count)).then_some(numbers.count.shown)),
       real: numbers.real.filter(|_| readings.contains(&Reading::Real)).map(|real| format!("{real:.0}")),
@@ -1335,13 +1369,21 @@ impl Open {
     !self.columns.is_empty() || self.graph.is_some() || !self.rows.is_empty()
   }
 
-  // The top of each line of the coach's box, then its end
+  // Alone under the line, the moment just marked takes only its own width
+  fn only_note(&self) -> Option<&Said> {
+    self.say.first().filter(|said| said.part == Part::Note && self.say.len() == 1 && !self.is_unfolded())
+  }
+
+  // The top of each line of the coach's box, then its end. After the moment just marked: a rule.
   fn say_tops(&self) -> (Vec<f32>, f32) {
     let mut top = 0.0;
     let mut tops = Vec::new();
     for (index, said) in self.say.iter().enumerate() {
       if said.part == Part::Foot && index > 0 && self.say[index - 1].part != Part::Foot {
         top += SAY_FOOT_GAP;
+      }
+      if index > 0 && self.say[index - 1].part == Part::Note {
+        top += ROWS_RULE;
       }
       tops.push(top);
       top += said.part.size().1;
@@ -1378,7 +1420,7 @@ impl Part {
   fn size(self) -> (f32, f32) {
     match self {
       Part::Title => SAY_TITLE,
-      Part::Text => SAY_TEXT,
+      Part::Note | Part::Text => SAY_TEXT,
       Part::Foot => SAY_FOOT,
     }
   }
@@ -1423,7 +1465,7 @@ impl Painter {
   fn format(&self, part: Part) -> &IDWriteTextFormat {
     match part {
       Part::Title => &self.title,
-      Part::Text => &self.row,
+      Part::Note | Part::Text => &self.row,
       Part::Foot => &self.word,
     }
   }
@@ -1518,7 +1560,9 @@ impl Painter {
     }
     let pixels = |dips: f32| (dips * scale - 0.001).ceil() as usize; // up to a whole pixel
     let folded = (pixels(x + PAD_SIDE), pixels(HEIGHT));
-    let size = look.open.as_ref().map_or(folded, |open| (folded.0.max(pixels(OPEN_WIDTH + 2.0 * PAD_SIDE)), pixels(open.height())));
+    let note = look.open.as_ref().and_then(Open::only_note);
+    let room = if let Some(note) = note { self.text(&note.text, self.format(note.part))?.width } else { OPEN_WIDTH };
+    let size = look.open.as_ref().map_or(folded, |open| (folded.0.max(pixels(room + 2.0 * PAD_SIDE)), pixels(open.height())));
     let mut line_top = snap((HEIGHT - SEPARATOR) / 2.0);
     let mut rules = Vec::new(); // their tops
     let mut graph = None; // the line of the last 10 s
@@ -1539,11 +1583,14 @@ impl Painter {
       let inside = size.0 as f32 / scale - 2.0 * PAD_SIDE;
       let baseline = |(size, height): (f32, f32), top: f32| snap(top) + text_baseline(size, height, scale, true) / scale;
       // On the side of the screen's corner when the line is longer
-      let say_left = if open.right { snap(PAD_SIDE + inside - OPEN_WIDTH) } else { PAD_SIDE };
-      for (said, down) in open.say.iter().zip(open.say_tops().0) {
+      let say_left = if open.right { snap(PAD_SIDE + inside - room) } else { PAD_SIDE };
+      for (index, (said, down)) in open.say.iter().zip(open.say_tops().0).enumerate() {
+        if index > 0 && open.say[index - 1].part == Part::Note {
+          rules.push(snap(top + down - ROWS_RULE + 5.0));
+        }
         let ink = match said.part {
           Part::Title => TEXT,
-          Part::Text => SAY_INK,
+          Part::Note | Part::Text => SAY_INK,
           Part::Foot => REAL,
         };
         texts.push((self.text(&said.text, self.format(said.part))?, say_left, baseline(said.part.size(), top + down), ink));
@@ -1823,7 +1870,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"record":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"record":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit","marked":"Moment marked, {time}"}}"#;
     let mut sent: serde_json::Value = serde_json::from_str(sent).unwrap();
     sent["coach"] = serde_json::from_str(&coach::tests::sent(false, "")).unwrap();
     serde_json::from_value(sent).unwrap()
@@ -1992,6 +2039,33 @@ mod tests {
       // Under a longer line
       let wide = size(&short, &[], corner, every.clone(), 1.0);
       assert!(wide.0 > 300 && wide.1 == 90);
+    }
+  }
+
+  // "Moment marked, 21:14": alone it's as wide as its words or the line, in any corner; above the coach's
+  // box and what is unfolded, a rule in between
+  #[test]
+  fn a_marked_moment_has_its_room() {
+    let (painter, config) = (Painter::new().unwrap(), config());
+    let note = Said { part: Part::Note, text: "Moment marqué, 21:14".into() };
+    let width = painter.text(&note.text, &painter.row).unwrap().width;
+    let coach = painter.say(&Say { title: "Balanced ✓".into(), text: "Keep these settings.".into(), foot: "Closes by itself".into() }).unwrap();
+    for corner in [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight] {
+      let size = |total: &str, coach: &[Said], ticked: &[Reading], scale: f32| {
+        let open = if ticked.is_empty() { Open::empty(corner) } else { Open::new(&COUNT, &Limits::default(), None, &hardware(62.0), ticked, &Config { corner, ..config.clone() }) };
+        let say = [std::slice::from_ref(&note), coach].concat();
+        let look = Look { total: total.into(), real: None, word: true, details: Vec::new(), background: 80, scale, radius: 8.0, against: None, open: Some(Open { say, ..open }) };
+        let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
+        (picture.width as f32, picture.height)
+      };
+      for scale in [1.0, 1.25, 1.5] {
+        assert_eq!(size("160", &[], &[], scale), (((width + 2.0 * PAD_SIDE) * scale - 0.001).ceil(), (54.0 * scale).ceil() as usize as _));
+      }
+      assert!(width < 140.0 && size(&"1".repeat(40), &[], &[], 1.0).0 > 200.0);
+      // The coach's box alone is 90 high, 17 + 11 for the note and the rule
+      assert_eq!(size("160", &coach, &[], 1.0), (244.0, 90 + 28));
+      assert_eq!(size("160", &[], &[Reading::CpuLoad], 1.0), (244.0, 55 + 28));
+      assert_eq!(size("160", &coach, &[Reading::CpuLoad], 1.0), (244.0, 90 + 28 + 29));
     }
   }
 

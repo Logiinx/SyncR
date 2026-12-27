@@ -89,7 +89,7 @@ describe('changed keys', () => {
 
   it('its default keys chosen by hand: nothing to put back', () => {
     const kept = () => Object.keys(JSON.parse(stored.get('syncr.shortcuts')!))
-    choose('quickCard', press('Ctrl+Alt', 'm', 77))
+    choose('quickCard', press('Ctrl+Alt', 'j', 74))
     choose('shortcuts', press('Ctrl', 'k', 75))
     expect(kept()).toEqual(['quickCard', 'shortcuts'])
     choose('quickCard', press('Ctrl+Alt', 'n', 78))

@@ -10,7 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a link pasted on the Board also opening in the Video tab
 
 **App**
-- **New:** Performance overlay → Recordings: saves how your games run, off at first (PC only)
+- **New:** Performance overlay → Recordings (off at first), Ctrl+Alt+M marks a moment (PC only)
 - **Better:** errors in tabs and windows: a clear box that says why, often a button to fix it
 - **Better:** a wrong PIN, link or date: its field turns red, the reason right under it
 - **Better:** small errors in Settings and on cards: a red icon in front

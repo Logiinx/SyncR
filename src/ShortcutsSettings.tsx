@@ -122,6 +122,7 @@ export default function ShortcutsSection() {
         pc && overlay.on && { id: 'unfoldOverlay', desc: t('Or Ctrl + click on it.') },
         pc && overlay.on && { id: 'hideOverlay', desc: t('Until you press again, or the next game.') },
         pc && overlay.on && coach.on && { id: 'gameCoach', desc: t('In a game: what to change in its settings.') },
+        pc && overlay.on && overlay.record && { id: 'markMoment', desc: t('In its recording, when the coach seems wrong or it stutters.') },
         pc && { id: 'switchLanguage', desc: t('The next one in Windows’ list.') },
         widgets && { name: t('Widget size'), desc: t('Over the Hardware monitor or Spotify widget.'), keys: [keys('Ctrl', t('Wheel|mouse'))] }, // i18n-ok
         pc && hardware.on && { name: t('Move the frozen moment'), desc: t('In the Hardware monitor’s graph, after a click on it.'), keys: ['←', '→'] },

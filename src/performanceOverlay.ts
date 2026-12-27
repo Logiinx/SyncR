@@ -141,6 +141,7 @@ export function overlayWords() {
     limitedBy: t('Limited by'),
     lastMinute: t('Last minute'),
     frameLimit: t('Frame limit'),
+    marked: t('Moment marked, {time}'),
   }
 }
 
