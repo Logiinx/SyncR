@@ -46,6 +46,17 @@ export function phoneRelease(release: Release): [Release, number] {
   return [{ ...release, body }, hidden]
 }
 
+// An area's last line, shown dimmer so the real changes stand out
+export const SMALL_FIXES = /^\*\*(Small fixes|Petites corrections)\b/
+
+// The update's box: the first few changes (small fixes only when there's nothing else), without
+// their " (PC only)", and how many there are in all
+export function firstChanges(release: Release, count = 3): { lines: string[]; total: number } {
+  const all = release.body.filter((line) => line.startsWith('- ')).map((line) => line.slice(2).replace(PC_ONLY, ''))
+  const real = all.filter((line) => !SMALL_FIXES.test(line))
+  return { lines: (real.length ? real : all).slice(0, count), total: all.length }
+}
+
 // Something in these releases for the phone (else the window doesn't open there)
 export function hasPhoneChanges(releases: Release[]) {
   return releases.some((release) => phoneRelease(release)[0].body.length > 0)

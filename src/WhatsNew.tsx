@@ -10,7 +10,7 @@ import CloseButton from './CloseButton'
 import { richText } from './richText'
 import { shortDate } from './dates'
 import { isAndroidApp, isPcApp } from './platform'
-import { AREA, PC_ONLY, hasPhoneChanges, isNewer, phoneRelease, type Release } from './releaseNotes'
+import { AREA, PC_ONLY, SMALL_FIXES, firstChanges, hasPhoneChanges, isNewer, phoneRelease, type Release } from './releaseNotes'
 import UpdateChip, { DONE_MS } from './UpdateChip'
 import { AppWindow, Bell, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
 
@@ -37,8 +37,6 @@ const AREA_ICONS: Record<string, LucideIcon> = {
   Notes: FileText, Board: StickyNote, Reminders: Bell, Rappels: Bell, Games: Gamepad2, Jeux: Gamepad2,
   Mail, Video, Vidéo: Video, Sync: RefreshCw, Synchronisation: RefreshCw, App: AppWindow, Application: AppWindow,
 }
-// An area's last line, shown dimmer so the real changes stand out
-const SMALL_FIXES = /^\*\*(Small fixes|Petites corrections)\b/
 
 // The releases after `since`, up to this version, newest first (the changelog's order).
 // "Unreleased" has no version number, so it's skipped.
@@ -125,8 +123,28 @@ export function updateRelease(version: string, notes: string): Release {
   return { version, body: text.split(/\r?\n/).filter((line) => line.trim()) }
 }
 
+// In the update's box: its first changes (on a phone, only the phone's) and a link to all of them
+export function UpdateNews({ release, onAll }: { release: Release; onAll: () => void }) {
+  const { lines, total } = firstChanges(isPcApp() ? release : phoneRelease(release)[0])
+  if (!lines.length) return <p>{t('Only PC changes in this version.')}</p>
+  return (
+    <>
+      <ul>
+        {lines.map((line, i) => (
+          <li key={i}>{richText(line)}</li>
+        ))}
+      </ul>
+      {total > lines.length && (
+        <button className="text-link" onClick={onAll}>
+          {t('All {n} changes', { n: total })}
+        </button>
+      )}
+    </>
+  )
+}
+
 // The notes window. The title names this version (or the update's); with several releases each
-// gets its own heading. With onUpdate (the update button's "What's new"): an "Update now" button.
+// gets its own heading. With onUpdate (the update box's "All 9 changes"): an "Update now" button.
 export function WhatsNewDialog(props: {
   releases: Release[]
   version?: string

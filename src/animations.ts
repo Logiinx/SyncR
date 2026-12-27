@@ -499,6 +499,7 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
   // the text colors. The slash menu and the note picker: COPY_EXITS.
   // (one opened over its button, .above, folds back down to it)
   ['.menu-backdrop', (el) => [play(el.firstElementChild, el.firstElementChild?.matches('.above') ? FOLD_DOWN : FOLD, TIMING.closeSmall)]],
+  ['.update-box', (el) => [play(el, FOLD, TIMING.closeSmall)]], // opened by itself: no backdrop (UpdateChip.tsx)
   ['.color-popover', (el) => [play(el, el.matches('.above') ? FOLD_DOWN : FOLD, TIMING.closeSmall)]],
   ['.strip-popup-backdrop', (el) => [play(el.firstElementChild, el.firstElementChild?.matches('.downward') ? FOLD : FOLD_DOWN, TIMING.closeSmall)]],
   // Side panels (index.css): the Board glides out to the right, the sidebar to the left. PC: it

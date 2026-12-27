@@ -9,6 +9,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Nouveautés : une vidéo dont le point bleu est effacé dans Toutes n’y reste plus
 - **Corrigé :** plein écran : l’image de la chaîne sur toutes les vidéos YouTube
 
+**Application**
+- **Changé :** une mise à jour ouvre un petit cadre avec ses nouveautés ; fermé, elle attend en icône
+
 ## [3.4.1] - 2026-12-27
 
 **Application**

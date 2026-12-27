@@ -46,8 +46,9 @@ const hasMouse = () => window.matchMedia('(hover: hover) and (pointer: fine)').m
 
 // Escape closes an open menu and nothing else: caught before the window it's in (Settings), or what
 // else listens (an open email), can take it too
-export function useMenuEscape(onClose: () => void) {
+export function useMenuEscape(onClose: () => void, active = true) {
   useEffect(() => {
+    if (!active) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
@@ -55,7 +56,7 @@ export function useMenuEscape(onClose: () => void) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
+  }, [onClose, active])
 }
 
 // Right-click menu (long press on a phone). Closes on any click elsewhere, Escape or Back

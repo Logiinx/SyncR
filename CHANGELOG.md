@@ -9,6 +9,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** New: a video whose blue dot you cleared in All no longer stays there
 - **Fixed:** full screen: the channel’s picture on every YouTube video
 
+**App**
+- **Changed:** a new update opens a small box with what’s new; closed, it waits as an icon
+
 ## [3.4.1] - 2026-12-27
 
 **App**

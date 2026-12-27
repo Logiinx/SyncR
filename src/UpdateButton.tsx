@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { TriangleAlert } from 'lucide-react'
 import { percentText, t } from './i18n'
 import { finalSync } from './autoSync'
 import { loadBackground } from './desktop'
 import { checkEvery, noteFound, noteSignal } from './updateSignal'
 import { checkWebUpdate, registerServiceWorker } from './pwa'
 import { checkAppUpdate, findUpdate, hasAppUpdater, installUpdate, mayInstall, type FoundUpdate } from './updater'
-import UpdateChip, { DONE_MS, UpdateBox } from './UpdateChip'
-import { updateRelease, WhatsNewDialog } from './WhatsNew'
+import UpdateChip, { AppLogo, DONE_MS, UpdateBox } from './UpdateChip'
+import { updateRelease, UpdateNews, WhatsNewDialog } from './WhatsNew'
 import { isNewer } from './releaseNotes'
 import { isAndroidApp, isPcApp } from './platform'
 
@@ -39,7 +40,10 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 // What "Check for updates" found, while there's no update to show
 type Notice = { kind: 'checking' } | { kind: 'downloading' } | { kind: 'latest' } | { kind: 'failed'; error: string }
 
-// Shows an "Update" button in the title bar (UpdateChip.tsx) when a new version of SyncR is available.
+const SEEN_KEY = 'syncr.updateSeen' // the version whose box was closed: it doesn't open by itself again
+
+// Shows an "Update" button in the title bar (UpdateChip.tsx) when a new version of SyncR is
+// available: its box opens by itself, then waits as an icon.
 // PC and Android apps: downloads and installs it (with the download's progress). The phone's web version: reloads into the new one. Also shows the result of "Check for updates" for a few
 // seconds, in the same place.
 function UpdateButton() {
@@ -58,6 +62,7 @@ function UpdateButton() {
   const [notesOpen, setNotesOpen] = useState(false)
   // The phone, the first time: Android must let SyncR install apps (a switch in its settings)
   const [askPermission, setAskPermission] = useState(false)
+  const [asked, setAsked] = useState(0) // goes up to open the box again (Arrival)
 
   useEffect(() => {
     // At start, then as often as chosen: SyncR can stay in the tray for days (the phone looks each
@@ -111,6 +116,7 @@ function UpdateButton() {
           if (found) {
             setUpdate((current) => (current && busy.current ? current : found))
             setNotice(null)
+            setAsked((n) => n + 1)
             return
           }
         } else if (await checkWebUpdate()) {
@@ -147,7 +153,18 @@ function UpdateButton() {
       <UpdateChip
         look="ready"
         label={t('Update')}
-        box={() => <UpdateBox title={t('A new version of SyncR is ready')} text={t('SyncR reloads to use it.')} button={t('Reload')} onClick={() => void onReload()} />}
+        arrival={{ version: 'web' }}
+        box={(close) => (
+          <UpdateBox
+            icon={<AppLogo />}
+            title={'SyncR'}
+            text={t('A new version is ready')}
+            button={t('Reload')}
+            note={t('SyncR reloads to use it')}
+            onClick={() => void onReload()}
+            onClose={close}
+          />
+        )}
       />
     )
   }
@@ -158,6 +175,7 @@ function UpdateButton() {
       try {
         if (!(await mayInstall())) {
           setAskPermission(true)
+          setAsked((n) => n + 1) // pressed in "What's new": its box says what to do
           return
         }
         setAskPermission(false)
@@ -182,41 +200,40 @@ function UpdateButton() {
       }
     }
 
-    const version = `SyncR ${update.version}`
-    if (installing) {
-      // First the last sync, then the download, then the installer
-      const status =
-        progress === undefined
-          ? t('Syncing before the update…')
-          : progress === 1
-            ? t('Installing {version}…', { version })
-            : t('Downloading {version}…', { version })
-      const share = typeof progress === 'number' && progress < 1 ? ` ${percentText(Math.round(progress * 100))}` : ''
-      return <UpdateChip look="working" label={t('Updating…') + share} title={status} />
-    }
+    // First the last sync, then the download, then the installer
+    const share = typeof progress === 'number' && progress < 1 ? progress : undefined
+    const percent = share === undefined ? '' : percentText(Math.round(share * 100))
+    const status = progress === undefined ? t('Syncing before the update…') : progress === 1 ? t('Installing…') : `${t('Downloading…')} ${percent}`.trim()
+    const release = updateRelease(update.version, update.body ?? '')
 
     return (
       <>
         <UpdateChip
-          look={installError ? 'failed' : 'ready'}
-          label={installError ? t('Update failed') : t('Update')}
+          look={installing ? 'working' : installError ? 'failed' : 'ready'}
+          label={installing ? percent || t('Updating…') : installError ? t('Update failed') : t('Update')}
+          title={installing ? status : undefined}
+          share={installing ? share : undefined}
+          arrival={{ key: SEEN_KEY, version: update.version, asked }}
           box={(close) => (
             <UpdateBox
-              title={installError ? t('The update failed') : t('{version} is ready', { version })}
-              text={installError ?? (askPermission ? t('Allow SyncR to install updates, then come back.') : t('SyncR closes, updates, then reopens.'))}
-              button={installError ? t('Try again') : askPermission ? t('Open settings') : t('Update now')}
+              icon={<AppLogo />}
+              title={`SyncR ${update.version}`}
+              text={installing ? status : installError ? t('The update failed') : t('You have {version}', { version: __APP_VERSION__ })}
+              failed={!installing && !!installError}
+              share={installing ? share : undefined}
+              button={installing ? undefined : installError ? t('Try again') : askPermission ? t('Open settings') : t('Update now')}
+              note={installError ? undefined : askPermission ? t('Allow SyncR to install updates, then come back.') : t('SyncR closes, updates, then reopens')}
               onClick={() => void (askPermission && !installError ? onAllow() : onInstall())}
+              onClose={close}
             >
-              {!installError && update.body?.trim() && (
-                <button
-                  className="text-link"
-                  onClick={() => {
+              {installing ? null : installError ? <p>{installError}</p> : release.body.length > 0 && (
+                <UpdateNews
+                  release={release}
+                  onAll={() => {
                     close()
                     setNotesOpen(true)
                   }}
-                >
-                  {t('What’s new')}
-                </button>
+                />
               )}
             </UpdateBox>
           )}
@@ -224,7 +241,7 @@ function UpdateButton() {
         {/* On the page itself: in the title bar, its text couldn't be selected */}
         {notesOpen && createPortal(
           <WhatsNewDialog
-            releases={[updateRelease(update.version, update.body ?? '')]}
+            releases={[release]}
             version={update.version}
             onUpdate={() => {
               setNotesOpen(false)
@@ -247,7 +264,16 @@ function UpdateButton() {
       look="failed"
       label={t('Check failed')}
       onOpen={setReading}
-      box={() => <UpdateBox title={t('Couldn’t check for updates')} text={notice.error} button={t('Try again')} onClick={() => void checkForUpdates()} />}
+      box={(close) => (
+        <UpdateBox
+          icon={<TriangleAlert className="update-card-alert" size={24} />}
+          title={t('Couldn’t check for updates')}
+          text={notice.error}
+          button={t('Try again')}
+          onClick={() => void checkForUpdates()}
+          onClose={close}
+        />
+      )}
     />
   )
 }

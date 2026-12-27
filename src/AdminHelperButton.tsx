@@ -32,7 +32,7 @@ function AdminHelperButton() {
     <>
       <button
         ref={button}
-        className={`update-chip helper-chip${look}`}
+        className={`helper-chip${look}`}
         aria-label={look ? label : `${label}: ${stateName(state)}`}
         aria-expanded={!!place}
         onClick={() => (place ? close() : button.current && setPlace(boxPlace(button.current)))}

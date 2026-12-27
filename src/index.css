@@ -11067,20 +11067,19 @@ button {
 
 /* ---------- Updates in the title bar (UpdateChip.tsx) ---------- */
 
-/* Blue "Update", quiet "Updating… 45%" and "✓ Up to date", red "Update failed": always the same
-   height and place, so nothing moves from one to the next */
+/* An icon as big as the phone's and the cloud's, blue while an update waits. Its word unfolds to
+   the left, into the empty bar: the buttons after it never move. */
 .update-chip {
   flex-shrink: 0;
   align-self: center;
   display: flex;
   align-items: center;
-  gap: 6px;
   box-sizing: border-box;
-  height: 26px;
+  height: 32px;
   margin-right: 4px;
-  padding: 0 10px;
+  padding: 0 7px;
   border-radius: 6px;
-  color: var(--text-dim);
+  color: var(--text);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -11090,24 +11089,37 @@ button {
   flex-shrink: 0;
 }
 
-/* An even height in the even button: its own (17.4px) put the words up to 1px low */
 .update-chip > span {
-  line-height: 16px;
+  width: 0;
+  overflow-x: clip; /* not its height: "p" and "g" go below their line */
+  line-height: 16px; /* even, in the even button: its own (17.4px) put the words up to 1px low */
+  transition: width var(--open-small) var(--ease-open), margin-left var(--open-small) var(--ease-open);
 }
 
-/* One at a time: SyncR's own first, the admin helper's waits */
-.update-chip ~ .update-chip {
-  display: none;
+.update-chip.unfolded,
+.update-chip:focus-visible {
+  background: var(--hover);
 }
 
-.update-chip.ready {
-  background: var(--accent);
-  color: var(--text);
+.update-chip.unfolded > span,
+.update-chip:focus-visible > span {
+  width: auto;
+  margin-left: 7px;
 }
 
-.update-chip.failed {
-  background: color-mix(in srgb, var(--error) 28%, var(--bg));
-  color: var(--text);
+@media (hover: hover) {
+  .update-chip:hover {
+    background: var(--hover);
+  }
+
+  .update-chip:hover > span {
+    width: auto;
+    margin-left: 7px;
+  }
+}
+
+.update-chip.ready > svg {
+  color: var(--link);
 }
 
 .update-chip.failed > svg {
@@ -11118,15 +11130,34 @@ button {
   color: var(--ok);
 }
 
-.update-chip:is(.ready, .failed):hover {
-  filter: brightness(1.2);
+.update-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.update-ring circle {
+  stroke: var(--border-strong);
+  stroke-width: 2.2;
+}
+
+.update-ring .filled {
+  stroke: var(--link);
+}
+
+/* One at a time: SyncR's own first, the admin helper's waits (its box too) */
+.update-chip ~ .update-chip,
+.update-chip ~ .update-chip ~ .update-box,
+.update-chip ~ .update-chip ~ .menu-backdrop:has(> .update-box) {
+  display: none;
 }
 
 /* A narrow window or phone: only the icon while it waits (for days, maybe), the tabs need the room */
 @media (max-width: 699px) {
   .update-chip:is(.ready, .failed) {
     position: relative;
-    padding: 0 9px;
   }
 
   .update-chip:is(.ready, .failed) > span {
@@ -11137,20 +11168,15 @@ button {
   .update-chip:is(.ready, .failed)::before {
     content: '';
     position: absolute;
-    inset: -7px -3px;
+    inset: -4px -2px;
   }
-}
-
-button.update-chip.done:hover {
-  background: var(--hover);
-  color: var(--text);
 }
 
 /* Its box, dropping down from it like a menu */
 .update-box {
-  position: fixed;
+  position: fixed; /* its place and width: boxPlace() */
+  z-index: 20;
   box-sizing: border-box;
-  width: min(300px, calc(100vw / var(--zoom, 1) - 24px));
   padding: 14px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
@@ -11180,13 +11206,156 @@ button.update-chip.done:hover {
   font-size: 13px;
 }
 
+/* An update's own box: its name and ✕, what's in it, one wide button */
+.update-card {
+  padding: 0;
+  color: var(--text);
+}
+
+.update-card small {
+  display: block;
+  overflow-wrap: anywhere; /* an error's long address */
+  user-select: text;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.update-card small.failed {
+  color: var(--error);
+}
+
+.update-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  line-height: 1.4;
+}
+
+.update-card-head > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.update-card-head > .close-button {
+  align-self: flex-start;
+  margin: -5px -5px 0 0;
+}
+
+.update-card-logo {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+}
+
+.update-card-shield {
+  flex-shrink: 0;
+  color: var(--link);
+}
+
+.update-card-alert {
+  flex-shrink: 0;
+  color: var(--error);
+}
+
+.update-card-body,
+.update-card-foot {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  color: color-mix(in srgb, var(--text) 80%, var(--bg));
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.update-card-body p {
+  margin: 0;
+  color: inherit;
+}
+
+.update-card-body ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.update-card-body strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.update-card-body .text-link {
+  margin-top: 8px;
+}
+
+.update-card-foot .setting-button {
+  width: 100%;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.update-card-foot small {
+  margin-top: 8px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.update-card-bar {
+  height: 4px;
+  margin: 0 14px 14px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.update-card-bar > div {
+  height: 100%;
+  background: var(--link);
+}
+
 /* The admin helper in the top bar of Settings (AdminHelperButton.tsx): as tall as the search box
    beside it */
 .helper-chip {
+  flex-shrink: 0;
   align-self: stretch;
-  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
   min-height: 30px;
-  margin-right: 0;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.helper-chip > svg {
+  flex-shrink: 0;
+}
+
+/* An even height in the even button, as in the title bar's */
+.helper-chip > span {
+  line-height: 16px;
+}
+
+.helper-chip.ready {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.helper-chip.failed {
+  background: color-mix(in srgb, var(--error) 28%, var(--bg));
+  color: var(--text);
+}
+
+.helper-chip.failed > svg {
+  color: var(--error);
+}
+
+.helper-chip:is(.ready, .failed):hover {
+  filter: brightness(1.2);
 }
 
 .helper-chip:not(.ready, .failed):is(:hover, [aria-expanded='true']) {
@@ -11276,10 +11445,22 @@ button.update-chip.done:hover {
   color: var(--text-orange);
 }
 
-/* A narrow window: only the icon, here also while all is fine */
+/* A narrow window: only the icon */
 @media (max-width: 699px) {
-  .helper-chip:not(.ready, .failed) > span {
+  .helper-chip > span {
     display: none;
+  }
+
+  .helper-chip:is(.ready, .failed) {
+    position: relative;
+    padding: 0 9px;
+  }
+
+  /* As tall to a finger as the bar */
+  .helper-chip:is(.ready, .failed)::before {
+    content: '';
+    position: absolute;
+    inset: -7px -3px;
   }
 }
 
