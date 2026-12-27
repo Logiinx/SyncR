@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, type LucideIcon } from 'lucide-react'
 import { errorDetails, gmailErrorText } from './gmail'
 import type { MailAlert, MailFile } from './mailAlerts'
@@ -61,8 +62,10 @@ function MailFilesRow({ alert, files }: { alert: MailAlert; files: MailFile[] })
       {/* A long file name is cut, never the reason */}
       {error && (
         <span className="mail-files-error">
-          <span className="mail-files-error-name" title={error.name}>{error.name}</span>
-          <span title={error.details}>: {error.text}</span>
+          <ErrorLine>
+            <span className="mail-files-error-name" title={error.name}>{error.name}</span>
+            <span title={error.details}>: {error.text}</span>
+          </ErrorLine>
         </span>
       )}
     </div>

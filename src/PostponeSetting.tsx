@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { SettingRow } from './SettingsCard'
 import { canBeChoice, MAX_CHOICES, postponeLabel, sameChoice, savePostponeChoices, usePostponeChoices } from './postponeChoices'
 import { readPostpone } from './postponeTime'
@@ -89,8 +90,8 @@ export default function PostponeSetting() {
             )}
           </span>
           {text.trim() && (
-            <span className={problem ? 'tags-setting-hint bad' : 'tags-setting-hint'}>
-              {problem ?? t('Enter adds “{name}”', { name: postponeLabel(rule!) })}
+            <span className="tags-setting-hint">
+              {problem ? <ErrorLine>{problem}</ErrorLine> : t('Enter adds “{name}”', { name: postponeLabel(rule!) })}
             </span>
           )}
         </span>

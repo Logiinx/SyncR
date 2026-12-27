@@ -7,6 +7,7 @@ import { deviceLabel, deviceName } from './device'
 import { otherDevices, type Device } from './devices'
 import Dialog from './Dialog'
 import { t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { SettingRow } from './SettingsCard'
 import { Cloud, Padlock, Ring } from './syncCloud'
 import { askPassphrase, connectDropbox, disconnectQuestion, useSync } from './useSync'
@@ -107,7 +108,7 @@ export default function SyncSection() {
           label={t('Connect Dropbox')}
           desc={
             <>
-              {signInError && <span className="sync-problem">{t('Dropbox sign-in failed: {error}', { error: signInError })}</span>}
+              {signInError && <ErrorLine>{t('Dropbox sign-in failed: {error}', { error: signInError })}</ErrorLine>}
               {t('Your notes on all your devices, encrypted.')}
             </>
           }
@@ -131,7 +132,7 @@ export default function SyncSection() {
           desc={
             state === 'error' ? (
               <>
-                <span className="sync-problem">{errorMessage}</span>
+                <ErrorLine>{errorMessage}</ErrorLine>
                 {t('Tries again every minute.')}
               </>
             ) : state === 'offline' ? (

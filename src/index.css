@@ -712,10 +712,6 @@ button {
   color: var(--ok);
 }
 
-.phone-send-line.failed {
-  color: var(--error);
-}
-
 .phone-send-bar {
   height: 3px;
   margin-top: 6px;
@@ -786,7 +782,6 @@ button {
 }
 
 .received-line.failed {
-  color: var(--error);
   white-space: normal;
 }
 
@@ -1113,7 +1108,6 @@ button {
 /* Not sent / a button not done on the phone: a red line under the field or the bar */
 .phone-card-problem {
   padding: 0 10px 8px;
-  color: var(--error);
   font-size: 12px;
 }
 
@@ -3253,10 +3247,6 @@ button {
   font-weight: 600;
 }
 
-.postpone-hint.bad {
-  color: var(--error);
-}
-
 /* Reminder and battery cards (and the phone's Move by hand frame) keep a solid blue Done (user
    2026-11-22), wider than the others */
 .card-bar .filled {
@@ -3610,7 +3600,10 @@ button {
   display: flex;
   flex-basis: 100%;
   min-width: 0;
-  color: var(--error);
+}
+
+.mail-files-error .error-line > span {
+  display: flex;
 }
 
 .mail-files-error-name {
@@ -8134,13 +8127,6 @@ button {
   }
 }
 
-/* What went wrong, over the row's dim line */
-.sync-problem {
-  display: block;
-  color: var(--error);
-  overflow-wrap: anywhere;
-}
-
 /* What a setting does, under its name (SettingRow's `desc`) */
 .settings-row-desc {
   display: block;
@@ -8577,10 +8563,6 @@ button {
   line-height: 16px;
 }
 
-.tags-setting-hint.bad {
-  color: var(--error);
-}
-
 /* Links → Sites (SitesSetting.tsx): the suggestions under "+ Add"'s box, the Twitch games
    picker's list (in the window's flow), each with its number of links dim on the right */
 .sites-list {
@@ -8684,8 +8666,8 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.pair-code-hint.wrong {
-  color: var(--error);
+.pair-code-hint .error-line {
+  justify-content: center;
 }
 
 .pair-code-digits {
@@ -8697,6 +8679,7 @@ button {
 
 .dialog .settings-error {
   margin: 8px 0 0;
+  font-size: 0.9em;
 }
 
 /* The phone's pairing window: the PCs found, the code field */
@@ -9835,14 +9818,10 @@ button {
 }
 
 /* A shortcut another app already has (Windows gave it to that app): dimmed key in a red frame,
-   and a red line in place of the row's description */
+   and an ErrorLine in place of the row's description */
 .settings-key.taken {
   color: var(--text-off);
   border-color: var(--error);
-}
-
-.settings-key-taken {
-  color: var(--error);
 }
 
 /* Window Layout's saved windows (WindowLayoutSettings.tsx): the picture of the screens, each saved
@@ -11068,11 +11047,27 @@ button {
   margin: 2px 0 0;
 }
 
-/* A Settings page's error line: small red text under its rows */
-.dialog .dialog-error {
-  margin: -4px 0 16px;
+/* A small red line inside a row or card (ErrorLine in ErrorBox.tsx; user, 2026-12-27, mockup
+   error-messages.html 4A): the size and room come from where it sits */
+.error-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0; /* a long file name is cut instead of widening the row */
   color: var(--error);
-  font-size: 0.9em;
+}
+
+.error-line > svg {
+  flex-shrink: 0;
+  margin-top: calc((1lh - 13px) / 2); /* in the middle of its first line */
+}
+
+/* Cut with … only where the line around it is */
+.error-line > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .dialog-buttons button:disabled {
@@ -15212,10 +15207,6 @@ button.history-row.selected {
   flex-shrink: 0;
   width: auto;
   margin: 0;
-}
-
-.video-extension-failed {
-  color: var(--error);
 }
 
 .video-follow-row button:disabled {

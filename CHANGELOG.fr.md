@@ -11,6 +11,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Amélioré :** erreurs (onglets, fenêtres) : un cadre clair qui dit pourquoi, souvent un bouton pour agir
 - **Amélioré :** code PIN, lien ou date erronés : le champ devient rouge, la raison juste en dessous
+- **Amélioré :** petites erreurs (Paramètres, cartes) : une icône rouge devant
 
 ## [3.4.3] - 2026-12-27
 

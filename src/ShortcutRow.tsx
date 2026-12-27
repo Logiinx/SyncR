@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ban, RotateCcw } from 'lucide-react'
 import { t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { SettingRow } from './SettingsCard'
 import {
   CORNERS, checkKeys, cornerName, defaultKeys, heldText, keysText, onKeysRefused, resetShortcut, retryTakenShortcuts, setShortcut, shortcutKeys, shortcutName, useChangedShortcuts,
@@ -143,7 +144,7 @@ function Row({ ids, desc, about, label }: { ids: ShortcutId[]; desc?: string; ab
   }
 
   const taken = ids.filter((id) => takenNow.includes(id))
-  const red = (why: string) => <span className="settings-key-taken" role="alert">{why}</span>
+  const red = (why: string) => <span role="alert"><ErrorLine>{why}</ErrorLine></span>
   let line: ReactNode = desc
   if (refused) line = red(refused)
   else if (waiting) line = shortcutKeys(waiting) ? t('Esc: keep {keys}.', { keys: text(waiting) }) : t('Esc: leave it off.')

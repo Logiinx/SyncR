@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Download, ExternalLink, FolderOpen, X } from 'lucide-react'
 import { t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { formatDue } from './reminders'
 import CardBar, { CornerClose, type BarButton } from './CardBar'
 import { CLOSE_SIDES, DragRow } from './MailDrag'
@@ -59,7 +60,7 @@ function ReceivedCard({ card, fading }: { card: Received; fading: boolean }) {
             </span>
           </span>
           <span className={`received-line${failed || card.missed > 0 ? ' failed' : ''}`} title={card.missed > 0 ? `${line}\n${card.folder}` : card.state === 'received' ? card.folder : line}>
-            {line}
+            {failed || card.missed > 0 ? <ErrorLine>{line}</ErrorLine> : line}
           </span>
           {card.state === 'receiving' && (
             <span className="phone-send-bar">
@@ -68,7 +69,7 @@ function ReceivedCard({ card, fading }: { card: Received; fading: boolean }) {
           )}
         </div>
         {failed ? <CornerClose button={close} /> : <CardBar buttons={bar} />}
-        {card.problem && <div className="phone-card-problem">{t('Couldn’t open it: moved or deleted?')}</div>}
+        {card.problem && <div className="phone-card-problem"><ErrorLine>{t('Couldn’t open it: moved or deleted?')}</ErrorLine></div>}
       </div>
     </DragRow>
   )

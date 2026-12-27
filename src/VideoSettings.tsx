@@ -10,6 +10,7 @@ import { setModuleOn, useModuleOn } from './modules'
 import { withIcon } from './richText'
 import { loadPlayerSettings, savePlayerSettings, SUBTITLE_LANGUAGES, YOUTUBE_QUALITIES, type PlayerSettings } from './videoPlayer'
 import { percentText, secondsText, t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { loadAppearance } from './appearance'
 import { setAutoRewatch, setFolderButton, useAutoRewatch, useFolderButton } from './videoFolders'
 import { CARD_DELAYS, setCardDelay, setCardPiece, useCardDelay, useCardPieces, type CardPiece } from './videoCards'
@@ -373,7 +374,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
                   <span className="video-follow-text">
                     <span className="video-follow-name" title={row.name}>{row.name}</span>
                     {row.error ? (
-                      <span className="video-follow-summary video-extension-failed" title={row.error}>{t('Didn’t load: {why}', { why: row.error })}</span>
+                      <span className="video-follow-summary" title={row.error}><ErrorLine>{t('Didn’t load: {why}', { why: row.error })}</ErrorLine></span>
                     ) : (
                       <span className="video-follow-summary">{row.version}</span>
                     )}
@@ -405,7 +406,7 @@ export default function VideoSection({ onFolderRules }: { onFolderRules: () => v
                 </li>
               ))}
             </ul>
-            {error && <p className="dialog-error">{error}</p>}
+            {error && <p className="settings-error"><ErrorLine>{error}</ErrorLine></p>}
             <div className="video-extensions-foot">
               <button className="setting-button" disabled={busy} onClick={() => void pick()}>
                 {t('Add from a folder…')}

@@ -1,5 +1,6 @@
 import { Upload, X } from 'lucide-react'
 import { t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { closeSend, sendLine, sendTitle, tryAgain, type SendRow } from './phoneFiles'
 
 // The sends at the top of the 📱 list (phoneFiles.ts; mockup phone-send.html 2A): name, how far
@@ -22,8 +23,8 @@ export function PhoneSends({ rows }: { rows: SendRow[] }) {
               <div className="phone-send-name" title={row.paths.join('\n')}>
                 {sendTitle(row)}
               </div>
-              <div className={`phone-send-line${red ? ' failed' : row.state === 'sent' ? ' ok' : ''}`} title={line}>
-                {line}
+              <div className={`phone-send-line${row.state === 'sent' && !red ? ' ok' : ''}`} title={line}>
+                {red ? <ErrorLine>{line}</ErrorLine> : line}
               </div>
               {(row.state === 'waiting' || row.state === 'sending') && (
                 <div className="phone-send-bar">

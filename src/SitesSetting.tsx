@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { plural, t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { SettingRow } from './SettingsCard'
 import { parseSites, siteSuggestions } from './linkPreviews'
 
@@ -148,8 +149,8 @@ export default function SitesSetting({ sites, disabled, onChange }: { sites: str
           </span>
         )}
         {typed && !(problem && shown) && (
-          <span className={problem ? 'tags-setting-hint bad' : 'tags-setting-hint'}>
-            {problem ?? t('Enter adds “{name}”', { name: parsed.filter((site) => !covered(site)).join(', ') })}
+          <span className="tags-setting-hint">
+            {problem ? <ErrorLine>{problem}</ErrorLine> : t('Enter adds “{name}”', { name: parsed.filter((site) => !covered(site)).join(', ') })}
           </span>
         )}
       </span>

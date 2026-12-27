@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { withIcon } from './richText'
 import Spinner from './Spinner'
-import ErrorBox, { FieldError } from './ErrorBox'
+import ErrorBox, { ErrorLine, FieldError } from './ErrorBox'
 import Window from './Window'
 import { Column, Columns, SettingRow } from './SettingsCard'
 import { decimal, lowerFirst, plural, t } from './i18n'
@@ -110,7 +110,7 @@ export function PhoneSection({ background, onBackground }: {
           <span className="pair-code-hint">{t('On the phone: SyncR → Settings → PC → Pair…, then type:')}</span>
           <span className="pair-code-digits">{spaced(shown.code)}</span>
           {shown.renewed ? (
-            <span className="pair-code-hint wrong">{t('Wrong code 3 times: here’s a new one')}</span>
+            <span className="pair-code-hint"><ErrorLine>{t('Wrong code 3 times: here’s a new one')}</ErrorLine></span>
           ) : (
             <span className="pair-code-hint">
               {t('Waiting for the phone… · code valid {time}', { time: timeLeft(shown.until - now) })}
@@ -133,7 +133,7 @@ export function PhoneSection({ background, onBackground }: {
         about={t('Connects this PC to SyncR on your Android phone, when both are on the same Wi-Fi.')}
         onPair={() => void pair()}
       />
-      {error && <p className="dialog-error settings-error">{error}</p>}
+      {error && <p className="settings-error"><ErrorLine>{error}</ErrorLine></p>}
       {pairing && (
         <Columns>
           <Column />
@@ -199,7 +199,7 @@ function PhoneFilesRows({ phone }: { phone: string }) {
       >
         <input type="checkbox" checked={sendTo ?? false} disabled={sendTo === null} onChange={(e) => void flip(e.target.checked)} />
       </SettingRow>
-      {error && <p className="dialog-error settings-error">{error}</p>}
+      {error && <p className="settings-error"><ErrorLine>{error}</ErrorLine></p>}
     </>
   )
 }

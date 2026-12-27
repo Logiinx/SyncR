@@ -6,7 +6,7 @@ import Spinner from './Spinner'
 // didn't load): a quiet gray box, only its icon red. What happened, why under it (dim), and a
 // button when one click helps. One look everywhere (user, 2026-12-27, mockup error-messages.html).
 // Something that passes by itself goes in the message at the bottom instead (UndoMessage, `error`);
-// something wrong in a field, under that field (FieldError).
+// something wrong in a field, under that field (FieldError); inside a row or card, ErrorLine.
 export default function ErrorBox({ title, detail, tooltip, action }: {
   title: ReactNode
   detail?: ReactNode
@@ -38,5 +38,16 @@ export function FieldError({ children }: { children: ReactNode }) {
       <CircleAlert size={14} />
       <span>{children}</span>
     </p>
+  )
+}
+
+// One small red line inside a row or a card, right next to what failed (a Settings row, a phone
+// card, an attached file), where a box would be bigger than the row (mockup 4A)
+export function ErrorLine({ children }: { children: ReactNode }) {
+  return (
+    <span className="error-line">
+      <CircleAlert size={13} />
+      <span>{children}</span>
+    </span>
   )
 }

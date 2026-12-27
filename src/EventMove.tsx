@@ -5,6 +5,7 @@ import type { CalendarEvent } from './db'
 import { canMoveTo, daysAfter, readMove, type MoveProblem } from './moveTime'
 import { clockTime, dayInWords } from './dates'
 import { plural, t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { fillIn } from './richText'
 
 // "Move ›" in an event's right-click menu (RemindersView.tsx; mockup move-event.html, A): 1 day,
@@ -79,7 +80,7 @@ function MoveBox({ event, onMove }: { event: CalendarEvent; onMove: (start: numb
         </button>
       </div>
       {when && <div className="postpone-hint">{fillIn(t('To {when}'), '{when}', <b>{when}</b>)}</div>}
-      {read && 'problem' in read && <div className="postpone-hint bad">{problemText(read.problem, event.allDay)}</div>}
+      {read && 'problem' in read && <div className="postpone-hint"><ErrorLine>{problemText(read.problem, event.allDay)}</ErrorLine></div>}
     </div>
   )
 }

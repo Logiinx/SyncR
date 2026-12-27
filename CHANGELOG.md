@@ -11,6 +11,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **Better:** errors in tabs and windows: a clear box that says why, often a button to fix it
 - **Better:** a wrong PIN, link or date: its field turns red, the reason right under it
+- **Better:** small errors in Settings and on cards: a red icon in front
 
 ## [3.4.3] - 2026-12-27
 

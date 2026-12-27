@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { Check, Clipboard, PhoneIncoming, PhoneOff, Reply, SendHorizontal, Smartphone, Upload, X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { formatDue } from './reminders'
 import { lineTime } from './dates'
 import { firstLetter } from './MailCards'
@@ -214,7 +215,7 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
           </button>
         )}
       </div>
-      {failed && <div className="phone-card-problem">{t('Not sent')}</div>}
+      {failed && <div className="phone-card-problem"><ErrorLine>{t('Not sent')}</ErrorLine></div>}
     </div>
   )
 }
@@ -272,7 +273,7 @@ function CallCard({ notice, app, onClose }: { notice: PhoneNotice; app: PhoneApp
         </span>
       </div>
       {lone ? <CornerClose button={closeButton(onClose)} /> : bar.length > 0 && <CardBar buttons={bar} />}
-      {failed && <div className="phone-card-problem">{t('Not done on the phone')}</div>}
+      {failed && <div className="phone-card-problem"><ErrorLine>{t('Not done on the phone')}</ErrorLine></div>}
     </div>
   )
 }
@@ -369,7 +370,7 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
       ) : (
         <>
           <CardBar buttons={bar} />
-          {failed && <div className="phone-card-problem">{t('Not done on the phone')}</div>}
+          {failed && <div className="phone-card-problem"><ErrorLine>{t('Not done on the phone')}</ErrorLine></div>}
         </>
       )}
     </div>

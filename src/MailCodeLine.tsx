@@ -1,4 +1,4 @@
-import { Check, Copy } from 'lucide-react'
+import { Check, CircleAlert, Copy } from 'lucide-react'
 import { t } from './i18n'
 import { codeToCopy, codeToShow } from './mailCode'
 import { useCopy } from './useCopy'
@@ -11,7 +11,7 @@ export function CodeLine({ code, onCopied }: { code: string; onCopied?: () => vo
     <button className={`mail-code${state ? ` ${state}` : ''}`} onClick={copy}>
       <span className="mail-code-digits">{codeToShow(code)}</span>
       <span className="mail-code-copy">
-        {state === 'copied' ? <Check size={15} /> : <Copy size={15} />}
+        {state === 'copied' ? <Check size={15} /> : state === 'failed' ? <CircleAlert size={15} /> : <Copy size={15} />}
         {state === 'copied' ? t('Copied') : state === 'failed' ? t('Not copied, try again') : t('Copy')}
       </span>
     </button>

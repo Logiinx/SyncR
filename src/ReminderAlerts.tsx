@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
+import { ErrorLine } from './ErrorBox'
 import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound, TrendingDown } from 'lucide-react'
 import CardBar from './CardBar'
 import { openAlertEvent, runAction, useChime, useDueReminders, type DueItem, type ReminderAction } from './dueReminders'
@@ -147,7 +148,7 @@ function PostponeChoices({ item, choices, onPostpone, onBack }: {
           {t('Postpone')}
         </button>
       </div>
-      {hint && <div className={until ? 'postpone-hint' : 'postpone-hint bad'}>{hint}</div>}
+      {hint && <div className="postpone-hint">{until ? hint : <ErrorLine>{hint}</ErrorLine>}</div>}
     </>
   )
 }
