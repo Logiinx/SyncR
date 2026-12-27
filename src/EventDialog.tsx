@@ -14,6 +14,8 @@ import {
   type SeriesRepeat,
 } from './calendarEvents'
 import SubmitButton from './SubmitButton'
+import ErrorBox, { FieldError } from './ErrorBox'
+import { calendarErrorText } from './google'
 
 // Add (event = null) or edit an event of the main Google Calendar (calendarEvents.ts). For a
 // repeating event, only this date changes, unless "All events in the series" is ticked.
@@ -117,7 +119,7 @@ function EventDialog(props: {
   const [description, setDescription] = useState(event?.description ?? '')
   const [showNotes, setShowNotes] = useState(!!event?.description)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ title: string; text: string; details: string } | null>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
 
   // False once closed (Escape while saving): the end of the save must not close the next window
@@ -157,6 +159,11 @@ function EventDialog(props: {
   const badTimes = showEnd && endKind === 'count' && end === null
   const canSave = title.trim() !== '' && !Number.isNaN(start) && !saving && !loadingSeries && end !== null && !endsTooSoon
 
+  // In plain words, Google's own ones on hover (like the Reminders tab)
+  function failed(title: string, e: unknown) {
+    setError({ title, text: calendarErrorText(e), details: e instanceof Error ? e.message : String(e) })
+  }
+
   function toggleSeries(on: boolean) {
     setWholeSeries(on)
     if (!on || seriesRule !== null || !event) return
@@ -173,7 +180,7 @@ function EventDialog(props: {
         }
       })
       .catch((e) => {
-        setError(e instanceof Error ? e.message : String(e))
+        failed(t('Couldn’t load the series'), e)
         setWholeSeries(false)
       })
   }
@@ -193,7 +200,7 @@ function EventDialog(props: {
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
       if (!isOpen.current) return showAppMessage(t('Couldn’t save the event'), message)
-      setError(message)
+      failed(t('Couldn’t save the event'), e)
       setSaving(false)
     }
   }
@@ -273,20 +280,20 @@ function EventDialog(props: {
           {endKind === 'until' ? (
             <label>
               <span>{t('Last date')}</span>
-              <input type="date" value={lastDay} onChange={(e) => setLastDay(e.target.value)} />
+              <input type="date" value={lastDay} aria-invalid={endsTooSoon || undefined} onChange={(e) => setLastDay(e.target.value)} />
+              {endsTooSoon && <FieldError>{t('Before the start date')}</FieldError>}
             </label>
           ) : endKind === 'count' ? (
             <label>
               <span>{t('Number of times')}</span>
-              <input type="number" min={1} max={maxTimes} value={times} onChange={(e) => setTimes(e.target.value)} />
+              <input type="number" min={1} max={maxTimes} value={times} aria-invalid={badTimes || undefined} onChange={(e) => setTimes(e.target.value)} />
+              {badTimes && <FieldError>{t('A whole number from 1 to {max}', { max: decimal(maxTimes, 0) })}</FieldError>}
             </label>
           ) : (
             <span className="event-option-gap" />
           )}
         </div>
       )}
-      {endsTooSoon && <p className="dialog-error">{t('The last date is before the start.')}</p>}
-      {badTimes && <p className="dialog-error">{t('Number of times: a whole number from 1 to {max}.', { max: decimal(maxTimes, 0) })}</p>}
       {event?.seriesId && (
         <label className="dialog-check">
           <input type="checkbox" checked={wholeSeries} onChange={(e) => toggleSeries(e.target.checked)} />
@@ -300,7 +307,7 @@ function EventDialog(props: {
           {t('+ Add notes')}
         </button>
       )}
-      {error && <p className="dialog-error">{error}</p>}
+      {error && <ErrorBox title={error.title} detail={error.text} tooltip={error.details} />}
       <div className="dialog-buttons">
         {event && (
           <button className="danger event-delete" disabled={saving} onClick={() => props.onDelete?.(event)}>

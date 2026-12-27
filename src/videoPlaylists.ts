@@ -1,4 +1,5 @@
 import { alertMarkId, changed, db, type PlaylistEpisode, type VideoPlaylist } from './db'
+import { FieldProblem } from './fieldProblem'
 import { t } from './i18n'
 import { igdbProxyFetch } from './igdb'
 import { read, write } from './localState'
@@ -125,17 +126,17 @@ export async function addPlaylist(link: string, keepChecking: boolean, stopped =
     const code = (e as { code?: string }).code
     if ((e as { offline?: boolean }).offline) throw e
     // i18n-ok: the Worker's answer, not shown
-    if (code === 'not-a-playlist') throw new Error(t('This isn’t a playlist’s link. Paste the address of a YouTube playlist.'))
+    if (code === 'not-a-playlist') throw new FieldProblem(t('This isn’t a playlist’s link. Paste the address of a YouTube playlist.'))
     // i18n-ok: the Worker's answer, not shown
-    if (code === 'playlist-not-found') throw new Error(t('No playlist found at this link. It may be private.'))
+    if (code === 'playlist-not-found') throw new FieldProblem(t('No playlist found at this link. It may be private.'))
     // i18n-ok: the Worker's answer, not shown
     if (code?.startsWith('Unknown endpoint')) throw new Error(t('Your Worker needs its latest version for playlists.'))
-    throw new Error(t('Couldn’t add this playlist: {error}', { error: e instanceof Error ? e.message : String(e) }), { cause: e })
+    throw e
   }
   if (stopped()) return null
   const id = alertMarkId(`playlist-${found.id}`) // i18n-ok
   const before = await db.videoPlaylists.get(id)
-  if (before && !before.deleted) throw new Error(t('This playlist is already in the list'))
+  if (before && !before.deleted) throw new FieldProblem(t('This playlist is already in the list'))
   const now = Date.now()
   // Back in its folder if it still exists; finished and at the top: in Rewatch if that's on
   const toRewatch = !keepChecking && autoRewatchOn() && !(await shownFolderIds()).has(before?.folderId ?? '')

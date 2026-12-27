@@ -15,6 +15,7 @@ function SecretField({
   onToggle,
   inputRef,
   disabled,
+  invalid,
   what: whatName,
 }: {
   value: string
@@ -25,6 +26,7 @@ function SecretField({
   onToggle: () => void
   inputRef?: RefObject<HTMLInputElement | null>
   disabled?: boolean
+  invalid?: boolean // its edge turns red (what's wrong goes under it: FieldError)
   what?: string // the eye's tooltip says "Show <what>" (default: the placeholder, lower case)
 }) {
   const ownRef = useRef<HTMLInputElement>(null)
@@ -54,6 +56,7 @@ function SecretField({
         placeholder={placeholder}
         autoComplete={autoComplete}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
         onChange={(e) => onChange(e.target.value)}
       />
       {/* mousedown prevented: typing goes on in the box. Skipped by Tab, which goes to the next box. */}

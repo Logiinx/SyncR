@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { withIcon } from './richText'
 import Spinner from './Spinner'
+import ErrorBox, { FieldError } from './ErrorBox'
 import Window from './Window'
 import { Column, Columns, SettingRow } from './SettingsCard'
 import { decimal, lowerFirst, plural, t } from './i18n'
@@ -446,7 +447,7 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>({ kind: 'asking' })
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ title?: string; text: string } | null>(null) // no title: about the code, under its field
   const open = useRef(true)
   const fieldRef = useRef<HTMLInputElement>(null)
 
@@ -466,7 +467,7 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
     } catch (e) {
       if (!open.current) return
       setStep({ kind: 'none' })
-      setError(String(e))
+      setError({ text: String(e) })
     }
   }
 
@@ -511,18 +512,18 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
       if (saved) return onClose()
       setBusy(false)
       setCode('')
-      setError(t('Android couldn’t store the pairing. On the PC: Settings → Phone → Pair… for a new code.'))
+      setError({ title: t('Android couldn’t store the pairing'), text: t('On the PC: Settings → Phone → Pair… for a new code.') })
     } catch (e) {
       if (!open.current) return
       setBusy(false)
       setCode('')
       const message = String(e)
       const wrong = /^wrong:(\d+)$/.exec(message)
-      if (wrong && Number(wrong[1]) > 0) setError(plural(Number(wrong[1]), 'Wrong code · {n} try left', 'Wrong code · {n} tries left'))
-      else if (wrong) setError(t('Wrong code 3 times. The PC shows a new one: type it.'))
-      else if (message === 'stopped') setError(t('Wrong code too many times. On the PC: Settings → Phone → Pair… for a new code.'))
-      else if (message === 'not-pairing') setError(t('{name} isn’t showing a code. On the PC: Settings → Phone → Pair…', { name: pc.name }))
-      else setError(t('Couldn’t reach {name}: {error}', { name: pc.name, error: message }))
+      if (wrong && Number(wrong[1]) > 0) setError({ text: plural(Number(wrong[1]), 'Wrong code · {n} try left', 'Wrong code · {n} tries left') })
+      else if (wrong) setError({ text: t('Wrong code 3 times. The PC shows a new one: type it.') })
+      else if (message === 'stopped') setError({ title: t('Wrong code too many times'), text: t('On the PC: Settings → Phone → Pair… for a new code.') })
+      else if (message === 'not-pairing') setError({ title: t('{name} isn’t showing a code', { name: pc.name }), text: t('On the PC: Settings → Phone → Pair…') })
+      else setError({ title: t('Couldn’t reach {name}', { name: pc.name }), text: message })
     }
   }
 
@@ -550,10 +551,10 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
         </div>
       )}
       {step.kind === 'none' && (
-        <>
-          <p className="dialog-error">{t('No PC found')}</p>
-          <p>{t('On the PC, open SyncR → Settings → Phone → Pair… Both must be on the same Wi-Fi.')}</p>
-        </>
+        <ErrorBox
+          title={t('No PC found')}
+          detail={<>{t('On the PC, open SyncR → Settings → Phone → Pair… Both must be on the same Wi-Fi.')}{error && <div>{error.text}</div>}</>}
+        />
       )}
       {step.kind === 'code' && (
         <>
@@ -567,8 +568,10 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
             autoComplete="one-time-code"
             aria-label={t('Code')}
             disabled={busy}
+            aria-invalid={(error && !error.title) || undefined}
             onChange={(e) => void type(e.target.value)}
           />
+          {error && !error.title && <FieldError>{error.text}</FieldError>}
           {busy && (
             <p className="loading-line">
               <Spinner />
@@ -577,8 +580,7 @@ export function PcPairWindow({ onClose }: { onClose: () => void }) {
           )}
         </>
       )}
-      {error && step.kind !== 'none' && <p className="dialog-error">{error}</p>}
-      {error && step.kind === 'none' && <p className="pair-detail">{error}</p>}
+      {error?.title && <ErrorBox title={error.title} detail={error.text} />}
       <div className="dialog-buttons">
         <button type="button" onClick={onClose}>
           {t('Cancel')}

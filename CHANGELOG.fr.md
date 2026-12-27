@@ -9,7 +9,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** lien collé : son message s’affiche en bas, la liste ne saute plus
 
 **Application**
-- **Amélioré :** erreurs dans les onglets : un cadre clair qui dit pourquoi, avec un bouton pour agir
+- **Amélioré :** erreurs (onglets, fenêtres) : un cadre clair qui dit pourquoi, souvent un bouton pour agir
+- **Amélioré :** code PIN, lien ou date erronés : le champ devient rouge, la raison juste en dessous
 
 ## [3.4.3] - 2026-12-27
 

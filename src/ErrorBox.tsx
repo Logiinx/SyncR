@@ -5,7 +5,8 @@ import Spinner from './Spinner'
 // Something that doesn't work until it's fixed or passes (an account signed out, a list that
 // didn't load): a quiet gray box, only its icon red. What happened, why under it (dim), and a
 // button when one click helps. One look everywhere (user, 2026-12-27, mockup error-messages.html).
-// Something that passes by itself goes in the message at the bottom instead (UndoMessage, `error`).
+// Something that passes by itself goes in the message at the bottom instead (UndoMessage, `error`);
+// something wrong in a field, under that field (FieldError).
 export default function ErrorBox({ title, detail, tooltip, action }: {
   title: ReactNode
   detail?: ReactNode
@@ -26,5 +27,16 @@ export default function ErrorBox({ title, detail, tooltip, action }: {
         </button>
       )}
     </div>
+  )
+}
+
+// What's wrong with a field (wrong PIN, a link that isn't a channel): the field's edge turns red
+// (its `aria-invalid`, index.css), and this goes right under it
+export function FieldError({ children }: { children: ReactNode }) {
+  return (
+    <p className="field-error" role="alert">
+      <CircleAlert size={14} />
+      <span>{children}</span>
+    </p>
   )
 }

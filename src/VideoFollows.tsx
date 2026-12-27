@@ -3,6 +3,8 @@ import { ChevronsRight, Pencil, Trash2, X } from 'lucide-react'
 import PopupBell from './PopupBell'
 import CloseButton from './CloseButton'
 import Dialog from './Dialog'
+import ErrorBox, { FieldError } from './ErrorBox'
+import { FieldProblem } from './fieldProblem'
 import { FormCheck, FormGroupTitle } from './FormParts'
 import InfoTip from './InfoTip'
 import { withIcon } from './richText'
@@ -47,7 +49,7 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
   const [saveMuted, setSaveMuted] = useState(!!follow?.saveMuted)
   const [past, setPast] = useState<PastChoice>('today')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ text: string; field: boolean } | null>(null) // field: about the link, shown under it
   const closed = useClosed()
   const known = follow ?? channel
   const youtube = known ? known.platform === 'youtube' : looksLikeYouTube(link)
@@ -57,7 +59,7 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
     event.preventDefault()
     if (busy || (!known && !link.trim())) return
     setBusy(true)
-    setError('')
+    setError(null)
     // A game typed but not added yet counts, as with Enter: it isn't dropped without a word
     const typed = typedGame.current.trim()
     const allGames = typed && !games.some((game) => sameGame(game, typed)) ? [...games, typed] : games
@@ -71,7 +73,7 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
       }
       if (!closed.current) onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError({ text: e instanceof Error ? e.message : String(e), field: !known && e instanceof FieldProblem })
       setBusy(false)
     }
   }
@@ -81,12 +83,13 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
       <h2>{title}</h2>
       {known ? (
         <p className="video-follow-channel" title={known.name}>{known.name}</p>
-      ) : (
+      ) : (<>
         <label className="video-field">
           {t('Channel link')}
           <input
             autoFocus
             value={link}
+            aria-invalid={error?.field || undefined}
             placeholder={t('name for Twitch, @name for YouTube, or a link')}
             onChange={(e) => setLink(e.target.value)}
             onBlur={() => setLink(tidyChannelLink)}
@@ -97,7 +100,8 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
             }}
           />
         </label>
-      )}
+        {error?.field && <FieldError>{error.text}</FieldError>}
+      </>)}
       <FormGroupTitle>{t('Which videos')}</FormGroupTitle>
       <label className="video-field" htmlFor={`${fieldId}-only`}>
         <span className="video-field-name">
@@ -165,7 +169,7 @@ export function FollowDialog({ follow, startLink, channel, onClose }: { follow?:
           onChange={setSaveMuted}
         />
       )}
-      {error && <p className="dialog-error">{error}</p>}
+      {error && !error.field && <ErrorBox title={follow ? t('Couldn’t save the changes') : t('Couldn’t add this channel')} detail={error.text} />}
       <div className="dialog-buttons">
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <SubmitButton busy={busy} disabled={!known && !link.trim()} label={follow ? t('Save') : t('Add')} />
@@ -390,10 +394,10 @@ export function AddVideosDialog({ places, start, text, onAdded, onClose }: {
         </select>
       </label>
       {skipped.length > 0 && (
-        <div className="dialog-error">
-          {plural(skipped.length, 'Nothing added, {n} link skipped:', 'Nothing added, {n} links skipped:')}
-          <SkippedList skipped={skipped} />
-        </div>
+        <ErrorBox
+          title={plural(skipped.length, 'Nothing added, {n} link skipped', 'Nothing added, {n} links skipped')}
+          detail={<SkippedList skipped={skipped} />}
+        />
       )}
       <div className="dialog-buttons">
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
@@ -426,21 +430,21 @@ export function AddPlaylistDialog({ onAdded, onClose }: { onAdded: (playlistId: 
   const [link, setLink] = useState('')
   const [keepChecking, setKeepChecking] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ text: string; field: boolean } | null>(null) // field: about the link, shown under it
   const closed = useClosed()
 
   async function save(event: FormEvent) {
     event.preventDefault()
     if (busy || !link.trim()) return
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       const id = await addPlaylist(link, keepChecking, () => closed.current)
       if (!id || closed.current) return
       onAdded(id)
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError({ text: e instanceof Error ? e.message : String(e), field: e instanceof FieldProblem })
       setBusy(false)
     }
   }
@@ -450,10 +454,11 @@ export function AddPlaylistDialog({ onAdded, onClose }: { onAdded: (playlistId: 
       <h2>{t('Add a playlist')}</h2>
       <label className="video-field">
         {t('Playlist link')}
-        <input autoFocus value={link} placeholder={t('Paste a YouTube playlist’s link')} onChange={(e) => setLink(e.target.value)} />
+        <input autoFocus value={link} aria-invalid={error?.field || undefined} placeholder={t('Paste a YouTube playlist’s link')} onChange={(e) => setLink(e.target.value)} />
       </label>
+      {error?.field && <FieldError>{error.text}</FieldError>}
       <FormCheck label={t('Check for new videos once a day')} checked={keepChecking} onChange={setKeepChecking} />
-      {error && <p className="dialog-error">{error}</p>}
+      {error && !error.field && <ErrorBox title={t('Couldn’t add this playlist')} detail={error.text} />}
       <div className="dialog-buttons">
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <SubmitButton busy={busy} disabled={!link.trim()} label={t('Add')} />

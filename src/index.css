@@ -7,7 +7,7 @@
   --bg-sunken: #101010; /* sliding switches' track on a page: darker than it (in a window: --bg) */
   /* What floats over the page (windows, menus, pop-up, tooltips, banners). --bg-raised stays for
      things in the page (a tab under the mouse, code blocks, covers loading), so with All black
-     those keep a touch of gray and don't vanish. */
+     those keep a touch of gray and don't vanish. Error boxes use this one too: their edge is enough. */
   --bg-overlay: var(--bg-raised);
   --hover: rgb(255 255 255 / 8%); /* small icon buttons under the mouse, on any background */
   --border: #2a2a2a;
@@ -8734,12 +8734,6 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.dialog .pair-detail {
-  color: var(--text-dim);
-  font-size: 0.9em;
-  overflow-wrap: anywhere;
-}
-
 /* Accounts: a connection set up in another section; the whole row opens it */
 .settings-row.settings-jump {
   width: 100%;
@@ -11044,17 +11038,41 @@ button {
   margin-top: 8px;
 }
 
-/* A window's error line (every window: PIN, new event, add a follow…): small red text, close to
-   the field above it (user, 2026-11-26) */
+/* A field that needs fixing (wrong PIN, wrong link, a date before the start): its edge red, what's
+   wrong right under it (FieldError in ErrorBox.tsx; user, 2026-12-27, mockup error-messages.html 3A) */
+.dialog [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.dialog [aria-invalid='true']:focus {
+  outline-color: var(--error);
+}
+
+.dialog .field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: -10px 0 16px; /* 6 px under the field, which keeps 16 below it */
+  color: var(--error);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.field-error > svg {
+  flex-shrink: 0;
+  margin-top: 1.5px; /* in the middle of its first line */
+}
+
+/* Inside the field's own column (the event window's Last date) */
+.dialog .event-options .field-error {
+  margin: 2px 0 0;
+}
+
+/* A Settings page's error line: small red text under its rows */
 .dialog .dialog-error {
   margin: -4px 0 16px;
   color: var(--error);
   font-size: 0.9em;
-}
-
-/* In place of the window's content (Steam import): no field to tuck under */
-.dialog h2 + .dialog-error {
-  margin-top: 0;
 }
 
 .dialog-buttons button:disabled {
@@ -11685,8 +11703,10 @@ button {
   color: var(--text-dim);
 }
 
-/* Something that doesn't work until it's fixed or passes (ErrorBox.tsx): a quiet gray box, only the
-   icon red. Its button goes under the text when there's no room beside it. */
+/* Something that doesn't work until it's fixed or passes (ErrorBox.tsx): a quiet box, only the icon
+   red. It follows Appearance → Background like windows and menus: a touch lighter than the page,
+   pure black with OLED (user, 2026-12-27, mockup error-themes.html A). Its button is as dark as the
+   page, and goes under the text when there's no room beside it. */
 .error-box {
   display: flex;
   align-items: center;
@@ -11696,7 +11716,7 @@ button {
   padding: 9px 10px 9px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: var(--bg-raised);
+  background: var(--bg-overlay);
   color: var(--text);
   font-size: 14px;
   line-height: 1.4;
@@ -11719,17 +11739,26 @@ button {
   font-size: 12.5px;
 }
 
-/* On a raised background (an open email): darker than it, its button too */
+/* On a raised background (an open email, a window): as dark as a window's fields */
+.mail-reader .error-box,
+.dialog .error-box {
+  background: var(--bg);
+}
+
 .mail-reader .error-box {
   width: min(440px, 100%);
   margin: 0;
-  background: var(--bg);
+}
+
+.dialog .error-box {
+  margin: 0 0 16px;
 }
 
 .error-box > .setting-button {
   display: flex;
   align-items: center;
   gap: 6px;
+  background: var(--bg);
   font-size: 13px;
 }
 
@@ -14894,6 +14923,25 @@ button.history-row.selected {
   flex: none;
   margin-left: auto;
   color: var(--text-dim);
+}
+
+/* In its window's box, narrower: why goes under the link, so neither is cut short */
+.error-box .video-skipped li {
+  flex-direction: column;
+  gap: 0;
+  line-height: 18px;
+}
+
+.error-box .video-skipped li + li {
+  margin-top: 6px;
+}
+
+.error-box .video-skipped-link {
+  max-width: 100%;
+}
+
+.error-box .video-skipped-reason {
+  margin-left: 0;
 }
 
 .video-field-name {

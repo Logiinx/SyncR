@@ -5,6 +5,7 @@ import WindowControls from './WindowControls'
 import SubmitButton from './SubmitButton'
 import SecretField from './SecretField'
 import BackButton from './BackButton'
+import ErrorBox, { FieldError } from './ErrorBox'
 import { openWithKey } from './localDb'
 import { changePin, MAX_TRIES, MIN_PIN_LENGTH, turnPinOff, unlockWithPassphrase, unlockWithPin, wrongTries } from './pinLock'
 
@@ -24,7 +25,7 @@ function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?:
   const [repeat, setRepeat] = useState('')
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ field?: 'first' | 'repeat'; title?: string; text: string } | null>(null) // no field: in a box, with its title
   const inputRef = useRef<HTMLInputElement>(null)
   const pinsLeft = MAX_TRIES - wrongTries()
 
@@ -47,16 +48,21 @@ function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?:
   function wrong(message: string) {
     setBusy(false)
     setValue('')
-    setError(message)
+    setError({ field: 'first', text: message })
     inputRef.current?.focus()
+  }
+
+  function failed(title: string, e: unknown) {
+    setBusy(false)
+    setError({ title, text: e instanceof Error ? e.message : String(e) })
   }
 
   async function submit() {
     if (busy) return
     setError(null)
     if (step === 'new-pin') {
-      if (value.length < MIN_PIN_LENGTH) return setError(t('Use at least {n} characters', { n: MIN_PIN_LENGTH }))
-      if (value !== repeat) return setError(t('The two PINs are different'))
+      if (value.length < MIN_PIN_LENGTH) return setError({ field: 'first', text: t('Use at least {n} characters', { n: MIN_PIN_LENGTH }) })
+      if (value !== repeat) return setError({ field: 'repeat', text: t('The two PINs are different') })
     } else if (!value) return
     setBusy(true)
     try {
@@ -77,8 +83,7 @@ function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?:
       if (step === 'passphrase') go('new-pin')
       else onUnlocked()
     } catch (e) {
-      setBusy(false)
-      setError(e instanceof Error ? e.message : String(e))
+      failed(step === 'new-pin' ? t('Couldn’t change your PIN') : t('Couldn’t unlock SyncR'), e)
     }
   }
 
@@ -89,12 +94,13 @@ function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?:
       await turnPinOff()
       onUnlocked()
     } catch (e) {
-      setBusy(false)
-      setError(e instanceof Error ? e.message : String(e))
+      failed(t('Couldn’t turn off the PIN lock'), e)
     }
   }
 
   const toggle = () => setVisible(!visible)
+  const invalid = error?.field === 'first'
+  const underFirst = invalid && <FieldError>{error.text}</FieldError>
 
   return (
     <div className="lock-screen">
@@ -113,7 +119,8 @@ function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?:
             <>
               <Lock className="lock-icon" size={34} strokeWidth={1.5} />
               <h2>{t('SyncR is locked')}</h2>
-              <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('PIN')} autoComplete="current-password" visible={visible} onToggle={toggle} />
+              <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('PIN')} autoComplete="current-password" visible={visible} onToggle={toggle} invalid={invalid} />
+              {underFirst}
             </>
           )}
           {step === 'passphrase' && (
@@ -121,7 +128,8 @@ function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?:
               <KeyRound className="lock-icon" size={34} strokeWidth={1.5} />
               <h2>{t('Enter your passphrase')}</h2>
               <p>{pinsLeft > 0 ? t('Your sync passphrase opens your notes too.') : t('Too many wrong PINs. Your sync passphrase opens your notes.')}</p>
-              <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('Passphrase')} autoComplete="current-password" visible={visible} onToggle={toggle} />
+              <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('Passphrase')} autoComplete="current-password" visible={visible} onToggle={toggle} invalid={invalid} />
+              {underFirst}
             </>
           )}
           {step === 'new-pin' && (
@@ -129,19 +137,22 @@ function LockScreen({ onUnlocked, running }: { onUnlocked: () => void; running?:
               <LockOpen className="lock-icon open" size={34} strokeWidth={1.5} />
               <h2>{t('Choose a new PIN')}</h2>
               <p>{t('At least {n} characters, digits or letters.', { n: MIN_PIN_LENGTH })}</p>
-              <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('New PIN')} autoComplete="new-password" visible={visible} onToggle={toggle} />
+              <SecretField inputRef={inputRef} value={value} onChange={setValue} placeholder={t('New PIN')} autoComplete="new-password" visible={visible} onToggle={toggle} invalid={invalid} />
+              {underFirst}
               <input
                 type={visible ? 'text' : 'password'}
                 value={repeat}
                 placeholder={t('Repeat PIN')}
                 autoComplete="new-password"
                 spellCheck={false}
+                aria-invalid={error?.field === 'repeat' || undefined}
                 onChange={(e) => setRepeat(e.target.value)}
               />
+              {error?.field === 'repeat' && <FieldError>{error.text}</FieldError>}
             </>
           )}
 
-          {error && <p className="dialog-error">{error}</p>}
+          {error && !error.field && <ErrorBox title={error.title} detail={error.text} />}
 
           <div className="dialog-buttons">
             <SubmitButton

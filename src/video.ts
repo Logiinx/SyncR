@@ -2,6 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alertMarkId, changed, db, type AddedVideo, type PlaylistEpisode, type VideoFollow, type VideoMark, type VideoPlace, type VideoRow } from './db'
+import { FieldProblem } from './fieldProblem'
 import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
@@ -118,10 +119,10 @@ export async function findChannel(typed: string): Promise<VideoChannel> {
   const answer = await response.json().catch(() => null)
   if (response.ok && answer?.id) return answer
   // i18n-ok: the Worker's answer, not shown
-  if (answer?.error === 'not-a-channel') throw new Error(t('This isn’t a channel. Write name for Twitch or @name for YouTube, or paste the channel’s link.'))
+  if (answer?.error === 'not-a-channel') throw new FieldProblem(t('This isn’t a channel. Write name for Twitch or @name for YouTube, or paste the channel’s link.'))
   // i18n-ok: the Worker's answer, not shown
-  if (answer?.error === 'channel-not-found') throw new Error(t('No channel found at this link'))
-  throw new Error(t('Couldn’t look up this channel: {error}', { error: answer?.error ?? response.status }))
+  if (answer?.error === 'channel-not-found') throw new FieldProblem(t('No channel found at this link'))
+  throw new Error(String(answer?.error ?? response.status))
 }
 
 export const looksLikeYouTube = (link: string) => /youtu|^\s*@/i.test(link)
@@ -173,7 +174,7 @@ function startOf(past: PastChoice) {
 
 export async function addFollow(channel: VideoChannel, settings: FollowSettings, past: PastChoice) {
   const same = await db.videoFollows.filter((follow) => !follow.deleted && follow.platform === channel.platform && follow.channelId === channel.id).first()
-  if (same) throw new Error(t('You already follow {name}', { name: same.name }))
+  if (same) throw new FieldProblem(t('You already follow {name}', { name: same.name }))
   await db.videoFollows.add({
     ...settings,
     id: crypto.randomUUID(),

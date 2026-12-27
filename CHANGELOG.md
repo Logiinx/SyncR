@@ -9,7 +9,8 @@ All notable changes to SyncR. Newest version first.
 - **Better:** a pasted link: its message shows at the bottom, the list no longer jumps
 
 **App**
-- **Better:** errors in the tabs: a clear box that says why, with a button to fix it
+- **Better:** errors in tabs and windows: a clear box that says why, often a button to fix it
+- **Better:** a wrong PIN, link or date: its field turns red, the reason right under it
 
 ## [3.4.3] - 2026-12-27
 

@@ -4,6 +4,7 @@ import SubmitButton from './SubmitButton'
 import Window from './Window'
 import Cover from './GameCover'
 import Spinner from './Spinner'
+import ErrorBox from './ErrorBox'
 import { db } from './db'
 import { addGame } from './games'
 import { gamesBySteamIds, type FoundGame } from './igdb'
@@ -25,7 +26,8 @@ interface Row {
 
 export default function SteamImport({ onClose }: { onClose: () => void }) {
   const [rows, setRows] = useState<Row[] | null>(null) // null while loading
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; saving?: boolean } | null>(null)
+  const [tries, setTries] = useState(0) // "Try again" loads once more
   const [skipped, setSkipped] = useState<Set<number>>(new Set())
   const [ticked, setTicked] = useState<Set<number>>(new Set())
   const [showSkipped, setShowSkipped] = useState(false)
@@ -52,14 +54,14 @@ export default function SteamImport({ onClose }: { onClose: () => void }) {
         setTicked(new Set(found.filter((r) => r.game && r.minutes >= TICKED_FROM && !skippedIds.includes(r.appId)).map((r) => r.appId)))
         setRows(found)
       } catch (e) {
-        if (current) setError(e instanceof Error ? e.message : String(e))
+        if (current) setError({ text: e instanceof Error ? e.message : String(e) })
       }
     }
     load()
     return () => {
       current = false
     }
-  }, [])
+  }, [tries])
 
   const shown = rows?.filter((r) => showSkipped || !skipped.has(r.appId)) ?? []
   const skippedCount = rows?.filter((r) => skipped.has(r.appId)).length ?? 0
@@ -91,7 +93,7 @@ export default function SteamImport({ onClose }: { onClose: () => void }) {
       await saveSkipped([...nextSkipped])
     } catch (e) {
       // Shown in place of the list; games already added stay (a new import skips them)
-      setError(t('Saving failed: {error}', { error: e instanceof Error ? e.message : String(e) }))
+      setError({ text: e instanceof Error ? e.message : String(e), saving: true })
       setBusy(false)
       return
     }
@@ -106,7 +108,11 @@ export default function SteamImport({ onClose }: { onClose: () => void }) {
       {/* A window that asks something: Cancel at the bottom, no ✕ (user, 2026-11-26) */}
       <h2>{t('Import from Steam')}</h2>
       {error ? (
-        <p className="dialog-error">{error}</p>
+        <ErrorBox
+          title={error.saving ? t('Couldn’t add all the games') : t('Couldn’t load your Steam games')}
+          detail={error.text}
+          action={error.saving ? undefined : { label: t('Try again'), onClick: () => { setError(null); setTries(tries + 1) } }}
+        />
       ) : !rows ? (
         <p className="loading-line">
           <Spinner /> {t('Loading your Steam games…')}

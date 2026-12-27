@@ -861,8 +861,8 @@ export const settings = {
   'Wrong code 3 times: here’s a new one': 'Code erroné 3 fois : en voici un nouveau',
   'Your firewall may ask once: allow SyncR': 'Votre pare-feu peut demander : autorisez SyncR',
   'Wrong code too many times. Click Pair… for a new code.': 'Code erroné trop de fois. Cliquez sur Associer… pour un nouveau code.',
-  'Wrong code too many times. On the PC: Settings → Phone → Pair… for a new code.':
-    'Code erroné trop de fois. Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
+  'Wrong code too many times': 'Code erroné trop de fois',
+  'On the PC: Settings → Phone → Pair… for a new code.': 'Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
   'The code expired. Click Pair… for a new one.': 'Le code a expiré. Cliquez sur Associer… pour en avoir un nouveau.',
   'Another SyncR on this PC is using the connection. Close it, then try again.': 'Un autre SyncR sur ce PC utilise la connexion. Fermez-le, puis réessayez.',
   'Pair with {name}': 'Associer à {name}',
@@ -879,8 +879,9 @@ export const settings = {
   'Wrong code · {n} try left': 'Code erroné · {n} essai restant',
   'Wrong code · {n} tries left': 'Code erroné · {n} essais restants',
   'Wrong code 3 times. The PC shows a new one: type it.': 'Code erroné 3 fois. Le PC en affiche un nouveau : tapez-le.',
-  '{name} isn’t showing a code. On the PC: Settings → Phone → Pair…': '{name} n’affiche pas de code. Sur le PC : Paramètres → Téléphone → Associer…',
-  'Couldn’t reach {name}: {error}': 'Impossible de joindre {name} : {error}',
+  '{name} isn’t showing a code': '{name} n’affiche pas de code',
+  'On the PC: Settings → Phone → Pair…': 'Sur le PC : Paramètres → Téléphone → Associer…',
+  'Couldn’t reach {name}': 'Impossible de joindre {name}',
   'Not paired · forgotten on {name}': 'Non associé · oublié sur {name}',
   'Not connected · last seen {time}': 'Non connecté · vu à {time}',
   'Not connected · last seen {date}': 'Non connecté · vu le {date}',
@@ -958,8 +959,7 @@ export const settings = {
   'Couldn’t change Explorer’s Send to menu: {error}': 'Impossible de modifier le menu Envoyer vers de l’Explorateur : {error}',
   'Paired for now, but Windows couldn’t store the pairing: pair the phone again after the next start.':
     'Associé pour l’instant, mais Windows n’a pas pu enregistrer l’association : associez à nouveau le téléphone après le prochain démarrage.',
-  'Android couldn’t store the pairing. On the PC: Settings → Phone → Pair… for a new code.':
-    'Android n’a pas pu enregistrer l’association. Sur le PC : Paramètres → Téléphone → Associer… pour un nouveau code.',
+  'Android couldn’t store the pairing': 'Android n’a pas pu enregistrer l’association',
   // Settings → Phone → Notifications (PhoneAppsSettings.tsx)
   'Notifications': 'Notifications',
   'Shows your phone’s notifications on this PC, in the {phone} list of the title bar, and in the pop-up for apps with the bell. Only the apps you pick below are sent, plus incoming phone calls. First turn on notification access on the phone: SyncR → Settings → PC.':

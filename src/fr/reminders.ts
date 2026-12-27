@@ -51,8 +51,8 @@ export const reminders = {
   'After … times': 'Après … fois',
   'Last date': 'Dernière date',
   'Number of times': 'Nombre de fois',
-  'The last date is before the start.': 'La dernière date est avant le début.',
-  'Number of times: a whole number from 1 to {max}.': 'Nombre de fois : un nombre entier de 1 à {max}.',
+  'Before the start date': 'Avant la date de début',
+  'A whole number from 1 to {max}': 'Un nombre entier de 1 à {max}',
   '+ Add notes': '+ Ajouter des notes',
   Save: 'Enregistrer',
   Add: 'Ajouter',
@@ -107,6 +107,7 @@ export const reminders = {
   'Moved to {when}': 'Déplacé au {when}',
   'Couldn’t move the event': 'Impossible de déplacer l’événement',
   'Couldn’t save the event': 'Impossible d’enregistrer l’événement',
+  'Couldn’t load the series': 'Impossible de charger la série',
 
   // "Remind me…" on a note, a card or an email, and the way back in the event's preview
   'Remind me…': 'Me le rappeler…',
