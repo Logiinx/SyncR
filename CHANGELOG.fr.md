@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** un lien collé dans le Board s’ouvrait aussi dans l’onglet Vidéo
 
 **Application**
+- **Nouveau :** Overlay de performances → Enregistrements : comment vos jeux tournent, désactivé au départ (PC uniquement)
 - **Amélioré :** erreurs (onglets, fenêtres) : un cadre clair qui dit pourquoi, souvent un bouton pour agir
 - **Amélioré :** code PIN, lien ou date erronés : le champ devient rouge, la raison juste en dessous
 - **Amélioré :** petites erreurs (Paramètres, cartes) : une icône rouge devant

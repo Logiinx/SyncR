@@ -24,6 +24,7 @@
 // "Limited by": what holds the frames per second back, found out in performance_coach.rs from the pictures
 // counted and the graphics card's load (look: .claude/mockups/performance-overlay-limited-by.html, 1A and 2A).
 // The coach: a box under the line that says what to change in the game's settings (performance_coach_box.rs).
+// Recordings (off at first): what it counts and what the coach says, in small files (performance_record.rs).
 // Its own thread, with a hidden window that looks for a game each second: it runs only while the
 // module is on.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -38,13 +39,14 @@ use crate::keyboard_language::{app_of, OpenApp};
 use crate::mouse_battery::gdi::Canvas;
 use crate::performance_coach::{Limit, Limits};
 use crate::performance_coach_box::{self as coach, Say, Talk};
+use crate::performance_record::{self as record, Recorder, Said as Noted, Sample};
 use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, other_monitor, whole_area};
 use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use windows::Win32::Graphics::Direct2D::Common::{
   D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN, D2D1_PIXEL_FORMAT, D2D_RECT_F,
 };
@@ -61,6 +63,7 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, MonitorFromWindow, AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HMONITOR, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
@@ -153,6 +156,7 @@ pub struct Config {
   always: bool, // also while other windows cover the game, or it's minimized
   background: u32, // how solid its box is, in %
   hide_from_capture: bool, // recordings and screenshots don't see it
+  record: bool, // what is counted goes in files (performance_record.rs)
   apps: Vec<App>, // added by hand
   coach: coach::Config,
   words: Words,
@@ -178,7 +182,7 @@ enum Reading {
 
 impl Config {
   fn finds_limit(&self) -> bool {
-    self.coach.on || self.line.contains(&Reading::LimitedBy) || self.unfolded.contains(&Reading::LimitedBy)
+    self.coach.on || self.record || self.line.contains(&Reading::LimitedBy) || self.unfolded.contains(&Reading::LimitedBy)
   }
 }
 
@@ -291,6 +295,40 @@ pub fn performance_overlay_config(app: tauri::AppHandle, config: Config) {
   if controller != 0 {
     unsafe { PostMessageW(controller as HWND, WM_CLOSE, 0, 0) };
   }
+}
+
+// --- The recordings, on the page (recordings.ts) ---
+
+const RECORDED: [&str; 5] = ["gpuLoad", "gpuClock", "gpuPower", "gpuMemUsed", "cpuLoad"]; // read while recording
+
+fn recordings_folder(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("game-recordings"))
+}
+
+// "2026-12-27 21:14:03"
+fn local_time() -> String {
+  let mut now = Default::default();
+  unsafe { GetLocalTime(&mut now) };
+  format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond)
+}
+
+#[tauri::command]
+pub async fn performance_recordings(app: tauri::AppHandle) -> Result<record::Saved, String> {
+  let folder = recordings_folder(&app)?;
+  crate::phone_service::off_main(move || record::saved(&folder)).await
+}
+
+#[tauri::command]
+pub async fn performance_recordings_open(app: tauri::AppHandle) -> Result<(), String> {
+  use tauri_plugin_opener::OpenerExt;
+  let folder = recordings_folder(&app)?;
+  app.opener().open_path(folder.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn performance_recordings_delete(app: tauri::AppHandle) -> Result<(), String> {
+  let folder = recordings_folder(&app)?;
+  crate::phone_service::off_main(move || record::delete_all(&folder).map_err(|e| e.to_string())).await?
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -531,6 +569,7 @@ struct Local {
   dlss: dlss::Reader,
   game: Option<Game>,
   kept: Option<Kept>,
+  recorder: Recorder,
   choice: Choice,
   aside: Option<Choice>, // the game's before this one, for when it's back in front
   overlay: HWND, // null: not made yet
@@ -638,7 +677,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, hardware: ForOverlay::new(&app), app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), aside: None, overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, hardware: ForOverlay::new(&app), recorder: Recorder::new(recordings_folder(&app).ok(), app.package_info().version.to_string()), app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), aside: None, overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -731,8 +770,14 @@ fn tick() {
     let Some(local) = local.as_mut() else { return };
     let Some(config) = lock().config.clone() else { return }; // turned off: its WM_CLOSE is on the way
     let count_every = config.every_ms.clamp(100, COUNT_EVERY);
-    if !local.count(&config, count_every) {
+    let counted = local.count(&config, count_every);
+    if !counted {
       local.hide();
+    }
+    if config.record {
+      local.recorder.save(Instant::now(), !counted);
+    } else {
+      local.recorder.end();
     }
     if let Some(report) = local.choice.talk.as_mut().and_then(Talk::report) {
       let _ = local.app.emit_to("main", "coach-game", report);
@@ -820,6 +865,13 @@ impl Local {
     let load = "gpuLoad";
     if self.shown.is_some() && config.finds_limit() && !sensors.contains(&load) {
       sensors.push(load);
+    }
+    if self.shown.is_some() && config.record {
+      for sensor in RECORDED {
+        if !sensors.contains(&sensor) {
+          sensors.push(sensor);
+        }
+      }
     }
     self.hardware.ask(sensors);
   }
@@ -964,9 +1016,54 @@ impl Local {
     // count early is on time: the timer is never exact.
     let wait = Duration::from_millis(u64::from(config.every_ms.saturating_sub(count_every / 2)));
     if !game.numbers.as_ref().is_some_and(|numbers| !stopped(&numbers.count) && numbers.real.is_some() == real.is_some() && numbers.since.elapsed() < wait) {
-      game.numbers = Some(Numbers { count, real, since: Instant::now() });
+      game.numbers = Some(Numbers { count: count.clone(), real, since: Instant::now() });
     }
-    game.playing && self.show(window, config).is_some()
+    let playing = game.playing;
+    if playing && config.record {
+      self.record(window, program, &count);
+    }
+    playing && self.show(window, config).is_some()
+  }
+
+  // This count and what was made of it, in the game's file. Not for a browser or a player of the page's list.
+  fn record(&mut self, window: HWND, program: u32, count: &Count) {
+    let (Some(game), now) = (&self.game, Instant::now()) else { return };
+    if !self.recorder.follows(program) {
+      let Some((_, exe, _)) = app_of(window).filter(|(_, exe, _)| !not_a_game(exe)) else { return };
+      self.recorder.begin(program, &exe, &local_time(), now);
+    }
+    let hardware = self.hardware.readings();
+    self.recorder.count(now, &Sample {
+      front: process_of(unsafe { GetForegroundWindow() }) == process_of(window),
+      shown: count.shown,
+      real: count.real,
+      load: hardware.gpu_load,
+      clock: hardware.gpu_clock,
+      watts: hardware.gpu_power,
+      memory: hardware.gpu_memory,
+      cpu: hardware.cpu_load,
+      waits: &count.waits,
+    });
+    self.recorder.say(Noted::Limit, now, game.limits.now.map_or("-", Limit::name).to_string());
+    if let Some(talk) = &self.choice.talk {
+      self.recorder.say(Noted::Aim, now, talk.aims());
+      self.recorder.say(Noted::Coach, now, talk.thinks());
+    }
+    let path = || crate::window_layout::program(window).map(|(_, path)| String::from_utf16_lossy(&path).into());
+    let dlss = match self.dlss.read(game.draws, path) {
+      None => "-".to_string(),
+      Some(Dlss::Off) => "off".to_string(),
+      Some(Dlss::On { ray_reconstruction, version, preset }) => {
+        let version = version.map_or("-".to_string(), |(major, minor)| format!("{major}.{minor}"));
+        let preset = match preset {
+          Preset::Forced(letter) => letter.to_string(),
+          Preset::Own => "own".to_string(),
+          Preset::Unknown => "-".to_string(),
+        };
+        format!("{} {version} {preset}", if ray_reconstruction { "rr" } else { "on" })
+      }
+    };
+    self.recorder.say(Noted::Dlss, now, dlss);
   }
 
   // Unfolded or with all its readings only where it fits: a small window keeps the short line alone,
@@ -1726,7 +1823,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"record":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit"}}"#;
     let mut sent: serde_json::Value = serde_json::from_str(sent).unwrap();
     sent["coach"] = serde_json::from_str(&coach::tests::sent(false, "")).unwrap();
     serde_json::from_value(sent).unwrap()
@@ -1741,14 +1838,14 @@ mod tests {
   }
 
   const COUNT: Count = Count { shown: 160.0, real: Some(80.0), low1: Some(128.4), low01: None, waits: Vec::new() };
-  const NOTHING: ForOverlayReadings = ForOverlayReadings { cpu_temp: None, cpu_load: None, gpu_temp: None, gpu_load: None, gpu_memory: None, no_gpu: false };
+  const NOTHING: ForOverlayReadings = ForOverlayReadings { cpu_temp: None, cpu_load: None, gpu_temp: None, gpu_load: None, gpu_memory: None, gpu_clock: None, gpu_power: None, no_gpu: false };
   const ALL: [Reading; 12] = [
     Reading::Real, Reading::Low1, Reading::Low01, Reading::Time, Reading::Graph, Reading::DlssVersion, Reading::DlssPreset,
     Reading::CpuTemp, Reading::CpuLoad, Reading::GpuTemp, Reading::GpuLoad, Reading::GpuMemUsed,
   ];
 
   fn hardware(celsius: f64) -> ForOverlayReadings {
-    ForOverlayReadings { cpu_temp: Some(celsius), cpu_load: Some(41.2), gpu_temp: Some(celsius - 4.0), gpu_load: Some(97.0), gpu_memory: Some((11.2 * GB, 15.92 * GB)), no_gpu: false }
+    ForOverlayReadings { cpu_temp: Some(celsius), cpu_load: Some(41.2), gpu_temp: Some(celsius - 4.0), gpu_load: Some(97.0), gpu_memory: Some((11.2 * GB, 15.92 * GB)), gpu_clock: None, gpu_power: None, no_gpu: false }
   }
 
   #[test]

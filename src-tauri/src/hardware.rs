@@ -130,6 +130,8 @@ pub struct ForOverlayReadings {
   pub gpu_temp: Option<f64>,
   pub gpu_load: Option<f64>,
   pub gpu_memory: Option<(f64, f64)>, // used, in total: the whole card's
+  pub gpu_clock: Option<f64>,
+  pub gpu_power: Option<f64>,
   pub no_gpu: bool,                   // no NVIDIA card
 }
 
@@ -307,6 +309,8 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
           gpu_temp: readings.gpu_temp,
           gpu_load: readings.gpu_load,
           gpu_memory: readings.gpu_mem_used.zip(readings.gpu_mem_total),
+          gpu_clock: readings.gpu_clock,
+          gpu_power: readings.gpu_power,
           no_gpu: matches!(nvml.opened, Some(None)),
         });
       }
@@ -319,6 +323,8 @@ fn run(app: AppHandle, receiver: Receiver<bool>, id: u64) {
       readings.cpu_temp_state = readings.cpu_temp_state.filter(|_| asked("cpuTemp") || asked("cpuPower"));
       readings.gpu_load = readings.gpu_load.filter(|_| asked("gpuLoad"));
       readings.gpu_temp = readings.gpu_temp.filter(|_| asked("gpuTemp"));
+      readings.gpu_clock = readings.gpu_clock.filter(|_| asked("gpuClock"));
+      readings.gpu_power = readings.gpu_power.filter(|_| asked("gpuPower"));
       readings.gpu_mem_used = readings.gpu_mem_used.filter(|_| asked("gpuMemUsed"));
       readings.gpu_mem_total = readings.gpu_mem_total.filter(|_| asked("gpuMemUsed"));
       // Checked and saved under one lock, so turning off (which empties it) can't come in between

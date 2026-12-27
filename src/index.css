@@ -8331,6 +8331,12 @@ button {
   padding-inline: 8px;
 }
 
+/* Two buttons side by side (Performance overlay → Saved): as wide as their words */
+.settings-row-control:has(> .setting-button + .setting-button) > .setting-button {
+  width: auto;
+  padding-inline: 12px;
+}
+
 /* Beside a switch (6 px apart): both together fill one control's width */
 .settings-row-control > .setting-button:has(+ input[type='checkbox']) {
   width: calc(var(--settings-control) - 42px);

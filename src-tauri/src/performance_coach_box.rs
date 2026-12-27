@@ -169,6 +169,24 @@ impl Talk {
     self.result = result;
   }
 
+  // For the recordings (performance_record.rs): what the game aims for, then what the coach thinks of it:
+  // its advice (and "far": a lot), the result, whether a frame limit holds it, stutters, found, its box open
+  pub fn aims(&self) -> String {
+    match self.coach.aim() {
+      Aim::Looks { least, ideal } => format!("looks {least:.0} {ideal:.0}"),
+      Aim::Highest => "highest".to_string(),
+    }
+  }
+
+  pub fn thinks(&self) -> String {
+    let coach = &self.coach;
+    let name = |verdict: Option<Verdict>| verdict.map_or("-", Verdict::name);
+    let stutters = coach.stuttering().map_or("calm", |lasts| if lasts { "still" } else { "stutters" });
+    let is = |yes: bool, word: &'static str| if yes { word } else { "" };
+    let more = [is(coach.far(), " far"), is(coach.limited(), " limited"), is(coach.found(), " found"), is(self.open, " open")].concat();
+    format!("{} {} {stutters}{more}", name(coach.advice()), name(coach.result()))
+  }
+
   pub fn is_open(&self) -> bool {
     self.open
   }

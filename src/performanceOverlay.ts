@@ -35,6 +35,7 @@ export interface PerformanceOverlaySettings {
   always: boolean // also while other windows cover the game, or it's minimized
   background: number // how solid its box is, in % (BACKGROUNDS)
   hideFromCapture: boolean // recordings and screenshots don't see it
+  record: boolean // what the coach sees and says is saved (recordings.ts)
 }
 
 // An app added by hand: over it whatever it is (on), or never (off)
@@ -72,6 +73,7 @@ const DEFAULTS: PerformanceOverlaySettings = {
   always: false,
   background: 80,
   hideFromCapture: false,
+  record: false,
 }
 
 // The switches there were before each reading had its two checkboxes (2026-12-24)

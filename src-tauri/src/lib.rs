@@ -29,6 +29,8 @@ mod performance_coach_box;
 #[cfg(windows)]
 mod performance_overlay;
 #[cfg(windows)]
+mod performance_record;
+#[cfg(windows)]
 mod quick_card;
 #[cfg(windows)]
 mod app_lock;
@@ -773,6 +775,9 @@ pub fn run() {
       hardware::widget::hardware_widget,
       performance_overlay::performance_overlay_config,
       performance_overlay::performance_overlay_pick_app,
+      performance_overlay::performance_recordings,
+      performance_overlay::performance_recordings_open,
+      performance_overlay::performance_recordings_delete,
       widget_menu::widget_menu,
       widget_menu::hardware_graph_apps,
       phone_service::pc::phone_pair_start,

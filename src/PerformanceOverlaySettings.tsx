@@ -6,6 +6,7 @@ import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
 import CoachSettings from './CoachSettings'
+import RecordingSettings from './RecordingSettings'
 import ShortcutRow from './ShortcutRow'
 import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import { DrawnGroup } from './SettingsDrawings'
@@ -40,6 +41,7 @@ export default function PerformanceOverlaySection() {
       <SettingsPart disabled={!settings.on}>
         <Column />
         <CoachSettings />
+        <RecordingSettings />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
         <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it.')} about={t('Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
         <ShortcutRow id="hideOverlay" label={t('Hide it')} desc={t('Until you press again, or the next game.')} />
