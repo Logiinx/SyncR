@@ -11249,6 +11249,33 @@ button.update-chip.done:hover {
   font-size: 12.5px;
 }
 
+/* The small shield next to what needs it, and at the end of a module's line in the list */
+.helper-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-left: 6px;
+  vertical-align: middle;
+  color: var(--text-dim);
+}
+
+.settings-part:disabled .helper-mark {
+  color: var(--text-faint);
+}
+
+.helper-mark.broken,
+.settings-nav-item .helper-mark.broken svg {
+  color: var(--text-orange);
+}
+
+.settings-nav-item .helper-mark {
+  margin-left: auto;
+}
+
+.helper-mark-state {
+  display: block;
+  color: var(--text-orange);
+}
+
 /* A narrow window: only the icon, here also while all is fine */
 @media (max-width: 699px) {
   .helper-chip:not(.ready, .failed) > span {

@@ -37,7 +37,7 @@ import VideoRulesPage from './VideoRulesPage'
 import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
 import PerformanceOverlaySection from './PerformanceOverlaySettings'
-import AdminHelperButton from './AdminHelperButton'
+import AdminHelperButton, { HelperListMark } from './AdminHelperButton'
 import { ScreenWindowsIcon, SpotifyIcon } from './settingsIcons'
 import SpotifySection from './SpotifySettings'
 import SyncSection from './SyncSettings'
@@ -949,6 +949,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
                     onClick={() => openSection(id)}
                   >
                     <Icon size={15} /> {name}
+                    <HelperListMark section={id} />
                   </button>
                 </Fragment>
               ))}

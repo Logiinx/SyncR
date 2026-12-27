@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** Settings: a small shield marks what needs the admin helper, orange if it’s off (PC only)
 - **Changed:** Settings: the admin helper is a button by the search box, on every page (PC only)
 - **Fixed:** the game coach no longer takes a slower scene for stutters (PC only)
 - **Fixed:** the game coach sees stutters with frame generation on too (PC only)

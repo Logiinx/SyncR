@@ -14,7 +14,7 @@ function HelperUpdateButton() {
   const [needed, setNeeded] = useState(false)
   const [working, setWorking] = useState(false) // its own button was pressed
   const { state, asking, failed } = useKnownAdminHelper()
-  const missing = useHelperMissing()
+  const missing = useMissing()
 
   useEffect(() => {
     if (isPcApp()) void helperOutdated().then((outdated) => outdated && setNeeded(true))
@@ -56,17 +56,27 @@ function HelperUpdateButton() {
   )
 }
 
-// What doesn't work without the helper, among the modules that are on (also: whether its button in
-// Settings turns blue, AdminHelperButton.tsx)
-export function useHelperMissing() {
+// The modules that are on and use the helper, by their section in Settings (also for its button and
+// shields there, AdminHelperButton.tsx)
+export function useHelperUsers(): Record<string, boolean> {
   const overlay = usePerformanceOverlay()
   const hardware = useHardware()
   const layout = useWindowLayout()
+  return {
+    hardware: hardware.on && (hardware.shown.includes('cpuTemp') || hardware.shown.includes('cpuPower')),
+    'performance-overlay': overlay.on,
+    'window-layout': layout.on,
+  }
+}
+
+// What doesn't work in them without it
+function useMissing() {
+  const users = useHelperUsers()
+  const { shown } = useHardware()
   const missing: string[] = []
-  if (overlay.on) missing.push(t('no frames per second'))
-  if (hardware.on && hardware.shown.includes('cpuTemp')) missing.push(t('no CPU temperature'))
-  else if (hardware.on && hardware.shown.includes('cpuPower')) missing.push(t('no CPU power'))
-  if (layout.on) missing.push(t('administrator apps aren’t moved'))
+  if (users['performance-overlay']) missing.push(t('no frames per second'))
+  if (users.hardware) missing.push(shown.includes('cpuTemp') ? t('no CPU temperature') : t('no CPU power'))
+  if (users['window-layout']) missing.push(t('administrator apps aren’t moved'))
   return missing
 }
 

@@ -792,6 +792,8 @@ export const settings = {
   '{used} / {total} GB': '{used} / {total} Go',
   '{n} GB': '{n} Go',
   'Admin helper': 'Assistant administrateur',
+  'Needs the admin helper': 'Requiert l’assistant administrateur',
+  'Needs the admin helper, for the windows of administrator apps': 'Requiert l’assistant administrateur, pour les fenêtres des applications administrateur',
   'Set up admin helper': 'Installer l’assistant administrateur',
   'Start admin helper': 'Démarrer l’assistant administrateur',
   'Update admin helper': 'Mettre à jour l’assistant administrateur',

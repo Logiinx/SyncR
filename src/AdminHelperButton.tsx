@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { Cpu, Gauge, Shield, TriangleAlert } from 'lucide-react'
 import { askAdmin, useAdminHelper, type HelperState } from './adminHelper'
-import { useHelperMissing } from './HelperUpdateButton'
+import { useHelperUsers } from './HelperUpdateButton'
 import { t } from './i18n'
+import { HoverTip } from './InfoTip'
 import type { StateTone } from './SettingsCard'
 import { ScreenWindowsIcon } from './settingsIcons'
 import { DropBox, boxPlace, type BoxPlace } from './UpdateChip'
@@ -14,10 +15,10 @@ import { DropBox, boxPlace, type BoxPlace } from './UpdateChip'
 // or no PawnIO).
 function AdminHelperButton() {
   const { state, asking, failed } = useAdminHelper()
-  const needed = useHelperMissing().length > 0
+  const needed = Object.values(useHelperUsers()).includes(true)
   const button = useRef<HTMLButtonElement>(null)
   const [place, setPlace] = useState<BoxPlace | null>(null)
-  if (!state || state === 'unsupported' || state === 'noPawnio') return null
+  if (!state || hidden(state)) return null
 
   // Settings keeps the focus, so Escape closes it next
   const close = () => {
@@ -76,6 +77,37 @@ function AdminHelperButton() {
       )}
     </>
   )
+}
+
+const hidden = (state: HelperState) => state === 'unsupported' || state === 'noPawnio'
+
+// The small shield next to what needs the helper: a setting's or a module's name (user, 2026-12-27,
+// mockup .claude/mockups/admin-helper-marks.html, C). Gray, orange while the module is on and the
+// helper doesn't work. Hovering it says why.
+export function HelperMark({ on, tip }: { on: boolean; tip?: string }) {
+  const { state, failed } = useAdminHelper()
+  if (!state || hidden(state)) return null
+  const broken = on && state !== 'ok'
+  return (
+    <HoverTip
+      className={`helper-mark${broken ? ' broken' : ''}`}
+      tip={() => (
+        <>
+          {tip ?? t('Needs the admin helper')}
+          {state !== 'ok' && <span className="helper-mark-state">{failed ? t('Setup failed') : stateName(state)}</span>}
+        </>
+      )}
+    >
+      <Shield size={13} role="img" aria-label={t('Needs the admin helper')} />
+    </HoverTip>
+  )
+}
+
+// In the list of sections: only while it's orange
+export function HelperListMark({ section }: { section: string }) {
+  const { state } = useAdminHelper()
+  const on = useHelperUsers()[section]
+  return on && state !== 'ok' ? <HelperMark on /> : null
 }
 
 function fixName(state: HelperState) {

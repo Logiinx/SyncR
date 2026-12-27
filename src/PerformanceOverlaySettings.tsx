@@ -1,6 +1,7 @@
 import { Fragment, useEffect } from 'react'
 import AddAppRow from './AddAppRow'
 import { useAdminHelper } from './adminHelper'
+import { HelperMark } from './AdminHelperButton'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
@@ -30,6 +31,7 @@ export default function PerformanceOverlaySection() {
     <>
       <ModuleSwitch
         name={t('Performance overlay')}
+        mark={<HelperMark on={settings.on} />}
         desc={impossible ? t('Needs the admin helper, which can’t run on this PC.') : t('Frames per second, over your full screen games.')}
         about={t('Two numbers when a game generates frames (DLSS and others): all of them, then the real ones. It can’t show over a game in exclusive full screen: choose borderless in the game’s settings.')}
         on={settings.on}

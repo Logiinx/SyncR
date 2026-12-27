@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAdminHelper, type HelperState } from './adminHelper'
-import { helperTone } from './AdminHelperButton'
+import { HelperMark, helperTone } from './AdminHelperButton'
 import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import { decimal, percentText, secondsText, t } from './i18n'
 import {
@@ -44,6 +44,7 @@ export default function HardwareSection() {
     <SettingRow
       key={sensor}
       label={sensorLabel(sensor)}
+      mark={(sensor === 'cpuTemp' || sensor === 'cpuPower') && <HelperMark on={settings.on} />}
       value={sensor === 'cpuTemp' || sensor === 'cpuPower' ? helperNote(helper, failed) : undefined}
     >
       <span className={`settings-status${HEAT_CLASS[heatLevel(sensor)] ?? ''}`}>{readings ? (valueText(sensor, readings) ?? '–') : '…'}</span>

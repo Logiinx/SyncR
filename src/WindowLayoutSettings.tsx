@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { HelperMark } from './AdminHelperButton'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, TitleRows, appColor, useDeleteMenu } from './AppRuleLine'
 import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
@@ -20,6 +21,7 @@ export default function WindowLayoutSection() {
     <>
       <ModuleSwitch
         name={t('Window Layout')}
+        mark={<HelperMark on={settings.on} tip={t('Needs the admin helper, for the windows of administrator apps')} />}
         desc={t('Puts your windows back where you want them.')}
         about={saveKeys
           ? t('Save a window’s place with {keys}: it goes back there by itself each time the app opens. Off: windows are left alone.', { keys: saveKeys })
