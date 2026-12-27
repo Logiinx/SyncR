@@ -15635,7 +15635,7 @@ button.history-row.selected {
 }
 
 /* The folder buttons (user, 2026-12-25, mockup video-folder-buttons.html A, A, A): All, To sort, your
-   folders, Channels and Playlists, wrapping; a picked folder's own on smaller buttons under them */
+   folders, Playlists and the channels' pictures, wrapping; a picked folder's own on smaller buttons under them */
 .video-chips {
   position: sticky;
   top: var(--toc-top);
@@ -15647,6 +15647,7 @@ button.history-row.selected {
   padding-bottom: 10px;
   background: var(--bg);
   box-shadow: 0 1px 0 var(--bg); /* no hairline of a video between them and the pinned heading */
+  user-select: none; /* or a video dragged over them selects their names */
 }
 
 .video-toc.has-queue .video-chips {
@@ -15736,7 +15737,7 @@ button.history-row.selected {
   color: var(--text-blue);
 }
 
-/* + Folder, Channels, Playlists and a channel's page's Follow: dim until hovered */
+/* + Folder, Playlists, the channels' magnifier and a channel's page's Follow: dim until hovered */
 .video-chip.ghost:not(.lit) {
   color: var(--text-dim);
 }
@@ -15760,6 +15761,55 @@ button.history-row.selected {
 /* Alone at a line's end (hideLoneDividers): it keeps its room, so nothing changes line */
 .video-chip-divider.alone {
   visibility: hidden;
+}
+
+/* The channels' pictures (VideoFaces.tsx, which knows these widths): the room left beside the folder
+   buttons, or a line of their own (flex-basis: the least they need) */
+.video-faces {
+  display: flex;
+  flex: 1 1 0;
+  gap: 2px;
+  min-width: 0;
+}
+
+.video-chip.face,
+.video-chip.find {
+  flex-shrink: 0;
+  justify-content: center;
+  min-width: 34px;
+  padding: 0 4px;
+}
+
+/* The picked one: its name and count too, cut when even its own line is too short */
+.video-chip.face.lit {
+  max-width: calc(100% - 36px);
+  padding-right: 10px;
+}
+
+.video-chip.face .video-chip-name {
+  max-width: 160px;
+}
+
+.video-chip.face .video-follow-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.video-chip.face span.video-follow-icon {
+  display: grid;
+  place-items: center;
+  background: var(--border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.video-chip.face .video-new-mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 /* Inside a folder: smaller */
@@ -15837,7 +15887,8 @@ button.history-row.selected {
   background: none; /* a folder's tint goes too */
 }
 
-.video-chip.no-drop .video-new-mark {
+.video-chip.no-drop .video-new-mark,
+.video-chip.no-drop .video-follow-icon {
   filter: brightness(0.4);
 }
 

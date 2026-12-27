@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Video** (PC only)
+- **New:** channel pictures beside the folders: click one to see only its videos
 - **Better:** YouTube live: closer to live, a step back only if the connection needs it
 - **Better:** folder buttons: a calmer look, the blue slides as in the app's other switches
 - **Better:** a pasted link: its message shows at the bottom, the list no longer jumps

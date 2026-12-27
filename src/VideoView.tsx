@@ -44,6 +44,7 @@ import { groupVideos, lengthLabel, type GroupBy, type VideoGroup } from './video
 import { GrownCard, LiveBadge, VideoDetails, VideoThumb } from './VideoHoverCard'
 import { useMoments } from './videoMoments'
 import { VideoChip, VideoChips } from './VideoChips'
+import { VideoFaces, type Face } from './VideoFaces'
 import VideoPickList, { type PickLine } from './VideoPickList'
 
 type List = 'towatch' | 'watched'
@@ -102,6 +103,9 @@ function orderButtonTitle(playlist: VideoPlaylist) {
 // after a restart the tab opens on the Queue again, not on that page.
 const FILTER_KEY = 'syncr.video.filter'
 if (read(FILTER_KEY, 'all').startsWith('c:')) write(FILTER_KEY, 'all')
+// The channel picked beside the folders: all of them again after a restart, or videos would seem lost
+const CHANNEL_KEY = 'syncr.video.channel'
+write(CHANNEL_KEY, '')
 
 // Grid or list, this PC only; a switch in the bar like Games' Covers / List (user, 2026-11-19)
 type ListLayout = 'list' | 'grid'
@@ -652,6 +656,9 @@ function VideoView() {
   // What To watch's buttons picked: all, new, sort (no folder), rewatch, music, f:<folder>, c:<channel>,
   // p:<playlist>. One that's gone: All.
   const [storedFilter, storeFilter] = useLocalState(FILTER_KEY, 'all')
+  // Only this channel's videos in the list (channelKey, '' = all), whatever the button picked (user,
+  // 2026-12-27). One with nothing left there: all again.
+  const [storedChannel, storeChannel] = useLocalState(CHANNEL_KEY, '')
   // Any other list or line picked closes the channel's page
   const setList = (to: List) => {
     hideChannel()
@@ -661,7 +668,7 @@ function VideoView() {
     hideChannel()
     storeFilter(to)
   }
-  // The list open under Channels or Playlists (VideoPickList)
+  // The list open under the channels' magnifier or Playlists (VideoPickList)
   const [picking, setPicking] = useState<{ kind: 'channels' | 'playlists'; under: DOMRect } | null>(null)
   const savedOrder = useSectionOrder('towatch')
   const savedRewatchOrder = useSectionOrder('rewatch')
@@ -755,7 +762,7 @@ function VideoView() {
   const queueDrops = useQueueDrops()
   const videoLifted = useVideoLifted()
   const latestKey = shownLatest ? channelKey(shownLatest) : ''
-  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${latestKey} ${latestVideos?.length} ${!!feed} ${queueDrops} ${layout} ${groupBy} ${query}`) // a search shows its rows at once
+  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${storedChannel} ${latestKey} ${latestVideos?.length} ${!!feed} ${queueDrops} ${layout} ${groupBy} ${query}`) // a search shows its rows at once
   const tagNew = (video: FeedVideo) => (!!video.fresh || isRecent(video)) && !video.opened && !video.gone && !video.watched
   const anyVideos = !!feed?.toWatch.length || !!feed?.watched.length
   // Under its button, ending at its right edge
@@ -772,6 +779,7 @@ function VideoView() {
   function showAdded() {
     setList('towatch')
     setChannel('all')
+    storeChannel('')
     // A new video lands in To sort: All or To sort shows it
     if (storedFilter !== 'sort') setFilter('all')
   }
@@ -780,6 +788,7 @@ function VideoView() {
   function showAddedVideos({ added, skipped }: AddedVideos, folderId: string | null) {
     setList('towatch')
     setChannel('all')
+    storeChannel('')
     if (!folderId) {
       if (storedFilter !== 'sort') setFilter('all')
     } else if (folderId === REWATCH) setFilter('rewatch')
@@ -872,7 +881,7 @@ function VideoView() {
   useEffect(() => {
     pickStart.current = null
     setPicks(new Set())
-  }, [list, shownChannel, storedFilter, latestKey])
+  }, [list, shownChannel, storedFilter, storedChannel, latestKey])
   const anyPicked = picks.size > 0
   useEffect(() => {
     if (!anyPicked) return
@@ -956,11 +965,6 @@ function VideoView() {
     const ofChannel = !!shownLatest || (list === 'towatch' && storedFilter === `c:${channelKey(channel)}`)
     showChannel(channel, ofChannel ? null : { list, filter: storedFilter })
   }
-  // Picked in Channels ▾: its page, on its videos in To watch
-  function openYours(key: string) {
-    showYours({ list, filter: storedFilter })
-    storeFilter(key)
-  }
   function closeChannel() {
     const filter = cameFrom?.filter ?? (storedFilter.startsWith('c:') ? 'all' : storedFilter)
     setList(cameFrom?.list === 'watched' ? 'watched' : 'towatch')
@@ -1015,7 +1019,7 @@ function VideoView() {
   }
   // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[]) => (
-    <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} place={pageKey !== null && inTheQueue.has(video.id) && queuePlace()} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
+    <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} place={(pageKey !== null || (oneChannel && filter === 'all')) && inTheQueue.has(video.id) && queuePlace()} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
   )
   // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
   // names the video's folder, unless that's the one picked. A list's rows only.
@@ -1217,7 +1221,7 @@ function VideoView() {
   // videos stay in it). Dragged by its heading into your own folders.
   function playlistRows({ playlist, videos: episodes }: (typeof playlists)[number]): ReactNode[] {
     // Searching: its matching videos (all when its name or folder matches); its counts stay whole
-    const shownEpisodes = episodes.filter((video) => found(video, playlist))
+    const shownEpisodes = episodes.filter((video) => found(video, playlist) && ofChannel(video))
     if (searching && !shownEpisodes.length && !nameHit(playlist.name) && !folderHit(placeOf(playlist))) return []
     const nextUp = episodes.find((video) => !video.watched)
     // In Rewatch: when one of its videos was last watched
@@ -1414,7 +1418,7 @@ function VideoView() {
       onClick: () => void setFollowStartSkip(follow.id, { startLooks: [] }),
     },
   ]
-  // A channel of the Channels list: its own actions, then its waiting screen (followed ones only)
+  // A channel's picture, or its line in the magnifier's list: its own actions, then its waiting screen (followed ones only)
   function channelItems(key: string, follow: VideoFollow | undefined): MenuItem[] {
     const [platform, channelId] = key.split(' ')
     const channel: ShownChannel = { platform: platform as ShownChannel['platform'], channelId, ...channelOf(key) }
@@ -1469,8 +1473,6 @@ function VideoView() {
     }
     void moveFolder(folder.id, to)
   }
-  // The channels of what's to watch, the latest added first (user, 2026-12-08)
-  const channelList = [...new Map([...channelVideos].sort((a, b) => b.addedAt - a.addedAt).map((video) => [channelKey(video), video])).values()]
   const ownFolderIds = new Set(allFolders.filter((folder) => !builtIn(folder.id)).map((folder) => folder.id))
   // New: the latest first, whatever their folder. They're in the other lists too, with their dot.
   const newIds = useNewList(towatchBase, tagNew, toc && !shownLatest && storedFilter === 'new')
@@ -1481,7 +1483,7 @@ function VideoView() {
   const filterOk = (key: string) =>
     key === 'all' || key === 'sort' || key === 'rewatch' || (key === 'music' && anyMusic) || (key === 'new' && newOnes.length > 0) ||
     (key.startsWith('f:') && ownFolderIds.has(key.slice(2))) ||
-    (key.startsWith('c:') && channelList.some((video) => channelKey(video) === key.slice(2))) ||
+    (key.startsWith('c:') && channelVideos.some((video) => channelKey(video) === key.slice(2))) ||
     (key.startsWith('p:') && !!feed?.playlists.some(({ playlist }) => playlist.id === key.slice(2)))
   // Before the list loads, keep what was picked (it isn't known yet whether it's still there)
   const filter = !feed || filterOk(storedFilter) ? storedFilter : 'all'
@@ -1506,22 +1508,43 @@ function VideoView() {
     return towatchBase
   }
   const playlistShown = filter.startsWith('p:') ? feed?.playlists.find(({ playlist }) => playlist.id === filter.slice(2)) : undefined
-  const listed = toc && !playlistShown && !shownLatest ? filterVideos(filter).filter((video) => found(video)) : []
+  const folderPicked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : null
+  // The channels of what the button picked shows, the latest added first (user, 2026-12-08), each with
+  // its videos there. In All the Queue's loose ones too (user, 2026-12-22), or a channel whose videos
+  // are all queued would be missing.
+  const channelsHere = new Map<string, FeedVideo[]>()
+  if (toc && pageKey === null) {
+    const here = playlistShown ? playlistShown.videos
+      : filter === 'all' ? feed?.toWatch ?? []
+      : [...filterVideos(filter), ...(folderPicked ? playlistsInside(folderPicked).flatMap(playlistCounted) : [])]
+    for (const video of [...here].sort((a, b) => b.addedAt - a.addedAt)) {
+      const others = channelsHere.get(channelKey(video))
+      if (others) others.push(video)
+      else channelsHere.set(channelKey(video), [video])
+    }
+  }
+  const oneChannel = channelsHere.has(storedChannel) ? storedChannel : ''
+  const ofChannel = (video: FeedVideo) => !oneChannel || channelKey(video) === oneChannel
+  const channelGone = !!feed && toc && pageKey === null && !!storedChannel && !oneChannel
+  useEffect(() => {
+    if (channelGone) storeChannel('')
+  }, [channelGone])
+  const listed = !toc || playlistShown || shownLatest ? []
+    : (oneChannel && filter === 'all' ? feed?.toWatch ?? [] : filterVideos(filter)).filter((video) => found(video) && ofChannel(video))
   const months = byMonth(listed) // the More menu's Months
   const groups = groupVideos(listed, groupBy, channelKey)
   const listOrder = groups.flatMap((group) => group.videos) // ⏭ goes on through the groups
   // A picked folder's (or Rewatch's) playlists, after its videos (user, 2026-12-09). Searching: those
-  // whose name or a video matches.
-  const folderPicked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : null
+  // whose name or a video matches; a channel picked: those with a video of it.
   // What Mark all as watched marks: what the list shows (user, 2026-11-06), with the Queue's in All.
   // Not Rewatch's (they stay there), songs (ticked, they're gone for good) or a playlist's.
   const notMarked = !!playlistShown || filter === 'rewatch' || filter === 'music' || (filter.startsWith('f:') && [REWATCH, MUSIC].some((root) => isInside(filter.slice(2), root)))
   const shownIds = filter === 'all' ? undefined : new Set(filterVideos(filter).map((video) => video.id))
   const markable = !toc || shownLatest || notMarked ? []
-    : (videos ?? []).filter((video) => (!shownIds || shownIds.has(video.id)) && found(video))
+    : (videos ?? []).filter((video) => (!shownIds || shownIds.has(video.id)) && found(video) && ofChannel(video))
   const clearable = list === 'watched' ? (videos ?? []).filter((video) => found(video)) : []
   const pickedPlaylists = folderPicked
-    ? playlistsInside(folderPicked).filter(({ playlist, videos: episodes }) => !searching || nameHit(playlist.name) || episodes.some((video) => found(video, playlist)))
+    ? playlistsInside(folderPicked).filter(({ playlist, videos: episodes }) => (!searching && !oneChannel) || episodes.some((video) => found(video, playlist) && ofChannel(video)) || (!oneChannel && nameHit(playlist.name)))
     : []
   function filteredRows(): ReactNode[] {
     if (playlistShown) return playlistRows(playlistShown)
@@ -1553,7 +1576,7 @@ function VideoView() {
   function groupHead({ key, videos: inside }: VideoGroup<FeedVideo>): { icon: ReactNode; title: string } | null {
     if (groupBy === 'months') return { icon: tocIcon(<CalendarDays size={18} />), title: monthLabel(key) }
     if (groupBy === 'length') return { icon: tocIcon(<Clock size={18} />), title: lengthLabel(key) }
-    if (groupBy === 'channel' && !filter.startsWith('c:')) return { icon: <ChannelPicture src={inside[0].channelIcon} />, title: inside[0].channel }
+    if (groupBy === 'channel' && !filter.startsWith('c:') && !oneChannel) return { icon: <ChannelPicture src={inside[0].channelIcon} />, title: inside[0].channel }
     return null
   }
   function groupRows(): ReactNode[] {
@@ -1601,7 +1624,7 @@ function VideoView() {
   useChipsHeight(chipsRef, toc && pageKey === null)
   // After them: the Queue and the buttons have their heights when the list's scroll is put back
   const pageShows = pageKey === null ? '' : `${pageKey} ${shownLatest ? 'latest' : 'yours'}` // i18n-ok
-  useListScroll(pageRef, pageKey !== null ? CHANNEL_LIST : list, shownLatest ? !!latestVideos : !!feed, shownLatest ? pageShows : list === 'towatch' ? `${storedFilter} ${groupBy}` : shownChannel)
+  useListScroll(pageRef, pageKey !== null ? CHANNEL_LIST : list, shownLatest ? !!latestVideos : !!feed, shownLatest ? pageShows : list === 'towatch' ? `${storedFilter} ${storedChannel} ${groupBy}` : shownChannel)
   const latestLoading = !latest.error && (latest.loading || !latestVideos)
   const rowsRef = useRef<HTMLUListElement>(null)
   // After the scroll: the fade covers what shows
@@ -1643,7 +1666,10 @@ function VideoView() {
         data-block={more.block}
         data-nest={more.nest}
         onPointerDown={more.reorder}
-        onClick={() => setFilter(key)}
+        onClick={() => {
+          if (lit === key) storeChannel('') // pressed again: every channel
+          setFilter(key)
+        }}
         onContextMenu={more.onMenu && ((e) => {
           e.preventDefault()
           more.onMenu!(e.clientX, e.clientY)
@@ -1717,22 +1743,6 @@ function VideoView() {
   const isOpen = (key: string) => lit === key || pickedKeys.has(key)
   // The playlists in no folder of yours (those in the old Added by you too)
   const loosePlaylists = playlists.filter(({ playlist }) => !placeOf(playlist) || placeOf(playlist) === ADDED)
-  // Channels ▾ and Playlists ▾: a list under the button
-  const pickButton = (kind: 'channels' | 'playlists', icon: ReactNode, label: string, on: boolean) => (
-    <VideoChip
-      id={kind}
-      lit={on}
-      open={picking?.kind === kind}
-      className="ghost"
-      aria-haspopup="menu"
-      aria-expanded={picking?.kind === kind}
-      onClick={(e) => setPicking({ kind, under: e.currentTarget.getBoundingClientRect() })}
-    >
-      <span className="video-toc-icon plain">{icon}</span>
-      <span className="video-chip-name">{label}</span>
-      <ChevronDown size={14} />
-    </VideoChip>
-  )
   const groupNames: Record<GroupBy, () => string> = { newest: () => t('Newest|group'), length: () => t('Length'), channel: () => t('Channel'), months: () => t('Month|group') }
   // In the More menu (user, 2026-12-27: hardly used)
   const groupByItem = (): MenuItem => ({
@@ -1754,7 +1764,7 @@ function VideoView() {
   const playlistsLit = loosePlaylists.some(({ playlist }) => lit === `p:${playlist.id}`)
   function folderButtons() {
     return (
-      <VideoChips box={chipsRef} lit={playlistsLit ? 'playlists' : lit}>
+      <VideoChips box={chipsRef} lit={playlistsLit ? 'playlists' : lit} channel={oneChannel ? `c:${oneChannel}` : null}>
         <div className="video-chip-line">
           {/* Its dot is its icon; not there with nothing new */}
           {newOnes.length > 0 && chip('new', <span className="video-toc-icon plain"><span className="video-new-mark" /></span>, t('New|videos'), newOnes, { noDot: true })}
@@ -1776,9 +1786,33 @@ function VideoView() {
             <span className="video-toc-icon plain"><Plus size={18} /></span>
             <span className="video-chip-name">{t('Folder')}</span>
           </VideoChip>
-          <span className="video-chip-divider" />
-          {pickButton('channels', <Users size={18} />, t('Channels'), lit.startsWith('c:'))}
-          {loosePlaylists.length > 0 && pickButton('playlists', <ListVideo size={18} />, t('Playlists'), playlistsLit)}
+          {/* A list under the button */}
+          {loosePlaylists.length > 0 && (
+            <VideoChip
+              id="playlists"
+              lit={playlistsLit}
+              open={picking?.kind === 'playlists'}
+              className="ghost"
+              aria-haspopup="menu"
+              aria-expanded={picking?.kind === 'playlists'}
+              onClick={(e) => setPicking({ kind: 'playlists', under: e.currentTarget.getBoundingClientRect() })}
+            >
+              <span className="video-toc-icon plain"><ListVideo size={18} /></span>
+              <span className="video-chip-name">{t('Playlists')}</span>
+              <ChevronDown size={14} />
+            </VideoChip>
+          )}
+          {faces.length > 0 && <span className="video-chip-divider" />}
+          {faces.length > 0 && (
+            <VideoFaces
+              channels={faces}
+              picked={oneChannel}
+              finding={picking?.kind === 'channels'}
+              onPick={storeChannel}
+              onMenu={openChannelMenu}
+              onFind={(under) => setPicking({ kind: 'channels', under })}
+            />
+          )}
         </div>
         {/* The open folder's own folders and playlists, a line per level */}
         {openPath.map((folder, level) => {
@@ -1795,7 +1829,16 @@ function VideoView() {
       </VideoChips>
     )
   }
-  // What Channels ▾ or Playlists ▾ lists
+  const faces: Face[] = [...channelsHere].map(([key, inside]) => ({
+    key,
+    name: inside[0].channel,
+    icon: inside[0].channelIcon,
+    count: inside.length,
+    title: `${inside[0].channel}\n${countAndTime(inside)}`,
+    isNew: filter !== 'rewatch' && !(folderPicked && rewatchIds.has(folderPicked)) && inside.some(tagNew), // as the buttons (noDot)
+  }))
+  const openChannelMenu = (key: string, x: number, y: number) => void followOf(key).then((follow) => setChannelMenu({ key, x, y, follow }))
+  // What the magnifier (channels) or Playlists ▾ lists
   const pickLines = (kind: 'channels' | 'playlists'): PickLine[] =>
     kind === 'playlists'
       ? loosePlaylists.map((entry) => {
@@ -1812,21 +1855,17 @@ function VideoView() {
             },
           }
         })
-      : channelList.map((video) => {
-          const key = channelKey(video)
-          const shown = filterVideos(`c:${key}`)
-          return {
-            key: `c:${key}`,
-            name: video.channel,
-            icon: <ChannelPicture src={video.channelIcon} />,
-            count: decimal(shown.length, 0),
-            isNew: shown.some(tagNew),
-            onMenu: (x, y) => {
-              setPicking(null)
-              void followOf(key).then((follow) => setChannelMenu({ key, x, y, follow }))
-            },
-          }
-        })
+      : faces.map(({ key, name, icon, count, isNew }) => ({
+          key: `c:${key}`,
+          name,
+          icon: <ChannelPicture src={icon} />,
+          count: decimal(count, 0),
+          isNew,
+          onMenu: (x, y) => {
+            setPicking(null)
+            openChannelMenu(key, x, y)
+          },
+        }))
   // A channel's name and picture: its follow's, else one of its videos'
   const channelOf = (key: string) => {
     const follow = follows?.find((one) => channelKey(one) === key)
@@ -2289,11 +2328,11 @@ function VideoView() {
         <VideoPickList
           under={picking.under}
           lines={pickLines(picking.kind)}
-          lit={lit}
+          lit={picking.kind === 'channels' ? `c:${oneChannel}` : lit}
           search={picking.kind === 'channels' ? { placeholder: t('Find a channel'), none: t('No channel') } : undefined}
           onPick={(key) => {
             setPicking(null)
-            if (key.startsWith('c:')) openYours(key)
+            if (key.startsWith('c:')) storeChannel(key.slice(2))
             else setFilter(key)
           }}
           onClose={closePicking}

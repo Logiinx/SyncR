@@ -941,8 +941,10 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
     rowStep = own.height + (parseFloat(style.rowGap) || 0)
     room = line!.getBoundingClientRect().width / zoom - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     widths = items.map((el) => {
-      const { marginLeft, marginRight } = getComputedStyle(el)
-      return el.getBoundingClientRect().width / zoom + parseFloat(marginLeft) + parseFloat(marginRight)
+      const { marginLeft, marginRight, flexGrow, flexBasis } = getComputedStyle(el)
+      // The channels' pictures fill their line, but only need their least width to stay on it
+      const width = flexGrow === '0' ? el.getBoundingClientRect().width / zoom : parseFloat(flexBasis)
+      return width + parseFloat(marginLeft) + parseFloat(marginRight)
     })
     targets = [...buttons!.querySelectorAll<HTMLElement>(`${BUTTON}[data-nest]`)].filter((el) => el !== chip && canNest(el.dataset.nest!))
     targetBoxes = targets.map(boxOf)

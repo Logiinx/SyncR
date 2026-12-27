@@ -7,9 +7,10 @@ const Fills = createContext<{ hovered: string | null; tabProps: (key: string) =>
 
 // The box of the Video tab's folder buttons (user, 2026-12-27, mockup video-channel-filter.html 1A): the
 // picked button's blue fill and the faint one under the mouse slide between them, as in the switches
-// (tabLines.tsx). On its own, so that moving the mouse draws only the buttons again, not the whole tab.
-export function VideoChips({ box, lit, children }: { box: RefObject<HTMLElement | null>; lit: string; children: ReactNode }) {
+// (tabLines.tsx). channel: the picked channel's button among them (VideoFaces.tsx), with a blue fill too. On its own, so that moving the mouse draws only the buttons again, not the whole tab.
+export function VideoChips({ box, lit, channel, children }: { box: RefObject<HTMLElement | null>; lit: string; channel: string | null; children: ReactNode }) {
   const { hovered, tabProps, onRowLeave } = useTabLines(box, lit, 'fill')
+  useTabLines(box, channel, 'fill')
   const leaving = useRef(0)
   const props = useRef(tabProps)
   const fills = useMemo(() => ({ hovered, tabProps: props.current }), [hovered])
