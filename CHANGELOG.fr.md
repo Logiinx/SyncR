@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.4.3] - 2026-12-27
+
 **Vidéo** (PC uniquement)
 - **Corrigé :** direct YouTube : LIVE ramène au plus près du direct, et reste rouge
 
