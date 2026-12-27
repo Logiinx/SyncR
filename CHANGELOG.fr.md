@@ -7,6 +7,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Vidéo** (PC uniquement)
 - **Amélioré :** File d’attente : date de sortie sur les cartes, temps restant au survol
 - **Amélioré :** ligne de progression fine : aussi en direct, quand vous êtes en retard
+- **Corrigé :** YouTube : une vidéo ou un direct figé alors que la suite se chargeait
+- **Corrigé :** direct YouTube : durée totale qui reculait ou illisible après LIVE
 - **Corrigé :** Nouveautés : une vidéo dont le point bleu est effacé dans Toutes n’y reste plus
 - **Corrigé :** plein écran : l’image de la chaîne sur toutes les vidéos YouTube
 

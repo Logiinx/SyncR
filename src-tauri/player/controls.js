@@ -76,7 +76,13 @@ function playerControls(env, media) {
   const labels = env.labels || {}
   const hooks = env.hooks || {}
   const box = env.box
-  const video = media.element
+  let video = media.element
+  // The video's events, listened to here, never on the video itself: YouTube can put a new video
+  // element in place of a stuck one (followVideo), and they follow it
+  const videoEvents = new EventTarget()
+  const passOn = (event) => { videoEvents.dispatchEvent(new Event(event.type)) }
+  const VIDEO_EVENTS = ['play', 'playing', 'pause', 'ended', 'waiting', 'canplay', 'seeking', 'seeked', 'timeupdate', 'durationchange', 'progress', 'resize', 'ratechange', 'volumechange']
+  for (const kind of VIDEO_EVENTS) video.addEventListener(kind, passOn)
   const numbers = new Intl.NumberFormat(env.locale || undefined, { maximumFractionDigits: 2 })
   // Every percentage the players show (French "45 %"), from a part (0.45)
   const percent = new Intl.NumberFormat(env.locale || undefined, { style: 'percent' })
@@ -444,7 +450,7 @@ function playerControls(env, media) {
     $('heat').lastChild.setAttribute('d', line)
   }
   const setHeat = (list) => { heat = list || []; drawHeat() }
-  video.addEventListener('durationchange', drawHeat)
+  videoEvents.addEventListener('durationchange', drawHeat)
   const setGaps = (list) => { gaps = list; drawParts() }
   const setMarked = (list) => { marked = list; drawParts() }
   // The marked part drawn at that second (for the tip): a short one counts as wide as it's drawn,
@@ -456,7 +462,7 @@ function playerControls(env, media) {
     return marked.find((part) => seconds >= part.start && seconds < part.end)
       || marked.find((part) => seconds >= part.start && seconds < Math.max(part.end, part.start + least)) || null
   }
-  video.addEventListener('durationchange', drawParts)
+  videoEvents.addEventListener('durationchange', drawParts)
 
   // ---- Preview pictures in the tip --------------------------------------------------------------
   // One small picture from a sheet of many. picture: { address, width, height, cols, column, row }
@@ -711,7 +717,7 @@ function playerControls(env, media) {
 
   const lineMoves = new ResizeObserver(placeLine)
   for (const element of [box, video, $('bottom')]) lineMoves.observe(element)
-  video.addEventListener('resize', placeLine) // the picture's own shape
+  videoEvents.addEventListener('resize', placeLine) // the picture's own shape
 
   let flashTimer
   function flash(text, showFor = 500) {
@@ -739,7 +745,7 @@ function playerControls(env, media) {
     $('big').title = labels.play
     if (paused) wake()
   }
-  for (const kind of ['play', 'pause', 'ended']) video.addEventListener(kind, drawPlay)
+  for (const kind of ['play', 'pause', 'ended']) videoEvents.addEventListener(kind, drawPlay)
 
   // The spinner only after SPINNER_AFTER of waiting: a jump into what's already downloaded is done
   // sooner, and a spinner flashing then made it look slow. The big play button hides at once.
@@ -755,15 +761,15 @@ function playerControls(env, media) {
     spinnerTimer = null
     $('spinner').hidden = true
   }
-  video.addEventListener('waiting', () => loading(true))
-  video.addEventListener('seeking', () => loading(true))
-  video.addEventListener('playing', () => loading(false))
-  video.addEventListener('canplay', () => loading(false))
-  video.addEventListener('seeked', () => { if (video.readyState >= 3) loading(false) })
-  video.addEventListener('ended', () => loading(false))
-  video.addEventListener('timeupdate', drawTime)
-  video.addEventListener('durationchange', drawTime)
-  video.addEventListener('progress', drawTime)
+  videoEvents.addEventListener('waiting', () => loading(true))
+  videoEvents.addEventListener('seeking', () => loading(true))
+  videoEvents.addEventListener('playing', () => loading(false))
+  videoEvents.addEventListener('canplay', () => loading(false))
+  videoEvents.addEventListener('seeked', () => { if (video.readyState >= 3) loading(false) })
+  videoEvents.addEventListener('ended', () => loading(false))
+  videoEvents.addEventListener('timeupdate', drawTime)
+  videoEvents.addEventListener('durationchange', drawTime)
+  videoEvents.addEventListener('progress', drawTime)
 
   $('play').onclick = togglePlay
   $('big').onclick = togglePlay
@@ -823,7 +829,7 @@ function playerControls(env, media) {
     endCardClosed = true
     drawEndCard()
   }
-  for (const kind of ['timeupdate', 'durationchange', 'seeked']) video.addEventListener(kind, drawEndCard)
+  for (const kind of ['timeupdate', 'durationchange', 'seeked']) videoEvents.addEventListener(kind, drawEndCard)
   // Its left edge over the button's, kept inside the player
   function showUpNext() {
     if (!next) return
@@ -853,7 +859,7 @@ function playerControls(env, media) {
   function drawStartSkip() {
     if (startSkip && media.time() >= startSkip.at - 5) setStartSkip(null) // there already: gone for good
   }
-  for (const kind of ['timeupdate', 'seeked']) video.addEventListener(kind, drawStartSkip)
+  for (const kind of ['timeupdate', 'seeked']) videoEvents.addEventListener(kind, drawStartSkip)
   $('start-skip').onclick = () => {
     const used = startSkip
     if (!used) return
@@ -919,7 +925,7 @@ function playerControls(env, media) {
   let watchedHere = 0 // seconds played since the last far jump
   let playedTo = 0
   let jumpBackTimer
-  video.addEventListener('timeupdate', () => {
+  videoEvents.addEventListener('timeupdate', () => {
     const now = media.time()
     if (now > playedTo && now - playedTo < 2) watchedHere += now - playedTo // more: a jump
     playedTo = now
@@ -972,7 +978,7 @@ function playerControls(env, media) {
     oldPlace = target() // Backspace again: there and back
     watchedHere = Infinity // the place gone back to is the one watched
     // The end had stopped it. Only once there: play() at the end starts from 0:00
-    if (video.ended) video.addEventListener('seeked', () => media.play(), { once: true })
+    if (video.ended) videoEvents.addEventListener('seeked', () => media.play(), { once: true })
     jumpTo(place)
     wentBack()
   }
@@ -1200,7 +1206,7 @@ function playerControls(env, media) {
     // end had stopped it: once there, as play() at the end starts from 0:00
     const { ended } = video
     const paused = media.paused() || video.paused
-    if (ended) video.addEventListener('seeked', () => media.play(), { once: true })
+    if (ended) videoEvents.addEventListener('seeked', () => media.play(), { once: true })
     farJump(at)
     if (paused && !ended) media.play()
   })
@@ -1229,7 +1235,7 @@ function playerControls(env, media) {
     $('level').title = labels.volume
     $('level-text').textContent = percentText(Math.round((silent ? 0 : media.volume()) * 100) / 100)
   }
-  video.addEventListener('volumechange', drawVolume)
+  videoEvents.addEventListener('volumechange', drawVolume)
   $('mute').onclick = () => {
     if (media.volume() === 0) {
       media.setVolume(0.5)
@@ -1266,7 +1272,7 @@ function playerControls(env, media) {
     tellVolume()
     env.volume = choice || null
     if (!choice) return
-    if (choice.level === null) return video.addEventListener('timeupdate', () => hooks.volumeChosen?.(media.volume(), true), { once: true })
+    if (choice.level === null) return videoEvents.addEventListener('timeupdate', () => hooks.volumeChosen?.(media.volume(), true), { once: true })
     const muted = media.muted()
     media.setVolume(choice.level / 100)
     if (muted) media.setMuted(true)
@@ -1283,7 +1289,7 @@ function playerControls(env, media) {
     speedToSet = choice ? choice.rate : null
     if (choice) media.setRate(choice.live || media.live?.() ? 1 : choice.rate)
   }
-  video.addEventListener('playing', () => {
+  videoEvents.addEventListener('playing', () => {
     if (speedToSet === null) return
     const rate = media.live?.() ? 1 : speedToSet
     speedToSet = null
@@ -1477,7 +1483,7 @@ function playerControls(env, media) {
     } catch {
       return
     }
-    video.addEventListener('volumechange', setSoundLevel)
+    soundLost = false
     routeSound()
     if (video.paused) restSound()
   }
@@ -1501,8 +1507,37 @@ function playerControls(env, media) {
     resting = false
     sound.context.resume().catch(() => {})
   }
-  video.addEventListener('pause', restSound)
-  for (const kind of ['play', 'playing']) video.addEventListener(kind, wakeSound)
+  videoEvents.addEventListener('volumechange', setSoundLevel)
+  videoEvents.addEventListener('pause', restSound)
+  for (const kind of ['play', 'playing']) videoEvents.addEventListener(kind, wakeSound)
+  // The browser can stop the chain by itself, and the picture freezes with it, as it follows the
+  // sound's clock (a live frozen after 57 min, user 2026-12-27). So while the video should play, a
+  // stopped chain is started again, and if its clock still stands, its way to the speakers is reopened.
+  const SOUND_STOPPED = 1000 // ms without moving
+  const SOUND_STUCK = 4000
+  const REOPEN_EVERY = 10000
+  let soundClock = null // { time, at }: the chain's clock, and when it last moved
+  let reopenedAt = 0
+  let outputClosed = false // between the two halves of reopening it
+  let soundLost = false // the page changed its video element: the new one joins once the chain runs well
+  const soundNeeded = () => !!(sound?.source || soundLost) && !resting && !video.paused
+  function keepSound() {
+    if (outputClosed) return void sound.context.setSinkId('').then(() => { outputClosed = false }, () => {})
+    if (!soundNeeded()) return void (soundClock = null)
+    const { context } = sound
+    const now = Date.now()
+    if (context.currentTime !== soundClock?.time) {
+      if (soundLost && soundClock) connectSound()
+      soundClock = { time: context.currentTime, at: now }
+      return
+    }
+    const still = now - soundClock.at
+    if (still >= SOUND_STOPPED && context.state !== 'running') context.resume().catch(() => {})
+    if (still < SOUND_STUCK || now - reopenedAt < REOPEN_EVERY || !context.setSinkId) return
+    reopenedAt = now
+    context.setSinkId({ type: 'none' }).then(() => { outputClosed = true }, () => {})
+  }
+  setInterval(keepSound, 500)
   function routeSound() {
     if (!sound?.source) return
     setStrength()
@@ -1535,7 +1570,7 @@ function playerControls(env, media) {
     gain.setValueAtTime(0, now + FADE.hold / 1000)
     gain.linearRampToValueAtTime(1, now + (FADE.hold + FADE.in) / 1000)
   }
-  for (const kind of ['seeked', 'playing', 'pause']) video.addEventListener(kind, () => { if (!gatherTimer) fadeIn() })
+  for (const kind of ['seeked', 'playing', 'pause']) videoEvents.addEventListener(kind, () => { if (!gatherTimer) fadeIn() })
   // on: false, or a strength (true = the last one)
   function setCompressor(on) {
     if (on && on !== true && known(on)) strength = on
@@ -1556,7 +1591,10 @@ function playerControls(env, media) {
         const fade = context.createGain()
         before.connect(rumble).connect(compressor).connect(lift).connect(after).connect(fade).connect(context.destination)
         sound = { context, source: null, before, rumble, compressor, lift, after, fade }
-        context.onstatechange = connectSound
+        context.onstatechange = () => {
+          connectSound()
+          if (soundNeeded() && context.state !== 'running') context.resume().catch(() => {})
+        }
       } catch {
         compressing = false
         return
@@ -1725,7 +1763,7 @@ function playerControls(env, media) {
     // Not while typing in it or dragging a slider: drawing it again would take them away
     if (!$('menu').hidden && !focused()?.matches('input')) drawMenu()
   }
-  video.addEventListener('ratechange', drawSettings)
+  videoEvents.addEventListener('ratechange', drawSettings)
 
   // ---- The ⚙️ menu ------------------------------------------------------------------------------
   // A short list (#menu); a row with more choices opens them in a panel on its left (#menu-side),
@@ -2502,8 +2540,8 @@ function playerControls(env, media) {
   }
   // Open at all, or opened by that button
   const partsOpen = (button) => !!partsShown && (!button || partsShown.button === button)
-  for (const kind of ['timeupdate', 'seeking']) video.addEventListener(kind, drawPartsProgress)
-  video.addEventListener('durationchange', drawPartsList)
+  for (const kind of ['timeupdate', 'seeking']) videoEvents.addEventListener(kind, drawPartsProgress)
+  videoEvents.addEventListener('durationchange', drawPartsList)
 
   // ---- Keyboard ---------------------------------------------------------------------------------
   function changeVolume(by) {
@@ -2610,8 +2648,8 @@ function playerControls(env, media) {
     if (samples.length > 6) samples.shift()
     if (!$('menu').hidden) drawInfo()
   }, 1000)
-  video.addEventListener('seeking', () => { samples = [] })
-  video.addEventListener('resize', () => { if (!$('menu').hidden) drawInfo() })
+  videoEvents.addEventListener('seeking', () => { samples = [] })
+  videoEvents.addEventListener('resize', () => { if (!$('menu').hidden) drawInfo() })
 
   function infoText() {
     const parts = []
@@ -2643,7 +2681,26 @@ function playerControls(env, media) {
   drawFull()
   wake()
 
-  return { momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, forgetPlace, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, drawnRow: () => drawnRow, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, picture, placeLine, thinLineOn: () => lineOn, toggleThinLine, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
+  // The page plays in another video element now (YouTube, after a stuck one)
+  function followVideo(next) {
+    if (next === video) return
+    for (const kind of VIDEO_EVENTS) {
+      video.removeEventListener(kind, passOn)
+      next.addEventListener(kind, passOn)
+    }
+    video = next
+    if (sound?.source) {
+      sound.source.disconnect()
+      sound.source = null
+      soundLost = true
+      soundClock = null
+    }
+    loading(!media.paused() && video.readyState < 3)
+    drawTime()
+    refresh()
+  }
+
+  return { followVideo, videoEvents, momentDone, dayAt, closeGoTo, refresh, setNext, setHeader, setChannelCompressor, setChannelVolume, setChannelSpeed, setStartSkip, setStartBack, forgetPlace, $, icon, clock, percentText, openParts, closeParts, partsOpen, drawPartsList, numbers, wake, flash, loading, drawTime, drawSettings, drawMenu, drawnRow: () => drawnRow, closeMenu, jumpTo, typing, setGaps, setMarked, markedAt, setHeat, showPicture, preloadSheets, pictureRoom, tipTime, previewStretch: () => stretchOn, togglePreviewStretch, tipLoadedOn: () => loadedOn, toggleTipLoaded, picture, placeLine, thinLineOn: () => lineOn, toggleThinLine, tipLines, userPaused: () => userPaused, dragging: () => dragging !== null }
 }
 
 // The controls' looks, the same in both players. Text in the app's font ('SyncR UI', which each

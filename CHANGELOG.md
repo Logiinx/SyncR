@@ -7,6 +7,8 @@ All notable changes to SyncR. Newest version first.
 **Video** (PC only)
 - **Better:** Queue: cards show the release date, hover for the time left
 - **Better:** thin progress line: also on a live, while you’re behind
+- **Fixed:** YouTube: a video or live that froze while the rest went on loading
+- **Fixed:** YouTube live: the total time jumping back or unreadable after LIVE
 - **Fixed:** New: a video whose blue dot you cleared in All no longer stays there
 - **Fixed:** full screen: the channel’s picture on every YouTube video
 

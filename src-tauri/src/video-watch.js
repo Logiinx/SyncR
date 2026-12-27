@@ -276,7 +276,7 @@
   ]
   const startControls = () => {
     const player = document.querySelector('#movie_player')
-    const element = player?.querySelector('video')
+    let element = player?.querySelector('video') // YouTube can put another one in its place (followed below)
     if (!player?.getPlayerState || !element || !document.body) return false
     const policy = trustedTypes.createPolicy('syncr-controls', { createHTML: (text) => text })
     const pageStyle = document.createElement('style')
@@ -356,6 +356,23 @@
       const state = liveNow() && player.getProgressState?.()
       return state && state.seekableEnd > 0 ? state : null
     }
+    // On its way to the live point, YouTube says it's at Infinity, for as long as that takes: the
+    // last real time stays until it's there
+    let realTime = 0
+    const timeNow = () => {
+      const at = player.getCurrentTime() || 0
+      if (Number.isFinite(at)) realTime = at
+      return realTime
+    }
+    // Where a live has got to. At the live point YouTube gives the current time instead, up to 5 s
+    // less than just before: the end shown never goes back
+    let furthest = { video: '', end: 0 }
+    const liveEnd = (edge) => {
+      const { video_id: video } = player.getVideoData()
+      if (furthest.video !== video) furthest = { video, end: 0 }
+      if (Number.isFinite(edge.seekableEnd)) furthest.end = Math.max(furthest.end, edge.seekableEnd)
+      return furthest.end = Math.max(furthest.end, timeNow())
+    }
     // YouTube's own live point is not the newest video: on a stream with a normal delay (measured
     // on several) it sits about 20 s behind, with the last 14 to 18 s already loaded, and after a
     // short pause it still says "live" at 24 s. So we go closer ourselves: as near the end of what
@@ -424,10 +441,10 @@
       paused: () => ![1, 3].includes(player.getPlayerState()),
       // YouTube's own short form (its Share button's)
       link: (at) => `https://youtu.be/${player.getVideoData().video_id}${at ? `?t=${at}` : ''}`,
-      time: () => player.getCurrentTime() || 0,
+      time: timeNow,
       duration: () => {
         const edge = liveEdge()
-        return edge ? Math.max(edge.seekableEnd, player.getCurrentTime() || 0) : player.getDuration() || 0
+        return edge ? liveEnd(edge) : player.getDuration() || 0
       },
       bufferedEnd: () => {
         const edge = liveEdge()
@@ -1010,7 +1027,7 @@
       if (controls.partsOpen(chaptersButton)) controls.closeParts()
       else controls.openParts(chaptersList())
     }
-    for (const kind of ['timeupdate', 'seeking']) element.addEventListener(kind, drawChaptersButton)
+    for (const kind of ['timeupdate', 'seeking']) controls.videoEvents.addEventListener(kind, drawChaptersButton)
     drawChaptersButton()
     // YouTube keeps its subtitles 2% above the bottom; our bar is 72 px high (controls.js) at the app's scale
     const BAR_HEIGHT = 72
@@ -1128,6 +1145,13 @@
     root.getElementById('retry').textContent = labels.retry || ''
     root.getElementById('retry').onclick = reload
     setInterval(() => {
+      // After a while stuck, YouTube plays on in a new video element
+      const playing = player.querySelector('video')
+      if (playing && playing !== element) {
+        element = playing
+        aheads = []
+        controls.followVideo(playing)
+      }
       const videoData = player.getVideoData?.()
       const id = videoData?.video_id
       if (!videoData?.errorCode) {
@@ -1138,7 +1162,7 @@
         if (id !== playedId) restoreRate = null
         playedId = id
         openAtNewest(id)
-        lastTime = player.getCurrentTime() || 0
+        lastTime = timeNow()
         if (restoreRate !== null && player.getPlaybackRate() !== restoreRate) player.setPlaybackRate(restoreRate)
         restoreRate = null
         return
