@@ -72,10 +72,11 @@ function useSeenOnRest(videoId: string, isNew: boolean) {
   }
 }
 
-// New's videos: those new at some point since the tab was opened, so one whose dot just went
-// (the mouse rested on it) doesn't leave the list under the mouse
-function useNewThisVisit(videos: FeedVideo[], isNew: (video: FeedVideo) => boolean) {
+// New's videos. While New is open, one whose dot just went (the mouse rested on it) stays, or it
+// would leave from under the mouse. Cleared anywhere else, or once New is left, it's gone from it.
+function useNewList(videos: FeedVideo[], isNew: (video: FeedVideo) => boolean, open: boolean) {
   const [ids] = useState(() => new Set<string>())
+  if (!open) ids.clear()
   for (const video of videos) if (isNew(video)) ids.add(video.id)
   return ids
 }
@@ -1469,10 +1470,10 @@ function VideoView() {
   const channelList = [...new Map([...channelVideos].sort((a, b) => b.addedAt - a.addedAt).map((video) => [channelKey(video), video])).values()]
   const ownFolderIds = new Set(allFolders.filter((folder) => !builtIn(folder.id)).map((folder) => folder.id))
   // New: the latest first, whatever their folder. They're in the other lists too, with their dot.
-  const newThisVisit = useNewThisVisit(towatchBase, tagNew)
+  const newIds = useNewList(towatchBase, tagNew, toc && !shownLatest && storedFilter === 'new')
   const inTheQueue = new Set(queued.map(({ video }) => video.id))
   const newOnes = towatchBase
-    .filter((video) => newThisVisit.has(video.id) && !video.opened && !video.gone && !video.watched && !inTheQueue.has(video.id))
+    .filter((video) => newIds.has(video.id) && !video.opened && !video.gone && !video.watched && !inTheQueue.has(video.id))
   // None left: back to All
   const filterOk = (key: string) =>
     key === 'all' || key === 'sort' || key === 'rewatch' || (key === 'music' && anyMusic) || (key === 'new' && newOnes.length > 0) ||
