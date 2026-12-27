@@ -623,7 +623,7 @@ export const video = {
   Playlists: 'Playlists',
   Months: 'Mois',
   Search: 'Rechercher',
-  'Group by: {way}': 'Grouper par : {way}',
+  'Group by': 'Grouper par',
   'Month|group': 'Mois',
   'Newest|group': 'Récentes',
   'One list, the latest added first': 'Une seule liste, les dernières ajoutées d’abord',

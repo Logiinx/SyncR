@@ -6022,6 +6022,10 @@ button {
   padding-left: 12px;
 }
 
+.menu-detail-right + .menu-check {
+  margin-left: 0;
+}
+
 /* The box under Move's list (EventMove.tsx): the Postpone box's look, its line never widens the list */
 .event-move {
   min-width: 260px;
@@ -15670,12 +15674,23 @@ button.history-row.selected {
   height: 34px;
   padding: 0 12px;
   border-radius: 6px;
-  background: var(--bg-raised);
   white-space: nowrap;
 }
 
-.video-chip:hover {
-  background: color-mix(in srgb, var(--text) 6%, var(--bg-raised));
+/* Its fills (VideoChips.tsx), behind its text: blue on what the list shows, faint under the mouse */
+.video-chips .video-chip {
+  position: relative;
+  z-index: 0;
+}
+
+.video-chip-fills {
+  display: contents;
+  border-radius: inherit;
+}
+
+.video-chips.dragging .tab-fill.ghost,
+.video-chips.dragging > .tab-fill-copy {
+  display: none;
 }
 
 .video-chip-name {
@@ -15705,12 +15720,7 @@ button.history-row.selected {
   background: none;
 }
 
-/* What the list shows. The folder it's in: a blue edge */
-.video-chip.lit,
-.video-chip.lit:hover {
-  background: var(--accent);
-  color: var(--text);
-}
+/* The folder what the list shows is in: a blue edge */
 
 .video-chip.lit .video-toc-icon:not([style*='--folder-color']) {
   color: inherit;
@@ -15726,16 +15736,18 @@ button.history-row.selected {
   color: var(--text-blue);
 }
 
-/* + Folder, Channels and Playlists: dim until hovered */
+/* + Folder, Channels, Playlists and a channel's page's Follow: dim until hovered */
 .video-chip.ghost:not(.lit) {
-  background: none;
   color: var(--text-dim);
 }
 
 .video-chip.ghost:not(.lit):hover,
-.video-chip.ghost.open:not(.lit) {
-  background: var(--hover);
+.video-chip.ghost:has(> .hovered) {
   color: var(--text);
+}
+
+.reminders-tools > .video-chip.ghost:hover {
+  background: var(--hover);
 }
 
 .video-chip-divider {
@@ -15748,31 +15760,6 @@ button.history-row.selected {
 /* Alone at a line's end (hideLoneDividers): it keeps its room, so nothing changes line */
 .video-chip-divider.alone {
   visibility: hidden;
-}
-
-/* "Group by" (user, 2026-12-25, mockup video-tab-three-cards.html) keeps the right end of the first
-   line, the buttons wrap beside it; a narrow window: under them */
-.video-chip-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 7px 16px;
-}
-
-.video-chip-top > .video-chip-line {
-  flex: 1 1 420px;
-  min-width: 0;
-}
-
-.video-group-by {
-  margin-left: auto;
-}
-
-/* Grayed for lists that keep their own order */
-.video-chip.ghost:disabled,
-.video-chip.ghost:disabled:hover {
-  background: none;
-  color: var(--text-faint);
 }
 
 /* Inside a folder: smaller */
@@ -15829,10 +15816,6 @@ button.history-row.selected {
   cursor: grabbing;
 }
 
-.video-chips.dragging .video-chip:not(.lit, .ghost):hover {
-  background: var(--bg-raised);
-}
-
 .video-chip.no-drop,
 .video-chip.no-drop .video-chip-count.video-chip-count,
 .video-chip.no-drop .video-toc-icon.video-toc-icon {
@@ -15840,9 +15823,8 @@ button.history-row.selected {
 }
 
 /* The picked one too, on a paler blue */
-.video-chip.lit.no-drop,
-.video-chip.lit.no-drop:hover {
-  background: color-mix(in srgb, var(--accent) 35%, var(--bg));
+.video-chip.no-drop > .active > .tab-fill:not(.ghost) {
+  opacity: 0.35;
 }
 
 .video-chip.lit.no-drop,
@@ -15859,9 +15841,12 @@ button.history-row.selected {
   filter: brightness(0.4);
 }
 
-.video-chip.video-chip.drop-into,
-.video-chips.dragging .video-chip.video-chip.drop-into:hover {
+.video-chip.drop-into {
   background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
+}
+
+.video-chip.drop-into > .active > .tab-fill:not(.ghost) {
+  opacity: 0;
 }
 
 /* It says how many of the picked ones it takes ("+3") in its count's place */
@@ -15882,9 +15867,9 @@ button.history-row.selected {
   transition: transform 0.15s var(--ease-open);
 }
 
-.video-chip.lifted {
-  position: relative;
+.video-chips .video-chip.lifted {
   z-index: 2;
+  background: var(--bg-raised);
   box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
 }
 

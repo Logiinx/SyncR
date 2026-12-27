@@ -6,7 +6,9 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Better:** YouTube live: closer to live, a step back only if the connection needs it
+- **Better:** folder buttons: a calmer look, the blue slides as in the app's other switches
 - **Better:** a pasted link: its message shows at the bottom, the list no longer jumps
+- **Changed:** “Group by” is now in the ⋯ menu
 - **Fixed:** a link pasted on the Board also opening in the Video tab
 
 **App**
