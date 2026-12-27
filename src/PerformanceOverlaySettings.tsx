@@ -1,7 +1,6 @@
 import { Fragment, useEffect } from 'react'
 import AddAppRow from './AddAppRow'
 import { useAdminHelper } from './adminHelper'
-import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
@@ -17,14 +16,14 @@ import {
 } from './performanceOverlay'
 import { useMonitorCount } from './useMonitorCount'
 
-// Settings → Performance overlay (PC): on or off, the admin helper it needs, what its
+// Settings → Performance overlay (PC): on or off, what its
 // line shows and how it looks, then the apps added by hand (performanceOverlay.ts; mockup
 // .claude/mockups/performance-overlay-apps.html). Its drawings: PerformanceOverlayDrawings.tsx.
-export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelper: () => void }) {
+export default function PerformanceOverlaySection() {
   const settings = usePerformanceOverlay()
   const { state } = useAdminHelper()
   const monitors = useMonitorCount()
-  // The helper can't be set up here, and its row is hidden then: said under the switch
+  // The helper can't be set up here, and its button is hidden then: said under the switch
   const impossible = state === 'unsupported' || state === 'noPawnio'
 
   return (
@@ -37,7 +36,6 @@ export default function PerformanceOverlaySection({ onShowHelper }: { onShowHelp
         onChange={togglePerformanceOverlay}
       />
       <SettingsPart disabled={!settings.on}>
-        <AdminHelperRow page="overlay" onShow={onShowHelper} />
         <Column />
         <CoachSettings />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>

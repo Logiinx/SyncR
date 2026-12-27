@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAdminHelper, type HelperState } from './adminHelper'
-import { AdminHelperRow, helperTone } from './AdminHelperSettings'
+import { helperTone } from './AdminHelperButton'
 import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import { decimal, percentText, secondsText, t } from './i18n'
 import {
@@ -31,7 +31,7 @@ import {
 
 // Settings → Hardware: the widget on or off, every reading as it is now, which ones the widget
 // shows, and how often they're read (hardware.ts); then the mouse battery
-export default function HardwareSection({ onShowHelper }: { onShowHelper: () => void }) {
+export default function HardwareSection() {
   const settings = useHardware()
   const readings = useHardwareReadings(settings.on)
   const { failed } = useAdminHelper()
@@ -39,7 +39,7 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
   const memTemp = hasMemTemp()
 
   // One reading: its name, its value now, and whether the widget shows it. The CPU temperature
-  // needs the admin helper: why it's missing, next to its name (the row at the top fixes it).
+  // needs the admin helper: why it's missing, next to its name (its button in the top bar fixes it).
   const row = (sensor: Sensor) => (
     <SettingRow
       key={sensor}
@@ -69,7 +69,6 @@ export default function HardwareSection({ onShowHelper }: { onShowHelper: () => 
       />
       {/* Off: everything about the widget grayed */}
       <SettingsPart disabled={!settings.on}>
-        <AdminHelperRow page="hardware" onShow={onShowHelper} />
         <Column />
         <h4 className="settings-card-sub">{t('Readings')}</h4>
         <SettingRow

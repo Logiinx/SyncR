@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { AdminHelperRow } from './AdminHelperSettings'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, TitleRows, appColor, useDeleteMenu } from './AppRuleLine'
 import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
@@ -13,7 +12,7 @@ import { appOn, changeWindowApp, checkIconSizes, deleteWindowApp, setHideBorders
 // its shortcuts (the same rows as on the Shortcuts page), then the saved windows (windowLayout.ts): the picture of the screens with
 // each saved window drawn where it goes, and a line per app that opens its settings under it
 
-export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: () => void }) {
+export default function WindowLayoutSection() {
   const settings = useWindowLayout()
   const saveKeys = useShortcutText('saveWindow')
   useEffect(checkIconSizes, [])
@@ -29,7 +28,6 @@ export default function WindowLayoutSection({ onShowHelper }: { onShowHelper: ()
         onChange={setWindowLayoutOn}
       />
       <SettingsPart disabled={!settings.on}>
-        <AdminHelperRow page="windows" onShow={onShowHelper} />
         <Column />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
         <ShortcutRow id="saveWindow" desc={t('Works in any app.')} />

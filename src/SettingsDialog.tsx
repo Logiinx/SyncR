@@ -37,7 +37,7 @@ import VideoRulesPage from './VideoRulesPage'
 import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
 import PerformanceOverlaySection from './PerformanceOverlaySettings'
-import { AdminHelperGroup } from './AdminHelperSettings'
+import AdminHelperButton from './AdminHelperButton'
 import { ScreenWindowsIcon, SpotifyIcon } from './settingsIcons'
 import SpotifySection from './SpotifySettings'
 import SyncSection from './SyncSettings'
@@ -852,7 +852,6 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           onChange={(e) => updateBackground({ lockWithWindows: e.target.checked })}
         />
       </SettingRow>
-      <AdminHelperGroup />
     </Columns>
   )
   // Also from the search's results
@@ -860,7 +859,6 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     openSection('video')
     setFolderRules({})
   }
-  const showHelper = () => openSection('window', '.admin-helper-title')
   // The sidebar's sections, in the user's order (Phone, Mail and Hardware: PC only; App: its own rows in each app; PC:
   // the Android app only; Video where the Worker allows it), the modules under their heading;
   // Sync, Phone (or PC) and Accounts at the bottom under "Connections". off: a module turned off, grayed.
@@ -874,15 +872,15 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'games', icon: Gamepad2, name: t('Games'), content: <GamesSection proxyReady={proxyStatus.ok} />, module: true, off: !gamesOn },
     { id: 'mail', icon: Mail, name: t('Mail'), content: (isPcApp() || import.meta.env.DEV) && <MailSection />, module: true, off: !mailOn },
     { id: 'video', icon: Video, name: t('Video'), content: videoOn && (folderRules && !searching ? <VideoRulesPage folderId={folderRules.folder} onFolder={(folder) => setFolderRules({ folder })} onBack={closeFolderRules} /> : <VideoSection onFolderRules={openFolderRules} />), module: true, off: !videoModuleOn },
-    { id: 'hardware', icon: Cpu, name: t('Hardware monitor'), content: isPcApp() && <HardwareSection onShowHelper={showHelper} />, module: true, off: !hardware.on },
-    { id: 'performance-overlay', icon: Gauge, name: t('Performance overlay'), content: isPcApp() && <PerformanceOverlaySection onShowHelper={showHelper} />, module: true, off: !performanceOverlay.on },
+    { id: 'hardware', icon: Cpu, name: t('Hardware monitor'), content: isPcApp() && <HardwareSection />, module: true, off: !hardware.on },
+    { id: 'performance-overlay', icon: Gauge, name: t('Performance overlay'), content: isPcApp() && <PerformanceOverlaySection />, module: true, off: !performanceOverlay.on },
     { id: 'mouse-battery', icon: Mouse, name: t('Mouse battery|sidebar'), content: isPcApp() && <MouseBatterySection />, module: true, off: !mouseBattery.on },
     { id: 'spotify', icon: SpotifyIcon, name: t('Spotify'), content: isPcApp() && <SpotifySection />, module: true, off: !spotify.on },
     // PC and Android apps (VeSync's servers refuse the phone's web version)
     { id: 'air-purifier', icon: Fan, name: t('Air purifier'), content: (isTauri() || import.meta.env.DEV) && <AirPurifierSection />, module: true, off: !airPurifier.on },
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
     { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on && !keyboardLanguage.appsOn && !languageKeys },
-    { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection onShowHelper={showHelper} />, module: true, off: !windowLayout.on },
+    { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection />, module: true, off: !windowLayout.on },
     { id: 'sync', icon: Cloud, name: t('Sync'), content: <SyncSection />, connection: true },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },
@@ -927,6 +925,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
           ) : (
             <h2>{t('Settings')}</h2>
           )}
+          <AdminHelperButton />
           {!narrow && searchBox}
           <CloseButton onClick={onClose} />
         </div>

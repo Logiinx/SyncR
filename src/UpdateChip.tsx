@@ -21,7 +21,7 @@ function UpdateChip({ look, label, title, box, onClick, onOpen }: {
   onClick?: () => void // instead of a box
   onOpen?: (open: boolean) => void
 }) {
-  const [place, setPlace] = useState<{ right: number; top: number } | null>(null)
+  const [place, setPlace] = useState<BoxPlace | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const open = !!place && !!box
 
@@ -50,15 +50,7 @@ function UpdateChip({ look, label, title, box, onClick, onOpen }: {
     )
   }
 
-  // Under the button, their right edges in line, moved right if a narrow window would cut its left side
-  const toggle = () => {
-    if (place || !button.current) return setPlace(null)
-    const rect = button.current.getBoundingClientRect()
-    const zoom = currentZoom()
-    const page = window.innerWidth / zoom
-    const width = Math.min(BOX_WIDTH, page - 24)
-    setPlace({ right: Math.min((window.innerWidth - rect.right) / zoom, page - width - 12), top: rect.bottom / zoom + 6 })
-  }
+  const toggle = () => setPlace(place || !button.current ? null : boxPlace(button.current))
 
   return (
     <>
@@ -66,16 +58,31 @@ function UpdateChip({ look, label, title, box, onClick, onOpen }: {
         {content}
       </button>
       {open && (
-        <Box place={place} onClose={() => setPlace(null)}>
+        <DropBox place={place} onClose={() => setPlace(null)}>
           {box(() => setPlace(null))}
-        </Box>
+        </DropBox>
       )}
     </>
   )
 }
 
-// Closes on a click outside, Escape or Back
-function Box({ place, onClose, children }: { place: { right: number; top: number }; onClose: () => void; children: ReactNode }) {
+export interface BoxPlace {
+  right: number
+  top: number
+}
+
+// Under the button, their right edges in line, moved right if a narrow window would cut its left side
+export function boxPlace(button: Element): BoxPlace {
+  const rect = button.getBoundingClientRect()
+  const zoom = currentZoom()
+  const page = window.innerWidth / zoom
+  const width = Math.min(BOX_WIDTH, page - 24)
+  return { right: Math.min((window.innerWidth - rect.right) / zoom, page - width - 12), top: rect.bottom / zoom + 6 }
+}
+
+// The box itself (also the admin helper's in Settings, AdminHelperButton.tsx). Closes on a click
+// outside, Escape or Back
+export function DropBox({ place, onClose, children }: { place: BoxPlace; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   useMenuEscape(onClose)
   useBack(onClose, true, box)

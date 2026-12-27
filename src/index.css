@@ -7923,7 +7923,7 @@ button {
 
 /* A wide enough window (its room, whatever the app's scale): a wider Settings, its groups in two
    columns (Columns in SettingsCard.tsx; user, 2026-12-27, mockup settings-wider.html B). What isn't in
-   them (the admin helper, a page with one group) is as wide as the left one: every page's controls
+   them (a page with one group) is as wide as the left one: every page's controls
    line up. The room needed: 250 + 40 + 10 (scrollbar) + 2 + two columns of 426 px + 40 between. */
 .dialog-backdrop:has(> .sidebar-settings) {
   container: settings-room / inline-size;
@@ -7955,26 +7955,6 @@ button {
   .settings-page > .settings-columns:first-child > div > .settings-card-sub:first-child {
     margin-top: 8px;
   }
-}
-
-/* How the thing is right now, under its name (SettingRow's `state`): a dot and words in one color */
-.settings-row-state {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-top: 1px;
-  font-size: 0.9em; /* like the connections' states */
-  line-height: 1.35;
-}
-
-.settings-row-state::before {
-  content: '';
-  flex-shrink: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  transform: translateY(-1px); /* middle of the small letters */
 }
 
 .tone-ok {
@@ -11198,6 +11178,82 @@ button.update-chip.done:hover {
   align-items: center;
   gap: 14px;
   font-size: 13px;
+}
+
+/* The admin helper in the top bar of Settings (AdminHelperButton.tsx): as tall as the search box
+   beside it */
+.helper-chip {
+  align-self: stretch;
+  height: auto;
+  min-height: 30px;
+  margin-right: 0;
+}
+
+.helper-chip:not(.ready, .failed):is(:hover, [aria-expanded='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.helper-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Its box: the state across from the name, then what uses it */
+.helper-box-title,
+.helper-box-title > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* No room for both (French): the state on its own line */
+.helper-box-title {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 0;
+  white-space: nowrap;
+}
+
+.helper-box-title > span {
+  font-size: 13px;
+}
+
+.helper-uses {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.helper-uses li {
+  display: grid;
+  grid-template-columns: 15px 1fr;
+  column-gap: 9px;
+  align-items: center;
+}
+
+.helper-uses svg {
+  color: var(--text-dim);
+}
+
+.helper-uses small {
+  grid-column: 2;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+/* A narrow window: only the icon, here also while all is fine */
+@media (max-width: 699px) {
+  .helper-chip:not(.ready, .failed) > span {
+    display: none;
+  }
 }
 
 /* ---------- Games tab (GamesView.tsx) ---------- */

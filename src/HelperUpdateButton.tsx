@@ -14,7 +14,7 @@ function HelperUpdateButton() {
   const [needed, setNeeded] = useState(false)
   const [working, setWorking] = useState(false) // its own button was pressed
   const { state, asking, failed } = useKnownAdminHelper()
-  const missing = useMissing()
+  const missing = useHelperMissing()
 
   useEffect(() => {
     if (isPcApp()) void helperOutdated().then((outdated) => outdated && setNeeded(true))
@@ -56,8 +56,9 @@ function HelperUpdateButton() {
   )
 }
 
-// What doesn't work without the helper, among the modules that are on
-function useMissing() {
+// What doesn't work without the helper, among the modules that are on (also: whether its button in
+// Settings turns blue, AdminHelperButton.tsx)
+export function useHelperMissing() {
   const overlay = usePerformanceOverlay()
   const hardware = useHardware()
   const layout = useWindowLayout()

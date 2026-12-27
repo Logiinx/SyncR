@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Changé :** Paramètres : l’assistant administrateur est un bouton près de la recherche, partout (PC uniquement)
 - **Corrigé :** le coach de jeu ne prend plus une scène plus lente pour des saccades (PC uniquement)
 - **Corrigé :** le coach de jeu voit aussi les saccades avec la génération d’images (PC uniquement)
 - **Corrigé :** l’overlay masqué ou déplié le reste après une autre app en plein écran (PC uniquement)

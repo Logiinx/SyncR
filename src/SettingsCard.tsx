@@ -17,11 +17,10 @@ export function Synced() {
 // "synced" tag after the name. `about`: a longer explanation, in an ⓘ after the name (never a
 // hover-only title), labelled "About “name”", only for extra details. `desc`: what it does, a short
 // dim line always shown under the name (user, 2026-12-11), so it reads at a glance. `status`: a button's connection state, a line under the name; while shown, it replaces `desc`.
-// `state`: how the thing is right now, a colored dot and words between the name and `desc`.
 // `sub`: needs the setting above it, so indented under it with a thin line (user, 2026-12-09); `off`:
 // that setting is off, so its name is grayed too (its control gets `disabled` itself).
 // `draws`: what its group's drawing shows while this row is in use (DrawnGroup, SettingsDrawings.tsx).
-export function SettingRow({ label, synced, value, desc, about, className, status, state, sub, off, draws, children }: {
+export function SettingRow({ label, synced, value, desc, about, className, status, sub, off, draws, children }: {
   label: React.ReactNode
   synced?: boolean
   value?: React.ReactNode
@@ -29,7 +28,6 @@ export function SettingRow({ label, synced, value, desc, about, className, statu
   about?: React.ReactNode
   className?: string
   status?: { ok: boolean; text: string; busy?: boolean } | null
-  state?: { tone: StateTone; text: string }
   sub?: boolean
   off?: boolean
   draws?: string
@@ -42,7 +40,6 @@ export function SettingRow({ label, synced, value, desc, about, className, statu
         {synced && <> <Synced /></>}
         {about && <InfoTip label={aboutLabel(label)}>{about}</InfoTip>}
         {value && <span className="setting-value"> {value}</span>}
-        {state && <span className={`settings-row-state tone-${state.tone}`}>{state.text}</span>}
         {desc && !status?.text && <span className="settings-row-desc">{desc}</span>}
         {status?.text && <RowStatus {...status} under="name" />}
       </span>
