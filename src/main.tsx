@@ -41,6 +41,7 @@ import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
 import { blockHiddenUndo } from './hiddenUndo'
 import { isPcApp } from './platform'
+import { startProblemLog } from './problemLog'
 import { startPhoneLink } from './phoneLink'
 import { startPhoneClipboard } from './phoneClipboard'
 import { startPhoneFiles } from './phoneFiles'
@@ -50,6 +51,8 @@ import { renewTokenEarly, warmConnections } from './dropbox'
 // The desktop pop-up windows (reminders etc., the phone's own) load this same page (popupWindow.ts)
 const popupPage = popupPageOf() // the reminder pop-up, or the phone's own one
 const isPopup = popupPage !== null
+
+startProblemLog() // first: what fails from here on is kept
 
 // Before the first paint, so the app never shows at the wrong size.
 // Not in the pop-up: it measures itself in plain pixels to size its window (only the background).

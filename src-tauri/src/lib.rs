@@ -31,6 +31,8 @@ mod performance_overlay;
 #[cfg(windows)]
 mod performance_record;
 #[cfg(windows)]
+mod problem_log;
+#[cfg(windows)]
 mod quick_card;
 #[cfg(windows)]
 mod app_lock;
@@ -778,6 +780,7 @@ pub fn run() {
       performance_overlay::performance_recordings,
       performance_overlay::performance_recordings_open,
       performance_overlay::performance_recordings_delete,
+      problem_log::note_problem,
       widget_menu::widget_menu,
       widget_menu::hardware_graph_apps,
       phone_service::pc::phone_pair_start,
@@ -843,6 +846,10 @@ pub fn run() {
 
   builder
     .setup(|app| {
+      #[cfg(windows)]
+      if let Ok(folder) = app.path().app_local_data_dir() {
+        problem_log::start(folder, &app.package_info().version.to_string());
+      }
       #[cfg(desktop)]
       {
         app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -912,6 +919,7 @@ pub fn run() {
         }
       }
 
+      #[cfg(not(windows))] // the PC has its own (problem_log.rs)
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()

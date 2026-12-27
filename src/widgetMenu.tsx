@@ -15,6 +15,7 @@ import SpotifyMenu from './spotifyMenu'
 import MouseBatteryPopup from './MouseBatteryPopup'
 import PurifierRemote from './PurifierRemote'
 import { isPcApp } from './platform'
+import { startProblemLog } from './problemLog'
 import { loadLive } from './airPurifier'
 
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify
@@ -160,6 +161,7 @@ function Crashed() {
   return null
 }
 
+startProblemLog()
 applyAppearance(loadAppearance()) // the app's scale, font and animations setting
 startClosingAnimations()
 createRoot(document.getElementById('root')!).render(

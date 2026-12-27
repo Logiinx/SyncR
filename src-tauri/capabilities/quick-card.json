@@ -2,12 +2,13 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "quick-card",
   "platforms": ["windows"],
-  "description": "the quick card's box (quick-card.html): its own commands, nothing else.",
+  "description": "the quick card's box (quick-card.html): its own commands and the problem log, nothing else.",
   "windows": [
     "quick-card"
   ],
   "permissions": [
     "allow-quick-card",
-    "allow-quick-card-save"
+    "allow-quick-card-save",
+    "allow-note-problem"
   ]
 }

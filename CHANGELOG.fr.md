@@ -11,6 +11,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** Overlay de performances → Enregistrements (désactivé au départ), Ctrl+Alt+M marque un moment (PC uniquement)
+- **Nouveau :** les erreurs sont gardées dans un petit fichier sur ce PC, jamais envoyé (PC uniquement)
 - **Amélioré :** erreurs (onglets, fenêtres) : un cadre clair qui dit pourquoi, souvent un bouton pour agir
 - **Amélioré :** code PIN, lien ou date erronés : le champ devient rouge, la raison juste en dessous
 - **Amélioré :** petites erreurs (Paramètres, cartes) : une icône rouge devant

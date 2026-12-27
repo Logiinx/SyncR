@@ -21,6 +21,7 @@
     "allow-phone-files-open",
     "allow-phone-files-show",
     "allow-phone-notices-dismiss",
-    "allow-phone-notice-act"
+    "allow-phone-notice-act",
+    "allow-note-problem"
   ]
 }

@@ -11,6 +11,7 @@ import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
+import { startProblemLog } from './problemLog'
 import type { Moment } from './quickCardSave'
 import { setUpScrollbars } from './scrollbars'
 
@@ -361,6 +362,7 @@ function Crashed({ ranFor, retry }: Crash) {
   return null
 }
 
+startProblemLog()
 applyAppearance(loadAppearance())
 setUpScrollbars()
 blockBrowserMenu()

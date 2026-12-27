@@ -21,6 +21,8 @@ tauri-build = { version = "2.7.2", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
+# What the problem log hides (problem_log.rs); already in the build through Tauri
+regex = "1"
 # unstable: the video player window holds two pages (lib.rs, open_video_player)
 tauri = { version = "2.12.3", features = ["tray-icon", "unstable"] }
 tauri-plugin-log = "2"

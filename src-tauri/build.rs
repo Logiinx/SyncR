@@ -84,6 +84,7 @@ fn main() {
     "performance_recordings",
     "performance_recordings_open",
     "performance_recordings_delete",
+    "note_problem",
     "widget_menu",
     "hardware_graph_apps",
     "phone_pair_start",
