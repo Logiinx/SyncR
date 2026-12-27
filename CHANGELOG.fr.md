@@ -4,18 +4,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
-**Vidéo** (PC uniquement)
-- **Nouveau :** « Noter à 12:34… » garde l’image exacte ; une carte par vidéo dans une note
-- **Nouveau :** clic droit sur le lecteur : « Moments » liste ceux gardés, un clic y va
-- **Nouveau :** un moment gardé dit quand sa vidéo n’est plus sur Twitch ou YouTube
-- **Amélioré :** boutons Nouveautés et À revoir : leur durée totale au survol
-- **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
-- **Corrigé :** chat sur la vidéo, à gauche : les boutons passer et « Retour » ne le couvrent plus
-- **Petites corrections :** « · » en trop, menus des dossiers et du lecteur, boutons, nom de la file
-
-**Notes**
-- **Amélioré :** les cartes des vidéos et clips Twitch montrent leur vrai titre et leur image
-- **Corrigé :** une note courte pouvait s’ouvrir avec sa première ligne cachée
+## [3.4.0] - 2026-12-27
 
 **Application**
 - **Nouveau :** Overlay de performances : un coach dit quoi changer dans les réglages d’un jeu (PC uniquement)
@@ -29,6 +18,19 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** les mises à jour sont un petit bouton dans la barre de titre, plus une barre dessous
 - **Changé :** Overlay de performances : au départ plus petit et plus complet, si jamais réglé (PC uniquement)
 - **Petites corrections :** « Opacité » dans le menu du widget Spotify, messages d’erreur, coins
+
+**Vidéo** (PC uniquement)
+- **Nouveau :** « Noter à 12:34… » garde l’image exacte ; une carte par vidéo dans une note
+- **Nouveau :** clic droit sur le lecteur : « Moments » liste ceux gardés, un clic y va
+- **Nouveau :** un moment gardé dit quand sa vidéo n’est plus sur Twitch ou YouTube
+- **Amélioré :** boutons Nouveautés et À revoir : leur durée totale au survol
+- **Corrigé :** la page d’une chaîne redit où est chaque vidéo : dossier, file, vue
+- **Corrigé :** chat sur la vidéo, à gauche : les boutons passer et « Retour » ne le couvrent plus
+- **Petites corrections :** « · » en trop, menus des dossiers et du lecteur, boutons, nom de la file
+
+**Notes**
+- **Amélioré :** les cartes des vidéos et clips Twitch montrent leur vrai titre et leur image
+- **Corrigé :** une note courte pouvait s’ouvrir avec sa première ligne cachée
 
 ## [3.3.0] - 2026-12-26
 

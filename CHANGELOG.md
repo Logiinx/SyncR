@@ -4,18 +4,7 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
-**Video** (PC only)
-- **New:** “Note at 12:34…” keeps the exact picture; one card per video in a note
-- **New:** right-click the player: “Moments” lists the ones you saved, click to go there
-- **New:** a saved moment says when its video is no longer on Twitch or YouTube
-- **Better:** New and Rewatch’s buttons: hover for their total time, like the others
-- **Fixed:** a channel’s page says again where you have each video: folder, Queue, watched
-- **Fixed:** chat over the video on the left: skip and “Back” buttons no longer cover it
-- **Small fixes:** stray “·”, folder and player menus, button looks, Queue wording
-
-**Notes**
-- **Better:** cards of Twitch videos and clips show their real title and picture
-- **Fixed:** a short note could open with its first line hidden
+## [3.4.0] - 2026-12-27
 
 **App**
 - **New:** Performance overlay: a coach says what to change in a game’s settings (PC only)
@@ -29,6 +18,19 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** updates are a small button in the title bar, no longer a bar under it
 - **Changed:** Performance overlay: starts smaller and shows more, if never set up (PC only)
 - **Small fixes:** “Opacity” in the Spotify widget’s menu, error wording, corners
+
+**Video** (PC only)
+- **New:** “Note at 12:34…” keeps the exact picture; one card per video in a note
+- **New:** right-click the player: “Moments” lists the ones you saved, click to go there
+- **New:** a saved moment says when its video is no longer on Twitch or YouTube
+- **Better:** New and Rewatch’s buttons: hover for their total time, like the others
+- **Fixed:** a channel’s page says again where you have each video: folder, Queue, watched
+- **Fixed:** chat over the video on the left: skip and “Back” buttons no longer cover it
+- **Small fixes:** stray “·”, folder and player menus, button looks, Queue wording
+
+**Notes**
+- **Better:** cards of Twitch videos and clips show their real title and picture
+- **Fixed:** a short note could open with its first line hidden
 
 ## [3.3.0] - 2026-12-26
 
