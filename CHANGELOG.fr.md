@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** direct YouTube : plus près du direct, du recul seulement si besoin
+
 ## [3.4.3] - 2026-12-27
 
 **Vidéo** (PC uniquement)

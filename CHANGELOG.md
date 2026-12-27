@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Better:** YouTube live: closer to live, a step back only if the connection needs it
+
 ## [3.4.3] - 2026-12-27
 
 **Video** (PC only)
