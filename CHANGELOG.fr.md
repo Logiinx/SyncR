@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-27
+
 **Application**
 - **Nouveau :** Paramètres : un petit bouclier marque ce qui requiert l’assistant administrateur, orange s’il est arrêté (PC uniquement)
 - **Changé :** Paramètres : l’assistant administrateur est un bouton près de la recherche, partout (PC uniquement)

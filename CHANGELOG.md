@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-27
+
 **App**
 - **New:** Settings: a small shield marks what needs the admin helper, orange if it’s off (PC only)
 - **Changed:** Settings: the admin helper is a button by the search box, on every page (PC only)
