@@ -173,6 +173,13 @@ impl Talk {
     self.open
   }
 
+  // In place of an open one whose aim changed: you were tuning the game, so it stays until you close it
+  pub fn stay_open(&mut self) {
+    if !self.open {
+      (self.open, self.by_itself, self.last) = (true, false, None);
+    }
+  }
+
   // Its shortcut
   pub fn press(&mut self) {
     self.last = None;
@@ -433,6 +440,18 @@ pub mod tests {
     // An app that is no game is never in the list
     let mut browser = Talk::new(Some("Game.exe".into()), false, &listed);
     assert!(!browser.outdated(&listed) && !browser.outdated(&game.config));
+  }
+
+  // "At least" changed while its box is open: it measures again, still open
+  #[test]
+  fn another_aim_keeps_it_open() {
+    let mut game = Playing::new(Some("Game.exe"), true, r#"{"exe":"Game.exe","highest":false,"quiet":true,"last":{"verdict":"heavy","shown":88}}"#);
+    game.talk.stay_open();
+    assert_eq!(game.play(5, GOOD), text("measuring", "90 to 160 · T: done"));
+    // One that opens by itself is left as it is
+    let mut new = Playing::new(Some("Game.exe"), true, "");
+    new.talk.stay_open();
+    assert_eq!(new.play(5, GOOD), text("measuring", "New game · T: close"));
   }
 
   #[test]

@@ -802,7 +802,11 @@ impl Choice {
     } else if self.talk.as_mut().is_none_or(|talk| talk.outdated(config)) {
       let exe = app_of(window).map(|(_, exe, _)| exe);
       let game = !exe.as_deref().is_some_and(not_a_game); // one of those can be in the page's list
-      self.talk = Some(Talk::new(exe, game, config));
+      let mut talk = Talk::new(exe, game, config);
+      if self.talk.as_ref().is_some_and(Talk::is_open) {
+        talk.stay_open();
+      }
+      self.talk = Some(talk);
     }
   }
 }
@@ -993,9 +997,9 @@ impl Local {
     let screen = monitor_dpi(monitor) as f32 / 96.0;
     let edge = edge_on(monitor, config.edge);
     let numbers = game.numbers.as_ref()?;
-    // With the coach's box, the line says what limits the game, ticked or not
+    // With the coach's box, the line (unfolded: a row under it) says what limits the game, ticked or not
     let mut readings = form.readings(config).to_vec();
-    if form == Form::Line && !say.is_empty() && !readings.contains(&Reading::LimitedBy) {
+    if form != Form::Short && !say.is_empty() && !readings.contains(&Reading::LimitedBy) {
       readings.push(Reading::LimitedBy);
     }
     let readings = readings.as_slice();

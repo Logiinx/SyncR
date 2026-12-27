@@ -8,6 +8,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** le coach de jeu ne prend plus une scène plus lente pour des saccades (PC uniquement)
 - **Corrigé :** le coach de jeu voit aussi les saccades avec la génération d’images (PC uniquement)
 - **Corrigé :** l’overlay masqué ou déplié le reste après une autre app en plein écran (PC uniquement)
+- **Petites corrections :** coach qui reste ouvert si ses objectifs changent, limite toujours dite (PC uniquement)
 
 ## [3.4.0] - 2026-12-27
 
