@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** YouTube live: LIVE takes you as close to live as reopening it, and stays red
+
 **App**
 - **Better:** a new version shows sooner after its release (PC only)
 - **Better:** Settings → App → Check for updates: ⓘ shows how fast the last one came (PC only)

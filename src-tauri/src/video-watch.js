@@ -367,19 +367,25 @@
     // Where a live has got to. At the live point YouTube gives the current time instead, up to 5 s
     // less than just before: the end shown never goes back
     let furthest = { video: '', end: 0 }
+    let shownLive = false // the dot is red
     const liveEnd = (edge) => {
       const { video_id: video } = player.getVideoData()
       if (furthest.video !== video) furthest = { video, end: 0 }
-      if (Number.isFinite(edge.seekableEnd)) furthest.end = Math.max(furthest.end, edge.seekableEnd)
+      // At live (the dot is red) nothing more is shown than where it plays, whatever YouTube says
+      if (Number.isFinite(edge.seekableEnd) && !shownLive) furthest.end = Math.max(furthest.end, edge.seekableEnd)
       return furthest.end = Math.max(furthest.end, timeNow())
     }
     // YouTube's own live point is not the newest video: on a stream with a normal delay (measured
     // on several) it sits about 20 s behind, with the last 14 to 18 s already loaded, and after a
     // short pause it still says "live" at 24 s. So we go closer ourselves: as near the end of what
     // is loaded as plays without stalling. New video comes in pieces of 5 s, hence the 8 s kept.
-    // Low delay streams (2 to 6 s behind) never have that much loaded: YouTube's point stays.
-    const LIVE_KEEP = 8 // seconds of loaded video left after the jump
-    const LIVE_SPARE = 9 // always more than this loaded ahead: newer video is there to jump to
+    // Low delay streams get theirs in pieces of 1 to 2 s: YouTube's point lands 6 to 8 s behind with
+    // 4 to 6 s loaded (measured 2026-12-27), so less is kept. Very low delay ones (2 to 3 s behind)
+    // never have that much loaded: YouTube's point stays.
+    const delayKind = () => player.getPlayerResponse?.()?.videoDetails?.latencyClass || ''
+    const lowDelay = () => /LOW/.test(delayKind())
+    const liveKeep = () => (lowDelay() ? 3.5 : 8) // seconds of loaded video left after the jump
+    const liveSpare = () => liveKeep() + 1 // always more than this loaded ahead: newer video is there to jump to
     const LIVE_WINDOW = 6000 // ms, a little over one piece: what is loaded goes up and down by 5 s
     const LIVE_SETTLED = 2000 // ms without new video: all there is has been loaded
     const LIVE_GIVE_UP = 8000 // ms
@@ -396,13 +402,41 @@
       const now = Date.now()
       aheads = aheads.filter((one) => now - one.at < LIVE_WINDOW)
       aheads.push({ at: now, ahead: loadedEnd() - element.currentTime })
-      return Math.min(...aheads.map((one) => one.ahead)) > LIVE_SPARE
+      return Math.min(...aheads.map((one) => one.ahead)) > liveSpare()
     }
     const atYouTubeLive = (edge) => (typeof edge.isAtLiveHead === 'boolean' ? edge.isAtLiveHead : edge.seekableEnd - (player.getCurrentTime() || 0) < LIVE_NEAR)
+    // Seconds between real life and what is on screen
+    const liveDelay = (edge) => (edge.ingestionTime ? Date.now() / 1000 - edge.ingestionTime : NaN)
+    // Where the last way to live ended: { video, delay, until }. The dot is red as long as it stays
+    // about there. YouTube's own word flips to "not live" by itself from about 7 s behind, which a
+    // low delay stream often is right after its jump (user, 2026-12-27: gray again 1 s after a click).
+    const LIVE_DRIFT = 2 // seconds more than there that still count as live
+    const LIVE_LANDING = 3000 // ms: YouTube gives the new delay a little after a jump
+    let landed = null
+    const land = () => { landed = { video: player.getVideoData().video_id, delay: Infinity, until: Date.now() + LIVE_LANDING } }
+    const stayedLive = (edge) => {
+      if (landed?.video !== player.getVideoData().video_id) return atYouTubeLive(edge)
+      const delay = liveDelay(edge)
+      if (Date.now() < landed.until) {
+        if (Number.isFinite(delay)) landed.delay = Math.min(landed.delay, delay)
+        return true
+      }
+      if (!Number.isFinite(delay) || landed.delay === Infinity) return atYouTubeLive(edge)
+      return delay <= landed.delay + LIVE_DRIFT
+    }
     // YouTube's seekTo refuses to go past its live point: the video element itself does it
     const skipToNewest = () => {
-      const newest = loadedEnd() - LIVE_KEEP
+      const newest = loadedEnd() - liveKeep()
       if (newest > element.currentTime + 1) element.currentTime = newest
+      aheads = []
+      land()
+    }
+    // A little behind, with everything up to the live point loaded: no need for YouTube's jump,
+    // which loads it again. Not with a very low delay: YouTube's lands closer there
+    const newestLoaded = (edge) => {
+      if (/ULTRA/.test(delayKind())) return false
+      const at = player.getCurrentTime()
+      return edge.seekableEnd - at < LIVE_NEAR && at + loadedEnd() - element.currentTime >= edge.seekableEnd
     }
     let closerTimer = 0 // running: the skip below is on its way
     const stopCloser = () => { clearInterval(closerTimer); closerTimer = 0 }
@@ -413,15 +447,21 @@
       const started = Date.now()
       let grewAt = started
       let end = 0
+      const low = lowDelay()
       closerTimer = setInterval(() => {
         const now = Date.now()
         const edge = liveEdge()
-        if (!edge || now - started > LIVE_GIVE_UP) return stopCloser()
-        const loaded = loadedEnd()
-        if (Math.abs(loaded - end) > 0.2) { end = loaded; grewAt = now }
-        if (now - grewAt < LIVE_SETTLED) return
+        if (!edge) return stopCloser()
+        const late = now - started > LIVE_GIVE_UP
+        // Still on its way there
+        const at = player.getCurrentTime()
+        if (!late && (!Number.isFinite(at) || element.seeking)) { grewAt = now; end = 0; return }
+        // Low delay: new video comes all the time, so it's what is loaded ahead that stops growing
+        const loaded = loadedEnd() - (low ? element.currentTime : 0)
+        if (low ? loaded > end + 0.2 : Math.abs(loaded - end) > 0.2) { end = loaded; grewAt = now }
+        if (!late && now - grewAt < LIVE_SETTLED) return
         stopCloser()
-        if (atYouTubeLive(edge)) skipToNewest()
+        if (edge.seekableEnd - at < LIVE_NEAR) skipToNewest()
       }, 200)
     }
     const jumpToYouTubeLive = (edge) => (player.seekToLiveHead ? player.seekToLiveHead() : player.seekTo(edge.seekableEnd, true))
@@ -454,24 +494,30 @@
       },
       // controls.js: no end card near a live stream's end (it keeps moving)
       live: liveNow,
-      // controls.js's "● LIVE": at YouTube's live point, with no newer video waiting. Going back:
-      // YouTube's own jump (its LIVE button's) when far behind, then as close as it plays well.
+      // controls.js's "● LIVE": where the last way to live ended, with no newer video waiting.
+      // Going back: YouTube's own jump (its LIVE button's) when far behind, then as close as it
+      // plays well, like a live that opens. It plays after that, also when it was paused.
       atLive: () => {
         const edge = liveEdge()
-        if (!edge) return true
-        const newer = newerWaits() // asked each time: it notes what is loaded
-        return (!newer || closerTimer > 0) && atYouTubeLive(edge)
+        const newer = edge && newerWaits() // asked each time: it notes what is loaded
+        return shownLive = !edge || closerTimer > 0 || (stayedLive(edge) && !newer)
       },
       goLive: () => {
         const edge = liveEdge()
         if (!edge) return
-        if (atYouTubeLive(edge)) return skipToNewest()
-        jumpToYouTubeLive(edge)
+        shownLive = true
+        player.playVideo()
+        if (newestLoaded(edge)) skipToNewest()
+        else jumpToYouTubeLive(edge)
         skipOnceLoaded()
       },
       play: () => player.playVideo(),
       pause: () => player.pauseVideo(),
-      seek: (seconds) => { stopCloser(); player.seekTo(seconds, true) },
+      seek: (seconds) => {
+        stopCloser()
+        if (landed) landed.until = 0
+        player.seekTo(seconds, true)
+      },
       volume: () => player.getVolume() / 100,
       muted: () => player.isMuted(),
       setVolume: (level) => player.setVolume(Math.round(level * 100)),
