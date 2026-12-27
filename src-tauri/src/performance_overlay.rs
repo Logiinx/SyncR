@@ -375,13 +375,14 @@ fn still_added(added: bool, rule: Option<Option<bool>>) -> Option<bool> {
 // The widest each number has been (DIPs), so the box stays still: all, real, then the details
 type Widths = [f32; 12];
 
-// What you chose for the game being played, forgotten at the next one. Kept apart from Game: that one
-// goes each time another window covers the game.
+// What you chose for the game being played, forgotten at the next one (Choice::switch). Kept apart from
+// Game: that one goes each time another window covers the game.
 #[derive(Default)]
 struct Choice {
   program: u32,
   open: bool,
   hidden: bool,
+  played: bool, // it has shown enough pictures once: a game
   talk: Option<Talk>, // None: the coach is off
 }
 
@@ -531,6 +532,7 @@ struct Local {
   game: Option<Game>,
   kept: Option<Kept>,
   choice: Choice,
+  aside: Option<Choice>, // the game's before this one, for when it's back in front
   overlay: HWND, // null: not made yet
   taking: bool, // its clicks don't go through it now (Ctrl held over it)
   uncaptured: bool, // hidden from recordings now
@@ -636,7 +638,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, hardware: ForOverlay::new(&app), app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, hardware: ForOverlay::new(&app), app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), aside: None, overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -761,6 +763,19 @@ unsafe extern "system" fn moved(_hook: HWINEVENTHOOK, _event: u32, window: HWND,
 }
 
 impl Choice {
+  // Another program fills the screen: the game's choice waits until it's back. Any full-screen app counts
+  // (a photo, a remote desktop): one that never showed enough pictures doesn't take the waiting game's place.
+  fn switch(&mut self, aside: &mut Option<Choice>, program: u32) {
+    if self.program == program {
+      return;
+    }
+    let next = aside.take_if(|choice| choice.program == program).unwrap_or_else(|| Choice { program, ..Default::default() });
+    let left = std::mem::replace(self, next);
+    if left.played {
+      *aside = Some(left);
+    }
+  }
+
   // Unfolding or the coach also brings a hidden one back
   fn press(&mut self, press: Press) {
     match press {
@@ -894,9 +909,7 @@ impl Local {
       self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, limits: Limits::default(), front: true, widths: LEAST_WIDTHS });
       self.watch_moves(added.then_some(window));
     }
-    if self.choice.program != program {
-      self.choice = Choice { program, ..Default::default() };
-    }
+    self.choice.switch(&mut self.aside, program);
     self.choice.follow(window, &config.coach);
     let Some(game) = self.game.as_mut() else { return false };
     if self.choice.hidden {
@@ -940,6 +953,7 @@ impl Local {
     }
     game.playing |= added || count.shown >= LEAST;
     if game.playing {
+      self.choice.played = true;
       self.kept = Some(Kept { window, owner: process_of(window), program, added });
     }
     // Counted more often than the numbers change; the second one still comes and goes at once. Half a
@@ -1624,6 +1638,31 @@ mod tests {
     assert_eq!(press(false), (false, true));
     assert_eq!(press(true), (true, true));
     assert_eq!(press(false), (false, true));
+  }
+
+  #[test]
+  fn a_game_finds_its_choice_again() {
+    let (mut choice, mut aside) = (Choice::default(), None);
+    choice.switch(&mut aside, 1);
+    assert!(choice.program == 1 && aside.is_none());
+    (choice.hidden, choice.played) = (true, true);
+    // Two apps that are no game, one after the other, then back
+    choice.switch(&mut aside, 2);
+    assert!(!choice.hidden && !choice.played);
+    choice.switch(&mut aside, 3);
+    choice.switch(&mut aside, 1);
+    assert!(choice.hidden && choice.played && aside.is_none());
+    // Two games: each has its own. A third one: the first is forgotten.
+    choice.switch(&mut aside, 4);
+    (choice.open, choice.played) = (true, true);
+    choice.switch(&mut aside, 1);
+    assert!(choice.hidden && !choice.open);
+    choice.switch(&mut aside, 4);
+    assert!(!choice.hidden && choice.open);
+    choice.switch(&mut aside, 5);
+    choice.played = true;
+    choice.switch(&mut aside, 1);
+    assert!(!choice.hidden && !choice.played);
   }
 
   // 8 pixels round whatever the size; in the screen's corner, only the opposite one is

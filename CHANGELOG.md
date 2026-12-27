@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **Fixed:** the game coach no longer takes a slower scene for stutters (PC only)
 - **Fixed:** the game coach sees stutters with frame generation on too (PC only)
+- **Fixed:** a hidden or unfolded overlay stays so after another full screen app (PC only)
 
 ## [3.4.0] - 2026-12-27
 
