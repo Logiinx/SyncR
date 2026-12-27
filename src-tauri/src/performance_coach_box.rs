@@ -156,7 +156,7 @@ impl Talk {
   // waits: the longest one in each tenth of the last 10 s (hardware_helper.rs, Count)
   pub fn add(&mut self, at: Instant, lately: Lately, waits: &[u32]) {
     self.heard = true;
-    self.coach.add_waits(at, lately, waits);
+    self.coach.add_waits(at, waits);
     self.coach.add(at, lately);
     let result = self.coach.result();
     let sure = result.filter(|result| result.found());

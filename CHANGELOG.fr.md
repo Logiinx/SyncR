@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** le coach de jeu ne prend plus une scène plus lente pour des saccades (PC uniquement)
+
 ## [3.4.0] - 2026-12-27
 
 **Application**

@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** the game coach no longer takes a slower scene for stutters (PC only)
+
 ## [3.4.0] - 2026-12-27
 
 **App**

@@ -252,6 +252,8 @@ const STUTTERS_OVER: Duration = Duration::from_secs(60); // of play, looked at t
 const STUTTERS_MANY: u32 = 6; // from then on it stutters
 const STUTTERS_FEW: u32 = 4; // down to that it's calm again
 const STUTTERS_EVERY: Duration = Duration::from_secs(5); // the last 10 s come each time: read this often, each part once
+const STUTTER_AROUND: usize = 10; // tenths before and after one that say what is usual there
+const STUTTER_LONG: u32 = 1000; // tenths of a ms: from then on, one wait can fill several tenths
 const STUTTERS_LAST: Duration = Duration::from_secs(300); // of play: many games stutter at first, then calm down by themselves
 
 // Whether the game stutters, from the longest wait in each tenth of a second
@@ -265,7 +267,7 @@ struct Stutters {
 
 impl Stutters {
   // waits: the last 10 s, in tenths of a ms (0: nothing), the newest last and not over yet
-  fn add(&mut self, at: Instant, played: Duration, shown: f64, waits: &[u32]) {
+  fn add(&mut self, at: Instant, played: Duration, waits: &[u32]) {
     // A loading screen, or back from another window: what came before isn't play
     let stopped = self.last.is_none_or(|last| at.saturating_duration_since(last) > LIMIT_PAUSE);
     self.last = Some(at);
@@ -277,18 +279,11 @@ impl Stutters {
     if passed < STUTTERS_EVERY {
       return;
     }
-    self.since = Some(at);
-    let usual = 1000.0 / shown.max(0.1);
-    let (mut count, mut before) = (0, 0);
     let steps = (passed.as_millis() / 100) as usize;
-    for wait in waits.iter().rev().skip(1).take(steps) {
-      let ms = f64::from(*wait) / 10.0;
-      // A long one fills every tenth it covers: once
-      if *wait != before && ms > usual * STUTTER_TIMES && ms > usual + STUTTER_OVER && ms < STUTTER_LONGEST {
-        count += 1;
-      }
-      before = *wait;
-    }
+    self.since = Some(since + Duration::from_millis(steps as u64 * 100)); // the rest is for the next read
+    // The last second is for the next read too: what comes after it isn't known yet
+    let end = waits.len().saturating_sub(STUTTER_AROUND);
+    let count = (end.saturating_sub(steps)..end).filter(|step| stutter_ends(waits, *step)).count() as u32;
     self.seen.push_back((played, count));
     while self.seen.front().is_some_and(|first| played.saturating_sub(first.0) >= STUTTERS_OVER) {
       self.seen.pop_front();
@@ -300,6 +295,23 @@ impl Stutters {
       self.began = None;
     }
   }
+}
+
+// Compared with the waits around it, not with the last seconds' average: a scene that runs slower (a film
+// at 30 a second) is no stutter, from its first picture on
+fn stutter_ends(waits: &[u32], step: usize) -> bool {
+  let Some(wait) = waits.get(step) else { return false };
+  // A long one fills every tenth it covers: once, where it ends
+  if waits.get(step + 1) == Some(wait) {
+    return false;
+  }
+  let around = waits.iter().skip(step.saturating_sub(STUTTER_AROUND)).take(step.min(STUTTER_AROUND) + 1 + STUTTER_AROUND);
+  let mut around: Vec<u32> = around.copied().filter(|wait| *wait > 0).collect();
+  around.dedup_by(|wait, before| wait == before && *wait >= STUTTER_LONG);
+  around.sort_unstable();
+  let Some(usual) = around.get(around.len() / 2) else { return false };
+  let (ms, usual) = (f64::from(*wait) / 10.0, f64::from(*usual) / 10.0);
+  ms > usual * STUTTER_TIMES && ms > usual + STUTTER_OVER && ms < STUTTER_LONGEST
 }
 
 // How the game ran while one verdict was the result: the counts that agree, and what they add up to
@@ -339,8 +351,8 @@ impl Coach {
   }
 
   // The longest wait in each tenth of the last 10 s, before the count they came with
-  pub fn add_waits(&mut self, at: Instant, lately: Lately, waits: &[u32]) {
-    self.stutters.add(at, self.played, lately.shown, waits);
+  pub fn add_waits(&mut self, at: Instant, waits: &[u32]) {
+    self.stutters.add(at, self.played, waits);
   }
 
   pub fn add(&mut self, at: Instant, lately: Lately) {
@@ -622,7 +634,7 @@ mod tests {
   fn stutter(coach: &mut Coach, from: Instant, seconds: u64, lately: Lately, waits: &[u32]) -> Instant {
     for half in 0..seconds * 2 {
       let at = from + Duration::from_millis(half * 500);
-      coach.add_waits(at, lately, waits);
+      coach.add_waits(at, waits);
       coach.add(at, lately);
     }
     from + Duration::from_secs(seconds)
@@ -661,31 +673,50 @@ mod tests {
     assert_eq!(coach.result(), Some(Stutters));
   }
 
+  // The stutters found in a game that goes on for this many tenths, read every 5 s from tenth 100 + `from` on
+  fn count(game: &[u32], from: usize) -> u32 {
+    let (mut stutters, start) = (Stutters::default(), Instant::now());
+    for now in (100 + from..=game.len()).step_by(5) {
+      let at = Duration::from_millis(now as u64 * 100);
+      stutters.add(start + at, at, &game[now - 100..now]);
+    }
+    stutters.seen.iter().map(|(_, count)| count).sum()
+  }
+  // 40 s at 120 pictures a second, with these waits (tenths of a ms) in these tenths
+  fn game(with: &[(std::ops::Range<usize>, u32)]) -> Vec<u32> {
+    let mut game: Vec<u32> = (0..400).map(|step| 85 + step % 3).collect();
+    with.iter().for_each(|(tenths, wait)| game[tenths.clone()].fill(*wait));
+    game
+  }
+
   #[test]
   fn counts_each_stutter_once() {
-    let count = |waits: &[u32], shown: f64| {
-      let (mut stutters, start) = (Stutters::default(), Instant::now());
-      stutters.add(start, Duration::ZERO, shown, waits);
-      for half in 1..=20 {
-        stutters.add(start + Duration::from_millis(half * 500), Duration::from_millis(half * 500), shown, waits);
-      }
-      stutters.seen.iter().map(|(_, count)| count).sum::<u32>()
-    };
-    // Read twice in 10 s, the last 5 s each time: one at 9 s is seen in both here, as the list doesn't move
-    let one = |waits: std::ops::Range<usize>, tenths: u32| {
-      let mut list = vec![85; 100];
-      list[waits].fill(tenths);
-      list
-    };
-    assert_eq!((count(&one(0..0, 0), 120.0), count(&one(90..91, 600), 120.0), count(&one(88..92, 3500), 120.0)), (0, 2, 2));
-    // Too old, not over yet, a stop, a little late, and late but not for a game this slow
-    assert_eq!([count(&one(30..31, 600), 120.0), count(&one(99..100, 600), 120.0), count(&one(80..95, 14_000), 120.0), count(&one(90..91, 220), 120.0)], [0; 4]);
-    assert_eq!((count(&one(90..91, 600), 30.0), count(&one(90..91, 900), 30.0)), (0, 2));
+    // Whenever it's read: a short one, long ones side by side, and as many as there are
+    for from in 0..50 {
+      assert_eq!([count(&game(&[]), from), count(&game(&[(200..201, 600)]), from), count(&game(&[(200..204, 3500)]), from)], [0, 1, 1], "{from}");
+      assert_eq!(count(&game(&[(200..204, 3500), (204..207, 3000), (210..214, 3600), (260..261, 500)]), from), 4, "{from}");
+      // Too old, a stop, a little late
+      assert_eq!([count(&game(&[(30..31, 600)]), from), count(&game(&[(200..215, 14_000)]), from), count(&game(&[(200..201, 220)]), from)], [0; 3], "{from}");
+    }
+    // Late, but not for a game this slow
+    let slow = |wait: u32| (0..400).map(|step| if step == 200 { wait } else { 333 + step % 3 }).collect::<Vec<_>>();
+    assert_eq!((count(&slow(600), 0), count(&slow(900), 0)), (0, 1));
     // Back from another window: what happened there doesn't count
     let (mut stutters, start) = (Stutters::default(), Instant::now());
-    stutters.add(start, Duration::ZERO, 120.0, &waits(5));
-    stutters.add(start + Duration::from_secs(8), Duration::ZERO, 120.0, &waits(5));
+    stutters.add(start, Duration::ZERO, &waits(5));
+    stutters.add(start + Duration::from_secs(8), Duration::ZERO, &waits(5));
     assert!(stutters.seen.is_empty());
+  }
+
+  // A film at 30 pictures a second in a fast game, and back: slower, not a stutter. One in the film is.
+  #[test]
+  fn a_slower_scene_is_no_stutter() {
+    let film: Vec<u32> = game(&[]).iter().enumerate().map(|(step, wait)| if (180..300).contains(&step) { 333 + step as u32 % 3 } else { *wait }).collect();
+    let mut late = film.clone();
+    late[240] = 900;
+    for from in 0..50 {
+      assert_eq!((count(&film, from), count(&late, from)), (0, 1), "{from}");
+    }
   }
 
   #[test]
