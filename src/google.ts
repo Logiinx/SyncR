@@ -246,6 +246,14 @@ export async function calendarApi(path: string, init: RequestInit = {}) {
   return text ? JSON.parse(text) : null
 }
 
+// A failed call in plain words (Reminders); Google's own text stays in the error's message (shown on hover)
+export function calendarErrorText(error: unknown) {
+  const status = (error as { status?: number } | null)?.status
+  if (status && calendarErrorPasses(error)) return t('Google Calendar is busy right now')
+  if (status) return t('Google Calendar error ({status})', { status })
+  return error instanceof Error ? error.message : String(error)
+}
+
 // Whether trying again soon can help: no answer at all (also from the proxy renewing the
 // sign-in), or Google busy. Not a refused request or an expired sign-in.
 export function calendarErrorPasses(error: unknown) {

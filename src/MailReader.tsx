@@ -3,6 +3,7 @@ import { plural, t } from './i18n'
 import { ImageOff, Moon, ShieldCheck, Sun } from 'lucide-react'
 import BackButton from './BackButton'
 import CloseButton from './CloseButton'
+import ErrorBox from './ErrorBox'
 import { openImageViewer } from './ImageViewer'
 import MailFilesRow from './MailFilesRow'
 import { errorDetails, gmailErrorPasses, gmailErrorText } from './gmail'
@@ -237,10 +238,12 @@ function MailReader({ alert, onAction, onBack, loadBody = fetchMailBody, fitWidt
       ) : (
         <div className="mail-reader-status">
           {error ? (
-            <>
-              <span className="mail-reader-error" title={error.details}>{error.text}</span>
-              {error.retry && <button className="setting-button" onClick={() => setAttempt((n) => n + 1)}>{t('Try again')}</button>}
-            </>
+            <ErrorBox
+              title={t('Couldn’t open this email')}
+              detail={error.text}
+              tooltip={error.details}
+              action={error.retry ? { label: t('Try again'), onClick: () => setAttempt((n) => n + 1) } : undefined}
+            />
           ) : (
             <Spinner size={16} />
           )}

@@ -193,7 +193,10 @@ export const video = {
   'Show older videos': 'Afficher les vidéos plus anciennes',
   'No videos here': 'Aucune vidéo ici',
   'Search these videos…': 'Rechercher dans ces vidéos…',
-  'Couldn’t read this channel’s videos: {error}': 'Impossible de lire les vidéos de cette chaîne : {error}',
+  'Couldn’t read this channel’s videos': 'Impossible de lire les vidéos de cette chaîne',
+  'Couldn’t check for new videos': 'Impossible de rechercher les nouvelles vidéos',
+  'Couldn’t check {name}': 'Impossible de vérifier {name}',
+  'Couldn’t check {n} channels or playlists': 'Impossible de vérifier {n} chaînes ou playlists',
   'Stop following {name}?': 'Ne plus suivre {name} ?',
   'This isn’t a channel. Write name for Twitch or @name for YouTube, or paste the channel’s link.':
     'Ce n’est pas une chaîne. Écrivez nom pour Twitch ou @nom pour YouTube, ou collez le lien de la chaîne.',

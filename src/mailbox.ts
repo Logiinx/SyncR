@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText, loadAccounts } from './gmail'
+import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText, isSignedOut, loadAccounts } from './gmail'
 import { showError } from './hiccups'
 import { fetchAlert, QUERY, type MailAlert } from './mailAlerts'
 import { goneMail, mapLimited, MAX_PARALLEL } from './mapLimited'
@@ -38,7 +38,7 @@ const RETRY_MS = [5000, 15_000, 60_000]
 export type MailboxRow = MailAlert & { unread: boolean; archived?: boolean } // archived: a search result (mailSearch.ts)
 // An account whose mail couldn't load: what went wrong in plain words, Gmail's own words, and
 // whether trying again can help (a signed-out account stays listed until it signs in again)
-export type MailboxError = { email: string; text: string; details: string; retry: boolean }
+export type MailboxError = { email: string; text: string; details: string; retry: boolean; signedOut?: boolean }
 
 // A mail's sender, subject… never change: fetched once. The request itself is kept, so
 // overlapping loads share it; a failed one is dropped (asked again next time). Only the KEEP
@@ -72,7 +72,7 @@ async function loadInbox() {
   for (const { email, expired } of loadAccounts().filter((a) => a.enabled)) {
     if (expired) {
       const error = { signedOut: true }
-      errors.push({ email, text: gmailErrorText(error), details: '', retry: gmailErrorPasses(error) })
+      errors.push({ email, text: gmailErrorText(error), details: '', retry: false, signedOut: true })
       continue
     }
     try {
@@ -82,7 +82,7 @@ async function loadInbox() {
       rows.push(...mails.filter((mail) => mail !== null).map((mail) => ({ ...mail, unread: unreadIds.has(mail.id) })))
     } catch (error) {
       console.error(error)
-      errors.push({ email, text: gmailErrorText(error), details: errorDetails(error), retry: gmailErrorPasses(error) })
+      errors.push({ email, text: gmailErrorText(error), details: errorDetails(error), retry: gmailErrorPasses(error), signedOut: isSignedOut(error) })
     }
   }
   rows.sort((a, b) => b.date - a.date)

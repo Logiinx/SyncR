@@ -5,7 +5,9 @@ import { useListItems, usePage } from './animations'
 import AllDone from './AllDone'
 import ContextMenu from './ContextMenu'
 import { errorDetails, gmailErrorText, useGmailAccounts } from './gmail'
+import ErrorBox from './ErrorBox'
 import { openLink } from './links'
+import { openSettings } from './openSettings'
 import { accountColor } from './MailCards'
 import { DragRow } from './MailDrag'
 import MailReader from './MailReader'
@@ -280,11 +282,25 @@ function MailView() {
           </div>
         </div>
         {accounts.length === 0 && <p className="games-empty">{t('Add a Gmail account in Settings → Mail.')}</p>}
-        {(results ? search.errors : errors).map(({ email, text, details, retry }) => (
-          <p key={email} className="games-empty error" title={details || undefined}>
-            {email}: {text}{retry && !results && t('. Trying again…')}
-          </p>
-        ))}
+        {(results ? search.errors : errors).map(({ email, text, details, retry, signedOut }) =>
+          signedOut ? (
+            <ErrorBox
+              key={email}
+              title={t('{email} is signed out', { email })}
+              detail={t('Its new emails don’t arrive until you sign in again.')}
+              action={{ label: t('Sign in…'), onClick: () => openSettings('mail') }}
+            />
+          ) : (
+            // The list tries again by itself when that can help, a search doesn't
+            <ErrorBox
+              key={email}
+              title={t('Couldn’t load the emails of {email}', { email })}
+              detail={<>{text}{retry && !results && t('. Trying again…')}</>}
+              tooltip={details}
+              action={{ label: t('Try again'), onClick: results ? search.searchNow : refresh, busy: results ? search.searching : loading }}
+            />
+          ),
+        )}
         {/* Before the first list (right after start): placeholder rows shaped like mails */}
         {!results && !rows && accounts.length > 0 && errors.length === 0 && (
           <section className="games-group" aria-label={t('Loading mail')}>
@@ -346,7 +362,7 @@ function MailView() {
       )}
       {failed && (
         <div className="page-undo-spot" title={failed.details}>
-          <UndoMessage className="page-undo" label={failed.text} />
+          <UndoMessage className="page-undo" error label={failed.text} />
         </div>
       )}
     </main>

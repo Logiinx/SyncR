@@ -236,6 +236,8 @@ export function gmailErrorPasses(error: unknown) {
   return !e.signedOut && (!e.status || isBusy(e))
 }
 
+export const isSignedOut = (error: unknown) => !!asGmailError(error).signedOut
+
 type GmailError = { status?: number; signedOut?: boolean; offline?: boolean; message?: string }
 const asGmailError = (error: unknown) => (error ?? {}) as GmailError
 // Too many requests at once, or trouble on Google's side

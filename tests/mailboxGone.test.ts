@@ -14,6 +14,7 @@ vi.mock('../src/gmail', () => ({
     if (env.offline) throw Object.assign(new Error('offline'), { offline: true })
     return { messages: [{ id: '1' }, { id: '2' }] }
   },
+  isSignedOut: () => false,
   gmailErrorPasses: (e: { status?: number }) => !e.status,
   gmailErrorText: () => 'failed',
   errorDetails: () => '',

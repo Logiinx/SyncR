@@ -289,15 +289,17 @@ export interface ListedVideo {
 
 let checking = false
 let checkAgain = false
-let errors: string[] = []
+// What didn't work: a follow or playlist by its name, or (no name) the whole check
+export type CheckError = { name?: string; reason: string }
+let errors: CheckError[] = []
 let checkState = { checking, errors }
 let stoppedOffline = false // the last check couldn't reach the Worker: try again at the next tick
 let offlineStreak = 0 // checks in a row that couldn't reach it: shown from the second (hiccups.ts)
-export type CheckFailure = { count: number; retryAt: number; message: string; passing: boolean }
+export type CheckFailure = { count: number; retryAt: number; error: CheckError; passing: boolean }
 const failures = new Map<string, CheckFailure>() // by follow id
-// A failure's message, if it should show: a temporary one only from its second time in a row
-export const failureMessage = (failure: CheckFailure | undefined) =>
-  failure && showError(failure.passing, failure.count > 1) ? failure.message : []
+// What to show of a failure, if it should show: a temporary one only from its second time in a row
+export const failureShown = (failure: CheckFailure | undefined) =>
+  failure && showError(failure.passing, failure.count > 1) ? failure.error : []
 const listeners = new Set<() => void>()
 
 function checkChanged() {
@@ -611,7 +613,7 @@ async function checkRounds(only?: string[]) {
         failures.set(follow.id, {
           count,
           retryAt: Date.now() + Math.min(FIRST_RETRY * 2 ** (count - 1), LAST_RETRY),
-          message: t('{name}: {error}', { name: follow.name, error: e instanceof Error ? e.message : String(e) }),
+          error: { name: follow.name, reason: e instanceof Error ? e.message : String(e) },
           passing: passingStatus(e),
         })
       }
@@ -640,8 +642,8 @@ async function checkRounds(only?: string[]) {
     if (!stoppedOffline) void tidyQueue().catch((e) => console.warn('Tidying the Queue failed', e))
     // Also what failed earlier and is waiting for its retry
     const playlists = await db.videoPlaylists.filter((playlist) => !playlist.deleted).toArray()
-    const waiting = [...follows.flatMap((item) => failureMessage(failures.get(item.id))), ...playlists.flatMap((item) => failureMessage(playlistFailures.get(item.id)))]
-    errors = offlineMessage && offlineStreak > 1 ? [offlineMessage, ...waiting] : waiting
+    const waiting = [...follows.flatMap((item) => failureShown(failures.get(item.id))), ...playlists.flatMap((item) => failureShown(playlistFailures.get(item.id)))]
+    errors = offlineMessage && offlineStreak > 1 ? [{ reason: offlineMessage }, ...waiting] : waiting
     only = undefined // asked again: a new follow, so everything
   } while (checkAgain)
 }

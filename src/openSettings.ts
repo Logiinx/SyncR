@@ -1,6 +1,6 @@
 // Opening Settings on one section from elsewhere: a module's ⚙️ (Video, Games), the Hardware
-// widget's menu, the taskbar battery and air purifier, the phone's "Send to PC" tile. App.tsx listens.
-export type SettingsStart = 'video' | 'games' | 'hardware' | 'mouse-battery' | 'air-purifier' | 'spotify' | 'shortcuts' | 'pc' | FolderRulesStart
+// widget's menu, an error's button (Mail, Reminders), the taskbar battery and air purifier, the phone's "Send to PC" tile. App.tsx listens.
+export type SettingsStart = 'video' | 'games' | 'hardware' | 'mouse-battery' | 'air-purifier' | 'spotify' | 'shortcuts' | 'pc' | 'mail' | 'alerts' | FolderRulesStart
 
 // Settings → Video → Sorting into folders, on one folder (its window's "Rules…")
 type FolderRulesStart = `folder-rules ${string}`

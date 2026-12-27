@@ -17,6 +17,8 @@ import { db, type CalendarEvent, type Game } from './db'
 import { deleteEvent, deleteSeries, eventColor, moveEvent, useCalendarEvents } from './calendarEvents'
 import EventDialog, { startOnDay } from './EventDialog'
 import EventPreview from './EventPreview'
+import ErrorBox from './ErrorBox'
+import { openSettings } from './openSettings'
 import { connectFirst } from './RemindWindow'
 import { moveItem } from './EventMove'
 import { dragEvent } from './eventDrag'
@@ -278,7 +280,14 @@ function RemindersView() {
 
         {/* The last refresh failed: the stored events still show */}
         {calendar.error && (
-          <p className="games-empty error">{t('Google Calendar: {error} (showing the last loaded events)', { error: calendar.error })}</p>
+          <ErrorBox
+            title={t('Couldn’t refresh Google Calendar')}
+            detail={<>{calendar.error.text}<div>{t('The last loaded events are still here.')}</div></>}
+            tooltip={calendar.error.details}
+            action={calendar.connected
+              ? { label: t('Try again'), onClick: () => void calendar.refresh(), busy: calendar.refreshing }
+              : { label: t('Connect…'), onClick: () => openSettings('alerts') }}
+          />
         )}
         {grid && waitingGames && (
           <ReminderGrid

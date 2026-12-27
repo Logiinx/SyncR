@@ -20,6 +20,7 @@ import AddOrInList from './AddOrInList'
 import GameCalendar, { calendarLayouts, DEFAULT_TOP, TOP_LEVELS, type CalendarLayout } from './GameCalendar'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import EndingMenu from './EndingMenu'
+import ErrorBox from './ErrorBox'
 import GameDialog, { AchievementBar, GameBadge, gameClass, GameRated, showsRated } from './GameDialog'
 import Dialog, { type DialogRequest } from './Dialog'
 import { useLocalState } from './localState'
@@ -804,6 +805,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
   const [preview, setPreview] = useState<FoundGame | null>(null)
   const [error, setError] = useState('')
   const [searching, setSearching] = useState(false)
+  const [attempt, setAttempt] = useState(0) // Try again clicked
   const latest = useRef(0) // only the newest search may show its results
 
   useEffect(() => {
@@ -832,7 +834,7 @@ function GameSearch({ inList, onOpen, onMenu }: {
       }
     }, SEARCH_DELAY)
     return () => window.clearTimeout(timer)
-  }, [text, includeDlc])
+  }, [text, includeDlc, attempt])
 
   if (connection === undefined) return null
   if (!connected) {
@@ -861,7 +863,9 @@ function GameSearch({ inList, onOpen, onMenu }: {
         <input type="checkbox" checked={includeDlc} onChange={(e) => setIncludeDlc(e.target.checked)} />
         {t('Include DLCs, editions and bundles')}
       </label>
-      {error && <p className="game-search-message error">{error}</p>}
+      {error && (
+        <ErrorBox title={t('Couldn’t search for games')} detail={error} action={{ label: t('Try again'), onClick: () => setAttempt((n) => n + 1), busy: searching }} />
+      )}
       {results && !error && (
         <div className="game-results">
           {results.length === 0 && !searching && <p className="game-search-message">{noGames(link)}</p>}

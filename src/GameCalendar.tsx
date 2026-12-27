@@ -7,6 +7,7 @@ import { CALENDAR_MONTHS, type UpcomingGame } from './igdb'
 import { freshUpcoming, lastUpcoming } from './upcomingGames'
 import type { GameStatus } from './db'
 import Cover, { onCover } from './GameCover'
+import ErrorBox from './ErrorBox'
 import AddOrInList from './AddOrInList'
 import GamePreview from './GamePreview'
 import { preloadOnRest } from './gameExtras'
@@ -43,6 +44,7 @@ function GameCalendar(props: {
   const { inList, layout, top, onOpen, onMenu } = props
   const [loaded, setLoaded] = useState(lastUpcoming) // Steam's top 1000
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0) // Try again clicked
   const [shown, setShown] = useState<UpcomingGame | null>(null) // the game in the popup
   const [, setToday] = useState(() => dayKey(new Date())) // a new day draws the calendar again (today's mark)
   const narrow = useNarrow()
@@ -73,9 +75,15 @@ function GameCalendar(props: {
       window.removeEventListener('online', check)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [])
+  }, [attempt])
 
-  if (error && !loaded) return <p className="game-search-message error">{error}</p>
+  if (error && !loaded) {
+    const again = () => {
+      setError('') // the placeholders show meanwhile
+      setAttempt((n) => n + 1)
+    }
+    return <ErrorBox title={t('Couldn’t load the upcoming games')} detail={error} action={{ label: t('Try again'), onClick: again }} />
+  }
   if (!loaded) return <CalendarLoading grid={layout === 'grid' && !narrow} />
   const games = loaded.filter((g) => g.rank <= top) // the chosen level (top 100 / 300 / 500 / 1000)
   if (games.length === 0) return <p className="game-search-message">{t('No upcoming games found')}</p>

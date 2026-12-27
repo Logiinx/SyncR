@@ -246,7 +246,7 @@ test('a temporary failure shows only from its second time in a row', async () =>
   await checkVideos()
   expect(useChecking().errors).toEqual([])
   await checkVideos()
-  expect(useChecking().errors).toEqual(['Streamer: YouTube: backendError'])
+  expect(useChecking().errors).toEqual([{ name: 'Streamer', reason: 'YouTube: backendError' }])
   listFails = null
   await checkVideos()
   expect(useChecking().errors).toEqual([])
@@ -259,7 +259,7 @@ test('a failure that won’t fix itself shows at once', async () => {
   const { useChecking } = await import('../src/video')
   listFails = { status: 400, error: 'Unknown channel' }
   await checkVideos()
-  expect(useChecking().errors).toEqual(['Streamer: Unknown channel'])
+  expect(useChecking().errors).toEqual([{ name: 'Streamer', reason: 'Unknown channel' }])
 })
 
 test('no connection shows only from the second check in a row', async () => {
@@ -268,7 +268,7 @@ test('no connection shows only from the second check in a row', async () => {
   await checkVideos()
   expect(useChecking().errors).toEqual([])
   await checkVideos()
-  expect(useChecking().errors).toEqual(['Offline'])
+  expect(useChecking().errors).toEqual([{ reason: 'Offline' }])
   listFails = null
   await checkVideos()
   expect(useChecking().errors).toEqual([])

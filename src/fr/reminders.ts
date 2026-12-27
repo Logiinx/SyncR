@@ -18,7 +18,9 @@ export const reminders = {
   'Hide repeating': 'Masquer les récurrents',
   'Refresh events from Google Calendar': 'Actualiser les événements depuis Google Agenda',
   Refreshing: 'Actualisation',
-  'Google Calendar: {error} (showing the last loaded events)': 'Google Agenda : {error} (derniers événements chargés affichés)',
+  'Couldn’t refresh Google Calendar': 'Impossible d’actualiser Google Agenda',
+  'Google Calendar is busy right now': 'Google Agenda est occupé pour le moment',
+  'The last loaded events are still here.': 'Les derniers événements chargés restent affichés.',
   'No reminders yet': 'Aucun rappel pour l’instant',
 
   // An event's window

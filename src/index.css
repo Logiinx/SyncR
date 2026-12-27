@@ -2422,6 +2422,7 @@ button {
 /* "Card restored" (Ctrl+Z, Board.tsx): no Undo button, same height as with it */
 .undo-message:not(:has(button)) {
   padding-block: 10px;
+  padding-right: 12px;
 }
 
 .undo-message button {
@@ -2443,6 +2444,17 @@ button {
 }
 
 .undo-message .undo-message-close:hover {
+  color: var(--text);
+}
+
+/* An icon before its words: something that didn't work, a link being read */
+.undo-message-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.undo-message-error {
   color: var(--text);
 }
 
@@ -2471,7 +2483,8 @@ button {
   height: 0;
 }
 
-.page-undo {
+.page-undo,
+.page-undo-stack {
   position: absolute;
   right: 16px;
   bottom: 16px;
@@ -2479,7 +2492,23 @@ button {
   width: fit-content;
   min-width: 260px;
   margin-inline: auto;
+}
+
+.page-undo,
+.page-undo-stack > .undo-message {
   box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+}
+
+/* Video: two at once, one above the other */
+.page-undo-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Above the bar for picked videos (44 px), not over its buttons */
+.page-undo-stack.over-bar {
+  bottom: 68px;
 }
 
 /* Narrow screens (phone): the sidebar slides over the note instead of pushing it */
@@ -11656,10 +11685,52 @@ button {
   color: var(--text-dim);
 }
 
-/* A load that failed (Mail tab, Reminders): red, like every error */
-.games-empty.error,
-.mail-reader-error {
+/* Something that doesn't work until it's fixed or passes (ErrorBox.tsx): a quiet gray box, only the
+   icon red. Its button goes under the text when there's no room beside it. */
+.error-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 12px 0;
+  padding: 9px 10px 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.error-box > svg,
+.undo-message-error .undo-message-line > svg {
+  flex-shrink: 0;
   color: var(--error);
+}
+
+.error-box-text {
+  flex: 1 1 190px;
+  min-width: 0;
+  overflow-wrap: anywhere; /* a site's long answer */
+}
+
+.error-box-detail {
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+/* On a raised background (an open email): darker than it, its button too */
+.mail-reader .error-box {
+  width: min(440px, 100%);
+  margin: 0;
+  background: var(--bg);
+}
+
+.error-box > .setting-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
 }
 
 /* Group title: like the Settings section titles, and it folds the group */
@@ -12968,10 +13039,6 @@ img[data-fade] {
 
 .game-search-message {
   color: var(--text-dim);
-}
-
-.game-search-message.error {
-  color: var(--error);
 }
 
 .game-in-list {

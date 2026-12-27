@@ -21,6 +21,7 @@ vi.mock('../src/gmail', () => ({
     if (status) throw Object.assign(new Error('Gmail failed'), { status })
     return { messages: [{ id: `${email}-1` }] }
   },
+  isSignedOut: () => false,
   gmailErrorPasses: (e: { status?: number; signedOut?: boolean }) => !e.signedOut && (e.status ?? 0) >= 500,
   gmailErrorText: () => 'failed',
   errorDetails: () => '',

@@ -6,6 +6,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** direct YouTube : plus près du direct, du recul seulement si besoin
+- **Amélioré :** lien collé : son message s’affiche en bas, la liste ne saute plus
+
+**Application**
+- **Amélioré :** erreurs dans les onglets : un cadre clair qui dit pourquoi, avec un bouton pour agir
 
 ## [3.4.3] - 2026-12-27
 

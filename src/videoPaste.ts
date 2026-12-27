@@ -157,7 +157,7 @@ function keepLinkTime(video: PlayableVideo, start: number) {
 
 // ---------- What the Video tab shows ----------
 
-// A line under the tab's bar while a link is read or what went wrong, and what to do in the tab
+// A line at the tab's bottom while a link is read or what went wrong, and what to do in the tab
 // next (Add a follow filled in, show where a video or playlist went, or To watch's Queue). Kept here, so the
 // shortcut can set them while the tab isn't open; the tab shows them when it is.
 export type PasteLine = { busy: boolean; message: string; done?: boolean } | null // done: it worked (not an error)

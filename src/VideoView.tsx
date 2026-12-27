@@ -16,8 +16,9 @@ import { CHANNEL_LIST, useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
 import { cardWait, LIST_PIECES, useCardDelay, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
-import { addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
+import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
+import ErrorBox from './ErrorBox'
 import { openFolderRules, openSettings } from './openSettings'
 import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragVideo, useOpenedByDrag, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useFolderButton } from './videoFolders'
@@ -791,7 +792,7 @@ function VideoView() {
     setUndo(skipped.length ? { label: `${label} · ${plural(skipped.length, '{n} link skipped', '{n} links skipped')}`, skipped } : { label })
   }
   // A link pasted with Ctrl+V anywhere in the tab but a text field or a window, or copied before
-  // the shortcut (videoPaste.ts): its line under the bar, then what to show once it's read
+  // the shortcut (videoPaste.ts): its line at the bottom, then what to show once it's read
   const pasted = useSyncExternalStore(subscribePaste, pasteLine)
   const nextAction = useSyncExternalStore(subscribePaste, pasteAction)
   useEffect(() => {
@@ -1899,7 +1900,7 @@ function VideoView() {
   // picks (pickOf) as they're made, so a video picked there counts too
   const queueBox = queueTop ? queueBoxOf() : null
   // The bar's buttons sit on the Queue's title line, unless something shows between them
-  const barOnQueue = !!queueBox && search === null && !pasted && !errors.length
+  const barOnQueue = !!queueBox && search === null && !errors.length
   // The picked videos still shown, each once (in the Queue and below: once), in the order shown
   const picked = [...new Map([...pickRows].filter(([key]) => picks.has(key)).map(([, row]) => [row.video.id, row])).values()]
   const pickedVideos = picked.map(({ video }) => video)
@@ -2179,20 +2180,7 @@ function VideoView() {
             </div>
           )}
         </div>
-        {pasted && (
-          <p className={`games-empty${pasted.busy || pasted.done ? '' : ' error'}`}>
-            {pasted.busy ? (
-              <span className="loading-line">
-                <Spinner size={13} /> {pasted.message}
-              </span>
-            ) : (
-              pasted.message
-            )}
-          </p>
-        )}
-        {errors.map((error) => (
-          <p key={error} className="games-empty error">{error}</p>
-        ))}
+        <CheckErrors errors={errors} checking={checking} />
         {!toc && emptyNote}
         {/* Switching grid / list: it fades in, like Games' (a new list, so nothing else animates) */}
         {toc ? (
@@ -2212,9 +2200,7 @@ function VideoView() {
               )}
               {emptyNote}
               {shownLatest && latest.error && (
-                <p className="games-empty error video-latest-more">
-                  {latest.error} <button onClick={tryAgain}>{t('Try again')}</button>
-                </p>
+                <ErrorBox title={t('Couldn’t read this channel’s videos')} detail={latest.error} action={{ label: t('Try again'), onClick: tryAgain }} />
               )}
               {shownLatest && !latest.error && !!latestVideos && !latest.ended && (tocRows.length > 0 || !latest.loading) && (
                 <p className="video-latest-more">
@@ -2574,14 +2560,45 @@ function VideoView() {
           onClose={() => setClearingAll(false)}
         />
       )}
-      {undo && (
+      {/* A pasted link's line goes above the other message, which keeps its Undo */}
+      {(undo || pasted) && (
         <div className="page-undo-spot">
-          <UndoMessage className="page-undo" label={undo.label} onUndo={undo.restore} onClose={undo.skipped && (() => setUndo(null))}>
-            {undo.skipped && <SkippedList skipped={undo.skipped} />}
-          </UndoMessage>
+          <div className={`page-undo-stack${picked.length > 0 && !videoLifted ? ' over-bar' : ''}`}>
+            {pasted && (
+              <UndoMessage
+                error={!pasted.busy && !pasted.done}
+                label={pasted.busy ? <span className="undo-message-line"><Spinner size={13} /> {pasted.message}</span> : pasted.message}
+              />
+            )}
+            {undo && (
+              <UndoMessage label={undo.label} onUndo={undo.restore} onClose={undo.skipped && (() => setUndo(null))}>
+                {undo.skipped && <SkippedList skipped={undo.skipped} />}
+              </UndoMessage>
+            )}
+          </div>
         </div>
       )}
     </main>
+  )
+}
+
+// What the last check couldn't read: the whole check, then the channels and playlists, in one box
+function CheckErrors({ errors, checking }: { errors: CheckError[]; checking: boolean }) {
+  const action = { label: t('Try again'), onClick: () => void checkVideosNow(), busy: checking }
+  const whole = errors.find((error) => !error.name)
+  const named = errors.filter((error) => error.name)
+  return (
+    <>
+      {whole && <ErrorBox title={t('Couldn’t check for new videos')} detail={whole.reason} action={action} />}
+      {named.length === 1 && <ErrorBox title={t('Couldn’t check {name}', { name: named[0].name! })} detail={named[0].reason} action={whole ? undefined : action} />}
+      {named.length > 1 && (
+        <ErrorBox
+          title={t('Couldn’t check {n} channels or playlists', { n: named.length })}
+          detail={named.map(({ name, reason }, i) => <div key={i}>{t('{name}: {error}', { name: name!, error: reason })}</div>)}
+          action={whole ? undefined : action}
+        />
+      )}
+    </>
   )
 }
 

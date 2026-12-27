@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText } from './gmail'
+import { errorDetails, gmailApi, gmailErrorPasses, gmailErrorText, isSignedOut } from './gmail'
 import { fetchMail } from './mailAlerts'
 import type { MailboxError, MailboxRow } from './mailbox'
 import { goneMail, mapLimited, MAX_PARALLEL } from './mapLimited'
@@ -27,7 +27,7 @@ async function nextPage(found: Found, query: string, stale: () => boolean): Prom
     return { email: found.email, rows: [...found.rows, ...rows.filter((row) => row !== null)], next: list?.nextPageToken }
   } catch (error) {
     console.error(error)
-    return { ...found, error: { email: found.email, text: gmailErrorText(error), details: errorDetails(error), retry: gmailErrorPasses(error) } }
+    return { ...found, error: { email: found.email, text: gmailErrorText(error), details: errorDetails(error), retry: gmailErrorPasses(error), signedOut: isSignedOut(error) } }
   }
 }
 

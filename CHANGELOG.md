@@ -6,6 +6,10 @@ All notable changes to SyncR. Newest version first.
 
 **Video** (PC only)
 - **Better:** YouTube live: closer to live, a step back only if the connection needs it
+- **Better:** a pasted link: its message shows at the bottom, the list no longer jumps
+
+**App**
+- **Better:** errors in the tabs: a clear box that says why, with a button to fix it
 
 ## [3.4.3] - 2026-12-27
 

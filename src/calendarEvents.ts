@@ -3,7 +3,7 @@ import { t } from './i18n'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, removeOldAlertMarks, type CalendarEvent } from './db'
 import { isConnected as dropboxConnected } from './dropbox'
-import { calendarApi, calendarErrorPasses, isConnected } from './google'
+import { calendarApi, calendarErrorPasses, calendarErrorText, isConnected } from './google'
 import { showError } from './hiccups'
 import { eventId } from './eventAlerts'
 
@@ -576,7 +576,7 @@ export function startCalendarChecks() {
 export function useCalendarEvents() {
   const events = useLiveQuery(async () => (await db.events.toArray()).sort((a, b) => a.start - b.start), [])
   const [connected, setConnected] = useState(isConnected)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; details: string } | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const retry = useRef({ on: false, timer: 0, count: 0 })
 
@@ -618,7 +618,7 @@ export function useCalendarEvents() {
         setError(null)
       })
       .catch((e) => {
-        if (showError(calendarErrorPasses(e), failedBefore)) setError(e instanceof Error ? e.message : String(e))
+        if (showError(calendarErrorPasses(e), failedBefore)) setError({ text: calendarErrorText(e), details: e instanceof Error ? e.message : String(e) })
         // Overlapping refreshes share one load (refreshEvents): its failure counts once
         if (!retry.current.on || !calendarErrorPasses(e) || retry.current.timer) return
         retry.current.timer = window.setTimeout(refresh, RETRY_MS[Math.min(retry.current.count++, RETRY_MS.length - 1)])

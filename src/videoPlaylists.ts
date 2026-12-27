@@ -109,7 +109,7 @@ export async function checkPlaylists(force: boolean) {
         continue
       }
       const count = (failure?.count ?? 0) + 1
-      playlistFailures.set(playlist.id, { count, retryAt: Date.now() + Math.min(FIRST_RETRY * 2 ** (count - 1), DAY), message: t('{name}: {error}', { name: playlist.name, error: e instanceof Error ? e.message : String(e) }), passing: passingStatus(e) })
+      playlistFailures.set(playlist.id, { count, retryAt: Date.now() + Math.min(FIRST_RETRY * 2 ** (count - 1), DAY), error: { name: playlist.name, reason: e instanceof Error ? e.message : String(e) }, passing: passingStatus(e) })
     }
   }
   return null
