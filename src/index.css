@@ -8335,9 +8335,16 @@ button {
   padding-inline: 8px;
 }
 
-/* Two buttons side by side (Performance overlay → Saved): as wide as their words */
+/* Two buttons side by side (Performance overlay → Saved): together one control wide, so one short
+   word each (the longer one gets more of the room) */
 .settings-row-control:has(> .setting-button + .setting-button) > .setting-button {
+  flex: 1 0 auto;
   width: auto;
+  padding-inline: 8px;
+}
+
+/* A signed-out Gmail account's two are longer: the address gives them the room */
+.gmail-account .settings-row-control:has(> .setting-button + .setting-button) > .setting-button {
   padding-inline: 12px;
 }
 

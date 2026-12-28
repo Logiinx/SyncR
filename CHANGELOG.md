@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Small fixes:** two buttons too wide in Settings → Performance overlay → Saved (PC only)
+
 ## [3.5.0] - 2026-12-28
 
 **Video** (PC only)

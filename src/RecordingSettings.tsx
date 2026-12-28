@@ -58,11 +58,11 @@ export default function RecordingSettings() {
           }
           about={t('Past 500 MB, the oldest go first.')}
         >
-          <button className="setting-button" disabled={!saved?.sessions} onClick={() => run(openRecordings(), t('The folder didn’t open.'))}>
-            {t('Open folder')}
+          <button className="setting-button" title={t('Open folder')} disabled={!saved?.sessions} onClick={() => run(openRecordings(), t('The folder didn’t open.'))}>
+            {t('Open')}
           </button>
-          <button className="setting-button" disabled={!saved?.sessions} onClick={() => setDeleting(true)}>
-            {t('Delete all')}
+          <button className="setting-button" title={t('Delete all')} disabled={!saved?.sessions} onClick={() => setDeleting(true)}>
+            {t('Delete')}
           </button>
         </SettingRow>
       )}
