@@ -5,7 +5,7 @@
 // price (PriceWatchView), they don't act on it.
 import { useEffect, useMemo, useState } from 'react'
 import { t, textKey, type TextKey } from './i18n'
-import { dayMonth, shortDate, untilText } from './dates'
+import { dayMonthRange, shortDate, untilText } from './dates'
 import { igdbProxyFetch, isComplete, loadConnection } from './igdb'
 import type { GamePrices } from './prices'
 
@@ -256,13 +256,6 @@ export function saleName(name: string) {
   return names[name]?.() ?? `Steam ${name}` // i18n-ok: Valve's own name
 }
 
-// "17 Dec – 4 Jan", or "26–30 Nov" within one month (no years: it's the coming one)
-function datesText(sale: { start: number; end: number }) {
-  const [start, end] = [new Date(sale.start), new Date(sale.end)]
-  if (start.getMonth() === end.getMonth()) return `${start.getDate()}–${dayMonth(sale.end)}`
-  return `${dayMonth(sale.start)} – ${dayMonth(sale.end)}`
-}
-
 // The table (GameExtrasView SaleTable), a row per sale, then the game's own:
 //   Black Friday ¹      26–30 Nov       in 12 days      (only while it comes first)
 //   Steam Winter Sale   17 Dec – 4 Jan  in 33 days      ("on now" while it runs)
@@ -294,7 +287,7 @@ export function saleTable(guess: SaleGuess, regular: number | null): SaleTable {
     [guess.bigSale, guess.bigSale && saleName(guess.bigSale.name), false],
   ] as const) {
     // "in 33 days" (a sale that hasn't started is still to come, so never null here)
-    if (sale && name) sales.push({ name, dates: datesText(sale), when: sale.now ? t('on now') : untilText(sale.start) ?? t('on now'), now: sale.now, notSteam })
+    if (sale && name) sales.push({ name, dates: dayMonthRange(sale.start, sale.end), when: sale.now ? t('on now') : untilText(sale.start) ?? t('on now'), now: sale.now, notSteam })
   }
   const table: SaleTable = { sales, noBigSale: !guess.bigSale }
   const history = guess.history

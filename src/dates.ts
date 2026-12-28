@@ -28,6 +28,9 @@ export function dayMonth(time: number) {
   return currentLanguage() === 'fr' ? text.replace(/(^|\s)1 /, '$11er ') : text
 }
 
+// A stretch's first day when its month comes after the last one: "26" of "26–30 Nov"
+const firstDay = (day: Date) => (day.getDate() === 1 && currentLanguage() === 'fr' ? '1er' : `${day.getDate()}`) // i18n-ok (French's "1er", like dayText)
+
 // "5–18 Nov 2026", "28 Oct – 4 Nov 2026", "19 Dec 2025 – 2 Jan 2026" (what both share said once;
 // the year only when it isn't this year, like shortDate), one day alone: a stretch of the price
 // chart. (Both languages put the day first.)
@@ -36,7 +39,14 @@ export function dayRange(start: number, end: number) {
   const [from, to] = [new Date(start), new Date(end)]
   if (from.getFullYear() !== to.getFullYear()) return `${yearDate(start)} – ${yearDate(end)}`
   if (from.getMonth() !== to.getMonth()) return `${dayMonth(start)} – ${shortDate(end)}`
-  return `${from.getDate() === 1 && currentLanguage() === 'fr' ? '1er' : from.getDate()}–${shortDate(end)}` // i18n-ok (French's "1er", like dayText)
+  return `${firstDay(from)}–${shortDate(end)}`
+}
+
+// "26–30 Nov", "17 Dec – 4 Jan": the same without any year, for days near enough (like dayMonth)
+export function dayMonthRange(start: number, end: number) {
+  if (dayMonth(start) === dayMonth(end)) return dayMonth(end)
+  const [from, to] = [new Date(start), new Date(end)]
+  return from.getMonth() === to.getMonth() ? `${firstDay(from)}–${dayMonth(end)}` : `${dayMonth(start)} – ${dayMonth(end)}`
 }
 
 // "November 2026": a month's title (calendars' month grids and list groups)
