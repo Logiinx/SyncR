@@ -188,8 +188,8 @@ impl Aim {
       Aim::Highest => Verdict::Faster,
       Aim::Looks { least, .. } if shown < least * under => match limit {
         Limit::Fps => Verdict::OwnLimit,
-        _ if limit == Limit::Gpu || load >= used => Verdict::Heavy,
-        _ => Verdict::Processor,
+        Limit::Gpu => Verdict::Heavy,
+        Limit::Cpu => Verdict::Processor, // however busy the card is: the advice says the same as "Limited by"
       },
       Aim::Looks { .. } if limit != Limit::Gpu && load < used => Verdict::Room,
       Aim::Looks { ideal, .. } if limit != Limit::Fps && shown > ideal * over => Verdict::OverIdeal,
@@ -547,6 +547,8 @@ mod tests {
     let looks = |shown, load, limit| LOOKS.verdict(lately(shown, load, limit), false);
     assert_eq!([looks(82.0, 97.0, Gpu), looks(82.0, 60.0, Cpu), looks(60.0, 50.0, Fps), looks(60.0, 98.2, Fps)], [Heavy, Processor, OwnLimit, OwnLimit]);
     assert_eq!([looks(188.0, 75.0, Cpu), looks(120.0, 55.0, Fps), looks(190.0, 97.0, Gpu)], [Room, Room, OverIdeal]);
+    // Too few because of the processor, with a card that is well used too (recorded in a game)
+    assert_eq!([looks(52.0, 81.0, Cpu), looks(52.0, 85.9, Cpu), looks(52.0, 86.0, Gpu)], [Processor, Processor, Heavy]);
     // Steady at a limit with the card well used, just over ideal, a little under least
     assert_eq!([looks(160.0, 90.0, Fps), looks(165.0, 99.0, Gpu), looks(87.0, 97.0, Gpu)], [Balanced; 3]);
     // At the border: it stays balanced a little longer than it takes to become it
