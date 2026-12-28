@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "reminder-popup",
   "platforms": ["windows"],
-  "description": "the reminder pop-up (ReminderPopup.tsx): sizes and places itself, opens links from an email in the browser, shows and closes the phone's cards, opens or cancels files from the phone",
+  "description": "the reminder pop-up (ReminderPopup.tsx): sizes and places itself, opens links from an email in the browser, shows and closes the phone's cards, opens or cancels files from the phone, and VirusTotal's cards",
   "windows": [
     "reminder-popup"
   ],
@@ -25,6 +25,10 @@
     "allow-phone-files-show",
     "allow-phone-notices-dismiss",
     "allow-phone-notice-act",
+    "allow-virustotal-cards",
+    "allow-virustotal-open",
+    "allow-virustotal-cancel",
+    "allow-virustotal-card-closed",
     "allow-note-problem"
   ]
 }

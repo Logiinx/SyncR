@@ -2,7 +2,7 @@ import { ageText } from './dates'
 import { capitalize, lowerFirst, plural, t } from './i18n'
 
 // What VirusTotal answered about a file, as virustotal.rs sends it, and its words in the window
-// (virustotalWindow.tsx)
+// (virustotalWindow.tsx) and the pop-up (VirusTotalPopup.tsx)
 
 export interface Found {
   by: string // the antivirus
@@ -22,9 +22,16 @@ export type Answer =
 export type Known = Extract<Answer, { kind: 'known' }>
 
 export interface Problem {
-  why: 'key' | 'no-key' | 'locked' | 'limit' | 'offline' | 'file' | 'slow' | 'stopped' | 'other'
+  why: 'key' | 'no-key' | 'locked' | 'limit' | 'offline' | 'file' | 'slow' | 'other'
   detail: string
 }
+
+// How far a file is (Stage in virustotal_jobs.rs); part: 0 to 1
+export type View =
+  | { at: 'new' | 'waiting' }
+  | { at: 'looking' | 'uploading'; part: number }
+  | { at: 'answer'; answer: Answer }
+  | { at: 'problem'; problem: Problem }
 
 // 'none': no antivirus gave an answer (an analysis cut short), which must never read as "nothing found"
 export function verdict({ found, total }: Known): 'bad' | 'clean' | 'none' {
@@ -95,9 +102,10 @@ export function verdictDetail(answer: Known) {
   if (verdict(answer) === 'none') return t('VirusTotal knows this file, but has no result for it')
   const when = checkedWhen(answer)
   if (verdict(answer) === 'bad') return when ? t('checked {when}', { when }) : null
-  const by = plural(answer.total, 'checked by {n} antivirus program', 'checked by {n} antivirus programs')
-  return when ? `${by}, ${when}` : by
+  return when ? `${checkedBy(answer)}, ${when}` : checkedBy(answer)
 }
+
+export const checkedBy = ({ total }: Known) => plural(total, 'checked by {n} antivirus program', 'checked by {n} antivirus programs')
 
 // key: fixed in Settings, not by trying again
 export function problemText({ why }: Problem): { title: string; detail?: string; key?: boolean } {

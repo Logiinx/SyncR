@@ -39,12 +39,14 @@ import { CallCards, ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, Phone
 import { CLIP_FADE_SECONDS, clipAtOf, clipFadeKey, closeClipNote, useClipNote } from './phoneClipboard'
 import { fadeReceived, receivedFadeCards, receivedIdOf, useReceived, type Received } from './phoneReceived'
 import { ReceivedCards } from './ReceivedCards'
+import { closeVirusTotalCard, useVirusTotalCards, virusTotalFadeCards, virusTotalFadeKey, virusTotalIdOf, type VirusTotalCard } from './virustotalCards'
+import { VirusTotalCards } from './VirusTotalPopup'
 import { useLocked } from './appLock'
 import LockedCards from './LockedCards'
 
 // The page inside the desktop reminder pop-up window (opened by popupWindow.ts with
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's and the air
-// purifier filter's low warnings,
+// purifier filter's low warnings, VirusTotal's results,
 // new emails, the phone's notifications (phase 3) and new videos of bell channels, plays a sound
 // for new ones, sizes the window to fit them, and sends button clicks to the main window.
 // While SyncR is locked: one line each, without their words (LockedCards.tsx). The cards stay behind,
@@ -66,8 +68,9 @@ function ReminderPopup() {
   const locked = useLocked()
   const receivedCards = useReceived()
   const received = phoneOwn ? NO_RECEIVED : receivedCards // files from the phone, with its cards (phoneReceived.ts)
+  const virusTotal = useVirusTotalCards()
   useGmailAccounts() // redraws the cards when an account's color changes
-  usePopupSounds(due, mails, battery, filter, videos.map(({ alert }) => alert.id))
+  usePopupSounds(due, mails, battery, filter, videos.map(({ alert }) => alert.id), virusTotal)
   const listRef = useRef<HTMLDivElement>(null) // SyncR's own box (the reader opens in it)
   const stackRef = useRef<HTMLDivElement>(null) // both boxes: the window's size
 
@@ -221,12 +224,14 @@ function ReminderPopup() {
   const queuedKey = queued && queuedFadeKey(queued.at)
   const clipKey = clip && clipFadeKey(clip.at)
   const phoneList = phoneFadeList(others)
-  const receivedFade = useReceivedFade(received)
+  const receivedFade = useSameList(receivedFadeCards(received))
+  const virusTotalFade = useSameList(virusTotalFadeCards(virusTotal))
   const [replying, setReplying] = useState<Set<string>>(new Set()) // phone cards being answered: they don't fade
   const fadeCards = useMemo(
     () => [
       ...(battery ? [{ key: LOW_ALERT_ID }] : []),
       ...(filter ? [{ key: FILTER_ALERT_ID }] : []),
+      ...virusTotalFade,
       ...mails,
       ...(videoKeys ? videoKeys.split(' ').map((key) => ({ key })) : []),
       ...phoneFadeCards(phoneList, replying),
@@ -234,7 +239,7 @@ function ReminderPopup() {
       ...clipFade(clipKey),
       ...receivedFade,
     ],
-    [battery, filter, mails, videoKeys, phoneList, replying, queuedKey, clipKey, receivedFade],
+    [battery, filter, virusTotalFade, mails, videoKeys, phoneList, replying, queuedKey, clipKey, receivedFade],
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
@@ -254,6 +259,7 @@ function ReminderPopup() {
         notices={phone.notices}
         received={received}
         clip={clip}
+        virusTotal={virusTotal}
       />
     )}
     <div
@@ -281,6 +287,7 @@ function ReminderPopup() {
           onDone={() => sendFromPopup({ id: FILTER_ALERT_ID, action: 'filter-done' })}
         />
       )}
+      {!reading && <VirusTotalCards cards={virusTotal} fading={fading} />}
       {!reading && (
         <MailCards
           alerts={mails}
@@ -339,11 +346,11 @@ function ReminderPopup() {
 
 const NO_PHONE: PhonePopped = { notices: [], apps: {} }
 const NO_RECEIVED: Received[] = []
-// The received files' cards for the fade: the same list until one comes, goes or ends (progress
-// alone changes nothing, or the fade timers would restart)
-function useReceivedFade(cards: Received[]) {
-  const list = JSON.stringify(receivedFadeCards(cards))
-  return useMemo(() => JSON.parse(list) as ReturnType<typeof receivedFadeCards>, [list])
+// Cards for the fade: the same list until one comes, goes or ends (progress alone changes nothing, or
+// the fade timers would restart)
+function useSameList<T>(cards: T[]) {
+  const list = JSON.stringify(cards)
+  return useMemo(() => JSON.parse(list) as T[], [list])
 }
 // The phone clipboard's line fades after its own 2 s, whatever the setting
 const clipFade = (key: string | null) => (key ? [{ key, fadeAfter: CLIP_FADE_SECONDS }] : [])
@@ -402,7 +409,7 @@ export function PhonePopup() {
   const phoneList = phoneFadeList(others)
   const [replying, setReplying] = useState<Set<string>>(new Set())
   const clipKey = clip && clipFadeKey(clip.at)
-  const receivedFade = useReceivedFade(received)
+  const receivedFade = useSameList(receivedFadeCards(received))
   const fadeCards = useMemo(
     () => [...phoneFadeCards(phoneList, replying), ...receivedFade, ...clipFade(clipKey)],
     [phoneList, replying, receivedFade, clipKey],
@@ -434,17 +441,18 @@ export function PhonePopup() {
 
 // One sound for what's new since the last change: the reminder sound if a reminder is among
 // it (also when an email came at the same time), else the email sound (emails, low battery or
-// filter, videos). None for the phone's notifications: the phone plays its own.
-function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, filter: FilterAlert | null, videos: string[]) {
+// filter, VirusTotal's results, videos). None for the phone's notifications: the phone plays its own.
+function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, filter: FilterAlert | null, videos: string[], virusTotal: VirusTotalCard[]) {
+  const results = virusTotal.filter(({ view }) => view.at !== 'uploading').map(({ id }) => virusTotalFadeKey(id)) // the user just closed an upload's window
   const heard = useRef(new Set<string>())
   useEffect(() => {
     if (!due) return
     const reminders = due.map((item) => `${item.key}@${item.dueAt}`)
-    const keys = [...reminders, ...mails.map((mail) => mail.key), ...(battery ? [LOW_ALERT_ID] : []), ...(filter ? [FILTER_ALERT_ID] : []), ...videos.map(videoFadeKey)]
+    const keys = [...reminders, ...mails.map((mail) => mail.key), ...(battery ? [LOW_ALERT_ID] : []), ...(filter ? [FILTER_ALERT_ID] : []), ...results, ...videos.map(videoFadeKey)]
     if (reminders.some((key) => !heard.current.has(key))) playReminderSound()
     else if (keys.some((key) => !heard.current.has(key))) playEmailSound()
     heard.current = new Set(keys)
-  }, [due, mails, battery, filter, videos.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [due, mails, battery, filter, videos.join(' '), results.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // Emails and the low battery and filter cards fade by themselves after the delay chosen in Settings → Alerts →
@@ -453,7 +461,7 @@ function usePopupSounds(due: DueItem[] | undefined, mails: MailAlert[], battery:
 // Opened (read) cards don't fade. A faded email goes as "missed" (mailAlerts.ts); its mail
 // stays unread. A faded battery or filter card goes like ✕, a faded video card like ✕, a faded phone
 // card only from the pop-up (still on the phone), a received files' card once ended (coming in:
-// never). The "Added to queue" card and the phone
+// never), a VirusTotal card unless something was found or went wrong. The "Added to queue" card and the phone
 // clipboard's line have their own few seconds (fadeAfter), whatever the setting.
 const FADE_OUT_MS = 400 // the fade itself (index.css, .reminder-alert.fading)
 
@@ -516,6 +524,11 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number; ver
         const receivedId = receivedIdOf(mail.key)
         if (receivedId !== null) {
           timers.push(setTimeout(() => fadeReceived(receivedId), out))
+          return
+        }
+        const fileId = virusTotalIdOf(mail.key)
+        if (fileId !== null) {
+          timers.push(setTimeout(() => closeVirusTotalCard(fileId), out))
           return
         }
         if (mail.key.startsWith(phoneFadeKey(''))) {

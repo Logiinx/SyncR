@@ -332,7 +332,7 @@ async function showMainWindow() {
 // pop-up couldn't open (then the main window shows the reminders' cards; the others then wait
 // for the pop-up, PC only anyway).
 // others: how many other cards there are: new videos (VideoAlertCards.tsx), "Added to queue"
-// (1 or 0), the filter alert (1 or 0). phone: the phone's (phoneNotices.ts), in their own window when chosen in Settings (if
+// (1 or 0), the filter alert (1 or 0), VirusTotal's (virustotalCards.ts). phone: the phone's (phoneNotices.ts), in their own window when chosen in Settings (if
 // that one can't open, they're still in the 📱 list).
 export function useReminderPopup(due: DueItem[] | undefined, mails: MailAlert[], battery: LowAlert | null, others: number, phone: number) {
   const [failed, setFailed] = useState(false)

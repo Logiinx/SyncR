@@ -89,6 +89,8 @@ mod phone_service;
 mod vesync;
 #[cfg(windows)]
 mod virustotal;
+#[cfg(windows)]
+mod virustotal_jobs;
 
 // Brings the main window back (from the tray, minimized, or behind other windows)
 #[cfg(desktop)]
@@ -763,6 +765,10 @@ pub fn run() {
       virustotal::virustotal_upload,
       virustotal::virustotal_rescan,
       virustotal::virustotal_close,
+      virustotal::virustotal_cancel,
+      virustotal::virustotal_open,
+      virustotal::virustotal_cards,
+      virustotal::virustotal_card_closed,
       virustotal::virustotal_size,
       virustotal::virustotal_settings,
       virustotal::virustotal_config,

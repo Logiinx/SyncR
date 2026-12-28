@@ -4000,6 +4000,24 @@ button {
   margin: 0;
 }
 
+/* Its cards in the pop-up (VirusTotalPopup.tsx, mockup virustotal-ready.html): an upload's Cancel sits at the
+   right end of its bar */
+.virustotal-part {
+  font-variant-numeric: tabular-nums;
+}
+
+.virustotal-upload .phone-send-bar {
+  display: block;
+  margin-top: 8px;
+}
+
+.virustotal-upload > .card-bar > button {
+  flex: none;
+  margin-left: auto;
+  padding: 0 16px;
+  border-bottom-left-radius: 0;
+}
+
 .popup-page body {
   overflow-y: auto;
   user-select: none;

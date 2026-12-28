@@ -3,11 +3,14 @@
 // The file is looked up by its fingerprint (SHA-256), which says nothing about what's in it. The file itself
 // is only sent after the user's yes in the window (virustotal_upload).
 // The answer shows in a small window with a page of its own (virustotal.html, virustotalWindow.tsx). That
-// page never gives a path: it can only act on the file Explorer gave, by its number. Nor does it see the key.
+// page never gives a path: it can only act on a file Explorer gave, by its number. Nor does it see the key.
+// Closed, or taken by another file, an upload and a check go on (virustotal_jobs.rs): the pop-up tells the
+// result (virustotalCards.ts), and brings the window back.
 // The key is the user's own (secrets.ts): the main window gives it (virustotal_config), once unlocked, and it
 // goes to VirusTotal only. Never in the log: the key, a file's name.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
+use crate::virustotal_jobs::{Card, Jobs, Stage};
 use bytes::Bytes;
 use http_body::{Body, Frame, SizeHint};
 use serde_json::Value;
@@ -16,7 +19,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
@@ -33,31 +36,13 @@ const PAGE: &str = "virustotal.html";
 const BIGGEST: u64 = 650_000_000; // VirusTotal takes no more
 const BIGGEST_DIRECT: u64 = 30_000_000; // from 32 MB it wants a one-time address
 const PIECE: usize = 64 * 1024;
-// A free key may ask 4 times a minute: the lookup, the upload, then once every 20 s
+// A free key may ask 4 times a minute: a lookup, then once every 20 s, all files together
 const ASK_AGAIN: Duration = Duration::from_secs(20);
-const ASKS: u32 = 45; // 15 minutes
+const GIVE_UP: Duration = Duration::from_secs(60 * 60);
 
-// ---------- The file ----------
+// ---------- The files ----------
 
-struct Job {
-  id: u64,
-  path: PathBuf,
-  hash: Option<String>,
-  stop: Arc<AtomicBool>,
-  running: Option<tokio::task::AbortHandle>,
-}
-
-impl Drop for Job {
-  fn drop(&mut self) {
-    self.stop.store(true, Ordering::Relaxed);
-    if let Some(running) = &self.running {
-      running.abort();
-    }
-  }
-}
-
-static JOB: Mutex<Option<Job>> = Mutex::new(None); // one at a time: a new file takes the window
-static NEXT: AtomicU64 = AtomicU64::new(1);
+static JOBS: Mutex<Jobs> = Mutex::new(Jobs::new());
 
 // Never held while calling Tauri: that waits for the main thread, which may itself wait for the lock
 // (WINDOW_WORK is the exception: the main thread never takes it)
@@ -65,8 +50,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
   mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn job() -> MutexGuard<'static, Option<Job>> {
-  lock(&JOB)
+fn jobs() -> MutexGuard<'static, Jobs> {
+  lock(&JOBS)
 }
 
 // From the main window (virustotal.ts)
@@ -92,9 +77,28 @@ pub fn virustotal_config(app: AppHandle, config: Option<Config>) {
   let on = config.as_ref().map(|config| config.on);
   *lock(&CONFIG) = config;
   match on {
-    Some(true) if app.get_webview_window(WINDOW).is_some() => tell_page(&app, "virusTotalReady", ""),
-    Some(true) => open(&app), // a file may have waited for this
-    Some(false) => close(&app),
+    Some(true) => {
+      // One may have waited for this: SyncR unlocked, or the key right now
+      let waiting = match jobs().shown() {
+        Some(job) if job.stage == Stage::New => true,
+        Some(job) if matches!(&job.stage, Stage::Problem { problem } if matches!(problem.why, "locked" | "no-key" | "key")) => {
+          job.stage = Stage::New;
+          false
+        }
+        _ => false,
+      };
+      if waiting || app.get_webview_window(WINDOW).is_none() {
+        open(&app);
+      } else {
+        look_if_new(&app);
+        tell_window(&app); // whether it may be uploaded
+      }
+    }
+    Some(false) => {
+      jobs().clear();
+      tell_cards(&app);
+      close_window(&app);
+    }
     None => {}
   }
 }
@@ -108,8 +112,8 @@ pub fn from_explorer(app: &AppHandle, args: &[String], starting: bool) -> bool {
   if on == Some(false) {
     return true; // turned off, its menu item is on its way out
   }
-  let id = NEXT.fetch_add(1, Ordering::Relaxed);
-  *job() = Some(Job { id, path, hash: None, stop: Arc::default(), running: None });
+  jobs().give(path);
+  tell_cards(app);
   match on {
     Some(_) => open(app),
     None if !starting => crate::show_main(app),
@@ -118,20 +122,34 @@ pub fn from_explorer(app: &AppHandle, args: &[String], starting: bool) -> bool {
   true
 }
 
-fn tell_page(app: &AppHandle, what: &str, with: &str) {
+// The window asks for its file again (virustotal_file)
+fn tell_window(app: &AppHandle) {
   if let Some(window) = app.get_webview_window(WINDOW) {
-    let _ = window.eval(format!("window.{what}?.({with})"));
+    let _ = window.eval("window.virusTotalChanged?.()");
   }
 }
 
-// How far it is, for the window's bar: "reading", "uploading" (part: 0 to 1), then "waiting"
-fn tell(app: &AppHandle, id: u64) -> impl Fn(&str, f64) + Clone + Send + Sync + 'static {
+// So do the main window (is the pop-up needed) and the pop-up (virustotal_cards)
+fn tell_cards(app: &AppHandle) {
+  for window in ["main", "reminder-popup"] {
+    let _ = app.emit_to(window, "virustotal-cards", ());
+  }
+}
+
+// How far a file is, told while it runs
+fn teller(app: &AppHandle, id: u64) -> impl Fn(Stage) + Clone + Send + Sync + 'static {
   let app = app.clone();
-  move |stage, part| tell_page(&app, "virusTotalProgress", &format!("{id},\"{stage}\",{part:.3}"))
+  move |stage| {
+    let card = jobs().step(id, stage);
+    tell_window(&app);
+    if card {
+      tell_cards(&app);
+    }
+  }
 }
 
 // Hidden characters can make "evil.exe" read like a picture: shown as "?"
-fn shown_name(path: &Path) -> String {
+pub fn shown_name(path: &Path) -> String {
   static HIDDEN: OnceLock<Option<regex::Regex>> = OnceLock::new();
   let name = path.file_name().unwrap_or_default().to_string_lossy();
   match HIDDEN.get_or_init(|| regex::Regex::new(r"[\p{Cc}\p{Cf}]").ok()) {
@@ -148,9 +166,10 @@ pub struct Picked {
   name: String,
   size: u64,
   upload: bool, // it may be sent, if VirusTotal doesn't know it
+  view: Stage,
 }
 
-#[derive(serde::Serialize, Debug, PartialEq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Answer {
   /// `found` of `total` antivirus programs found something; checked: when (seconds, Unix)
@@ -158,25 +177,25 @@ pub enum Answer {
   Unknown { too_big: bool },
 }
 
-#[derive(serde::Serialize, Debug, PartialEq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
 pub struct Found {
   by: String,
   what: String,
 }
 
 /// VirusTotal's own summary of all those names: "trojan", "redline". Often only one of them, or none.
-#[derive(serde::Serialize, Debug, PartialEq, Default)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Default)]
 pub struct Threat {
   category: Option<String>,
   family: Option<String>,
 }
 
 /// why: "key" (refused), "limit" (too many requests), "offline", "file" (can't be read), "slow" (no
-/// result yet), "stopped", "no-key" (none saved), "locked" (SyncR is), "other"
-#[derive(serde::Serialize, Debug, PartialEq)]
+/// result yet), "no-key" (none saved), "locked" (SyncR is), "other"
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
 pub struct Problem {
-  why: &'static str,
-  detail: String,
+  pub why: &'static str,
+  pub detail: String,
 }
 
 fn problem(why: &'static str, detail: impl ToString) -> Problem {
@@ -185,88 +204,150 @@ fn problem(why: &'static str, detail: impl ToString) -> Problem {
 
 // ---------- The commands ----------
 
-/// The file Explorer gave last
+/// The file in the window, and how far it is
 #[tauri::command]
 pub fn virustotal_file() -> Option<Picked> {
   let upload = lock(&CONFIG).as_ref().is_some_and(|config| config.upload);
-  let job = job();
-  let job = job.as_ref()?;
+  let mut jobs = jobs();
+  let job = jobs.shown()?;
   let size = std::fs::metadata(&job.path).map(|file| file.len()).unwrap_or_default();
-  Some(Picked { id: job.id, name: shown_name(&job.path), size, upload })
+  Some(Picked { id: job.id, name: shown_name(&job.path), size, upload, view: job.stage.clone() })
 }
 
-/// Its fingerprint, then what VirusTotal knows about it
+/// The pop-up's cards: uploads whose window was closed, and results nobody saw yet
 #[tauri::command]
-pub async fn virustotal_look(app: AppHandle, id: u64) -> Result<Answer, Problem> {
-  let key = key()?;
-  let (path, stop, known) = {
-    let job = job();
-    let job = job.as_ref().filter(|job| job.id == id).ok_or_else(|| problem("stopped", ""))?;
-    (job.path.clone(), job.stop.clone(), job.hash.clone())
-  };
-  let tell = tell(&app, id);
-  run(id, async move {
+pub fn virustotal_cards() -> Vec<Card> {
+  jobs().cards()
+}
+
+/// Tries again, after a problem
+#[tauri::command]
+pub fn virustotal_look(app: AppHandle, id: u64) {
+  look_up(&app, id);
+}
+
+// Its fingerprint, then what VirusTotal knows about it
+fn look_up(app: &AppHandle, id: u64) {
+  let Some((path, stop, known)) = jobs().get(id).map(|job| (job.path.clone(), job.stop.clone(), job.hash.clone())) else { return };
+  let (key, tell) = (key(), teller(app, id));
+  start(app, id, Stage::Looking { part: 0.0 }, async move {
+    let key = key?;
     let size = std::fs::metadata(&path).map_err(|e| problem("file", e))?.len();
     let hash = match known {
       Some(hash) => hash, // tried again
       None => {
-        let hash = crate::phone_service::off_main(move || fingerprint(&path, &stop, |part| tell("reading", part)))
+        let hash = crate::phone_service::off_main(move || fingerprint(&path, &stop, |part| tell(Stage::Looking { part })))
           .await
           .map_err(|e| problem("other", e))?
           .map_err(|e| problem("file", e))?;
-        if let Some(job) = job().as_mut().filter(|job| job.id == id) {
+        if let Some(job) = jobs().get(id) {
           job.hash = Some(hash.clone());
         }
         hash
       }
     };
     look(API, &key, &hash, size).await
-  })
-  .await
+  });
+}
+
+fn look_if_new(app: &AppHandle) {
+  let new = jobs().shown().filter(|job| job.stage == Stage::New).map(|job| job.id);
+  if let Some(id) = new {
+    look_up(app, id);
+  }
 }
 
 /// After the user's yes: sends the file, then waits for the result
 #[tauri::command]
-pub async fn virustotal_upload(app: AppHandle, id: u64) -> Result<Answer, Problem> {
-  let key = key()?;
-  if !lock(&CONFIG).as_ref().is_some_and(|config| config.upload) {
-    return Err(problem("other", "Uploading is off"));
-  }
-  let (path, hash) = job().as_ref().filter(|job| job.id == id).map(|job| (job.path.clone(), job.hash.clone())).ok_or_else(|| problem("stopped", ""))?;
-  let tell = tell(&app, id);
-  run(id, async move {
+pub fn virustotal_upload(app: AppHandle, id: u64) {
+  let allowed = lock(&CONFIG).as_ref().is_some_and(|config| config.upload);
+  let Some((path, hash)) = jobs().get(id).map(|job| (job.path.clone(), job.hash.clone())) else { return };
+  let (key, tell) = (key(), teller(&app, id));
+  start(&app, id, Stage::Uploading { part: 0.0 }, async move {
+    let key = key?;
+    if !allowed {
+      return Err(problem("other", "Uploading is off"));
+    }
     let sent = tell.clone();
-    let analysis = upload(API, &key, &path, BIGGEST_DIRECT, move |part| sent("uploading", part)).await?;
-    tell("waiting", 0.0);
+    let analysis = upload(API, &key, &path, BIGGEST_DIRECT, move |part| sent(Stage::Uploading { part })).await?;
+    tell(Stage::Waiting);
     result(API, &key, &analysis, hash.as_deref(), ASK_AGAIN).await
-  })
-  .await
+  });
 }
 
 /// A file VirusTotal knows, checked again by today's antivirus programs: it has it, nothing is uploaded
 #[tauri::command]
-pub async fn virustotal_rescan(id: u64) -> Result<Answer, Problem> {
-  let key = key()?;
-  let hash = job().as_ref().filter(|job| job.id == id).and_then(|job| job.hash.clone()).ok_or_else(|| problem("stopped", ""))?;
-  run(id, async move {
+pub fn virustotal_rescan(app: AppHandle, id: u64) {
+  let Some(hash) = jobs().get(id).and_then(|job| job.hash.clone()) else { return };
+  let key = key();
+  start(&app, id, Stage::Waiting, async move {
+    let key = key?;
     let analysis = rescan(API, &key, &hash).await?;
     result(API, &key, &analysis, Some(&hash), ASK_AGAIN).await
-  })
-  .await
+  });
 }
 
-/// Closes the window: whatever runs stops, an upload too. Not if another file just took it over.
+// Runs it, unless something runs for that file already. Forgetting the file (virustotal_jobs.rs) stops it.
+fn start(app: &AppHandle, id: u64, stage: Stage, work: impl Future<Output = Result<Answer, Problem>> + Send + 'static) {
+  let ended = app.clone();
+  {
+    let mut jobs = jobs();
+    let Some(job) = jobs.get(id).filter(|job| !job.runs()) else { return };
+    job.stage = stage;
+    let running = tauri::async_runtime::spawn(async move {
+      let result = work.await;
+      if let Err(Problem { why: why @ ("other" | "slow"), .. }) = &result {
+        log::warn!("VirusTotal: {why}");
+      }
+      let in_front = in_front(&ended);
+      crate::virustotal::jobs().finish(id, result, in_front);
+      tell_window(&ended);
+      tell_cards(&ended);
+    });
+    job.running = Some(running.inner().abort_handle());
+  }
+  tell_window(app);
+}
+
+/// Closes the window: a lookup stops, an upload or a check goes on. Not if another file just took it over.
 #[tauri::command]
 pub fn virustotal_close(app: AppHandle, id: Option<u64>) {
-  if job().as_ref().is_none_or(|job| id.is_none_or(|id| job.id == id)) {
+  if jobs().shown().is_none_or(|job| id.is_none_or(|id| job.id == id)) {
     close(&app);
   }
+}
+
+/// Cancel, in the window or on an upload's card: it stops
+#[tauri::command]
+pub fn virustotal_cancel(app: AppHandle, id: u64) {
+  let shown = jobs().remove(id);
+  tell_cards(&app);
+  if shown {
+    close_window(&app);
+  }
+}
+
+/// A click on a card: the window, with that file
+#[tauri::command]
+pub fn virustotal_open(app: AppHandle, id: u64) {
+  let there = jobs().show(id);
+  tell_cards(&app);
+  if there {
+    open(&app);
+  }
+}
+
+/// A card closed, or faded
+#[tauri::command]
+pub fn virustotal_card_closed(app: AppHandle, id: u64) {
+  jobs().card_closed(id);
+  tell_cards(&app);
 }
 
 /// The file's page on VirusTotal, in the browser
 #[tauri::command]
 pub fn virustotal_page(app: AppHandle, id: u64) -> Result<(), String> {
-  let hash = job().as_ref().filter(|job| job.id == id).and_then(|job| job.hash.clone()).ok_or("No fingerprint yet")?;
+  let hash = jobs().get(id).and_then(|job| job.hash.clone()).ok_or("No fingerprint yet")?;
   app.opener().open_url(format!("{FILE_PAGE}{hash}"), None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -292,16 +373,6 @@ pub fn virustotal_settings(app: AppHandle) {
   crate::show_main(&app);
 }
 
-// Runs it so that dropping the job (window closed, another file) stops it
-async fn run<T: Send + 'static>(id: u64, work: impl Future<Output = Result<T, Problem>> + Send + 'static) -> Result<T, Problem> {
-  let running = tauri::async_runtime::spawn(work);
-  match job().as_mut().filter(|job| job.id == id) {
-    Some(job) => job.running = Some(running.inner().abort_handle()),
-    None => running.abort(),
-  }
-  running.await.unwrap_or_else(|_| Err(problem("stopped", "")))
-}
-
 // ---------- The window ----------
 
 static SHOWN: AtomicBool = AtomicBool::new(false);
@@ -312,18 +383,19 @@ static WINDOW_WORK: Mutex<()> = Mutex::new(());
 // A page that hasn't drawn anything by then never will: the next file makes the window again
 const DRAW_LIMIT: Duration = Duration::from_secs(10);
 
-// For the file Explorer gave. Open already: it takes that file, and comes to the front.
+// For the file it has now (virustotal_jobs.rs). Open already: it takes that file, and comes to the front.
 fn open(app: &AppHandle) {
   let app = app.clone();
   std::thread::spawn(move || {
     let _work = lock(&WINDOW_WORK);
-    if job().is_none() {
+    if jobs().shown().is_none() {
       return;
     }
+    look_if_new(&app);
     if let Some(window) = app.get_webview_window(WINDOW) {
       let shown = SHOWN.load(Ordering::SeqCst);
       if shown || lock(&MADE).is_some_and(|made| made.elapsed() < DRAW_LIMIT) {
-        tell_page(&app, "virusTotalFile", ""); // not loaded yet: it asks for the file once it is
+        tell_window(&app); // not loaded yet: it asks for the file once it is
         if shown {
           let _ = window.unminimize();
           crate::widget_menu::show_with_keyboard(&window);
@@ -359,13 +431,25 @@ fn make(app: &AppHandle) {
   };
   round_with_edge(&window);
   let handle = app.clone();
-  window.on_window_event(move |event| {
+  window.on_window_event(move |event| match event {
     // Alt+F4, or closed from the taskbar
-    if let WindowEvent::CloseRequested { api, .. } = event {
+    WindowEvent::CloseRequested { api, .. } => {
       api.prevent_close();
       close(&handle);
     }
+    WindowEvent::Focused(true) => {
+      if jobs().seen() {
+        tell_cards(&handle);
+      }
+    }
+    _ => {}
   });
+}
+
+fn in_front(app: &AppHandle) -> bool {
+  let front = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() } as isize;
+  let hwnd = app.get_webview_window(WINDOW).and_then(|window| window.hwnd().ok());
+  hwnd.is_some_and(|hwnd| hwnd.0 as isize == front)
 }
 
 // Windows 11's round corners, and --border-strong as its edge: with the black themes nothing else
@@ -429,13 +513,17 @@ fn around(middle: i32, size: i32, start: i32, end: i32) -> i32 {
 }
 
 fn close(app: &AppHandle) {
-  *job() = None;
+  jobs().leave();
+  tell_cards(app);
+  close_window(app);
+}
+
+fn close_window(app: &AppHandle) {
   let app = app.clone();
   std::thread::spawn(move || {
     let _work = lock(&WINDOW_WORK);
     // Another file came meanwhile: the window is its own now
-    if job().is_none() {
-      if let Some(window) = app.get_webview_window(WINDOW) {
+    if jobs().shown().is_none() {      if let Some(window) = app.get_webview_window(WINDOW) {
         remove(&app, &window);
       }
     }
@@ -582,11 +670,20 @@ async fn result(api: &str, key: &str, analysis: &str, hash: Option<&str>, again:
   Ok(answer)
 }
 
+// When to ask about an analysis: each file in turn, so that all of them together stay under the limit
+fn next_turn(last: &mut Option<Instant>, now: Instant, again: Duration) -> Instant {
+  let turn = last.map_or(now, |last| last.max(now)) + again;
+  *last = Some(turn);
+  turn
+}
+
 // The result of an analysis, asked for until it's there
 async fn wait_for(api: &str, key: &str, analysis: &str, again: Duration) -> Result<Answer, Problem> {
-  for _ in 0..ASKS {
-    tokio::time::sleep(again).await;
-    match get(format!("{api}/analyses/{analysis}"), key).await {
+  static LAST_TURN: Mutex<Option<Instant>> = Mutex::new(None);
+  let since = Instant::now();
+  while since.elapsed() < GIVE_UP {
+    let turn = next_turn(&mut lock(&LAST_TURN), Instant::now(), again);
+    tokio::time::sleep_until(turn.into()).await;    match get(format!("{api}/analyses/{analysis}"), key).await {
       Ok(body) => {
         let about = &body["data"]["attributes"];
         if about["status"] == "completed" {
@@ -940,6 +1037,14 @@ mod tests {
     for wrong in ["https://evilvirustotal.com/x", "https://virustotal.com.evil.com/x", "https://virustotal.com@evil.com/", "file:///c:/x", ""] {
       assert_eq!(right(wrong), None, "{wrong}");
     }
+  }
+
+  #[test]
+  fn files_take_turns() {
+    let (now, again, mut last) = (Instant::now(), Duration::from_secs(20), None);
+    let mut turn = |after: u64| next_turn(&mut last, now + Duration::from_secs(after), again).duration_since(now).as_secs();
+    assert_eq!([turn(0), turn(1), turn(20), turn(40)], [20, 40, 60, 80]);
+    assert_eq!(turn(200), 220); // nothing for a while
   }
 
   #[test]

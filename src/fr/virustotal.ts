@@ -1,5 +1,5 @@
 // VirusTotal: its page in Settings (VirusTotalSettings.tsx, virustotal.ts), then its window
-// (virustotalWindow.tsx, virustotalAnswer.ts)
+// and cards in the pop-up (virustotalWindow.tsx, VirusTotalPopup.tsx, virustotalAnswer.ts)
 export const virustotal = {
   VirusTotal: 'VirusTotal',
   'Analyze with VirusTotal': 'Analyser avec VirusTotal',
@@ -56,8 +56,17 @@ export const virustotal = {
   'Looking up {name}…': 'Recherche de {name}…',
   'Uploading {name}…': 'Envoi de {name}…',
   'VirusTotal is checking {name}…': 'VirusTotal vérifie {name}…',
-  'This can take a few minutes. If you close this window, analyze the file again later to see the result.':
-    'Cela peut prendre quelques minutes. Si vous fermez cette fenêtre, analysez à nouveau le fichier plus tard pour voir le résultat.',
+  'This can take a few minutes. You can close this window: SyncR tells you when it’s ready.':
+    'Cela peut prendre quelques minutes. Vous pouvez fermer cette fenêtre : SyncR vous prévient quand c’est prêt.',
+
+  'Uploading {name}': 'Envoi de {name}',
+  'Still going on · {percent}': 'Toujours en cours · {percent}',
+  'try again later': 'réessayez plus tard',
+  'Show the result': 'Voir le résultat',
+  'Show its window': 'Voir sa fenêtre',
+  'VirusTotal result': 'Résultat VirusTotal',
+  '{n} VirusTotal results': '{n} résultats VirusTotal',
+  'Uploading to VirusTotal': 'Envoi à VirusTotal',
 
   'Upload it? VirusTotal shares uploaded files and their names with its partners, so don’t send anything private.':
     'L’envoyer ? VirusTotal partage les fichiers envoyés et leur nom avec ses partenaires : n’envoyez rien de privé.',

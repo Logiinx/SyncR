@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "virustotal",
   "platforms": ["windows"],
-  "description": "VirusTotal's window (virustotal.html): its own commands (on the file Explorer gave, never one it names), being dragged by its top, and the problem log, nothing else.",
+  "description": "VirusTotal's window (virustotal.html): its own commands (on files Explorer gave, by their number, never one it names), being dragged by its top, and the problem log, nothing else.",
   "windows": [
     "virustotal"
   ],
@@ -13,6 +13,7 @@
     "allow-virustotal-upload",
     "allow-virustotal-rescan",
     "allow-virustotal-close",
+    "allow-virustotal-cancel",
     "allow-virustotal-size",
     "allow-virustotal-page",
     "allow-virustotal-settings",

@@ -14,6 +14,7 @@ import { useModuleOn } from './modules'
 import { popupMonitor, useReminderPopup } from './popupWindow'
 import { useLowAlert } from './mouseBattery'
 import { useFilterAlert } from './filterAlert'
+import { useVirusTotalCards } from './virustotalCards'
 import { useQueuedNote } from './queuedNote'
 import { usePhonePopped } from './phoneNotices'
 import { useClipNote } from './phoneClipboard'
@@ -191,12 +192,13 @@ function ReminderAlerts() {
   const mails = useMailAlerts()
   const battery = useLowAlert() // PC: the mouse battery's low warning too
   const filter = useFilterAlert() // PC: and the air purifier filter's
+  const virusTotal = useVirusTotalCards().length // PC: and VirusTotal's results
   const videos = useShownVideoAlerts(useVideoAlerts()) // PC: new videos of bell channels
   const queued = useQueuedNote() // PC: "Added to queue" (the link shortcut, videoPaste.ts)
   const clip = useClipNote() // PC: the phone clipboard's short line, with the phone's cards
   const received = useReceivedCount() // PC: files from the phone, with the phone's cards
   const phone = usePhonePopped().notices.length + (clip ? 1 : 0) + received // PC: the phone's notifications (phase 3)
-  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0) + (filter ? 1 : 0), phone)
+  const popupFailed = useReminderPopup(due, mails, battery, (videos?.length ?? 0) + (queued ? 1 : 0) + (filter ? 1 : 0) + virusTotal, phone)
   const showCards = !isPcApp() || popupFailed
   useChime(showCards ? due : undefined)
 

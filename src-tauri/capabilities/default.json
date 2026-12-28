@@ -124,6 +124,7 @@
     "allow-quick-card-notes",
     "allow-quick-card-moment",
     "allow-virustotal-config",
+    "allow-virustotal-cards",
     "allow-virustotal-menu"
   ]
 }

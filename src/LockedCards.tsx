@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { Bell, Clipboard, Fan, ListPlus, Lock, Mail, Mouse, Phone, Smartphone, Upload, Video, Download, type LucideIcon } from 'lucide-react'
+import { Bell, Clipboard, Fan, ListPlus, Lock, Mail, Mouse, Phone, Shield, Smartphone, Upload, Video, Download, type LucideIcon } from 'lucide-react'
 import { filterText, lowText } from './BatteryCard'
 import { lineTime } from './dates'
 import type { DueItem } from './dueReminders'
@@ -14,6 +14,7 @@ import { sendFromPopup } from './popupWindow'
 import type { QueuedNote } from './queuedNote'
 import { formatDue } from './reminders'
 import type { VideoAlert } from './videoAlerts'
+import type { VirusTotalCard } from './virustotalCards'
 
 // The pop-ups while SyncR is locked (appLock.ts; mockup lock-running.html, pop-ups A): one short line
 // each, what it is and when, never a name or a word of it. Several emails, phone notifications or
@@ -30,7 +31,7 @@ interface Line {
 
 const newest = (times: number[]) => lineTime(Math.max(...times))
 
-export default function LockedCards({ due = [], battery, filter, mails = [], videos = [], queued, notices, received, clip }: {
+export default function LockedCards({ due = [], battery, filter, mails = [], videos = [], queued, notices, received, clip, virusTotal = [] }: {
   due?: DueItem[]
   battery?: LowAlert | null
   filter?: FilterAlert | null
@@ -40,7 +41,10 @@ export default function LockedCards({ due = [], battery, filter, mails = [], vid
   notices: PhoneNotice[]
   received: Received[]
   clip: ClipNote | null
+  virusTotal?: VirusTotalCard[]
 }) {
+  const uploads = virusTotal.filter(({ view }) => view.at === 'uploading')
+  const results = virusTotal.filter(({ view }) => view.at !== 'uploading')
   const calls = notices.filter((notice) => notice.call)
   const others = notices.filter((notice) => !notice.call)
   const lines: (Line | null | undefined | false)[] = [
@@ -54,6 +58,20 @@ export default function LockedCards({ due = [], battery, filter, mails = [], vid
     })),
     battery && { key: 'battery', icon: Mouse, color: 'var(--text-red)', text: lowText(battery), time: lineTime(battery.at) },
     filter && { key: 'filter', icon: Fan, color: 'var(--text-red)', text: filterText(filter), time: lineTime(filter.at) },
+    results.length > 0 && {
+      key: 'virustotal',
+      icon: Shield,
+      color: 'var(--link)',
+      text: plural(results.length, 'VirusTotal result', '{n} VirusTotal results'),
+      time: newest(results.map((card) => card.at)),
+    },
+    uploads.length > 0 && {
+      key: 'virustotal-upload',
+      icon: Upload,
+      color: 'var(--link)',
+      text: t('Uploading to VirusTotal'),
+      time: newest(uploads.map((card) => card.at)),
+    },
     mails.length > 0 && {
       key: 'mails',
       icon: Mail,
