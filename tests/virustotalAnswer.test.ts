@@ -10,6 +10,7 @@ vi.mock('../src/i18n', () => ({
   lowerFirst: (text: string) => text.charAt(0).toLowerCase() + text.slice(1),
   currentLanguage: () => 'en',
   locale: () => 'en-GB',
+  percentText: (n: number) => `${n}%`,
 }))
 
 const { isOld, threatText, verdict, verdictDetail, verdictTitle } = await import('../src/virustotalAnswer')
@@ -26,13 +27,13 @@ it('never says "Nothing found" when no antivirus answered', () => {
 
 it('says how many and when', () => {
   expect(verdictTitle(answer(3, 71))).toBe('3 of 71 found something')
-  expect(verdictDetail(answer(3, 71))).toBe('checked just now')
-  expect(verdictDetail(answer(0, 71, now - 2 * 86_400))).toBe('checked by 71 antivirus programs, 2 days ago')
+  expect(verdictDetail(answer(3, 71))).toBe('Checked just now')
+  expect(verdictDetail(answer(0, 71, now - 2 * 86_400))).toBe('Checked by 71 antivirus programs, 2 days ago')
 })
 
 it('leaves the date out when there is none, or it is still to come (a wrong clock)', () => {
-  expect(verdictDetail(answer(0, 71, null))).toBe('checked by 71 antivirus programs')
-  expect(verdictDetail(answer(0, 71, now + 3600))).toBe('checked by 71 antivirus programs')
+  expect(verdictDetail(answer(0, 71, null))).toBe('Checked by 71 antivirus programs')
+  expect(verdictDetail(answer(0, 71, now + 3600))).toBe('Checked by 71 antivirus programs')
   expect(verdictDetail(answer(2, 71, null))).toBe(null)
 })
 

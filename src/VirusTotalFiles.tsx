@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { ENDING } from './cutMiddle'
 import { lineTime } from './dates'
-import { percentText, t } from './i18n'
+import { t } from './i18n'
 import Spinner from './Spinner'
-import { outcome, type Tone } from './virustotalAnswer'
+import { outcome, TONE_COLORS, uploadingText } from './virustotalAnswer'
 import { cancelVirusTotalUpload, openVirusTotalCard, useVirusTotalFiles, type VirusTotalCard } from './virustotalCards'
 import VirusTotalShield from './VirusTotalShield'
 
@@ -39,11 +40,7 @@ export default function VirusTotalFiles() {
   )
 }
 
-const COLORS: Record<Tone, string> = { bad: 'var(--text-red)', clean: 'var(--text-green)', none: 'var(--warn)' }
-
-// Never cut: ".exe" says what the file is. A name too long loses its middle.
-const ENDING = 12
-
+// A name too long loses its middle, never its end: ".exe" says what the file is
 function FileLine({ file: { id, name, at, view }, onCancel }: { file: VirusTotalCard; onCancel: () => void }) {
   const result = outcome(view)
   const uploading = view.at === 'uploading' ? view : null
@@ -57,7 +54,7 @@ function FileLine({ file: { id, name, at, view }, onCancel }: { file: VirusTotal
             <span>{name.slice(0, -ENDING)}</span>
             <span>{name.slice(-ENDING)}</span>
           </bdi>
-          <span className="settings-row-desc" style={{ color: result ? COLORS[result.tone] : 'var(--link)' }}>{text}</span>
+          <span className="settings-row-desc" style={{ color: result ? TONE_COLORS[result.tone] : 'var(--link)' }}>{text}</span>
           {uploading && (
             <span className="phone-send-bar">
               <i style={{ width: `${uploading.part * 100}%` }} />
@@ -73,8 +70,6 @@ function FileLine({ file: { id, name, at, view }, onCancel }: { file: VirusTotal
     </div>
   )
 }
-
-const uploadingText = (part: number) => t('Uploading · {percent}', { percent: percentText(Math.floor(part * 100)) })
 
 function checkingText(since: number) {
   const minutes = Math.floor((Date.now() - since) / 60_000)

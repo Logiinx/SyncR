@@ -1,5 +1,5 @@
 import { ageText } from './dates'
-import { capitalize, lowerFirst, plural, t } from './i18n'
+import { capitalize, lowerFirst, percentText, plural, t } from './i18n'
 
 // What VirusTotal answered about a file, as virustotal.rs sends it, and its words in the window
 // (virustotalWindow.tsx) and the pop-up (VirusTotalPopup.tsx)
@@ -35,6 +35,8 @@ export type View =
 
 // 'none': no antivirus gave an answer (an analysis cut short), which must never read as "nothing found"
 export type Tone = 'bad' | 'clean' | 'none'
+
+export const TONE_COLORS: Record<Tone, string> = { bad: 'var(--text-red)', clean: 'var(--text-green)', none: 'var(--warn)' }
 
 export function verdict({ found, total }: Known): Tone {
   if (found > 0) return 'bad'
@@ -99,15 +101,17 @@ function categoryText(category: string) {
   }
 }
 
-// After the file's name: "checked by 71 antivirus programs, 2 days ago"
+// Under the answer: "Checked by 71 antivirus programs, 2 days ago"
 export function verdictDetail(answer: Known) {
   if (verdict(answer) === 'none') return t('VirusTotal knows this file, but has no result for it')
   const when = checkedWhen(answer)
-  if (verdict(answer) === 'bad') return when ? t('checked {when}', { when }) : null
+  if (verdict(answer) === 'bad') return when ? t('Checked {when}', { when }) : null
   return when ? `${checkedBy(answer)}, ${when}` : checkedBy(answer)
 }
 
-export const checkedBy = ({ total }: Known) => plural(total, 'checked by {n} antivirus program', 'checked by {n} antivirus programs')
+export const checkedBy = ({ total }: Known) => plural(total, 'Checked by {n} antivirus program', 'Checked by {n} antivirus programs')
+
+export const uploadingText = (part: number) => t('Uploading · {percent}', { percent: percentText(Math.floor(part * 100)) })
 
 // How it ended, in a few words. null: not yet.
 export function outcome(view: View): { tone: Tone; title: string; threat?: string | null } | null {

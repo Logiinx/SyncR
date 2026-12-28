@@ -1,12 +1,12 @@
 import { ShieldAlert, ShieldCheck, ShieldQuestionMark } from 'lucide-react'
-import type { Tone } from './virustotalAnswer'
+import { TONE_COLORS, type Tone } from './virustotalAnswer'
 
 // What VirusTotal's answer means, at a glance: something found, nothing found, or no answer
-const VirusTotalShield = ({ tone, size }: { tone: Tone; size: number }) =>
-  ({
-    bad: <ShieldAlert size={size} color="var(--text-red)" />,
-    clean: <ShieldCheck size={size} color="var(--text-green)" />,
-    none: <ShieldQuestionMark size={size} color="var(--warn)" />,
-  })[tone]
+const SHIELDS = { bad: ShieldAlert, clean: ShieldCheck, none: ShieldQuestionMark }
+
+function VirusTotalShield({ tone, size }: { tone: Tone; size: number }) {
+  const Shield = SHIELDS[tone]
+  return <Shield size={size} color={TONE_COLORS[tone]} />
+}
 
 export default VirusTotalShield

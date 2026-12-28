@@ -1,7 +1,6 @@
 import { StrictMode, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
-import { ShieldAlert, ShieldCheck, ShieldQuestionMark } from 'lucide-react'
 import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'
 import { blockBrowserMenu } from './browserMenu'
@@ -9,19 +8,22 @@ import CloseButton from './CloseButton'
 import CrashBoundary from './CrashBoundary'
 import ErrorBox from './ErrorBox'
 import { fileSize } from './fileSize'
+import FileTitle from './FileTitle'
 import { percentText, readLanguageAgain, t, useLanguage } from './i18n'
 import { startProblemLog } from './problemLog'
 import { fillIn } from './richText'
 import { setUpScrollbars } from './scrollbars'
 import Spinner from './Spinner'
-import { type Known, type View, checkedWhen, isOld, problemText, threatText, verdict, verdictDetail, verdictTitle } from './virustotalAnswer'
+import { type Known, type View, checkedWhen, isOld, outcome, problemText, TONE_COLORS, uploadingText, verdict, verdictDetail } from './virustotalAnswer'
 import VirusTotalLogo from './VirusTotalLogo'
+import VirusTotalShield from './VirusTotalShield'
 import { whenDrawn } from './whenDrawn'
 
 // VirusTotal's window (PC, "Analyze with VirusTotal" on a file in Explorer; mockup
-// virustotal-module.html, 1A): a page of its own in a small window as big as what it shows. It only
-// draws how far the file is and sends the clicks: Rust does the work (virustotal.rs), so an upload or
-// a check goes on once the window is closed, and the pop-up tells the result (VirusTotalPopup.tsx).
+// virustotal-module.html, 1A, then virustotal-files.html, 3A): a page of its own in a small window as
+// big as what it shows. It only draws how far the file is and sends the clicks: Rust does the work
+// (virustotal.rs), so an upload or a check goes on once the window is closed, and the pop-up tells the
+// result (VirusTotalPopup.tsx).
 
 declare global {
   interface Window {
@@ -120,14 +122,14 @@ function Content({ file }: { file: Picked }) {
   const { name, view } = file
   switch (view.at) {
     case 'new':
-      return <Working text={t('Looking up {name}…', { name })} />
+      return <Working name={name} text={t('Looking it up…')} />
     case 'looking':
-      if (file.size > SLOW_TO_READ && view.part < 1) return <Progress text={t('Reading {name}…', { name })} part={view.part} />
-      return <Working text={t('Looking up {name}…', { name })} />
+      if (file.size > SLOW_TO_READ && view.part < 1) return <Working name={name} text={t('Reading it · {percent}', { percent: percentText(Math.floor(view.part * 100)) })} part={view.part} />
+      return <Working name={name} text={t('Looking it up…')} />
     case 'uploading':
       return (
         <>
-          <Progress text={t('Uploading {name}…', { name })} part={view.part} />
+          <Working name={name} text={uploadingText(view.part)} part={view.part} />
           <div className="dialog-buttons">
             <button onClick={act('cancel')}>{t('Cancel')}</button>
           </div>
@@ -136,8 +138,8 @@ function Content({ file }: { file: Picked }) {
     case 'waiting':
       return (
         <>
-          <Working text={t('VirusTotal is checking {name}…', { name })} />
-          <p>{t('This can take a few minutes. You can close this window: SyncR tells you when it’s ready.')}</p>
+          <Working name={name} text={t('VirusTotal is checking it')} />
+          <p className="virustotal-wait">{t('This can take a few minutes. You can close this window: SyncR tells you when it’s ready.')}</p>
         </>
       )
     case 'problem': {
@@ -146,7 +148,7 @@ function Content({ file }: { file: Picked }) {
       const action = key ? { label: t('Open settings'), onClick: settings } : { label: t('Try again'), onClick: act('look') }
       return (
         <>
-          <div className="virustotal-name"><bdi>{name}</bdi></div>
+          <h2 className="virustotal-name"><FileTitle name={name} /></h2>
           <ErrorBox title={title} detail={detail} tooltip={view.problem.detail} action={action} />
         </>
       )
@@ -156,36 +158,40 @@ function Content({ file }: { file: Picked }) {
   }
 }
 
-const Working = ({ text }: { text: string }) => (
-  <div className="virustotal-working">
-    <Spinner label="" />
-    <span>{text}</span>
-  </div>
-)
-
-const Progress = ({ text, part }: { text: string; part: number }) => (
-  <div>
-    <div className="virustotal-progress">
-      <span>{text}</span>
-      <span>{percentText(Math.floor(part * 100))}</span>
-    </div>
-    <div className="phone-send-bar">
-      <i style={{ width: `${part * 100}%` }} />
-    </div>
-  </div>
-)
-
-// The shield, what it means, what was found, and the file's name with more about it
-const Main = ({ icon, title, threat, name, more }: { icon: ReactNode; title: string; threat?: string | null; name: string; more: ReactNode }) => (
+// The file is the title, like its card (user: 3A): an icon beside it, what's going on or the answer under it
+const Main = ({ icon, name, children }: { icon: ReactNode; name: string; children: ReactNode }) => (
   <div className="virustotal-main">
     {icon}
     <div>
-      <h2>{title}</h2>
-      {threat && <div className="virustotal-threat">{threat}</div>}
-      <small><bdi>{name}</bdi>{more && <> · {more}</>}</small>
+      <h2><FileTitle name={name} /></h2>
+      {children}
     </div>
   </div>
 )
+
+const Working = ({ name, text, part }: { name: string; text: string; part?: number }) => (
+  <Main icon={<Spinner size={26} label="" />} name={name}>
+    <small>{text}</small>
+    {part !== undefined && (
+      <div className="phone-send-bar">
+        <i style={{ width: `${part * 100}%` }} />
+      </div>
+    )}
+  </Main>
+)
+
+// The answer in its color, what was found, then more about it
+function Answered({ file: { name, view }, more }: { file: Picked; more: ReactNode }) {
+  const result = outcome(view)
+  if (!result) return null
+  return (
+    <Main icon={<VirusTotalShield tone={result.tone} size={26} />} name={name}>
+      <div className="virustotal-answer" style={{ color: TONE_COLORS[result.tone] }}>{result.title}</div>
+      {result.threat && <div className="virustotal-threat">{result.threat}</div>}
+      {more && <small>{more}</small>}
+    </Main>
+  )
+}
 
 // Rescan stays on the right, blue when it's what to do (user: the buttons never change places)
 function Result({ file, answer }: { file: Picked; answer: Known }) {
@@ -193,14 +199,9 @@ function Result({ file, answer }: { file: Picked; answer: Known }) {
   const old = isOld(answer)
   const detail = verdictDetail(answer)
   const when = checkedWhen(answer)
-  const icon = {
-    bad: <ShieldAlert size={26} color="var(--error)" />,
-    clean: <ShieldCheck size={26} color="var(--text-green)" />,
-    none: <ShieldQuestionMark size={26} color="var(--warn)" />,
-  }[result]
   return (
     <>
-      <Main icon={icon} title={verdictTitle(answer)} threat={threatText(answer)} name={file.name} more={old && detail && when ? fillIn(detail, when, <span className="virustotal-old">{when}</span>) : detail} />
+      <Answered file={file} more={old && detail && when ? fillIn(detail, when, <span className="virustotal-old">{when}</span>) : detail} />
       {answer.names.length > 0 && (
         <ul className="virustotal-found">
           {answer.names.map(({ by, what }) => (
@@ -224,7 +225,7 @@ function Unknown({ file, tooBig }: { file: Picked; tooBig: boolean }) {
   const ask = !tooBig && file.upload
   return (
     <>
-      <Main icon={<ShieldQuestionMark size={26} color="var(--warn)" />} title={t('Not known yet')} name={file.name} more={fileSize(file.size)} />
+      <Answered file={file} more={fileSize(file.size)} />
       {ask && <p>{t('Upload it? VirusTotal shares uploaded files and their names with its partners, so don’t send anything private.')}</p>}
       {!ask && <p>{tooBig ? t('It’s too big to upload to VirusTotal.') : t('Uploading files is off in Settings.')}</p>}
       <div className="dialog-buttons">

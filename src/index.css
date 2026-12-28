@@ -3842,9 +3842,6 @@ button {
   field-sizing: content;
 }
 
-/* VirusTotal's window (virustotalWindow.tsx, mockup virustotal-module.html 1A): the box fills it, Windows
-   draws its edge and round corners (virustotal.rs) */
-.virustotal-page,
 /* Settings → VirusTotal → Files (VirusTotalFiles.tsx, mockup virustotal-files.html 1B) */
 .virustotal-files:focus {
   outline: none; /* only holds the focus once a line is gone */
@@ -3894,6 +3891,9 @@ button {
   display: block;
 }
 
+/* VirusTotal's window (virustotalWindow.tsx, mockups virustotal-module.html 1A, virustotal-files.html 3A):
+   the box fills it, Windows draws its edge and round corners (virustotal.rs) */
+.virustotal-page,
 .virustotal-page body {
   overflow: hidden;
   background: var(--bg-overlay);
@@ -3941,6 +3941,7 @@ button {
 }
 
 .virustotal-main > div {
+  flex: 1;
   min-width: 0;
 }
 
@@ -3950,9 +3951,34 @@ button {
   font-weight: 600;
 }
 
+/* A file's name as a title (FileTitle.tsx), its middle cut when it needs more than 2 lines */
+.file-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* The answer, in its color; in a card, with its shield */
+.virustotal-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.virustotal-answer > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 .virustotal-threat {
   margin-top: 2px;
-  color: var(--error);
+  color: var(--text-red);
   font-size: 13px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -3968,7 +3994,7 @@ button {
   margin-top: 2px;
   color: var(--text-dim);
   font-size: 13px;
-  overflow-wrap: anywhere; /* the whole name always shows: its end says what the file is */
+  font-variant-numeric: tabular-nums; /* the percent */
 }
 
 .virustotal p {
@@ -4009,47 +4035,20 @@ button {
   overflow-wrap: anywhere;
 }
 
-.virustotal-working {
-  display: flex;
-  gap: 8px;
-  overflow-wrap: anywhere;
-}
-
-.virustotal-working > span,
-.virustotal-progress > :first-child {
-  min-width: 0;
-}
-
-.virustotal-working .spinner {
-  margin-top: 2px;
-}
-
-.virustotal-working + p {
-  margin-top: 6px;
+.virustotal .virustotal-wait {
   color: var(--text-dim);
   font-size: 13px;
 }
 
-.virustotal-progress {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-
-.virustotal-name {
+.virustotal .virustotal-name {
   margin-bottom: 10px;
-  color: var(--text-dim);
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 
 .virustotal .error-box {
   margin: 0;
 }
 
-/* Its cards in the pop-up (VirusTotalPopup.tsx, mockup virustotal-ready.html): an upload's Cancel sits at the
+/* Its cards in the pop-up (VirusTotalPopup.tsx, mockup virustotal-files.html 2A): an upload's Cancel sits at the
    right end of its bar */
 .virustotal-part {
   font-variant-numeric: tabular-nums;
