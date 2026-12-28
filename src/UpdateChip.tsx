@@ -5,6 +5,7 @@ import { useBack } from './backStack'
 import CloseButton from './CloseButton'
 import { useMenuEscape } from './ContextMenu'
 import { read, write } from './localState'
+import { usePageCovered } from './openWindows'
 import { isPcApp } from './platform'
 import Spinner from './Spinner'
 
@@ -52,12 +53,16 @@ function UpdateChip({ look, label, title, share, box, arrival, onClick, onOpen }
   }, [onOpen, open])
 
   const { key, version, asked } = arrival ?? {}
+  const covered = usePageCovered() // a window is open: the box waits until it's closed
+  const arrived = useRef('') // the arrival that opened it: a window closing later doesn't open it again
   useEffect(() => {
-    if (!version || !button.current) return
+    const now = `${version} ${asked}`
+    if (!version || !button.current || covered || arrived.current === now) return
     if (!asked && key && read<string | null>(key, null) === version) return
+    arrived.current = now
     setByItself(true)
     setPlace(boxPlace(button.current))
-  }, [key, version, asked])
+  }, [key, version, asked, covered])
 
   // It can stay open for long: it follows its button (the window's size, the app scale, the admin
   // helper's button showing once SyncR's is gone)

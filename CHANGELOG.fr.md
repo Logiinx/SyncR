@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Corrigé :** la fenêtre de mise à jour s’ouvrait cachée sous une autre fenêtre
 - **Petites corrections :** boutons trop larges (Overlay de performances → Enregistré), « PC uniquement » coupé en deux (PC uniquement)
 
 ## [3.5.0] - 2026-12-28

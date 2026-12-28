@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { useBack } from './backStack'
+import { useCoversPage } from './openWindows'
 
 // The frame of every window (Settings, game window, questions…): the dark backdrop (a click on
 // it closes), the box (role "dialog", focusable so Escape works when it has the focus) and
@@ -20,6 +21,7 @@ function Window(props: {
 }) {
   const boxRef = useRef<HTMLElement | null>(null)
   useBack(props.onClose, true, boxRef)
+  useCoversPage()
   // On opening the box takes the focus, so Escape works at once, unless something inside already
   // took it (a field, the main button: the content's effects run before this one)
   // On closing, the window it was opened from (a question over Settings or a game window) gets the

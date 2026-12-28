@@ -3,6 +3,7 @@ import { t } from './i18n'
 import { X } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { useBack } from './backStack'
+import { useCoversPage } from './openWindows'
 import ContextMenu from './ContextMenu'
 import { imageMenuItems } from './image'
 
@@ -61,6 +62,7 @@ function ImageViewer() {
   }, [])
   // Back (phone gesture, mouse button: backStack.ts) closes it instead of leaving the app
   useBack(() => setUrl(null), url !== null)
+  useCoversPage(url !== null)
 
   // Escape closes it, before anything else gets it (an open email would go back to the list).
   // The viewer takes the keyboard, which may be inside an email's frame after the click.
