@@ -27,6 +27,15 @@ impl Limit {
       Limit::Fps => "fps",
     }
   }
+
+  // Advice that can't be right while this holds the game back
+  fn rules_out(self, advice: Verdict) -> bool {
+    match self {
+      Limit::Gpu => matches!(advice, Verdict::Processor | Verdict::OwnLimit | Verdict::Room),
+      Limit::Cpu => advice == Verdict::OwnLimit,
+      Limit::Fps => matches!(advice, Verdict::Heavy | Verdict::Processor | Verdict::OverIdeal),
+    }
+  }
 }
 
 // Tried on recordings of two real games (2026-12-26): right 99 % of the time, 89 % in the worst part
@@ -178,7 +187,7 @@ impl Aim {
       Aim::Highest if limit == Limit::Cpu => Verdict::Top,
       Aim::Highest => Verdict::Faster,
       Aim::Looks { least, .. } if shown < least * under => match limit {
-        Limit::Fps if load < 98.0 => Verdict::OwnLimit,
+        Limit::Fps => Verdict::OwnLimit,
         _ if limit == Limit::Gpu || load >= used => Verdict::Heavy,
         _ => Verdict::Processor,
       },
@@ -207,6 +216,7 @@ const FAR_OVER: f64 = 1.25;
 const FAR_LOAD: f64 = 60.0; // %
 
 const SOON: Duration = Duration::from_secs(30); // of play, for advice
+const SWITCHED: Duration = Duration::from_secs(5); // of play: once a limit has held for this long, advice it rules out goes at once
 const SURE: Duration = Duration::from_secs(90); // of play, for a result
 const MOSTLY: f64 = 0.6; // this much of it agrees
 const NEARLY_ALL: f64 = 0.8; // the same to say it's found, or no longer
@@ -241,6 +251,13 @@ impl Judge {
       // Two others taking turns: neither is sure, but the old one is wrong. Never "found" this way.
       self.now = Some(best).filter(|best| !best.found());
     }
+  }
+
+  // Only what came from then on counts. Fewer votes than usual: found only if nearly all agree, else not known.
+  fn restart(&mut self, from: Duration) {
+    self.votes.retain(|(at, _)| *at >= from);
+    let share = |verdict: Verdict| self.votes.iter().filter(|(_, vote)| *vote == verdict).count() as f64 / self.votes.len().max(1) as f64;
+    self.now = Verdict::ALL.into_iter().find(|verdict| share(*verdict) >= if verdict.found() { NEARLY_ALL } else { MOSTLY });
   }
 }
 
@@ -369,6 +386,13 @@ impl Coach {
     self.recent.push_back((self.played, lately));
     while self.recent.front().is_some_and(|first| self.played.saturating_sub(first.0) > SOON) {
       self.recent.pop_front();
+    }
+    // The limit has changed: what the advice was made on is over, and it would contradict "Limited by"
+    let held = self.recent.iter().rev().take_while(|(_, was)| was.limit == lately.limit).last().map_or(self.played, |(at, _)| *at);
+    let switched = self.played.saturating_sub(held) >= SWITCHED;
+    if switched && self.soon.now.is_some_and(|advice| lately.limit.rules_out(advice)) {
+      self.soon.restart(held);
+      self.recent.retain(|(at, _)| *at >= held);
     }
     let share = |is: &dyn Fn(Lately) -> bool| self.recent.iter().filter(|(_, lately)| is(*lately)).count() as f64 / self.recent.len() as f64;
     // Both only change once nearly all of it says otherwise, so the sentence doesn't go back and forth
@@ -512,7 +536,7 @@ mod tests {
     use Limit::*;
     use Verdict::*;
     let looks = |shown, load, limit| LOOKS.verdict(lately(shown, load, limit), false);
-    assert_eq!([looks(82.0, 97.0, Gpu), looks(82.0, 60.0, Cpu), looks(60.0, 50.0, Fps), looks(60.0, 99.0, Fps)], [Heavy, Processor, OwnLimit, Heavy]);
+    assert_eq!([looks(82.0, 97.0, Gpu), looks(82.0, 60.0, Cpu), looks(60.0, 50.0, Fps), looks(60.0, 98.2, Fps)], [Heavy, Processor, OwnLimit, OwnLimit]);
     assert_eq!([looks(188.0, 75.0, Cpu), looks(120.0, 55.0, Fps), looks(190.0, 97.0, Gpu)], [Room, Room, OverIdeal]);
     // Steady at a limit with the card well used, just over ideal, a little under least
     assert_eq!([looks(160.0, 90.0, Fps), looks(165.0, 99.0, Gpu), looks(87.0, 97.0, Gpu)], [Balanced; 3]);
@@ -576,6 +600,37 @@ mod tests {
     let turns = |half: u64| if half % 10 < 7 { good } else { heavy };
     play(&mut coach, at, 300, turns);
     assert_eq!((coach.result(), coach.found()), (None, false));
+  }
+
+  // The sentence can't go on about the graphics while "Limited by" says FPS
+  #[test]
+  fn the_advice_follows_another_limit() {
+    use Limit::*;
+    use Verdict::*;
+    let heavy = lately(50.0, 97.0, Gpu);
+    let after = |then: Lately, seconds: u64| {
+      let mut coach = Coach::new(LOOKS);
+      let at = play(&mut coach, Instant::now(), 120, |_| heavy);
+      assert_eq!((coach.advice(), coach.far()), (Some(Heavy), true));
+      play(&mut coach, at, seconds, |_| then);
+      (coach.advice(), coach.far(), coach.limited())
+    };
+    let (slow, good, room) = (lately(60.0, 70.0, Fps), lately(120.0, 90.0, Fps), lately(120.0, 50.0, Fps));
+    assert_eq!(after(slow, 4), (Some(Heavy), true, false)); // a moment isn't enough
+    assert_eq!([after(slow, 6), after(good, 6), after(room, 6)], [(Some(OwnLimit), false, true), (Some(Balanced), false, true), (Some(Room), true, true)]);
+    // Also with a card nearly full
+    assert_eq!(after(lately(60.0, 98.2, Fps), 6), (Some(OwnLimit), false, true));
+    // The limit taken off
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 60, |_| slow);
+    assert_eq!(coach.advice(), Some(OwnLimit));
+    let mut at = play(&mut coach, at, 6, |_| heavy);
+    assert_eq!((coach.advice(), coach.far(), coach.result()), (Some(Heavy), true, None));
+    // Taking turns every few seconds: it stays
+    for part in 0..300 {
+      at = play(&mut coach, at, 2, |_| if part % 2 == 0 { slow } else { heavy });
+      assert_eq!(coach.advice(), Some(Heavy));
+    }
   }
 
   #[test]
