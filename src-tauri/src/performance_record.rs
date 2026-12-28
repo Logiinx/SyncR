@@ -253,18 +253,38 @@ fn make_room(folder: &Path, most: u64) {
 #[derive(serde::Serialize, Debug, PartialEq)]
 pub struct Saved {
   sessions: usize,
-  games: usize,
+  bytes: u64,
+  games: Vec<SavedGame>, // the most recorded first
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct SavedGame {
+  name: String, // its program's, without ".exe"
+  sessions: usize,
   bytes: u64,
 }
 
 pub fn saved(folder: &Path) -> Saved {
   let files = recordings(folder);
-  let games: std::collections::BTreeSet<String> = files.iter().filter_map(|(name, _, _)| game_of(name)).map(str::to_lowercase).collect();
-  Saved { sessions: files.len(), games: games.len(), bytes: files.iter().map(|(_, _, size)| size).sum() }
+  let mut by_game = std::collections::BTreeMap::new();
+  for (name, _, size) in &files {
+    let Some(game) = game_of(name) else { continue };
+    let saved = by_game.entry(game.to_lowercase()).or_insert_with(|| SavedGame { name: game.to_string(), sessions: 0, bytes: 0 });
+    saved.sessions += 1;
+    saved.bytes += size;
+  }
+  let mut games: Vec<SavedGame> = by_game.into_values().collect();
+  games.sort_by_key(|game| std::cmp::Reverse(game.sessions)); // as many: by name, as they were
+  Saved { sessions: files.len(), bytes: files.iter().map(|(_, _, size)| size).sum(), games }
 }
 
-pub fn delete_all(folder: &Path) -> std::io::Result<()> {
-  recordings(folder).into_iter().try_for_each(|(_, path, _)| std::fs::remove_file(path))
+// of: one game's only, by the name it has in Saved. None: all of them.
+pub fn delete(folder: &Path, of: Option<&str>) -> std::io::Result<()> {
+  let of = of.map(str::to_lowercase);
+  recordings(folder)
+    .into_iter()
+    .filter(|(name, _, _)| of.is_none() || game_of(name).map(str::to_lowercase) == of)
+    .try_for_each(|(_, path, _)| std::fs::remove_file(path))
 }
 
 #[cfg(test)]
@@ -334,7 +354,7 @@ mod tests {
     recorder.begin(7, "Game.exe", NOW, start);
     let at = play(&mut recorder, start, 50);
     recorder.save(at, true); // looked away: not a minute yet
-    assert_eq!(saved(&folder.0), Saved { sessions: 0, games: 0, bytes: 0 });
+    assert_eq!(saved(&folder.0), Saved { sessions: 0, bytes: 0, games: vec![] });
     let at = play(&mut recorder, at, 30);
     recorder.save(at, true);
     let text = std::fs::read_to_string(folder.0.join("2026-12-27 21-14-03 Game.txt")).unwrap();
@@ -366,7 +386,7 @@ mod tests {
     recorder.save(at, true);
     assert_eq!(std::fs::read_to_string(&path).unwrap().lines().filter(|line| line.starts_with('N')).count(), 40);
     // Deleted, or no folder to write in: not said to be marked
-    delete_all(&folder.0).unwrap();
+    delete(&folder.0, None).unwrap();
     assert!(!recorder.mark(at, "21:15"));
     let mut nowhere = Recorder::new(None, "1.2.3".to_string());
     nowhere.begin(7, "Game.exe", NOW, start);
@@ -382,11 +402,28 @@ mod tests {
     let at = play(&mut recorder, start, 70);
     recorder.save(at, true);
     std::fs::write(folder.0.join("mine.txt"), "x").unwrap();
-    assert_eq!((saved(&folder.0).sessions, saved(&folder.0).games), (1, 1));
-    delete_all(&folder.0).unwrap();
+    assert_eq!((saved(&folder.0).sessions, saved(&folder.0).games.len()), (1, 1));
+    delete(&folder.0, None).unwrap();
     assert!(folder.0.join("mine.txt").exists() && saved(&folder.0).sessions == 0);
     play(&mut recorder, at, 6);
     assert!(!recorder.follows(7) && saved(&folder.0).sessions == 0);
+  }
+
+  #[test]
+  fn deletes_one_game_only() {
+    let folder = Folder::new("one");
+    std::fs::create_dir_all(&folder.0).unwrap();
+    for file in ["2026-12-01 10-00-00 Larp.txt", "2026-12-02 10-00-00 larp 2.txt", "2026-12-03 10-00-00 larp.txt", "larp.txt"] {
+      std::fs::write(folder.0.join(file), [b'x'; 100]).unwrap();
+    }
+    let games = || saved(&folder.0).games.into_iter().map(|game| (game.name, game.sessions, game.bytes)).collect::<Vec<_>>();
+    assert_eq!(games(), [("Larp".to_string(), 2, 200), ("larp 2".to_string(), 1, 100)]);
+    delete(&folder.0, Some("")).unwrap();
+    delete(&folder.0, Some("..\\larp 2")).unwrap();
+    assert_eq!(games().len(), 2);
+    delete(&folder.0, Some("LARP")).unwrap();
+    assert_eq!(games(), [("larp 2".to_string(), 1, 100)]);
+    assert!(folder.0.join("larp.txt").exists()); // not one of them
   }
 
   #[test]
@@ -397,7 +434,8 @@ mod tests {
       std::fs::write(folder.0.join(format!("2026-12-0{day} 10-00-00 Game {}.txt", day % 2)), [b'x'; 100]).unwrap();
     }
     std::fs::write(folder.0.join("2026-12-01.txt"), [b'x'; 100]).unwrap(); // not one of them
-    assert_eq!(saved(&folder.0), Saved { sessions: 4, games: 2, bytes: 400 });
+    let game = |name: &str| SavedGame { name: name.to_string(), sessions: 2, bytes: 200 };
+    assert_eq!(saved(&folder.0), Saved { sessions: 4, bytes: 400, games: vec![game("Game 0"), game("Game 1")] });
     make_room(&folder.0, 250);
     let left: Vec<String> = recordings(&folder.0).into_iter().map(|(name, _, _)| name).collect();
     assert_eq!(left, ["2026-12-03 10-00-00 Game 1.txt", "2026-12-04 10-00-00 Game 0.txt"]);

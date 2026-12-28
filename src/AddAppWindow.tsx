@@ -7,7 +7,7 @@ import { matchingApps, type OpenApp } from './openApps'
 
 // Pick one of the apps running now (mockup .claude/mockups/add-app-window.html, option B): those with
 // a window, then those in the background. onFile: choose a program's file. played: games you've played,
-// first (the games never recorded: RecordingSettings.tsx, mockup recording-exclude.html, round 2).
+// first (a game never recorded: RecordingSettings.tsx).
 export default function AddAppWindow({ title = t('Add an app'), played = [], read, onPick, onFile, onClose }: {
   title?: string
   played?: OpenApp[]

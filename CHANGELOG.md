@@ -5,6 +5,8 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** Performance overlay → Saved: a bin deletes one game’s recordings (PC only)
+- **Changed:** games never recorded are now in that list: click the line under “Saved” (PC only)
 - **Fixed:** the update window’s blue button had grayish text
 
 ## [3.6.0] - 2026-12-28

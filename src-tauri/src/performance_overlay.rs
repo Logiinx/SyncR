@@ -340,10 +340,11 @@ pub async fn performance_recordings_open(app: tauri::AppHandle) -> Result<(), St
   app.opener().open_path(folder.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
+// game: only this one's, by its name in the list. None: all.
 #[tauri::command]
-pub async fn performance_recordings_delete(app: tauri::AppHandle) -> Result<(), String> {
+pub async fn performance_recordings_delete(app: tauri::AppHandle, game: Option<String>) -> Result<(), String> {
   let folder = recordings_folder(&app)?;
-  crate::phone_service::off_main(move || record::delete_all(&folder).map_err(|e| e.to_string())).await?
+  crate::phone_service::off_main(move || record::delete(&folder, game.as_deref()).map_err(|e| e.to_string())).await?
 }
 
 #[derive(Clone, Copy, PartialEq)]

@@ -10329,6 +10329,49 @@ button {
   filter: grayscale(1);
 }
 
+/* Performance overlay → Saved (RecordingSettings.tsx, mockup recording-games-list.html, 1A 2B): its dim
+   line opens the list of games under it, along the same line as a setting under another */
+.recorded-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.recorded-open:hover,
+.recorded-open:hover > svg {
+  color: var(--text);
+}
+
+.recorded-games {
+  position: relative;
+}
+
+.recorded-games::after {
+  content: '';
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
+.settings-page .recorded-games .settings-row-label {
+  box-sizing: border-box; /* the indent is part of the names' column */
+  padding-left: 14px;
+}
+
+.recorded-games .settings-row-control > .icon-button {
+  margin-left: auto;
+}
+
+.settings-page .recorded-games.off .app-rule-line {
+  cursor: default;
+}
+
 /* A game in the coach's list (CoachSettings.tsx, mockup performance-coach.html): how it runs, then where
    that is on a scale: too slow, balanced (green), room for better graphics */
 .coach-state {
@@ -15215,11 +15258,6 @@ button.history-row.selected {
 }
 
 /* With an app's icon (RecordingSettings.tsx) */
-.pick-tag-app {
-  gap: 6px;
-  padding-left: 4px;
-}
-
 .pick-tag > span {
   overflow: hidden;
   white-space: nowrap;

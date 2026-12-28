@@ -1,26 +1,27 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Plus, X } from 'lucide-react'
-import AddAppWindow from './AddAppWindow'
+import { ChevronDown, Trash2 } from 'lucide-react'
+import AddAppRow from './AddAppRow'
 import { ICON_SIZES } from './appIcons'
-import { AppIcon, appColor } from './AppRuleLine'
+import AppRuleLine, { AppIcon, appColor } from './AppRuleLine'
+import { useCoachGames } from './coach'
 import Dialog from './Dialog'
 import { ErrorLine } from './ErrorBox'
 import { plural, t } from './i18n'
 import { fileSize } from './fileSize'
-import { leaveOut, leaveOutFile, playedToLeaveOut, readAppsToLeaveOut, recordAgain, savePerformanceOverlay, usePerformanceOverlay } from './performanceOverlay'
-import { deleteRecordings, openRecordings, readRecordings, type Recordings } from './recordings'
+import { leaveOut, leaveOutFile, playedToLeaveOut, readAppsToLeaveOut, recordAgain, savePerformanceOverlay, usePerformanceOverlay, type LeftOutGame } from './performanceOverlay'
+import { deleteRecordings, openRecordings, readRecordings, recordedGames, type RecordedGame, type Recordings } from './recordings'
 import { SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 
 const READ_EVERY = 10_000 // ms: a game may be playing on the other screen
 
 // Settings → Performance overlay → Recordings (PC, recordings.ts): on or off, the
-// shortcut that marks a moment in the game, the games left out, then what is saved
+// shortcut that marks a moment in the game, then what is saved, which opens the list of games
 export default function RecordingSettings() {
   const { record } = usePerformanceOverlay()
   const [saved, setSaved] = useState<Recordings | null>(null)
-  const [deleting, setDeleting] = useState(false)
+  const [open, setOpen] = useState(false) // the list of games
+  const [deleting, setDeleting] = useState<RecordedGame | 'all' | null>(null)
   const [problem, setProblem] = useState('')
   const read = () => readRecordings().then(setSaved, (error) => console.error('Recordings:', error))
   useEffect(() => {
@@ -39,6 +40,9 @@ export default function RecordingSettings() {
       .then(read)
   }
 
+  const listed = record || !!saved?.sessions
+  const game = deleting === 'all' ? null : deleting
+
   return (
     <>
       <h4 className="settings-card-sub">{t('Recordings')}</h4>
@@ -51,83 +55,108 @@ export default function RecordingSettings() {
       </SettingRow>
       <fieldset className="settings-part" disabled={!record}>
         <ShortcutRow id="markMoment" label={t('Mark a moment')} desc={t('In the game, when the coach seems wrong or it stutters.')} />
-        <NeverRecorded />
       </fieldset>
-      {(record || !!saved?.sessions) && (
+      {listed && (
         <SettingRow
           label={t('Saved')}
           value={saved?.sessions ? fileSize(saved.bytes) : undefined}
           desc={
-            problem ? <ErrorLine>{problem}</ErrorLine>
-            : saved?.sessions ? `${plural(saved.sessions, '{n} session', '{n} sessions')} · ${plural(saved.games, '{n} game', '{n} games')}`
-            : t('Nothing yet.')
+            <>
+              <button type="button" className="recorded-open" aria-expanded={open} onClick={() => setOpen(!open)}>
+                {saved?.sessions ? `${plural(saved.sessions, '{n} session', '{n} sessions')} · ${plural(saved.games.length, '{n} game', '{n} games')}` : t('Nothing yet.')}
+                <ChevronDown size={14} className={`app-rule-chevron${open ? '' : ' closed'}`} />
+              </button>
+              {problem && <ErrorLine>{problem}</ErrorLine>}
+            </>
           }
-          about={t('Past 500 MB, the oldest go first.')}
+          about={t('Past 500 MB, the oldest go first. A game you switch off in the list is never recorded: the overlay and the coach still work there, and what it has saved stays.')}
         >
           <button className="setting-button" title={t('Open folder')} disabled={!saved?.sessions} onClick={() => run(openRecordings(), t('The folder didn’t open.'))}>
             {t('Open')}
           </button>
-          <button className="setting-button" title={t('Delete all')} disabled={!saved?.sessions} onClick={() => setDeleting(true)}>
+          <button className="setting-button" title={t('Delete all')} disabled={!saved?.sessions} onClick={() => setDeleting('all')}>
             {t('Delete')}
           </button>
         </SettingRow>
       )}
+      {listed && open && <RecordedGames saved={saved} onDelete={setDeleting} />}
       {deleting && (
         <Dialog
           request={{
-            title: t('Delete all recordings?'),
-            message: t('What the coach already found in your games stays.'),
+            title: game ? t('Delete the recordings of {name}?', { name: game.name }) : t('Delete all recordings?'),
+            message: game ? t('What the coach already found in this game stays.') : t('What the coach already found in your games stays.'),
             confirmLabel: t('Delete'),
             danger: true,
-            onConfirm: () => run(deleteRecordings(), t('Some recordings couldn’t be deleted.')),
+            onConfirm: () => run(deleteRecordings(game?.saved?.name), t('Some recordings couldn’t be deleted.')),
           }}
-          onClose={() => setDeleting(false)}
+          onClose={() => setDeleting(null)}
         />
       )}
     </>
   )
 }
 
-// The games left out, as tags, and "+ Add a game" (mockup recording-exclude.html, round 2: 1A, 2A)
-function NeverRecorded() {
+// Every recorded game, the most recorded first, then the ones never recorded, each with its switch and
+// a bin for what it has saved (mockup recording-games-list.html, 1A 2B)
+function RecordedGames({ saved, onDelete }: { saved: Recordings | null; onDelete: (game: RecordedGame) => void }) {
   const { record, neverRecord } = usePerformanceOverlay()
-  const [adding, setAdding] = useState(false)
+  const [kept, setKept] = useState<LeftOutGame[]>([]) // recorded again with nothing saved: stays until the list closes
+  const games = recordedGames(saved?.games ?? [], neverRecord, useCoachGames(), kept)
+
+  function change(game: RecordedGame, on: boolean) {
+    const { exe, name, icons } = game
+    if (!on) return leaveOut({ exe, name, icons })
+    if (!game.saved) setKept([...kept, { exe, name, icons }])
+    recordAgain(exe)
+  }
+
   return (
-    <SettingRow
-      className="tags-row"
-      label={t('Never recorded')}
-      desc={t('The overlay and the coach still work there.')}
-      about={t('What was saved of a game before you add it here stays.')}
-    >
-      <span className={record ? 'tags-setting' : 'tags-setting off'}>
-        <span className="pick-tags">
-          {neverRecord.map((game, index) => (
-            <span key={game.exe} className="pick-tag pick-tag-app" title={`${game.name}\n${game.exe}`} style={{ '--app-color': appColor(index) } as React.CSSProperties}>
-              <AppIcon app={game} size={ICON_SIZES.list} letter />
-              <span>{game.name}</span>
-              <button type="button" title={t('Remove')} aria-label={t('Remove {name}', { name: game.name })} onClick={() => recordAgain(game.exe)}>
-                <X size={12} />
-              </button>
-            </span>
-          ))}
-          <button type="button" className="pick-tag pick-tag-add" onClick={() => setAdding(true)}>
-            <Plus size={13} />
-            {t('Add a game')}
-          </button>
-        </span>
-      </span>
-      {/* Out of Settings' page, as in AddAppRow.tsx */}
-      {adding && createPortal(
-        <AddAppWindow
-          title={t('Add a game')}
-          played={playedToLeaveOut()}
-          read={readAppsToLeaveOut}
-          onPick={leaveOut}
-          onFile={() => void leaveOutFile().catch(console.error)}
-          onClose={() => setAdding(false)}
-        />,
-        document.body,
-      )}
-    </SettingRow>
+    <div className={record ? 'recorded-games' : 'recorded-games off'}>
+      {games.map((game, index) => {
+        const { exe, name, never } = game
+        const size = game.saved && `${plural(game.saved.sessions, '{n} session', '{n} sessions')} · ${fileSize(game.saved.bytes)}`
+        return (
+          <AppRuleLine
+            key={exe.toLowerCase()}
+            icon={<AppIcon app={game} size={ICON_SIZES.list} letter />}
+            name={name}
+            detail={never ? [t('Never recorded'), size].filter(Boolean).join(' · ') : size ?? t('Nothing yet.')}
+            on={!never}
+            onChange={record ? (on) => change(game, on) : undefined}
+            side={
+              <>
+                <input type="checkbox" aria-label={t('Record {name}', { name })} disabled={!record} checked={!never} onChange={(e) => change(game, e.target.checked)} />
+                {game.saved && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    title={t('Delete its recordings')}
+                    onClick={(e) => {
+                      e.stopPropagation() // the line flips the switch
+                      onDelete(game)
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </>
+            }
+            onMenu={(e) => e.preventDefault()}
+            color={appColor(index)}
+          />
+        )
+      })}
+      <AddAppRow
+        label={t('Add a game')}
+        button={t('Add game…')}
+        title={t('Add a game')}
+        desc={t('To never record it, even before you play it.')}
+        disabled={!record}
+        played={playedToLeaveOut}
+        read={readAppsToLeaveOut}
+        onPick={leaveOut}
+        onFile={() => void leaveOutFile().catch(console.error)}
+      />
+    </div>
   )
 }

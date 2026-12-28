@@ -15,7 +15,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   Video: 'youtube twitch',
   'Hardware monitor': 'sensors capteurs widget',
   'Record performance': 'log logs data journal données',
-  'Never recorded': 'exclude exclure exception ignore ignorer',
+  Saved: 'exclude exclure exception ignore ignorer never recorded jamais',
   'Performance overlay': 'fps frames images games jeux dlss latency lag delay latence délai',
   'Video memory': 'vram',
   '1% low': 'lows',

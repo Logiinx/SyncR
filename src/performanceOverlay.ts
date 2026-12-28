@@ -39,7 +39,7 @@ export interface PerformanceOverlaySettings {
   neverRecord: LeftOutGame[] // but not in these games
 }
 
-// A game left out of the recordings (mockup .claude/mockups/recording-exclude.html, round 2)
+// A game left out of the recordings (RecordingSettings.tsx)
 export interface LeftOutGame {
   exe: string // the program's file name
   name: string
@@ -239,7 +239,7 @@ export async function readAppsToLeaveOut(): Promise<OpenApp[]> {
   return open.filter((app) => recorded(app) && !coachGames().some((game) => sameExe(game, app)))
 }
 
-export function leaveOut({ exe, name, icons }: OpenApp) {
+export function leaveOut({ exe, name, icons }: LeftOutGame) {
   if (recorded({ exe })) savePerformanceOverlay({ neverRecord: [...current.neverRecord, { exe, name, icons }] })
 }
 
