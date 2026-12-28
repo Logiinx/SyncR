@@ -63,7 +63,7 @@ export default function RecordingSettings() {
           desc={
             <>
               <button type="button" className="recorded-open" aria-expanded={open} onClick={() => setOpen(!open)}>
-                {saved?.sessions ? `${plural(saved.sessions, '{n} session', '{n} sessions')} · ${plural(saved.games.length, '{n} game', '{n} games')}` : t('Nothing yet.')}
+                {saved?.sessions ? `${plural(saved.sessions, '{n} session', '{n} sessions')} · ${plural(saved.games.length, '{n} game', '{n} games')}` : t('Nothing yet')}
                 <ChevronDown size={14} className={`app-rule-chevron${open ? '' : ' closed'}`} />
               </button>
               {problem && <ErrorLine>{problem}</ErrorLine>}
@@ -71,7 +71,7 @@ export default function RecordingSettings() {
           }
           about={t('Past 500 MB, the oldest go first. A game you switch off in the list is never recorded: the overlay and the coach still work there, and what it has saved stays.')}
         >
-          <button className="setting-button" title={t('Open folder')} disabled={!saved?.sessions} onClick={() => run(openRecordings(), t('The folder didn’t open.'))}>
+          <button className="setting-button" title={t('Open folder')} disabled={!saved?.sessions} onClick={() => run(openRecordings(), t('Couldn’t open the folder'))}>
             {t('Open')}
           </button>
           <button className="setting-button" title={t('Delete all')} disabled={!saved?.sessions} onClick={() => setDeleting('all')}>
@@ -87,7 +87,7 @@ export default function RecordingSettings() {
             message: game ? t('What the coach already found in this game stays.') : t('What the coach already found in your games stays.'),
             confirmLabel: t('Delete'),
             danger: true,
-            onConfirm: () => run(deleteRecordings(game?.saved?.name), t('Some recordings couldn’t be deleted.')),
+            onConfirm: () => run(deleteRecordings(game?.saved?.name), t('Some recordings couldn’t be deleted')),
           }}
           onClose={() => setDeleting(null)}
         />
@@ -120,7 +120,7 @@ function RecordedGames({ saved, onDelete }: { saved: Recordings | null; onDelete
             key={exe.toLowerCase()}
             icon={<AppIcon app={game} size={ICON_SIZES.list} letter />}
             name={name}
-            detail={never ? [t('Never recorded'), size].filter(Boolean).join(' · ') : size ?? t('Nothing yet.')}
+            detail={never ? [t('Never recorded'), size].filter(Boolean).join(' · ') : size ?? t('Nothing yet')}
             on={!never}
             onChange={record ? (on) => change(game, on) : undefined}
             side={

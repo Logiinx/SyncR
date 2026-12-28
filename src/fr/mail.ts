@@ -51,7 +51,7 @@ export const mail = {
   'Copy': 'Copier',
   'Copy {code}': 'Copier {code}',
   'Copied': 'Copié',
-  'Not copied, try again': 'Pas copié, réessayez',
+  'Not copied, try again': 'Non copié, réessayez',
   'Email not deleted:': 'E-mail pas supprimé :',
   'Email not archived:': 'E-mail pas archivé :',
   'Email not marked as read:': 'E-mail pas marqué comme lu :',

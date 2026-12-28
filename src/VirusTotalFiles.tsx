@@ -61,7 +61,7 @@ export default function VirusTotalFiles() {
     <>
       <h4 className="settings-card-sub">{t('Files|VirusTotal')}</h4>
       <div ref={list} className="virustotal-files" tabIndex={-1}>
-        {files.length === 0 && <p className="virustotal-files-none">{t('No file checked since SyncR started.')}</p>}
+        {files.length === 0 && <p className="virustotal-files-none">{t('No file checked since SyncR started')}</p>}
         {files.map((file) => (
           <FileLine key={file.id} file={file} open={file.id === open} onOpen={() => toggle(file.id)} act={(what) => act(what, file.id)} />
         ))}
