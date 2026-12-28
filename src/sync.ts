@@ -742,6 +742,7 @@ async function runSync(sent: (result: SyncResult) => void, quiet: string | null,
         // Keep the old cursor: at worst one extra sync. Dropbox forgot it (this sync may not have
         // asked, see remoteListing): the next one fetches the whole list.
         if (isCursorReset(e)) listing.listedAt = 0
+        else console.warn('Dropbox changes since this sync not read', e)
       }
     }
     await saveListing(listing)

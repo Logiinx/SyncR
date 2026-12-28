@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { isPcApp } from './platform'
 
 // The admin helper (PC, hardware_helper.rs): a small program with the admin rights SyncR doesn't

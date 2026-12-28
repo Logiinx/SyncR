@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { ICON_SIZES, pngs, type Icon, type Icons } from './appIcons'
 import { currentZoom } from './appearance'
 import { fold, searchWords } from './foldText'

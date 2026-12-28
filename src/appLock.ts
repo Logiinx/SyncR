@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { listen } from '@tauri-apps/api/event'
 import { loadBackground, onBackgroundChange } from './desktop'
 import { t } from './i18n'

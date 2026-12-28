@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { currentLanguage, frenchSpaces, t } from './i18n'
 import changelog from '../CHANGELOG.md?raw'
 import changelogFr from '../CHANGELOG.fr.md?raw'

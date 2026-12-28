@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { Ellipsis, ListStart, Puzzle, Repeat, RefreshCw, Settings, Trash2 } from 'lucide-react'
 import Dialog from './Dialog'
 import ContextMenu from './ContextMenu'

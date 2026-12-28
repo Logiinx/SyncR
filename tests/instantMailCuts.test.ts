@@ -52,7 +52,7 @@ test('one cut: asked again after a second, still on, only the log knows', async 
   await vi.advanceTimersByTimeAsync(2_000)
   expect(env.pulls).toBe(6)
   expect(instantMail.instantOn()).toBe(true)
-  expect(said.mock.calls).toEqual([['Instant mail: cut, asking again'], ['Instant mail: cut, asking again']])
+  expect(said.mock.calls).toEqual([['Instant mail: cut, asking again', cut()], ['Instant mail: cut, asking again', cut()]])
 })
 
 test('really offline: said after the quick tries, then every minute, and back on', async () => {

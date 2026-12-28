@@ -102,13 +102,17 @@ export async function checkPlaylists(force: boolean) {
       playlistChecked(playlist.id)
       playlistFailures.delete(playlist.id)
     } catch (e) {
-      if ((e as { offline?: boolean }).offline) return (e as Error).message
+      if ((e as { offline?: boolean }).offline) {
+        console.warn('Playlist check failed', e)
+        return (e as Error).message
+      }
       // i18n-ok: the Worker's answer, not shown
       if ((e as { code?: string }).code === 'playlist-not-found') {
         playlistChecked(playlist.id)
         playlistFailures.delete(playlist.id)
         continue
       }
+      console.warn('Playlist check failed', e)
       const count = (failure?.count ?? 0) + 1
       playlistFailures.set(playlist.id, { count, retryAt: Date.now() + Math.min(FIRST_RETRY * 2 ** (count - 1), DAY), error: { name: playlist.name, reason: e instanceof Error ? e.message : String(e) }, passing: passingStatus(e) })
     }

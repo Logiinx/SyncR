@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import SecretField from './SecretField'
 import { FILTER_ALERT_LEVELS, REFRESH_CHOICES, problemText, refreshText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'

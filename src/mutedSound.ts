@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { alertMarkId, db, type AddedVideo, type VideoFollow, type VideoMark, type VideoRow } from './db'
 import { isPcApp } from './platform'
 

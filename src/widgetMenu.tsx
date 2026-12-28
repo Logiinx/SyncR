@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { Power, Settings } from 'lucide-react'
 import './index.css'
 import { animationsOn, startClosingAnimations, TIMING } from './animations'

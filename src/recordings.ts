@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 
 // The performance overlay's recordings (PC; user, 2026-12-27, mockup game-recordings.html, A): what the
 // coach saw and said in each game, in small files on this PC, to make its rules better. Written by Rust

@@ -290,6 +290,7 @@ async function authorizedPost(url: string, headers: Record<string, string>, body
   let res = await send()
   for (let tries = 0; tries < BUSY_TRIES && (await isBusy(res)); tries++) {
     const wait = await retryAfterMs(res)
+    console.warn(`Dropbox is busy (${res.status}), asked again after ${wait / 1000} s`) // i18n-ok
     await new Promise((resolve) => window.setTimeout(resolve, wait))
     res = await send()
   }

@@ -1,6 +1,6 @@
 import { Fragment, StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { ChevronDown, FileText, Play, Search, StickyNote, X } from 'lucide-react'
 import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'

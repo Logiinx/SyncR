@@ -71,7 +71,8 @@ async function ask(platform: string, videos: string[]) {
     for (const video of videos) {
       if (after[video].gone !== (before[video]?.gone ?? false)) listeners.get(video)?.forEach((listener) => listener())
     }
-  } catch {
+  } catch (e) {
+    console.warn('Videos of moments not checked', e)
     videos.forEach((video) => triedAt.set(video, Date.now()))
   } finally {
     videos.forEach((video) => asking.delete(video))

@@ -12,7 +12,7 @@ export function prefetchMails(alerts: MailAlert[]) {
   const wanted = alerts.slice(0, MAX)
   const keys = new Set(wanted.map((alert) => alert.key))
   for (const key of bodies.keys()) if (!keys.has(key)) bodies.delete(key)
-  for (const alert of wanted) loadMailBody(alert).catch(() => {}) // a failed one is tried again on opening
+  for (const alert of wanted) loadMailBody(alert).catch((e) => console.warn('New mail not read ahead', e)) // tried again on opening
 }
 
 // The mail's text: the one already downloaded, else downloads it now

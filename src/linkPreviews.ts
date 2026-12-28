@@ -349,7 +349,10 @@ async function ask(url: string) {
     }
     const response = await readPage(url)
     // An older proxy without /preview (404) or a hiccup
-    if (!response.ok) return askLater(url)
+    if (!response.ok) {
+      console.warn(`Link card not read (${response.status})`) // i18n-ok
+      return askLater(url)
+    }
     const answer = await response.json()
     const preview: LinkPreview | null = answer.error ? null : answer
     // Keep an older card rather than replacing it with nothing (unless it says nothing either, or the
@@ -358,7 +361,8 @@ async function ask(url: string) {
     await db.linkPreviews.put({ url: key, preview, fetchedAt: Date.now(), usedAt: Date.now(), version: CACHE_VERSION })
     previews.set(url, preview)
     redrawSoon()
-  } catch {
+  } catch (e) {
+    console.warn('Link card not read', e)
     askLater(url) // offline
   } finally {
     asking.delete(url)

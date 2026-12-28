@@ -32,7 +32,8 @@ async function ask(videoId: string, platform: string) {
     if (!response.ok) throw new Error(String(response.status))
     const answer = await response.json()
     known.set(videoId, answer.gone ? null : { views: answer.views ?? null, likes: answer.likes ?? null })
-  } catch {
+  } catch (e) {
+    console.warn('Video views not read', e)
     failed.add(videoId) // offline, a slow answer, or an older Worker without video/stats
   } finally {
     asking.delete(videoId)

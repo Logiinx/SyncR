@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { t } from './i18n'
 import { db } from './db'
 import { igdbProxyFetch } from './igdb'
@@ -228,9 +228,9 @@ export async function calendarApi(path: string, init: RequestInit = {}) {
           Authorization: `Bearer ${token}`, // i18n-ok
         },
       })
-    } catch {
+    } catch (cause) {
       // No answer at all (no network yet after sleep, timed out): the browser only says "Failed to fetch"
-      throw Object.assign(new Error(t('No connection to Google Calendar (offline?)')), { offline: true })
+      throw Object.assign(new Error(t('No connection to Google Calendar (offline?)'), { cause }), { offline: true })
     }
   }
   let res = await send()

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { Mouse, Settings, Zap } from 'lucide-react'
 import { decimal, lowerFirst, percentText, t } from './i18n'
 import { ageText, clockTime, dayMonth, nearDay, weekdayDay } from './dates'

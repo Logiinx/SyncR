@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { isLocked } from './appLock'
 import { t } from './i18n'
 import { currentZoom } from './appearance'

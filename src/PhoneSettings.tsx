@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, EllipsisVertical } from 'lucide-react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { listen } from '@tauri-apps/api/event'
 import { withIcon } from './richText'
 import Spinner from './Spinner'

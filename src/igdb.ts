@@ -62,8 +62,8 @@ export async function igdbProxyFetch(path: string, body: string, timeoutMs: numb
       body,
       signal: AbortSignal.timeout(timeoutMs),
     })
-  } catch {
-    throw Object.assign(new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)')), { offline: true })
+  } catch (cause) {
+    throw Object.assign(new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'), { cause }), { offline: true })
   }
 }
 
@@ -81,8 +81,8 @@ export async function igdb<T>(endpoint: string, query: string, connection?: Igdb
       // A request that hangs (e.g. after the PC slept) would block the checks waiting on it
       signal: AbortSignal.timeout(30_000),
     })
-  } catch {
-    throw new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'))
+  } catch (cause) {
+    throw new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'), { cause })
   }
   if (response.status === 401) throw new Error(t('Wrong proxy password'))
   if (!response.ok) throw new Error(t('Game search failed ({status}): {details}', { status: response.status, details: await response.text() }))
@@ -90,8 +90,8 @@ export async function igdb<T>(endpoint: string, query: string, connection?: Igdb
     throw new Error(t('The proxy address is wrong (it answered with a web page)'))
   }
   // Cut halfway: said like offline, not in the browser's own words
-  return response.json().catch(() => {
-    throw new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'))
+  return response.json().catch((cause) => {
+    throw new Error(t('Couldn’t reach SyncR’s proxy (offline, or wrong address?)'), { cause })
   })
 }
 
@@ -328,8 +328,8 @@ async function popularity(ids: number[]) {
       else entry.visits = row.value
       score.set(row.game_id, entry)
     }
-  } catch {
-    // keep the order without popularity
+  } catch (e) {
+    console.warn('Game popularity not read', e) // the order stays without it
   }
   return score
 }

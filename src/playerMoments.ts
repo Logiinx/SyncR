@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import type { JSONContent } from '@tiptap/react'
 import { liveQuery } from 'dexie'
 import { grayColors } from './appearance'

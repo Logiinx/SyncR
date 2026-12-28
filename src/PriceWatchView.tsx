@@ -89,7 +89,7 @@ export function PriceWatchView({ game, focus }: { game: Game; focus?: boolean })
     setLooking(true)
     gameEditions([{ igdbId: game.igdbId, name: game.name }])
       .then((found) => current && setEditions(found.get(game.igdbId)))
-      .catch(() => {}) // offline: the known ones (or none)
+      .catch((e) => console.warn('Game editions not read', e)) // the known ones stay (or none)
       .finally(() => current && setLooking(false))
     return () => {
       current = false

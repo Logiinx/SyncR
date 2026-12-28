@@ -38,7 +38,8 @@ async function askStatus() {
     if (response.status >= 500) return null
     if (!response.ok) return false
     return (await response.json()).enabled === true
-  } catch {
+  } catch (e) {
+    console.warn('Video: the proxy did not say whether it is on', e)
     return null
   }
 }
@@ -604,6 +605,7 @@ async function checkRounds(only?: string[]) {
         if (checked) await alertNewVideos(checked.follow, checked.found, every)
         failures.delete(follow.id)
       } catch (e) {
+        console.warn(`Video check failed (${follow.platform})`, e) // i18n-ok: never the channel's name
         // Offline: one message, no need to try the others
         if ((e as { offline?: boolean }).offline) {
           stoppedOffline = true

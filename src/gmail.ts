@@ -279,7 +279,7 @@ export async function googleApi(
       return { token, res, text: await res.text() }
     } catch (error) {
       // No answer at all (no network, timed out), or cut halfway
-      throw Object.assign(new Error(`${name}: ${error}`), { offline: true })
+      throw Object.assign(new Error(`${name}: ${error}`, { cause: error }), { offline: true })
     }
   }
   let { token, res, text } = await send()

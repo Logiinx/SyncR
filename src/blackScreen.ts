@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
 import { animationsOn } from './animations'

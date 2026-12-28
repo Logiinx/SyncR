@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { setUpHelper } from './adminHelper'
 import { validIcons, type Icons } from './appIcons'
 import { coachConfig, startCoach } from './coach'

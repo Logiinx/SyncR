@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { availableMonitors, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
 import { t } from './i18n'
 import { isPcApp } from './platform'

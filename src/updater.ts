@@ -1,6 +1,6 @@
 import { check } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { finalSync } from './autoSync'
 import { savePendingEdits } from './db'
 import { t } from './i18n'

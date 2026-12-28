@@ -94,7 +94,8 @@ export async function checkTitles(videos: { id: string; title: string; published
         pending.push({ id: video.id, checkedAt: Date.now(), ...(title && { title }) })
         if (title !== savedTitle.get(video.id)) changedTitle = true
         if (changedTitle && Date.now() - savedAt >= SAVE_EVERY) await save()
-      } catch {
+      } catch (e) {
+        console.warn('Better video titles not read', e)
         pausedUntil = Date.now() + PAUSE_AFTER_FAIL // offline or DeArrow down: later
       }
     }

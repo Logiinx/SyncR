@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { read, write } from './localState'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { isTauri } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { t } from './i18n'
 import { isAndroidApp, isPcApp } from './platform'
 import { FILTER_ARMED_KEY, loadFilterAlert, saveFilterAlert } from './filterAlert'

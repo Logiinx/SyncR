@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { listen } from '@tauri-apps/api/event'
 import { isPcApp } from './platform'
 import { getSecret, PHONE_APPS_SECRET, setSecret } from './secrets'

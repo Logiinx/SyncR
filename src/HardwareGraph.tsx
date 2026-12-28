@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { Cpu, Settings } from 'lucide-react'
 import { clockTime } from './dates'
 import { HOT_SENSORS, nextHeat, storedHardware, toFahrenheit, type HardwareReadings, type HotSensor, type MenuChoice } from './hardware'

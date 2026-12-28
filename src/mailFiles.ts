@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { gmailDownload } from './gmail'
 import type { MailAlert, MailFile } from './mailAlerts'
 import { isPcApp } from './platform'

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { validIcons, type Icons } from './appIcons'
 import { capitalize, locale } from './i18n'
 import { read, write } from './localState'

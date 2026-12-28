@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { isTauri } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { md5 } from './md5'
 import { VESYNC_SECRET, getSecret, setSecret } from './secrets'
 

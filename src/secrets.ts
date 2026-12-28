@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { fromBase64, toBase64 } from './crypto'
 import { currentSealKey, openBytes, sealBytes } from './sealing'
 import { sealsLocalData } from './platform'

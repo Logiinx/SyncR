@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import type { Editor } from '@tiptap/react'
 import { isAndroidApp } from './platform'
 import { isTouchScreen } from './useNarrow'

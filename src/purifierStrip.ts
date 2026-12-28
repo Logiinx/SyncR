@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { listen } from '@tauri-apps/api/event'
 import { PURIFIER_NAME, airLevelName, filterIsLow, getAirPurifier, problemText, subscribeAirPurifier, type PurifierLive } from './airPurifier'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'

@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart'
 import type { Monitor } from '@tauri-apps/api/window'
 import { read, write } from './localState'

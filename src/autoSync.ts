@@ -122,6 +122,7 @@ async function run(manual = false, heard = false): Promise<SyncResult | undefine
   } catch (e) {
     listening = null // the retry asks Dropbox what changed (until the poll answers again)
     if (!enabled) return // signed out or locked meanwhile: the cloud stays "off"
+    console.warn('Sync failed', e)
     const message =
       e instanceof DOMException && e.name === 'TimeoutError'
         ? t('Dropbox isn’t answering')
@@ -323,8 +324,9 @@ async function poll() {
         if (!running) await run(false, true).catch(() => {})
         return
       }
-    } catch {
+    } catch (e) {
       if (abort.signal.aborted) return
+      console.warn('Waiting for Dropbox changes failed', e)
       await sleep(30_000) // e.g. offline: try again later
     }
   }

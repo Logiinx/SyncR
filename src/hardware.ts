@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { setUpHelper, type HelperState } from './adminHelper'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './invoke'
 import { listen } from '@tauri-apps/api/event'
 import { animationsOn } from './animations'
 import { decimal, percentText, t } from './i18n'
