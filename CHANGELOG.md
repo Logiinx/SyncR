@@ -4,11 +4,7 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
-**Video** (PC only)
-- **Better:** sorting into folders: one choice and two short lists instead of rules
-- **Changed:** it opens with a right-click on a folder → What goes here…, not in Settings
-- **Changed:** a word you add always moves its videos, even if another folder fits too
-- **Removed:** “Keep what it has learned” and “Try a video”
+## [3.6.0] - 2026-12-28
 
 **App**
 - **New:** right-click a file → Analyze with VirusTotal (turn it on in Settings) (PC only)
@@ -20,8 +16,17 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** overlay coach: “Too heavy” in the list for a game it called balanced (PC only)
 - **Small fixes:** wide buttons in Performance overlay → Saved, “PC only” tags cut in two (PC only)
 
+**Video** (PC only)
+- **Better:** sorting into folders: one choice and two short lists instead of rules
+- **Changed:** it opens with a right-click on a folder → What goes here…, not in Settings
+- **Changed:** a word you add always moves its videos, even if another folder fits too
+- **Removed:** “Keep what it has learned” and “Try a video”
+
 **Mail** (PC only)
 - **Fixed:** a new mail sometimes took a minute to show up
+
+**Notes**
+- **Small fixes:** cursor after a click beside a bullet
 
 ## [3.5.0] - 2026-12-28
 

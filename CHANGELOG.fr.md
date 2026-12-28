@@ -4,11 +4,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
-**Vidéo** (PC uniquement)
-- **Amélioré :** rangement dans les dossiers : un choix et deux courtes listes, plus de règles
-- **Changé :** il s’ouvre d’un clic droit sur un dossier → Ce qui va ici…, plus dans Paramètres
-- **Changé :** un mot ajouté range toujours ses vidéos, même si un autre dossier convient
-- **Supprimé :** « Garder ce qu’il a appris » et « Essayer une vidéo »
+## [3.6.0] - 2026-12-28
 
 **Application**
 - **Nouveau :** clic droit sur un fichier → Analyser avec VirusTotal (à activer dans Paramètres) (PC uniquement)
@@ -20,8 +16,17 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** coach de l’overlay : « Trop lourd » dans la liste pour un jeu dit équilibré (PC uniquement)
 - **Petites corrections :** boutons trop larges (Overlay de performances → Enregistré), « PC uniquement » coupé en deux (PC uniquement)
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** rangement dans les dossiers : un choix et deux courtes listes, plus de règles
+- **Changé :** il s’ouvre d’un clic droit sur un dossier → Ce qui va ici…, plus dans Paramètres
+- **Changé :** un mot ajouté range toujours ses vidéos, même si un autre dossier convient
+- **Supprimé :** « Garder ce qu’il a appris » et « Essayer une vidéo »
+
 **Mail** (PC uniquement)
 - **Corrigé :** un nouveau mail mettait parfois une minute à s’afficher
+
+**Notes**
+- **Petites corrections :** curseur après un clic à côté d’une puce
 
 ## [3.5.0] - 2026-12-28
 
