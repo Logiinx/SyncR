@@ -261,7 +261,7 @@ function flyInto(button: HTMLElement, held: Held, page: HTMLElement) {
         { opacity: 1, offset: 0.65 },
         { ...box(to.left + (to.width - width) / 2, to.top + (to.height - height) / 2, width, height), opacity: 0 },
       ],
-      { duration: INTO_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+      { duration: INTO_MS, easing: EASE_OPEN },
     )
     .finished.catch(() => {})
     .then(() => {
