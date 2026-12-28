@@ -7670,6 +7670,11 @@ button {
   margin-top: calc((1lh - 13px) / 2); /* a tick box is 13 px high: centered on the name's line */
 }
 
+/* One choice out of a few (FormChoice): the question, then its round boxes */
+.form-choice > .dialog-check {
+  margin: 9px 0 0;
+}
+
 /* What a choice does: a short dim line, under a tick box's name or under a field's box */
 .form-desc {
   display: block;
@@ -7971,9 +7976,8 @@ button {
     gap: 40px;
   }
 
-  /* Not Video's folder rules (two columns of their own), nor a question or menu opened from the page:
-     its shade covers the whole window */
-  .settings-page > :not(.settings-columns, .settings-part, .module-switch, .video-rules-width, .dialog-backdrop, .menu-backdrop),
+  /* Not a question or menu opened from the page: its shade covers the whole window */
+  .settings-page > :not(.settings-columns, .settings-part, .module-switch, .dialog-backdrop, .menu-backdrop),
   .settings-page > .settings-part > :not(.settings-columns, .dialog-backdrop, .menu-backdrop) {
     max-width: calc(50% - 20px);
   }
@@ -10192,157 +10196,47 @@ button {
   color: var(--text);
 }
 
-/* Settings → Video → Sorting into folders (VideoRulesPage.tsx, mockup video-folder-rules.html A): the way
-   back, then the folders on the left and the rules of one on the right, and Try a video under both */
-.video-rules-crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  color: var(--text-dim);
-  font-size: 1.1em;
-  font-weight: 600;
-}
-
-.video-rules-crumb button {
-  color: var(--text-dim);
-  font-weight: 600;
-}
-
-.video-rules-crumb button:hover {
-  color: var(--text);
-}
-
-.video-rules-crumb svg {
+/* What goes in a folder (VideoFolderSorting.tsx, mockup video-folder-sorting.html A): one choice, your
+   channels and words as tags, then a line for each one noticed */
+.video-sorting .dialog-head > svg {
   flex-shrink: 0;
+  margin-top: 3px; /* centered on the title's line */
 }
 
-.video-rules-crumb h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 1em;
+.dialog.video-sorting {
+  width: min(440px, 100%);
 }
 
-.dialog .video-rules-intro {
-  margin: 4px 0 12px;
-  font-size: 0.9em;
-}
-
-.video-rules-width {
-  container-type: inline-size;
-}
-
-.video-rules {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 10px;
-}
-
-/* A wide Settings: room for the folders' names, the switches stay near theirs */
-@container settings-room (min-width: 1194px) {
-  .settings-page .video-rules {
-    grid-template-columns: 220px minmax(0, 440px);
-  }
-}
-
-/* In view while a long list of rules scrolls; scrolls on its own when it's longer than the page */
-.video-rules-folders {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  align-self: start;
-  gap: 2px;
-  max-height: min(480px, 100vh / var(--zoom, 1) - 130px);
-  margin-left: -8px;
-  overflow-y: auto;
-}
-
-.video-rules-folders button {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 9px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  text-align: left;
-}
-
-.video-rules-folders button:hover {
-  background: var(--hover);
-}
-
-.video-rules-folders button.on {
-  background: var(--border-strong);
-}
-
-.video-rules-folders svg {
-  flex-shrink: 0;
-  color: var(--text-dim);
-}
-
-.video-rules-folders button > span {
-  min-width: 0;
-}
-
-.video-rules-name {
-  display: block;
+.dialog.video-sorting h2 {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.video-rules-state {
-  display: block;
-  color: var(--text-dim);
-  font-size: 0.85em;
-  line-height: 1.35;
+.dialog.video-sorting .form-group-title {
+  margin: 20px 0 8px;
 }
 
-.video-rules-state.files,
-.video-rule-why > .files,
-.video-rules-answer .files {
-  color: var(--text-green);
+.video-sorting .pick-tag {
+  gap: 6px;
+  padding-left: 8px;
 }
 
-.video-rules-one {
-  min-width: 0;
-  padding-left: 14px;
-  border-left: 1px solid var(--border);
+.video-sorting .pick-tag .video-follow-icon {
+  width: 18px;
+  height: 18px;
 }
 
-/* Narrower than a Settings page: the name takes what the switch leaves */
-.settings-page .video-rules-one .settings-row-label {
-  flex: 1;
-}
-
-.settings-page .video-rules-one .settings-row-control {
-  flex: none;
-}
-
-/* The + after the title's line */
-.settings-page .video-rules-title > button {
-  display: flex;
-  order: 1;
-  align-items: center;
+.video-sorting .pick-tag-add {
   gap: 4px;
-  color: var(--link);
-  font-size: 1.1em;
-  font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.video-rules-title > button:hover {
-  color: var(--text);
 }
 
 .video-rule {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 46px;
-  padding-block: 4px;
+  min-height: 42px;
+  padding-block: 3px;
 }
 
 .video-rule > .video-follow-icon,
@@ -10368,6 +10262,13 @@ button {
   min-width: 0;
 }
 
+.video-rule-name {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .video-rule-why {
   display: block;
   color: var(--text-dim);
@@ -10376,55 +10277,62 @@ button {
   text-wrap: pretty;
 }
 
-.video-rule-why .video-logo {
-  margin-right: 5px;
-  vertical-align: -2px;
+.video-rule-why > .sure {
+  color: var(--text-green);
 }
 
-.video-rule.ignored .video-rules-name {
+.video-rule-always {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
   color: var(--text-dim);
-  text-decoration: line-through;
-}
-
-.video-rule.ignored > .video-follow-icon {
-  opacity: 0.4;
+  font-size: 0.9em;
 }
 
 .video-rule-remove {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-right: -4px;
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
   padding: 0;
   border-radius: 6px;
   color: var(--text-dim);
 }
 
+.video-rule-always:hover,
 .video-rule-remove:hover {
   background: var(--hover);
   color: var(--text);
 }
 
-.dialog .video-rule select {
-  flex-shrink: 0;
-  width: 128px;
-  padding: 3px 6px;
-  font-size: 0.95em;
+.dialog .video-sorting-none,
+.dialog .video-sorting-removed {
+  margin: 0;
+  font-size: 0.9em;
 }
 
-.dialog .video-rules-none {
-  margin: 6px 0;
+.dialog .video-sorting-removed {
+  margin-top: 12px;
 }
 
-/* A box and what goes with it on one line: + Add a word, Try a video */
+.video-sorting-all {
+  margin-top: 6px;
+  font-size: 0.9em;
+}
+
+/* + Word in the title: its box and buttons on one line, a dim line under */
 .video-rules-box {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-block: 6px;
+  margin-top: 8px;
 }
 
 .dialog .video-rules-box input {
@@ -10435,47 +10343,10 @@ button {
   padding: 4px 10px;
 }
 
-.dialog .video-rules-box select {
-  width: 170px;
-  padding: 4px 6px;
-  font-size: 0.95em;
-}
-
-.video-rules-box > p {
+.dialog .video-rules-box > p {
   flex-basis: 100%;
-}
-
-.dialog .video-rules-answer {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  color: var(--text);
-}
-
-/* A folder's window: the way to its rules, under its two switches */
-.video-folder-rules {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-/* Too narrow for two columns (a big app size in a small window): the folders above */
-@container (max-width: 420px) {
-  .video-rules {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .video-rules-folders {
-    position: static;
-    max-height: 180px;
-  }
-
-  .video-rules-one {
-    padding-left: 0;
-    border-left: 0;
-  }
+  margin: 0;
+  font-size: 0.85em;
 }
 
 /* App numbers that change in place (a slider's value while dragging, the update download, the

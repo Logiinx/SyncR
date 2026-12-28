@@ -359,13 +359,12 @@ export interface VideoFolder {
   // At the top of this channel ("<platform> <its id>"); null = your own. Only on folders from before
   // folders were your own: convertChannelFolders (videoFolders.ts) makes them your own.
   channel: string | null
-  // Suggestions (videoSuggest.ts), set in its Edit window. All missing on folders from before.
+  // Suggestions (videoSuggest.ts), set in "What goes here…" (VideoFolderSorting.tsx). All missing on folders from before.
   suggests?: boolean // false: a holding folder, never suggested and learns nothing
   words?: string[] // your words: a title with one of them points here
   ignoredChannels?: string[] // learned channels you ✕'d (channel keys)
   ignoredWords?: string[] // learned words you ✕'d (word stems, see videoSuggest.ts)
-  frozen?: LearnedClues // "Keep what it has learned": its clues from then on, its own
-  // Filing by itself (fileInto, videoSuggest.ts). Missing: it only suggests, every rule Automatic.
+  // Filing by itself (fileInto, videoSuggest.ts). Missing: it only suggests.
   files?: boolean // new videos that clearly belong here go in without passing through To sort
   channelRules?: { key: string; name: string; does: RuleDoes }[] // channels set by hand (key: a channel key)
   wordRules?: { word: string; shown: string; does: RuleDoes }[] // words set by hand (word: its stems, see wordKey)
@@ -375,8 +374,8 @@ export interface VideoFolder {
   syncedUpdatedAt?: number
 }
 
-// A rule set by hand: files its videos (with the folder's switch on), or only ever suggests the folder.
-// Ignored ones are in ignoredChannels and ignoredWords; not set = Automatic.
+// A rule set by hand: its videos always go here. 'suggests' is only on folders from before 2026-12-28
+// (it only ever suggested), and counts as not set. Ignored ones: ignoredChannels and ignoredWords.
 export type RuleDoes = 'files' | 'suggests'
 
 // What a folder has learned from the videos sorted into it (videoSuggest.ts)

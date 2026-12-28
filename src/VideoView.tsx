@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, ChevronUp, Clock, CornerDownRight, Ellipsis, Eraser, ExternalLink, FolderInput, FolderOutput, FolderPlus, History, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListTree, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, ChevronUp, Clock, CornerDownRight, Ellipsis, Eraser, ExternalLink, FolderCog, FolderInput, FolderOutput, FolderPlus, History, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListTree, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import AllDone from './AllDone'
 import { animationsOn, coverIn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
@@ -18,13 +18,14 @@ import Spinner from './Spinner'
 import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import ErrorBox from './ErrorBox'
-import { openFolderRules, openSettings } from './openSettings'
+import { openSettings } from './openSettings'
 import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragVideo, useOpenedByDrag, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useFolderButton } from './videoFolders'
 import { FOLDER_ICON, FolderIcon, folderCircleStyle, folderIconName } from './folderIcons'
 import { withIcon } from './richText'
 import { clueReason } from './videoWhy'
-import VideoFolderWindow, { type FolderSuggestions } from './VideoFolderWindow'
+import VideoFolderSorting from './VideoFolderSorting'
+import VideoFolderWindow from './VideoFolderWindow'
 import { suggestFolder, type Suggestion } from './videoSuggest'
 import UndoMessage, { UNDO_MS } from './UndoMessage'
 import { inOrder, saveSectionOrder, useSectionOrder, withLastInside, withLevelOrder } from './videoSections'
@@ -708,6 +709,7 @@ function VideoView() {
   // A new folder (with where it goes, the row to open to show it, the video to move into it), or a
   // folder to rename
   const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; videos?: FeedVideo[]; playlistId?: string } | { folder: VideoFolder } | null>(null)
+  const [sorting, setSorting] = useState<string | null>(null) // the folder whose "What goes here…" is open
   const [barMenu, setBarMenu] = useState<{ kind: 'add' | 'more'; x: number; y: number } | null>(null)
   const [channelMenu, setChannelMenu] = useState<{ key: string; x: number; y: number; follow?: VideoFollow } | null>(null)
   // A video's right-click menu (a playlist's video: only the Queue's item, it can't be moved)
@@ -1137,17 +1139,10 @@ function VideoView() {
   // Only for a video in To sort (no folder, or the old Added by you), never a song or a playlist's
   const inToSort = (video: FeedVideo) => list !== 'watched' && !video.music && (!video.folderId || video.folderId === ADDED)
   const suggestionOf = (video: FeedVideo) => (feed && inToSort(video) ? suggestFolder(feed.suggest, clueOf(video)) : null)
-  // The folder window's suggestion part: for folders that may be suggested (not in Rewatch or
-  // Music), a new one too when it goes at the top or inside one of them
-  const folderSuggestions = (): FolderSuggestions | undefined => {
-    if (!feed || !naming) return undefined
-    const may = (id: string | null) => id === null || feed.suggestFolders.some((folder) => folder.id === id)
-    if ('folder' in naming) {
-      const { folder } = naming
-      return may(folder.id) ? { folder, onRules: () => openFolderRules(folder.id) } : undefined
-    }
-    return may(naming.parentId) ? {} : undefined
-  }
+  // "What goes here…" (VideoFolderSorting.tsx): only for folders that may be suggested (not in Rewatch
+  // or Music)
+  const sortingItem = (folderId: string, label: string): MenuItem[] =>
+    feed?.suggestFolders.some((folder) => folder.id === folderId) ? [{ label, icon: FolderCog, onClick: () => setSorting(folderId) }] : []
   // Why, short: "in 🌲 Outdoors · same channel + “hike”, “island”"
   function reasonOf(suggestion: Suggestion) {
     const parent = folderOf(folderOf(suggestion.folderId)?.parentId ?? null)
@@ -1162,16 +1157,15 @@ function VideoView() {
     const reason = reasonOf(suggestion)
     return [{ label: folder.name, icon: WandSparkles, iconNode: folderIcon(folder), detail: reason, hint: t('Suggested: {reason}. Enter on the video does the same.', { reason }), onClick: () => void fileSuggested([video]) }]
   }
-  // A video its folder filed by itself, first in its menu: why, back to To sort (with Undo), the
-  // folder's rules. Also once opened (the ✦ on the video is gone then), not once watched.
+  // A video its folder filed by itself, first in its menu: why, back to To sort (with Undo), what
+  // goes in the folder. Also once opened (the ✦ on the video is gone then), not once watched.
   function filedItems(video: FeedVideo): MenuItem[] {
     const { filed, folderId } = video
     if (!filed || !folderId || video.watched) return []
     return [
       { label: filedReason(filed), icon: Sparkle, info: true },
       { label: t('Back to To sort'), icon: Undo2, onClick: () => void backToSort(video) },
-      // Its rules' page only has the folders that may be suggested (not one moved to Rewatch since)
-      ...(feed?.suggestFolders.some((folder) => folder.id === folderId) ? [{ label: t('Its rules…'), icon: ListIcon, onClick: () => openFolderRules(folderId) }] : []),
+      ...sortingItem(folderId, t('What goes in {name}…', { name: folderOf(folderId)?.name ?? '' })),
     ]
   }
   async function backToSort(video: FeedVideo) {
@@ -2471,8 +2465,9 @@ function VideoView() {
                   { ...startOverItem(folderStartOver(folderMenu.folder)), divider: true },
                 ]
               : [
-                  // The mockup's order (Edit, New folder inside, Move out of …, Delete), with Rewatch's own lines before Delete
+                  // The mockup's order (Edit, What goes here, New folder inside, Move out of …, Delete), with Rewatch's own lines before Delete
                   { label: t('Edit…'), icon: Pencil, onClick: () => setNaming({ folder: folderMenu.folder }) },
+                  ...sortingItem(folderMenu.folder.id, t('What goes here…')),
                   {
                     label: t('New folder inside'),
                     icon: FolderPlus,
@@ -2547,12 +2542,11 @@ function VideoView() {
           confirmLabel={'folder' in naming ? t('Save') : t('Create')}
           name={'folder' in naming ? naming.folder.name : ''}
           look={'folder' in naming ? { ...naming.folder, icon: folderIconName(naming.folder) } : { icon: FOLDER_ICON }}
-          suggestions={folderSuggestions()}
-          onSave={(name, look, learning) => {
-            if ('folder' in naming) void editFolder(naming.folder.id, name, look, learning)
+          onSave={(name, look) => {
+            if ('folder' in naming) void editFolder(naming.folder.id, name, look)
             else {
               const { parentId, videos, playlistId } = naming
-              void createFolder(name, parentId, look, learning).then((id) => {
+              void createFolder(name, parentId, look).then((id) => {
                 if (videos) for (const video of videos) void moveToFolder(video, id)
                 else if (playlistId) void changePlaylist(playlistId, { folderId: id })
               })
@@ -2561,6 +2555,7 @@ function VideoView() {
           onClose={() => setNaming(null)}
         />
       )}
+      {sorting && <VideoFolderSorting folderId={sorting} onClose={() => setSorting(null)} />}
       {deleting && (
         <Dialog
           request={{

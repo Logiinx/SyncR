@@ -10,7 +10,7 @@ import type { VideoClue, VideoFolder } from '../src/db'
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, textKey: (text: string) => text }))
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
 
-const { allStems, channelDoes, channelNameOf, fileInto, learn, learnedWith, putBackOf, scores, stem, suggestFolder, teachersOf, titleWords, wordKey, wordShownOf } = await import('../src/videoSuggest')
+const { allStems, channelDoes, channelNameOf, fileInto, learn, putBackOf, scores, stem, suggestFolder, teachersOf, titleWords, wordKey, wordShownOf } = await import('../src/videoSuggest')
 const { suggestionFolders } = await import('../src/videoFolders')
 
 const folder = (id: string, more: Partial<VideoFolder> = {}): VideoFolder => ({ id, name: id, parentId: null, channel: null, deleted: false, updatedAt: 1, ...more })
@@ -114,17 +114,6 @@ describe('mockup 9', () => {
     const close = [folders[0], folders[1], folder('running', { words: ['crew', 'dawn'] })]
     expect(suggested('Trail running at dawn with the crew', 'Wild Trails', close, teachers.slice(0, 3))).toBeNull()
   })
-
-  test('freeze: Games keeps Speedrun Archive after its videos moved to Tech, and Tech does not learn it', () => {
-    const before = learn(FOLDERS, SORTED)
-    const games = { ...FOLDERS.find((one) => one.id === 'games')!, frozen: before.learned.get('games') }
-    const folders = FOLDERS.map((one) => (one.id === 'games' ? games : one))
-    const moved = SORTED.map((teacher) => (teacher.clue.channelName === 'Speedrun Archive' ? { ...teacher, folderId: 'tech' } : teacher))
-    expect(suggested('The 100% route, start to end', 'Speedrun Archive', folders, moved)).toBe('games')
-    expect(learn(folders, moved).learned.get('tech')!.channels.map((one) => one.name)).not.toContain('Speedrun Archive')
-    // Not frozen: it follows the videos
-    expect(suggested('The 100% route, start to end', 'Speedrun Archive', FOLDERS, moved)).toBe('tech')
-  })
 })
 
 describe('clues', () => {
@@ -180,20 +169,7 @@ describe('clues', () => {
   })
 })
 
-describe('the Edit window', () => {
-  test('a holding folder turned back on shows what it would learn, before Save', () => {
-    expect(learnedWith(FOLDERS, SORTED, folder('old', { suggests: false }))).toEqual({ channels: [], words: [] })
-    // On, it pulls Cook With Sam's videos away from Food: 4 of 6 is mostly in it
-    const withOld = learnedWith(FOLDERS, SORTED, folder('old'))
-    expect(withOld.channels.map((channel) => channel.name)).toEqual(['Cook With Sam'])
-  })
-
-  test('Keep what it has learned turned off: the live clues again, not the kept ones', () => {
-    const kept = { channels: [{ key: 'youtube Nobody', name: 'Nobody', count: 9 }], words: [] }
-    expect(learnedWith(FOLDERS, SORTED, folder('games', { frozen: kept }))).toEqual(kept)
-    expect(learnedWith(FOLDERS, SORTED, folder('games')).channels.map((channel) => channel.name)).toEqual(['Speedrun Archive'])
-  })
-
+describe('its window', () => {
   test('ignored clues keep a readable name, even once no video teaches them', () => {
     expect(channelNameOf(SORTED, 'youtube Wild Trails')).toBe('Wild Trails')
     expect(channelNameOf(SORTED, 'youtube Gone')).toBe('youtube Gone')
@@ -251,11 +227,12 @@ describe('filing by itself', () => {
     }
   })
 
-  test('another folder that would be suggested too: To sort, unless "Files here" was set by hand', () => {
+  test('another folder that would be suggested too: To sort, unless it always goes here (a channel or word of yours)', () => {
     const teachers = [...many('hike', 'Kraig', 3), sorted('tech', 'A', 'Best laptop battery'), sorted('tech', 'B', 'The battery in my laptop')]
     expect(filed([files('hike'), folder('tech')], teachers, 'Kraig', 'My laptop battery')).toBeNull()
     const set = files('hike', { channelRules: [{ key: kraig, name: 'Kraig', does: 'files' }] })
     expect(filed([set, folder('tech')], teachers, 'Kraig', 'My laptop battery')).toBe('hike')
+    expect(filed([files('hike', { words: ['camp'] }), folder('tech')], teachers, 'Someone', 'A laptop battery at camp')).toBe('hike')
   })
 
   test('a folder inside another: the inner one when both are sure, never the outer one in its place', () => {
@@ -265,29 +242,23 @@ describe('filing by itself', () => {
     expect(filed([outer, folder('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Iceland by car')).toBe('outdoors')
   })
 
-  test('channels set by hand: Files here from the first video, and only there; Only suggests; Ignored wins', () => {
+  test('channels set by hand: always from the first video, and only there; ignored wins; an old "Only suggests" counts as not set', () => {
     const rule = (does: 'files' | 'suggests') => ({ channelRules: [{ key: kraig, name: 'Kraig', does }] })
     expect(filed([files('hike', rule('files'))], [])).toBe('hike')
     expect(filed([files('hike', rule('files')), files('tech')], many('tech', 'Kraig', 5))).toBe('hike')
-    expect(filed([files('hike', rule('suggests'))], many('hike', 'Kraig', 5))).toBeNull()
+    expect(filed([files('hike', rule('suggests'))], many('hike', 'Kraig', 5))).toBe('hike')
+    expect(filed([files('hike', rule('suggests'))], [])).toBeNull()
     expect(suggested('Something new', 'Kraig', [files('hike', rule('suggests'))], [])).toBe('hike')
     expect(filed([files('hike', { ...rule('files'), ignoredChannels: [kraig] })], many('hike', 'Kraig', 5))).toBeNull()
     // Set in two folders (two devices at once): both sure
     expect(filed([files('hike', rule('files')), files('tech', rule('files'))], [])).toBeNull()
   })
 
-  test('words set by hand: a learned one files, one of yours only suggests', () => {
+  test('words set by hand: a learned one files; an old "Only suggests" on one of yours counts as not set', () => {
     const words = (does: 'files' | 'suggests', shown: string) => ({ wordRules: [{ word: wordKey(shown), shown, does }] })
     expect(filed([files('hike', words('files', 'trails'))], [], 'Someone', 'The long trail')).toBe('hike')
     const soft = files('hike', { words: ['mountain hut'], ...words('suggests', 'Mountain huts') })
-    expect(filed([soft], [], 'Someone', 'A hut in the mountains')).toBeNull()
-    expect(suggested('A mountain hut', 'Someone', [soft], [])).toBe('hike')
-  })
-
-  test('a frozen folder files with the channels it kept', () => {
-    const kept = files('hike', { frozen: { channels: [{ key: kraig, name: 'Kraig', count: 4 }], words: [] } })
-    expect(filed([kept], [])).toBe('hike')
-    expect(channelDoes(learn([kept], []), kept, 'youtube Other')).toBeNull()
+    expect(filed([soft], [], 'Someone', 'A hut in the mountains')).toBe('hike')
   })
 })
 
@@ -337,7 +308,7 @@ describe('any folders and videos', () => {
     )
   })
 
-  test('a video is only filed in a folder with its switch on, and never against the suggestion', () => {
+  test('a video is only filed in a folder with its switch on, and never against the suggestion, but for a word of yours', () => {
     fc.assert(
       fc.property(fc.array(fc.tuple(fc.constantFrom('a', 'b', 'c'), fc.constantFrom('x', 'y'), fc.constantFrom('red', 'blue', 'green')), { maxLength: 25 }), fc.subarray(['a', 'b', 'c']), fc.constantFrom('x', 'y', 'z'), (rows, on, channel) => {
         const folders = [folder('a', { files: on.includes('a') }), folder('b', { files: on.includes('b'), parentId: 'a' }), folder('c', { files: on.includes('c'), words: ['green'] })]
@@ -345,7 +316,7 @@ describe('any folders and videos', () => {
         const into = fileInto(model, video(channel, 'red green'))
         if (!into) return
         expect(on).toContain(into.folderId)
-        expect(suggestFolder(model, video(channel, 'red green'))?.folderId).toBe(into.folderId)
+        if (into.folderId !== 'c') expect(suggestFolder(model, video(channel, 'red green'))?.folderId).toBe(into.folderId)
       }),
     )
   })

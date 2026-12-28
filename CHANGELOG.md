@@ -4,6 +4,12 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Better:** sorting into folders: one choice and two short lists instead of rules
+- **Changed:** it opens with a right-click on a folder → What goes here…, not in Settings
+- **Changed:** a word you add always moves its videos, even if another folder fits too
+- **Removed:** “Keep what it has learned” and “Try a video”
+
 **App**
 - **Fixed:** the update window opening unseen under another window
 - **Small fixes:** wide buttons in Performance overlay → Saved, “PC only” tags cut in two (PC only)

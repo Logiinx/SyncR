@@ -4,6 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** rangement dans les dossiers : un choix et deux courtes listes, plus de règles
+- **Changé :** il s’ouvre d’un clic droit sur un dossier → Ce qui va ici…, plus dans Paramètres
+- **Changé :** un mot ajouté range toujours ses vidéos, même si un autre dossier convient
+- **Supprimé :** « Garder ce qu’il a appris » et « Essayer une vidéo »
+
 **Application**
 - **Corrigé :** la fenêtre de mise à jour s’ouvrait cachée sous une autre fenêtre
 - **Petites corrections :** boutons trop larges (Overlay de performances → Enregistré), « PC uniquement » coupé en deux (PC uniquement)

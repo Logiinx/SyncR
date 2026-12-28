@@ -15,8 +15,8 @@ export interface PickItem {
   onPick: () => void
 }
 
-// A small window over Settings to pick one thing (an app: AddAppWindow.tsx, a channel for a folder's
-// rules: VideoRulesPage.tsx; mockup .claude/mockups/add-app-window.html, option B): a search box, then
+// A small window over Settings to pick one thing (an app: AddAppWindow.tsx, a channel for a
+// folder: VideoFolderSorting.tsx; mockup .claude/mockups/add-app-window.html, option B): a search box, then
 // lines under group titles. A click picks and closes; once something is typed, Enter takes the
 // first one. itemsFor: the groups for what's typed (empty ones aren't shown); null: still loading.
 export default function PickWindow({ title, placeholder, itemsFor, loading, none, noMatch, foot, onClose }: {

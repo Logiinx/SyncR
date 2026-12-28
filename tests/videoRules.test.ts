@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import fc from 'fast-check'
 import type { VideoFolder } from '../src/db'
 
-// The rules' page (videoRules.ts): what it lists for a folder, what each choice saves, and "Try a video".
+// "What goes here…" (videoRules.ts): what the window lists for a folder, and what each click saves.
 
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, textKey: (text: string) => text }))
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
 ;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
 
-const { addWords, folderRules, folderTree, isRemovable, learnedAlone, removeRule, ruleChoices, setRule } = await import('../src/videoRules')
-const { learn, stem, tryVideo, wordKey } = await import('../src/videoSuggest')
+const { addWords, bringBack, dropRule, folderRules, makeAlways, modeOf, setMode } = await import('../src/videoRules')
+const { stem, wordKey } = await import('../src/videoSuggest')
 const { changeRules } = await import('../src/videoFolders')
 const { db } = await import('../src/db')
 
@@ -18,109 +18,122 @@ const folder = (id: string, more: Partial<VideoFolder> = {}): VideoFolder => ({ 
 const sorted = (folderId: string, channelName: string, title: string) => ({ folderId, clue: { channel: `youtube ${channelName}`, channelName, title } })
 const many = (folderId: string, channelName: string, count: number) => Array.from({ length: count }, (_, i) => sorted(folderId, channelName, `Clip ${i}`))
 const KRAIG = 'youtube Kraig'
+const channel = { kind: 'channel', key: KRAIG, name: 'Kraig' } as const
 const rulesOf = (one: VideoFolder, teachers: ReturnType<typeof sorted>[], others: VideoFolder[] = []) => folderRules([one, ...others], teachers, [], one)
-const kraigIn = (one: VideoFolder, teachers: ReturnType<typeof sorted>[], others?: VideoFolder[]) => rulesOf(one, teachers, others).channels.find((rule) => rule.key === KRAIG)
-const channel = { kind: 'channel', key: KRAIG, name: 'Kraig', yours: false } as const
+const names = (one: VideoFolder, teachers: ReturnType<typeof sorted>[]) => {
+  const { always, noticed, removed } = rulesOf(one, teachers)
+  return [always, noticed, removed].map((list) => list.map((rule) => rule.name))
+}
+const TRAILS = [sorted('hike', 'A', 'A trail'), sorted('hike', 'B', 'The trail')]
 
-describe('what the page lists', () => {
-  test('a learned channel: Automatic, with its counts here and anywhere', () => {
+describe('what the window lists', () => {
+  test('a noticed channel: its counts, and sure only from 3 with almost none elsewhere', () => {
     const teachers = [...many('hike', 'Kraig', 7), ...many('tech', 'Kraig', 1)]
-    expect(kraigIn(folder('hike'), teachers, [folder('tech')])).toMatchObject({ choice: 'auto', does: 'suggests', count: 7, total: 8, known: true })
-    expect(kraigIn(folder('hike'), many('hike', 'Kraig', 3))).toMatchObject({ does: 'files', count: 3, total: 3 })
+    expect(rulesOf(folder('hike'), teachers, [folder('tech')]).noticed[0]).toMatchObject({ ...channel, count: 7, total: 8, sure: false, learned: true })
+    expect(rulesOf(folder('hike'), many('hike', 'Kraig', 3)).noticed[0]).toMatchObject({ count: 3, total: 3, sure: true })
   })
 
-  test('an added channel can be removed, not ignored; a learned one the other way round', () => {
-    const added = kraigIn({ ...folder('hike'), ...setRule(folder('hike'), channel, 'files') }, [])!
-    expect(added).toMatchObject({ choice: 'files', does: 'files', count: 0, total: 0, known: false })
-    expect([isRemovable(added), ruleChoices(added)]).toEqual([true, ['files', 'suggests']])
-    const learned = kraigIn(folder('hike'), many('hike', 'Kraig', 1))!
-    expect([isRemovable(learned), ruleChoices(learned)]).toEqual([false, ['auto', 'files', 'suggests', 'ignored']])
+  test('yours, noticed and removed: each in one list only, channels before words', () => {
+    const hike = folder('hike', { words: ['hike', 'hiking', 'mountain hut'], channelRules: [{ key: KRAIG, name: 'Kraig', does: 'files' }], ignoredChannels: ['youtube A'], ignoredWords: [stem('ridge')] })
+    const teachers = [sorted('hike', 'A', 'Hiking the ridge by a trail'), sorted('hike', 'B', 'A hike on the ridge trail')]
+    expect(names(hike, teachers)).toEqual([['Kraig', 'hike', 'mountain hut'], ['B', 'trail'], ['A', 'ridge']])
   })
 
-  test('ignored ones stay listed, last, also when no video teaches them any more', () => {
-    const hike = folder('hike', { ignoredChannels: [KRAIG], ignoredWords: [stem('trail')] })
-    const { channels, words } = rulesOf(hike, many('hike', 'Other', 1))
-    expect(channels.map((rule) => rule.choice)).toEqual(['auto', 'ignored'])
-    expect(words).toMatchObject([{ key: stem('trail'), choice: 'ignored', known: false }])
-    for (const rule of [channels[1], words[0]]) {
-      expect(isRemovable(rule)).toBe(true)
-      expect(ruleChoices(rule)).toContain('ignored')
-    }
+  test('removed ones stay listed when no video teaches them any more', () => {
+    expect(names(folder('hike', { ignoredChannels: [KRAIG], ignoredWords: ['zzz'] }), [])).toEqual([[], [], [KRAIG, 'zzz']])
   })
 
-  test('your words first, once each, also when the same word was learned', () => {
-    const hike = folder('hike', { words: ['hike', 'hiking', 'mountain hut'] })
-    const teachers = [sorted('hike', 'A', 'Hiking by a trail'), sorted('hike', 'B', 'A hike on the trail')]
-    const { words } = rulesOf(hike, teachers)
-    expect(words.map((rule) => [rule.name, rule.yours, rule.does])).toEqual([['hike', true, 'files'], ['mountain hut', true, 'files'], ['trail', false, 'suggests']])
-    expect(ruleChoices(words[0])).toEqual(['auto', 'files', 'suggests'])
+  test('an old "Only suggests": noticed again, also with nothing sorted; one of your words: yours', () => {
+    const hike = folder('hike', {
+      words: ['camp'],
+      channelRules: [{ key: KRAIG, name: 'Kraig', does: 'suggests' }],
+      wordRules: [{ word: wordKey('camp'), shown: 'camp', does: 'suggests' }, { word: wordKey('trail'), shown: 'trail', does: 'suggests' }],
+    })
+    expect(names(hike, [])).toEqual([['camp'], ['Kraig', 'trail'], []])
   })
 
-  test('a holding folder has none', () => {
-    expect(rulesOf(folder('old', { suggests: false, words: ['a'] }), many('old', 'Kraig', 4))).toEqual({ channels: [], words: [] })
-  })
-
-  test('folders under their parent, in the order given; one whose parent is not there: at the top', () => {
-    const folders = [folder('a'), folder('b'), folder('b1', { parentId: 'b' }), folder('b2', { parentId: 'b1' }), folder('was added', { parentId: 'added' })]
-    expect(folderTree(folders, (ids) => [...ids].reverse()).map((one) => `${one.folder.id} ${one.depth}`)).toEqual(['was added 0', 'b 0', 'b1 1', 'b2 2', 'a 0'])
+  test('a folder that does nothing has none', () => {
+    expect(rulesOf(folder('old', { suggests: false, words: ['a'] }), many('old', 'Kraig', 4))).toEqual({ always: [], noticed: [], removed: [] })
   })
 })
 
-describe('what a choice saves', () => {
-  test('every choice shows back as picked, and Automatic leaves nothing behind', () => {
-    const teachers = [...many('hike', 'Kraig', 4), sorted('hike', 'A', 'A trail'), sorted('hike', 'B', 'The trail')]
-    const kinds = ['auto', 'files', 'suggests', 'ignored'] as const
+describe('what a click saves', () => {
+  test('the choice on top, from any folder', () => {
+    for (const from of [{}, { suggests: false }, { files: true }, { suggests: false, files: true }]) {
+      for (const mode of ['none', 'suggest', 'move'] as const) expect(modeOf({ ...folder('hike', from), ...setMode(mode) })).toBe(mode)
+    }
+    expect(JSON.parse(JSON.stringify({ ...folder('hike', { files: true }), ...setMode('suggest') }))).toEqual(folder('hike'))
+  })
+
+  test('any clicks: each one is in the list its last click put it in, and bringing all back leaves nothing', () => {
+    const teachers = [...many('hike', 'Kraig', 4), ...TRAILS]
+    const its = (hike: VideoFolder, name: string) => {
+      const lists = rulesOf(hike, teachers)
+      const found = (['always', 'noticed', 'removed'] as const).filter((list) => lists[list].some((rule) => rule.name === name))
+      expect(found).toHaveLength(1)
+      return { list: found[0], rule: [...lists.always, ...lists.noticed].find((rule) => rule.name === name), any: lists[found[0]].find((rule) => rule.name === name)! }
+    }
     fc.assert(
-      fc.property(fc.array(fc.tuple(fc.boolean(), fc.constantFrom(...kinds)), { minLength: 1, maxLength: 8 }), (picks) => {
+      fc.property(fc.array(fc.tuple(fc.constantFrom('Kraig', 'trail'), fc.boolean()), { maxLength: 8 }), (clicks) => {
         let hike = folder('hike')
-        const last = { channel: 'auto', word: 'auto' }
-        const its = () => ({ channel: kraigIn(hike, teachers)!, word: rulesOf(hike, teachers).words.find((rule) => rule.key === stem('trail'))! })
-        for (const [isWord, choice] of picks) {
-          const kind = isWord ? 'word' : 'channel'
-          hike = { ...hike, ...setRule(hike, its()[kind], choice) }
-          last[kind] = choice
-          expect({ channel: its().channel.choice, word: its().word.choice }).toEqual(last)
+        const last: Record<string, string> = { Kraig: 'noticed', trail: 'noticed' }
+        for (const [name, up] of clicks) {
+          const { list, rule, any } = its(hike, name)
+          // up: Always or bring back; else ✕
+          if (list === 'removed') hike = up ? { ...hike, ...bringBack(hike, any) } : hike
+          else hike = { ...hike, ...(up ? makeAlways(hike, rule!) : dropRule(hike, rule!)) }
+          last[name] = up ? (list === 'removed' ? 'noticed' : 'always') : 'removed'
+          for (const one of Object.keys(last)) expect(its(hike, one).list).toBe(last[one])
         }
-        for (const kind of ['channel', 'word'] as const) hike = { ...hike, ...setRule(hike, its()[kind], 'auto') }
+        for (const name of Object.keys(last)) {
+          const { list, rule } = its(hike, name)
+          if (list !== 'removed') hike = { ...hike, ...dropRule(hike, rule!) }
+          hike = { ...hike, ...bringBack(hike, its(hike, name).any) }
+        }
         expect(JSON.parse(JSON.stringify(hike))).toEqual(folder('hike'))
       }),
     )
   })
 
-  test('your words: added once, removed with every form of them and their rule', () => {
-    const hike = folder('hike', { words: ['hike'], wordRules: [{ word: stem('trail'), shown: 'trail', does: 'suggests' }] })
-    expect(addWords(hike, ['Hiking', '!!'])).toBeNull()
-    const more = { ...hike, ...addWords(hike, ['trails', 'trail', 'mountain hut']) }
-    expect(more.words).toEqual(['hike', 'trails', 'mountain hut'])
-    expect(more.wordRules).toBeUndefined() // starts Automatic
-    const both = { ...hike, words: ['hike', 'hikes', 'camp'], wordRules: [{ word: wordKey('hike'), shown: 'hike', does: 'suggests' as const }] }
-    expect(removeRule(both, rulesOf(both, []).words.find((rule) => rule.key === wordKey('hike'))!)).toEqual({ words: ['camp'], wordRules: undefined })
+  test('one added by hand and never noticed: its ✕ leaves no trace', () => {
+    const hike = folder('hike', { ...makeAlways(folder('hike'), channel), words: ['camp'] })
+    let left = hike
+    for (const rule of rulesOf(hike, []).always) left = { ...left, ...dropRule(left, rule) }
+    expect(JSON.parse(JSON.stringify(left))).toEqual(folder('hike'))
   })
 
-  test('kept clues are what it learned, not what was added by hand', () => {
-    const hike = folder('hike', { channelRules: [{ key: 'youtube Added', name: 'Added', does: 'files' }], wordRules: [{ word: 'x', shown: 'x', does: 'files' }] })
-    const kept = learnedAlone([hike], many('hike', 'Kraig', 2), hike)
-    expect(kept.channels.map((one) => one.name)).toEqual(['Kraig'])
-    expect(kept.words.some((one) => one.stem === 'x')).toBe(false)
+  test('your words: added once, removed with every form of them', () => {
+    const hike = folder('hike', { words: ['hike'], wordRules: [{ word: stem('trail'), shown: 'trail', does: 'files' }], ignoredWords: [stem('camp')] })
+    expect(addWords(hike, ['Hiking', 'trails', '!!'])).toBeNull()
+    const more = { ...hike, ...addWords(hike, ['camps', 'camp', 'mountain hut']) }
+    expect(more.words).toEqual(['hike', 'camps', 'mountain hut'])
+    expect(more.ignoredWords).toBeUndefined() // typed again: no longer removed
+    const both = folder('hike', { words: ['hike', 'hikes', 'camp'] })
+    expect(dropRule(both, rulesOf(both, []).always.find((rule) => rule.key === wordKey('hike'))!).words).toEqual(['camp'])
+  })
+
+  test('your word that was noticed too: its ✕ removes both', () => {
+    const hike = folder('hike', { words: ['trails'] })
+    const [rule] = rulesOf(hike, TRAILS).always
+    const after = { ...hike, ...dropRule(hike, rule) }
+    const [always, noticed, removed] = names(after, TRAILS)
+    expect([always, noticed.includes('trail'), removed]).toEqual([[], false, ['trail']])
   })
 })
 
 describe('saved', () => {
   beforeEach(() => db.videoFolders.clear())
 
-  test('Files here takes the channel from the other folder it was set in, and only that', async () => {
+  test('Always takes the channel from the other folder it was set in, and only that', async () => {
     const other = { key: 'youtube Other', name: 'Other', does: 'files' as const }
-    await db.videoFolders.bulkPut([
-      folder('tech', { channelRules: [{ key: KRAIG, name: 'Kraig', does: 'files' }, other] }),
-      folder('soft', { channelRules: [{ key: KRAIG, name: 'Kraig', does: 'suggests' }] }),
-      folder('hike', { words: ['hike'] }),
-    ])
-    await changeRules('hike', (now) => setRule(now, channel, 'files'), KRAIG)
-    const [hike, soft, tech] = await db.videoFolders.orderBy('id').toArray()
+    const soft = folder('soft', { channelRules: [{ key: KRAIG, name: 'Kraig', does: 'suggests' }] })
+    await db.videoFolders.bulkPut([folder('tech', { channelRules: [{ key: KRAIG, name: 'Kraig', does: 'files' }, other] }), soft, folder('hike', { words: ['hike'] })])
+    await changeRules('hike', (now) => makeAlways(now, channel), KRAIG)
+    const [hike, stillSoft, tech] = await db.videoFolders.orderBy('id').toArray()
     expect(hike).toMatchObject({ words: ['hike'], channelRules: [{ key: KRAIG, does: 'files' }] })
     expect(hike.updatedAt).toBeGreaterThan(1)
     expect(tech.channelRules).toEqual([other])
-    expect(soft).toEqual(folder('soft', { channelRules: [{ key: KRAIG, name: 'Kraig', does: 'suggests' }] })) // not touched, not synced
+    expect(stillSoft).toEqual(soft) // not touched, not synced
   })
 
   test('two quick changes: both kept; a list left empty is removed', async () => {
@@ -130,15 +143,4 @@ describe('saved', () => {
     await changeRules('hike', () => ({ words: undefined }))
     expect('words' in (await db.videoFolders.get('hike'))!).toBe(false)
   })
-})
-
-test('Try a video: files, suggests, two alike, not enough, nothing', () => {
-  const hike = folder('hike', { files: true, words: ['hike'] })
-  const teachers = [sorted('tech', 'A', 'New laptop'), sorted('tech', 'B', 'A laptop again')]
-  const tried = (title: string, folders = [hike, folder('tech', { words: ['desk'] })]) => tryVideo(learn(folders, teachers), { channel: '', title })
-  expect(tried('A hike')).toMatchObject({ goes: 'files', into: { folderId: 'hike' } })
-  expect(tried('My desk')).toMatchObject({ goes: 'suggests', into: { folderId: 'tech' } })
-  expect(tried('A desk on a hike')).toEqual({ goes: 'both', folderIds: ['hike', 'tech'] })
-  expect(tried('My laptop')).toEqual({ goes: 'weak', folderIds: ['tech'] })
-  expect(tried('Something')).toEqual({ goes: 'none' })
 })

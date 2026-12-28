@@ -4,10 +4,10 @@ import { read, write } from './localState'
 import { filesOnlyIn, type RuleChange } from './videoRules'
 
 // The Video tab's folders. A video's place is kept by its mark's id (see video.ts).
-export async function createFolder(name: string, parentId: string | null, look: FolderLook = {}, learning: FolderLearning = {}) {
+export async function createFolder(name: string, parentId: string | null, look: FolderLook = {}) {
   const id = crypto.randomUUID()
   // What's left empty isn't written (update() removes it, put() would keep it as a blank)
-  const set = Object.fromEntries(Object.entries({ ...look, ...learning }).filter(([, value]) => value !== undefined))
+  const set = Object.fromEntries(Object.entries(look).filter(([, value]) => value !== undefined))
   await db.videoFolders.put({ id, name, parentId, channel: null, ...set, deleted: false, updatedAt: Date.now() })
   changed()
   return id
@@ -210,13 +210,10 @@ export function suggestionFolders(all: VideoFolder[]) {
   return folders.filter((folder) => !builtIn(folder.id) && !away.has(folder.id))
 }
 
-// What a folder's Edit window sets for suggestions (videoSuggest.ts); its rules are on their own page
-// (changeRules). undefined removes it (Dexie).
-export type FolderLearning = Partial<Pick<VideoFolder, 'suggests' | 'files'>>
-
-// The rules' page (VideoRulesPage.tsx): a change worked out from the folder as saved now, so two quick ones
-// don't undo each other. filesHere: the channel it sets to "Files here", then no longer set so elsewhere.
-export async function changeRules(id: string, change: (folder: VideoFolder) => FolderLearning & RuleChange & Pick<VideoFolder, 'frozen'>, filesHere?: string) {
+// "What goes here…" (VideoFolderSorting.tsx): a change worked out from the folder as saved now, so two
+// quick ones don't undo each other. undefined removes (Dexie). filesHere: the channel it makes always go
+// here, then no longer elsewhere.
+export async function changeRules(id: string, change: (folder: VideoFolder) => RuleChange, filesHere?: string) {
   await db.transaction('rw', db.videoFolders, async () => {
     const folders = await db.videoFolders.toArray()
     const folder = folders.find((one) => one.id === id)
@@ -231,8 +228,8 @@ export async function changeRules(id: string, change: (folder: VideoFolder) => F
 
 // The folder's Edit window
 // undefined removes (Dexie): grey, not tinted, and the old emoji once it has an icon
-export async function editFolder(id: string, name: string, look: FolderLook, learning: FolderLearning = {}) {
-  await db.videoFolders.update(id, { name, icon: look.icon, color: look.color, tinted: look.tinted, emoji: undefined, ...learning, updatedAt: Date.now() })
+export async function editFolder(id: string, name: string, look: FolderLook) {
+  await db.videoFolders.update(id, { name, icon: look.icon, color: look.color, tinted: look.tinted, emoji: undefined, updatedAt: Date.now() })
   changed()
 }
 

@@ -95,16 +95,8 @@ export function learn(folders: VideoFolder[], teachers: Teacher[], putBack: Vide
     places.set(place, (places.get(place) ?? 0) + 1)
     sortedBy.set(channel, places)
   }
-  // A frozen folder's clues stay its own: the others don't learn them
-  const frozen = active.filter((folder) => folder.frozen)
-  const takenChannels = (folder: VideoFolder) => new Set(frozen.filter((other) => other !== folder).flatMap((other) => other.frozen!.channels.map((channel) => channel.key)))
-  const takenWords = (folder: VideoFolder) => new Set(frozen.filter((other) => other !== folder).flatMap((other) => other.frozen!.words.map((word) => word.stem)))
   const learned = new Map<string, LearnedClues>()
   for (const folder of active) {
-    if (folder.frozen) {
-      learned.set(folder.id, folder.frozen)
-      continue
-    }
     const channels = new Map<string, { key: string; name: string; count: number }>()
     const words = new Map<string, { stem: string; shown: string; count: number }>()
     for (const { clue, words: its } of memory.filter((teacher) => teacher.folderId === folder.id)) {
@@ -117,16 +109,14 @@ export function learn(folders: VideoFolder[], teachers: Teacher[], putBack: Vide
         words.set(base, word)
       }
     }
-    const noChannels = takenChannels(folder)
-    const noWords = takenWords(folder)
     learned.set(folder.id, {
       // A channel: mostly in this folder. A word: in 2 titles or more here, and mostly here.
-      channels: [...channels.values()].filter((channel) => !noChannels.has(channel.key) && channel.count / channelTotal.get(channel.key)! >= MOSTLY),
-      words: [...words.values()].filter((word) => !noWords.has(word.stem) && word.count >= 2 && word.count / wordTotal.get(word.stem)! >= MOSTLY),
+      channels: [...channels.values()].filter((channel) => channel.count / channelTotal.get(channel.key)! >= MOSTLY),
+      words: [...words.values()].filter((word) => word.count >= 2 && word.count / wordTotal.get(word.stem)! >= MOSTLY),
     })
   }
   // Then what was set by hand: a channel or word counts in its folder even if never learned there, and
-  // a channel set to "Files here" leaves the folders where it isn't set
+  // a channel that always goes in one folder leaves the others
   for (const folder of active) {
     const clues = learned.get(folder.id)!
     const channelRules = folder.channelRules ?? []
@@ -155,13 +145,8 @@ export const teachersOf = (places: VideoPlace[]): Teacher[] => places.flatMap((p
 // The clues of videos put back in To sort by hand (moved out of a folder, not by an Undo, which leaves none)
 export const putBackOf = (places: VideoPlace[]): VideoClue[] => places.flatMap((place) => (!place.folderId && place.clue ? [place.clue] : []))
 
-// What a folder has learned (shown in its Edit window, and what "Keep what it has learned" freezes)
+// What a folder has learned, and what was set by hand in it
 export const learnedBy = (model: SuggestModel, folderId: string): LearnedClues => model.learned.get(folderId) ?? { channels: [], words: [] }
-
-// What a folder would have learned with these changes to it (videoRules.ts: without its rules set by hand)
-export function learnedWith(folders: VideoFolder[], teachers: Teacher[], edited: VideoFolder) {
-  return learnedBy(learn(folders.map((folder) => (folder.id === edited.id ? edited : folder)), teachers), edited.id)
-}
 
 // The names of ignored clues (only their keys and stems are saved): from any video that taught
 // them, else the key itself (no video teaches it any more)
@@ -220,7 +205,7 @@ export function scores(model: SuggestModel, video: ToPlace): Suggestion[] {
     points += YOUR_WORD * yourWords.length
     const yourStems = new Set(yourWords.flatMap(allStems))
     const learnedWords = clues.words.filter((word) => words.has(word.stem) && !yourStems.has(word.stem) && !folder.ignoredWords?.includes(word.stem))
-    // One set to "Files here" counts as one of yours
+    // One that always goes here counts as one of yours
     for (const word of learnedWords) points += ruleOf(folder, word.stem) === 'files' ? YOUR_WORD : LEARNED_WORD
     return { folderId: folder.id, points, sameChannel: !!channel, yourWords, learnedWords: learnedWords.map((word) => words.get(word.stem)!) }
   })
@@ -239,12 +224,13 @@ const ruleOf = (folder: VideoFolder, word: string): RuleDoes | undefined => fold
 export const sortedElsewhere = (model: SuggestModel, folderId: string, key: string) =>
   [...(model.sortedBy.get(key) ?? [])].reduce((sum, [place, videos]) => sum + (place === folderId ? 0 : videos), 0)
 
-// What a channel's rule does in a folder, set by hand or Automatic (the folder's own switch aside).
-// null: the folder doesn't know this channel.
+// What a channel does in a folder that moves videos: files them, or only suggests it. Always, set by
+// hand, or sure enough from what was sorted. null: the folder doesn't know this channel. (An old rule
+// set to only suggest, from before 2026-12-28, counts as none.)
 export function channelDoes(model: SuggestModel, folder: VideoFolder, key: string): RuleDoes | 'ignored' | null {
   if (folder.ignoredChannels?.includes(key)) return 'ignored'
   const set = folder.channelRules?.find((rule) => rule.key === key)
-  if (set) return set.does
+  if (set?.does === 'files') return 'files'
   const count = learnedBy(model, folder.id).channels.find((channel) => channel.key === key)?.count
   if (count === undefined) return null
   const away = sortedElsewhere(model, folder.id, key)
@@ -254,12 +240,12 @@ export function channelDoes(model: SuggestModel, folder: VideoFolder, key: strin
 // The same for a word. yours: one you typed (never ignored: it's removed instead).
 export function wordDoes(folder: VideoFolder, word: string, yours: boolean): RuleDoes | 'ignored' {
   if (!yours && folder.ignoredWords?.includes(word)) return 'ignored'
-  return ruleOf(folder, word) ?? (yours ? 'files' : 'suggests')
+  return yours || ruleOf(folder, word) === 'files' ? 'files' : 'suggests'
 }
 
 // The folder a new video goes into by itself, or null: To sort, as before. Better there than in a wrong
 // folder, so null too when two folders are sure, or when another one fits as well as a suggestion
-// needs (unless this one's rule was set by hand to "Files here").
+// needs (unless this one always goes here: a channel or word of yours).
 export function fileInto(model: SuggestModel, video: ToPlace): Suggestion | null {
   const folderOf = new Map(model.folders.map((folder) => [folder.id, folder]))
   const all = scores(model, video).map((one) => {
@@ -267,7 +253,7 @@ export function fileInto(model: SuggestModel, video: ToPlace): Suggestion | null
     const channel = one.sameChannel && channelDoes(model, folder, video.channel) === 'files'
     const yours = one.yourWords.map(wordKey).filter((word) => wordDoes(folder, word, true) === 'files')
     const others = one.learnedWords.map(wordKey).filter((word) => wordDoes(folder, word, false) === 'files')
-    const byHand = (channel && !!folder.channelRules?.some((rule) => rule.key === video.channel)) || [...yours, ...others].some((word) => ruleOf(folder, word) === 'files')
+    const byHand = (channel && !!folder.channelRules?.some((rule) => rule.key === video.channel && rule.does === 'files')) || yours.length > 0 || others.length > 0
     return { one, folder, byHand, sure: channel || yours.length > 0 || others.length > 0 }
   })
   // Of a sure folder and a sure one inside it: the inner one (more precise)
@@ -310,24 +296,4 @@ export function suggestFolder(model: SuggestModel, video: ToPlace): Suggestion |
   if (clearlyAhead(best)) return best
   // The inner one isn't clearly ahead, but a folder around it may be (user, 2026-12-09): the best of those
   return all.filter((other) => inside(best.folderId, other.folderId)).sort((a, b) => b.points - a.points).find(clearlyAhead) ?? null
-}
-
-// ---------- Try a video ----------
-
-// What would happen to a new video, for "Try a video" on the rules' page. both: folders that fit about
-// as well; weak: something matches, not enough to suggest it.
-export type Tried =
-  | { goes: 'files' | 'suggests'; into: Suggestion }
-  | { goes: 'both' | 'weak'; folderIds: string[] }
-  | { goes: 'none' }
-
-export function tryVideo(model: SuggestModel, video: ToPlace): Tried {
-  const filed = fileInto(model, video)
-  if (filed) return { goes: 'files', into: filed }
-  const suggested = suggestFolder(model, video)
-  if (suggested) return { goes: 'suggests', into: suggested }
-  const matching = scores(model, video).filter((one) => one.points > 0).sort((a, b) => b.points - a.points)
-  const strong = matching.filter((one) => one.points >= ENOUGH)
-  if (strong.length > 1) return { goes: 'both', folderIds: strong.map((one) => one.folderId) }
-  return matching.length ? { goes: 'weak', folderIds: matching.map((one) => one.folderId) } : { goes: 'none' }
 }

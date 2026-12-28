@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import InfoTip from './InfoTip'
 
 // The pieces of a form that reads like a Settings page (a Video folder's window, a channel's
@@ -6,6 +7,30 @@ import InfoTip from './InfoTip'
 
 export function FormGroupTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="form-group-title">{children}</h3>
+}
+
+// One choice out of a few (round boxes), under a line that asks it, each with a dim line saying what it does
+export function FormChoice<T extends string>({ label, value, choices, onChange }: {
+  label: string
+  value: T
+  choices: { value: T; label: string; desc: string }[]
+  onChange: (value: T) => void
+}) {
+  const name = useId()
+  return (
+    <div className="form-choice" role="radiogroup" aria-label={label}>
+      <span>{label}</span>
+      {choices.map((choice) => (
+        <label key={choice.value} className="dialog-check has-desc">
+          <input type="radio" name={name} checked={choice.value === value} onChange={() => onChange(choice.value)} />
+          <span>
+            {choice.label}
+            <span className="form-desc">{choice.desc}</span>
+          </span>
+        </label>
+      ))}
+    </div>
+  )
 }
 
 // A tick box, its name, an optional ⓘ (`about`, labelled `aboutLabel`) and its dim line (`desc`)
