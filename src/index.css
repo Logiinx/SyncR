@@ -10335,6 +10335,15 @@ button {
   filter: grayscale(1);
 }
 
+/* What was dimmer than the name stays so, like a grayed setting's line. A button in a row: no hover either. */
+.settings-part:disabled :is(.app-rule-detail, .app-rule-chevron, .icon-button) {
+  color: var(--text-faint);
+}
+
+.settings-part:disabled .icon-button {
+  background: none;
+}
+
 /* Performance overlay → Saved (RecordingSettings.tsx, mockup recording-games-list.html, 1A 2B): its dim
    line opens the list of games under it, along the same line as a setting under another */
 .recorded-open {
@@ -10347,8 +10356,8 @@ button {
   text-align: left;
 }
 
-.recorded-open:hover,
-.recorded-open:hover > svg {
+.recorded-open:enabled:hover,
+.recorded-open:enabled:hover > svg {
   color: var(--text);
 }
 
@@ -10454,6 +10463,14 @@ button {
 
 .coach-facts dd {
   margin: 0;
+}
+
+.settings-part:disabled .coach-facts {
+  color: var(--text-off);
+}
+
+.settings-part:disabled .coach-facts dt {
+  color: var(--text-faint);
 }
 
 /* "Add app…" (AddAppWindow.tsx, mockup add-app-window.html B): a search box, the running apps on
