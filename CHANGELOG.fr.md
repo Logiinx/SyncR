@@ -8,6 +8,16 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** Overlay de performances → Enregistré : une corbeille par jeu, pour vider un seul jeu (PC uniquement)
 - **Changé :** les jeux jamais enregistrés sont dans cette liste : cliquez sous « Enregistré » (PC uniquement)
 - **Corrigé :** le bouton bleu de la fenêtre de mise à jour avait un texte grisâtre
+- **Petites corrections :** barre de mise à jour plus stable, rond rouge en cas d’échec, recherche à un seul cadre
+
+**Vidéo** (PC uniquement)
+- **Petites corrections :** Supprimer en rouge habituel, icône de la file sur les cartes, longs noms de dossiers au survol
+
+**Jeux**
+- **Petites corrections :** barre des succès plus visible, « 1er » dans les dates de soldes
+
+**Notes**
+- **Petites corrections :** signe lecture plus rond sur les moments de vidéo, icône de flèche au survol d’un lien de note
 
 ## [3.6.0] - 2026-12-28
 

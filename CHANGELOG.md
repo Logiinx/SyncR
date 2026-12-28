@@ -8,6 +8,16 @@ All notable changes to SyncR. Newest version first.
 - **New:** Performance overlay → Saved: a bin deletes one game’s recordings (PC only)
 - **Changed:** games never recorded are now in that list: click the line under “Saved” (PC only)
 - **Fixed:** the update window’s blue button had grayish text
+- **Small fixes:** steadier update bar, red circle if it fails, one frame around search
+
+**Video** (PC only)
+- **Small fixes:** Delete in the usual red, Queue icon on cards, long folder names on hover
+
+**Games**
+- **Small fixes:** achievements bar easier to see, “1er” in French sale dates
+
+**Notes**
+- **Small fixes:** rounder play sign on video moments, arrow icon on a note link’s hover
 
 ## [3.6.0] - 2026-12-28
 
