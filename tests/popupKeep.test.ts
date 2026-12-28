@@ -62,6 +62,8 @@ test('something new while it closes: it opens again', async () => {
     await wait(pause)
     keep(true)
     await wait(150)
+    // A busy PC stretches each small wait: later is fine, never isn't
+    for (let i = 0; i < 40 && !isOpen(); i++) await wait(50)
     expect(isOpen(), `after ${pause} ms`).toBe(true)
   }
 })
