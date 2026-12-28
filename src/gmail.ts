@@ -269,7 +269,10 @@ export async function googleApi(
     try {
       const res = await fetch(url, {
         ...init,
-        cache: 'no-store', // emails never kept in the browser's cache files (Google doesn't forbid it)
+        // Emails never kept in the browser's cache files (Google doesn't forbid it). Not for what sends
+        // something (POST): never kept anyway, and with no-store the browser asks Google's permission
+        // (CORS) before each one. WebView2 cancels a request when that answer ends just after it began.
+        cache: (init.method ?? 'GET') === 'GET' ? 'no-store' : 'default',
         signal: AbortSignal.timeout(timeoutMs),
         headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}` }, // i18n-ok
       })

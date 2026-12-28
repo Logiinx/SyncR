@@ -211,6 +211,7 @@ export function startInstantMail() {
         if (!running) return
         const cut = !!(error as { offline?: boolean } | null)?.offline
         if (cut && cuts < QUICK_RETRIES_MS.length) {
+          console.warn('Instant mail: cut, asking again') // i18n-ok
           await pause(QUICK_RETRIES_MS[cuts++])
           continue
         }

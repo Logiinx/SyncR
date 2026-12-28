@@ -43,7 +43,7 @@ afterEach(() => {
   said.mockRestore()
 })
 
-test('one cut: asked again after a second, nothing said, still on', async () => {
+test('one cut: asked again after a second, still on, only the log knows', async () => {
   env.answers = [signal, cut(), signal, cut(), signal]
   stop = instantMail.startInstantMail()
   await vi.advanceTimersByTimeAsync(900)
@@ -52,7 +52,7 @@ test('one cut: asked again after a second, nothing said, still on', async () => 
   await vi.advanceTimersByTimeAsync(2_000)
   expect(env.pulls).toBe(6)
   expect(instantMail.instantOn()).toBe(true)
-  expect(said).not.toHaveBeenCalled()
+  expect(said.mock.calls).toEqual([['Instant mail: cut, asking again'], ['Instant mail: cut, asking again']])
 })
 
 test('really offline: said after the quick tries, then every minute, and back on', async () => {
@@ -69,7 +69,7 @@ test('really offline: said after the quick tries, then every minute, and back on
   await vi.advanceTimersByTimeAsync(61_000)
   expect(env.pulls).toBe(7)
   expect(instantMail.instantOn()).toBe(true)
-  expect(said).toHaveBeenCalledTimes(2)
+  expect(said.mock.calls.filter(([what]: unknown[]) => what === 'Instant mail:')).toHaveLength(2)
 })
 
 test('refused: said at once', async () => {

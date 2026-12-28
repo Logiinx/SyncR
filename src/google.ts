@@ -220,7 +220,8 @@ export async function calendarApi(path: string, init: RequestInit = {}) {
     try {
       return await fetch(`https://www.googleapis.com/calendar/v3/${path}`, {
         ...init,
-        cache: 'no-store', // events never kept in the browser's cache files (Google doesn't forbid it)
+        // Events never kept in the browser's cache files (Google doesn't forbid it). Only for reading: gmail.ts, googleApi
+        cache: (init.method ?? 'GET') === 'GET' ? 'no-store' : 'default',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: {
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
