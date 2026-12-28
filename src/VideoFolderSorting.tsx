@@ -88,7 +88,7 @@ export default function VideoFolderSorting({ folderId, onClose }: { folderId: st
       <Window ref={boxRef} className="dialog video-sorting" label={title} onClose={onClose}>
         <div className="dialog-head">
           <FolderIcon icon={folderIconName(folder)} color={folder.color} size={18} />
-          <h2>{title}</h2>
+          <h2 title={title}>{title}</h2>
           <CloseButton onClick={onClose} />
         </div>
         <FormChoice<FolderMode>
