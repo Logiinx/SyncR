@@ -7,8 +7,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Nouveau :** Overlay de performances → Enregistré : une corbeille par jeu, pour vider un seul jeu (PC uniquement)
 - **Changé :** les jeux jamais enregistrés sont dans cette liste : cliquez sous « Enregistré » (PC uniquement)
+- **Changé :** réglages de l’overlay renommés : « Masquer des captures d’écran », « Mémoire graphique » (PC uniquement)
+- **Corrigé :** Overlay de performances : un jeu sous deux noms dans ses listes (PC uniquement)
+- **Corrigé :** Overlay de performances : son dessin ignorait le coin choisi (PC uniquement)
 - **Corrigé :** le bouton bleu de la fenêtre de mise à jour avait un texte grisâtre
-- **Petites corrections :** barre de mise à jour plus stable, rond rouge en cas d’échec, recherche à un seul cadre
+- **Petites corrections :** barre de mise à jour plus stable, rouge en cas d’échec, recherche à un seul cadre, listes bien grisées
 
 **Vidéo** (PC uniquement)
 - **Petites corrections :** Supprimer en rouge habituel, icône de la file sur les cartes, longs noms de dossiers au survol

@@ -7,8 +7,11 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **New:** Performance overlay → Saved: a bin deletes one game’s recordings (PC only)
 - **Changed:** games never recorded are now in that list: click the line under “Saved” (PC only)
+- **Changed:** overlay settings renamed: “Hide from screen captures”, “GPU memory” (PC only)
+- **Fixed:** Performance overlay: one game under two names in its lists (PC only)
+- **Fixed:** Performance overlay: its drawing ignored the corner you picked (PC only)
 - **Fixed:** the update window’s blue button had grayish text
-- **Small fixes:** steadier update bar, red circle if it fails, one frame around search
+- **Small fixes:** steadier update bar, red if it fails, one search frame, lists fully grayed
 
 **Video** (PC only)
 - **Small fixes:** Delete in the usual red, Queue icon on cards, long folder names on hover
