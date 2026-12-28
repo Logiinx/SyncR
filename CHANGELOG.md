@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** the update window’s blue button had grayish text
+
 ## [3.6.0] - 2026-12-28
 
 **App**

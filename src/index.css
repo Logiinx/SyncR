@@ -7163,10 +7163,11 @@ button {
 }
 
 /* The one thing to do on the page (the admin helper needs an update, SyncR crashed): blue, like a
-   window's main button */
+   window's main button. Its own text color: never dimmed by the text around it (the update box) */
 .setting-button.primary:not(:disabled) {
   border-color: var(--accent-edge);
   background: var(--accent);
+  color: var(--text);
 }
 
 .setting-button.primary:hover:not(:disabled) {

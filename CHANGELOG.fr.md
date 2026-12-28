@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** le bouton bleu de la fenêtre de mise à jour avait un texte grisâtre
+
 ## [3.6.0] - 2026-12-28
 
 **Application**
