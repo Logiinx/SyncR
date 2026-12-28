@@ -130,9 +130,10 @@ export function OverlayReadingsDrawing({ settings, row }: { settings: Settings; 
     const room = element.parentElement!.getBoundingClientRect()
     if (size.width) element.style.zoom = String(Math.min(1, (room.width * 0.93) / size.width, (room.height * 0.91) / size.height))
   }) // after each change: its settings, the language
+  const [side, across] = settings.corner.split('-')
   return (
     <Drawing className="drawn-photo drawn-middle">
-      <div ref={boxRef} className="drawn-overlay" style={box(settings.background)}>
+      <div ref={boxRef} className={`drawn-overlay at-${side} at-${across}`} style={box(settings.background)}>
         {row === 'unfolded' ? <Unfolded settings={settings} /> : <Line settings={settings} ticked={settings.line} short={false} />}
       </div>
     </Drawing>

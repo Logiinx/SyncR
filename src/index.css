@@ -9685,6 +9685,21 @@ button {
   border-top: 1px solid rgb(255 255 255 / 12%);
 }
 
+/* Unfolded, the line stays in the corner chosen in Look: under the rest at the bottom, on the right */
+.drawn-overlay.at-bottom {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.drawn-overlay.at-bottom > .drawn-overlay-open {
+  border-top: none;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.drawn-overlay.at-right > .drawn-overlay-line {
+  justify-content: flex-end;
+}
+
 .drawn-overlay-columns {
   display: grid;
   grid-auto-flow: column;
