@@ -4,7 +4,8 @@ import { ErrorLine } from './ErrorBox'
 import { Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, type LucideIcon } from 'lucide-react'
 import { errorDetails, gmailErrorText } from './gmail'
 import type { MailAlert, MailFile } from './mailAlerts'
-import { canOpen, fileSize, openFile, saveFile } from './mailFiles'
+import { fileSize } from './fileSize'
+import { canOpen, openFile, saveFile } from './mailFiles'
 import Spinner from './Spinner'
 
 // The email's attached files (MailReader.tsx), between the email and its buttons: one chip per

@@ -26,6 +26,7 @@
   /* The sites' own colors (VideoLogo.tsx, video progress bars) */
   --youtube: #ff0033;
   --twitch: #9146ff;
+  --virustotal: #5b74ff; /* also in design/virustotal-icon.cjs */
   /* Text colors and highlighter in notes (ColorPicker.tsx). Notes refer to these names. */
   --text-red: #f0716b;
   --text-orange: #f0a052;
@@ -3839,6 +3840,151 @@ button {
   font-size: 15px;
   line-height: 22px;
   field-sizing: content;
+}
+
+/* VirusTotal's window (virustotalWindow.tsx, mockup virustotal-module.html 1A): the box fills it, Windows
+   draws its edge and round corners (virustotal.rs) */
+.virustotal-page,
+.virustotal-page body {
+  overflow: hidden;
+  background: var(--bg-overlay);
+  user-select: none;
+}
+
+.virustotal {
+  box-sizing: border-box;
+  width: 380px;
+  padding: 12px 16px 16px;
+  font-size: 14px;
+}
+
+.virustotal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.virustotal-head > span {
+  flex: 1;
+}
+
+.virustotal-head .close-button {
+  margin: 0 -6px 0 0;
+}
+
+.virustotal-logo {
+  flex-shrink: 0;
+  fill: var(--virustotal);
+  pointer-events: none; /* the window is dragged by it too */
+}
+
+.virustotal-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.virustotal-main > svg {
+  flex-shrink: 0;
+}
+
+.virustotal-main > div {
+  min-width: 0;
+}
+
+.virustotal h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.virustotal-main small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: 13px;
+  overflow-wrap: anywhere; /* the whole name always shows: its end says what the file is */
+}
+
+.virustotal p {
+  margin: 12px 0 0;
+}
+
+.virustotal .dialog-buttons {
+  margin-top: 16px;
+}
+
+/* Which antivirus found what */
+.virustotal-found {
+  max-height: 232px; /* 8 of them, then it scrolls */
+  margin: 12px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--border-strong);
+  list-style: none;
+  font-size: 13px;
+  overflow-y: auto;
+}
+
+.virustotal-found li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.virustotal-found li > :first-child {
+  flex-shrink: 0;
+}
+
+.virustotal-found li > :last-child {
+  min-width: 0;
+  color: var(--text-dim);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.virustotal-working {
+  display: flex;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.virustotal-working > span,
+.virustotal-progress > :first-child {
+  min-width: 0;
+}
+
+.virustotal-working .spinner {
+  margin-top: 2px;
+}
+
+.virustotal-working + p {
+  margin-top: 6px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.virustotal-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.virustotal-name {
+  margin-bottom: 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.virustotal .error-box {
+  margin: 0;
 }
 
 .popup-page body {
@@ -11627,7 +11773,8 @@ button {
 
 /* On a raised background (an open email, a window): as dark as a window's fields */
 .mail-reader .error-box,
-.dialog .error-box {
+.dialog .error-box,
+.virustotal .error-box {
   background: var(--bg);
 }
 

@@ -14,6 +14,7 @@ import { isPcApp } from './platform'
 import { startProblemLog } from './problemLog'
 import type { Moment } from './quickCardSave'
 import { setUpScrollbars } from './scrollbars'
+import { whenDrawn } from './whenDrawn'
 
 // The quick card's box (PC, Ctrl+Alt+N anywhere in Windows): a page of its own in a see-through
 // window (quick_card.rs), made at the first press, then kept hidden between two uses. So the text
@@ -57,17 +58,6 @@ const ANSWER_MS = 10_000 // the main window hasn't answered by then: taken as no
 
 const send = (action: 'loaded' | 'notes' | 'ready' | 'close' | 'saved' | 'not-saved', more?: { width: number; height: number } | { text: string }) => {
   if (isPcApp()) invoke('quick_card', { action, ...more }).catch(console.error)
-}
-
-// Once the page is drawn (two frames), or after 100 ms: a hidden window may get no frames
-function whenDrawn(then: () => void) {
-  let done = false
-  const once = () => {
-    if (!done) then()
-    done = true
-  }
-  requestAnimationFrame(() => requestAnimationFrame(once))
-  setTimeout(once, 100)
 }
 
 function QuickCard() {

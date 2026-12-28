@@ -45,11 +45,11 @@ export default defineConfig({
   server: {
     watch: { usePolling: true, interval: 300 },
   },
-  // Three pages: the app, and two PC only ones with a window of their own: the widgets' right-click
-  // menu (widgetMenu.tsx) and the quick card's box (quickCard.tsx)
+  // Four pages: the app, and three PC only ones with a window of their own: the widgets' right-click
+  // menu (widgetMenu.tsx), the quick card's box (quickCard.tsx) and VirusTotal's (virustotalWindow.tsx)
   build: {
     rolldownOptions: {
-      input: { main: 'index.html', widgetMenu: 'widget-menu.html', quickCard: 'quick-card.html' },
+      input: { main: 'index.html', widgetMenu: 'widget-menu.html', quickCard: 'quick-card.html', virustotal: 'virustotal.html' },
     },
   },
 })

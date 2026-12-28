@@ -6,7 +6,7 @@ const env = vi.hoisted(() => ({ android: true, handler: (_event: { payload: unkn
 
 vi.mock('react', () => ({ useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get() }))
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, plural: (n: number, one: string, many: string) => (n === 1 ? one : many) }))
-vi.mock('../src/mailFiles', () => ({ fileSize: String }))
+vi.mock('../src/fileSize', () => ({ fileSize: String }))
 vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) => fallback, write: () => {} }))
 vi.mock('../src/phoneClipboard', () => ({ showFilesNote: () => {} }))
 vi.mock('../src/phoneLink', () => ({ currentPairing: () => null, onPairingChange: () => () => {} }))

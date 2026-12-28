@@ -276,8 +276,8 @@ fn make(app: &AppHandle) {
   }
 }
 
-// Upper middle of the screen the mouse is on. width, height: at 100 % (Windows' scale is added here)
-fn place(window: &WebviewWindow, width: f64, height: f64) {
+// Upper middle of the screen the mouse is on (VirusTotal's window too). width, height: at 100 % (Windows' scale is added here)
+pub fn place(window: &WebviewWindow, width: f64, height: f64) {
   let mut mouse = POINT { x: 0, y: 0 };
   let monitor = unsafe {
     GetCursorPos(&mut mouse);

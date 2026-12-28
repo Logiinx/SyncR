@@ -31,7 +31,7 @@ fn open_in_browser(app: &tauri::AppHandle, url: &tauri::Url) {
 }
 
 // A CSS color as written in index.css: "#rrggbb" or the short "#rgb" (the black themes' "#000")
-fn rgb(color: &str) -> Option<(u8, u8, u8)> {
+pub fn rgb(color: &str) -> Option<(u8, u8, u8)> {
   let hex = color.trim().strip_prefix('#')?;
   let digit = |i: usize, width: usize| u8::from_str_radix(hex.get(i * width..(i + 1) * width)?, 16).ok();
   match hex.len() {

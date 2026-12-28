@@ -2,8 +2,10 @@
 // SyncR with the file (from_explorer), as its Send to does (phone_files.rs), so no other program is needed.
 // The file is looked up by its fingerprint (SHA-256), which says nothing about what's in it. The file itself
 // is only sent after the user's yes in the window (virustotal_upload).
-// The window's page never gives a path: it can only act on the file Explorer gave, by its number.
-// The key is the user's own (secrets.ts), sent to VirusTotal only. Never in the log: the key, a file's name.
+// The answer shows in a small window with a page of its own (virustotal.html, virustotalWindow.tsx). That
+// page never gives a path: it can only act on the file Explorer gave, by its number. Nor does it see the key.
+// The key is the user's own (secrets.ts): the main window gives it (virustotal_config), once unlocked, and it
+// goes to VirusTotal only. Never in the log: the key, a file's name.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
 use bytes::Bytes;
@@ -17,8 +19,8 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::task::{Context, Poll};
-use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
 pub const WINDOW: &str = "virustotal";
@@ -26,6 +28,7 @@ pub const WINDOW: &str = "virustotal";
 const ARG: &str = "--virustotal";
 const API: &str = "https://www.virustotal.com/api/v3";
 const FILE_PAGE: &str = "https://www.virustotal.com/gui/file/";
+const PAGE: &str = "virustotal.html";
 
 const BIGGEST: u64 = 650_000_000; // VirusTotal takes no more
 const BIGGEST_DIRECT: u64 = 30_000_000; // from 32 MB it wants a one-time address
@@ -56,17 +59,62 @@ impl Drop for Job {
 static JOB: Mutex<Option<Job>> = Mutex::new(None); // one at a time: a new file takes the window
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
+// Never held while calling Tauri: that waits for the main thread, which may itself wait for the lock
+// (WINDOW_WORK is the exception: the main thread never takes it)
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+  mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn job() -> MutexGuard<'static, Option<Job>> {
-  JOB.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+  lock(&JOB)
+}
+
+// From the main window (virustotal.ts)
+#[derive(serde::Deserialize, Clone)]
+pub struct Config {
+  on: bool,
+  key: Option<String>,
+  upload: bool, // "Files it doesn't know": false = never sent
+}
+
+static CONFIG: Mutex<Option<Config>> = Mutex::new(None); // none: SyncR is starting, or locked
+
+fn key() -> Result<String, Problem> {
+  let config = lock(&CONFIG);
+  let config = config.as_ref().ok_or_else(|| problem("locked", ""))?;
+  config.key.clone().ok_or_else(|| problem("no-key", ""))
+}
+
+/// The settings and the key: once SyncR is unlocked, and at each change. None: it got locked (what
+/// runs goes on, it has its key).
+#[tauri::command]
+pub fn virustotal_config(app: AppHandle, config: Option<Config>) {
+  let on = config.as_ref().map(|config| config.on);
+  *lock(&CONFIG) = config;
+  match on {
+    Some(true) if app.get_webview_window(WINDOW).is_some() => tell_page(&app, "virusTotalReady", ""),
+    Some(true) => open(&app), // a file may have waited for this
+    Some(false) => close(&app),
+    None => {}
+  }
 }
 
 /// SyncR started, or started again (single instance), by the menu item. False: it wasn't.
-pub fn from_explorer(app: &AppHandle, args: &[String]) -> bool {
+/// Still locked, a running SyncR shows its window, for the unlock (a starting one shows it anyway).
+pub fn from_explorer(app: &AppHandle, args: &[String], starting: bool) -> bool {
   let Some(at) = args.iter().position(|arg| arg == ARG) else { return false };
   let Some(path) = args.get(at + 1).map(PathBuf::from).filter(|path| path.is_file()) else { return true };
+  let on = lock(&CONFIG).as_ref().map(|config| config.on);
+  if on == Some(false) {
+    return true; // turned off, its menu item is on its way out
+  }
   let id = NEXT.fetch_add(1, Ordering::Relaxed);
   *job() = Some(Job { id, path, hash: None, stop: Arc::default(), running: None });
-  tell_page(app, "virusTotalFile", "");
+  match on {
+    Some(_) => open(app),
+    None if !starting => crate::show_main(app),
+    None => {}
+  }
   true
 }
 
@@ -99,6 +147,7 @@ pub struct Picked {
   id: u64,
   name: String,
   size: u64,
+  upload: bool, // it may be sent, if VirusTotal doesn't know it
 }
 
 #[derive(serde::Serialize, Debug, PartialEq)]
@@ -116,7 +165,7 @@ pub struct Found {
 }
 
 /// why: "key" (refused), "limit" (too many requests), "offline", "file" (can't be read), "slow" (no
-/// result yet), "stopped", "other"
+/// result yet), "stopped", "no-key" (none saved), "locked" (SyncR is), "other"
 #[derive(serde::Serialize, Debug, PartialEq)]
 pub struct Problem {
   why: &'static str,
@@ -132,15 +181,17 @@ fn problem(why: &'static str, detail: impl ToString) -> Problem {
 /// The file Explorer gave last
 #[tauri::command]
 pub fn virustotal_file() -> Option<Picked> {
+  let upload = lock(&CONFIG).as_ref().is_some_and(|config| config.upload);
   let job = job();
   let job = job.as_ref()?;
   let size = std::fs::metadata(&job.path).map(|file| file.len()).unwrap_or_default();
-  Some(Picked { id: job.id, name: shown_name(&job.path), size })
+  Some(Picked { id: job.id, name: shown_name(&job.path), size, upload })
 }
 
 /// Its fingerprint, then what VirusTotal knows about it
 #[tauri::command]
-pub async fn virustotal_look(app: AppHandle, id: u64, key: String) -> Result<Answer, Problem> {
+pub async fn virustotal_look(app: AppHandle, id: u64) -> Result<Answer, Problem> {
+  let key = key()?;
   let (path, stop, known) = {
     let job = job();
     let job = job.as_ref().filter(|job| job.id == id).ok_or_else(|| problem("stopped", ""))?;
@@ -169,7 +220,11 @@ pub async fn virustotal_look(app: AppHandle, id: u64, key: String) -> Result<Ans
 
 /// After the user's yes: sends the file, then waits for the result
 #[tauri::command]
-pub async fn virustotal_upload(app: AppHandle, id: u64, key: String) -> Result<Answer, Problem> {
+pub async fn virustotal_upload(app: AppHandle, id: u64) -> Result<Answer, Problem> {
+  let key = key()?;
+  if !lock(&CONFIG).as_ref().is_some_and(|config| config.upload) {
+    return Err(problem("other", "Uploading is off"));
+  }
   let path = job().as_ref().filter(|job| job.id == id).map(|job| job.path.clone()).ok_or_else(|| problem("stopped", ""))?;
   let tell = tell(&app, id);
   run(id, async move {
@@ -181,12 +236,11 @@ pub async fn virustotal_upload(app: AppHandle, id: u64, key: String) -> Result<A
   .await
 }
 
-/// The window closes: whatever runs stops, an upload too
+/// Closes the window: whatever runs stops, an upload too. Not if another file just took it over.
 #[tauri::command]
-pub fn virustotal_stop(id: u64) {
-  let mut job = job();
-  if job.as_ref().is_some_and(|job| job.id == id) {
-    *job = None;
+pub fn virustotal_close(app: AppHandle, id: Option<u64>) {
+  if job().as_ref().is_none_or(|job| id.is_none_or(|id| job.id == id)) {
+    close(&app);
   }
 }
 
@@ -197,6 +251,30 @@ pub fn virustotal_page(app: AppHandle, id: u64) -> Result<(), String> {
   app.opener().open_url(format!("{FILE_PAGE}{hash}"), None::<&str>).map_err(|e| e.to_string())
 }
 
+/// The window is as big as what it shows, drawn now: shown at the first call. At 100 % (Windows' scale is
+/// added here). color: behind the page, seen for a moment while the window grows.
+#[tauri::command]
+pub fn virustotal_size(app: AppHandle, width: f64, height: f64, color: String) {
+  let Some(window) = app.get_webview_window(WINDOW) else { return };
+  if let Some((r, g, b)) = crate::messages_window::rgb(&color) {
+    let _ = window.set_background_color(Some(tauri::utils::config::Color(r, g, b, 255)));
+  }
+  if !SHOWN.swap(true, Ordering::SeqCst) {
+    crate::quick_card::place(&window, width, height);
+    crate::widget_menu::show_with_keyboard(&window);
+    return;
+  }
+  let _ = window.set_size(tauri::LogicalSize::new(width, height));
+  keep_on_screen(&window);
+}
+
+/// "Open settings": SyncR in front, on the module's page (virustotal.ts)
+#[tauri::command]
+pub fn virustotal_settings(app: AppHandle) {
+  let _ = app.emit_to("main", "virustotal-open", ());
+  crate::show_main(&app);
+}
+
 // Runs it so that dropping the job (window closed, another file) stops it
 async fn run<T: Send + 'static>(id: u64, work: impl Future<Output = Result<T, Problem>> + Send + 'static) -> Result<T, Problem> {
   let running = tauri::async_runtime::spawn(work);
@@ -205,6 +283,123 @@ async fn run<T: Send + 'static>(id: u64, work: impl Future<Output = Result<T, Pr
     None => running.abort(),
   }
   running.await.unwrap_or_else(|_| Err(problem("stopped", "")))
+}
+
+// ---------- The window ----------
+
+static SHOWN: AtomicBool = AtomicBool::new(false);
+static MADE: Mutex<Option<Instant>> = Mutex::new(None);
+// Making the window and closing it, one after the other. Only taken on a thread of its own: both wait
+// for the main one.
+static WINDOW_WORK: Mutex<()> = Mutex::new(());
+// A page that hasn't drawn anything by then never will: the next file makes the window again
+const DRAW_LIMIT: Duration = Duration::from_secs(10);
+
+// For the file Explorer gave. Open already: it takes that file, and comes to the front.
+fn open(app: &AppHandle) {
+  let app = app.clone();
+  std::thread::spawn(move || {
+    let _work = lock(&WINDOW_WORK);
+    if job().is_none() {
+      return;
+    }
+    if let Some(window) = app.get_webview_window(WINDOW) {
+      let shown = SHOWN.load(Ordering::SeqCst);
+      if shown || lock(&MADE).is_some_and(|made| made.elapsed() < DRAW_LIMIT) {
+        tell_page(&app, "virusTotalFile", ""); // not loaded yet: it asks for the file once it is
+        if shown {
+          let _ = window.unminimize();
+          crate::widget_menu::show_with_keyboard(&window);
+        }
+        return;
+      }
+      remove(&app, &window);
+    }
+    make(&app);
+  });
+}
+
+fn make(app: &AppHandle) {
+  SHOWN.store(false, Ordering::SeqCst);
+  *lock(&MADE) = Some(Instant::now());
+  let built = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App(PAGE.into()))
+    .title("VirusTotal")
+    .inner_size(380.0, 200.0)
+    .decorations(false)
+    .shadow(true)
+    .resizable(false)
+    .maximizable(false)
+    .visible(false)
+    .focused(false)
+    // Same origin as the main window, so it reads the same language and look
+    .use_https_scheme(true)
+    .on_navigation(|url| url.path().strip_prefix('/') == Some(PAGE))
+    .disable_drag_drop_handler() // it takes no files (and see widget_menu.rs)
+    .build();
+  let window = match built {
+    Ok(window) => window,
+    Err(e) => return log::warn!("VirusTotal: no window: {e}"),
+  };
+  round_with_edge(&window);
+  let handle = app.clone();
+  window.on_window_event(move |event| {
+    // Alt+F4, or closed from the taskbar
+    if let WindowEvent::CloseRequested { api, .. } = event {
+      api.prevent_close();
+      close(&handle);
+    }
+  });
+}
+
+// Windows 11's round corners, and --border-strong as its edge: with the black themes nothing else
+// tells the window from what's behind it. Windows 10 knows neither, and says no.
+fn round_with_edge(window: &WebviewWindow) {
+  use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+  let Ok(hwnd) = window.hwnd() else { return };
+  for (what, value) in [(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND as u32), (DWMWA_BORDER_COLOR, 0x003a_3a3a)] {
+    unsafe { DwmSetWindowAttribute(hwnd.0 as _, what as u32, (&raw const value).cast(), 4) };
+  }
+}
+
+// It grew past the bottom of its screen: moved up
+fn keep_on_screen(window: &WebviewWindow) {
+  use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
+  let (Ok(hwnd), Ok(at), Ok(size)) = (window.hwnd(), window.outer_position(), window.outer_size()) else { return };
+  let Some(area) = crate::widget_place::work_area(unsafe { MonitorFromWindow(hwnd.0 as _, MONITOR_DEFAULTTONEAREST) }) else { return };
+  let top = higher(at.y, size.height as i32, area.top, area.bottom);
+  if top != at.y {
+    let _ = window.set_position(tauri::PhysicalPosition::new(at.x, top));
+  }
+}
+
+fn higher(y: i32, height: i32, top: i32, bottom: i32) -> i32 {
+  if y.saturating_add(height) > bottom { y.min(bottom.saturating_sub(height).max(top)) } else { y }
+}
+
+fn close(app: &AppHandle) {
+  *job() = None;
+  let app = app.clone();
+  std::thread::spawn(move || {
+    let _work = lock(&WINDOW_WORK);
+    // Another file came meanwhile: the window is its own now
+    if job().is_none() {
+      if let Some(window) = app.get_webview_window(WINDOW) {
+        remove(&app, &window);
+      }
+    }
+  });
+}
+
+// Waits until it's gone: a new one can't have its name before
+fn remove(app: &AppHandle, window: &WebviewWindow) {
+  let _ = window.destroy();
+  for _ in 0..100 {
+    if app.get_webview_window(WINDOW).is_none() {
+      break;
+    }
+    std::thread::sleep(Duration::from_millis(20));
+  }
+  SHOWN.store(false, Ordering::SeqCst);
 }
 
 // ---------- The fingerprint ----------
@@ -638,6 +833,26 @@ mod tests {
     let (api, asked) = server(vec![state("queued"), (429, String::new()), state("in-progress"), state("completed")]);
     assert_eq!(block_on(wait_for(&api, KEY, "ab12==", Duration::from_millis(1))), Ok(three_of_63(9)));
     assert_eq!(asked.join().unwrap()[0].line, "get /analyses/ab12== http/1.1");
+  }
+
+  #[test]
+  fn the_window_stays_on_its_screen() {
+    assert_eq!(higher(100, 300, 0, 1000), 100);
+    assert_eq!(higher(800, 300, 0, 1000), 700);
+    assert_eq!(higher(-900, 300, -1000, -700), -1000); // a screen above
+    assert_eq!(higher(50, 900, 0, 600), 0); // taller than the screen
+  }
+
+  #[test]
+  fn no_key_until_syncr_gives_it() {
+    let set = |config| *lock(&CONFIG) = config;
+    assert_eq!(key(), Err(problem("locked", "")));
+    set(Some(Config { on: true, key: None, upload: true }));
+    assert_eq!(key(), Err(problem("no-key", "")));
+    set(Some(Config { on: true, key: Some(KEY.into()), upload: true }));
+    assert_eq!(key(), Ok(KEY.to_string()));
+    set(None); // locked again
+    assert_eq!(key(), Err(problem("locked", "")));
   }
 
   #[test]

@@ -3,7 +3,8 @@ import { isPcApp } from './platform'
 
 // The PC's problem log: everything said with console.error and console.warn, and the errors nobody
 // caught, in a small file on this PC (problem_log.rs writes it, and takes out what is private).
-// Called first by each of SyncR's own pages: main.tsx, quickCard.tsx, widgetMenu.tsx.
+// Called first by each of SyncR's own pages: main.tsx, quickCard.tsx, virustotalWindow.tsx,
+// widgetMenu.tsx.
 // Never a note's or an email's words in a console.error.
 
 const A_MINUTE = 60 // more in one minute: left out, so an endless failure costs nothing

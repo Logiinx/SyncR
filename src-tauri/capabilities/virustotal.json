@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "virustotal",
+  "platforms": ["windows"],
+  "description": "VirusTotal's window (virustotal.html): its own commands (on the file Explorer gave, never one it names), being dragged by its top, and the problem log, nothing else.",
+  "windows": [
+    "virustotal"
+  ],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "allow-virustotal-file",
+    "allow-virustotal-look",
+    "allow-virustotal-upload",
+    "allow-virustotal-close",
+    "allow-virustotal-size",
+    "allow-virustotal-page",
+    "allow-virustotal-settings",
+    "allow-note-problem"
+  ]
+}

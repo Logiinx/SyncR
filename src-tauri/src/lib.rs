@@ -637,7 +637,7 @@ pub fn run() {
     // Started again: Explorer's "Analyze with VirusTotal" or Send to (the files go to the phone), else
     // the window comes back
     .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-      if !virustotal::from_explorer(app, &args) && !phone_files::pc::from_explorer(app, &args, false) {
+      if !virustotal::from_explorer(app, &args, false) && !phone_files::pc::from_explorer(app, &args, false) {
         show_main(app);
       }
     }))
@@ -761,7 +761,10 @@ pub fn run() {
       virustotal::virustotal_file,
       virustotal::virustotal_look,
       virustotal::virustotal_upload,
-      virustotal::virustotal_stop,
+      virustotal::virustotal_close,
+      virustotal::virustotal_size,
+      virustotal::virustotal_settings,
+      virustotal::virustotal_config,
       virustotal::virustotal_page,
       virustotal::virustotal_menu,
       quick_card::quick_card_moment,
@@ -841,14 +844,14 @@ pub fn run() {
   // shows it once it has drawn its first screen (WindowControls.tsx), so it appears in place.
   // The pop-ups (reminders, the phone's own) place themselves (ReminderPopup.tsx), so they're left out, and so do the video
   // and Google Messages windows (window_place::OwnPlace: this plugin only writes to disk when the app quits cleanly), and
-  // the widgets' right-click menu (widget_menu.rs) and the quick card's box (quick_card.rs).
+  // the widgets' right-click menu (widget_menu.rs), the quick card's box (quick_card.rs) and VirusTotal's window (virustotal.rs).
   #[cfg(desktop)]
   let builder = {
     builder.plugin(
       tauri_plugin_window_state::Builder::default()
         .with_state_flags(window_place::flags())
         .skip_initial_state("main") // put back by window_place::restore (setup below)
-        .with_denylist(&["reminder-popup", "phone-popup", video_extensions::HOST, video_extensions::POPUP, video_window::VIDEO_WINDOW, messages_window::MESSAGES_WINDOW, widget_menu::MENU, quick_card::QUICK_CARD])
+        .with_denylist(&["reminder-popup", "phone-popup", video_extensions::HOST, video_extensions::POPUP, video_window::VIDEO_WINDOW, messages_window::MESSAGES_WINDOW, widget_menu::MENU, quick_card::QUICK_CARD, virustotal::WINDOW])
         .build(),
     )
   };
@@ -867,7 +870,7 @@ pub fn run() {
         phone_clipboard::pc::init(app.handle());
         // Started by Explorer's Send to: the files wait for the page
         phone_files::pc::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>(), true);
-        virustotal::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>());
+        virustotal::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>(), true);
 
         // Back to its saved size and place, still hidden (the page shows it)
         if let Some(window) = app.get_webview_window("main") {

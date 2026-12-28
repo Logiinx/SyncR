@@ -1,5 +1,4 @@
 import { invoke } from '@tauri-apps/api/core'
-import { decimal, t } from './i18n'
 import { gmailDownload } from './gmail'
 import type { MailAlert, MailFile } from './mailAlerts'
 import { isPcApp } from './platform'
@@ -16,19 +15,6 @@ const OPENABLE = /\.(pdf|txt|md|rtf|csv|docx|xlsx|pptx|odt|ods|odp|jpe?g|png|gif
 
 // (Windows drops trailing dots and spaces: "x.exe." is a program)
 export const canOpen = (file: MailFile) => OPENABLE.test(file.name.trim().replace(/[. ]+$/, ''))
-
-// 1234567 → "1.2 MB"
-export function fileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} ${t('B')}`
-  const units = [t('KB'), t('MB'), t('GB')]
-  let value = bytes / 1024
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit++
-  }
-  return `${value < 10 ? decimal(value, 1) : Math.round(value)} ${units[unit]}`
-}
 
 // The file as Gmail gives it (base64url text), from the message or downloaded apart. The
 // desktop app decodes it in Rust (lib.rs).
