@@ -20,6 +20,7 @@ import { showOutsideChange } from './outsideChange'
 import { colorMenuItems, tintStyle } from './cardColors'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { useCloseOutside } from './useCloseOutside'
+import { clickedText } from './clickedText'
 import { remindCard } from './remindMe'
 import ColorPicker, { currentTextColor, pickTextColor } from './ColorPicker'
 import { useFoldAnimation, useListItem } from './animations'
@@ -196,7 +197,7 @@ function Card({ card, autoFocus, onNewShown, onDelete, onImageDeleted, onPress, 
     if (!editor) return
     setEditing(true)
     editor.setEditable(true, false)
-    const pos = at && editor.view.posAtCoords(at)?.pos
+    const pos = at && clickedText(editor.view, at)
     if (pos !== undefined) editor.chain().focus().setTextSelection(pos).run()
     else editor.commands.focus('end')
   }

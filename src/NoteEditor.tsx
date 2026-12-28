@@ -19,6 +19,7 @@ import { showOutsideChange } from './outsideChange'
 import { endSession } from './noteHistory'
 import Toolbar from './Toolbar'
 import ContextMenu from './ContextMenu'
+import { clickedText } from './clickedText'
 import { Image, imageAt, imageMenuItems, imageSizeItem, imageSpot, type ImageSpot } from './image'
 import { OpenLinksOnClick } from './links'
 import { LinkPreviews, linkMenu } from './linkPreviews'
@@ -325,8 +326,8 @@ function NoteEditor({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
       e.preventDefault()
       // The menu works on the cell under the mouse, unless several cells are selected
       if (!(editor.state.selection instanceof CellSelection)) {
-        const pos = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })
-        if (pos) editor.chain().focus().setTextSelection(pos.pos).run()
+        const pos = clickedText(editor.view, { left: e.clientX, top: e.clientY })
+        if (pos !== undefined) editor.chain().focus().setTextSelection(pos).run()
       }
       setTableMenu({ x: e.clientX, y: e.clientY })
       return
