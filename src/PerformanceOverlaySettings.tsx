@@ -107,7 +107,7 @@ export default function PerformanceOverlaySection() {
           <SettingRow label={t('Always visible')} draws="always" desc={t('Also when another window covers the game.')} about={t('From the game’s first frames until it closes, over any window. A minimized game often draws nothing: “–”.')}>
             <input type="checkbox" checked={settings.always} onChange={(e) => savePerformanceOverlay({ always: e.target.checked })} />
           </SettingRow>
-          <SettingRow label={t('Hide from recordings')} desc={t('Videos and screenshots don’t show it.')}>
+          <SettingRow label={t('Hide from screen captures')} desc={t('Videos and screenshots don’t show it.')}>
             <input type="checkbox" checked={settings.hideFromCapture} onChange={(e) => savePerformanceOverlay({ hideFromCapture: e.target.checked })} />
           </SettingRow>
         </DrawnGroup>

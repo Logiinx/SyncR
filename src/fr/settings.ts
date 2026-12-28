@@ -709,7 +709,7 @@ export const settings = {
   'Also when another window covers the game.': 'Même quand une autre fenêtre couvre le jeu.',
   'From the game’s first frames until it closes, over any window. A minimized game often draws nothing: “–”.':
     'Des premières images du jeu à sa fermeture, par-dessus toute fenêtre. Un jeu réduit ne dessine souvent rien : « – ».',
-  'Hide from recordings': 'Masquer des enregistrements',
+  'Hide from screen captures': 'Masquer des captures d’écran',
   'Videos and screenshots don’t show it.': 'Ni les vidéos ni les captures d’écran ne le montrent.',
   'Shows, even in a window': 'S’affiche, même dans une fenêtre',
   'Never shows': 'Ne s’affiche jamais',
