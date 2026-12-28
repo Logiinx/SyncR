@@ -13249,6 +13249,11 @@ img[data-fade] {
   font: inherit;
 }
 
+/* The bar draws the frame: no second one inside, which windows give every focused field */
+.game-search-bar input:focus {
+  outline: none;
+}
+
 .game-search-clear {
   display: flex;
   color: var(--text-dim);
