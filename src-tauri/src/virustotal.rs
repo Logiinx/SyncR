@@ -154,7 +154,7 @@ pub struct Picked {
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Answer {
   /// `found` of `total` antivirus programs found something; checked: when (seconds, Unix)
-  Known { found: u64, total: u64, checked: Option<i64>, names: Vec<Found> },
+  Known { found: u64, total: u64, checked: Option<i64>, names: Vec<Found>, threat: Threat },
   Unknown { too_big: bool },
 }
 
@@ -162,6 +162,13 @@ pub enum Answer {
 pub struct Found {
   by: String,
   what: String,
+}
+
+/// VirusTotal's own summary of all those names: "trojan", "redline". Often only one of them, or none.
+#[derive(serde::Serialize, Debug, PartialEq, Default)]
+pub struct Threat {
+  category: Option<String>,
+  family: Option<String>,
 }
 
 /// why: "key" (refused), "limit" (too many requests), "offline", "file" (can't be read), "slow" (no
@@ -225,13 +232,25 @@ pub async fn virustotal_upload(app: AppHandle, id: u64) -> Result<Answer, Proble
   if !lock(&CONFIG).as_ref().is_some_and(|config| config.upload) {
     return Err(problem("other", "Uploading is off"));
   }
-  let path = job().as_ref().filter(|job| job.id == id).map(|job| job.path.clone()).ok_or_else(|| problem("stopped", ""))?;
+  let (path, hash) = job().as_ref().filter(|job| job.id == id).map(|job| (job.path.clone(), job.hash.clone())).ok_or_else(|| problem("stopped", ""))?;
   let tell = tell(&app, id);
   run(id, async move {
     let sent = tell.clone();
     let analysis = upload(API, &key, &path, BIGGEST_DIRECT, move |part| sent("uploading", part)).await?;
     tell("waiting", 0.0);
-    wait_for(API, &key, &analysis, ASK_AGAIN).await
+    result(API, &key, &analysis, hash.as_deref(), ASK_AGAIN).await
+  })
+  .await
+}
+
+/// A file VirusTotal knows, checked again by today's antivirus programs: it has it, nothing is uploaded
+#[tauri::command]
+pub async fn virustotal_rescan(id: u64) -> Result<Answer, Problem> {
+  let key = key()?;
+  let hash = job().as_ref().filter(|job| job.id == id).and_then(|job| job.hash.clone()).ok_or_else(|| problem("stopped", ""))?;
+  run(id, async move {
+    let analysis = rescan(API, &key, &hash).await?;
+    result(API, &key, &analysis, Some(&hash), ASK_AGAIN).await
   })
   .await
 }
@@ -520,14 +539,18 @@ async fn look(api: &str, key: &str, hash: &str, size: u64) -> Result<Answer, Pro
   match get(format!("{api}/files/{hash}"), key).await {
     Ok(body) => {
       let about = &body["data"]["attributes"];
-      Ok(known(&about["last_analysis_stats"], &about["last_analysis_results"], about["last_analysis_date"].as_i64()))
+      let summary = &about["popular_threat_classification"];
+      // Sorted, the most common first
+      let first = |list: &str| summary[list][0]["value"].as_str().map(str::to_string);
+      let threat = Threat { category: first("popular_threat_category"), family: first("popular_threat_name") };
+      Ok(known(&about["last_analysis_stats"], &about["last_analysis_results"], about["last_analysis_date"].as_i64(), threat))
     }
     Err(e) if e.why == "unknown" => Ok(Answer::Unknown { too_big: size > BIGGEST }),
     Err(e) => Err(e),
   }
 }
 
-fn known(stats: &Value, results: &Value, checked: Option<i64>) -> Answer {
+fn known(stats: &Value, results: &Value, checked: Option<i64>, threat: Threat) -> Answer {
   let count = |kind: &str| stats[kind].as_u64().unwrap_or_default();
   let found = count("malicious") + count("suspicious");
   let mut names: Vec<Found> = results
@@ -538,10 +561,28 @@ fn known(stats: &Value, results: &Value, checked: Option<i64>) -> Answer {
     .map(|(by, result)| Found { by: by.clone(), what: result["result"].as_str().unwrap_or_default().to_string() })
     .collect();
   names.sort_by_key(|name| name.by.to_lowercase());
-  Answer::Known { found, total: found + count("undetected") + count("harmless"), checked, names }
+  Answer::Known { found, total: found + count("undetected") + count("harmless"), checked, names, threat }
 }
 
-// The result of an upload, asked for until it's there
+async fn rescan(api: &str, key: &str, hash: &str) -> Result<String, Problem> {
+  // An empty request without its length is refused by some servers
+  let request = client().post(format!("{api}/files/{hash}/analyse")).timeout(Duration::from_secs(20)).header("content-length", "0");
+  analysis_number(&send(request, key).await?)
+}
+
+// The result of an analysis, then what VirusTotal calls the threat: only the file's own page has that.
+// Without it (too many requests, offline), the antivirus programs' names are enough.
+async fn result(api: &str, key: &str, analysis: &str, hash: Option<&str>, again: Duration) -> Result<Answer, Problem> {
+  let mut answer = wait_for(api, key, analysis, again).await?;
+  if let (Answer::Known { found: 1.., threat, .. }, Some(hash)) = (&mut answer, hash) {
+    if let Ok(Answer::Known { threat: summary, .. }) = look(api, key, hash, 0).await {
+      *threat = summary;
+    }
+  }
+  Ok(answer)
+}
+
+// The result of an analysis, asked for until it's there
 async fn wait_for(api: &str, key: &str, analysis: &str, again: Duration) -> Result<Answer, Problem> {
   for _ in 0..ASKS {
     tokio::time::sleep(again).await;
@@ -549,7 +590,7 @@ async fn wait_for(api: &str, key: &str, analysis: &str, again: Duration) -> Resu
       Ok(body) => {
         let about = &body["data"]["attributes"];
         if about["status"] == "completed" {
-          return Ok(known(&about["stats"], &about["results"], about["date"].as_i64()));
+          return Ok(known(&about["stats"], &about["results"], about["date"].as_i64(), Threat::default()));
         }
       }
       // It's sent already: a full minute or a short cut in the connection only means waiting
@@ -588,6 +629,10 @@ async fn upload(api: &str, key: &str, path: &Path, biggest_direct: u64, tell: im
   };
   let request = client().post(address).header("content-type", format!("multipart/form-data; boundary={line}")).body(reqwest::Body::wrap(body));
   let body = send(request, key).await.map_err(|e| if unread.load(Ordering::Relaxed) { problem("file", e.detail) } else { e })?;
+  analysis_number(&body)
+}
+
+fn analysis_number(body: &Value) -> Result<String, Problem> {
   // It goes in an address: nothing but its letters
   let id = body["data"]["id"].as_str().filter(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"+_=-".contains(&c)));
   id.map(str::to_string).ok_or_else(|| problem("other", "No analysis number"))
@@ -774,7 +819,41 @@ mod tests {
 
   fn three_of_63(checked: i64) -> Answer {
     let found = |by: &str, what: &str| Found { by: by.into(), what: what.into() };
-    Answer::Known { found: 3, total: 63, checked: Some(checked), names: vec![found("Abc", ""), found("Zed", "Trojan.X")] }
+    Answer::Known { found: 3, total: 63, checked: Some(checked), names: vec![found("Abc", ""), found("Zed", "Trojan.X")], threat: Threat::default() }
+  }
+
+  const SUMMARY: &str = r#"{"suggested_threat_label":"trojan.redline/x","popular_threat_category":[{"count":9,"value":"trojan"},{"count":2,"value":"pua"}],"popular_threat_name":[{"count":7,"value":"redline"}]}"#;
+
+  fn with_summary(answer: Answer) -> Answer {
+    let Answer::Known { found, total, checked, names, .. } = answer else { return answer };
+    Answer::Known { found, total, checked, names, threat: Threat { category: Some("trojan".into()), family: Some("redline".into()) } }
+  }
+
+  #[test]
+  fn a_rescan_asks_then_names_the_threat() {
+    let analysis = (200, r#"{"data":{"type":"analysis","id":"ab12=="}}"#.to_string());
+    let done = (200, format!(r#"{{"data":{{"attributes":{{"status":"completed","date":9,"stats":{RESULTS},"results":{NAMES}}}}}}}"#));
+    // The file's page may still show the old result: only its summary is taken
+    let page = (200, format!(r#"{{"data":{{"attributes":{{"last_analysis_date":1,"last_analysis_stats":{{"malicious":9}},"popular_threat_classification":{SUMMARY}}}}}}}"#));
+    let (api, asked) = server(vec![analysis, done.clone(), page, done, (429, String::new())]);
+    let quick = Duration::from_millis(1);
+    let number = block_on(rescan(&api, KEY, "abcd")).unwrap();
+    assert_eq!(block_on(result(&api, KEY, &number, Some("abcd"), quick)), Ok(with_summary(three_of_63(9))));
+    assert_eq!(block_on(result(&api, KEY, &number, Some("abcd"), quick)), Ok(three_of_63(9))); // no summary: still the result
+    let asked = asked.join().unwrap();
+    assert_eq!(asked[0].line, "post /files/abcd/analyse http/1.1");
+    assert_eq!(asked[0].head.matches("content-length: 0").count(), 1);
+    assert_eq!(asked[1].line, "get /analyses/ab12== http/1.1");
+    assert_eq!(asked[2].line, "get /files/abcd http/1.1");
+  }
+
+  #[test]
+  fn nothing_found_needs_no_name() {
+    let clean = (200, r#"{"data":{"attributes":{"status":"completed","date":9,"stats":{"undetected":70}}}}"#.to_string());
+    let (api, asked) = server(vec![clean]);
+    let answer = block_on(result(&api, KEY, "a", Some("abcd"), Duration::from_millis(1)));
+    assert_eq!(answer, Ok(Answer::Known { found: 0, total: 70, checked: Some(9), names: vec![], threat: Threat::default() }));
+    assert_eq!(asked.join().unwrap().len(), 1);
   }
 
   #[test]
@@ -793,6 +872,9 @@ mod tests {
     assert_eq!(block_on(look(&api, KEY, "abcd", 1)), Ok(three_of_63(5)));
     let asked = asked.join().unwrap();
     assert_eq!(asked[0].line, "get /files/abcd http/1.1");
+    let (api, asked) = server(vec![(200, format!(r#"{{"data":{{"attributes":{{"last_analysis_date":5,"last_analysis_stats":{RESULTS},"last_analysis_results":{NAMES},"popular_threat_classification":{SUMMARY}}}}}}}"#))]);
+    assert_eq!(block_on(look(&api, KEY, "abcd", 1)), Ok(with_summary(three_of_63(5))));
+    let asked = asked.join().unwrap();
     assert!(asked[0].head.contains(&format!("x-apikey: {KEY}")));
   }
 

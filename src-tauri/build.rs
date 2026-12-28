@@ -62,6 +62,7 @@ fn main() {
     "virustotal_file",
     "virustotal_look",
     "virustotal_upload",
+    "virustotal_rescan",
     "virustotal_close",
     "virustotal_size",
     "virustotal_settings",

@@ -3901,6 +3901,19 @@ button {
   font-weight: 600;
 }
 
+.virustotal-threat {
+  margin-top: 2px;
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.virustotal .virustotal-old {
+  color: var(--warn);
+  font-size: 13px;
+}
+
 .virustotal-main small {
   display: block;
   margin-top: 2px;

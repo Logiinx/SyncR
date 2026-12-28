@@ -12,10 +12,10 @@ vi.mock('../src/i18n', () => ({
   locale: () => 'en-GB',
 }))
 
-const { verdict, verdictDetail, verdictTitle } = await import('../src/virustotalAnswer')
+const { isOld, threatText, verdict, verdictDetail, verdictTitle } = await import('../src/virustotalAnswer')
 
 const now = Math.floor(Date.now() / 1000)
-const answer = (found: number, total: number, checked: number | null = now) => ({ kind: 'known' as const, found, total, checked, names: [] })
+const answer = (found: number, total: number, checked: number | null = now) => ({ kind: 'known' as const, found, total, checked, names: [], threat: { category: null, family: null } })
 
 it('never says "Nothing found" when no antivirus answered', () => {
   expect(verdict(answer(0, 0))).toBe('none')
@@ -34,4 +34,39 @@ it('leaves the date out when there is none, or it is still to come (a wrong cloc
   expect(verdictDetail(answer(0, 71, null))).toBe('checked by 71 antivirus programs')
   expect(verdictDetail(answer(0, 71, now + 3600))).toBe('checked by 71 antivirus programs')
   expect(verdictDetail(answer(2, 71, null))).toBe(null)
+})
+
+it('a result is old after a month', () => {
+  expect(isOld(answer(0, 71, now - 29 * 86_400))).toBe(false)
+  expect(isOld(answer(0, 71, now - 31 * 86_400))).toBe(true)
+  expect(isOld(answer(3, 71, now - 31 * 86_400))).toBe(true)
+  expect(isOld(answer(0, 71, null))).toBe(false)
+  expect(isOld(answer(0, 0, now - 31 * 86_400))).toBe(false) // no result at all
+})
+
+const bad = (names: string[], category: string | null = null, family: string | null = null, found = names.length) => ({
+  ...answer(found, 71),
+  names: names.map((what, i) => ({ by: ['Bkav', 'Kaspersky', 'Zed', 'Avast', 'AVG'][i], what })),
+  threat: { category, family },
+})
+
+it('names what was found', () => {
+  expect(threatText(bad(['a', 'b'], 'trojan', 'emotet'))).toBe('Trojan · Emotet')
+  expect(threatText(bad(['a'], 'trojan'))).toBe('Trojan')
+  expect(threatText(bad(['a'], null, 'emotet'))).toBe('Emotet')
+  expect(threatText(bad(['a'], 'rootkit'))).toBe('Rootkit') // not in our list
+  expect(threatText(answer(0, 71))).toBe(null)
+})
+
+it('says infostealer when several names do', () => {
+  expect(threatText(bad(['Trojan-PSW.Win32.RedLine', 'PWS:Win32/X', 'Infostealer.Gen'], 'trojan', 'redline', 43))).toBe('Infostealer · Redline')
+  expect(threatText(bad(['PWS:Win32/X', 'Infostealer.Gen'], 'trojan', 'redline', 43))).toBe('Trojan · Redline')
+  expect(threatText(bad(['a', 'b', 'c', 'Win32:PWSX-gen [Trj]', 'Win32:PWSX-gen [Trj]'], 'trojan', null, 5))).toBe('Trojan')
+  expect(threatText(bad(['Stealer', 'Stealer', 'Stealer'], 'ransomware'))).toBe('Ransomware')
+})
+
+it('without a summary, gives one antivirus’s name', () => {
+  expect(threatText(bad(['W32.AI', 'HEUR:X']))).toBe('HEUR:X (Kaspersky)')
+  expect(threatText(bad(['W32.AI', '']))).toBe('W32.AI (Bkav)')
+  expect(threatText(bad(['', '']))).toBe(null)
 })

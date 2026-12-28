@@ -761,6 +761,7 @@ pub fn run() {
       virustotal::virustotal_file,
       virustotal::virustotal_look,
       virustotal::virustotal_upload,
+      virustotal::virustotal_rescan,
       virustotal::virustotal_close,
       virustotal::virustotal_size,
       virustotal::virustotal_settings,

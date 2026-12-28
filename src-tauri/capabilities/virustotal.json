@@ -11,6 +11,7 @@
     "allow-virustotal-file",
     "allow-virustotal-look",
     "allow-virustotal-upload",
+    "allow-virustotal-rescan",
     "allow-virustotal-close",
     "allow-virustotal-size",
     "allow-virustotal-page",

@@ -11,9 +11,10 @@ import ErrorBox from './ErrorBox'
 import { fileSize } from './fileSize'
 import { percentText, readLanguageAgain, t, useLanguage } from './i18n'
 import { startProblemLog } from './problemLog'
+import { fillIn } from './richText'
 import { setUpScrollbars } from './scrollbars'
 import Spinner from './Spinner'
-import { type Answer, type Known, type Problem, problemText, verdict, verdictDetail, verdictTitle } from './virustotalAnswer'
+import { type Answer, type Known, type Problem, checkedWhen, isOld, problemText, threatText, verdict, verdictDetail, verdictTitle } from './virustotalAnswer'
 import VirusTotalLogo from './VirusTotalLogo'
 import { whenDrawn } from './whenDrawn'
 
@@ -56,9 +57,9 @@ function VirusTotal() {
   const [view, setView] = useState<View>({ at: 'looking', part: 0 })
   const problem = useRef<Problem['why'] | null>(null) // the one shown, for virusTotalReady
 
-  const run = useCallback((id: number, command: 'virustotal_look' | 'virustotal_upload') => {
+  const run = useCallback((id: number, command: 'virustotal_look' | 'virustotal_upload' | 'virustotal_rescan') => {
     problem.current = null
-    setView({ at: command === 'virustotal_look' ? 'looking' : 'uploading', part: 0 })
+    setView(command === 'virustotal_rescan' ? { at: 'waiting' } : { at: command === 'virustotal_look' ? 'looking' : 'uploading', part: 0 })
     invoke<Answer>(command, { id }).then(
       (answer) => id === showing && setView({ at: 'answer', answer }),
       (error: Problem | string) => {
@@ -104,7 +105,13 @@ function VirusTotal() {
   if (!file) return null
   return (
     <Frame>
-      <Content file={file} view={view} look={() => run(file.id, 'virustotal_look')} upload={() => run(file.id, 'virustotal_upload')} />
+      <Content
+        file={file}
+        view={view}
+        look={() => run(file.id, 'virustotal_look')}
+        upload={() => run(file.id, 'virustotal_upload')}
+        rescan={() => run(file.id, 'virustotal_rescan')}
+      />
     </Frame>
   )
 }
@@ -145,7 +152,7 @@ function Frame({ children }: { children: ReactNode }) {
   )
 }
 
-function Content({ file, view, look, upload }: { file: Picked; view: View; look: () => void; upload: () => void }) {
+function Content({ file, view, look, upload, rescan }: { file: Picked; view: View; look: () => void; upload: () => void; rescan: () => void }) {
   const name = file.name
   switch (view.at) {
     case 'looking':
@@ -179,7 +186,7 @@ function Content({ file, view, look, upload }: { file: Picked; view: View; look:
       )
     }
     case 'answer':
-      return view.answer.kind === 'known' ? <Result file={file} answer={view.answer} look={look} /> : <Unknown file={file} tooBig={view.answer.tooBig} upload={upload} />
+      return view.answer.kind === 'known' ? <Result file={file} answer={view.answer} rescan={rescan} /> : <Unknown file={file} tooBig={view.answer.tooBig} upload={upload} />
   }
 }
 
@@ -202,19 +209,24 @@ const Progress = ({ text, part }: { text: string; part: number }) => (
   </div>
 )
 
-// The shield, what it means, and the file's name with more about it
-const Main = ({ icon, title, name, more }: { icon: ReactNode; title: string; name: string; more: string | null }) => (
+// The shield, what it means, what was found, and the file's name with more about it
+const Main = ({ icon, title, threat, name, more }: { icon: ReactNode; title: string; threat?: string | null; name: string; more: ReactNode }) => (
   <div className="virustotal-main">
     {icon}
     <div>
       <h2>{title}</h2>
-      <small><bdi>{name}</bdi>{more && ` · ${more}`}</small>
+      {threat && <div className="virustotal-threat">{threat}</div>}
+      <small><bdi>{name}</bdi>{more && <> · {more}</>}</small>
     </div>
   </div>
 )
 
-function Result({ file, answer, look }: { file: Picked; answer: Known; look: () => void }) {
+// Rescan stays on the right, blue when it's what to do (user: the buttons never change places)
+function Result({ file, answer, rescan }: { file: Picked; answer: Known; rescan: () => void }) {
   const result = verdict(answer)
+  const old = isOld(answer)
+  const detail = verdictDetail(answer)
+  const when = checkedWhen(answer)
   const icon = {
     bad: <ShieldAlert size={26} color="var(--error)" />,
     clean: <ShieldCheck size={26} color="var(--text-green)" />,
@@ -222,7 +234,7 @@ function Result({ file, answer, look }: { file: Picked; answer: Known; look: () 
   }[result]
   return (
     <>
-      <Main icon={icon} title={verdictTitle(answer)} name={file.name} more={verdictDetail(answer)} />
+      <Main icon={icon} title={verdictTitle(answer)} threat={threatText(answer)} name={file.name} more={old && detail && when ? fillIn(detail, when, <span className="virustotal-old">{when}</span>) : detail} />
       {answer.names.length > 0 && (
         <ul className="virustotal-found">
           {answer.names.map(({ by, what }) => (
@@ -233,9 +245,10 @@ function Result({ file, answer, look }: { file: Picked; answer: Known; look: () 
           ))}
         </ul>
       )}
+      {old && <p className="virustotal-old">{t('This result is old: antivirus programs may know more now.')}</p>}
       <div className="dialog-buttons">
-        {result === 'none' && <button onClick={look}>{t('Try again')}</button>}
         <button onClick={() => void invoke('virustotal_page', { id: file.id }).catch(console.error)}>{t('Open its page')}</button>
+        <button className={old || result === 'none' ? 'primary' : undefined} onClick={rescan}>{t('Rescan')}</button>
       </div>
     </>
   )
