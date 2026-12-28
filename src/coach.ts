@@ -111,6 +111,13 @@ export function forgetGame(exe: string) {
 
 export const gameName = (game: CoachGame) => game.name ?? game.exe.replace(/\.exe$/i, '')
 
+// How a game shows in every list: the coach's name and icon for it (its window's title says more than
+// its file), else the ones it was added with, else its file's name
+export function gameLook(exe: string, coach: CoachGame[], added?: { name: string; icons: Icons }) {
+  const known = coach.find((game) => sameExe(game.exe, exe))
+  return { name: known?.name ?? added?.name ?? gameName({ exe }), icons: { ...added?.icons, ...known?.icons } }
+}
+
 const goalOf = (game: CoachGame) => (game.highest ? 'highest' : `${settings.least}-${settings.ideal}`)
 
 // Its result. None: not known yet, also after its goal has changed.

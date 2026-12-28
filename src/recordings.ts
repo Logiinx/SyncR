@@ -1,5 +1,5 @@
 import type { Icons } from './appIcons'
-import { gameName, type CoachGame } from './coach'
+import { gameLook, type CoachGame } from './coach'
 import { invoke } from './invoke'
 import { sameExe } from './openApps'
 import type { LeftOutGame } from './performanceOverlay'
@@ -26,12 +26,11 @@ export interface RecordedGame {
 const same = (exe: string) => (game: { exe: string }) => sameExe(game.exe, exe)
 
 // The games saved, then those never recorded that have nothing saved. kept: others that stay in the
-// list for now. Their names and icons: the coach's, else as they were added, else the file's name.
+// list for now.
 export function recordedGames(saved: Recordings['games'], never: LeftOutGame[], coach: CoachGame[], kept: LeftOutGame[] = []): RecordedGame[] {
   const line = (exe: string, about?: Recordings['games'][number]): RecordedGame => {
-    const [known, added] = [coach.find(same(exe)), [...never, ...kept].find(same(exe))]
-    const name = known?.name ?? added?.name ?? gameName({ exe })
-    return { exe, name, icons: { ...added?.icons, ...known?.icons }, saved: about, never: never.some(same(exe)) }
+    const added = [...never, ...kept].find(same(exe))
+    return { exe, ...gameLook(exe, coach, added), saved: about, never: never.some(same(exe)) }
   }
   const lines = saved.map((game) => line(/\.exe$/i.test(game.name) ? game.name : `${game.name}.exe`, game))
   for (const { exe } of [...never, ...kept]) if (!lines.some(same(exe))) lines.push(line(exe))

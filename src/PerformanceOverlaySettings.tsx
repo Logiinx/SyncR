@@ -5,6 +5,7 @@ import { HelperMark } from './AdminHelperButton'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
+import { gameLook, useCoachGames } from './coach'
 import CoachSettings from './CoachSettings'
 import RecordingSettings from './RecordingSettings'
 import ShortcutRow from './ShortcutRow'
@@ -188,23 +189,27 @@ function ReadingTicks({ settings }: { settings: PerformanceOverlaySettings }) {
 // The exceptions, both ways: a line per app, its switch, and Add
 function OverlayApps() {
   const apps = useOverlayApps()
+  const games = useCoachGames()
   const { onMenu, deleteMenu } = useDeleteMenu(deleteOverlayApp)
   // The apps running now give the list the icon sizes it misses (SyncR's scale or a screen changed)
   useEffect(() => void readAppsToAdd().catch(console.error), [])
   return (
     <>
-      {apps.map((app, index) => (
-        <AppRuleLine
-          key={app.id}
-          icon={<AppIcon app={app} size={ICON_SIZES.list} letter />}
-          name={app.name}
-          detail={app.on ? t('Shows, even in a window') : t('Never shows')}
-          on={app.on}
-          onChange={(on) => switchOverlayApp(app.id, on)}
-          onMenu={onMenu(app.id)}
-          color={appColor(index)}
-        />
-      ))}
+      {apps.map((app, index) => {
+        const look = gameLook(app.exe, games, app) // named as in "Your games"
+        return (
+          <AppRuleLine
+            key={app.id}
+            icon={<AppIcon app={look} size={ICON_SIZES.list} letter />}
+            name={look.name}
+            detail={app.on ? t('Shows, even in a window') : t('Never shows')}
+            on={app.on}
+            onChange={(on) => switchOverlayApp(app.id, on)}
+            onMenu={onMenu(app.id)}
+            color={appColor(index)}
+          />
+        )
+      })}
       <AddAppRow
         desc={t('To always show it there, or never.')}
         about={t('Full screen games are found on their own: this list is for the others, and for games where you don’t want it (switch off). In a window, it sits in the window’s corner. For a file, choose the game’s own program, not its launcher. The list is synced, as a backup.')}
