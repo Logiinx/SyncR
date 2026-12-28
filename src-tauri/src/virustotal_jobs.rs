@@ -1,13 +1,17 @@
 // The files the VirusTotal module (virustotal.rs) is working on, and how far each one is. One of them is in
 // its window. Leaving the window (closed, or taken by another file) stops a lookup, but not an upload or a
 // check at VirusTotal: those go on, and a card in the pop-up (virustotalCards.ts) tells the result.
-// Kept while SyncR runs only.
+// Settings → VirusTotal lists what goes on and the last results. Kept while SyncR runs only.
 
 use crate::virustotal::{shown_name, Answer, Problem};
+use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::SystemTime;
+
+// Results kept for Settings' list
+const KEPT: usize = 20;
 
 /// How far it is, as the pages get it (parts: 0 to 1)
 #[derive(serde::Serialize, Clone, Debug, PartialEq)]
@@ -32,6 +36,8 @@ pub struct Job {
   pub stage: Stage,
   version: Version,
   card: Option<u64>, // it has a card in the pop-up, since then (ms, Unix)
+  at: u64,           // the upload, the check or the result: since when (ms, Unix)
+  listed: bool,      // its result is worth keeping: an answer, or what stopped an upload or a check
 }
 
 impl Job {
@@ -42,6 +48,16 @@ impl Job {
   // Not stopped by leaving the window
   fn goes_on(&self) -> bool {
     matches!(self.stage, Stage::Uploading { .. } | Stage::Waiting)
+  }
+
+  // Its result, in Settings' list
+  fn kept(&self) -> bool {
+    self.listed && matches!(self.stage, Stage::Answer { .. } | Stage::Problem { .. })
+  }
+
+  pub fn begin(&mut self, stage: Stage) {
+    self.stage = stage;
+    self.at = now();
   }
 }
 
@@ -99,16 +115,19 @@ impl Jobs {
   pub fn give(&mut self, path: PathBuf) {
     let version = version(&path);
     let same = |job: &&Job| job.path == path && job.version == version;
-    let unseen = |job: &Job| matches!(job.stage, Stage::Answer { .. }) && Some(job.id) != self.in_window;
+    let unseen = |job: &Job| matches!(job.stage, Stage::Answer { .. }) && job.card.is_some() && Some(job.id) != self.in_window;
     let back = self.list.iter().filter(same).find(|job| job.goes_on() || unseen(job)).map(|job| job.id);
     if back.is_some_and(|id| self.show(id)) {
       return;
     }
     self.leave();
-    self.list.retain(|job| job.path != path || job.goes_on());
+    // Its last result stays in the list until the new one (finish), but not its card
+    for job in self.list.iter_mut().filter(|job| job.path == path && !job.goes_on()) {
+      job.card = None;
+    }
     self.last += 1;
     let id = self.last;
-    self.list.push(Job { id, path, hash: None, stop: Arc::default(), running: None, stage: Stage::New, version, card: None });
+    self.list.push(Job { id, path, hash: None, stop: Arc::default(), running: None, stage: Stage::New, version, card: None, at: now(), listed: false });
     self.in_window = Some(id);
   }
 
@@ -131,7 +150,7 @@ impl Jobs {
     let Some(job) = self.get(id) else { return };
     if matches!(job.stage, Stage::Uploading { .. }) {
       job.card = Some(now());
-    } else if !job.goes_on() {
+    } else if !job.goes_on() && !job.kept() {
       self.remove(id);
     }
   }
@@ -158,6 +177,7 @@ impl Jobs {
     // Uploaded: too late for Cancel. The next card is the result's.
     if matches!(stage, Stage::Waiting) {
       job.card = None;
+      job.at = now();
     }
     job.stage = stage;
     had_card
@@ -170,11 +190,26 @@ impl Jobs {
     if job.goes_on() && !told {
       job.card = Some(now());
     }
+    job.listed = job.goes_on() || result.is_ok();
+    job.at = now();
     job.running = None;
     job.stage = match result {
       Ok(answer) => Stage::Answer { answer },
       Err(problem) => Stage::Problem { problem },
     };
+    if job.listed {
+      let path = job.path.clone();
+      self.list.retain(|job| job.id == id || job.path != path || job.goes_on());
+      self.forget_oldest();
+    }
+  }
+
+  fn forget_oldest(&mut self) {
+    let mut kept: Vec<_> = self.list.iter().filter(|job| job.kept() && job.card.is_none() && self.in_window != Some(job.id)).map(|job| (Reverse(job.at), Reverse(job.id))).collect();
+    kept.sort_unstable();
+    for (_, Reverse(id)) in kept.into_iter().skip(KEPT) {
+      self.remove(id);
+    }
   }
 
   /// The window is in front: its file needs no card. True: it had one.
@@ -182,19 +217,23 @@ impl Jobs {
     self.shown().is_some_and(|job| job.card.take().is_some())
   }
 
-  /// A card closed, or faded: an upload goes on without it
+  /// A card closed, or faded: an upload goes on without it, a result stays in Settings' list
   pub fn card_closed(&mut self, id: u64) {
-    let shown = self.in_window == Some(id);
-    let Some(job) = self.get(id) else { return };
-    job.card = None;
-    if !shown && !job.goes_on() {
-      self.remove(id);
+    if let Some(job) = self.get(id) {
+      job.card = None;
     }
   }
 
   pub fn cards(&self) -> Vec<Card> {
     let card = |job: &Job| Some(Card { id: job.id, name: shown_name(&job.path), at: job.card?, view: job.stage.clone() });
     self.list.iter().filter_map(card).collect()
+  }
+
+  /// Settings' list: what goes on first, then the results, the newest first
+  pub fn files(&self) -> Vec<Card> {
+    let mut files: Vec<_> = self.list.iter().filter(|job| job.goes_on() || job.kept()).collect();
+    files.sort_by_key(|job| (!job.goes_on(), Reverse((job.at, job.id))));
+    files.iter().map(|job| Card { id: job.id, name: shown_name(&job.path), at: job.at, view: job.stage.clone() }).collect()
   }
 }
 
@@ -226,6 +265,62 @@ mod tests {
     jobs.cards().iter().map(|card| card.id).collect()
   }
 
+  fn files(jobs: &Jobs) -> Vec<u64> {
+    jobs.files().iter().map(|file| file.id).collect()
+  }
+
+  #[test]
+  fn the_list_has_what_goes_on_then_the_results() {
+    // Only looked up so far: not in it, and gone once left
+    let (mut jobs, a) = with("a", Stage::Looking { part: 0.5 });
+    assert!(files(&jobs).is_empty());
+    jobs.finish(a, answer(), true);
+    let b = give(&mut jobs, "b", UPLOADING);
+    let c = give(&mut jobs, "c", Stage::Waiting);
+    jobs.get(b).unwrap().at = 1;
+    assert_eq!(files(&jobs), [c, b, a]);
+    jobs.finish(c, Err(Problem { why: "slow", detail: String::new() }), true);
+    jobs.get(c).unwrap().at += 5;
+    jobs.leave();
+    assert_eq!(files(&jobs), [b, c, a]);
+    assert!(jobs.show(a)); // a click on it
+    jobs.leave();
+    assert_eq!(files(&jobs), [b, c, a]);
+    // A lookup that failed: its window said so
+    let d = give(&mut jobs, "d", Stage::Looking { part: 0.5 });
+    jobs.finish(d, Err(Problem { why: "offline", detail: String::new() }), true);
+    assert_eq!(files(&jobs), [b, c, a]);
+    jobs.leave();
+    assert!(jobs.get(d).is_none());
+  }
+
+  #[test]
+  fn one_result_for_each_file() {
+    let (mut jobs, first) = with("a", Stage::Looking { part: 0.5 });
+    jobs.finish(first, answer(), true);
+    // Looked up again, then left before the answer: the last result stays
+    let stopped = give(&mut jobs, "a", Stage::Looking { part: 0.5 });
+    assert_ne!(stopped, first);
+    jobs.leave();
+    assert_eq!(files(&jobs), [first]);
+    let second = give(&mut jobs, "a", Stage::Looking { part: 0.5 });
+    jobs.finish(second, answer(), true);
+    assert_eq!(files(&jobs), [second]);
+  }
+
+  #[test]
+  fn only_the_last_results_are_kept() {
+    let (mut jobs, upload) = with("upload", UPLOADING);
+    let mut last = 0;
+    for n in 0..KEPT + 5 {
+      last = give(&mut jobs, &format!("file {n}"), Stage::Looking { part: 0.5 });
+      jobs.finish(last, answer(), true);
+    }
+    let files = files(&jobs);
+    assert_eq!(files[..2], [upload, last]);
+    assert_eq!(files.len(), 1 + KEPT + 1); // and the one in the window
+  }
+
   #[test]
   fn closing_stops_a_lookup_only() {
     for stage in [Stage::New, Stage::Looking { part: 0.5 }] {
@@ -255,7 +350,8 @@ mod tests {
     assert!(!jobs.step(id, UPLOADING)); // too late
     assert_eq!(jobs.cards()[0].view, Stage::Answer { answer: answer().unwrap() });
     jobs.card_closed(id);
-    assert!(jobs.get(id).is_none());
+    assert!(cards(&jobs).is_empty());
+    assert_eq!(files(&jobs), [id]); // Settings still shows it
   }
 
   #[test]
@@ -303,10 +399,10 @@ mod tests {
     jobs.give("b".into());
     assert_eq!(jobs.shown().unwrap().id, b);
     assert_eq!(cards(&jobs), [a]); // the window left it
-    // One seen: looked up again
+    // One seen: looked up again, its last result in the list meanwhile
     jobs.give("b".into());
     assert_ne!(jobs.shown().unwrap().id, b);
-    assert!(jobs.get(b).is_none() && jobs.get(a).is_some());
+    assert_eq!(files(&jobs), [a, b]);
   }
 
   #[test]

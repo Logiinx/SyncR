@@ -34,7 +34,9 @@ export type View =
   | { at: 'problem'; problem: Problem }
 
 // 'none': no antivirus gave an answer (an analysis cut short), which must never read as "nothing found"
-export function verdict({ found, total }: Known): 'bad' | 'clean' | 'none' {
+export type Tone = 'bad' | 'clean' | 'none'
+
+export function verdict({ found, total }: Known): Tone {
   if (found > 0) return 'bad'
   return total > 0 ? 'clean' : 'none'
 }
@@ -106,6 +108,15 @@ export function verdictDetail(answer: Known) {
 }
 
 export const checkedBy = ({ total }: Known) => plural(total, 'checked by {n} antivirus program', 'checked by {n} antivirus programs')
+
+// How it ended, in a few words. null: not yet.
+export function outcome(view: View): { tone: Tone; title: string; threat?: string | null } | null {
+  if (view.at === 'problem') return { tone: 'none', title: problemText(view.problem).title }
+  if (view.at !== 'answer') return null
+  const { answer } = view
+  if (answer.kind === 'unknown') return { tone: 'none', title: t('Not known yet') }
+  return { tone: verdict(answer), title: verdictTitle(answer), threat: threatText(answer) }
+}
 
 // key: fixed in Settings, not by trying again
 export function problemText({ why }: Problem): { title: string; detail?: string; key?: boolean } {

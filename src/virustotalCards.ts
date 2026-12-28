@@ -6,7 +6,8 @@ import { type View, verdict } from './virustotalAnswer'
 
 // VirusTotal's cards in the PC pop-up (VirusTotalPopup.tsx): an upload whose window was closed, and a
 // result nobody saw yet. Rust keeps them (virustotal_jobs.rs) and says when they change; the pop-up and
-// the main window (is the pop-up needed) then ask for them. Files' names are never saved on this PC.
+// the main window (is the pop-up needed) then ask for them. The list in Settings (VirusTotalFiles.tsx)
+// comes the same way. Files' names are never saved on this PC.
 
 export interface VirusTotalCard {
   id: number
@@ -15,33 +16,42 @@ export interface VirusTotalCard {
   view: View
 }
 
-let cards: VirusTotalCard[] = []
-let started = false
-let asked = 0 // only the newest answer counts
-const listeners = new Set<() => void>()
+// A list Rust keeps, asked for again when it says so, while something shows it
+function rustList(command: string, event: string) {
+  let list: VirusTotalCard[] = []
+  let started = false
+  let asked = 0 // only the newest answer counts
+  const listeners = new Set<() => void>()
 
-async function load() {
-  const ask = ++asked
-  const now = await invoke<VirusTotalCard[]>('virustotal_cards')
-  if (ask !== asked || JSON.stringify(now) === JSON.stringify(cards)) return
-  cards = now
-  listeners.forEach((listener) => listener())
+  async function load() {
+    const ask = ++asked
+    const now = await invoke<VirusTotalCard[] | null>(command)
+    if (!now || ask !== asked || JSON.stringify(now) === JSON.stringify(list)) return
+    list = now
+    listeners.forEach((listener) => listener())
+  }
+  const refresh = () => {
+    if (listeners.size > 0) void load().catch(console.error)
+  }
+
+  function subscribe(listener: () => void) {
+    listeners.add(listener)
+    if (started) refresh()
+    else if (isPcApp()) {
+      started = true
+      // Asked once it listens: a change in between isn't missed
+      listen(event, refresh).then(refresh, console.error)
+    }
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+  return () => useSyncExternalStore(subscribe, () => list)
 }
 
-function subscribe(listener: () => void) {
-  if (!started && isPcApp()) {
-    started = true
-    const refresh = () => void load().catch(console.error)
-    // Asked once it listens: a change in between isn't missed
-    listen('virustotal-cards', refresh).then(refresh, console.error)
-  }
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-export const useVirusTotalCards = () => useSyncExternalStore(subscribe, () => cards)
+export const useVirusTotalCards = rustList('virustotal_cards', 'virustotal-cards')
+// Settings → VirusTotal: what goes on, then the last results. at: since when.
+export const useVirusTotalFiles = rustList('virustotal_files', 'virustotal-files')
 
 const act = (command: string) => (id: number) => void invoke(command, { id }).catch(console.error)
 export const openVirusTotalCard = act('virustotal_open') // its window, with that file

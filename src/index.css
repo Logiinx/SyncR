@@ -3845,6 +3845,55 @@ button {
 /* VirusTotal's window (virustotalWindow.tsx, mockup virustotal-module.html 1A): the box fills it, Windows
    draws its edge and round corners (virustotal.rs) */
 .virustotal-page,
+/* Settings → VirusTotal → Files (VirusTotalFiles.tsx, mockup virustotal-files.html 1B) */
+.virustotal-files:focus {
+  outline: none; /* only holds the focus once a line is gone */
+}
+
+.virustotal-files-none {
+  margin: 6px 0;
+  color: var(--text-dim);
+  font-size: 0.9em;
+}
+
+.virustotal-file-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+}
+
+/* Nothing beside it: the whole line opens its window */
+.settings-page .virustotal-file > .virustotal-file-open:last-child {
+  flex: 1;
+}
+
+.virustotal-file-open > svg {
+  flex-shrink: 0;
+}
+
+.virustotal-file-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.virustotal-file-name {
+  display: flex;
+  white-space: pre; /* a space where it's split stays */
+}
+
+.virustotal-file-name > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.virustotal-file .phone-send-bar {
+  display: block;
+}
+
 .virustotal-page body {
   overflow: hidden;
   background: var(--bg-overlay);

@@ -67,6 +67,7 @@ fn main() {
     "virustotal_cancel",
     "virustotal_open",
     "virustotal_cards",
+    "virustotal_files",
     "virustotal_card_closed",
     "virustotal_size",
     "virustotal_settings",

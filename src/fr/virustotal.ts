@@ -1,4 +1,4 @@
-// VirusTotal: its page in Settings (VirusTotalSettings.tsx, virustotal.ts), then its window
+// VirusTotal: its page in Settings (VirusTotalSettings.tsx, VirusTotalFiles.tsx, virustotal.ts), then its window
 // and cards in the pop-up (virustotalWindow.tsx, VirusTotalPopup.tsx, virustotalAnswer.ts)
 export const virustotal = {
   VirusTotal: 'VirusTotal',
@@ -23,6 +23,11 @@ export const virustotal = {
   'Uploads are shared with its partners.': 'Ses partenaires reçoivent les envois.',
   'Ask to upload': 'Demander l’envoi',
   'Never upload': 'Ne jamais envoyer',
+  'Files|VirusTotal': 'Fichiers',
+  'No file checked since SyncR started.': 'Aucun fichier vérifié depuis le démarrage de SyncR.',
+  'Uploading · {percent}': 'Envoi · {percent}',
+  'VirusTotal is checking it': 'VirusTotal le vérifie',
+  'VirusTotal is checking it · for {n} min': 'VirusTotal le vérifie · depuis {n} min',
 
   '{n} of {total} found something|one': '{n} sur {total} a trouvé quelque chose',
   '{n} of {total} found something': '{n} sur {total} ont trouvé quelque chose',

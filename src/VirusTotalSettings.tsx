@@ -5,11 +5,12 @@ import { openLink } from './links'
 import SecretField from './SecretField'
 import { ModuleSwitch, SettingRow } from './SettingsCard'
 import { isKey, saveKey, saveVirusTotal, useVirusTotal } from './virustotal'
+import VirusTotalFiles from './VirusTotalFiles'
 
 const KEY_PAGE = 'https://www.virustotal.com/gui/my-apikey'
 
 // Settings → VirusTotal (virustotal.ts; mockup virustotal-module.html): on or off, the user's key,
-// and what happens with a file VirusTotal doesn't know. "Open settings" in its window opens it.
+// what happens with a file VirusTotal doesn't know, and the files being checked. "Open settings" in its window opens it.
 export default function VirusTotalSection() {
   const settings = useVirusTotal()
   return (
@@ -30,6 +31,7 @@ export default function VirusTotalSection() {
             <option value="never">{t('Never upload')}</option>
           </select>
         </SettingRow>
+        {settings.on && <VirusTotalFiles />}
       </fieldset>
     </>
   )

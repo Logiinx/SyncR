@@ -768,6 +768,7 @@ pub fn run() {
       virustotal::virustotal_cancel,
       virustotal::virustotal_open,
       virustotal::virustotal_cards,
+      virustotal::virustotal_files,
       virustotal::virustotal_card_closed,
       virustotal::virustotal_size,
       virustotal::virustotal_settings,

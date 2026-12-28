@@ -5,7 +5,7 @@
 // The answer shows in a small window with a page of its own (virustotal.html, virustotalWindow.tsx). That
 // page never gives a path: it can only act on a file Explorer gave, by its number. Nor does it see the key.
 // Closed, or taken by another file, an upload and a check go on (virustotal_jobs.rs): the pop-up tells the
-// result (virustotalCards.ts), and brings the window back.
+// result (virustotalCards.ts), and brings the window back. So does Settings' list of files (virustotal_files).
 // The key is the user's own (secrets.ts): the main window gives it (virustotal_config), once unlocked, and it
 // goes to VirusTotal only. Never in the log: the key, a file's name.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -134,6 +134,12 @@ fn tell_cards(app: &AppHandle) {
   for window in ["main", "reminder-popup"] {
     let _ = app.emit_to(window, "virustotal-cards", ());
   }
+  tell_list(app);
+}
+
+// And Settings' list (virustotal_files)
+fn tell_list(app: &AppHandle) {
+  let _ = app.emit_to("main", "virustotal-files", ());
 }
 
 // How far a file is, told while it runs
@@ -144,6 +150,8 @@ fn teller(app: &AppHandle, id: u64) -> impl Fn(Stage) + Clone + Send + Sync + 's
     tell_window(&app);
     if card {
       tell_cards(&app);
+    } else {
+      tell_list(&app);
     }
   }
 }
@@ -220,6 +228,12 @@ pub fn virustotal_cards() -> Vec<Card> {
   jobs().cards()
 }
 
+/// Settings' list: the uploads and checks going on, then the last results
+#[tauri::command]
+pub fn virustotal_files() -> Vec<Card> {
+  jobs().files()
+}
+
 /// Tries again, after a problem
 #[tauri::command]
 pub fn virustotal_look(app: AppHandle, id: u64) {
@@ -293,7 +307,7 @@ fn start(app: &AppHandle, id: u64, stage: Stage, work: impl Future<Output = Resu
   {
     let mut jobs = jobs();
     let Some(job) = jobs.get(id).filter(|job| !job.runs()) else { return };
-    job.stage = stage;
+    job.begin(stage);
     let running = tauri::async_runtime::spawn(async move {
       let result = work.await;
       if let Err(Problem { why: why @ ("other" | "slow"), .. }) = &result {
@@ -307,6 +321,7 @@ fn start(app: &AppHandle, id: u64, stage: Stage, work: impl Future<Output = Resu
     job.running = Some(running.inner().abort_handle());
   }
   tell_window(app);
+  tell_list(app);
 }
 
 /// Closes the window: a lookup stops, an upload or a check goes on. Not if another file just took it over.
@@ -317,7 +332,7 @@ pub fn virustotal_close(app: AppHandle, id: Option<u64>) {
   }
 }
 
-/// Cancel, in the window or on an upload's card: it stops
+/// Cancel, in the window, on an upload's card or in Settings: it stops
 #[tauri::command]
 pub fn virustotal_cancel(app: AppHandle, id: u64) {
   let shown = jobs().remove(id);
@@ -327,7 +342,7 @@ pub fn virustotal_cancel(app: AppHandle, id: u64) {
   }
 }
 
-/// A click on a card: the window, with that file
+/// A click on a card, or in Settings' list: the window, with that file
 #[tauri::command]
 pub fn virustotal_open(app: AppHandle, id: u64) {
   let there = jobs().show(id);
