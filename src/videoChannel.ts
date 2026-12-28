@@ -75,18 +75,13 @@ export function useShownChannel() {
 // i18n-ok
 export const shownInLatest = (platform: string, video: ListedVideo) => (platform === 'youtube' ? video.kind !== 'short' && !notStarted(video) : video.kind === 'archive')
 
-// back: null = the way back stays as it is (the page's Latest / To watch switch)
+// back: null = the way back stays as it is (opened from another channel's page)
 export function showChannel(channel: ShownChannel, back: CameFrom | null) {
   show({ channel, ...(back && { back }) })
   const key = channelKey(channel)
   const kept = lists.get(key)
   if (!kept?.videos || Date.now() - kept.at > FRESH_FOR) void readLatest(channel)
   if (!channel.icon && channel.platform === 'youtube') void findPicture(channel)
-}
-
-// The page shows the channel's videos in To watch (the list's filter says which) instead of its latest
-export function showYours(back: CameFrom | null) {
-  show({ channel: null, ...(back && { back }) })
 }
 
 // The page is closed

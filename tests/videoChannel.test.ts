@@ -34,7 +34,7 @@ vi.mock('../src/igdb', () => ({
   },
 }))
 
-const { hideChannel, isLive, showChannel, showOlder, shownInLatest, showYours, useShownChannel } = await import('../src/videoChannel')
+const { hideChannel, isLive, showChannel, showOlder, shownInLatest, useShownChannel } = await import('../src/videoChannel')
 const { addLatest } = await import('../src/video')
 const { db } = await import('../src/db')
 
@@ -108,11 +108,12 @@ test('live by the name: a stream started, on both sites; not an announced one', 
   expect(await live('youtube', { upcoming: true })).toBe(false)
 })
 
-test('the way back: kept through the Latest / To watch switch, forgotten once closed', () => {
+test('the way back: kept when another channel opens from a page, forgotten once closed', () => {
   uploads = many(3)
   showChannel(channel(), { list: 'watched', filter: 'all' })
-  showYours(null)
-  expect(useShownChannel()).toMatchObject({ channel: null, back: { list: 'watched' } })
+  const other = channel()
+  showChannel(other, null)
+  expect(useShownChannel()).toMatchObject({ channel: other, back: { list: 'watched' } })
   hideChannel()
   expect(useShownChannel().back).toBeNull()
 })

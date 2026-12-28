@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** photos des chaînes près des dossiers : un clic, seulement ses vidéos
+- **Amélioré :** page d’une chaîne : vos vidéos en haut, ses dernières en dessous
 - **Amélioré :** direct YouTube : plus près du direct, du recul seulement si besoin
 - **Amélioré :** boutons des dossiers : plus calmes, le bleu glisse comme ailleurs dans l’app
 - **Amélioré :** lien collé : son message s’affiche en bas, la liste ne saute plus
