@@ -54,3 +54,10 @@ export function withNewIcons<T extends { exe: string; name: string; icons: Icons
   })
   return filled ? filledList : null
 }
+
+// The same for a list of games: matched by the file alone, as their names here are their windows'
+export function withNewGameIcons<T extends { exe: string; icons?: Icons }>(games: T[], { apps, wanted }: { apps: OpenApp[]; wanted: number[] }): T[] | null {
+  const unnamed = <A extends object>(app: A) => ({ ...app, name: '' })
+  const filled = withNewIcons(games.map(({ exe, icons }) => unnamed({ exe, icons: icons ?? {} })), { apps: apps.map(unnamed), wanted })
+  return filled && games.map((game, index) => ({ ...game, icons: filled[index].icons }))
+}

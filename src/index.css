@@ -8857,7 +8857,7 @@ button {
 }
 
 .dialog .settings-row input.pick-tag-field {
-  width: 180px;
+  width: 202px;
   margin: 0;
   padding: 2px 10px;
   border-radius: 6px;
@@ -10455,6 +10455,10 @@ button {
 .add-app-line.first,
 .add-app-line:hover {
   background: var(--hover);
+}
+
+.add-app-icon {
+  flex-shrink: 0; /* only carries its letter's color */
 }
 
 .add-app-detail {
@@ -15198,6 +15202,7 @@ button.history-row.selected {
 }
 
 .pick-tag {
+  box-sizing: border-box; /* a long one stops at the row's end */
   display: flex;
   align-items: center;
   gap: 2px;
@@ -15206,6 +15211,12 @@ button.history-row.selected {
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text);
+}
+
+/* With an app's icon (RecordingSettings.tsx) */
+.pick-tag-app {
+  gap: 6px;
+  padding-left: 4px;
 }
 
 .pick-tag > span {

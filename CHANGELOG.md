@@ -12,6 +12,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** right-click a file → Analyze with VirusTotal (turn it on in Settings) (PC only)
+- **New:** Performance overlay → Never recorded: games left out of the recordings (PC only)
 - **Better:** Settings leaves more room around it, to close it with a click outside (PC only)
 - **Fixed:** the update window opening unseen under another window
 - **Fixed:** overlay coach: “lower the graphics” when the processor is what’s slow (PC only)

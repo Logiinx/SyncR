@@ -12,6 +12,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** clic droit sur un fichier → Analyser avec VirusTotal (à activer dans Paramètres) (PC uniquement)
+- **Nouveau :** Overlay de performances → Jamais enregistrés : jeux exclus des enregistrements (PC uniquement)
 - **Amélioré :** Paramètres laisse plus de place autour, pour fermer d’un clic à côté (PC uniquement)
 - **Corrigé :** la fenêtre de mise à jour s’ouvrait cachée sous une autre fenêtre
 - **Corrigé :** coach de l’overlay : « baissez les graphismes » alors que le processeur freine (PC uniquement)

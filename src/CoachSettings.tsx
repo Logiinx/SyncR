@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
-import { IDEAL, LEAST, aimHighest, forgetGame, onScale, readGameIcons, resultOf, resultWords, saveCoach, useCoach, useCoachGames, type CoachGame } from './coach'
+import { IDEAL, LEAST, aimHighest, forgetGame, gameName, onScale, readGameIcons, resultOf, resultWords, saveCoach, useCoach, useCoachGames, type CoachGame } from './coach'
 import { shortDate, nearDay } from './dates'
 import { SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
@@ -69,7 +69,7 @@ function CoachGames() {
 }
 
 function GameLine({ game, open, onOpen, onMenu, color }: { game: CoachGame; open: boolean; onOpen: () => void; onMenu: (e: React.MouseEvent) => void; color: string }) {
-  const name = game.name ?? game.exe.replace(/\.exe$/i, '')
+  const name = gameName(game)
   const result = resultOf(game)
   const [state, todo] = (result && resultWords(result)) ?? [t('Not known yet'), t('Play it for a few minutes.')]
   const { shown } = result ?? {}

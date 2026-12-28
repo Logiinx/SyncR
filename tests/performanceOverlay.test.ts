@@ -8,14 +8,14 @@ vi.mock('../src/platform', () => ({ isPcApp: () => false }))
 vi.mock('../src/db', () => ({ db: {}, changed: () => {} }))
 vi.mock('../src/adminHelper', () => ({ setUpHelper: async () => {} }))
 vi.mock('../src/openApps', () => ({}))
-vi.mock('../src/coach', () => ({}))
-vi.mock('../src/appIcons', () => ({}))
+vi.mock('../src/coach', () => ({ coachGames: () => [{ exe: 'larp.exe', name: 'larp' }, { exe: 'Other.exe' }], gameName: (game: { exe: string; name?: string }) => game.name ?? game.exe }))
+vi.mock('../src/appIcons', () => ({ validIcons: (icons: unknown) => icons ?? {} }))
 vi.mock('../src/hardware', () => ({ storedHardware: () => ({ fahrenheit: false }), onHardwareChange: () => {} }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }))
 const stored = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
-const { READINGS, savedOverlay, tickReading } = await import('../src/performanceOverlay')
+const { READINGS, leaveOut, playedToLeaveOut, recordAgain, savedOverlay, tickReading } = await import('../src/performanceOverlay')
 
 const lists = (saved: object) => {
   const { line, unfolded } = savedOverlay(saved)
@@ -54,4 +54,18 @@ test('ticking changes one list only', () => {
   const { line, unfolded } = JSON.parse(stored.get('syncr.performanceOverlay')!)
   expect(line).toEqual(['real', 'limitedBy', 'gpuMemUsed'])
   expect(unfolded).toEqual(READINGS.filter((reading) => reading !== 'low1'))
+})
+
+test('games never recorded: added once, offered again once removed, broken ones dropped', () => {
+  const saved = () => JSON.parse(stored.get('syncr.performanceOverlay')!).neverRecord.map((game: { exe: string }) => game.exe)
+  const larp = { exe: 'LARP.exe', name: 'larp', title: '', background: false, icons: {} }
+  expect(playedToLeaveOut().map((game) => game.name)).toEqual(['larp', 'Other.exe'])
+  leaveOut(larp)
+  leaveOut({ ...larp, exe: 'larp.exe' })
+  expect(saved()).toEqual(['LARP.exe'])
+  expect(playedToLeaveOut().map((game) => game.exe)).toEqual(['Other.exe'])
+  recordAgain('larp.exe')
+  expect(saved()).toEqual([])
+  expect(savedOverlay({ neverRecord: 'broken' } as object).neverRecord).toEqual([])
+  expect(savedOverlay({ neverRecord: [null, { exe: 'a.exe' }, { name: 'no file' }] } as object).neverRecord).toEqual([{ exe: 'a.exe', name: 'a.exe', icons: {} }])
 })

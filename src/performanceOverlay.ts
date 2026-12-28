@@ -2,12 +2,12 @@ import { useSyncExternalStore } from 'react'
 import { invoke } from './invoke'
 import { setUpHelper } from './adminHelper'
 import { validIcons, type Icons } from './appIcons'
-import { coachConfig, startCoach } from './coach'
+import { coachConfig, coachGames, gameName, startCoach } from './coach'
 import type { PopupCorner } from './desktop'
 import { onHardwareChange, storedHardware } from './hardware'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { read, write } from './localState'
-import { askOpenApps, pickAppFile, withNewIcons, type OpenApp } from './openApps'
+import { askOpenApps, pickAppFile, withNewGameIcons, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
 import { syncedList } from './syncedList'
 
@@ -36,6 +36,14 @@ export interface PerformanceOverlaySettings {
   background: number // how solid its box is, in % (BACKGROUNDS)
   hideFromCapture: boolean // recordings and screenshots don't see it
   record: boolean // what the coach sees and says is saved (recordings.ts)
+  neverRecord: LeftOutGame[] // but not in these games
+}
+
+// A game left out of the recordings (mockup .claude/mockups/recording-exclude.html, round 2)
+export interface LeftOutGame {
+  exe: string // the program's file name
+  name: string
+  icons: Icons
 }
 
 // An app added by hand: over it whatever it is (on), or never (off)
@@ -74,6 +82,7 @@ const DEFAULTS: PerformanceOverlaySettings = {
   background: 80,
   hideFromCapture: false,
   record: false,
+  neverRecord: [],
 }
 
 // The switches there were before each reading had its two checkboxes (2026-12-24)
@@ -97,7 +106,10 @@ export function savedOverlay(saved: Partial<PerformanceOverlaySettings> & Before
   const { real, detailed, hardware, dlssVersion, dlssPreset, ...rest } = saved
   const before = fromSwitches({ real, detailed, hardware, dlssVersion, dlssPreset })
   const known = (list: unknown, otherwise: string[]) => READINGS.filter((reading) => (Array.isArray(list) ? list : otherwise).includes(reading))
-  return { ...DEFAULTS, ...rest, line: known(rest.line, before.line).filter((reading) => reading !== 'graph'), unfolded: known(rest.unfolded, before.unfolded) }
+  const neverRecord = (Array.isArray(rest.neverRecord) ? rest.neverRecord : [])
+    .filter((game) => typeof game?.exe === 'string')
+    .map(({ exe, name, icons }) => ({ exe, name: typeof name === 'string' ? name : exe, icons: validIcons(icons) }))
+  return { ...DEFAULTS, ...rest, neverRecord, line: known(rest.line, before.line).filter((reading) => reading !== 'graph'), unfolded: known(rest.unfolded, before.unfolded) }
 }
 
 let current = savedOverlay(read(KEY, {}))
@@ -142,13 +154,14 @@ export function overlayWords() {
     lastMinute: t('Last minute'),
     frameLimit: t('Frame limit'),
     marked: t('Moment marked, {time}'),
+    notRecorded: t('This game isn’t recorded'),
   }
 }
 
 function send() {
   if (!isPcApp()) return
   const { fahrenheit } = storedHardware()
-  const config = { ...current, fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), coach: coachConfig(), words: overlayWords() }
+  const config = { ...current, neverRecord: current.neverRecord.map(({ exe }) => exe), fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), coach: coachConfig(), words: overlayWords() }
   invoke('performance_overlay_config', { config }).catch(console.error)
 }
 
@@ -199,10 +212,44 @@ export function deleteOverlayApp(id: string) {
 // The apps running now that aren't in the list yet (nor SyncR, or its test app: the line never shows
 // over SyncR itself)
 export async function readAppsToAdd(): Promise<OpenApp[]> {
+  const open = await readOpenApps()
+  return open.filter((app) => !apps.some((listed) => sameExe(listed, app)))
+}
+
+// All of them but SyncR. Both lists get the icon sizes they miss.
+async function readOpenApps() {
   const open = await askOpenApps()
   const filled = withNewIcons(apps, open)
   if (filled) void saveApps(filled)
-  return open.apps.filter((app) => !/^syncr(-test)?\.exe$/i.test(app.exe) && !apps.some((listed) => sameExe(listed, app)))
+  const games = withNewGameIcons(current.neverRecord, open)
+  if (games) savePerformanceOverlay({ neverRecord: games })
+  return open.apps.filter((app) => !/^syncr(-test)?\.exe$/i.test(app.exe))
+}
+
+// --- The games left out of the recordings ---
+
+const recorded = (app: { exe: string }) => !current.neverRecord.some((game) => sameExe(game, app))
+
+// To pick one: the games the coach knows, the one played last first, then the other apps running now
+export const playedToLeaveOut = (): OpenApp[] =>
+  coachGames().filter(recorded).map((game) => ({ exe: game.exe, name: gameName(game), title: '', background: false, icons: game.icons ?? {} }))
+
+export async function readAppsToLeaveOut(): Promise<OpenApp[]> {
+  const open = await readOpenApps()
+  return open.filter((app) => recorded(app) && !coachGames().some((game) => sameExe(game, app)))
+}
+
+export function leaveOut({ exe, name, icons }: OpenApp) {
+  if (recorded({ exe })) savePerformanceOverlay({ neverRecord: [...current.neverRecord, { exe, name, icons }] })
+}
+
+export async function leaveOutFile() {
+  const app = await pickAppFile()
+  if (app) leaveOut(app)
+}
+
+export function recordAgain(exe: string) {
+  savePerformanceOverlay({ neverRecord: current.neverRecord.filter((game) => !sameExe(game, { exe })) })
 }
 
 // A program that isn't running

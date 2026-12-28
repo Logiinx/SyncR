@@ -159,6 +159,7 @@ pub struct Config {
   background: u32, // how solid its box is, in %
   hide_from_capture: bool, // recordings and screenshots don't see it
   record: bool, // what is counted goes in files (performance_record.rs)
+  never_record: Vec<String>, // but not of these programs
   apps: Vec<App>, // added by hand
   coach: coach::Config,
   words: Words,
@@ -183,6 +184,12 @@ enum Reading {
 }
 
 impl Config {
+  // A game left out of the recordings
+  fn leaves_out(&self, exe: &str) -> bool {
+    let exe = exe.to_lowercase();
+    self.never_record.iter().any(|left| left.to_lowercase() == exe)
+  }
+
   fn finds_limit(&self) -> bool {
     self.coach.on || self.record || self.line.contains(&Reading::LimitedBy) || self.unfolded.contains(&Reading::LimitedBy)
   }
@@ -224,6 +231,7 @@ struct Words {
   last_minute: String,
   frame_limit: String,
   marked: String, // "Moment marked, {time}"
+  not_recorded: String, // said instead in a game left out
 }
 
 #[derive(serde::Deserialize, Clone)]
@@ -1036,16 +1044,20 @@ impl Local {
     }
     let playing = game.playing;
     if playing && config.record {
-      self.record(window, program, &count);
+      self.record(window, program, &count, config);
     }
     playing && self.show(window, config).is_some()
   }
 
-  // This count and what was made of it, in the game's file. Not for a browser or a player of the page's list.
-  fn record(&mut self, window: HWND, program: u32, count: &Count) {
+  // This count and what was made of it, in the game's file. Not for a browser or a player of the page's list,
+  // nor a game left out (its file ends there if it had begun).
+  fn record(&mut self, window: HWND, program: u32, count: &Count, config: &Config) {
     let (Some(game), now) = (&self.game, Instant::now()) else { return };
+    if self.recorder.exe().is_some_and(|exe| config.leaves_out(exe)) {
+      self.recorder.end();
+    }
     if !self.recorder.follows(program) {
-      let Some((_, exe, _)) = app_of(window).filter(|(_, exe, _)| !not_a_game(exe)) else { return };
+      let Some((_, exe, _)) = app_of(window).filter(|(_, exe, _)| !not_a_game(exe) && !config.leaves_out(exe)) else { return };
       self.recorder.begin(program, &exe, &local_time(), now);
     }
     let hardware = self.hardware.readings();
@@ -1083,10 +1095,18 @@ impl Local {
   }
 
   // Said under the line only once it's in the file. Not while the line is hidden: nothing is recorded then.
+  // A game left out: that is said instead.
   fn mark(&mut self) -> Option<()> {
     let config = lock().config.clone().filter(|config| config.record)?;
-    let (program, draws) = self.game.as_ref().map(|game| (game.program, game.draws))?;
-    if self.choice.hidden || !self.recorder.follows(program) {
+    let (window, program, draws) = self.game.as_ref().map(|game| (game.window, game.program, game.draws))?;
+    if self.choice.hidden {
+      return None;
+    }
+    if app_of(window).is_some_and(|(_, exe, _)| config.leaves_out(&exe)) {
+      self.noted = Some((config.words.not_recorded, Instant::now()));
+      return Some(());
+    }
+    if !self.recorder.follows(program) {
       return None;
     }
     let (now, time) = (Instant::now(), local_time());
@@ -1875,7 +1895,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"record":false,"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit","marked":"Moment marked, {time}"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"record":false,"neverRecord":["Quiet.exe"],"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit","marked":"Moment marked, {time}","notRecorded":"This game isn’t recorded"}}"#;
     let mut sent: serde_json::Value = serde_json::from_str(sent).unwrap();
     sent["coach"] = serde_json::from_str(&coach::tests::sent(false, "")).unwrap();
     serde_json::from_value(sent).unwrap()
@@ -1887,6 +1907,7 @@ mod tests {
     assert!(config.on && config.every_ms == 1000 && config.corner == Corner::BottomRight && config.edge == 4 && config.always && config.other_screen);
     assert!(config.line == [Reading::Real, Reading::GpuMemUsed] && config.unfolded == ALL);
     assert_eq!((listed(&config.apps, "game.EXE"), listed(&config.apps, "other.exe")), (Some(false), None));
+    assert!(config.leaves_out("quiet.EXE") && !config.leaves_out("Game.exe"));
   }
 
   const COUNT: Count = Count { shown: 160.0, real: Some(80.0), low1: Some(128.4), low01: None, waits: Vec::new() };

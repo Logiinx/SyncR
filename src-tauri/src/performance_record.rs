@@ -45,6 +45,7 @@ pub struct Sample<'a> {
 
 struct Session {
   program: u32,
+  exe: String, // its file name
   file: Option<PathBuf>, // None: not played long enough yet
   name: String,
   start: Instant,
@@ -72,12 +73,17 @@ impl Recorder {
     self.session.as_ref().is_some_and(|session| session.program == program)
   }
 
+  // The file name of the game whose file is begun
+  pub fn exe(&self) -> Option<&str> {
+    self.session.as_ref().map(|session| session.exe.as_str())
+  }
+
   // Another game than the one before. exe: its file name. now: the PC's clock, "2026-12-27 21:14:03".
   pub fn begin(&mut self, program: u32, exe: &str, now: &str, at: Instant) {
     self.end();
     let head = serde_json::json!({ "recording": 1, "syncr": self.version, "exe": exe, "started": now });
     let name = format!("{} {}.txt", now.replace(':', "-"), exe.strip_suffix(".exe").unwrap_or(exe));
-    self.session = Some(Session { program, file: None, name, start: at, last: at, saved: at, text: format!("{head}\n"), waits: Waits::default(), said: Default::default(), marked: false });
+    self.session = Some(Session { program, exe: exe.to_string(), file: None, name, start: at, last: at, saved: at, text: format!("{head}\n"), waits: Waits::default(), said: Default::default(), marked: false });
   }
 
   pub fn count(&mut self, at: Instant, sample: &Sample) {

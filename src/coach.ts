@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { validIcons, type Icons } from './appIcons'
 import { t } from './i18n'
 import { read, write } from './localState'
-import { askOpenApps, withNewIcons } from './openApps'
+import { askOpenApps, withNewGameIcons } from './openApps'
 import { onShortcutsChange, workingShortcutText } from './shortcuts'
 
 // The performance overlay's coach (PC; user, 2026-12-26, mockup performance-coach.html): a box under
@@ -74,6 +74,7 @@ function subscribe(listener: () => void) {
 }
 
 export const useCoach = () => useSyncExternalStore(subscribe, () => settings)
+export const coachGames = () => games
 export const useCoachGames = () => useSyncExternalStore(subscribe, () => games)
 
 function validGames(value: unknown): CoachGame[] {
@@ -109,6 +110,8 @@ export function aimHighest(exe: string, highest: boolean) {
 export function forgetGame(exe: string) {
   saveGames(games.filter((game) => !sameExe(game.exe, exe)))
 }
+
+export const gameName = (game: CoachGame) => game.name ?? game.exe.replace(/\.exe$/i, '')
 
 const goalOf = (game: CoachGame) => (game.highest ? 'highest' : `${settings.least}-${settings.ideal}`)
 
@@ -246,11 +249,9 @@ async function nameGame(exe: string) {
 // The icon sizes the list misses (SyncR's scale or a screen changed), for the games running now
 export async function readGameIcons() {
   if (!games.length) return
-  const { apps, wanted } = await askOpenApps()
-  // Matched by the file: the name here is the window's
-  const named = apps.map((app) => ({ ...app, name: '' }))
-  const filled = withNewIcons(games.map(({ exe, icons }) => ({ exe, name: '', icons: icons ?? {} })), { apps: named, wanted })
-  if (filled) saveGames(games.map((game) => ({ ...game, icons: filled.find(({ exe }) => exe === game.exe)?.icons ?? game.icons })))
+  const open = await askOpenApps()
+  const filled = withNewGameIcons(games, open)
+  if (filled) saveGames(filled)
 }
 
 // Main window only. changed: something Rust has to know.
