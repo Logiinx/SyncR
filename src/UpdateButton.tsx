@@ -195,7 +195,7 @@ function UpdateButton() {
     // First the last sync, then the download, then the installer
     const share = typeof progress === 'number' && progress < 1 ? progress : undefined
     const percent = share === undefined ? '' : percentText(Math.round(share * 100))
-    const status = progress === undefined ? t('Syncing before the update…') : progress === 1 ? t('Installing…') : `${t('Downloading…')} ${percent}`.trim()
+    const status = progress === undefined ? t('Syncing before the update…') : progress === 1 ? t('Installing…') : percent ? t('Downloading · {percent}', { percent }) : t('Downloading…')
     const release = updateRelease(update.version, update.body ?? '')
 
     return (

@@ -10686,7 +10686,7 @@ button {
 /* App numbers that change in place (a slider's value while dragging, the update download, the
    mouse battery): fixed-width digits, so they don't jiggle (Games' own: see .game-prices) */
 .setting-value,
-.update-text,
+.update-card small,
 .settings-page .settings-status,
 .battery-percent {
   font-variant-numeric: tabular-nums;
@@ -11562,17 +11562,8 @@ button {
   text-align: center;
 }
 
-.update-card-bar {
-  height: 4px;
+.update-card > .phone-send-bar {
   margin: 0 14px 14px;
-  border-radius: 2px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.update-card-bar > div {
-  height: 100%;
-  background: var(--link);
 }
 
 /* The admin helper in the top bar of Settings (AdminHelperButton.tsx): as tall as the search box
@@ -13465,7 +13456,7 @@ img[data-fade] {
   margin-top: 5px;
   overflow: hidden;
   border-radius: 2px;
-  background: var(--border);
+  background: var(--border-strong);
 }
 
 .gd-bar > div {

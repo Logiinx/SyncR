@@ -203,8 +203,8 @@ export function UpdateBox({ icon, title, text, failed, share, button, disabled, 
         <CloseButton onClick={onClose} />
       </div>
       {share !== undefined && (
-        <div className="update-card-bar">
-          <div style={{ width: `${share * 100}%` }} />
+        <div className="phone-send-bar">
+          <i style={{ width: `${share * 100}%` }} />
         </div>
       )}
       {children && <div className="update-card-body">{children}</div>}

@@ -60,6 +60,7 @@ export const app = {
   'Downloading the new version…': 'Téléchargement de la nouvelle version…',
   'SyncR is up to date (v{version}).': 'SyncR est à jour (v{version}).',
   'Downloading…': 'Téléchargement…',
+  'Downloading · {percent}': 'Téléchargement · {percent}',
   'Check failed': 'Échec de la recherche',
   'Couldn’t check for updates': 'Impossible de rechercher les mises à jour',
   'Reloading…': 'Rechargement…',
