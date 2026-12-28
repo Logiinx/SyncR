@@ -678,7 +678,6 @@ export const settings = {
   'CPU load': 'Charge du processeur',
   'GPU temperature': 'Température de la carte graphique',
   'GPU load': 'Charge de la carte graphique',
-  'Video memory': 'Mémoire vidéo',
   'Needs an NVIDIA card.': 'Il faut une carte NVIDIA.',
   'What all your apps use together, not the game alone. Needs an NVIDIA card.': 'Ce que toutes vos applications utilisent ensemble, pas le jeu seul. Il faut une carte NVIDIA.',
   'CPU and GPU': 'Processeur et carte graphique',

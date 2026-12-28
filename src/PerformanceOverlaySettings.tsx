@@ -146,7 +146,7 @@ const readingGroups = (): { name?: string; rows: { reading: Reading | 'fps'; lab
       { reading: 'cpuLoad', label: t('CPU load') },
       { reading: 'gpuTemp', label: t('GPU temperature'), about: t('Needs an NVIDIA card.') },
       { reading: 'gpuLoad', label: t('GPU load'), about: t('Needs an NVIDIA card.') },
-      { reading: 'gpuMemUsed', label: t('Video memory'), about: t('What all your apps use together, not the game alone. Needs an NVIDIA card.') },
+      { reading: 'gpuMemUsed', label: t('GPU memory'), about: t('What all your apps use together, not the game alone. Needs an NVIDIA card.') },
     ],
   },
 ]

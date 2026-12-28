@@ -17,7 +17,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   'Record performance': 'log logs data journal données',
   Saved: 'exclude exclure exception ignore ignorer never recorded jamais',
   'Performance overlay': 'fps frames images games jeux dlss latency lag delay latence délai',
-  'Video memory': 'vram',
+  'GPU memory': 'vram video memory mémoire vidéo',
   '1% low': 'lows',
   'Last 10 seconds': 'graph graphique stutter saccade',
   'Distance from the edge': 'margin gap marge écart',
