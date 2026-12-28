@@ -259,13 +259,11 @@ pub fn virustotal_size(app: AppHandle, width: f64, height: f64, color: String) {
   if let Some((r, g, b)) = crate::messages_window::rgb(&color) {
     let _ = window.set_background_color(Some(tauri::utils::config::Color(r, g, b, 255)));
   }
-  if !SHOWN.swap(true, Ordering::SeqCst) {
-    crate::quick_card::place(&window, width, height);
+  let first = !SHOWN.swap(true, Ordering::SeqCst);
+  place(&window, width, height, first);
+  if first {
     crate::widget_menu::show_with_keyboard(&window);
-    return;
   }
-  let _ = window.set_size(tauri::LogicalSize::new(width, height));
-  keep_on_screen(&window);
 }
 
 /// "Open settings": SyncR in front, on the module's page (virustotal.ts)
@@ -361,19 +359,54 @@ fn round_with_edge(window: &WebviewWindow) {
   }
 }
 
-// It grew past the bottom of its screen: moved up
-fn keep_on_screen(window: &WebviewWindow) {
-  use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
-  let (Ok(hwnd), Ok(at), Ok(size)) = (window.hwnd(), window.outer_position(), window.outer_size()) else { return };
-  let Some(area) = crate::widget_place::work_area(unsafe { MonitorFromWindow(hwnd.0 as _, MONITOR_DEFAULTTONEAREST) }) else { return };
-  let top = higher(at.y, size.height as i32, area.top, area.bottom);
-  if top != at.y {
-    let _ = window.set_position(tauri::PhysicalPosition::new(at.x, top));
+// In the middle of the screen the mouse is on, then each new height grows from the window's own middle,
+// so it stays centered, or where the user moved it. What's seen counts: Windows keeps an invisible edge
+// around it, wider on some sides.
+fn place(window: &WebviewWindow, width: f64, height: f64, first: bool) {
+  use windows_sys::Win32::Foundation::{POINT, RECT};
+  use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
+  use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+  use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, GetCursorPos, GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER};
+  let Ok(hwnd) = window.hwnd() else { return };
+  let hwnd = hwnd.0 as _;
+  let mut mouse = POINT { x: 0, y: 0 };
+  let monitor = unsafe {
+    if first {
+      GetCursorPos(&mut mouse);
+      MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST)
+    } else {
+      MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+    }
+  };
+  let Some(area) = crate::widget_place::work_area(monitor) else { return };
+  let empty = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+  let (mut outside, mut inside, mut corner) = (empty, empty, POINT { x: 0, y: 0 });
+  let scale = unsafe {
+    if first {
+      // Over there first: it takes that monitor's scale
+      SetWindowPos(hwnd, std::ptr::null_mut(), area.left, area.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    GetWindowRect(hwnd, &mut outside);
+    GetClientRect(hwnd, &mut inside);
+    ClientToScreen(hwnd, &mut corner);
+    f64::from(GetDpiForWindow(hwnd).max(96)) / 96.0
+  };
+  let (w, h) = ((width * scale).round() as i32, (height * scale).round() as i32);
+  let (x, y) = if first {
+    (around((area.left + area.right) / 2, w, area.left, area.right), around((area.top + area.bottom) / 2, h, area.top, area.bottom))
+  } else {
+    (corner.x, around(corner.y + inside.bottom / 2, h, area.top, area.bottom))
+  };
+  let edge_x = outside.right - outside.left - inside.right;
+  let edge_y = outside.bottom - outside.top - inside.bottom;
+  unsafe {
+    SetWindowPos(hwnd, std::ptr::null_mut(), x - (corner.x - outside.left), y - (corner.y - outside.top), w + edge_x, h + edge_y, SWP_NOZORDER | SWP_NOACTIVATE);
   }
 }
 
-fn higher(y: i32, height: i32, top: i32, bottom: i32) -> i32 {
-  if y.saturating_add(height) > bottom { y.min(bottom.saturating_sub(height).max(top)) } else { y }
+// Where something this long starts, to have its middle there and stay between start and end
+fn around(middle: i32, size: i32, start: i32, end: i32) -> i32 {
+  middle.saturating_sub(size / 2).min(end.saturating_sub(size)).max(start)
 }
 
 fn close(app: &AppHandle) {
@@ -837,10 +870,10 @@ mod tests {
 
   #[test]
   fn the_window_stays_on_its_screen() {
-    assert_eq!(higher(100, 300, 0, 1000), 100);
-    assert_eq!(higher(800, 300, 0, 1000), 700);
-    assert_eq!(higher(-900, 300, -1000, -700), -1000); // a screen above
-    assert_eq!(higher(50, 900, 0, 600), 0); // taller than the screen
+    assert_eq!(around(500, 300, 0, 1000), 350);
+    assert_eq!(around(950, 300, 0, 1000), 700); // too low: moved up
+    assert_eq!(around(-990, 300, -1000, -700), -1000); // a screen above
+    assert_eq!(around(300, 900, 0, 600), 0); // taller than the screen
   }
 
   #[test]
