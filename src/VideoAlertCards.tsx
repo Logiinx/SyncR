@@ -1,6 +1,6 @@
 import { useEffect, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, List, ListPlus, ListVideo, Play, X } from 'lucide-react'
+import { Check, List, ListPlus, ListStart, Play, X } from 'lucide-react'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
 import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { useCardPieces } from './videoCards'
@@ -187,7 +187,7 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
         <CardBar
           buttons={[
             { label: t('Watch now'), icon: <Play size={15} />, primary: true, onClick: onWatch },
-            { label: t('Show the Queue'), icon: <ListVideo size={15} />, onClick: onOpen },
+            { label: t('Show the Queue'), icon: <ListStart size={15} />, onClick: onOpen },
             { label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onClose },
           ]}
         />
