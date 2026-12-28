@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Cloud, Command, Cpu, Fan, Gamepad2, Gauge, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, NotebookPen, Palette, Play, Smartphone, Video } from 'lucide-react'
+import { AppWindow, Bell, ChevronLeft, ChevronRight, CircleUserRound, Cloud, Command, Cpu, Fan, Gamepad2, Gauge, Keyboard, Link, Mail, Monitor as MonitorIcon, MonitorOff, Mouse, NotebookPen, Palette, Play, Smartphone, Video, X } from 'lucide-react'
 import { loadRuleGroups } from './colorRules'
 import Window from './Window'
 import { useBack } from './backStack'
@@ -114,6 +114,7 @@ import { isTouchScreen, useNarrow } from './useNarrow'
 import { read, write } from './localState'
 import { saveLanguageChoice, useLanguageChoice } from './language'
 import { isAndroidApp, isPcApp } from './platform'
+import { withIcon } from './richText'
 import { isTauri } from '@tauri-apps/api/core'
 import { PcPairWindow, PcSection, PhoneSection } from './PhoneSettings'
 
@@ -764,7 +765,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
       </SettingRow>
       <SettingRow
         label={t('Close to the tray')}
-        desc={t('✕ hides SyncR, so reminders keep working.')}
+        desc={withIcon(t('{close} hides SyncR, so reminders keep working.'), 'close', <X size={13} aria-label={t('Close')} />)}
         about={t('To quit: right-click the tray icon → Quit SyncR.')}
       >
         <input

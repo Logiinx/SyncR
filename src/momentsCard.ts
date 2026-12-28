@@ -9,6 +9,7 @@ import { openLink } from './links'
 import type { MenuItem } from './ContextMenu'
 import { askVideoGone, isVideoGone, onVideoGone } from './momentsGone'
 import { siteLogo } from './siteLogos'
+import { svgIcon } from './svgIcons'
 import { wordsIn } from './textDoc'
 import { openLinkOrPlay, playsHere } from './videoLinks'
 import { momentLink } from './videoPlayer'
@@ -200,7 +201,7 @@ export const VideoMoment = Node.create({
       img.alt = ''
       img.draggable = false
       const play = element('span', 'moment-play')
-      play.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'
+      play.innerHTML = svgIcon('play', 26)
       shot.append(img, play, element('span', 'moment-time', videoClock(at)))
       dom.append(shot, words)
       places.set(dom, getPos)

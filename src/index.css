@@ -4853,6 +4853,12 @@ button {
   transition: opacity 0.15s;
 }
 
+/* The arrow before a note's title */
+.link-tooltip > svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
 .link-tooltip.visible {
   opacity: 1;
 }
@@ -5362,8 +5368,7 @@ button {
 }
 
 .moment-play svg {
-  width: 26px;
-  height: 26px;
+  color: #fff;
   fill: #fff;
 }
 

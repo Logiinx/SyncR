@@ -6,6 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { followNoteLink, linkTargetTitle, parseNoteLink } from './noteLinks'
 import { hoverCard } from './linkPreviews'
 import { currentZoom } from './appearance'
+import { svgIcon } from './svgIcons'
 import { openLinkOrPlay } from './videoLinks'
 
 // Only web and e-mail links are opened (not e.g. "javascript:" or local files)
@@ -77,7 +78,9 @@ function linkTooltip() {
       } else {
         if (onCard || simplify(href) === simplify(link.textContent ?? '')) return
         // Links to notes: the note's title instead of the syncr:note/… address
-        tooltip.textContent = parseNoteLink(href) ? `→ ${linkTargetTitle(href) ?? t('Note not found')}` : href
+        const toNote = parseNoteLink(href)
+        tooltip.innerHTML = toNote ? svgIcon('arrowRight', 12) : ''
+        tooltip.append(toNote ? linkTargetTitle(href) ?? t('Note not found') : href)
       }
       tooltip.classList.toggle('has-card', !!card)
       shownFor = link

@@ -226,7 +226,7 @@ export const settings = {
   'Its shortcut is off: see the Shortcuts page.': 'Son raccourci est désactivé : voir la page Raccourcis.',
   'A small box opens over the app you’re in. Enter saves the text, Tab picks a note instead of the Board, Escape closes the box and keeps the text. Off: other apps can use these keys.':
     'Une petite boîte s’ouvre par-dessus l’application en cours. Entrée enregistre le texte, Tab choisit une note au lieu du Board, Échap ferme la boîte et garde le texte. Désactivé : ces touches restent libres pour les autres applications.',
-  '✕ hides SyncR, so reminders keep working.': '✕ masque SyncR, pour que les rappels continuent.',
+  '{close} hides SyncR, so reminders keep working.': '{close} masque SyncR, pour que les rappels continuent.',
   'To quit: right-click the tray icon → Quit SyncR.': 'Pour quitter : clic droit sur l’icône de la zone de notification → Quitter SyncR.',
   'Start with Windows': 'Démarrer avec Windows',
   'SyncR opens when you sign in to Windows.': 'SyncR s’ouvre quand vous ouvrez votre session Windows.',
