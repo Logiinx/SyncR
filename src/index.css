@@ -7962,7 +7962,9 @@ button {
 
 @container settings-room (min-width: 1194px) {
   .dialog.sidebar-settings {
-    width: min(1356px, 100%); /* most descriptions on one line */
+    /* Just what the two columns need: room beside it to click and close it (user, 2026-12-28,
+       mockup settings-narrower.html B) */
+    width: min(1194px, 100%);
   }
 
   .settings-body {

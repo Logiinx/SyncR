@@ -11,6 +11,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Supprimé :** « Garder ce qu’il a appris » et « Essayer une vidéo »
 
 **Application**
+- **Amélioré :** Paramètres laisse plus de place autour, pour fermer d’un clic à côté (PC uniquement)
 - **Corrigé :** la fenêtre de mise à jour s’ouvrait cachée sous une autre fenêtre
 - **Corrigé :** coach de l’overlay : « baissez les graphismes » alors que le processeur freine (PC uniquement)
 - **Corrigé :** coach de l’overlay : une scène calme n’est plus prise pour une limite d’images (PC uniquement)
