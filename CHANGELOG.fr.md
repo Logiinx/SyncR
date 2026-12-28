@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-28
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** photos des chaînes près des dossiers : un clic, seulement ses vidéos
 - **Amélioré :** page d’une chaîne : vos vidéos en haut, ses dernières en dessous

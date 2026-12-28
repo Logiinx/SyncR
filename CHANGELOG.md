@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-28
+
 **Video** (PC only)
 - **New:** channel pictures beside the folders: click one to see only its videos
 - **Better:** a channel’s page: your videos on top, its latest below, no switch
