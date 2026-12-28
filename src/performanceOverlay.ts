@@ -7,7 +7,7 @@ import type { PopupCorner } from './desktop'
 import { onHardwareChange, storedHardware } from './hardware'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { read, write } from './localState'
-import { askOpenApps, pickAppFile, withNewGameIcons, withNewIcons, type OpenApp } from './openApps'
+import { askOpenApps, pickAppFile, sameExe, withNewGameIcons, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
 import { syncedList } from './syncedList'
 
@@ -194,11 +194,9 @@ function showApps(list: OverlayApp[]) {
   if (current.on) send()
 }
 
-const sameExe = (a: { exe: string }, b: { exe: string }) => a.exe.toLowerCase() === b.exe.toLowerCase()
-
 // Starts on. One line per program: in the list already, it stays as it is.
 export function addOverlayApp({ exe, name, icons }: OpenApp) {
-  if (!apps.some((app) => sameExe(app, { exe }))) void saveApps([...apps, { id: crypto.randomUUID(), exe, name, on: true, icons }])
+  if (!apps.some((app) => sameExe(app.exe, exe))) void saveApps([...apps, { id: crypto.randomUUID(), exe, name, on: true, icons }])
 }
 
 export function switchOverlayApp(id: string, on: boolean) {
@@ -213,7 +211,7 @@ export function deleteOverlayApp(id: string) {
 // over SyncR itself)
 export async function readAppsToAdd(): Promise<OpenApp[]> {
   const open = await readOpenApps()
-  return open.filter((app) => !apps.some((listed) => sameExe(listed, app)))
+  return open.filter((app) => !apps.some((listed) => sameExe(listed.exe, app.exe)))
 }
 
 // All of them but SyncR. Both lists get the icon sizes they miss.
@@ -228,7 +226,7 @@ async function readOpenApps() {
 
 // --- The games left out of the recordings ---
 
-const recorded = (app: { exe: string }) => !current.neverRecord.some((game) => sameExe(game, app))
+const recorded = (app: { exe: string }) => !current.neverRecord.some((game) => sameExe(game.exe, app.exe))
 
 // To pick one: the games the coach knows, the one played last first, then the other apps running now
 export const playedToLeaveOut = (): OpenApp[] =>
@@ -236,7 +234,7 @@ export const playedToLeaveOut = (): OpenApp[] =>
 
 export async function readAppsToLeaveOut(): Promise<OpenApp[]> {
   const open = await readOpenApps()
-  return open.filter((app) => recorded(app) && !coachGames().some((game) => sameExe(game, app)))
+  return open.filter((app) => recorded(app) && !coachGames().some((game) => sameExe(game.exe, app.exe)))
 }
 
 export function leaveOut({ exe, name, icons }: LeftOutGame) {
@@ -249,7 +247,7 @@ export async function leaveOutFile() {
 }
 
 export function recordAgain(exe: string) {
-  savePerformanceOverlay({ neverRecord: current.neverRecord.filter((game) => !sameExe(game, { exe })) })
+  savePerformanceOverlay({ neverRecord: current.neverRecord.filter((game) => !sameExe(game.exe, exe)) })
 }
 
 // A program that isn't running

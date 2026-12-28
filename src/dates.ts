@@ -149,6 +149,9 @@ export function nearDay(time: number): string | null {
   return null
 }
 
+// "Today", "Yesterday", else "14 Oct 2026"
+export const dayLabel = (time: number) => nearDay(time) ?? shortDate(time)
+
 // Today's only the clock ("14:32"), else as in the notes list ("Yesterday, 09:10", "14 Oct 2026"): a
 // pop-up row's time, the mouse battery's last reading
 export const lineTime = (time: number) => (nearDay(time) === t('Today') ? clockTime(time) : dayTime(time, true))

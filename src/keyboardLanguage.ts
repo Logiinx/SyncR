@@ -3,7 +3,7 @@ import { invoke } from './invoke'
 import { validIcons, type Icons } from './appIcons'
 import { capitalize, locale } from './i18n'
 import { read, write } from './localState'
-import { askOpenApps, pickAppFile, withNewIcons, type OpenApp } from './openApps'
+import { askOpenApps, pickAppFile, sameExe, withNewIcons, type OpenApp } from './openApps'
 import { isPcApp } from './platform'
 import { syncedList } from './syncedList'
 
@@ -95,7 +95,7 @@ export function deleteLanguageApp(id: string) {
 // with its window's title, or it would do nothing. No title to tell it apart (a file, an app in the
 // background): gives that line instead.
 export function addLanguageApp({ exe, name, title, icons }: OpenApp, language: KeyboardLanguage) {
-  const listed = current.apps.find((app) => app.exe.toLowerCase() === exe.toLowerCase() && !app.matchTitle)
+  const listed = current.apps.find((app) => sameExe(app.exe, exe) && !app.matchTitle)
   if (listed && !title) return listed.id
   const id = crypto.randomUUID()
   const matchTitle = !!listed

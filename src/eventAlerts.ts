@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { refreshEvents, updateEvent } from './calendarEvents'
 import { alertMarkId, changed, db, type AlertMark, type CalendarEvent } from './db'
-import { clockTime, nearDay, shortDate } from './dates'
+import { clockTime, dayLabel, nearDay, shortDate } from './dates'
 import { deviceName } from './device'
 import { t } from './i18n'
 
@@ -149,7 +149,7 @@ async function postpone(key: string, until: number) {
     const event = await db.events.get(stored.id)
     if (!event) return
     if (!event.alerts.some((before) => event.start - before * MINUTE_MS === at)) {
-      const when = `${nearDay(event.start) ?? shortDate(event.start)}, ${clockTime(event.start)}`
+      const when = `${dayLabel(event.start)}, ${clockTime(event.start)}`
       window.dispatchEvent(new CustomEvent('sync-notice', { detail: t('Already postponed on another device. Now: {when}.', { when }) }))
       return
     }

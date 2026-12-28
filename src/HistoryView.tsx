@@ -4,7 +4,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import { TriangleAlert } from 'lucide-react'
 import BackButton from './BackButton'
 import { CompareBody } from './ConflictCompare'
-import { clockTime, nearDay, shortDate } from './dates'
+import { clockTime, dayLabel } from './dates'
 import { noteTitle, type Note } from './db'
 import Dialog, { type DialogRequest } from './Dialog'
 import { listVersions, loadVersion, NeedsPassphraseError, type VersionInfo, type VersionText } from './historySync'
@@ -21,8 +21,6 @@ import { useNarrow } from './useNarrow'
 // the list stays on the left, on the phone the comparison replaces the list ("‹ Back" returns).
 // "Full text" shows the version alone (read only), to select and copy parts of it; "Restore this
 // version" puts it back into the note (noteHistory.ts restoreVersion), after asking.
-
-const dayLabel = (time: number) => nearDay(time) ?? shortDate(time)
 
 type Mode = 'diff' | 'text'
 const modes = (): { value: Mode; label: string }[] => [

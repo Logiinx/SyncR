@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { validIcons, type Icons } from './appIcons'
 import { t } from './i18n'
 import { read, write } from './localState'
-import { askOpenApps, withNewGameIcons } from './openApps'
+import { askOpenApps, sameExe, withNewGameIcons } from './openApps'
 import { onShortcutsChange, workingShortcutText } from './shortcuts'
 
 // The performance overlay's coach (PC; user, 2026-12-26, mockup performance-coach.html): a box under
@@ -98,8 +98,6 @@ export function saveCoach(change: Partial<CoachSettings>) {
   if (change.least || change.ideal) games = games.map((game) => ({ ...game, last: undefined }))
   saveGames(games)
 }
-
-const sameExe = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 // What a game aims for. Changed, the coach starts afresh there: its box opens by itself again.
 export function aimHighest(exe: string, highest: boolean) {

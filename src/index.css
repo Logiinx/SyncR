@@ -8463,7 +8463,10 @@ button {
   padding-left: 14px;
 }
 
-.settings-row.settings-row-sub::after {
+/* The same line beside a game's facts (CoachSettings.tsx) and the recorded games (RecordingSettings.tsx) */
+.settings-row.settings-row-sub::after,
+.recorded-games::after,
+.coach-facts::after {
   content: '';
   position: absolute;
   top: 8px;
@@ -10365,15 +10368,6 @@ button {
   position: relative;
 }
 
-.recorded-games::after {
-  content: '';
-  position: absolute;
-  inset: 8px auto 8px 0;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--border-strong);
-}
-
 .settings-page .recorded-games .settings-row-label {
   box-sizing: border-box; /* the indent is part of the names' column */
   padding-left: 14px;
@@ -10440,15 +10434,9 @@ button {
   line-height: 22px;
 }
 
-/* The same line as a setting under another (settings-row-sub), going on into the next one */
+/* Its line goes on into the next row's, over its round end */
 .coach-facts::after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: -8px;
-  left: 0;
-  width: 2px;
-  background: var(--border-strong);
+  bottom: -10px;
 }
 
 .coach-facts > div {

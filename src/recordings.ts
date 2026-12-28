@@ -1,6 +1,7 @@
 import type { Icons } from './appIcons'
 import { gameName, type CoachGame } from './coach'
 import { invoke } from './invoke'
+import { sameExe } from './openApps'
 import type { LeftOutGame } from './performanceOverlay'
 
 // The performance overlay's recordings (PC; user, 2026-12-27, mockup game-recordings.html, A): what the
@@ -22,7 +23,7 @@ export interface RecordedGame {
   never: boolean
 }
 
-const same = (exe: string) => (game: { exe: string }) => game.exe.toLowerCase() === exe.toLowerCase()
+const same = (exe: string) => (game: { exe: string }) => sameExe(game.exe, exe)
 
 // The games saved, then those never recorded that have nothing saved. kept: others that stay in the
 // list for now. Their names and icons: the coach's, else as they were added, else the file's name.

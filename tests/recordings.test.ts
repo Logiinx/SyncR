@@ -3,7 +3,10 @@ import { expect, test, vi } from 'vitest'
 // Settings → Performance overlay → Saved: which games its list shows, with what name (recordings.ts)
 
 vi.mock('../src/invoke', () => ({ invoke: async () => null }))
-vi.mock('../src/coach', () => ({ gameName: (game: { exe: string; name?: string }) => game.name ?? game.exe.replace(/\.exe$/i, '') }))
+vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
+vi.mock('../src/shortcuts', () => ({}))
+vi.mock('../src/appearance', () => ({}))
+vi.stubGlobal('localStorage', { getItem: () => null })
 
 const { recordedGames } = await import('../src/recordings')
 

@@ -7,7 +7,7 @@ vi.mock('../src/i18n', () => ({ t: (text: string) => text, decimal: (n: number, 
 vi.mock('../src/platform', () => ({ isPcApp: () => false }))
 vi.mock('../src/db', () => ({ db: {}, changed: () => {} }))
 vi.mock('../src/adminHelper', () => ({ setUpHelper: async () => {} }))
-vi.mock('../src/openApps', () => ({}))
+vi.mock('../src/appearance', () => ({}))
 vi.mock('../src/coach', () => ({ coachGames: () => [{ exe: 'larp.exe', name: 'larp' }, { exe: 'Other.exe' }], gameName: (game: { exe: string; name?: string }) => game.name ?? game.exe }))
 vi.mock('../src/appIcons', () => ({ validIcons: (icons: unknown) => icons ?? {} }))
 vi.mock('../src/hardware', () => ({ storedHardware: () => ({ fahrenheit: false }), onHardwareChange: () => {} }))

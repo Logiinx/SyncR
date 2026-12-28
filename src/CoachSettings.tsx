@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { IDEAL, LEAST, aimHighest, forgetGame, gameName, onScale, readGameIcons, resultOf, resultWords, saveCoach, useCoach, useCoachGames, type CoachGame } from './coach'
-import { shortDate, nearDay } from './dates'
+import { dayLabel } from './dates'
 import { SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
@@ -75,7 +75,7 @@ function GameLine({ game, open, onOpen, onMenu, color }: { game: CoachGame; open
   const { shown } = result ?? {}
   const facts: [string, string][] = [[t('What to do'), todo]]
   if (result) facts.push([t('Limited by'), { gpu: 'GPU', cpu: 'CPU', fps: t('Frame limit') }[result.held] ?? '–']) // i18n-ok
-  if (game.played) facts.push([t('Last played'), nearDay(game.played) ?? shortDate(game.played)])
+  if (game.played) facts.push([t('Last played'), dayLabel(game.played)])
   return (
     <AppRuleLine
       icon={<AppIcon app={{ name, icons: game.icons ?? {} }} size={ICON_SIZES.list} letter />}

@@ -15,6 +15,9 @@ export interface OpenApp {
   icons: Icons
 }
 
+// The same program, whatever its capitals: Windows makes no difference
+export const sameExe = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
 type RawApp = Omit<OpenApp, 'icons'> & { icons: Icon[] }
 
 const listSizes = () => [ICON_SIZES.list * currentZoom()]
