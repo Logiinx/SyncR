@@ -5,7 +5,8 @@ import './index.css'
 import { applyAppearance, currentZoom, loadAppearance } from './appearance'
 import { blockBrowserMenu } from './browserMenu'
 import CloseButton from './CloseButton'
-import CrashBoundary from './CrashBoundary'
+import CrashBoundary, { type Crash } from './CrashBoundary'
+import CrashText from './CrashText'
 import ErrorBox from './ErrorBox'
 import { fileSize } from './fileSize'
 import FileTitle from './FileTitle'
@@ -222,9 +223,13 @@ function Unknown({ file, tooBig }: { file: Picked; tooBig: boolean }) {
   )
 }
 
-const Crashed = () => (
+const Crashed = ({ crash }: { crash: Crash }) => (
   <Frame>
-    <ErrorBox title={t('This window ran into a problem')} detail={t('The rest of SyncR still works.')} action={{ label: t('Close'), onClick: close }} />
+    <CrashText crash={crash} title={t('This window ran into a problem')} text={t('The rest of SyncR still works.')}>
+      <button className="setting-button primary" onClick={close}>
+        {t('Close')}
+      </button>
+    </CrashText>
   </Frame>
 )
 
@@ -234,7 +239,7 @@ setUpScrollbars()
 blockBrowserMenu()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <CrashBoundary fallback={() => <Crashed />}>
+    <CrashBoundary fallback={(crash) => <Crashed crash={crash} />}>
       <VirusTotal />
     </CrashBoundary>
   </StrictMode>,

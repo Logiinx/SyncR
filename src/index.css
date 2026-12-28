@@ -7141,6 +7141,7 @@ button {
 }
 
 .dialog .setting-button,
+.virustotal .setting-button,
 .dialog .compare-actions button,
 .dialog .games-views button,
 .dialog-buttons button:not(.primary, .danger) {
@@ -11043,7 +11044,7 @@ button {
 }
 
 /* PIN lock screen (LockScreen.tsx): an empty page with the window buttons and a card */
-/* ---------- Something crashed (CrashMessage.tsx, mockup crash-message.html A) ---------- */
+/* ---------- Something crashed (CrashMessage.tsx, CrashText.tsx, mockup crash-message.html A) ---------- */
 
 .crash-message {
   max-width: 340px;
@@ -11130,7 +11131,8 @@ button {
 }
 
 .dialog > .crash-message,
-.crash-popup > .crash-message {
+.crash-popup > .crash-message,
+.virustotal > .crash-message {
   margin: 0 auto;
 }
 

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { TriangleAlert } from 'lucide-react'
 import { usePage } from './animations'
 import CrashBoundary, { type Crash } from './CrashBoundary'
+import CrashText from './CrashText'
 import { savePendingEdits, savesDone } from './db'
 import { t, useLanguage } from './i18n'
 import { restartIfInTray } from './trayRestart'
 import UpdateButton from './UpdateButton'
-import { useCopy } from './useCopy'
 import Window from './Window'
 import WindowControls from './WindowControls'
 
@@ -31,25 +30,6 @@ function partTitle(part: CrashPart) {
     case 'window': return t('This window ran into a problem')
     case 'popup': return t('This pop-up ran into a problem')
   }
-}
-
-function Message(props: { crash: Crash; title: string; text: string; small?: boolean; children: ReactNode }) {
-  const { state, copy } = useCopy(props.crash.details)
-  return (
-    <div className={props.small ? 'crash-message small' : 'crash-message'} role="alert">
-      <TriangleAlert className="crash-icon" size={props.small ? 20 : 24} strokeWidth={1.6} />
-      <h2>{props.title}</h2>
-      <p>{props.text}</p>
-      <div className="crash-buttons">
-        {props.children}
-        {/* Both texts in one place, so the button keeps its width when it says "Copied" */}
-        <button className="setting-button crash-copy" onClick={copy}>
-          <span className={state ? 'away' : undefined}>{t('Copy details')}</span>
-          {state && <span>{state === 'copied' ? t('Copied') : t('Not copied')}</span>}
-        </button>
-      </div>
-    </div>
-  )
 }
 
 const TryAgain = ({ crash }: { crash: Crash }) => (
@@ -104,7 +84,7 @@ export function CrashScreen({ crash }: { crash: Crash }) {
         <WindowControls />
       </header>
       <div className="lock-screen-body" data-tauri-drag-region>
-        <Message
+        <CrashText
           crash={crash}
           title={again ? t('SyncR ran into a problem again') : t('SyncR ran into a problem')}
           text={again ? t('Closing the open tabs may help. Nothing is deleted.') : t('Your notes are safe. Restarting usually fixes it.')}
@@ -117,7 +97,7 @@ export function CrashScreen({ crash }: { crash: Crash }) {
           <button className={again ? 'setting-button' : 'setting-button primary'} disabled={restarting} onClick={() => go(false)}>
             {t('Restart')}
           </button>
-        </Message>
+        </CrashText>
       </div>
     </div>
   )
@@ -131,9 +111,9 @@ export function CrashPage({ crash, part }: { crash: Crash; part: CrashPart }) {
   usePage(ref)
   return (
     <main className="page crash-page" ref={ref}>
-      <Message crash={crash} title={partTitle(part)} text={t('The rest of SyncR still works.')}>
+      <CrashText crash={crash} title={partTitle(part)} text={t('The rest of SyncR still works.')}>
         <TryAgain crash={crash} />
-      </Message>
+      </CrashText>
     </main>
   )
 }
@@ -158,9 +138,9 @@ export function CrashPanel(props: {
         onPointerLeave={() => props.onHover?.(false)}
       >
         {props.children}
-        <Message crash={props.crash} title={partTitle(props.part)} text={t('The rest still works.')} small>
+        <CrashText crash={props.crash} title={partTitle(props.part)} text={t('The rest still works.')} small>
           <TryAgain crash={props.crash} />
-        </Message>
+        </CrashText>
       </aside>
     </>
   )
@@ -176,11 +156,11 @@ export function CrashWindow({ crash, part, onClose }: { crash: Crash; part: Cras
   const close = onClose ?? crash.retry
   return (
     <Window className="dialog" label={partTitle(part)} onClose={close}>
-      <Message crash={crash} title={partTitle(part)} text={t('The rest of SyncR still works.')}>
+      <CrashText crash={crash} title={partTitle(part)} text={t('The rest of SyncR still works.')}>
         <button className="setting-button primary" onClick={close}>
           {t('Close')}
         </button>
-      </Message>
+      </CrashText>
     </Window>
   )
 }
@@ -188,8 +168,8 @@ export function CrashWindow({ crash, part, onClose }: { crash: Crash; part: Cras
 // Inside a pop-up window (ReminderPopup.tsx sizes the window to it)
 export function CrashCard({ crash }: { crash: Crash }) {
   return (
-    <Message crash={crash} title={partTitle('popup')} text={t('The rest of SyncR still works.')}>
+    <CrashText crash={crash} title={partTitle('popup')} text={t('The rest of SyncR still works.')}>
       <TryAgain crash={crash} />
-    </Message>
+    </CrashText>
   )
 }
