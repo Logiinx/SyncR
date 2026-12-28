@@ -54,7 +54,7 @@ export default function RecordingSettings() {
         <input type="checkbox" checked={record} onChange={(e) => savePerformanceOverlay({ record: e.target.checked })} />
       </SettingRow>
       <fieldset className="settings-part" disabled={!record}>
-        <ShortcutRow id="markMoment" label={t('Mark a moment')} desc={t('In the game, when the coach seems wrong or it stutters.')} />
+        <ShortcutRow sub id="markMoment" label={t('Mark a moment')} desc={t('In the game, when the coach seems wrong or it stutters.')} />
       </fieldset>
       {listed && (
         <SettingRow

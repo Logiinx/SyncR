@@ -23,21 +23,21 @@ export default function CoachSettings() {
         <input type="checkbox" checked={settings.on} onChange={(e) => saveCoach({ on: e.target.checked })} />
       </SettingRow>
       <fieldset className="settings-part" disabled={!settings.on}>
-        <SettingRow label={t('At least')} desc={t('Under it: too slow.')}>
+        <SettingRow sub label={t('At least')} desc={t('Under it: too slow.')}>
           <select value={settings.least} onChange={(e) => saveCoach({ least: Number(e.target.value) })}>
             {LEAST.map((least) => (
               <option key={least} value={least}>{t('{n} FPS', { n: least })}</option>
             ))}
           </select>
         </SettingRow>
-        <SettingRow label={t('Ideally')} desc={t('Over it, better graphics are worth it.')}>
+        <SettingRow sub label={t('Ideally')} desc={t('Over it, better graphics are worth it.')}>
           <select value={settings.ideal} onChange={(e) => saveCoach({ ideal: Number(e.target.value) })}>
             {IDEAL.filter((ideal) => ideal > settings.least).map((ideal) => (
               <option key={ideal} value={ideal}>{t('{n} FPS', { n: ideal })}</option>
             ))}
           </select>
         </SettingRow>
-        <ShortcutRow id="gameCoach" label={t('Open or close it')} desc={t('In the game.')} />
+        <ShortcutRow sub id="gameCoach" label={t('Open or close it')} desc={t('In the game.')} />
         <h4 className="settings-card-sub">{t('Your games')}</h4>
         <CoachGames />
       </fieldset>
