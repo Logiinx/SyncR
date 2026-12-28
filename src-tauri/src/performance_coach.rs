@@ -180,9 +180,11 @@ impl Verdict {
 
 impl Aim {
   // `calm`: balanced until now. It then takes a little more to leave it, so a game at the border stays put.
-  fn verdict(self, lately: Lately, calm: bool) -> Verdict {
+  // `dips`: the same, only for too few frames.
+  fn verdict(self, lately: Lately, calm: bool, dips: bool) -> Verdict {
     let Lately { shown, load, limit } = lately;
-    let (under, over, used) = if calm { (0.92, 1.1, 70.0) } else { (0.95, 1.05, 80.0) }; // of least, of ideal, the card's load in %
+    let under = if calm || dips { 0.92 } else { 0.95 }; // of least
+    let (over, used) = if calm { (1.1, 70.0) } else { (1.05, 80.0) }; // of ideal, the card's load in %
     match self {
       Aim::Highest if limit == Limit::Cpu => Verdict::Top,
       Aim::Highest => Verdict::Faster,
@@ -234,8 +236,8 @@ impl Judge {
     Judge { over, votes: VecDeque::new(), now: None }
   }
 
-  fn add(&mut self, played: Duration, aim: Aim, lately: Lately) {
-    self.votes.push_back((played, aim.verdict(lately, self.now == Some(Verdict::Balanced))));
+  fn add(&mut self, played: Duration, aim: Aim, lately: Lately, dips: bool) {
+    self.votes.push_back((played, aim.verdict(lately, self.now == Some(Verdict::Balanced), dips)));
     while self.votes.front().is_some_and(|first| played.saturating_sub(first.0) > self.over) {
       self.votes.pop_front();
     }
@@ -380,8 +382,9 @@ impl Coach {
     if since <= LIMIT_PAUSE {
       self.played += since;
     }
-    self.soon.add(self.played, self.aim, lately);
-    self.sure.add(self.played, self.aim, lately);
+    self.soon.add(self.played, self.aim, lately, false);
+    // A dip the advice still calls balanced is no "too heavy" in the result: the two would contradict each other
+    self.sure.add(self.played, self.aim, lately, self.soon.now == Some(Verdict::Balanced));
     self.found |= self.result().is_some_and(Verdict::found);
     self.recent.push_back((self.played, lately));
     while self.recent.front().is_some_and(|first| self.played.saturating_sub(first.0) > SOON) {
@@ -544,7 +547,7 @@ mod tests {
   fn judges_each_case() {
     use Limit::*;
     use Verdict::*;
-    let looks = |shown, load, limit| LOOKS.verdict(lately(shown, load, limit), false);
+    let looks = |shown, load, limit| LOOKS.verdict(lately(shown, load, limit), false, false);
     assert_eq!([looks(82.0, 97.0, Gpu), looks(82.0, 60.0, Cpu), looks(60.0, 50.0, Fps), looks(60.0, 98.2, Fps)], [Heavy, Processor, OwnLimit, OwnLimit]);
     assert_eq!([looks(188.0, 75.0, Cpu), looks(120.0, 55.0, Fps), looks(190.0, 97.0, Gpu)], [Room, Room, OverIdeal]);
     // Too few because of the processor, with a card that is well used too (recorded in a game)
@@ -553,9 +556,12 @@ mod tests {
     assert_eq!([looks(160.0, 90.0, Fps), looks(165.0, 99.0, Gpu), looks(87.0, 97.0, Gpu)], [Balanced; 3]);
     // At the border: it stays balanced a little longer than it takes to become it
     for (shown, load, limit, other) in [(84.0, 97.0, Gpu, Heavy), (172.0, 97.0, Gpu, OverIdeal), (120.0, 75.0, Fps, Room)] {
-      assert_eq!([false, true].map(|calm| LOOKS.verdict(lately(shown, load, limit), calm)), [other, Balanced]);
+      assert_eq!([false, true].map(|calm| LOOKS.verdict(lately(shown, load, limit), calm, false)), [other, Balanced]);
     }
-    let highest = [Cpu, Gpu, Fps].map(|limit| Aim::Highest.verdict(lately(60.0, 80.0, limit), false));
+    // A dip alone: only too few frames may be forgiven
+    let dips = [(84.0, 97.0, Gpu), (82.0, 97.0, Gpu), (172.0, 97.0, Gpu), (120.0, 75.0, Fps)].map(|(shown, load, limit)| LOOKS.verdict(lately(shown, load, limit), false, true));
+    assert_eq!(dips, [Balanced, Heavy, OverIdeal, Room]);
+    let highest = [Cpu, Gpu, Fps].map(|limit| Aim::Highest.verdict(lately(60.0, 80.0, limit), false, false));
     assert_eq!(highest, [Top, Faster, Faster]);
   }
 
@@ -577,6 +583,24 @@ mod tests {
     assert_eq!((coach.result(), coach.found()), (Some(Heavy), true));
     play(&mut coach, at + Duration::from_secs(60), 200, |_| heavy);
     assert_eq!(coach.went().map(|went| went.verdict), Some(Balanced));
+  }
+
+  // Recorded in a game: 88 frames a second, then 84, for a goal of 90. The box said balanced, the list too heavy.
+  #[test]
+  fn the_result_agrees_with_the_advice() {
+    use Verdict::*;
+    let (close, under, slow) = (lately(88.0, 95.0, Limit::Gpu), lately(84.0, 96.0, Limit::Gpu), lately(80.0, 97.0, Limit::Gpu));
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 40, |_| close);
+    let at = play(&mut coach, at, 120, |_| under);
+    assert_eq!((coach.advice(), coach.result(), coach.found()), (Some(Balanced), Some(Balanced), true));
+    // Really too slow: both say so
+    play(&mut coach, at, 120, |_| slow);
+    assert_eq!((coach.advice(), coach.result()), (Some(Heavy), Some(Heavy)));
+    // Never close enough: too heavy from the start
+    let mut coach = Coach::new(LOOKS);
+    play(&mut coach, Instant::now(), 160, |_| under);
+    assert_eq!((coach.advice(), coach.result(), coach.found()), (Some(Heavy), Some(Heavy), false));
   }
 
   #[test]

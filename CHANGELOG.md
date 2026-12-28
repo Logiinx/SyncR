@@ -16,6 +16,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** the update window opening unseen under another window
 - **Fixed:** overlay coach: “lower the graphics” when the processor is what’s slow (PC only)
 - **Fixed:** overlay coach: quiet scenes no longer taken for a frame limit (PC only)
+- **Fixed:** overlay coach: “Too heavy” in the list for a game it called balanced (PC only)
 - **Small fixes:** wide buttons in Performance overlay → Saved, “PC only” tags cut in two (PC only)
 
 ## [3.5.0] - 2026-12-28

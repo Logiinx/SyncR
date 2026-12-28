@@ -16,6 +16,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** la fenêtre de mise à jour s’ouvrait cachée sous une autre fenêtre
 - **Corrigé :** coach de l’overlay : « baissez les graphismes » alors que le processeur freine (PC uniquement)
 - **Corrigé :** coach de l’overlay : une scène calme n’est plus prise pour une limite d’images (PC uniquement)
+- **Corrigé :** coach de l’overlay : « Trop lourd » dans la liste pour un jeu dit équilibré (PC uniquement)
 - **Petites corrections :** boutons trop larges (Overlay de performances → Enregistré), « PC uniquement » coupé en deux (PC uniquement)
 
 ## [3.5.0] - 2026-12-28
