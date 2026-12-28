@@ -27,6 +27,7 @@ const WORDS: Partial<Record<TextKey, string>> = {
   'Keyboard language': 'azerty qwerty',
   'A language for each app': 'per app automatic par application automatique',
   'Window Layout': 'arrange snap ranger',
+  VirusTotal: 'antivirus malware scan explorer explorateur analyse',
   Sync: 'dropbox cloud backup sauvegarde',
   Phone: 'android mobile',
   PC: 'computer ordinateur',

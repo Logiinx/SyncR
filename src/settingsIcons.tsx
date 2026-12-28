@@ -1,4 +1,5 @@
 import { Monitor } from 'lucide-react'
+import VirusTotalLogo from './VirusTotalLogo'
 
 // Icons of Settings' sections that Lucide doesn't have (mockup .claude/mockups/settings-icons.html,
 // S2 and W1). In the text's color like the others, so the sidebar grays or lights them the same way.
@@ -23,3 +24,5 @@ export function ScreenWindowsIcon({ size }: { size?: number }) {
     </Monitor>
   )
 }
+
+export const VirusTotalIcon = ({ size }: { size?: number }) => <VirusTotalLogo size={size} plain />

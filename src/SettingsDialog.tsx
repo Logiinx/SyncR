@@ -37,7 +37,7 @@ import GamesSection from './GamesSettings'
 import HardwareSection from './HardwareSettings'
 import PerformanceOverlaySection from './PerformanceOverlaySettings'
 import AdminHelperButton, { HelperListMark } from './AdminHelperButton'
-import { ScreenWindowsIcon, SpotifyIcon } from './settingsIcons'
+import { ScreenWindowsIcon, SpotifyIcon, VirusTotalIcon } from './settingsIcons'
 import SpotifySection from './SpotifySettings'
 import SyncSection from './SyncSettings'
 import { useSync } from './useSync'
@@ -53,8 +53,10 @@ import { useKeyboardLanguage } from './keyboardLanguage'
 import KeyboardLanguageSection from './KeyboardLanguageSettings'
 import BadgeSection from './BadgeSettings'
 import WindowLayoutSection from './WindowLayoutSettings'
+import VirusTotalSection from './VirusTotalSettings'
 import ShortcutsSection from './ShortcutsSettings'
 import { useWindowLayout } from './windowLayout'
+import { useVirusTotal } from './virustotal'
 import { useHardware } from './hardware'
 import { usePerformanceOverlay } from './performanceOverlay'
 import { useSpotify } from './spotify'
@@ -246,6 +248,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
   const keyboardLanguage = useKeyboardLanguage()
   const languageKeys = useShortcutText('switchLanguage')
   const windowLayout = useWindowLayout()
+  const virusTotal = useVirusTotal()
   const hardware = useHardware()
   const performanceOverlay = usePerformanceOverlay()
   const spotify = useSpotify()
@@ -871,6 +874,7 @@ function SettingsDialog({ onClose, start }: { onClose: () => void; start?: Setti
     { id: 'black-screen', icon: MonitorOff, name: t('Black screen'), content: isPcApp() && <BlackScreenSection />, module: true, off: !blackScreen.on },
     { id: 'keyboard-language', icon: Keyboard, name: t('Keyboard language'), content: isPcApp() && <KeyboardLanguageSection />, module: true, off: !keyboardLanguage.on && !keyboardLanguage.appsOn && !languageKeys },
     { id: 'window-layout', icon: ScreenWindowsIcon, name: t('Window Layout'), content: (isPcApp() || import.meta.env.DEV) && <WindowLayoutSection />, module: true, off: !windowLayout.on },
+    { id: 'virustotal', icon: VirusTotalIcon, name: t('VirusTotal'), content: isPcApp() && <VirusTotalSection />, module: true, off: !virusTotal.on },
     { id: 'sync', icon: Cloud, name: t('Sync'), content: <SyncSection />, connection: true },
     // The other device of the link (phoneLink.ts): both apps only, not the phone's web version
     { id: 'phone', icon: Smartphone, name: t('Phone'), content: isPcApp() && <PhoneSection background={background} onBackground={updateBackground} />, connection: true },

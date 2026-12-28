@@ -1,5 +1,29 @@
-// VirusTotal's window (virustotalWindow.tsx, virustotalAnswer.ts)
+// VirusTotal: its page in Settings (VirusTotalSettings.tsx, virustotal.ts), then its window
+// (virustotalWindow.tsx, virustotalAnswer.ts)
 export const virustotal = {
+  VirusTotal: 'VirusTotal',
+  'Analyze with VirusTotal': 'Analyser avec VirusTotal',
+  'Right-click a file in Windows to check it.': 'Clic droit sur un fichier dans Windows pour le vérifier.',
+  'SyncR sends VirusTotal the file’s fingerprint, not the file: it’s only uploaded if you say yes. In Windows 11’s short menu, look under “Show more options”.':
+    'SyncR envoie à VirusTotal l’empreinte du fichier, pas le fichier : il n’est envoyé que si vous dites oui. Dans le menu court de Windows 11, cherchez sous « Afficher plus d’options ».',
+  'Windows’ right-click menu couldn’t be changed: try again': 'Le menu du clic droit de Windows n’a pas pu être modifié : réessayez',
+  'Your key': 'Votre clé',
+  'Encrypted on this PC.': 'Chiffrée sur ce PC.',
+  'Saved, encrypted on this PC': 'Enregistrée, chiffrée sur ce PC',
+  'Not saved: enter it again': 'Pas enregistrée : entrez-la encore',
+  'A key has 64 letters and digits': 'Une clé a 64 lettres et chiffres',
+  'key|VirusTotal': 'clé',
+  'Get your key': 'Obtenir votre clé',
+  'Copy it from your free account.': 'Copiez-la de votre compte gratuit.',
+  'Open the page': 'Ouvrir la page',
+  'Saved key': 'Clé enregistrée',
+  'Used until you enter another.': 'Utilisée jusqu’au changement.',
+  Keep: 'Garder',
+  'Files it doesn’t know': 'Fichiers qu’il ne connaît pas',
+  'Uploads are shared with its partners.': 'Ses partenaires reçoivent les envois.',
+  'Ask to upload': 'Demander l’envoi',
+  'Never upload': 'Ne jamais envoyer',
+
   '{n} of {total} found something|one': '{n} sur {total} a trouvé quelque chose',
   '{n} of {total} found something': '{n} sur {total} ont trouvé quelque chose',
   'Nothing found': 'Rien trouvé',

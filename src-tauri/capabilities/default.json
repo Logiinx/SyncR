@@ -122,6 +122,8 @@
     "allow-quick-card-config",
     "allow-quick-card-saved",
     "allow-quick-card-notes",
-    "allow-quick-card-moment"
+    "allow-quick-card-moment",
+    "allow-virustotal-config",
+    "allow-virustotal-menu"
   ]
 }

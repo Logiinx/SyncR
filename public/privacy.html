@@ -20,6 +20,9 @@
 <h2>Problem log (desktop app)</h2>
 <p>SyncR keeps a small file on your PC with the errors it meets, for example a sync that failed or a mail signal that came late, so they can be looked into. It is made not to hold the text of your notes or emails, and email addresses, sign-in keys and the rest of web addresses are taken out when SyncR recognizes them. The file is never sent anywhere, and its oldest part is deleted once it gets big.</p>
 
+<h2>VirusTotal (desktop app)</h2>
+<p>Off until you turn it on in Settings, with your own VirusTotal key. When you choose "Analyze with VirusTotal" on a file, SyncR sends VirusTotal that file's fingerprint (a SHA-256 hash, which doesn't contain the file) with your key, and shows what its antivirus programs found. If VirusTotal doesn't know the file, SyncR asks whether to upload it: only if you say yes are the file and its name sent to VirusTotal, which shares them with its partners. You can also turn uploads off completely. Your key is encrypted on your PC and only sent to VirusTotal. SyncR keeps no list of the files you checked.</p>
+
 <h2>Google Calendar</h2>
 <p>If you connect Google Calendar, SyncR reads, creates, changes and deletes events in your primary calendar, only to show them in the Reminders tab and to notify you. Events are kept on your device for offline viewing. They are not sent anywhere else, not shared, not sold and not used for ads.</p>
 <p>"Remind me…" on a note, a card or an email creates an event in your calendar with the title shown in the window, which you can change first: the note's or card's title or first line, or the email's subject. The event also holds a hidden identifier of that note, card or email, so SyncR can open it again from the event. Nothing else of its content is put in the calendar.</p>

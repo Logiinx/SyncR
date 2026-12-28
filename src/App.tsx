@@ -40,6 +40,7 @@ import VideoView from './VideoView'
 import { startLinkShortcut } from './videoPaste'
 import { useModuleOn } from './modules'
 import { listenMouseBatteryOpen } from './mouseBattery'
+import { listenVirusTotalOpen } from './virustotal'
 import { listenAirPurifierOpen } from './purifierStrip'
 import { onTileOpen, type TileTarget } from './purifierTile'
 import { listenHardwareOpen } from './hardware'
@@ -247,6 +248,7 @@ function App() {
       listenAirPurifierOpen(() => openOn('air-purifier')),
       listenHardwareOpen(() => openOn('hardware')),
       listenSpotifyOpen(() => openOn('spotify')),
+      listenVirusTotalOpen(() => openOn('virustotal')),
     ]
     return () => stops.forEach((stop) => stop())
   }, [])

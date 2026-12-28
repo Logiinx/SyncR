@@ -37,6 +37,7 @@ import { startPerformanceOverlay } from './performanceOverlay'
 import { startSpotify } from './spotify'
 import { startAirPurifier } from './purifierLive'
 import { startPurifierStrip } from './purifierStrip'
+import { startVirusTotal } from './virustotal'
 import { showTray } from './desktop'
 import { blockBrowserMenu } from './browserMenu'
 import { blockHiddenUndo } from './hiddenUndo'
@@ -123,6 +124,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     startPurifierStrip()
     startQuickCard().catch(console.error)
     startSharedCards().catch(console.error)
+    startVirusTotal() // needs its key, decrypted above
     root.render(page('app', <App />))
     if (isPcApp()) {
       const cover = document.createElement('div')

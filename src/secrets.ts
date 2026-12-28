@@ -24,9 +24,10 @@ export const LOCAL_KEY_SECRET = 'syncr.local-key' // apps only: the key of the s
 export const PHONE_LINK_SECRET = 'syncr.phone-link' // PC only: the pairing with the phone (phoneLink.ts; the phone's is kept by Android)
 export const PHONE_APPS_SECRET = 'syncr.phone-apps' // PC only: which phone apps are sent (phoneNotices.ts), kept after Forget
 export const VESYNC_SECRET = 'syncr.vesync' // apps only: the air purifier's VeSync sign-in (vesync.ts)
-const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET, PHONE_LINK_SECRET, PHONE_APPS_SECRET, VESYNC_SECRET]
+export const VIRUSTOTAL_SECRET = 'syncr.virustotal-key' // PC only: the user's own VirusTotal key (virustotal.ts)
+const KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, LOCAL_KEY_SECRET, PHONE_LINK_SECRET, PHONE_APPS_SECRET, VESYNC_SECRET, VIRUSTOTAL_SECRET]
 
-const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, PHONE_LINK_SECRET, PHONE_APPS_SECRET, VESYNC_SECRET]
+const PIN_KEYS = [DROPBOX_SECRET, GOOGLE_SECRET, GMAIL_SECRET, SYNC_KEY_SECRET, PHONE_LINK_SECRET, PHONE_APPS_SECRET, VESYNC_SECRET, VIRUSTOTAL_SECRET]
 
 const MARK = 'dpapi:' // a stored value = MARK + base64 of the encrypted bytes
 const PIN_MARK = 'pin:' // inside: PIN_MARK + base64 of sealBytes() (sealing.ts)
