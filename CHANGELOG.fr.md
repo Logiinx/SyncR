@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.6.1] - 2026-12-29
+
 **Application**
 - **Nouveau :** Overlay de performances → Enregistré : une corbeille par jeu, pour vider un seul jeu (PC uniquement)
 - **Changé :** les jeux jamais enregistrés sont dans cette liste : cliquez sous « Enregistré » (PC uniquement)
