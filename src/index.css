@@ -16726,7 +16726,7 @@ button.history-row.selected {
 
 .video-pick-bar .video-pick-delete,
 .video-pick-bar .video-pick-delete svg {
-  color: var(--text-red);
+  color: var(--error);
 }
 
 .video-pick-bar button:disabled {
