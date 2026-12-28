@@ -19,6 +19,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** coach de l’overlay : « Trop lourd » dans la liste pour un jeu dit équilibré (PC uniquement)
 - **Petites corrections :** boutons trop larges (Overlay de performances → Enregistré), « PC uniquement » coupé en deux (PC uniquement)
 
+**Mail** (PC uniquement)
+- **Corrigé :** un nouveau mail mettait parfois une minute à s’afficher
+
 ## [3.5.0] - 2026-12-28
 
 **Vidéo** (PC uniquement)

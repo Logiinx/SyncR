@@ -20,6 +20,9 @@ const RENEW_MS = 24 * 3600_000
 const PULL_TIMEOUT_MS = 120_000 // Pub/Sub may wait a while for a signal before answering
 const SHORT_PULL_MS = 5_000 // an empty answer faster than this: wait a moment before asking again
 const RETRY_MS = 60_000 // after an error (offline, setup not finished)
+// No answer, or cut while waiting (often, though the internet works): asked again this soon, and only
+// said once these failed too (as in hiccups.ts). A minute's wait would make new mail late.
+const QUICK_RETRIES_MS = [1_000, 5_000]
 const LATE_MS = 10_000 // a signal slower than this goes in the problem log
 const RETRY_WATCH_MS = 15 * 60_000 // one account's watch failed: not asked again every round
 
@@ -198,12 +201,19 @@ export function startInstantMail() {
   window.addEventListener('instant-mail-change', restart)
   window.addEventListener('gmail-change', restart)
   ;(async () => {
+    let cuts = 0 // in a row
     while (running) {
       let wait: number
       try {
         wait = await round(() => running)
+        cuts = 0
       } catch (error) {
         if (!running) return
+        const cut = !!(error as { offline?: boolean } | null)?.offline
+        if (cut && cuts < QUICK_RETRIES_MS.length) {
+          await pause(QUICK_RETRIES_MS[cuts++])
+          continue
+        }
         const reason = error instanceof Error ? error.message : String(error)
         setStatus({ ok: false, text: t('Instant mail: not working ({reason}) · checking every minute', { reason }) })
         wait = RETRY_MS

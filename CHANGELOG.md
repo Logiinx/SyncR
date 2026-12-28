@@ -19,6 +19,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** overlay coach: “Too heavy” in the list for a game it called balanced (PC only)
 - **Small fixes:** wide buttons in Performance overlay → Saved, “PC only” tags cut in two (PC only)
 
+**Mail** (PC only)
+- **Fixed:** a new mail sometimes took a minute to show up
+
 ## [3.5.0] - 2026-12-28
 
 **Video** (PC only)
