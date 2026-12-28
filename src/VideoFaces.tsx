@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { decimal, t } from './i18n'
+import { firstLetter } from './MailCards'
 import { VideoChip } from './VideoChips'
 
 export interface Face {
@@ -90,6 +91,6 @@ export function VideoFaces({ channels, picked, finding, onPick, onMenu, onFind }
 // Without a picture (or one that doesn't load): the name's first letter, as nothing else says who it is
 function Picture({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
-  if (!src || failed) return <span className="video-follow-icon">{[...name][0]?.toUpperCase()}</span>
+  if (!src || failed) return <span className="video-follow-icon">{firstLetter(name)}</span>
   return <img className="video-follow-icon" src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
 }

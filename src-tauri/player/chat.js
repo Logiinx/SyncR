@@ -458,7 +458,7 @@ function readMessage(edge) {
     id: node.id,
     at: node.contentOffsetSeconds,
     login: login.toLowerCase(),
-    name: node.commenter?.displayName || login || '—',
+    name: node.commenter?.displayName || login || '–',
     color: nameColor(node.message?.userColor, login),
     badges: (node.message?.userBadges || []).filter((badge) => badge?.setID),
     parts: (node.message?.fragments || []).map((part) => ({ text: part.text || '', emote: part.emote?.emoteID })),

@@ -616,7 +616,6 @@ export const video = {
   'All|videos': 'Toutes',
   'To sort': 'À trier',
   Folder: 'Dossier',
-  Folders: 'Dossiers',
   Playlists: 'Playlists',
   Months: 'Mois',
   Search: 'Rechercher',

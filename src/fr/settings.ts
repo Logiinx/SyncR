@@ -542,8 +542,6 @@ export const settings = {
   'Needs the admin helper, which can’t run on this PC.': 'Requiert l’assistant administrateur, impossible sur ce PC.',
   'Two numbers when a game generates frames (DLSS and others): all of them, then the real ones. It can’t show over a game in exclusive full screen: choose borderless in the game’s settings.':
     'Deux nombres quand un jeu génère des images (DLSS et autres) : toutes, puis les vraies. Il ne peut pas s’afficher sur un jeu en plein écran exclusif : choisissez « sans bordure » dans les réglages du jeu.',
-  'To count a game’s frames.': 'Pour compter les images d’un jeu.',
-  'Needed to count a game’s frames.': 'Requis pour compter les images d’un jeu.',
   'Unfold it': 'Le déplier',
   'Or Ctrl + click on it.': 'Ou Ctrl + clic dessus.',
   'Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.':

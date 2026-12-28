@@ -3538,7 +3538,7 @@ button {
   min-width: 0;
   max-width: 100%;
   border-radius: 6px;
-  background: rgb(255 255 255 / 8%);
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -3580,7 +3580,7 @@ button {
 }
 
 .mail-file button:hover {
-  background: rgb(255 255 255 / 8%);
+  background: var(--hover);
   color: var(--text);
 }
 
