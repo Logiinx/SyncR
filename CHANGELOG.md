@@ -5,7 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
-- **Small fixes:** two buttons too wide in Settings → Performance overlay → Saved (PC only)
+- **Small fixes:** wide buttons in Performance overlay → Saved, “PC only” tags cut in two (PC only)
 
 ## [3.5.0] - 2026-12-28
 

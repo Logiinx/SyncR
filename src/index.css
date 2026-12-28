@@ -9731,6 +9731,7 @@ button {
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
+  white-space: nowrap; /* never cut in two: it goes to the next line whole */
 }
 
 .setting-value {

@@ -5,7 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
-- **Petites corrections :** deux boutons trop larges dans Paramètres → Overlay de performances → Enregistré (PC uniquement)
+- **Petites corrections :** boutons trop larges (Overlay de performances → Enregistré), « PC uniquement » coupé en deux (PC uniquement)
 
 ## [3.5.0] - 2026-12-28
 
