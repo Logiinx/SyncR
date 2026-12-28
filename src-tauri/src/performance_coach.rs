@@ -45,8 +45,8 @@ const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a load
 const LIMIT_MINUTE: Duration = Duration::from_secs(60);
 const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
 const CARD_ALL_FULL: f64 = 98.5; // no limit then: a still scene is as steady as one
-const AT_TOP: f64 = 0.012; // this close to the top counts as at it
-const STEADY: f64 = 0.004; // the same with a card nearly full, where a limit has to be plain to see
+const STEADY: f64 = 0.004; // this close to the top counts as at it: a limit has to be plain to see, as a quiet scene is nearly as steady
+const AT_TOP: f64 = 0.012; // the same once it's known to be a limit, with a card that has room: it may waver
 
 // The last LIMIT_OVER, on average
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -105,7 +105,7 @@ impl Limits {
     let mut rates: Vec<f64> = self.recent.iter().map(|(_, shown, _)| *shown).collect();
     rates.sort_by(f64::total_cmp);
     let top = rates.get(count * 9 / 10)?; // not the very highest: one odd count
-    let near = if load >= CARD_FULL { STEADY } else { AT_TOP };
+    let near = if load < CARD_FULL && self.now == Some(Limit::Fps) { AT_TOP } else { STEADY };
     let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * near).count();
     let limit = match at_top * 2 >= count {
       _ if load >= CARD_ALL_FULL => Limit::Gpu,
@@ -497,6 +497,15 @@ mod tests {
     // A limit with the card nearly full is still the limit; a full card is the card, steady or not
     assert_eq!((after(20, UNEVEN, 94.0), after(20, EVEN, 94.0)), (Some(Limit::Gpu), Some(Limit::Fps)));
     assert_eq!((after(20, UNEVEN, 100.0), after(20, EVEN, 100.0)), (Some(Limit::Gpu), Some(Limit::Gpu)));
+    // A quiet scene is no limit (recorded in a game at 59 frames a second, half of them generated)
+    let quiet: fn(u64) -> f64 = |half| [59.8, 59.4, 59.7, 59.6, 59.3, 58.0, 59.2, 59.6, 59.2, 59.4, 59.5, 59.4, 59.1, 59.0, 59.1, 59.0][half as usize % 16];
+    assert_eq!(after(60, quiet, 82.0), Some(Limit::Cpu));
+    // A limit that wavers as much is still one, once it has been plain to see
+    let wavers: fn(u64) -> f64 = |half| 119.2 + (half % 5) as f64 * 0.4;
+    let mut limits = Limits::default();
+    let later = limited(&mut limits, start, 20, EVEN, 55.0);
+    limited(&mut limits, later, 20, wavers, 55.0);
+    assert_eq!((after(20, wavers, 55.0), limits.now), (Some(Limit::Cpu), Some(Limit::Fps)));
     // Settings changed while playing: it follows, and the last minute says both
     let mut limits = Limits::default();
     let later = limited(&mut limits, start, 34, UNEVEN, 75.0);
