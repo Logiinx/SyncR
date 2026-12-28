@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowDownToLine, Check, TriangleAlert } from 'lucide-react'
+import { ArrowDownToLine, Check, CircleAlert } from 'lucide-react'
 import { currentZoom } from './appearance'
 import { useBack } from './backStack'
 import CloseButton from './CloseButton'
 import { useMenuEscape } from './ContextMenu'
+import { ErrorLine } from './ErrorBox'
 import { read, write } from './localState'
 import { usePageCovered } from './openWindows'
 import { isPcApp } from './platform'
@@ -86,7 +87,7 @@ function UpdateChip({ look, label, title, share, box, arrival, onClick, onOpen }
   const content = (
     <>
       {look === 'working' ? (share === undefined ? <Spinner size={18} /> : <Ring share={share} />)
-        : look === 'failed' ? <TriangleAlert size={18} /> : look === 'done' ? <Check size={18} /> : <ArrowDownToLine size={18} />}
+        : look === 'failed' ? <CircleAlert size={18} /> : look === 'done' ? <Check size={18} /> : <ArrowDownToLine size={18} />}
       <span>{label}</span>
     </>
   )
@@ -197,7 +198,7 @@ export function UpdateBox({ icon, title, text, failed, share, button, disabled, 
         {icon}
         <span>
           <b>{title}</b>
-          <small className={failed ? 'failed' : undefined}>{text}</small>
+          <small>{failed ? <ErrorLine>{text}</ErrorLine> : text}</small>
         </span>
         <CloseButton onClick={onClose} />
       </div>

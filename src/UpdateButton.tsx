@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { TriangleAlert } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import { percentText, t } from './i18n'
 import { finalSync } from './autoSync'
 import { loadBackground } from './desktop'
@@ -258,7 +258,7 @@ function UpdateButton() {
       onOpen={setReading}
       box={(close) => (
         <UpdateBox
-          icon={<TriangleAlert className="update-card-alert" size={24} />}
+          icon={<CircleAlert className="update-card-alert" size={24} />}
           title={t('Couldn’t check for updates')}
           text={notice.error}
           button={t('Try again')}

@@ -11485,10 +11485,6 @@ button {
   font-size: 13px;
 }
 
-.update-card small.failed {
-  color: var(--error);
-}
-
 .update-card-head {
   display: flex;
   align-items: center;

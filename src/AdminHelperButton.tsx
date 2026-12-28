@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Cpu, Gauge, Shield, TriangleAlert } from 'lucide-react'
+import { CircleAlert, Cpu, Gauge, Shield } from 'lucide-react'
 import { askAdmin, useAdminHelper, type HelperState } from './adminHelper'
 import { useHelperUsers } from './HelperUpdateButton'
 import { t } from './i18n'
@@ -37,7 +37,7 @@ function AdminHelperButton() {
         aria-expanded={!!place}
         onClick={() => (place ? close() : button.current && setPlace(boxPlace(button.current)))}
       >
-        {failed ? <TriangleAlert size={15} /> : <Shield size={15} />}
+        {failed ? <CircleAlert size={15} /> : <Shield size={15} />}
         <span>{label}</span>
         {!look && <i className={`helper-dot tone-${state === 'ok' ? 'ok' : 'off'}`} />}
       </button>
