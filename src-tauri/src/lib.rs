@@ -87,6 +87,8 @@ mod phone_notifications;
 mod phone_service;
 // The air purifier module (vesync.ts): PC and Android
 mod vesync;
+#[cfg(windows)]
+mod virustotal;
 
 // Brings the main window back (from the tray, minimized, or behind other windows)
 #[cfg(desktop)]
@@ -632,9 +634,10 @@ pub fn run() {
   // the tray) shows the running one instead. Must be the first plugin.
   #[cfg(desktop)]
   let builder = builder
-    // Started again: Explorer's Send to (the files go to the phone), else the window comes back
+    // Started again: Explorer's "Analyze with VirusTotal" or Send to (the files go to the phone), else
+    // the window comes back
     .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-      if !phone_files::pc::from_explorer(app, &args, false) {
+      if !virustotal::from_explorer(app, &args) && !phone_files::pc::from_explorer(app, &args, false) {
         show_main(app);
       }
     }))
@@ -755,6 +758,12 @@ pub fn run() {
       quick_card::quick_card_save,
       quick_card::quick_card_saved,
       quick_card::quick_card_notes,
+      virustotal::virustotal_file,
+      virustotal::virustotal_look,
+      virustotal::virustotal_upload,
+      virustotal::virustotal_stop,
+      virustotal::virustotal_page,
+      virustotal::virustotal_menu,
       quick_card::quick_card_moment,
       screens::screen_names,
       black_screen::black_screen_config,
@@ -858,6 +867,7 @@ pub fn run() {
         phone_clipboard::pc::init(app.handle());
         // Started by Explorer's Send to: the files wait for the page
         phone_files::pc::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>(), true);
+        virustotal::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>());
 
         // Back to its saved size and place, still hidden (the page shows it)
         if let Some(window) = app.get_webview_window("main") {

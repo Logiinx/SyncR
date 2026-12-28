@@ -1,0 +1,667 @@
+// The VirusTotal module (PC): right-click a file in Explorer, "Analyze with VirusTotal". Explorer starts
+// SyncR with the file (from_explorer), as its Send to does (phone_files.rs), so no other program is needed.
+// The file is looked up by its fingerprint (SHA-256), which says nothing about what's in it. The file itself
+// is only sent after the user's yes in the window (virustotal_upload).
+// The window's page never gives a path: it can only act on the file Explorer gave, by its number.
+// The key is the user's own (secrets.ts), sent to VirusTotal only. Never in the log: the key, a file's name.
+// Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
+
+use bytes::Bytes;
+use http_body::{Body, Frame, SizeHint};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::fs::File;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::task::{Context, Poll};
+use std::time::Duration;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
+
+pub const WINDOW: &str = "virustotal";
+/// What the menu item adds before the file's path
+const ARG: &str = "--virustotal";
+const API: &str = "https://www.virustotal.com/api/v3";
+const FILE_PAGE: &str = "https://www.virustotal.com/gui/file/";
+
+const BIGGEST: u64 = 650_000_000; // VirusTotal takes no more
+const BIGGEST_DIRECT: u64 = 30_000_000; // from 32 MB it wants a one-time address
+const PIECE: usize = 64 * 1024;
+// A free key may ask 4 times a minute: the lookup, the upload, then once every 20 s
+const ASK_AGAIN: Duration = Duration::from_secs(20);
+const ASKS: u32 = 45; // 15 minutes
+
+// ---------- The file ----------
+
+struct Job {
+  id: u64,
+  path: PathBuf,
+  hash: Option<String>,
+  stop: Arc<AtomicBool>,
+  running: Option<tokio::task::AbortHandle>,
+}
+
+impl Drop for Job {
+  fn drop(&mut self) {
+    self.stop.store(true, Ordering::Relaxed);
+    if let Some(running) = &self.running {
+      running.abort();
+    }
+  }
+}
+
+static JOB: Mutex<Option<Job>> = Mutex::new(None); // one at a time: a new file takes the window
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
+fn job() -> MutexGuard<'static, Option<Job>> {
+  JOB.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// SyncR started, or started again (single instance), by the menu item. False: it wasn't.
+pub fn from_explorer(app: &AppHandle, args: &[String]) -> bool {
+  let Some(at) = args.iter().position(|arg| arg == ARG) else { return false };
+  let Some(path) = args.get(at + 1).map(PathBuf::from).filter(|path| path.is_file()) else { return true };
+  let id = NEXT.fetch_add(1, Ordering::Relaxed);
+  *job() = Some(Job { id, path, hash: None, stop: Arc::default(), running: None });
+  tell_page(app, "virusTotalFile", "");
+  true
+}
+
+fn tell_page(app: &AppHandle, what: &str, with: &str) {
+  if let Some(window) = app.get_webview_window(WINDOW) {
+    let _ = window.eval(format!("window.{what}?.({with})"));
+  }
+}
+
+// How far it is, for the window's bar: "reading", "uploading" (part: 0 to 1), then "waiting"
+fn tell(app: &AppHandle, id: u64) -> impl Fn(&str, f64) + Clone + Send + Sync + 'static {
+  let app = app.clone();
+  move |stage, part| tell_page(&app, "virusTotalProgress", &format!("{id},\"{stage}\",{part:.3}"))
+}
+
+// Hidden characters can make "evil.exe" read like a picture: shown as "?"
+fn shown_name(path: &Path) -> String {
+  static HIDDEN: OnceLock<Option<regex::Regex>> = OnceLock::new();
+  let name = path.file_name().unwrap_or_default().to_string_lossy();
+  match HIDDEN.get_or_init(|| regex::Regex::new(r"[\p{Cc}\p{Cf}]").ok()) {
+    Some(hidden) => hidden.replace_all(&name, "?").into_owned(),
+    None => name.into_owned(),
+  }
+}
+
+// ---------- What the page gets ----------
+
+#[derive(serde::Serialize)]
+pub struct Picked {
+  id: u64,
+  name: String,
+  size: u64,
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Answer {
+  /// `found` of `total` antivirus programs found something; checked: when (seconds, Unix)
+  Known { found: u64, total: u64, checked: Option<i64>, names: Vec<Found> },
+  Unknown { too_big: bool },
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct Found {
+  by: String,
+  what: String,
+}
+
+/// why: "key" (refused), "limit" (too many requests), "offline", "file" (can't be read), "slow" (no
+/// result yet), "stopped", "other"
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct Problem {
+  why: &'static str,
+  detail: String,
+}
+
+fn problem(why: &'static str, detail: impl ToString) -> Problem {
+  Problem { why, detail: detail.to_string() }
+}
+
+// ---------- The commands ----------
+
+/// The file Explorer gave last
+#[tauri::command]
+pub fn virustotal_file() -> Option<Picked> {
+  let job = job();
+  let job = job.as_ref()?;
+  let size = std::fs::metadata(&job.path).map(|file| file.len()).unwrap_or_default();
+  Some(Picked { id: job.id, name: shown_name(&job.path), size })
+}
+
+/// Its fingerprint, then what VirusTotal knows about it
+#[tauri::command]
+pub async fn virustotal_look(app: AppHandle, id: u64, key: String) -> Result<Answer, Problem> {
+  let (path, stop, known) = {
+    let job = job();
+    let job = job.as_ref().filter(|job| job.id == id).ok_or_else(|| problem("stopped", ""))?;
+    (job.path.clone(), job.stop.clone(), job.hash.clone())
+  };
+  let tell = tell(&app, id);
+  run(id, async move {
+    let size = std::fs::metadata(&path).map_err(|e| problem("file", e))?.len();
+    let hash = match known {
+      Some(hash) => hash, // tried again
+      None => {
+        let hash = crate::phone_service::off_main(move || fingerprint(&path, &stop, |part| tell("reading", part)))
+          .await
+          .map_err(|e| problem("other", e))?
+          .map_err(|e| problem("file", e))?;
+        if let Some(job) = job().as_mut().filter(|job| job.id == id) {
+          job.hash = Some(hash.clone());
+        }
+        hash
+      }
+    };
+    look(API, &key, &hash, size).await
+  })
+  .await
+}
+
+/// After the user's yes: sends the file, then waits for the result
+#[tauri::command]
+pub async fn virustotal_upload(app: AppHandle, id: u64, key: String) -> Result<Answer, Problem> {
+  let path = job().as_ref().filter(|job| job.id == id).map(|job| job.path.clone()).ok_or_else(|| problem("stopped", ""))?;
+  let tell = tell(&app, id);
+  run(id, async move {
+    let sent = tell.clone();
+    let analysis = upload(API, &key, &path, BIGGEST_DIRECT, move |part| sent("uploading", part)).await?;
+    tell("waiting", 0.0);
+    wait_for(API, &key, &analysis, ASK_AGAIN).await
+  })
+  .await
+}
+
+/// The window closes: whatever runs stops, an upload too
+#[tauri::command]
+pub fn virustotal_stop(id: u64) {
+  let mut job = job();
+  if job.as_ref().is_some_and(|job| job.id == id) {
+    *job = None;
+  }
+}
+
+/// The file's page on VirusTotal, in the browser
+#[tauri::command]
+pub fn virustotal_page(app: AppHandle, id: u64) -> Result<(), String> {
+  let hash = job().as_ref().filter(|job| job.id == id).and_then(|job| job.hash.clone()).ok_or("No fingerprint yet")?;
+  app.opener().open_url(format!("{FILE_PAGE}{hash}"), None::<&str>).map_err(|e| e.to_string())
+}
+
+// Runs it so that dropping the job (window closed, another file) stops it
+async fn run<T: Send + 'static>(id: u64, work: impl Future<Output = Result<T, Problem>> + Send + 'static) -> Result<T, Problem> {
+  let running = tauri::async_runtime::spawn(work);
+  match job().as_mut().filter(|job| job.id == id) {
+    Some(job) => job.running = Some(running.inner().abort_handle()),
+    None => running.abort(),
+  }
+  running.await.unwrap_or_else(|_| Err(problem("stopped", "")))
+}
+
+// ---------- The fingerprint ----------
+
+fn fingerprint(path: &Path, stop: &AtomicBool, tell: impl Fn(f64)) -> io::Result<String> {
+  let mut file = File::open(path)?;
+  let size = file.metadata()?.len().max(1);
+  let mut sha = Sha256::new();
+  let mut piece = vec![0; 1024 * 1024];
+  let mut steps = Steps::default();
+  let mut done = 0;
+  loop {
+    if stop.load(Ordering::Relaxed) {
+      return Err(io::ErrorKind::Interrupted.into());
+    }
+    let read = match file.read(&mut piece) {
+      Ok(0) => break,
+      Ok(read) => read,
+      Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+      Err(e) => return Err(e),
+    };
+    sha.update(piece.get(..read).unwrap_or_default());
+    done += read as u64;
+    steps.at(done, size, &tell);
+  }
+  Ok(sha.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+// Tells the page once per percent, not for each piece
+#[derive(Default)]
+struct Steps(u64);
+
+impl Steps {
+  fn at(&mut self, done: u64, total: u64, tell: impl Fn(f64)) {
+    let percent = done.saturating_mul(100) / total.max(1);
+    if percent > self.0 {
+      self.0 = percent;
+      tell((percent as f64 / 100.0).min(1.0));
+    }
+  }
+}
+
+// ---------- VirusTotal ----------
+
+fn client() -> &'static reqwest::Client {
+  static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+  CLIENT.get_or_init(|| {
+    // Same as the updater and the video player, which may or may not have done this first
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+      let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    reqwest::Client::builder()
+      .user_agent("SyncR")
+      .connect_timeout(Duration::from_secs(15))
+      .redirect(reqwest::redirect::Policy::none()) // the key never follows to another site
+      .build()
+      .unwrap_or_default()
+  })
+}
+
+async fn send(request: reqwest::RequestBuilder, key: &str) -> Result<Value, Problem> {
+  if key.len() != 64 || !key.bytes().all(|c| c.is_ascii_hexdigit()) {
+    return Err(problem("key", ""));
+  }
+  // Without its address: it holds the file's fingerprint
+  let offline = |e: reqwest::Error| problem("offline", e.without_url());
+  let response = request.header("x-apikey", key).header("accept", "application/json").send().await.map_err(offline)?;
+  let status = response.status().as_u16();
+  let body = response.bytes().await.map_err(offline)?;
+  let body: Value = serde_json::from_slice(&body).unwrap_or_default();
+  match status {
+    200 => Ok(body),
+    401 => Err(problem("key", "")),
+    404 => Err(problem("unknown", "")),
+    429 => Err(problem("limit", "")),
+    _ => Err(problem("other", body["error"]["message"].as_str().map_or(format!("HTTP {status}"), str::to_string))),
+  }
+}
+
+async fn get(address: String, key: &str) -> Result<Value, Problem> {
+  send(client().get(address).timeout(Duration::from_secs(20)), key).await
+}
+
+async fn look(api: &str, key: &str, hash: &str, size: u64) -> Result<Answer, Problem> {
+  match get(format!("{api}/files/{hash}"), key).await {
+    Ok(body) => {
+      let about = &body["data"]["attributes"];
+      Ok(known(&about["last_analysis_stats"], &about["last_analysis_results"], about["last_analysis_date"].as_i64()))
+    }
+    Err(e) if e.why == "unknown" => Ok(Answer::Unknown { too_big: size > BIGGEST }),
+    Err(e) => Err(e),
+  }
+}
+
+fn known(stats: &Value, results: &Value, checked: Option<i64>) -> Answer {
+  let count = |kind: &str| stats[kind].as_u64().unwrap_or_default();
+  let found = count("malicious") + count("suspicious");
+  let mut names: Vec<Found> = results
+    .as_object()
+    .into_iter()
+    .flatten()
+    .filter(|(_, result)| matches!(result["category"].as_str(), Some("malicious" | "suspicious")))
+    .map(|(by, result)| Found { by: by.clone(), what: result["result"].as_str().unwrap_or_default().to_string() })
+    .collect();
+  names.sort_by_key(|name| name.by.to_lowercase());
+  Answer::Known { found, total: found + count("undetected") + count("harmless"), checked, names }
+}
+
+// The result of an upload, asked for until it's there
+async fn wait_for(api: &str, key: &str, analysis: &str, again: Duration) -> Result<Answer, Problem> {
+  for _ in 0..ASKS {
+    tokio::time::sleep(again).await;
+    match get(format!("{api}/analyses/{analysis}"), key).await {
+      Ok(body) => {
+        let about = &body["data"]["attributes"];
+        if about["status"] == "completed" {
+          return Ok(known(&about["stats"], &about["results"], about["date"].as_i64()));
+        }
+      }
+      // It's sent already: a full minute or a short cut in the connection only means waiting
+      Err(e) if matches!(e.why, "limit" | "offline" | "unknown") => {}
+      Err(e) => return Err(e),
+    }
+  }
+  Err(problem("slow", ""))
+}
+
+// Sends the file; the number of its analysis
+async fn upload(api: &str, key: &str, path: &Path, biggest_direct: u64, tell: impl Fn(f64) + Send + Sync + 'static) -> Result<String, Problem> {
+  let file = File::open(path).map_err(|e| problem("file", e))?;
+  let size = file.metadata().map_err(|e| problem("file", e))?.len();
+  let address = if size > biggest_direct {
+    let body = get(format!("{api}/files/upload_url"), key).await?;
+    upload_address(api, body["data"].as_str().unwrap_or_default()).ok_or_else(|| problem("other", "Not an address of VirusTotal"))?
+  } else {
+    format!("{api}/files")
+  };
+
+  let line = format!("----SyncR{}", random_text());
+  // Windows allows no " in a file's name
+  let name = path.file_name().unwrap_or_default().to_string_lossy().replace(['"', '\r', '\n'], "_");
+  let head = format!("--{line}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n");
+  let unread = Arc::new(AtomicBool::new(false));
+  let body = FileBody {
+    head: Some(head.into()),
+    tail: Some(format!("\r\n--{line}--\r\n").into()),
+    file,
+    left: size,
+    size,
+    steps: Steps::default(),
+    unread: unread.clone(),
+    tell: Box::new(tell),
+  };
+  let request = client().post(address).header("content-type", format!("multipart/form-data; boundary={line}")).body(reqwest::Body::wrap(body));
+  let body = send(request, key).await.map_err(|e| if unread.load(Ordering::Relaxed) { problem("file", e.detail) } else { e })?;
+  // It goes in an address: nothing but its letters
+  let id = body["data"]["id"].as_str().filter(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"+_=-".contains(&c)));
+  id.map(str::to_string).ok_or_else(|| problem("other", "No analysis number"))
+}
+
+// Nothing in the file can look like the line between the form's parts
+fn random_text() -> String {
+  let mut random = [0; 16];
+  let _ = getrandom::fill(&mut random);
+  random.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+// The one-time address VirusTotal gives for a big file: only one of its own, and encrypted
+fn upload_address(api: &str, given: &str) -> Option<String> {
+  let (api, mut given) = (reqwest::Url::parse(api).ok()?, reqwest::Url::parse(given).ok()?);
+  if api.scheme() == "https" && given.scheme() == "http" {
+    given.set_scheme("https").ok()?;
+  }
+  let host = given.host_str()?;
+  let own = Some(host) == api.host_str() || host == "virustotal.com" || host.ends_with(".virustotal.com");
+  (own && given.scheme() == api.scheme()).then(|| given.to_string())
+}
+
+// The form with the file in it, read piece by piece while it's sent
+struct FileBody {
+  head: Option<Bytes>,
+  file: File,
+  left: u64,
+  size: u64,
+  tail: Option<Bytes>,
+  steps: Steps,
+  unread: Arc<AtomicBool>, // the file couldn't be read to its end
+  tell: Box<dyn Fn(f64) + Send + Sync>,
+}
+
+impl Body for FileBody {
+  type Data = Bytes;
+  type Error = io::Error;
+
+  fn poll_frame(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<io::Result<Frame<Bytes>>>> {
+    let this = self.get_mut();
+    if let Some(head) = this.head.take() {
+      return Poll::Ready(Some(Ok(Frame::data(head))));
+    }
+    if this.left == 0 {
+      return Poll::Ready(this.tail.take().map(|tail| Ok(Frame::data(tail))));
+    }
+    let mut piece = vec![0; PIECE.min(usize::try_from(this.left).unwrap_or(PIECE))];
+    let read = match this.file.read(&mut piece) {
+      Ok(0) => Err(io::ErrorKind::UnexpectedEof.into()), // it got shorter meanwhile
+      other => other,
+    };
+    match read {
+      Ok(read) => {
+        piece.truncate(read);
+        this.left = this.left.saturating_sub(read as u64);
+        this.steps.at(this.size - this.left, this.size, &this.tell);
+        Poll::Ready(Some(Ok(Frame::data(piece.into()))))
+      }
+      Err(e) => {
+        this.unread.store(true, Ordering::Relaxed);
+        Poll::Ready(Some(Err(e)))
+      }
+    }
+  }
+
+  fn size_hint(&self) -> SizeHint {
+    let around = [&self.head, &self.tail].into_iter().flatten().map(|part| part.len() as u64).sum::<u64>();
+    SizeHint::with_exact(around + self.left)
+  }
+}
+
+// ---------- Explorer's menu ----------
+
+const ICON: &[u8] = include_bytes!("../icons/virustotal.ico");
+
+// "SyncR.VirusTotal"; the test app has its own. Also in windows/hooks.nsh (uninstalling SyncR).
+fn menu_key(app: &AppHandle) -> String {
+  format!(r"Software\Classes\*\shell\{}.VirusTotal", app.package_info().name.replace(' ', ""))
+}
+
+/// The module turned on or off, and at each start while it's on: puts the item in the menu of every
+/// file (this Windows user's), in SyncR's language, or takes it away (`name` None)
+#[tauri::command]
+pub async fn virustotal_menu(app: AppHandle, name: Option<String>) -> Result<(), String> {
+  crate::phone_service::off_main(move || {
+    let key = menu_key(&app);
+    let Some(name) = name else { return remove_key(&key) };
+    let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let icon = folder.join("virustotal.ico");
+    if std::fs::read(&icon).ok().as_deref() != Some(ICON) {
+      std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&icon, ICON)).map_err(|e| e.to_string())?;
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    add_item(&key, &name, &icon.to_string_lossy(), &exe.to_string_lossy())
+  })
+  .await?
+}
+
+fn add_item(key: &str, name: &str, icon: &str, exe: &str) -> Result<(), String> {
+  set_value(key, "", name)?;
+  set_value(key, "Icon", icon)?;
+  set_value(key, "MultiSelectModel", "Single")?; // not there with several files selected
+  set_value(key, "NeverDefault", "")?; // a double-click never runs it
+  set_value(&format!(r"{key}\command"), "", &format!("\"{exe}\" {ARG} \"%1\""))
+}
+
+fn wide(text: &str) -> Vec<u16> {
+  text.encode_utf16().chain([0]).collect()
+}
+
+fn set_value(key: &str, name: &str, text: &str) -> Result<(), String> {
+  use windows_sys::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+  let (key, name, text) = (wide(key), wide(name), wide(text));
+  let size = u32::try_from(text.len() * 2).map_err(|e| e.to_string())?;
+  match unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), REG_SZ, text.as_ptr().cast(), size) } {
+    0 => Ok(()),
+    code => Err(io::Error::from_raw_os_error(code as i32).to_string()),
+  }
+}
+
+fn remove_key(key: &str) -> Result<(), String> {
+  use windows_sys::Win32::Foundation::ERROR_FILE_NOT_FOUND;
+  use windows_sys::Win32::System::Registry::{RegDeleteTreeW, HKEY_CURRENT_USER};
+  match unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, wide(key).as_ptr()) } {
+    0 | ERROR_FILE_NOT_FOUND => Ok(()),
+    code => Err(io::Error::from_raw_os_error(code as i32).to_string()),
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use std::io::Write;
+  use std::net::TcpListener;
+  use tauri::async_runtime::block_on;
+
+  const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
+  struct Asked {
+    line: String,
+    head: String,
+    body: Vec<u8>,
+  }
+
+  // A fake VirusTotal: gives these answers one after the other, then says what it was asked
+  fn server(answers: Vec<(u16, String)>) -> (String, std::thread::JoinHandle<Vec<Asked>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let api = format!("http://{}", listener.local_addr().unwrap());
+    let own = api.clone();
+    let asked = std::thread::spawn(move || {
+      answers
+        .into_iter()
+        .map(|(status, answer)| {
+          let (mut stream, _) = listener.accept().unwrap();
+          let mut head = Vec::new();
+          let mut byte = [0];
+          while !head.ends_with(b"\r\n\r\n") {
+            stream.read_exact(&mut byte).unwrap();
+            head.push(byte[0]);
+          }
+          let head = String::from_utf8(head).unwrap().to_lowercase();
+          let size = head.lines().find_map(|line| line.strip_prefix("content-length: ")).map_or(0, |size| size.parse().unwrap());
+          let mut body = vec![0; size];
+          stream.read_exact(&mut body).unwrap();
+          let answer = answer.replace("{api}", &own);
+          write!(stream, "HTTP/1.1 {status} x\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}", answer.len()).unwrap();
+          Asked { line: head.lines().next().unwrap().to_string(), head, body }
+        })
+        .collect()
+    });
+    (api, asked)
+  }
+
+  fn file(name: &str, bytes: &[u8]) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("syncr-virustotal-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(name), bytes).unwrap();
+    folder.join(name)
+  }
+
+  const RESULTS: &str = r#"{"malicious":2,"suspicious":1,"undetected":60,"harmless":0,"timeout":3}"#;
+  const NAMES: &str = r#"{"Zed":{"category":"malicious","result":"Trojan.X"},"Abc":{"category":"suspicious","result":null},"Ok":{"category":"undetected","result":null}}"#;
+
+  fn three_of_63(checked: i64) -> Answer {
+    let found = |by: &str, what: &str| Found { by: by.into(), what: what.into() };
+    Answer::Known { found: 3, total: 63, checked: Some(checked), names: vec![found("Abc", ""), found("Zed", "Trojan.X")] }
+  }
+
+  #[test]
+  fn the_fingerprint_is_right() {
+    let go = AtomicBool::new(false);
+    let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    assert_eq!(fingerprint(&file("abc.txt", b"abc"), &go, |_| {}).unwrap(), abc);
+    let none = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    assert_eq!(fingerprint(&file("empty.txt", b""), &go, |_| {}).unwrap(), none);
+    assert!(fingerprint(&file("stopped.txt", b"abc"), &AtomicBool::new(true), |_| {}).is_err());
+  }
+
+  #[test]
+  fn a_known_file_and_its_names() {
+    let (api, asked) = server(vec![(200, format!(r#"{{"data":{{"attributes":{{"last_analysis_date":5,"last_analysis_stats":{RESULTS},"last_analysis_results":{NAMES}}}}}}}"#))]);
+    assert_eq!(block_on(look(&api, KEY, "abcd", 1)), Ok(three_of_63(5)));
+    let asked = asked.join().unwrap();
+    assert_eq!(asked[0].line, "get /files/abcd http/1.1");
+    assert!(asked[0].head.contains(&format!("x-apikey: {KEY}")));
+  }
+
+  #[test]
+  fn an_unknown_file_and_the_problems() {
+    let error = |status| (status, r#"{"error":{"message":"Busy"}}"#.to_string());
+    let (api, asked) = server(vec![error(404), error(404), error(401), error(429), error(503)]);
+    assert_eq!(block_on(look(&api, KEY, "a", BIGGEST)), Ok(Answer::Unknown { too_big: false }));
+    assert_eq!(block_on(look(&api, KEY, "a", BIGGEST + 1)), Ok(Answer::Unknown { too_big: true }));
+    assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("key", "")));
+    assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("limit", "")));
+    assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("other", "Busy")));
+    asked.join().unwrap();
+    let offline = block_on(look(&api, KEY, "secret-print", 1)).unwrap_err();
+    assert_eq!(offline.why, "offline");
+    assert!(!offline.detail.contains("secret-print"));
+    // Not a key: nothing is sent
+    assert_eq!(block_on(look("http://127.0.0.1:1", "not a key\r\n", "a", 1)), Err(problem("key", "")));
+  }
+
+  #[test]
+  fn a_file_is_sent_whole_with_its_name() {
+    let bytes: Vec<u8> = (0..300_000u32).map(|n| (n * 7 % 251) as u8).collect();
+    let path = file("été & 🎮.exe", &bytes);
+    let (api, asked) = server(vec![(200, r#"{"data":{"type":"analysis","id":"ab12=="}}"#.into())]);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let tell = told.clone();
+    let id = block_on(upload(&api, KEY, &path, BIGGEST_DIRECT, move |part| tell.lock().unwrap().push(part)));
+    assert_eq!(id, Ok("ab12==".to_string()));
+    let asked = asked.join().unwrap();
+    assert_eq!(asked[0].line, "post /files http/1.1");
+    let start = asked[0].body.windows(4).position(|four| four == b"\r\n\r\n").unwrap();
+    assert!(String::from_utf8_lossy(&asked[0].body[..start]).contains("name=\"file\"; filename=\"été & 🎮.exe\""));
+    assert_eq!(asked[0].body[start + 4..][..bytes.len()], bytes);
+    assert!(asked[0].body.ends_with(b"--\r\n"));
+    let told = told.lock().unwrap();
+    assert_eq!(told.last(), Some(&1.0));
+    assert!(told.len() <= 100);
+  }
+
+  #[test]
+  fn an_empty_file_can_be_sent() {
+    let (api, asked) = server(vec![(200, r#"{"data":{"id":"x"}}"#.into())]);
+    assert_eq!(block_on(upload(&api, KEY, &file("nothing.txt", b""), BIGGEST_DIRECT, |_| {})), Ok("x".to_string()));
+    asked.join().unwrap();
+  }
+
+  #[test]
+  fn a_big_file_goes_to_the_one_time_address() {
+    let answers = vec![(200, r#"{"data":"{api}/_ah/upload/x?y=1&z=2"}"#.to_string()), (200, r#"{"data":{"id":"x"}}"#.to_string())];
+    let (api, asked) = server(answers);
+    assert_eq!(block_on(upload(&api, KEY, &file("big.bin", &[1; 2000]), 1000, |_| {})), Ok("x".to_string()));
+    let lines: Vec<String> = asked.join().unwrap().into_iter().map(|asked| asked.line).collect();
+    assert_eq!(lines, ["get /files/upload_url http/1.1", "post /_ah/upload/x?y=1&z=2 http/1.1"]);
+  }
+
+  #[test]
+  fn the_one_time_address_is_virustotals() {
+    let right = |given| upload_address(API, given);
+    assert_eq!(right("https://www.virustotal.com/_ah/x").as_deref(), Some("https://www.virustotal.com/_ah/x"));
+    assert_eq!(right("http://www.virustotal.com/_ah/x").as_deref(), Some("https://www.virustotal.com/_ah/x"));
+    assert_eq!(right("https://upload.virustotal.com/x").as_deref(), Some("https://upload.virustotal.com/x"));
+    for wrong in ["https://evilvirustotal.com/x", "https://virustotal.com.evil.com/x", "https://virustotal.com@evil.com/", "file:///c:/x", ""] {
+      assert_eq!(right(wrong), None, "{wrong}");
+    }
+  }
+
+  #[test]
+  fn waits_for_the_result() {
+    let state = |status: &str| (200, format!(r#"{{"data":{{"attributes":{{"status":"{status}","date":9,"stats":{RESULTS},"results":{NAMES}}}}}}}"#));
+    let (api, asked) = server(vec![state("queued"), (429, String::new()), state("in-progress"), state("completed")]);
+    assert_eq!(block_on(wait_for(&api, KEY, "ab12==", Duration::from_millis(1))), Ok(three_of_63(9)));
+    assert_eq!(asked.join().unwrap()[0].line, "get /analyses/ab12== http/1.1");
+  }
+
+  #[test]
+  fn hidden_characters_show() {
+    assert_eq!(shown_name(Path::new("C:\\a\\photo\u{202e}gpj.exe")), "photo?gpj.exe");
+    assert_eq!(shown_name(Path::new("C:\\a\\l'été 🎮.exe")), "l'été 🎮.exe");
+  }
+
+  // On a key of its own, not Explorer's
+  #[test]
+  fn the_menu_item_comes_and_goes() {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+    let read = |key: &str| {
+      let (mut text, mut size) = ([0u16; 200], 400u32);
+      let code = unsafe { RegGetValueW(HKEY_CURRENT_USER, wide(key).as_ptr(), wide("").as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), text.as_mut_ptr().cast(), &mut size) };
+      (code == 0).then(|| String::from_utf16_lossy(&text[..(size as usize / 2) - 1]))
+    };
+    let key = format!(r"Software\SyncR tests {}", std::process::id());
+    let command = format!(r"{key}\command");
+    add_item(&key, "Analyser avec VirusTotal é", "C:\\i.ico", "C:\\a b\\SyncR.exe").unwrap();
+    assert_eq!(read(&key).as_deref(), Some("Analyser avec VirusTotal é"));
+    assert_eq!(read(&command).as_deref(), Some(r#""C:\a b\SyncR.exe" --virustotal "%1""#));
+    remove_key(&key).unwrap();
+    assert_eq!(read(&command), None);
+    remove_key(&key).unwrap(); // not there: fine
+  }
+}
