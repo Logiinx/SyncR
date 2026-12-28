@@ -126,7 +126,13 @@
     "allow-virustotal-config",
     "allow-virustotal-cards",
     "allow-virustotal-files",
-    "allow-virustotal-open",
+    "allow-virustotal-list-shown",
+    "allow-virustotal-folder",
+    "allow-virustotal-page",
+    "allow-virustotal-look",
+    "allow-virustotal-upload",
+    "allow-virustotal-rescan",
+    "allow-virustotal-card-closed",
     "allow-virustotal-cancel",
     "allow-virustotal-menu"
   ]

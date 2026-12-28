@@ -73,6 +73,8 @@ fn main() {
     "virustotal_settings",
     "virustotal_config",
     "virustotal_page",
+    "virustotal_folder",
+    "virustotal_list_shown",
     "virustotal_menu",
     "quick_card_moment",
     "screen_names",

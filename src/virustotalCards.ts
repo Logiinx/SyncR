@@ -13,6 +13,7 @@ export interface VirusTotalCard {
   id: number
   name: string
   at: number // ms
+  size: number
   view: View
 }
 
@@ -54,6 +55,15 @@ export const useVirusTotalCards = rustList('virustotal_cards', 'virustotal-cards
 export const useVirusTotalFiles = rustList('virustotal_files', 'virustotal-files')
 
 const act = (command: string) => (id: number) => void invoke(command, { id }).catch(console.error)
+// In Settings' list, on a file whose line is open
+export const lookVirusTotalAgain = act('virustotal_look')
+export const uploadToVirusTotal = act('virustotal_upload')
+export const rescanVirusTotal = act('virustotal_rescan')
+export const openVirusTotalPage = act('virustotal_page')
+// Explorer with the file selected, or its folder. Fails when the folder is gone too.
+export const showVirusTotalFolder = (id: number) => invoke('virustotal_folder', { id })
+// While the user sees that list, a result needs no card
+export const setVirusTotalListShown = (shown: boolean) => void invoke('virustotal_list_shown', { shown }).catch(console.error)
 export const openVirusTotalCard = act('virustotal_open') // its window, with that file
 export const cancelVirusTotalUpload = act('virustotal_cancel')
 export const closeVirusTotalCard = act('virustotal_card_closed') // ✕, dragged aside or faded: an upload goes on

@@ -5,7 +5,8 @@
 // The answer shows in a small window with a page of its own (virustotal.html, virustotalWindow.tsx). That
 // page never gives a path: it can only act on a file Explorer gave, by its number. Nor does it see the key.
 // Closed, or taken by another file, an upload and a check go on (virustotal_jobs.rs): the pop-up tells the
-// result (virustotalCards.ts), and brings the window back. So does Settings' list of files (virustotal_files).
+// result (virustotalCards.ts), and brings the window back. Settings' list of files (virustotal_files) shows
+// it in place, without the window.
 // The key is the user's own (secrets.ts): the main window gives it (virustotal_config), once unlocked, and it
 // goes to VirusTotal only. Never in the log: the key, a file's name.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
@@ -234,7 +235,7 @@ pub fn virustotal_files() -> Vec<Card> {
   jobs().files()
 }
 
-/// Tries again, after a problem
+/// Tries again, after a problem: in the window, or in Settings' list
 #[tauri::command]
 pub fn virustotal_look(app: AppHandle, id: u64) {
   look_up(&app, id);
@@ -313,8 +314,10 @@ fn start(app: &AppHandle, id: u64, stage: Stage, work: impl Future<Output = Resu
       if let Err(Problem { why: why @ ("other" | "slow"), .. }) = &result {
         log::warn!("VirusTotal: {why}");
       }
-      let in_front = in_front(&ended);
-      crate::virustotal::jobs().finish(id, result, in_front);
+      let window = in_front(&ended, WINDOW);
+      // Locked, SyncR covers it
+      let list = LIST_SHOWN.load(Ordering::SeqCst) && lock(&CONFIG).is_some() && in_front(&ended, "main");
+      crate::virustotal::jobs().finish(id, result, window, list);
       tell_window(&ended);
       tell_cards(&ended);
     });
@@ -342,7 +345,7 @@ pub fn virustotal_cancel(app: AppHandle, id: u64) {
   }
 }
 
-/// A click on a card, or in Settings' list: the window, with that file
+/// A click on a card: the window, with that file
 #[tauri::command]
 pub fn virustotal_open(app: AppHandle, id: u64) {
   let there = jobs().show(id);
@@ -350,6 +353,30 @@ pub fn virustotal_open(app: AppHandle, id: u64) {
   if there {
     open(&app);
   }
+}
+
+// Settings' list is on the page
+static LIST_SHOWN: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn virustotal_list_shown(shown: bool) {
+  LIST_SHOWN.store(shown, Ordering::SeqCst);
+}
+
+/// "Show in folder", in Settings' list: Explorer with the file selected, or its folder when the file is
+/// gone. Never opens the file. An error: the folder is gone too.
+#[tauri::command]
+pub async fn virustotal_folder(app: AppHandle, id: u64) -> Result<(), String> {
+  let path = jobs().get(id).map(|job| job.path.clone()).ok_or("Not in the list")?;
+  // Off the main thread: a network drive that's gone answers after a while
+  crate::phone_service::off_main(move || {
+    if path.exists() {
+      return app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string());
+    }
+    let folder = path.parent().filter(|folder| folder.is_dir()).ok_or("Its folder is gone")?;
+    app.opener().open_path(folder.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+  })
+  .await?
 }
 
 /// A card closed, or faded
@@ -461,9 +488,9 @@ fn make(app: &AppHandle) {
   });
 }
 
-fn in_front(app: &AppHandle) -> bool {
+fn in_front(app: &AppHandle, window: &str) -> bool {
   let front = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() } as isize;
-  let hwnd = app.get_webview_window(WINDOW).and_then(|window| window.hwnd().ok());
+  let hwnd = app.get_webview_window(window).and_then(|window| window.hwnd().ok());
   hwnd.is_some_and(|hwnd| hwnd.0 as isize == front)
 }
 

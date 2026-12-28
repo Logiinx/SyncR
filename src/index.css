@@ -3842,7 +3842,8 @@ button {
   field-sizing: content;
 }
 
-/* Settings → VirusTotal → Files (VirusTotalFiles.tsx, mockup virustotal-files.html 1B) */
+/* Settings → VirusTotal → Files (VirusTotalFiles.tsx, mockups virustotal-files.html 1B, virustotal-expand.html
+   1A 2A 3A) */
 .virustotal-files:focus {
   outline: none; /* only holds the focus once a line is gone */
 }
@@ -3863,9 +3864,66 @@ button {
   text-align: left;
 }
 
-/* Nothing beside it: the whole line opens its window */
-.settings-page .virustotal-file > .virustotal-file-open:last-child {
+/* The folder at the right edge of every line, an upload's Cancel before it: together one control wide */
+.settings-page .virustotal-file .virustotal-file-open {
   flex: 1;
+}
+
+.settings-page .virustotal-file .settings-row-control {
+  flex: none;
+  justify-content: flex-end;
+}
+
+.virustotal-file .settings-row-control > .setting-button {
+  width: calc(var(--settings-control) - 32px);
+}
+
+/* The open line: under the name (arrow 14, shield 18, their gaps) */
+.virustotal-file-more {
+  padding: 0 0 10px 54px;
+  font-size: 13px;
+}
+
+.virustotal-file-more small {
+  display: block;
+  color: var(--text-dim);
+  font-size: inherit;
+}
+
+.virustotal-file-more p {
+  margin: 6px 0 0;
+}
+
+.virustotal-file-more .virustotal-found {
+  max-height: 130px; /* 5 and a half, so it shows it scrolls */
+  margin-top: 6px;
+  border: none;
+}
+
+.virustotal-file-more .virustotal-found li {
+  justify-content: flex-start;
+  padding: 2px 0;
+  border: none;
+}
+
+.virustotal-file-more .virustotal-found li > :first-child {
+  width: 118px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.virustotal-file-more .virustotal-found li > :last-child {
+  color: var(--text);
+  text-align: left;
+}
+
+.virustotal-file-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
 }
 
 .virustotal-file-open > svg {
@@ -3984,7 +4042,8 @@ button {
   overflow-wrap: anywhere;
 }
 
-.virustotal .virustotal-old {
+.virustotal .virustotal-old,
+.virustotal-file-more .virustotal-old {
   color: var(--warn);
   font-size: 13px;
 }

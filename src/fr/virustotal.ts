@@ -26,6 +26,7 @@ export const virustotal = {
   'Files|VirusTotal': 'Fichiers',
   'No file checked since SyncR started.': 'Aucun fichier vérifié depuis le démarrage de SyncR.',
   'Uploading · {percent}': 'Envoi · {percent}',
+  'This can take a few minutes. SyncR tells you when it’s ready.': 'Cela peut prendre quelques minutes. SyncR vous prévient quand c’est prêt.',
   'VirusTotal is checking it': 'VirusTotal le vérifie',
   'VirusTotal is checking it · for {n} min': 'VirusTotal le vérifie · depuis {n} min',
 

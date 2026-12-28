@@ -774,6 +774,8 @@ pub fn run() {
       virustotal::virustotal_settings,
       virustotal::virustotal_config,
       virustotal::virustotal_page,
+      virustotal::virustotal_folder,
+      virustotal::virustotal_list_shown,
       virustotal::virustotal_menu,
       quick_card::quick_card_moment,
       screens::screen_names,

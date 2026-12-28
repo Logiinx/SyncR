@@ -56,6 +56,9 @@ const OLD = 30 * 86_400_000
 
 export const isOld = (answer: Known) => verdict(answer) !== 'none' && answer.checked !== null && Date.now() - answer.checked * 1000 > OLD
 
+// Rescan is what to do: the button in blue
+export const rescanFirst = (answer: Known) => isOld(answer) || verdict(answer) === 'none'
+
 // "2 days ago"; null: not said, or still to come (a wrong clock)
 export function checkedWhen({ checked }: Known) {
   const age = checked === null ? null : ageText(checked * 1000)

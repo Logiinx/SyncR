@@ -11,10 +11,10 @@ import { fileSize } from './fileSize'
 import FileTitle from './FileTitle'
 import { percentText, readLanguageAgain, t, useLanguage } from './i18n'
 import { startProblemLog } from './problemLog'
-import { fillIn } from './richText'
 import { setUpScrollbars } from './scrollbars'
 import Spinner from './Spinner'
-import { type Known, type View, checkedWhen, isOld, outcome, problemText, TONE_COLORS, uploadingText, verdict, verdictDetail } from './virustotalAnswer'
+import { type Known, type View, outcome, problemText, rescanFirst, TONE_COLORS, uploadingText } from './virustotalAnswer'
+import { FoundBy, More, OldResult, UploadQuestion } from './VirusTotalDetails'
 import VirusTotalLogo from './VirusTotalLogo'
 import VirusTotalShield from './VirusTotalShield'
 import { whenDrawn } from './whenDrawn'
@@ -195,27 +195,14 @@ function Answered({ file: { name, view }, more }: { file: Picked; more: ReactNod
 
 // Rescan stays on the right, blue when it's what to do (user: the buttons never change places)
 function Result({ file, answer }: { file: Picked; answer: Known }) {
-  const result = verdict(answer)
-  const old = isOld(answer)
-  const detail = verdictDetail(answer)
-  const when = checkedWhen(answer)
   return (
     <>
-      <Answered file={file} more={old && detail && when ? fillIn(detail, when, <span className="virustotal-old">{when}</span>) : detail} />
-      {answer.names.length > 0 && (
-        <ul className="virustotal-found">
-          {answer.names.map(({ by, what }) => (
-            <li key={by}>
-              <span>{by}</span>
-              <span>{what || t('Suspicious|file')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {old && <p className="virustotal-old">{t('This result is old: antivirus programs may know more now.')}</p>}
+      <Answered file={file} more={<More answer={answer} />} />
+      <FoundBy answer={answer} />
+      <OldResult answer={answer} />
       <div className="dialog-buttons">
         <button onClick={act('page')}>{t('Open its page')}</button>
-        <button className={old || result === 'none' ? 'primary' : undefined} onClick={act('rescan')}>{t('Rescan')}</button>
+        <button className={rescanFirst(answer) ? 'primary' : undefined} onClick={act('rescan')}>{t('Rescan')}</button>
       </div>
     </>
   )
@@ -226,8 +213,7 @@ function Unknown({ file, tooBig }: { file: Picked; tooBig: boolean }) {
   return (
     <>
       <Answered file={file} more={fileSize(file.size)} />
-      {ask && <p>{t('Upload it? VirusTotal shares uploaded files and their names with its partners, so don’t send anything private.')}</p>}
-      {!ask && <p>{tooBig ? t('It’s too big to upload to VirusTotal.') : t('Uploading files is off in Settings.')}</p>}
+      <UploadQuestion tooBig={tooBig} allowed={file.upload} />
       <div className="dialog-buttons">
         <button onClick={close}>{ask ? t('Cancel') : t('Close')}</button>
         {ask && <button className="primary" onClick={act('upload')}>{t('Upload')}</button>}
