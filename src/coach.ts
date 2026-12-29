@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { validIcons, type Icons } from './appIcons'
+import { settingsFor, toLower, type GameSettings } from './gameSettings'
 import { t } from './i18n'
 import { read, write } from './localState'
 import { askOpenApps, sameExe, withNewGameIcons } from './openApps'
@@ -231,11 +232,35 @@ function words() {
   }
 }
 
+// The games played since SyncR started that have settings to choose (gameSettings.ts), by their file in lower case
+const played = new Map<string, GameSettings>()
+
+// Its name may come later than its file, so it's looked for again with each report
+async function readSettings(exe: string) {
+  if (played.has(exe.toLowerCase())) return
+  const found = await settingsFor(exe, games.find((game) => sameExe(game.exe, exe))?.name)
+  if (!found) return
+  played.set(exe.toLowerCase(), found)
+  tellRust()
+}
+
+// What the box says in such a game, in place of "shadows first…". "At most": SyncR can't see the
+// settings you have, yours may be lower already.
+function advice() {
+  const inGame = (text: string) => `${text} ${t('In this game, at most:')}`
+  const [little, lot, steps] = [inGame(t('Lower the graphics a little.')), inGame(t('Lower the graphics a lot.')), inGame(t('Lower the graphics step by step.'))]
+  return [...played].flatMap(([exe, game]) => {
+    const [few, most] = [toLower(game, false), toLower(game, true)]
+    return few.length && most.length ? [{ exe, by: t('By SaveMyFrames.com'), says: { heavy: [little, few], heavyFar: [lot, most], faster: [steps, most] } }] : []
+  })
+}
+
 // For performance_coach_box.rs, with the overlay's own settings (performanceOverlay.ts)
 export function coachConfig() {
   return {
     ...settings,
     games: games.map(({ exe, highest, quiet, found, last }) => ({ exe, highest: !!highest, quiet: !!quiet, last: (found && last) || null })),
+    advice: advice(),
     words: words(),
   }
 }
@@ -284,9 +309,11 @@ export async function readGameIcons() {
 // Main window only. changed: something Rust has to know.
 export function startCoach(changed: () => void) {
   tellRust = changed
+  // A game starts: its settings are ready before the box needs them
+  void listen<string>('coach-playing', ({ payload }) => void readSettings(payload).catch(console.error))
   void listen<CoachReport>('coach-game', ({ payload }) => {
     saveGames(withReport(games, payload))
-    nameGame(payload.exe).catch(console.error)
+    nameGame(payload.exe).then(() => readSettings(payload.exe)).catch(console.error)
   })
   onShortcutsChange(changed)
 }

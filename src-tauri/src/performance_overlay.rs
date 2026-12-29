@@ -137,6 +137,9 @@ const ROW: (f32, f32) = (12.0, 18.0); // its letters, its height
 const SAY_TITLE: (f32, f32) = (13.0, 17.0);
 const SAY_TEXT: (f32, f32) = (12.0, 17.0);
 const SAY_FOOT: (f32, f32) = (11.0, 14.0);
+const SAY_ROW: (f32, f32) = (12.0, 18.0); // a setting to lower
+const SAY_ROWS_GAP: f32 = 6.0; // over the first one
+const SAY_ROW_BETWEEN: f32 = 10.0; // at least, between its name and its value
 const SAY_FOOT_GAP: f32 = 5.0; // over the last one
 const SAY_INK: u32 = 0xc4c4c4; // its sentence
 const GB: f64 = 1024.0 * 1024.0 * 1024.0; // like the Hardware widget
@@ -662,6 +665,7 @@ impl Form {
 struct Said {
   part: Part,
   text: String,
+  value: String, // a Row's, at the right end
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -669,6 +673,7 @@ enum Part {
   Note,
   Title,
   Text,
+  Row,
   Foot,
 }
 
@@ -814,6 +819,9 @@ fn tick() {
       local.recorder.save(Instant::now(), !counted);
     } else {
       local.recorder.end();
+    }
+    if let Some(exe) = local.choice.talk.as_mut().and_then(Talk::starts) {
+      let _ = local.app.emit_to("main", "coach-playing", exe);
     }
     if let Some(report) = local.choice.talk.as_mut().and_then(Talk::report) {
       let _ = local.app.emit_to("main", "coach-game", report);
@@ -1140,7 +1148,7 @@ impl Local {
     let say = self.choice.talk.as_mut().and_then(|talk| talk.says(Instant::now(), no_card, &config.coach));
     let say = say.and_then(|say| self.painter.as_ref()?.say(&say));
     self.noted.take_if(|(_, since)| since.elapsed() >= NOTED_FOR);
-    let noted = self.noted.as_ref().map(|(text, _)| Said { part: Part::Note, text: text.clone() });
+    let noted = self.noted.as_ref().map(|(text, _)| Said::new(Part::Note, text.clone()));
     let notes = [noted.as_ref().map(Some), Some(None)].into_iter().flatten();
     let forms = [self.choice.open.then_some(Form::Open), Some(Form::Line), Some(Form::Short)].into_iter().flatten();
     let with = say.iter().flat_map(|say| forms.clone().map(move |form| (form, say.as_slice())));
@@ -1416,8 +1424,12 @@ impl Open {
     let mut top = 0.0;
     let mut tops = Vec::new();
     for (index, said) in self.say.iter().enumerate() {
-      if said.part == Part::Foot && index > 0 && self.say[index - 1].part != Part::Foot {
-        top += SAY_FOOT_GAP;
+      if index > 0 && self.say[index - 1].part != said.part {
+        top += match said.part {
+          Part::Foot => SAY_FOOT_GAP,
+          Part::Row => SAY_ROWS_GAP,
+          _ => 0.0,
+        };
       }
       if index > 0 && self.say[index - 1].part == Part::Note {
         top += ROWS_RULE;
@@ -1452,12 +1464,19 @@ impl Open {
   }
 }
 
+impl Said {
+  fn new(part: Part, text: String) -> Said {
+    Said { part, text, value: String::new() }
+  }
+}
+
 impl Part {
   // Its letters, a line's height
   fn size(self) -> (f32, f32) {
     match self {
       Part::Title => SAY_TITLE,
       Part::Note | Part::Text => SAY_TEXT,
+      Part::Row => SAY_ROW,
       Part::Foot => SAY_FOOT,
     }
   }
@@ -1473,6 +1492,7 @@ struct Painter {
   value: IDWriteTextFormat,
   row: IDWriteTextFormat,
   title: IDWriteTextFormat, // the coach's box; its sentence is written as `row`, its last line as `word`
+  strong: IDWriteTextFormat, // a setting's value in it
 }
 
 struct Text {
@@ -1495,14 +1515,15 @@ impl Painter {
       let (word, value) = (format(DWRITE_FONT_WEIGHT_NORMAL, WORD_SIZE)?, format(DWRITE_FONT_WEIGHT_NORMAL, VALUE.0)?);
       let row = format(DWRITE_FONT_WEIGHT_NORMAL, ROW.0)?;
       let title = format(DWRITE_FONT_WEIGHT_SEMI_BOLD, SAY_TITLE.0)?;
-      Some(Painter { d2d, write, total, real, word, value, row, title })
+      let strong = format(DWRITE_FONT_WEIGHT_SEMI_BOLD, SAY_ROW.0)?;
+      Some(Painter { d2d, write, total, real, word, value, row, title, strong })
     }
   }
 
   fn format(&self, part: Part) -> &IDWriteTextFormat {
     match part {
       Part::Title => &self.title,
-      Part::Note | Part::Text => &self.row,
+      Part::Note | Part::Text | Part::Row => &self.row,
       Part::Foot => &self.word,
     }
   }
@@ -1510,10 +1531,33 @@ impl Painter {
   // The coach's words, cut into the lines of its box
   fn say(&self, say: &Say) -> Option<Vec<Said>> {
     let mut lines = Vec::new();
-    for (part, text) in [(Part::Title, &say.title), (Part::Text, &say.text), (Part::Foot, &say.foot)] {
-      lines.extend(self.wrap(text, self.format(part))?.into_iter().map(|text| Said { part, text }));
+    let wrapped = |part: Part, text: &str| Some(self.wrap(text, self.format(part))?.into_iter().map(move |text| Said::new(part, text)));
+    lines.extend(wrapped(Part::Title, &say.title)?);
+    lines.extend(wrapped(Part::Text, &say.text)?);
+    for (name, value) in &say.rows {
+      let room = OPEN_WIDTH - self.text(value, &self.strong)?.width - SAY_ROW_BETWEEN;
+      lines.push(Said { part: Part::Row, text: self.shortened(name, &self.row, room)?, value: value.clone() });
     }
+    lines.extend(wrapped(Part::Foot, &say.by)?);
+    lines.extend(wrapped(Part::Foot, &say.foot)?);
     Some(lines)
+  }
+
+  // Its end as "…" when it's too long
+  fn shortened(&self, text: &str, format: &IDWriteTextFormat, room: f32) -> Option<String> {
+    let width = self.text(text, format)?.width;
+    if width <= room {
+      return Some(text.to_string());
+    }
+    let letters: Vec<char> = text.chars().collect();
+    let mut keep = (letters.len() as f32 * room.max(0.0) / width).ceil() as usize; // about right: a few tries
+    loop {
+      let short = format!("{}…", letters[..keep.min(letters.len())].iter().collect::<String>().trim_end());
+      if keep == 0 || self.text(&short, format)?.width <= room {
+        return Some(short);
+      }
+      keep -= 1;
+    }
   }
 
   fn wrap(&self, text: &str, format: &IDWriteTextFormat) -> Option<Vec<String>> {
@@ -1627,10 +1671,16 @@ impl Painter {
         }
         let ink = match said.part {
           Part::Title => TEXT,
-          Part::Note | Part::Text => SAY_INK,
+          Part::Note | Part::Text | Part::Row => SAY_INK,
           Part::Foot => REAL,
         };
-        texts.push((self.text(&said.text, self.format(said.part))?, say_left, baseline(said.part.size(), top + down), ink));
+        let baseline = baseline(said.part.size(), top + down);
+        texts.push((self.text(&said.text, self.format(said.part))?, say_left, baseline, ink));
+        if !said.value.is_empty() {
+          let value = self.text(&said.value, &self.strong)?;
+          let left = left_of(say_left + room, &value);
+          texts.push((value, left, baseline, TEXT));
+        }
       }
       if !open.say.is_empty() && open.is_unfolded() {
         rules.push(snap(top + start - ROWS_RULE + 5.0));
@@ -2050,7 +2100,7 @@ mod tests {
   #[test]
   fn the_coach_has_its_room() {
     let (painter, config) = (Painter::new().unwrap(), config());
-    let say = |title: &str, text: &str, foot: &str| painter.say(&Say { title: title.into(), text: text.into(), foot: foot.into() }).unwrap();
+    let say = |title: &str, text: &str, foot: &str| painter.say(&Say { title: title.into(), text: text.into(), rows: Vec::new(), by: String::new(), foot: foot.into() }).unwrap();
     let parts = |said: &[Said]| said.iter().map(|said| said.part).collect::<Vec<_>>();
     let short = say("Balanced ✓", "Keep these settings.", "Closes by itself");
     assert!(parts(&short) == [Part::Title, Part::Text, Part::Foot]);
@@ -2066,11 +2116,22 @@ mod tests {
       let picture = painter.draw(&look, &mut LEAST_WIDTHS.clone()).unwrap();
       (picture.width, picture.height)
     };
+    // A game's settings to lower: a row each, a long name cut, its value whole
+    let row = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let rows = vec![row("Shadow Quality", "High"), row("Real-Time Reflections Quality of Every Water Surface", "Very High")];
+    let text = "Baissez beaucoup les graphismes. Dans ce jeu, au maximum :";
+    let known = painter.say(&Say { title: "Trop lourd".into(), text: text.into(), rows, by: "Par SaveMyFrames.com".into(), foot: "Au moins 90 · Ctrl+Alt+T : terminer".into() }).unwrap();
+    assert!(parts(&known) == [Part::Title, Part::Text, Part::Text, Part::Row, Part::Row, Part::Foot, Part::Foot], "{}", known.len());
+    assert_eq!((known[3].text.as_str(), known[3].value.as_str(), known[4].value.as_str()), ("Shadow Quality", "High", "Very High"));
+    let cut = painter.text(&known[4].text, &painter.row).unwrap().width + painter.text("Very High", &painter.strong).unwrap().width + SAY_ROW_BETWEEN;
+    assert!(known[4].text.starts_with("Real-Time Ref") && known[4].text.ends_with('…') && cut <= OPEN_WIDTH && cut > OPEN_WIDTH - 14.0, "{} {cut}", known[4].text);
     let every = details(&COUNT, &Limits::default(), None, &hardware(62.0), &ALL, &config);
     for corner in [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight] {
       // 24 for the line, 7 + 6 around, then its lines and the 5 over the last
       assert_eq!((size(&short, &[], corner, Vec::new(), 1.0), size(&long, &[], corner, Vec::new(), 1.0)), ((244, 90), (244, 124)));
       assert_eq!(size(&short, &[], corner, Vec::new(), 1.5), (366, 135));
+      // The sentence in two lines, 6 over the rows, two last lines
+      assert_eq!(size(&known, &[], corner, Vec::new(), 1.0), (244, 24 + 13 + 3 * 17 + 6 + 2 * 18 + 5 + 2 * 14));
       // With what is unfolded: a rule in between
       assert_eq!(size(&short, &[Reading::Low1, Reading::Graph], corner, Vec::new(), 1.0), (244, 90 + 11 + 59));
       assert_eq!(size(&short, &[Reading::CpuLoad], corner, Vec::new(), 1.0), (244, 90 + 11 + 18));
@@ -2085,9 +2146,9 @@ mod tests {
   #[test]
   fn a_marked_moment_has_its_room() {
     let (painter, config) = (Painter::new().unwrap(), config());
-    let note = Said { part: Part::Note, text: "Moment marqué, 21:14".into() };
+    let note = Said::new(Part::Note, "Moment marqué, 21:14".into());
     let width = painter.text(&note.text, &painter.row).unwrap().width;
-    let coach = painter.say(&Say { title: "Balanced ✓".into(), text: "Keep these settings.".into(), foot: "Closes by itself".into() }).unwrap();
+    let coach = painter.say(&Say { title: "Balanced ✓".into(), text: "Keep these settings.".into(), rows: Vec::new(), by: String::new(), foot: "Closes by itself".into() }).unwrap();
     for corner in [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight] {
       let size = |total: &str, coach: &[Said], ticked: &[Reading], scale: f32| {
         let open = if ticked.is_empty() { Open::empty(corner) } else { Open::new(&COUNT, &Limits::default(), None, &hardware(62.0), ticked, &Config { corner, ..config.clone() }) };

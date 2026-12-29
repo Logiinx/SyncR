@@ -563,6 +563,12 @@ export const settings = {
   'Too heavy': 'Trop lourd',
   'Lower the graphics a little: shadows first, then fog and effects.': 'Baissez un peu les graphismes : d’abord les ombres, puis le brouillard et les effets.',
   'Lower the graphics a lot: shadows first, then fog and effects.': 'Baissez beaucoup les graphismes : d’abord les ombres, puis le brouillard et les effets.',
+  // The same in a game whose settings are known: up to 4 of them under it
+  'Lower the graphics a little.': 'Baissez un peu les graphismes.',
+  'Lower the graphics a lot.': 'Baissez beaucoup les graphismes.',
+  'Lower the graphics step by step.': 'Baissez les graphismes cran par cran.',
+  'In this game, at most:': 'Dans ce jeu, au maximum :',
+  'By SaveMyFrames.com': 'Par SaveMyFrames.com',
   'Held back by the processor': 'Freiné par le processeur',
   'Lower graphics won’t help much. Try view distance, crowds or physics.': 'Baisser les graphismes n’aidera pas beaucoup. Essayez la distance d’affichage, les foules ou la physique.',
   'Held by your frame limit': 'Retenu par votre limite',

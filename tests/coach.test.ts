@@ -8,10 +8,11 @@ vi.mock('../src/i18n', () => ({ t: (text: string, vars: Record<string, unknown> 
 let keys: string | undefined = 'Ctrl+Alt+T'
 vi.mock('../src/shortcuts', () => ({ workingShortcutText: () => keys, onShortcutsChange: () => {} }))
 let tell: (event: { payload: unknown }) => void = () => {}
+let start = tell
 vi.mock('../src/appearance', () => ({ currentZoom: () => 1 }))
 const open = { apps: [] as object[], wanted: [20] }
 vi.mock('../src/openApps', async () => ({ ...(await vi.importActual<object>('../src/openApps')), askOpenApps: async () => open }))
-vi.mock('@tauri-apps/api/event', () => ({ listen: async (_: string, run: typeof tell) => void (tell = run) }))
+vi.mock('@tauri-apps/api/event', () => ({ listen: async (event: string, run: typeof tell) => void (event === 'coach-playing' ? (start = run) : (tell = run)) }))
 const stored = new Map<string, string>([['syncr.coachGames', '[{"exe":"Old.exe","found":true,"quiet":true,"last":{"verdict":"heavy","shown":70}},{"broken":1},null]']])
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
@@ -198,6 +199,30 @@ test('a live title is corrected while the game is played, and again once deleted
   forgetGame('LIVE.exe')
   await play('Live 40 fps', 'Live 40 fps')
   forgetGame('live.exe')
+})
+
+test('a game whose settings are known gets its own advice', async () => {
+  let sent = 0
+  startCoach(() => sent++)
+  expect(coachConfig().advice).toEqual([])
+  start({ payload: 'ELDENRING.exe' })
+  await vi.waitFor(() => expect(sent).toBe(1))
+  const [{ exe, by, says }] = coachConfig().advice
+  expect([exe, by, Object.keys(says)]).toEqual(['eldenring.exe', 'By SaveMyFrames.com', ['heavy', 'heavyFar', 'faster']])
+  expect(says.heavy).toEqual(['Lower the graphics a little. In this game, at most:', [['Shadow Quality', 'High'], ['Volumetric Quality', 'High'], ['Effects Quality', 'Medium'], ['Lighting Quality', 'Low']]])
+  expect(says.heavyFar).toEqual(['Lower the graphics a lot. In this game, at most:', [['Shadow Quality', 'Medium'], ['Volumetric Quality', 'Medium'], ['Effects Quality', 'Medium'], ['Lighting Quality', 'Low']]])
+  // Rust takes them for the same messages
+  for (const message of Object.keys(says)) expect(Object.keys(coachConfig().words.messages)).toContain(message)
+  // Again: nothing new to say. A game that isn't in the list: the general advice.
+  start({ payload: 'eldenring.exe' })
+  start({ payload: 'Unknown.exe' })
+  // Known by its name only, which comes with its first report
+  open.apps = [{ exe: 'renamed.exe', name: 'renamed', title: 'SILENT HILL 2', icons: { 20: 'data:image/png,a' } }]
+  start({ payload: 'renamed.exe' })
+  tell({ payload: report({ exe: 'renamed.exe' }) })
+  await vi.waitFor(() => expect(coachConfig().advice.map(({ exe }) => exe)).toEqual(['eldenring.exe', 'renamed.exe']))
+  expect(sent).toBe(4) // the two, its report and its name
+  forgetGame('renamed.exe')
 })
 
 test('no keys, no words about them', () => {

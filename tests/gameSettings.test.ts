@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { findGame, settingsFor, settingsOf, type GameSettings } from '../src/gameSettings'
+import { findGame, settingsFor, settingsOf, toLower, type GameSettings } from '../src/gameSettings'
 import data from '../src/gameSettingsList.json'
 
 // The settings to lower in each game: the list itself, and finding a game in it
@@ -53,6 +53,32 @@ test('the settings of each setup', () => {
   // Ray tracing's own settings only when it's on
   expect(one(setup('quality', 'off'), 'Ray Traced Shadows')).toBeUndefined()
   expect(one(setup('quality', 'on'), 'Ray Traced Shadows')?.to[0].text).toBe('Off')
+})
+
+test('what to lower first: up to 4, shadows, then fog and effects', () => {
+  const lower = (id: string, lot = false) => toLower(list.find((game) => game.id === id)!, lot).map((setting) => setting.join(': '))
+  expect(lower('witcher')).toEqual(['Shadow Quality: High', 'Foliage Visibility Range: High', 'GTAO Quality: High', 'Grass Density: Medium'])
+  expect(lower('witcher', true)).toContain('Screen Space Reflections: Low') // its profile for the most frames
+  expect(lower('kcd')).toEqual(['Shadow Quality: High', 'Volumetric Effects Detail: High', 'Particles: Medium', 'Lighting: High'])
+  // The tested value is the highest: the lower one the site is fine with too
+  expect(lower('rdr2')).toContain('Shadow Quality: High')
+  const words = ['Off', 'Lowest', 'Very Low', 'Low', 'Medium', 'Normal', 'High', 'Very High', 'Ultra', 'Ultra+']
+  for (const game of list) {
+    for (const lot of [false, true]) {
+      const picked = toLower(game, lot)
+      expect(picked.length > 1 && picked.length <= 4, `${game.name}: ${picked}`).toBe(true)
+      expect(new Set(picked.map(([name]) => name)).size, game.name).toBe(picked.length)
+      for (const [name, value] of picked) {
+        expect(`${name}${value}`, game.name).not.toMatch(/texture|above|custom|[*/]/i)
+        expect(value.length, `${game.name}: ${value}`).toBeLessThan(16) // its row has room for it
+        // Never higher than the game's highest settings
+        const setups = game.setups.flatMap(({ ray }, setup) => (ray === 'off' ? [setup] : []))
+        for (const { from } of setups.flatMap((setup) => settingsOf(game, setup).filter((one) => one.name === name))) {
+          if (words.includes(from) && words.includes(value)) expect(words.indexOf(value), `${game.name}, ${name}: ${from} to ${value}`).toBeLessThan(words.indexOf(from))
+        }
+      }
+    }
+  }
 })
 
 test('every game in the list is complete', () => {
