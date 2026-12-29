@@ -27,6 +27,12 @@ test('a game stays quiet once found or closed', () => {
   expect(after({ found: true }, {})).toMatchObject({ quiet: true, found: true })
 })
 
+// A calm start, then the real game: the same session takes its balance back (performance_coach.rs, found)
+test('a balance taken back is said at the next start', () => {
+  const now = after({ found: true, verdict: 'balanced', shown: 120, held: 'fps', minutes: 4 }, { verdict: 'processor', shown: 83, held: 'cpu', minutes: 30 })
+  expect(now).toMatchObject({ found: true, last: { verdict: 'processor', shown: 83 }, result: { verdict: 'processor', shown: 83, sure: true } })
+})
+
 test('a long session without its balance is said once', () => {
   const heavy = { verdict: 'heavy', shown: 70, minutes: 12 }
   const last = { verdict: 'heavy', shown: 70 }

@@ -282,6 +282,8 @@ const SURE: Duration = Duration::from_secs(90); // of play, for a result
 const MOSTLY: f64 = 0.6; // this much of it agrees
 const NEARLY_ALL: f64 = 0.8; // the same to say it's found, or no longer
 const HARDLY: f64 = 0.2; // what so little of it still agrees with goes
+const LOST_FROM: Duration = Duration::from_secs(300); // of play: a found balance can go from then on, and one this long in one go is found afresh
+const LOST_TIMES: u32 = 2; // when the rest lasted this many times longer: it was only a calm start (a menu, a town)
 
 // One verdict over the last seconds of play. It changes only when most of them agree on another one.
 struct Judge {
@@ -413,6 +415,7 @@ fn stutter_ends(waits: &[u32], together: u32, step: usize) -> bool {
 #[derive(Clone, Copy, Default)]
 struct Tally {
   counts: u32,
+  lasted: Duration,
   shown: f64,
   load: f64,
   limits: [u32; 3], // Limit::ALL
@@ -432,7 +435,8 @@ pub struct Coach {
   played: Duration, // without the loading screens and the stops
   soon: Judge,
   sure: Judge,
-  found: bool,
+  found: bool, // once: see found()
+  balanced: Duration, // found, in one go until now
   recent: VecDeque<(Duration, Lately)>, // over SOON: when, in time played
   limited: bool,
   far: (Option<Verdict>, bool), // for this advice: whether it takes a lot
@@ -442,7 +446,7 @@ pub struct Coach {
 
 impl Coach {
   pub fn new(aim: Aim) -> Coach {
-    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, recent: VecDeque::new(), limited: false, far: (None, false), stutters: Stutters::default(), results: [Tally::default(); Verdict::ALL.len()] }
+    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, balanced: Duration::ZERO, recent: VecDeque::new(), limited: false, far: (None, false), stutters: Stutters::default(), results: [Tally::default(); Verdict::ALL.len()] }
   }
 
   // The longest wait in each tenth of the last 10 s, before the count they came with
@@ -453,13 +457,18 @@ impl Coach {
   pub fn add(&mut self, at: Instant, lately: Lately) {
     let since = self.last.map_or(Duration::ZERO, |last| at.saturating_duration_since(last));
     self.last = Some(at);
-    if since <= LIMIT_PAUSE {
-      self.played += since;
-    }
+    let since = if since <= LIMIT_PAUSE { since } else { Duration::ZERO };
+    self.played += since;
     self.soon.add(self.played, self.aim, lately, false);
     // A dip the advice still calls balanced is no "too heavy" in the result: the two would contradict each other
     self.sure.add(self.played, self.aim, lately, self.soon.now == Some(Verdict::Balanced));
-    self.found |= self.result().is_some_and(Verdict::found);
+    let balanced = self.result().is_some_and(Verdict::found);
+    self.balanced = if balanced { self.balanced + since } else { Duration::ZERO };
+    // Just found, or found for long again: what came before was with other settings
+    if (balanced && !self.found) || self.balanced >= LOST_FROM {
+      Verdict::ALL.into_iter().zip(&mut self.results).filter(|(verdict, _)| !verdict.found()).for_each(|(_, tally)| *tally = Tally::default());
+    }
+    self.found |= balanced;
     self.recent.push_back((self.played, lately));
     while self.recent.front().is_some_and(|first| self.played.saturating_sub(first.0) > SOON) {
       self.recent.pop_front();
@@ -486,6 +495,7 @@ impl Coach {
     for (verdict, tally) in Verdict::ALL.into_iter().zip(&mut self.results) {
       if agrees == Some(verdict) {
         tally.counts += 1;
+        tally.lasted += since;
         tally.shown += lately.shown;
         tally.load += lately.load;
         for (limit, counts) in Limit::ALL.into_iter().zip(&mut tally.limits) {
@@ -503,9 +513,9 @@ impl Coach {
     self.played
   }
 
-  // The result it had the longest. Once found, that one: what came before was with other settings.
+  // The result it had the longest. Once found, that one, unless it's lost: then the longest one since.
   pub fn went(&self) -> Option<Went> {
-    let results = Verdict::ALL.into_iter().zip(self.results).filter(|(verdict, tally)| tally.counts > 0 && (verdict.found() || !self.found));
+    let results = Verdict::ALL.into_iter().zip(self.results).filter(|(verdict, tally)| tally.counts > 0 && verdict.found() == self.found());
     let (verdict, tally) = results.max_by_key(|(_, tally)| tally.counts)?;
     let (limit, _) = Limit::ALL.into_iter().zip(tally.limits).max_by_key(|(_, counts)| *counts)?;
     let each = |sum: f64| sum / f64::from(tally.counts);
@@ -541,9 +551,12 @@ impl Coach {
     self.stutters.began.map(|began| self.played.saturating_sub(began) >= STUTTERS_LAST)
   }
 
-  // It has been found once: stays, whatever a later part of the game does
+  // Its balance has been found. A heavier part of the game doesn't take it back, unless it turns out to be
+  // most of the game.
   pub fn found(&self) -> bool {
-    self.found
+    let lasted = |found: bool| Verdict::ALL.into_iter().zip(self.results).filter(|(verdict, _)| verdict.found() == found).map(|(_, tally)| tally.lasted).sum::<Duration>();
+    let other = lasted(false);
+    self.found && (other < LOST_FROM || other < lasted(true) * LOST_TIMES)
   }
 }
 
@@ -751,6 +764,32 @@ mod tests {
     assert_eq!((coach.result(), coach.found()), (Some(Heavy), true));
     play(&mut coach, at + Duration::from_secs(60), 200, |_| heavy);
     assert_eq!(coach.went().map(|went| went.verdict), Some(Balanced));
+  }
+
+  // Recorded in a game: 120 frames a second for the first minutes, before the real game, then too few for
+  // half an hour. It said balanced for all of it.
+  #[test]
+  fn a_calm_start_is_not_the_result() {
+    use Verdict::*;
+    let (calm, real) = (lately(120.0, 85.0, Limit::Fps), lately(75.0, 75.0, Limit::Cpu));
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 180, |_| calm);
+    assert_eq!((coach.found(), coach.went().map(|went| went.verdict)), (true, Some(Balanced)));
+    let at = play(&mut coach, at, 300, |_| real); // under five minutes of it for sure
+    assert!(coach.found());
+    let at = play(&mut coach, at, 1200, |_| real);
+    assert_eq!((coach.found(), coach.went()), (false, Some(Went { verdict: Processor, lately: real })));
+    // Back in the calm place for a moment: still not
+    let at = play(&mut coach, at, 180, |_| calm);
+    assert_eq!((coach.result(), coach.found(), coach.went().map(|went| went.verdict)), (Some(Balanced), false, Some(Processor)));
+    // For long: new settings, so found again
+    play(&mut coach, at, 300, |_| calm);
+    assert_eq!((coach.found(), coach.went().map(|went| went.verdict)), (true, Some(Balanced)));
+    // A long heavy part after a longer balanced one takes nothing back
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 1200, |_| calm);
+    play(&mut coach, at, 1200, |_| real);
+    assert_eq!((coach.found(), coach.went().map(|went| went.verdict)), (true, Some(Balanced)));
   }
 
   // Recorded in a game: 88 frames a second, then 84, for a goal of 90. The box said balanced, the list too heavy.
