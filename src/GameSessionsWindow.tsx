@@ -119,7 +119,7 @@ function useLine(session: Session) {
     }
     readSessionLine(session).then(
       (line) => {
-        read.current.set(session, line)
+        if (line.points.length) read.current.set(session, line)
         if (!gone) setDrawn(line.points.length ? { session, line } : 'failed')
       },
       (error) => {

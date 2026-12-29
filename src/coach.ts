@@ -279,14 +279,16 @@ async function nameGame(exe: string) {
   const app = apps.find((app) => sameExe(app.exe, exe))
   const game = games.find((game) => sameExe(game.exe, exe))
   if (!app || !game) return
-  const name = nameFrom(game.name, app)
+  // No title yet: its program's own name only if none comes, as it would stay
+  const name = game.name || app.title.trim() || looked + 1 === LOOKS ? nameFrom(game.name, app) : undefined
   const icons = Object.keys(game.icons ?? {}).length ? game.icons : app.icons
   if (name !== game.name || icons !== game.icons) saveGames(games.map((other) => (other === game ? { ...game, name, icons } : other)))
 }
 
 // What its title says now against the name kept so far: only the start they share stays, "Americas | larp"
-// of "Americas | larp 35 fps 28.6 ms/frame". They share nothing: another window ("Loading"), the name
-// stays; or a title that starts with a live number: its program's own name.
+// of "Americas | larp 35 fps 28.6 ms/frame", when it ends at a sign ("Game - Menu") or a live number.
+// Else ("Call of Duty: …" and "Call of Duty HQ"), or when they share nothing ("Loading"), it's another
+// window: the name stays; or a title that starts with a live number: its program's own name.
 export function nameFrom(kept: string | undefined, { title, name }: { title: string; name: string }) {
   const now = title.trim()
   if (!kept) return now || name
@@ -295,7 +297,10 @@ export function nameFrom(kept: string | undefined, { title, name }: { title: str
   const changed = before.findIndex((word, index) => word !== words[index])
   if (changed < 0) return kept
   if (changed === 0) return /\d/.test(before[0]) && /\d/.test(words[0]) ? name : kept
-  return before.slice(0, changed).join(' ').replace(/[\s|:·•,;([{–—-]+$/, '') || kept
+  const [shared, was, is] = [before.slice(0, changed).join(' '), before[changed], words[changed]]
+  const atSign = /[|:·•,;([{–—-]$/.test(shared) || /^[|:·•,;([{–—-]/.test(was) || /^[|:·•,;([{–—-]/.test(is)
+  if (is && !atSign && !(/\d/.test(was) && /\d/.test(is))) return kept
+  return shared.replace(/[\s|:·•,;([{–—-]+$/, '') || kept
 }
 
 // The icon sizes the list misses (SyncR's scale or a screen changed), for the games running now

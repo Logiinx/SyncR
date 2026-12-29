@@ -172,6 +172,12 @@ test('a name keeps only what its title always says', () => {
   expect(after('S.T.A.L.K.E.R. 2: Heart', 'S.T.A.L.K.E.R. 2: Heart')).toBe('S.T.A.L.K.E.R. 2: Heart')
   // Nothing in common: another window, or it starts with the live number
   expect(after('My Game', 'Loading')).toBe('My Game')
+  // Its first words only: another window too
+  expect(after('Call of Duty: Modern Warfare 4', 'Call of Duty HQ', 'Call of Duty: Modern Warfare 4')).toBe('Call of Duty: Modern Warfare 4')
+  expect(after('Forza Horizon 5', 'Forza Horizon Launcher')).toBe('Forza Horizon 5')
+  expect(after('Game', 'Game - Menu')).toBe('Game')
+  expect(after('Game | Menu', 'Game')).toBe('Game')
+  expect(after('Game (Loading)', 'Game 35 fps')).toBe('Game')
   expect(after('35 fps | Game', '60 fps | Game', '61 fps | Game')).toBe('larp')
   expect(after('')).toBe('larp')
 })
@@ -199,6 +205,28 @@ test('a live title is corrected while the game is played, and again once deleted
   forgetGame('LIVE.exe')
   await play('Live 40 fps', 'Live 40 fps')
   forgetGame('live.exe')
+})
+
+test('a window without a title at first: named once it has one', async () => {
+  startCoach(() => {})
+  const kept = () => JSON.parse(stored.get('syncr.coachGames')!).find((game: { exe: string }) => game.exe === 'late.exe')
+  const look = (title: string) => {
+    open.apps = [{ exe: 'late.exe', name: 'LateSteam', title, icons: { 20: 'data:image/png,a' } }]
+    tell({ payload: report({ exe: 'late.exe' }) })
+    return new Promise((resolve) => setTimeout(resolve))
+  }
+  await look('')
+  expect(kept()).toMatchObject({ icons: { 20: 'data:image/png,a' } })
+  expect(kept().name).toBe(undefined)
+  await look('Late Game')
+  expect(kept().name).toBe('Late Game')
+  forgetGame('late.exe')
+  // None ever comes: its program's own name, at the last look
+  for (let i = 0; i < 4; i++) await look('')
+  expect(kept().name).toBe(undefined)
+  await look('')
+  expect(kept().name).toBe('LateSteam')
+  forgetGame('late.exe')
 })
 
 test('a game whose settings are known gets its own advice', async () => {
