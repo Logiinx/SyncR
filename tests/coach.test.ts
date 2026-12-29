@@ -85,7 +85,7 @@ test('a little or a lot, with the same numbers as Rust', () => {
   const number = (name: string) => Number(rust.match(new RegExp(`const ${name}: f64 = ([0-9.]+);`))?.[1])
   expect(FAR).toEqual({ under: number('FAR_UNDER'), over: number('FAR_OVER'), load: number('FAR_LOAD') })
   const said = (verdict: string, shown: number, load: number, held = 'gpu') => resultWords({ verdict, shown, load, held, goal: '', sure: true })![1]
-  expect([said('heavy', 71, 97), said('heavy', 73, 97)]).toEqual(['Lower the graphics a lot.', 'Lower the graphics a little.'])
+  expect([said('heavy', 71, 97), said('heavy', 73, 97)]).toEqual(['Lower the graphics a lot: shadows first, then fog and effects.', 'Lower the graphics a little: shadows first, then fog and effects.'])
   expect([said('room', 120, 59, 'cpu'), said('room', 120, 60, 'cpu')]).toEqual(['Raise the quality a lot: it should cost few frames.', 'Raise the quality a little: it should cost few frames.'])
   expect([said('room', 120, 59, 'fps'), said('room', 120, 60, 'fps')]).toEqual(['Raise the quality a lot: you should keep the same frames.', 'Raise the quality a little: you should keep the same frames.'])
   expect([said('overIdeal', 201, 97), said('overIdeal', 200, 97)]).toEqual(['Raise the quality a lot, or set a frame limit around 160.', 'Raise the quality a little, or set a frame limit around 160.'])

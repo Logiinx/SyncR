@@ -152,8 +152,8 @@ function messages() {
   const sure = t('Keep playing about a minute, to be sure.')
   return {
     measuring: [t('Measuring…'), t('Play a busy part for about 30 seconds.')],
-    heavy: [t('Too heavy'), t('Lower the graphics a little.')],
-    heavyFar: [t('Too heavy'), t('Lower the graphics a lot.')],
+    heavy: [t('Too heavy'), t('Lower the graphics a little: shadows first, then fog and effects.')],
+    heavyFar: [t('Too heavy'), t('Lower the graphics a lot: shadows first, then fog and effects.')],
     processor: [t('Held back by the processor'), t('Lower graphics won’t help much. Try view distance, crowds or physics.')],
     ownLimit: [t('Held by your frame limit'), t('Raise it to {n} or more, or keep it if you chose it.', { n: least })],
     room: [t('Room for better graphics'), t('Raise the quality a little: it should cost few frames.')],
@@ -164,7 +164,7 @@ function messages() {
     overIdealFar: [t('Room for better graphics'), t('Raise the quality a lot, or set a frame limit around {n}.', { n: ideal })],
     looksBalanced: [t('Looks balanced'), sure],
     balanced: [t('Balanced'), t('Keep these settings.')],
-    faster: [t('Could be faster'), t('Lower the graphics: each step should give more frames.')],
+    faster: [t('Could be faster'), t('Lower the graphics step by step: shadows first, then fog and effects.')],
     fasterLimit: [t('Held by your frame limit'), t('Fine if you chose it. If not, remove it.')],
     looksTop: [t('Looks as fast as it gets'), sure],
     top: [t('As fast as it gets'), t('Lower graphics won’t give much more.')],
