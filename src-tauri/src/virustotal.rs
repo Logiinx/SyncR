@@ -11,7 +11,7 @@
 // goes to VirusTotal only. Never in the log: the key, a file's name.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
-use crate::virustotal_jobs::{Card, Jobs, Stage};
+use crate::virustotal_jobs::{replaced, version, Card, Jobs, Stage};
 use bytes::Bytes;
 use http_body::{Body, Frame, SizeHint};
 use serde_json::Value;
@@ -243,11 +243,13 @@ pub fn virustotal_look(app: AppHandle, id: u64) {
 
 // Its fingerprint, then what VirusTotal knows about it
 fn look_up(app: &AppHandle, id: u64) {
-  let Some((path, stop, known)) = jobs().get(id).map(|job| (job.path.clone(), job.stop.clone(), job.hash.clone())) else { return };
+  let Some((path, stop)) = jobs().get(id).map(|job| (job.path.clone(), job.stop.clone())) else { return };
   let (key, tell) = (key(), teller(app, id));
   start(app, id, Stage::Looking { part: 0.0 }, async move {
     let key = key?;
     let size = std::fs::metadata(&path).map_err(|e| problem("file", e))?.len();
+    let now = version(&path);
+    let known = jobs().get(id).and_then(|job| job.hash_of(now));
     let hash = match known {
       Some(hash) => hash, // tried again
       None => {
@@ -272,9 +274,23 @@ fn look_if_new(app: &AppHandle) {
   }
 }
 
+// Another file took its place since: what's known was about the old one, and so was the user's yes.
+// The new one is looked up first.
+fn look_up_if_replaced(app: &AppHandle, id: u64) -> bool {
+  let file = jobs().get(id).map(|job| job.file());
+  let replaced = file.is_some_and(replaced);
+  if replaced {
+    look_up(app, id);
+  }
+  replaced
+}
+
 /// After the user's yes: sends the file, then waits for the result
 #[tauri::command]
-pub fn virustotal_upload(app: AppHandle, id: u64) {
+pub async fn virustotal_upload(app: AppHandle, id: u64) {
+  if look_up_if_replaced(&app, id) {
+    return;
+  }
   let allowed = lock(&CONFIG).as_ref().is_some_and(|config| config.upload);
   let Some((path, hash)) = jobs().get(id).map(|job| (job.path.clone(), job.hash.clone())) else { return };
   let (key, tell) = (key(), teller(&app, id));
@@ -292,7 +308,10 @@ pub fn virustotal_upload(app: AppHandle, id: u64) {
 
 /// A file VirusTotal knows, checked again by today's antivirus programs: it has it, nothing is uploaded
 #[tauri::command]
-pub fn virustotal_rescan(app: AppHandle, id: u64) {
+pub async fn virustotal_rescan(app: AppHandle, id: u64) {
+  if look_up_if_replaced(&app, id) {
+    return;
+  }
   let Some(hash) = jobs().get(id).and_then(|job| job.hash.clone()) else { return };
   let key = key();
   start(&app, id, Stage::Waiting, async move {

@@ -64,6 +64,19 @@ impl Job {
     self.stage = stage;
     self.at = now();
   }
+
+  /// Its fingerprint, if there is one of this very file. Another one took its place since: forgotten.
+  pub fn hash_of(&mut self, file: Version) -> Option<String> {
+    if self.version != file {
+      (self.version, self.hash) = (file, None);
+    }
+    self.hash.clone()
+  }
+
+  /// To ask `replaced` once the lock is free: a network drive that's gone takes a while to answer
+  pub fn file(&self) -> (PathBuf, Version) {
+    (self.path.clone(), self.version)
+  }
 }
 
 impl Drop for Job {
@@ -76,11 +89,16 @@ impl Drop for Job {
 }
 
 // Its size and when it changed: the same path may hold another file by now
-type Version = Option<(u64, SystemTime)>;
+pub type Version = Option<(u64, SystemTime)>;
 
-fn version(path: &Path) -> Version {
+pub fn version(path: &Path) -> Version {
   let about = std::fs::metadata(path).ok()?;
   Some((about.len(), about.modified().ok()?))
+}
+
+/// Another file is there now. Not when it's only gone.
+pub fn replaced((path, before): (PathBuf, Version)) -> bool {
+  version(&path).is_some_and(|now| Some(now) != before)
 }
 
 fn now() -> u64 {
@@ -463,6 +481,34 @@ mod tests {
     jobs.give(path.clone());
     assert_ne!(jobs.shown().unwrap().id, first);
     assert!(jobs.get(first).is_some()); // still being checked
+    let _ = std::fs::remove_file(path);
+  }
+
+  #[test]
+  fn a_replaced_file_loses_its_fingerprint() {
+    let path = std::env::temp_dir().join(format!("syncr-virustotal-replaced-{}", std::process::id()));
+    std::fs::write(&path, "one").unwrap();
+    let mut jobs = Jobs::new();
+    jobs.give(path.clone());
+    let job = jobs.shown().unwrap();
+    assert_eq!(job.hash_of(version(&path)), None);
+    job.hash = Some("ab".into());
+    assert_eq!(job.hash_of(version(&path)).as_deref(), Some("ab"));
+    assert!(!replaced(job.file()));
+    // Gone: what's known still holds, there is nothing else to look at
+    std::fs::remove_file(&path).unwrap();
+    assert!(!replaced(job.file()));
+    std::fs::write(&path, "longer").unwrap();
+    assert!(replaced(job.file()));
+    assert_eq!(job.hash_of(version(&path)), None);
+    // From now on it's that file's
+    job.hash = Some("cd".into());
+    assert!(!replaced(job.file()));
+    assert_eq!(job.hash_of(version(&path)).as_deref(), Some("cd"));
+    // As long as before, but written later
+    let later = SystemTime::now() + std::time::Duration::from_secs(60);
+    std::fs::File::options().write(true).open(&path).unwrap().set_modified(later).unwrap();
+    assert!(replaced(job.file()));
     let _ = std::fs::remove_file(path);
   }
 
