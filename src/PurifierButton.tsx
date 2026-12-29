@@ -8,6 +8,7 @@ import { openSettings } from './openSettings'
 import { isPcApp } from './platform'
 import { checkNow, send, useLive } from './purifierLive'
 import { PurifierPanel, purifierClass } from './PurifierRemote'
+import { queueAction } from './purifierQueueRun'
 import { tipNow } from './purifierStrip'
 import { useVesyncAccount } from './vesync'
 
@@ -55,6 +56,7 @@ export default function PurifierButton() {
             <PurifierPanel
               live={live}
               change={send}
+              queue={queueAction}
               onSettings={() => {
                 close()
                 openSettings('air-purifier')

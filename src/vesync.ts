@@ -125,6 +125,9 @@ const subscribe = subscribeVesync
 // Signed in, with a purifier, in the app: it can be read and controlled
 export const vesyncReady = () => isTauri() && !!load()?.token && !!load()?.purifier
 
+// Signed in once, even if VeSync no longer accepts it (false: never, or signed out by the user)
+export const hasVesyncAccount = () => !!load()
+
 export interface VesyncAccount {
   email: string
   signedIn: boolean

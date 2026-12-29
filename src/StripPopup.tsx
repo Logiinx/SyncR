@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, type ReactNode } from 'react'
 import { placeBy, placeMenu } from './menuPlace'
 
 // The frame of a taskbar strip's pop-up (PC: the mouse battery's, the air purifier's remote),
@@ -37,6 +37,14 @@ export default function StripPopup({ anchor, x, y, className, below, onClose, on
 
   // Above the strip, right edges lined up (kept inside the screen); without the strip, by the mouse
   const box = useRef<HTMLDivElement>(null)
+  // Placed again when its own size changes (the purifier's queues, taller than its remote)
+  const [, placeAgain] = useReducer((count: number) => count + 1, 0)
+  useEffect(() => {
+    if (!box.current) return
+    const size = new ResizeObserver(placeAgain)
+    size.observe(box.current)
+    return () => size.disconnect()
+  }, [])
   useLayoutEffect(() => {
     if (!box.current) return
     if (below) {

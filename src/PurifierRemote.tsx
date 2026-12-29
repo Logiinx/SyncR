@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Fan, Power, Settings } from 'lucide-react'
-import { PURIFIER_NAME, airLevelName, filterIsLow, problemText, useSavedLive, type PurifierLive } from './airPurifier'
+import { PURIFIER_NAME, airLevelName, durationText, filterIsLow, problemText, useSavedLive, type PurifierLive } from './airPurifier'
 import { ageText, clockTime } from './dates'
 import { capitalize, decimal, lowerFirst, percentText, t } from './i18n'
 import Spinner from './Spinner'
 import StripPopup, { type Anchor } from './StripPopup'
 import { FillSwitch } from './tabLines'
 import type { PurifierCommand } from './purifierLive'
+import { useQueues, type QueueAction } from './purifierQueue'
+import { QueueRunning, QueueViews } from './PurifierQueues'
 import type { PurifierStatus } from './vesync'
 
 // The air purifier's remote (PC; mockup .claude/mockups/air-purifier.html, section 3): opened by a
 // left click on its taskbar strip, in the widget menu's window (widgetMenu.tsx), just above the
 // strip (StripPopup). Name, ⚙ (Settings → Air purifier) and the power button; the air quality in
 // a ring colored like the purifier's; mode, then the auto preference (Auto) or the fan speed
-// (Manual, Sleep); timer; display and child lock; the filter with its Reset, and when it was read.
+// (Manual, Sleep); timer, with "Queue…" beside it (PC), or the running queue; display and child lock; the filter with its Reset, and when it was read.
 // Off: everything stays, grayed; picking a mode, a speed or a timer turns it on (purifierLive.ts).
 // It shows the main window's latest state (localStorage) and sends its changes there (they show
 // at once, through the same state); opening it asks the main window to check right away.
@@ -44,7 +46,7 @@ export default function PurifierRemote({ anchor, x, y, send, onSettings, onClose
 
   return (
     <StripPopup anchor={anchor} x={x} y={y} className={purifierClass(live)} onClose={onClose}>
-      <PurifierPanel live={live} change={(command) => void send('choice', { command })} onSettings={onSettings} />
+      <PurifierPanel live={live} change={(command) => void send('choice', { command })} queue={(queue) => void send('choice', { queue })} onSettings={onSettings} />
     </StripPopup>
   )
 }
@@ -52,8 +54,17 @@ export default function PurifierRemote({ anchor, x, y, send, onSettings, onClose
 // The remote's classes: grayed while the purifier is off
 export const purifierClass = (live: PurifierLive) => `purifier-remote${live.status && !live.status.on ? ' off' : ''}`
 
-// The remote's content: head, air, controls, filter line
-export function PurifierPanel({ live, change, onSettings }: { live: PurifierLive; change: (command: PurifierCommand) => void; onSettings: () => void }) {
+interface PanelProps {
+  live: PurifierLive
+  change: (command: PurifierCommand) => void
+  queue?: (action: QueueAction) => void // PC: the queues; none on the phone's page
+  onSettings: () => void
+}
+
+// The remote's content: head, air, controls, filter line; or the queues in their place (PurifierQueues.tsx)
+export function PurifierPanel({ live, change, queue, onSettings }: PanelProps) {
+  const [inQueues, setInQueues] = useState(false)
+  const { run } = useQueues()
   const [now, setNow] = useState(Date.now)
   const [confirmReset, setConfirmReset] = useState(false)
 
@@ -67,6 +78,7 @@ export function PurifierPanel({ live, change, onSettings }: { live: PurifierLive
   const age = (live.at && ageText(live.at)) || capitalize(t('just now'))
   const refused = live.failed && now - live.failed.at < FAILED_SHOWN ? live.failed.text : null
 
+  if (queue && inQueues) return <QueueViews act={queue} onBack={() => setInQueues(false)} />
   return (
     <>
       <div className="strip-popup-head">
@@ -97,7 +109,13 @@ export function PurifierPanel({ live, change, onSettings }: { live: PurifierLive
           <Air status={status} />
           {live.problem && <p className="purifier-remote-problem">{problemText(live.problem)}</p>}
           {refused && <p className="purifier-remote-problem">{t('Last change not made · {reason}', { reason: refused })}</p>}
-          <Controls status={status} timerLeft={timerLeft(status, now)} change={change} />
+          <Controls
+            status={status}
+            timerLeft={timerLeft(status, now)}
+            change={change}
+            run={queue && run ? <QueueRunning run={run} now={now} said={!!live.problem} onCancel={() => queue({ do: 'cancel' })} /> : null}
+            onQueues={queue && (() => setInQueues(true))}
+          />
           {confirmReset ? (
             <div className="purifier-remote-foot">
               <span>{t('Reset the filter to {percent}?', { percent: percentText(100) })}</span>
@@ -175,7 +193,15 @@ function Air({ status }: { status: PurifierStatus }) {
   )
 }
 
-function Controls({ status, timerLeft, change }: { status: PurifierStatus; timerLeft: number | null; change: (command: PurifierCommand) => void }) {
+interface ControlsProps {
+  status: PurifierStatus
+  timerLeft: number | null
+  change: (command: PurifierCommand) => void
+  run: ReactNode // the running queue, in the timer's place
+  onQueues?: () => void
+}
+
+function Controls({ status, timerLeft, change, run, onQueues }: ControlsProps) {
   return (
     <>
       <div className="purifier-remote-label">{t('Mode')}</div>
@@ -217,27 +243,38 @@ function Controls({ status, timerLeft, change }: { status: PurifierStatus; timer
           />
         </>
       )}
-      <div className="purifier-remote-label">
-        {status.timer && timerLeft
-          ? t('Timer · off at {end} · {time} left', { end: clockTime(status.timer.since + status.timer.remain * 1000), time: durationText(timerLeft) })
-          : t('Timer')}
-      </div>
-      <FillSwitch
-        className="purifier-remote-switch purifier-remote-timer"
-        label={t('Timer')}
-        value={status.timer && status.on ? status.timer.total : 0}
-        onChange={(seconds) => change({ kind: 'timer', seconds })}
-        options={TIMERS.map((seconds) => ({
-          value: seconds,
-          label: !seconds ? t('Off|timer') : decimal(seconds < HOUR ? seconds / MINUTE : seconds / HOUR, 0),
-          title: seconds ? durationText(seconds) : undefined,
-        }))}
-      />
-      {/* Columns as the buttons above: Off, three in minutes, a wider gap, three in hours */}
-      <div className="purifier-timer-units" aria-hidden>
-        <span>{t('min|timer unit')}</span>
-        <span>{t('h|timer unit')}</span>
-      </div>
+      {run || (
+        <>
+          <div className="purifier-remote-label purifier-remote-line">
+            <span>
+              {status.timer && timerLeft
+                ? t('Timer · off at {end} · {time} left', { end: clockTime(status.timer.since + status.timer.remain * 1000), time: durationText(timerLeft) })
+                : t('Timer')}
+            </span>
+            {onQueues && (
+              <button className="text-link" onClick={onQueues}>
+                {t('Queue…|purifier')}
+              </button>
+            )}
+          </div>
+          <FillSwitch
+            className="purifier-remote-switch purifier-remote-timer"
+            label={t('Timer')}
+            value={status.timer && status.on ? status.timer.total : 0}
+            onChange={(seconds) => change({ kind: 'timer', seconds })}
+            options={TIMERS.map((seconds) => ({
+              value: seconds,
+              label: !seconds ? t('Off|timer') : decimal(seconds < HOUR ? seconds / MINUTE : seconds / HOUR, 0),
+              title: seconds ? durationText(seconds) : undefined,
+            }))}
+          />
+          {/* Columns as the buttons above: Off, three in minutes, a wider gap, three in hours */}
+          <div className="purifier-timer-units" aria-hidden>
+            <span>{t('min|timer unit')}</span>
+            <span>{t('h|timer unit')}</span>
+          </div>
+        </>
+      )}
       <div className="purifier-remote-toggles">
         <label>
           <span>{t('Display')}</span>
@@ -256,13 +293,4 @@ function Controls({ status, timerLeft, change }: { status: PurifierStatus; timer
 function timerLeft(status: PurifierStatus, now: number) {
   if (!status.on || !status.timer) return null
   return Math.max(0, status.timer.remain - Math.max(0, now - status.timer.since) / 1000)
-}
-
-// "2 h 14 min", "45 min" (under a minute: "1 min")
-function durationText(seconds: number) {
-  const minutes = Math.max(1, Math.ceil(seconds / 60))
-  const hours = Math.floor(minutes / 60)
-  const rest = t('{n} min', { n: minutes % 60 })
-  if (!hours) return rest
-  return minutes % 60 ? `${t('{n} h', { n: hours })} ${rest}` : t('{n} h', { n: hours })
 }

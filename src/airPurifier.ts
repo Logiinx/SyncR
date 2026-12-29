@@ -123,6 +123,15 @@ export function airLevelName(level: number | null) {
   return level === 1 ? t('Very good|air') : level === 2 ? t('Good|air') : level === 3 ? t('Moderate|air') : level === 4 ? t('Poor|air') : ''
 }
 
+// "2 h 14 min", "45 min" (under a minute: "1 min")
+export function durationText(seconds: number) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  const hours = Math.floor(minutes / 60)
+  const rest = t('{n} min', { n: minutes % 60 })
+  if (!hours) return rest
+  return minutes % 60 ? `${t('{n} h', { n: hours })} ${rest}` : t('{n} h', { n: hours })
+}
+
 // One line for Settings: "On · Auto · PM2.5 8 µg/m³" or "Off"
 export function statusLine(status: PurifierStatus) {
   if (!status.on) return t('Off|purifier')

@@ -5,6 +5,8 @@ import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { getMouseBattery, subscribeMouseBattery } from './mouseBattery'
 import { isPcApp } from './platform'
 import { checkNow, getLive, send, subscribeLive, type PurifierCommand } from './purifierLive'
+import type { QueueAction } from './purifierQueue'
+import { queueAction } from './purifierQueueRun'
 import { subscribeVesync, vesyncReady } from './vesync'
 
 // The air purifier's taskbar strip (PC; drawn by air_purifier.rs): what it shows and its tooltip,
@@ -47,13 +49,14 @@ export function startPurifierStrip() {
   subscribeMouseBattery(update)
   onLanguageChange(update)
   update()
-  // Its menu's "Turn off" / "Turn on", the remote's changes and its "check now" (it just opened);
+  // Its menu's "Turn off" / "Turn on", the remote's changes, its queues and its "check now" (it just opened);
   // other messages on this channel carry none of them
-  void listen<{ power?: unknown; command?: PurifierCommand; check?: unknown } | null>('air-purifier-menu', (event) => {
-    const { power, command, check } = event.payload ?? {}
+  void listen<{ power?: unknown; command?: PurifierCommand; check?: unknown; queue?: QueueAction } | null>('air-purifier-menu', (event) => {
+    const { power, command, check, queue } = event.payload ?? {}
     if (typeof power === 'boolean') send({ kind: 'power', on: power })
     if (command && typeof command === 'object' && COMMANDS.includes(command.kind)) send(command)
     if (check === true) void checkNow()
+    if (queue && typeof queue === 'object') queueAction(queue)
   })
 }
 

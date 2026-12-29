@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** Overlay de performances : vos sessions d’un jeu, dessinées, dans Vos jeux (PC uniquement)
+- **Nouveau :** Purificateur d’air : des programmes, comme vitesse 2 pendant 30 min puis éteint : « Programme… » près de la minuterie (PC uniquement)
 - **Nouveau :** Purificateur d’air : sa télécommande aussi en haut de SyncR, celle de la barre des tâches facultative (PC uniquement)
 - **Corrigé :** Overlay de performances : « Limité par » faux juste après un chargement (PC uniquement)
 - **Corrigé :** Overlay de performances : limite de FPS accusée à tort dans les scènes calmes (PC uniquement)

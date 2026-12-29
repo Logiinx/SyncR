@@ -36,6 +36,7 @@ import { keepHardwareApps, startHardwareApps } from './hardwareApps'
 import { startPerformanceOverlay } from './performanceOverlay'
 import { startSpotify } from './spotify'
 import { startAirPurifier } from './purifierLive'
+import { startPurifierQueue } from './purifierQueueRun'
 import { startPurifierStrip } from './purifierStrip'
 import { startVirusTotal } from './virustotal'
 import { showTray } from './desktop'
@@ -121,6 +122,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     void startPhoneFiles()
     void startPhoneReceived()
     startAirPurifier() // needs the VeSync sign-in, decrypted above
+    startPurifierQueue()
     startPurifierStrip()
     startQuickCard().catch(console.error)
     startSharedCards().catch(console.error)

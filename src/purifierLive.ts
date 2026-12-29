@@ -250,28 +250,70 @@ export function send(command: PurifierCommand) {
   if (!active() || !live.status) return
   const before = live.status
   update({ status: applied(before, command), failed: null })
-  pending++
-  clearTimeout(afterChange)
-  confirmTries = 0
+  changing()
   queue = queue
     .then(() => runOnce(command, before))
-    .then(() => {
-      // It replaces an earlier change to the same setting: kept, that one (on, before this off)
-      // stayed on screen once a late read showed this one, and flipped it back
-      const other = (earlier: PurifierCommand) => setting(earlier) !== setting(command)
-      if (REPORT_ONLY.includes(command.kind)) held = [...held.filter((change) => other(change.command)), { command, until: Date.now() + REPORT_HOLD }]
-      else unconfirmed = [...unconfirmed.filter(other), command]
-      if (live.problem) update({ problem: null }) // VeSync took it: it answers again
-    })
+    .then(() => taken(command))
     .catch((error) => {
       console.error('Purifier change refused', command, error)
       // Others queued after it were shown on top of this one: the next read puts everything right
       update({ status: before, failed: { text: refusedText(error), at: Date.now() } })
     })
-    .finally(() => {
-      pending--
-      if (pending === 0) afterChange = setTimeout(() => void checkNow(), AFTER_CHANGE)
+    .finally(changed)
+}
+
+// A queue's step (purifierQueueRun.ts): sent in order too, but shown once VeSync took it. Answers what
+// went wrong (null: nothing): the queue tries again and says it.
+export function sendStep(command: PurifierCommand): Promise<VesyncProblem | null> {
+  if (!active() || !live.status) return Promise.resolve(live.problem ?? 'offline')
+  const mine = changing()
+  const sending = queue
+    .then(async () => {
+      const before = live.status!
+      // Never turns the purifier on only to set its timer
+      if (command.kind === 'timer' && command.seconds > 0 && !before.on) throw new VesyncError('device-off')
+      try {
+        await runOnce(command, before)
+      } catch (error) {
+        // Off without our knowing: turned on first
+        if (problemOf(error) !== 'device-off' || command.kind === 'timer' || command.kind === 'power') throw error
+        await runOnce(command, { ...before, on: false })
+      }
+      taken(command)
+      // Changed by hand while it was sent: that one stays on screen
+      if (mine === changes) update({ status: applied(live.status!, command), failed: null })
+      return null
     })
+    .catch((error) => {
+      console.warn('Purifier queue: step not made', command, error)
+      return problemOf(error)
+    })
+    .finally(changed)
+  queue = sending.then(() => {})
+  return sending
+}
+
+// Around each change: no check meanwhile, one after the last
+let changes = 0
+function changing() {
+  pending++
+  clearTimeout(afterChange)
+  confirmTries = 0
+  return ++changes
+}
+function changed() {
+  pending--
+  if (pending === 0) afterChange = setTimeout(() => void checkNow(), AFTER_CHANGE)
+}
+
+// VeSync took a change: kept until a read shows it. It replaces an earlier change to the same
+// setting: kept, that one (on, before this off) stayed on screen once a late read showed this one,
+// and flipped it back
+function taken(command: PurifierCommand) {
+  const other = (earlier: PurifierCommand) => setting(earlier) !== setting(command)
+  if (REPORT_ONLY.includes(command.kind)) held = [...held.filter((change) => other(change.command)), { command, until: Date.now() + REPORT_HOLD }]
+  else unconfirmed = [...unconfirmed.filter(other), command]
+  if (live.problem) update({ problem: null }) // it answers again
 }
 
 // Which setting a change is about (a fan speed sets the mode too: Manual)
