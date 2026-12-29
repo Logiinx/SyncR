@@ -44,6 +44,8 @@ const LIMIT_LEAST: Duration = Duration::from_millis(4400); // before the first a
 const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a loading screen, hidden): starts afresh
 const LIMIT_MINUTE: Duration = Duration::from_secs(60);
 const LIMIT_SETTLES: Duration = Duration::from_secs(2); // back in the game: it speeds up again, left out of the averages
+const CARD_IDLE: f64 = 30.0; // %, under it: a loading screen, or a menu (mostly 3 to 25 in the recordings)
+const CARD_BUSY: f64 = 60.0; // %, from then on it's over: the card goes from one to the other at once
 const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
 const CARD_ALL_FULL: f64 = 98.5; // no limit then: a still scene is as steady as one
 const STEADY: f64 = 0.0025; // this close to the top counts as at it: a limit has to be plain to see, as a quiet scene is nearly as steady
@@ -68,7 +70,9 @@ pub struct Limits {
   pub now: Option<Limit>, // None: not known yet
   against: u32, // answers in a row that say otherwise
   left: Option<(Option<Limit>, Instant)>, // behind another window: what `now` was before, and since when
-  back: Option<Instant>, // when it was last back from there
+  idle: Option<(Option<Limit>, Instant)>, // the same for a loading screen
+  back: Option<Instant>, // when it was last back from either
+  loaded: Option<Instant>, // when the last loading screen was over
   pub minute: VecDeque<(Instant, Limit)>, // what `now` was, over the last minute
 }
 
@@ -77,12 +81,37 @@ impl Limits {
   // that is forgotten, and the answer from before stays until there's a new one.
   pub fn in_front(&mut self, at: Instant, front: bool) {
     if !front {
-      self.left = self.left.or(Some((self.now, at)));
+      self.left = self.left.or(Some((self.before(), at)));
     } else if let Some((now, since)) = self.left.take() {
-      self.recent.clear();
-      self.minute.retain(|(was, _)| *was < since);
-      (self.now, self.against, self.back) = (now, 0, Some(at));
+      self.play_again(now, since, at);
     }
+  }
+
+  // The same once a loading screen is over: the card, idle until then, works again
+  fn loading(&mut self, at: Instant, load: f64) {
+    if load < CARD_IDLE {
+      self.idle = self.idle.or(Some((self.before(), at)));
+    } else if load >= CARD_BUSY {
+      // Not only the count before: one can be half of each
+      let just = self.recent.iter().rev().take_while(|(was, ..)| at.duration_since(*was) <= LIMIT_PAUSE).any(|(.., load)| *load < CARD_IDLE);
+      // A light game may go from one to the other all the time: it needs long enough for an answer in between
+      let again = self.loaded.is_some_and(|loaded| at.duration_since(loaded) < LIMIT_OVER);
+      if let Some((now, since)) = self.idle.take().filter(|_| just && !again) {
+        self.play_again(now, since, at);
+        self.loaded = Some(at);
+      }
+    }
+  }
+
+  // What `now` was in the game itself, before another window or a loading screen
+  fn before(&self) -> Option<Limit> {
+    self.left.or(self.idle).map_or(self.now, |(now, _)| now)
+  }
+
+  fn play_again(&mut self, now: Option<Limit>, since: Instant, at: Instant) {
+    self.recent.clear();
+    self.minute.retain(|(was, _)| *was < since);
+    (self.now, self.against, self.back) = (now, 0, Some(at));
   }
 
   // What the last seconds say, before `now` waits for three in a row: for the coach
@@ -90,6 +119,7 @@ impl Limits {
     if self.recent.back().is_some_and(|last| at.duration_since(last.0) > LIMIT_PAUSE) {
       *self = Limits { known: std::mem::take(&mut self.known), ..Limits::default() };
     }
+    self.loading(at, load);
     self.recent.push_back((at, shown, load));
     while self.recent.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_OVER) {
       self.recent.pop_front();
@@ -132,8 +162,8 @@ impl Limits {
       _ => STEADY,
     };
     let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * near).count();
-    // Just back in the game: too few counts yet to name a limit, any scene can be steady for that long
-    if at_top * 2 >= count && settled().next().is_none_or(|first| at.duration_since(first.0) < LIMIT_LEAST) {
+    // Just back in the game: too few counts yet to name a new limit, any scene can be steady for that long
+    if at_top * 2 >= count && !self.knows(*top) && settled().next().is_none_or(|first| at.duration_since(first.0) < LIMIT_LEAST) {
       return None;
     }
     let limit = match at_top * 2 >= count {
@@ -617,6 +647,56 @@ mod tests {
     play(&mut limits, 0, 20, false, |_| 30.0, |_| 12.0);
     let back = play(&mut limits, 20, 30, true, UNEVEN, |_| 97.0);
     assert_eq!((back.first(), back.last()), (Some(&None), Some(&Some(Limit::Gpu))));
+  }
+
+  // Recorded in a game whose menu runs at 45, the card at 5 %: once a level had loaded, "FPS" then "CPU"
+  // stayed for up to 9 s, with the card at 98 %
+  #[test]
+  fn forgets_what_limits_it_in_a_loading_screen() {
+    let start = Instant::now();
+    // Half seconds from the start, then what each count says once it's in
+    let play = |limits: &mut Limits, counts: std::ops::Range<u64>, front: bool, shown: fn(u64) -> f64, load: fn(u64) -> f64| -> Vec<Option<Limit>> {
+      counts.map(|half| {
+        let at = start + Duration::from_millis(half * 500);
+        limits.in_front(at, front);
+        limits.add(at, shown(half), load(half));
+        limits.now
+      }).collect()
+    };
+    let only = |said: &[Option<Limit>], allowed: &[Option<Limit>]| said.iter().all(|now| allowed.contains(now));
+    let (menu, idle, busy): (fn(u64) -> f64, fn(u64) -> f64, fn(u64) -> f64) = (|_| 45.0, |_| 5.0, |_| 97.0);
+    let mut limits = Limits::default();
+    // The first level: not known yet, then the card
+    assert_eq!(play(&mut limits, 0..60, true, menu, idle).last(), Some(&Some(Limit::Fps))); // true in the menu
+    let level = play(&mut limits, 60..100, true, UNEVEN, busy);
+    assert!(only(&level, &[None, Some(Limit::Gpu)]) && level[0].is_none() && level[10..].iter().all(Option::is_some), "{level:?}");
+    // The next one: the card from the first count on, also when one count is half loading, half game
+    play(&mut limits, 100..130, true, menu, idle);
+    let level = play(&mut limits, 130..170, true, UNEVEN, |half| if half < 132 { 46.0 } else { 97.0 });
+    assert!(only(&level[2..], &[Some(Limit::Gpu)]), "{level:?}");
+    assert_eq!(limits.shares(), [(Limit::Gpu, 100.0)]); // the last minute, without the loading
+    // Behind another window while it loads: what the loading screen said isn't kept either
+    play(&mut limits, 170..190, true, menu, idle);
+    play(&mut limits, 190..200, false, menu, idle);
+    play(&mut limits, 200..220, false, |_| 30.0, |_| 80.0);
+    let level = play(&mut limits, 220..260, true, UNEVEN, busy);
+    assert!(only(&level, &[Some(Limit::Gpu)]), "{level:?}");
+    // The next level is held back by something else: it follows
+    play(&mut limits, 260..280, true, menu, idle);
+    assert_eq!(play(&mut limits, 280..300, true, UNEVEN, |_| 70.0).last(), Some(&Some(Limit::Cpu)));
+    // A limit the game has shown before is named sooner than a new one
+    let named = |known: bool| {
+      let mut limits = Limits::default();
+      play(&mut limits, 0..40, true, if known { |_| 120.0 } else { UNEVEN }, |_| 70.0);
+      play(&mut limits, 40..80, true, UNEVEN, busy);
+      play(&mut limits, 80..100, true, menu, idle);
+      play(&mut limits, 100..140, true, |_| 120.0, |_| 70.0).iter().position(|now| *now == Some(Limit::Fps))
+    };
+    assert_eq!((named(true), named(false)), (Some(11), Some(15)));
+    // A light game that keeps going from idle to busy: still an answer, and it stays
+    let mut limits = Limits::default();
+    let light = play(&mut limits, 0..240, true, |_| 60.0, |half| if half % 4 < 2 { 25.0 } else { 65.0 });
+    assert!(only(&light[30..], &[Some(Limit::Fps)]), "{light:?}");
   }
 
   const LOOKS: Aim = Aim::Looks { least: 90.0, ideal: 160.0 };

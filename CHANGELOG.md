@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **Fixed:** Performance overlay: “Limited by” wrong right after a loading screen (PC only)
 - **Fixed:** Performance overlay: a frame limit blamed in quiet scenes without one (PC only)
 - **Fixed:** Performance overlay: live FPS numbers stuck in a game’s name (PC only)
 
