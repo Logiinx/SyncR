@@ -63,7 +63,7 @@ async function smallPicture(id: string) {
 
 let watched: { video: string; stop: () => void } | null = null
 let latest: SavedMoment[] = []
-let turn = 0 // the last send: one still making its pictures is dropped
+let turn = 0 // the last send: one still making its pictures is dropped, also once another video plays
 
 async function send() {
   if (!watched) return
@@ -88,6 +88,7 @@ async function send() {
 }
 
 function stop() {
+  turn++
   watched?.stop()
   watched = null
   latest = []
@@ -96,7 +97,7 @@ function stop() {
 
 let hearsLock = false
 // Called once the player's window has this video. Also kept up to date while it plays: a moment just
-// noted, or changed by sync.
+// noted, or changed by sync, and a picture that synced after its note.
 export function watchMoments(video: string) {
   if (!hearsLock) onLockChange(() => void send())
   hearsLock = true
@@ -104,16 +105,19 @@ export function watchMoments(video: string) {
   // Not a conflict's copy: the same moments again
   const reading = liveQuery(async () => {
     const [notes, cards] = await Promise.all([db.notes.toArray(), db.cards.toArray()])
-    return momentsIn([...notes.filter((note) => !note.conflictOf), ...cards.filter((card) => !card.deleted)].map((one) => one.content), video)
+    const moments = momentsIn([...notes.filter((note) => !note.conflictOf), ...cards.filter((card) => !card.deleted)].map((one) => one.content), video)
+    const pictures = await db.attachments.where('id').anyOf(moments.flatMap(({ image }) => image ?? [])).primaryKeys()
+    return { moments, pictures }
   }).subscribe({
-    next: (moments) => {
-      if (sentOnce && JSON.stringify(moments) === JSON.stringify(latest)) return
-      sentOnce = true
-      latest = moments
+    next: (read) => {
+      const now = JSON.stringify(read)
+      if (now === before) return
+      before = now
+      latest = read.moments
       void send()
     },
     error: (error) => console.error('Moments not read', error),
   })
-  let sentOnce = false
+  let before = ''
   watched = { video, stop: () => reading.unsubscribe() }
 }

@@ -10,7 +10,10 @@ let locked = false
 let lockChanged = () => {}
 vi.mock('../src/appLock', () => ({ isLocked: () => locked, onLockChange: (listener: () => void) => void (lockChanged = listener) }))
 let rows: { notes: object[]; cards: object[] } = { notes: [], cards: [] }
-vi.mock('../src/db', () => ({ db: { notes: { toArray: async () => rows.notes }, cards: { toArray: async () => rows.cards }, attachments: { get: async () => undefined } } }))
+let here: string[] = [] // the pictures that have synced
+let readable = Promise.resolve() // the notes can be read from then on
+let getPicture = async (_id: string): Promise<undefined> => undefined
+vi.mock('../src/db', () => ({ db: { notes: { toArray: async () => (await readable, rows.notes) }, cards: { toArray: async () => rows.cards }, attachments: { get: (id: string) => getPicture(id), where: () => ({ anyOf: (ids: string[]) => ({ primaryKeys: async () => ids.filter((id) => here.includes(id)) }) }) } } }))
 // A saved note: changed() reads again, as Dexie does
 let changed = async () => {}
 let reading = false
@@ -48,6 +51,8 @@ beforeEach(() => {
   locked = false
   windowOpen = true
   sent.length = 0
+  here = []
+  getPicture = async () => undefined
   rows = { notes: [], cards: [] }
 })
 
@@ -110,4 +115,41 @@ test('the window closed: the notes are not read any more', async () => {
   await changed()
   await settle()
   expect(reading).toBe(false)
+})
+
+const withPicture = (at: number, image: string): JSONContent => ({ ...moment(at, 'a'), attrs: { at, image, picture: null } })
+
+test('a picture that syncs after its note: the list is sent again', async () => {
+  rows.notes = [{ content: doc(card('v', withPicture(5, 'shot'))) }]
+  watchMoments('v')
+  await settle()
+  expect(sent).toHaveLength(1)
+  here = ['another'] // not one of these moments
+  await changed()
+  expect(sent).toHaveLength(1)
+  here = ['shot']
+  await changed()
+  await settle()
+  expect(sent).toHaveLength(2)
+})
+
+test('another video opened: what was still being made for the last one is never sent', async () => {
+  let made = () => {}
+  getPicture = () => new Promise((done) => (made = () => done(undefined)))
+  rows.notes = [{ content: doc(card('one', withPicture(5, 'shot')), card('two', moment(1, 'x'))) }]
+  watchMoments('one')
+  await settle()
+  expect(sent).toHaveLength(0)
+  let read = () => {}
+  readable = new Promise((done) => (read = done))
+  watchMoments('two')
+  windowOpen = false // the last one's answer would end the new one
+  made()
+  await settle()
+  expect(sent).toHaveLength(0)
+  windowOpen = true
+  read()
+  await settle()
+  expect(sent.map((one) => one.video)).toEqual(['two'])
+  expect(reading).toBe(true)
 })
