@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { findGame, isChange, profilesOf, settingsFor, settingsOf, setupFor, toLower, type GameSettings, type GameTip } from '../src/gameSettings'
+import { findGame, isChange, KNOWN_GAMES, matchingGames, profilesOf, settingsFor, settingsOf, setupFor, toLower, type GameSettings, type GameTip } from '../src/gameSettings'
 import data from '../src/gameSettingsList.json'
 import allTips from '../src/gameSettingsTips.json'
 
@@ -37,6 +37,19 @@ test('a program two games share needs the name too', () => {
   }
   expect(id('KingdomCome.exe', 'Kingdom Come: Deliverance')).toBeUndefined()
   expect(id('KingdomCome.exe', 'Kingdom Come: Deliverance II')).toBe('kcd')
+})
+
+test('all the games: how many, and what the search finds', () => {
+  expect(KNOWN_GAMES, 'KNOWN_GAMES in gameSettings.ts').toBe(list.length)
+  const found = (query: string) => matchingGames(list, query).map((game) => game.id)
+  expect(found('')).toHaveLength(list.length)
+  expect(found('  ')).toHaveLength(list.length)
+  expect(found('spiderman').sort()).toEqual(['spider', 'spidermanremastered'])
+  expect(found('assassins creed').sort()).toEqual(['blackflag', 'shadows'])
+  expect(found('RAGNAROK')).toEqual(['gow'])
+  expect(found('hunt witcher')).toEqual(['witcher'])
+  expect(found('rdr2')).toEqual(['rdr2'])
+  expect(found('zzz')).toEqual([])
 })
 
 test('the list is loaded when asked', async () => {

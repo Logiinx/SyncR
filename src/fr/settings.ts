@@ -637,6 +637,11 @@ export const settings = {
   'As many frames as possible, whatever the two numbers above.': 'Le plus d’images possible, sans tenir compte des deux nombres ci-dessus.',
   'Looks and FPS': 'Graphismes et FPS',
   // What to choose in a game's settings (GameSettingsWindow.tsx). Their names and values stay in English.
+  // All the games whose settings are known (KnownGames.tsx)
+  'Known optimized games': 'Jeux optimisés connus',
+  '{n} games and what to choose in their menu.': '{n} jeux et quoi choisir dans leur menu.',
+  'Search {n} games': 'Rechercher parmi {n} jeux',
+  '{n} settings': '{n} réglages',
   'Recommended settings': 'Réglages conseillés',
   'Recommended settings for {name}': 'Réglages conseillés pour {name}',
   'What to choose in the game’s own menu.': 'Quoi choisir dans le menu du jeu.',

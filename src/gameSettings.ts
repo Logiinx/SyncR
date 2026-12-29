@@ -1,4 +1,4 @@
-import { fold } from './foldText'
+import { fold, searchWords } from './foldText'
 import { currentLanguage, frenchSpaces } from './i18n'
 
 // What to choose in a game's graphics settings (PC; user, 2026-12-29), for the games savemyframes.com
@@ -48,7 +48,8 @@ export interface GameSetting {
   note?: GameNote
 }
 
-const loadList = () => import('./gameSettingsList.json').then(({ default: list }) => list as unknown as GameSettings[])
+export const loadList = () => import('./gameSettingsList.json').then(({ default: list }) => list as unknown as GameSettings[])
+export const KNOWN_GAMES = 43 // how many it has, said before it's loaded (a test checks)
 
 // Letters and digits only: "SILENT HILL 2  " and "Silent Hill 2" are the same
 const plain = (name: string) => fold(name).folded.replace(/[^\p{L}\p{N}]+/gu, '')
@@ -57,6 +58,12 @@ const plain = (name: string) => fold(name).folded.replace(/[^\p{L}\p{N}]+/gu, ''
 export function findGame(list: GameSettings[], exe: string, name = '') {
   const [file, called] = [exe.toLowerCase(), plain(name)]
   return list.find((game) => game.files.includes(file)) ?? list.find((game) => !!called && plain(game.name) === called)
+}
+
+// What's typed in the window of all the games: "spiderman", "assassins creed", or the short name ("rdr2")
+export function matchingGames(list: GameSettings[], query: string) {
+  const words = searchWords(query).map(plain)
+  return list.filter(({ id, name }) => words.every((word) => plain(name).includes(word) || id.startsWith(word)))
 }
 
 export const settingsFor = async (exe: string, name?: string) => findGame(await loadList(), exe, name)

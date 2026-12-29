@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import CloseButton from './CloseButton'
 import { FormGroupTitle } from './FormParts'
@@ -12,14 +12,17 @@ export interface PickItem {
   name: string
   detail: string
   title?: string // its tooltip
+  side?: ReactNode // at the right end
   onPick: () => void
 }
 
 // A small window over Settings to pick one thing (an app: AddAppWindow.tsx, a channel for a
-// folder: VideoFolderSorting.tsx; mockup .claude/mockups/add-app-window.html, option B): a search box, then
+// folder: VideoFolderSorting.tsx, a game with known settings: KnownGames.tsx; mockup .claude/mockups/add-app-window.html, option B): a search box, then
 // lines under group titles. A click picks and closes; once something is typed, Enter takes the
-// first one. itemsFor: the groups for what's typed (empty ones aren't shown); null: still loading.
-export default function PickWindow({ title, placeholder, itemsFor, loading, none, noMatch, foot, onClose }: {
+// first one. itemsFor: the groups for what's typed (empty ones aren't shown, no name: no title); null:
+// still loading. inside: what was picked, shown in the same window (null: the list): a pick then keeps it
+// open, Escape or a click outside goes back to the list, where it was.
+export default function PickWindow({ title, placeholder, itemsFor, loading, none, noMatch, foot, className = '', inside, onClose }: {
   title: string
   placeholder: string
   itemsFor: (query: string) => { name: string; items: PickItem[] }[] | null
@@ -27,24 +30,36 @@ export default function PickWindow({ title, placeholder, itemsFor, loading, none
   none: string // nothing to pick at all
   noMatch: string
   foot?: ReactNode
+  className?: string
+  inside?: { label: string; className: string; content: ReactNode; onBack: () => void } | null
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => inputRef.current?.focus(), [])
+  const boxRef = useRef<HTMLElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const scrolled = useRef(0) // the list, while what was picked is shown
+  const isInside = !!inside
+  useLayoutEffect(() => {
+    if (!isInside && listRef.current) listRef.current.scrollTop = scrolled.current
+  }, [isInside])
+  useEffect(() => (isInside ? boxRef : inputRef).current?.focus({ preventScroll: true }), [isInside])
 
   const all = itemsFor(query)
   const groups = all?.filter((group) => group.items.length)
   const first = query.trim() ? groups?.[0]?.items[0] : undefined // what Enter takes
 
   function pick(item: PickItem) {
+    scrolled.current = listRef.current?.scrollTop ?? 0
     item.onPick()
-    onClose()
+    if (inside === undefined) onClose()
   }
 
+  if (inside) return <Window ref={boxRef} className={inside.className} label={inside.label} onClose={inside.onBack}>{inside.content}</Window>
   return (
     <Window
-      className="dialog add-app"
+      ref={boxRef}
+      className={`dialog add-app ${className}`}
       label={title}
       onClose={onClose}
     >
@@ -85,7 +100,7 @@ export default function PickWindow({ title, placeholder, itemsFor, loading, none
           </button>
         )}
       </div>
-      <div className="add-app-list">
+      <div ref={listRef} className="add-app-list">
         {!groups && (
           <p className="loading-line">
             <Spinner />
@@ -94,7 +109,7 @@ export default function PickWindow({ title, placeholder, itemsFor, loading, none
         )}
         {groups?.map((group) => (
           <div key={group.name}>
-            <FormGroupTitle>{group.name}</FormGroupTitle>
+            {group.name && <FormGroupTitle>{group.name}</FormGroupTitle>}
             {group.items.map((item) => (
               <button
                 key={item.key}
@@ -107,6 +122,7 @@ export default function PickWindow({ title, placeholder, itemsFor, loading, none
                   <span className="app-rule-name">{item.name}</span>
                   <span className="add-app-detail">{item.detail}</span>
                 </span>
+                {item.side}
               </button>
             ))}
           </div>

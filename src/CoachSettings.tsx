@@ -5,6 +5,7 @@ import { IDEAL, LEAST, aimHighest, forgetGame, gameName, onScale, readGameIcons,
 import { dayLabel } from './dates'
 import GameSessions from './GameSessionsWindow'
 import RecommendedSettings from './GameSettingsWindow'
+import KnownGames from './KnownGames'
 import { SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
@@ -40,6 +41,10 @@ export default function CoachSettings() {
           </select>
         </SettingRow>
         <ShortcutRow sub id="gameCoach" label={t('Open or close it')} desc={t('In the game.')} />
+      </fieldset>
+      {/* Works without the coach too */}
+      <KnownGames />
+      <fieldset className="settings-part" disabled={!settings.on}>
         <h4 className="settings-card-sub">{t('Your games')}</h4>
         <CoachGames />
       </fieldset>

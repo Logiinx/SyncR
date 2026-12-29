@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { ChevronLeft } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { ICON_SIZES } from './appIcons'
+import { ICON_SIZES, type Icons } from './appIcons'
 import { AppIcon } from './AppRuleLine'
 import CloseButton from './CloseButton'
 import { gameName, type CoachGame } from './coach'
@@ -14,6 +15,7 @@ import Window from './Window'
 // What to choose in a game's own settings (PC; user, 2026-12-29, mockup .claude/mockups/game-settings.html,
 // B), from savemyframes.com (gameSettings.ts): a row under the game in Settings → Performance overlay → Your
 // games, only when it's one of the site's, which opens a window: every setting, in the order of the game's menu.
+// All the site's games, played or not: KnownGames.tsx.
 
 export default function RecommendedSettings({ game, color }: { game: CoachGame; color: string }) {
   const [found, setFound] = useState<{ settings: GameSettings; tips: GameTip[] }>()
@@ -45,16 +47,32 @@ export default function RecommendedSettings({ game, color }: { game: CoachGame; 
         </button>
       </SettingRow>
       {/* Out of Settings' page, like the other windows over it (AddAppRow.tsx) */}
-      {open && createPortal(<SettingsWindow game={game} color={color} {...found} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<SettingsWindow name={gameName(game)} icons={game.icons} color={color} {...found} onClose={() => setOpen(false)} />, document.body)}
     </>
   )
 }
 
-const profileName = (profile: GameSetup['profile']) =>
+export const profileName = (profile: GameSetup['profile']) =>
   ({ optimized: t('Optimized'), quality: t('Quality'), performance: t('Performance'), competitive: t('Competitive') })[profile]
 const rayName = (ray: GameSetup['ray']) => ({ off: t('Ray tracing off'), on: t('On|ray tracing'), pt: t('Path tracing') })[ray]
 
-function SettingsWindow({ game, color, settings, tips, onClose }: { game: CoachGame; color: string; settings: GameSettings; tips: GameTip[]; onClose: () => void }) {
+interface Shown {
+  name: string
+  icons?: Icons
+  color: string
+  settings: GameSettings
+  tips: GameTip[]
+  onBack?: () => void // to the list of all the games
+  onClose: () => void
+}
+
+export const windowLabel = (name: string) => t('Recommended settings for {name}', { name })
+export const WINDOW_CLASS = 'dialog game-settings' // i18n-ok
+
+const SettingsWindow = (shown: Shown) => <Window className={WINDOW_CLASS} label={windowLabel(shown.name)} onClose={shown.onClose}><SettingsContent {...shown} /></Window>
+
+// What the window has in it
+export function SettingsContent({ name, icons, color, settings, tips, onBack, onClose }: Shown) {
   const [picked, setPicked] = useState({ profile: settings.setups[0].profile, ray: settings.setups[0].ray })
   const { profiles, rays } = profilesOf(settings)
   const setup = setupFor(settings, picked.profile, picked.ray)
@@ -63,11 +81,15 @@ function SettingsWindow({ game, color, settings, tips, onClose }: { game: CoachG
   const others = profiles.filter((profile) => profile !== picked.profile).map((profile) => settingsOf(settings, setupFor(settings, profile, picked.ray)))
   const differs = (row: GameSetting, index: number) => others.some((other) => JSON.stringify(other[index].to) !== JSON.stringify(row.to))
   const same = !rows.some(differs)
-  const name = gameName(game)
   return (
-    <Window className="dialog game-settings" label={t('Recommended settings for {name}', { name })} onClose={onClose}>
+    <>
       <div className="dialog-head" style={{ '--app-color': color } as React.CSSProperties}>
-        <AppIcon app={{ name, icons: game.icons ?? {} }} size={ICON_SIZES.list} letter />
+        {onBack && (
+          <button type="button" className="icon-button" title={t('Back')} aria-label={t('Back')} onClick={onBack}>
+            <ChevronLeft size={18} />
+          </button>
+        )}
+        <AppIcon app={{ name, icons: icons ?? {} }} size={ICON_SIZES.list} letter />
         <h2 title={name}>{name}</h2>
         <CloseButton onClick={onClose} />
       </div>
@@ -123,7 +145,7 @@ function SettingsWindow({ game, color, settings, tips, onClose }: { game: CoachG
           </button>
         </p>
       </div>
-    </Window>
+    </>
   )
 }
 
@@ -168,10 +190,14 @@ const noteText = (note: GameNote) =>
     memory12withRay: t('For a card with 12 GB, with ray tracing'),
   })[note]
 
+export const fpsText = ({ from, to, orMore }: SettingsFps) => t('{n} FPS', { n: `${from === undefined ? '' : `${from} → `}${to}${orMore ? '+' : ''}` })
+export const howText = (about: NonNullable<SettingsFps['about']>) =>
+  ({ estimated: t('estimated'), separate: t('from two separate tests'), shared: t('one test for both profiles'), moment: t('at a single moment'), older: t('on an older version of the game') })[about]
+
 // The frames per second on the site's PC, and which PC that was
 function TestPc({ fps }: { fps: SettingsFps | null }) {
   if (!fps) return <div className="game-settings-pc"><small>{t('Frames per second not tested')}</small></div>
-  const { from, gain, to, orMore, about } = fps
+  const { gain, about } = fps
   const facts: [string, string | undefined][] = [
     [t('Graphics card'), fps.card],
     [t('Processor'), fps.processor],
@@ -179,10 +205,10 @@ function TestPc({ fps }: { fps: SettingsFps | null }) {
     [t('Resolution'), fps.size],
     [t('Tested by'), fps.by],
   ]
-  const how = about && { estimated: t('estimated'), separate: t('from two separate tests'), shared: t('one test for both profiles'), moment: t('at a single moment'), older: t('on an older version of the game') }[about]
+  const how = about && howText(about)
   return (
     <div className="game-settings-pc">
-      <b>{t('{n} FPS', { n: `${from === undefined ? '' : `${from} → `}${to}${orMore ? '+' : ''}` })}</b>
+      <b>{fpsText(fps)}</b>
       {gain !== undefined && <span className="gain">+{percentText(gain)}</span>}
       {how && <span className="how">{how}</span>}
       <small>{t('On the test PC, not yours')}</small>

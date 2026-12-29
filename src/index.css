@@ -11419,6 +11419,21 @@ button {
   text-overflow: ellipsis;
 }
 
+/* All the games whose settings are known (KnownGames.tsx): the size of a game's settings, which take its place */
+.dialog.add-app.known-games {
+  width: min(600px, 100%);
+  height: 560px;
+}
+
+.known-games .app-rule-who {
+  flex: 1;
+}
+
+.known-games .gain {
+  color: var(--text-green);
+  font-variant-numeric: tabular-nums;
+}
+
 .add-app-foot {
   display: flex;
   align-items: center;
