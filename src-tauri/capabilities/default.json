@@ -84,6 +84,7 @@
     "allow-performance-recordings-delete",
     "allow-performance-sessions",
     "allow-performance-session-line",
+    "allow-game-settings-text",
     "allow-note-problem",
     "allow-google-sign-in",
     "allow-protect-secret",

@@ -11272,6 +11272,11 @@ button {
   line-height: 18px;
 }
 
+/* What it's set to now is known (mockup game-settings-now.html): room for two values with their arrows */
+.with-current > :is(.game-settings-head, .game-setting) {
+  grid-template-columns: minmax(0, 1fr) 96px 196px;
+}
+
 .game-settings-head {
   position: sticky;
   top: 0;
@@ -11313,6 +11318,14 @@ button {
 
 .game-setting .other {
   color: var(--text-gray);
+}
+
+.game-setting .lower {
+  color: var(--text-green);
+}
+
+.game-setting .higher {
+  color: var(--text-orange);
 }
 
 /* What changes between the two profiles */

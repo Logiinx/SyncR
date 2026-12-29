@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { findGame, isChange, KNOWN_GAMES, matchingGames, profilesOf, settingsFor, settingsOf, setupFor, toLower, type GameSettings, type GameTip } from '../src/gameSettings'
+import { findGame, isChange, KNOWN_GAMES, loadList, matchingGames, profilesOf, settingsFor, settingsOf, setupFor, toLower, type GameSettings, type GameTip } from '../src/gameSettings'
 import data from '../src/gameSettingsList.json'
 import allTips from '../src/gameSettingsTips.json'
 
@@ -39,8 +39,8 @@ test('a program two games share needs the name too', () => {
   expect(id('KingdomCome.exe', 'Kingdom Come: Deliverance II')).toBe('kcd')
 })
 
-test('all the games: how many, and what the search finds', () => {
-  expect(KNOWN_GAMES, 'KNOWN_GAMES in gameSettings.ts').toBe(list.length)
+test('all the games: how many, and what the search finds', async () => {
+  expect(KNOWN_GAMES, 'KNOWN_GAMES in gameSettings.ts').toBe((await loadList()).length)
   const found = (query: string) => matchingGames(list, query).map((game) => game.id)
   expect(found('')).toHaveLength(list.length)
   expect(found('  ')).toHaveLength(list.length)
@@ -55,6 +55,8 @@ test('all the games: how many, and what the search finds', () => {
 test('the list is loaded when asked', async () => {
   expect((await settingsFor('eldenring.exe'))?.name).toBe('Elden Ring')
   expect(await settingsFor('Game.exe', 'Some game')).toBeUndefined()
+  // Nightreign isn't one of the site's: its own entry, never taken for Elden Ring itself
+  for (const game of [await settingsFor('nightreign.exe'), await settingsFor('renamed.exe', 'ELDEN RING NIGHTREIGN')]) expect(game).toMatchObject({ id: 'nightreign', like: 'eldenring' })
 })
 
 test('the settings of each setup', () => {

@@ -23,6 +23,8 @@ mod drawing_process;
 #[cfg(windows)]
 mod dlss;
 #[cfg(windows)]
+mod game_files;
+#[cfg(windows)]
 mod performance_coach;
 #[cfg(windows)]
 mod performance_coach_box;
@@ -808,6 +810,7 @@ pub fn run() {
       performance_overlay::performance_recordings_delete,
       performance_overlay::performance_sessions,
       performance_overlay::performance_session_line,
+      game_files::game_settings_text,
       problem_log::note_problem,
       widget_menu::widget_menu,
       widget_menu::hardware_graph_apps,

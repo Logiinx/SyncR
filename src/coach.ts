@@ -239,7 +239,7 @@ const played = new Map<string, GameSettings>()
 async function readSettings(exe: string) {
   if (played.has(exe.toLowerCase())) return
   const found = await settingsFor(exe, games.find((game) => sameExe(game.exe, exe))?.name)
-  if (!found) return
+  if (!found || found.like) return // another game's settings: too unsure for the box
   played.set(exe.toLowerCase(), found)
   tellRust()
 }

@@ -6,7 +6,8 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** Performance overlay: your sessions of a game, drawn, in Your games (PC only)
-- **New:** Performance overlay: settings and tips for 43 games: “Known optimized games” (PC only)
+- **New:** Performance overlay: settings and tips for 44 games: “Known optimized games” (PC only)
+- **New:** Performance overlay: your current settings beside the recommended ones, in 5 games (PC only)
 - **New:** Air purifier: queues (speed 2, 30 min, off): “Queue…” by its timer, phone too
 - **New:** Air purifier: its remote at the top of SyncR too, the taskbar one optional (PC only)
 - **Better:** Performance overlay: the coach says what to lower first, by name in 43 games (PC only)

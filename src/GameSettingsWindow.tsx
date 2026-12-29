@@ -5,8 +5,9 @@ import { ICON_SIZES, type Icons } from './appIcons'
 import { AppIcon } from './AppRuleLine'
 import CloseButton from './CloseButton'
 import { gameName, type CoachGame } from './coach'
-import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipsFor, tipText, tipTitle, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
-import { percentText, t } from './i18n'
+import { detailsOf, differs, readCurrent, stepTo, type Current, type GameDetails } from './gameFiles'
+import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipText, tipTitle, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
+import { percentText, plural, t } from './i18n'
 import { openLink } from './links'
 import { SettingRow } from './SettingsCard'
 import { FillSwitch } from './tabLines'
@@ -15,39 +16,43 @@ import Window from './Window'
 // What to choose in a game's own settings (PC; user, 2026-12-29, mockup .claude/mockups/game-settings.html,
 // B), from savemyframes.com (gameSettings.ts): a row under the game in Settings → Performance overlay → Your
 // games, only when it's one of the site's, which opens a window: every setting, in the order of the game's menu.
+// What yours is set to now stands beside it when SyncR can read the game's file (gameFiles.ts; 2026-12-30,
+// mockup game-settings-now.html), else what the highest settings have.
 // All the site's games, played or not: KnownGames.tsx.
 
 export default function RecommendedSettings({ game, color }: { game: CoachGame; color: string }) {
-  const [found, setFound] = useState<{ settings: GameSettings; tips: GameTip[] }>()
-  const [open, setOpen] = useState(false)
+  const [found, setFound] = useState<GameSettings>()
+  const [open, setOpen] = useState<GameDetails | null>(null)
   useEffect(() => {
     let gone = false
-    const find = async () => {
-      const settings = await settingsFor(game.exe, game.name)
-      const tips = settings && (await tipsFor(settings.id))
-      if (!gone) setFound(settings && tips && { settings, tips })
-    }
-    find().catch((error) => console.error('Settings of a game:', error))
+    settingsFor(game.exe, game.name)
+      .then((settings) => !gone && setFound(settings))
+      .catch((error) => console.error('Settings of a game:', error))
     return () => {
       gone = true
     }
   }, [game.exe, game.name])
 
   if (!found) return null
+  const show = () => detailsOf(found).then(setOpen).catch((error) => console.error('Settings of a game:', error))
   return (
     <>
       <SettingRow
         sub
         label={t('Recommended settings')}
         desc={t('What to choose in the game’s own menu.')}
-        about={t('Tested by SaveMyFrames.com, for more frames with little change to the looks. The list is inside SyncR: nothing is asked from the site.')}
+        about={
+          found.like
+            ? t('Elden Ring’s settings from SaveMyFrames.com, not tested in this game. The list is inside SyncR: nothing is asked from the site.')
+            : t('Tested by SaveMyFrames.com, for more frames with little change to the looks. The list is inside SyncR: nothing is asked from the site.')
+        }
       >
-        <button type="button" className="setting-button" onClick={() => setOpen(true)}>
+        <button type="button" className="setting-button" onClick={() => void show()}>
           {t('Show')}
         </button>
       </SettingRow>
       {/* Out of Settings' page, like the other windows over it (AddAppRow.tsx) */}
-      {open && createPortal(<SettingsWindow name={gameName(game)} icons={game.icons} color={color} {...found} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<SettingsWindow name={gameName(game)} icons={game.icons} color={color} {...open} onClose={() => setOpen(null)} />, document.body)}
     </>
   )
 }
@@ -56,12 +61,10 @@ export const profileName = (profile: GameSetup['profile']) =>
   ({ optimized: t('Optimized'), quality: t('Quality'), performance: t('Performance'), competitive: t('Competitive') })[profile]
 const rayName = (ray: GameSetup['ray']) => ({ off: t('Ray tracing off'), on: t('On|ray tracing'), pt: t('Path tracing') })[ray]
 
-interface Shown {
+interface Shown extends GameDetails {
   name: string
   icons?: Icons
   color: string
-  settings: GameSettings
-  tips: GameTip[]
   onBack?: () => void // to the list of all the games
   onClose: () => void
 }
@@ -72,15 +75,22 @@ export const WINDOW_CLASS = 'dialog game-settings' // i18n-ok
 const SettingsWindow = (shown: Shown) => <Window className={WINDOW_CLASS} label={windowLabel(shown.name)} onClose={shown.onClose}><SettingsContent {...shown} /></Window>
 
 // What the window has in it
-export function SettingsContent({ name, icons, color, settings, tips, onBack, onClose }: Shown) {
+export function SettingsContent({ name, icons, color, settings, tips, now: first, onBack, onClose }: Shown) {
+  const [now, setNow] = useState(first)
+  // Back from the game: maybe changed there. Not readable at that moment: what was read before stays.
+  useEffect(() => {
+    const look = () => void readCurrent(settings.id).then((read) => read && setNow(read))
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [settings.id])
   const [picked, setPicked] = useState({ profile: settings.setups[0].profile, ray: settings.setups[0].ray })
   const { profiles, rays } = profilesOf(settings)
   const setup = setupFor(settings, picked.profile, picked.ray)
   const rows = settingsOf(settings, setup)
   // The other profile's, for the dots. With ray tracing on, the site has one list for both.
   const others = profiles.filter((profile) => profile !== picked.profile).map((profile) => settingsOf(settings, setupFor(settings, profile, picked.ray)))
-  const differs = (row: GameSetting, index: number) => others.some((other) => JSON.stringify(other[index].to) !== JSON.stringify(row.to))
-  const same = !rows.some(differs)
+  const hasDot = (row: GameSetting, index: number) => others.some((other) => JSON.stringify(other[index].to) !== JSON.stringify(row.to))
+  const same = !rows.some(hasDot)
   return (
     <>
       <div className="dialog-head" style={{ '--app-color': color } as React.CSSProperties}>
@@ -116,8 +126,15 @@ export function SettingsContent({ name, icons, color, settings, tips, onBack, on
           )}
         </div>
       )}
-      <div className="game-settings-list">
-        <TestPc fps={settings.setups[setup].fps} />
+      <div className={now ? 'game-settings-list with-current' : 'game-settings-list'}>
+        {settings.like ? (
+          <div className="game-settings-pc">
+            {t('Elden Ring’s settings, not tested in this game')}
+            <small>{t('The two games have nearly the same ones. The frames you gain may differ.')}</small>
+          </div>
+        ) : (
+          <TestPc fps={settings.setups[setup].fps} />
+        )}
         {tips.map((tip) => tipTitle(tip) && (
           <div key={tipTitle(tip)} className="game-settings-tip">
             {tipTitle(tip)}
@@ -125,17 +142,19 @@ export function SettingsContent({ name, icons, color, settings, tips, onBack, on
           </div>
         ))}
         <div className="game-settings-head">
-          <b>{t('Set {highest}, then change {n} of {all}', { highest: settings.base, n: rows.filter(isChange).length, all: rows.length })}</b>
+          <b>{now ? differText(settings.id, rows, now) : t('Set {highest}, then change {n} of {all}', { highest: settings.base, n: rows.filter(isChange).length, all: rows.length })}</b>
           <span>{t('Setting')}</span>
-          <span>{t('Highest|setting')}</span>
-          <span>{t('Choose|setting')}</span>
+          <span>{now ? t('Current|setting') : t('Highest|setting')}</span>
+          <span>{t('Recommended|setting')}</span>
         </div>
         {rows.map((row, index) => (
           // Two of a game's settings can have the same name: the tip goes under the first
           <SettingLine
             key={`${row.name} ${rows.slice(0, index).filter(({ name }) => name === row.name).length}`}
+            game={settings.id}
             setting={row}
-            dot={differs(row, index)}
+            current={now}
+            dot={hasDot(row, index)}
             tip={rows.findIndex(({ name }) => name === row.name) === index ? tips.find(([about]) => about === row.name) : undefined}
           />
         ))}
@@ -149,31 +168,56 @@ export function SettingsContent({ name, icons, color, settings, tips, onBack, on
   )
 }
 
-function SettingLine({ setting, dot, tip }: { setting: GameSetting; dot: boolean; tip?: GameTip }) {
+// "10 of 12 differ": of those SyncR can read. A matter of taste isn't counted.
+function differText(game: string, rows: GameSetting[], now: Current) {
+  const read = rows.filter(({ name }) => now[name] !== undefined)
+  const n = read.filter((row) => row.note !== 'taste' && differs(game, row, now[row.name])).length
+  return n || read.length < rows.length ? plural(n, '{n} of {all} differs', '{n} of {all} differ', { all: read.length }) : t('All as recommended')
+}
+
+// current: what the game is set to now. null: not known, its highest settings stand there instead.
+function SettingLine({ game, setting, current, dot, tip }: { game: string; setting: GameSetting; current: Current | null; dot: boolean; tip?: GameTip }) {
   const { name, from, to, note } = setting
-  const changed = isChange(setting)
+  const now = current?.[name]
+  const toChange = !current ? isChange(setting) : now === undefined ? to.length > 0 : differs(game, setting, now)
   return (
     <div className="game-setting">
       <span>
         {name}
         {dot && <i title={t('Not the same in Quality and Performance')} />}
       </span>
-      <span className="dim">{changed && (from || '–')}</span>
-      {changed ? (
+      {!current ? (
+        <span className="dim">{toChange && (from || '–')}</span>
+      ) : now === undefined ? (
+        <span className="dim" title={t('SyncR can’t read this one')}>–</span>
+      ) : (
+        <span className={toChange ? undefined : 'dim'}>{now}</span>
+      )}
+      {toChange ? (
         <span>
           {to.map(({ text, tested }, index) => (
             <span key={text}>
               {index > 0 && <span className="other"> {t('or|choice')} </span>}
               {tested ? <b>{text}</b> : <span className="other">{text}</span>}
+              {now !== undefined && <Step to={stepTo(game, name, now, text)} />}
             </span>
           ))}
         </span>
       ) : (
-        <span className="dim">{to[0]?.text ?? t('Your choice')}</span>
+        <span className="dim">{to.map(({ text }) => text).join(` ${t('or|choice')} `) || t('Your choice')}</span>
       )}
       {tip && <small className="tip">{tipText(tip)}</small>}
       {note && to.length > 0 && <small>{noteText(note)}</small>}
     </div>
+  )
+}
+
+function Step({ to }: { to: number }) {
+  if (!to) return null
+  return to < 0 ? (
+    <span className="lower" title={t('Lower than your current one')}> ↓</span>
+  ) : (
+    <span className="higher" title={t('Higher than your current one: fewer frames')}> ↑</span>
   )
 }
 

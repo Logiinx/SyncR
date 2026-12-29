@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { ICON_SIZES } from './appIcons'
 import { AppIcon, appColor } from './AppRuleLine'
 import { useCoachGames } from './coach'
-import { findGame, KNOWN_GAMES, loadList, matchingGames, profilesOf, settingsOf, tipsFor, type GameSettings, type GameTip } from './gameSettings'
+import { detailsOf, type GameDetails } from './gameFiles'
+import { findGame, KNOWN_GAMES, loadList, matchingGames, profilesOf, settingsOf, type GameSettings } from './gameSettings'
 import { fpsText, howText, profileName, SettingsContent, windowLabel, WINDOW_CLASS } from './GameSettingsWindow'
 import { percentText, t } from './i18n'
 import PickWindow from './PickWindow'
@@ -28,7 +29,7 @@ export default function KnownGames() {
 
 function GamesWindow({ onClose }: { onClose: () => void }) {
   const [games, setGames] = useState<GameSettings[] | null>(null) // null: not loaded yet
-  const [picked, setPicked] = useState<{ settings: GameSettings; tips: GameTip[] } | null>(null)
+  const [picked, setPicked] = useState<GameDetails | null>(null)
   const played = useCoachGames()
   useEffect(() => {
     loadList()
@@ -39,7 +40,7 @@ function GamesWindow({ onClose }: { onClose: () => void }) {
   // The icon of one you've played, else its letter
   const iconsOf = (settings: GameSettings) => played.find(({ exe, name }) => findGame([settings], exe, name))?.icons
   const colorOf = (settings: GameSettings) => appColor(games?.indexOf(settings) ?? 0)
-  const pick = (settings: GameSettings) => tipsFor(settings.id).then((tips) => setPicked({ settings, tips })).catch((error) => console.error('Settings of a game:', error))
+  const pick = (settings: GameSettings) => detailsOf(settings).then(setPicked).catch((error) => console.error('Settings of a game:', error))
 
   const itemOf = (settings: GameSettings) => {
     const { name, setups } = settings
@@ -49,7 +50,7 @@ function GamesWindow({ onClose }: { onClose: () => void }) {
       key: settings.id,
       icon: <span className="add-app-icon" style={{ '--app-color': colorOf(settings) } as React.CSSProperties}><AppIcon app={{ name, icons: iconsOf(settings) ?? {} }} size={ICON_SIZES.list} letter /></span>,
       name,
-      detail: [t('{n} settings', { n: settingsOf(settings, 0).length }), profiles.length > 1 && profiles.map(profileName).join(' / '), rays.length > 1 && t('Ray tracing')].filter(Boolean).join(' · '),
+      detail: [t('{n} settings', { n: settingsOf(settings, 0).length }), profiles.length > 1 && profiles.map(profileName).join(' / '), rays.length > 1 && t('Ray tracing'), settings.like && t('from Elden Ring')].filter(Boolean).join(' · '),
       title: [name, fps && [fpsText(fps), fps.about && howText(fps.about)].filter(Boolean).join(', '), fps && t('On the test PC, not yours')].filter(Boolean).join('\n'),
       side: fps?.gain !== undefined && <span className="gain">+{percentText(fps.gain)}</span>,
       onPick: () => void pick(settings),

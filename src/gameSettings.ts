@@ -39,6 +39,7 @@ export interface GameSettings {
   base: string // the highest settings' name, "Ultra+"
   setups: GameSetup[]
   rows: Row[] // in the order of the game's menu
+  like?: string // the id of the game whose settings these are: the site doesn't have this one
 }
 
 export interface GameSetting {
@@ -48,13 +49,21 @@ export interface GameSetting {
   note?: GameNote
 }
 
-export const loadList = () => import('./gameSettingsList.json').then(({ default: list }) => list as unknown as GameSettings[])
-export const KNOWN_GAMES = 43 // how many it has, said before it's loaded (a test checks)
+// Nightreign isn't on the site: Elden Ring's settings, said to be so (user, 2026-12-30). Both have nearly the
+// same ones (their files compared), but for ray tracing. No frames per second: not tested in it.
+export function withNightreign(list: GameSettings[]): GameSettings[] {
+  const { id: like, page, base, setups, rows } = list.find(({ id }) => id === 'eldenring')!
+  // i18n-ok
+  return [...list, { id: 'nightreign', name: 'Elden Ring Nightreign', files: ['nightreign.exe'], page, base, like, setups: setups.map((setup) => ({ ...setup, fps: null })), rows: rows.filter(([name]) => name !== 'Ray Tracing Quality') }]
+}
+
+export const loadList = () => import('./gameSettingsList.json').then(({ default: list }) => withNightreign(list as unknown as GameSettings[]))
+export const KNOWN_GAMES = 44 // how many it has, said before it's loaded (a test checks)
 
 // Letters and digits only: "SILENT HILL 2  " and "Silent Hill 2" are the same
 const plain = (name: string) => fold(name).folded.replace(/[^\p{L}\p{N}]+/gu, '')
 
-// By its program's file, else by its exact name: Nightreign never gets Elden Ring's settings.
+// By its program's file, else by its exact name: a game of the same series never gets another one's settings.
 export function findGame(list: GameSettings[], exe: string, name = '') {
   const [file, called] = [exe.toLowerCase(), plain(name)]
   return list.find((game) => game.files.includes(file)) ?? list.find((game) => !!called && plain(game.name) === called)
@@ -72,7 +81,11 @@ export const settingsFor = async (exe: string, name?: string) => findGame(await 
 // in src/fr/, so they're only loaded with the window). About a setting of the list: its name. Else a
 // title, for the top of the list.
 export type GameTip = [about: string | [en: string, fr: string], en: string, fr: string]
-export const tipsFor = (id: string) => import('./gameSettingsTips.json').then(({ default: tips }) => (tips as unknown as Record<string, GameTip[]>)[id] ?? [])
+export async function tipsFor({ id, like }: GameSettings) {
+  const { default: tips } = await import('./gameSettingsTips.json')
+  const all = (tips as unknown as Record<string, GameTip[]>)[like ?? id] ?? []
+  return like ? all.filter(([about]) => typeof about === 'string') : all // the others are about the test, or that game's own limits
+}
 
 const said = (en: string, fr: string) => (currentLanguage() === 'fr' ? frenchSpaces(fr) : en)
 export const tipText = ([, en, fr]: GameTip) => said(en, fr)

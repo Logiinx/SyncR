@@ -1,0 +1,93 @@
+{
+  "eldenring": {
+    "words": { "DISABLE": "Off", "LOW": "Low", "MEDIUM": "Medium", "HIGH": "High", "MAX": "Maximum" },
+    "keys": {
+      "Ray Tracing Quality": "RaytracingQuality",
+      "Texture Quality": "TextureQuality",
+      "Antialiasing Quality": "Antialiasing",
+      "SSAO": "SSAO",
+      "Depth of Field": "DepthOfField",
+      "Motion Blur": "MotionBlur",
+      "Shadow Quality": "ShadowQuality",
+      "Lighting Quality": "LightingQuality",
+      "Effects Quality": "EffectsQuality",
+      "Volumetric Quality": "VolumetricEffectQuality",
+      "Reflection Quality": "ReflectionQuality",
+      "Water Surface Quality": "WaterSurfaceQuality",
+      "Shader Quality": "ShadeQuality",
+      "Global Illumination Quality": "GIDataQuality",
+      "Grass Quality": "GrassQuality"
+    }
+  },
+  "sekiro": {
+    "words": { "DISABLE": "Off", "LOW": "Low", "MEDIUM": "Medium", "HIGH": "High", "MAX": "Max" },
+    "keys": {
+      "Texture Quality": "TextureQuality",
+      "Antialiasing Application": ["Antialiasing", { "OFF": "Off", "ON": "On" }],
+      "SSAO": "SSAO",
+      "Depth of Field": "DepthOfField",
+      "Motion Blur": "MotionBlur",
+      "Shadow Quality": "ShadowQuality",
+      "Lighting Quality": "LightingQuality",
+      "Effects Quality": "EffectsQuality",
+      "Volumetric Quality": "VolumetricEffectQuality",
+      "Reflection Quality": "ReflectionQuality",
+      "Water Surface Quality": "WaterSurfaceQuality",
+      "Shader Quality": "ShadeQuality"
+    }
+  },
+  "cyberpunk": {
+    "words": { "Off": "Off", "Low": "Low", "Medium": "Medium", "High": "High", "Ultra": "Ultra", "Insane": "Psycho" },
+    "keys": {
+      "Contact Shadow": ["ContactShadows", { "false": "Off", "true": "On" }],
+      "Anisotropy": ["Anisotropy", { "1": "1", "4": "4", "8": "8", "16": "16" }],
+      "Local Shadow Mesh Quality": "ShadowMeshQuality",
+      "Local Shadow Quality": "LocalShadowsQuality",
+      "Cascaded Shadows Range": "CascadedShadowsRange",
+      "Cascaded Shadows Resolution": "CascadedShadowsResolution",
+      "Distant Shadows Resolution": "DistantShadowsResolution",
+      "Volumetric Fog Resolution": "VolumetricFogResolution",
+      "Volumetric Cloud Quality": "VolumetricCloudsQuality",
+      "Screen Space Reflections": "ScreenSpaceReflectionsQuality",
+      "Ambient Occlusion": "AmbientOcclusion",
+      "Mirror Quality": "MirrorQuality"
+    }
+  },
+  "rdr2": {
+    "words": { "kSettingLevel_Low": "Low", "kSettingLevel_Medium": "Medium", "kSettingLevel_High": "High", "kSettingLevel_Ultra": "Ultra", "kSettingLevel_Custom": "Custom" },
+    "keys": {
+      "Texture Quality": "textureQuality",
+      "Anisotropic Filtering": ["anisotropicFiltering", { "0": "Off", "1": "2x", "2": "4x", "3": "8x", "4": "16x" }],
+      "Lighting Quality": "lightingQuality",
+      "Global Illumination Quality": "ambientLightingQuality",
+      "Shadow Quality": "shadowQuality",
+      "Far Shadow Quality": "farShadowQuality",
+      "Screen Space Ambient Occlusion": "ssao",
+      "Reflection Quality": "reflectionQuality",
+      "Mirror Quality": "mirrorQuality",
+      "Water Quality": "waterQuality",
+      "Volumetrics Quality": "volumetricsQuality",
+      "Particle Quality": "particleQuality",
+      "Tessellation Quality": "tessellation",
+      "NVIDIA DLSS": ["dlssIndex", { "0": "Off", "1": "Auto", "2": "Quality", "3": "Balanced", "4": "Performance", "5": "Ultra Performance" }],
+      "Graphics API": ["API", { "kSettingAPI_DX12": "DirectX 12", "kSettingAPI_Vulkan": "Vulkan" }],
+      "Near Volumetric Resolution": "scatteringVolumeQuality",
+      "Far Volumetric Resolution": "volumetricsRaymarchQuality",
+      "Volumetric Lighting Quality": "volumetricsLightingQuality",
+      "Particle Lighting Quality": "particleLightingQuality",
+      "Soft Shadows": ["shadowSoftShadows", { "kSettingLevel_Medium": "Medium", "kSettingLevel_High": "High", "kSettingLevel_Ultra": "Ultra" }],
+      "Grass Shadows": "shadowGrassShadows",
+      "Long Shadows": ["shadowLongShadows", { "false": "Off", "true": "On" }],
+      "Full Resolution Screen Space Ambient Occlusion": ["ssaoFullScreenEnabled", { "false": "Off", "true": "On" }],
+      "Water Refraction Quality": "waterRefractionQuality",
+      "Water Reflection Quality": "waterReflectionQuality",
+      "Motion Blur": ["motionBlur", { "false": "Off", "true": "On" }],
+      "Reflection MSAA": ["reflectionMSAA", { "0": "Off", "1": "2x", "2": "4x", "3": "8x" }],
+      "Tree Quality": "treeQuality",
+      "Parallax Occlusion Mapping Quality": "POMQuality",
+      "Decal Quality": "decalQuality",
+      "Fur Quality": "furDisplayQuality",
+      "Tree Tessellation": ["treeTessellationEnabled", { "false": "Off", "true": "On" }]
+    }
+  }
+}

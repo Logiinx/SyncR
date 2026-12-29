@@ -103,6 +103,7 @@ fn main() {
     "performance_recordings_delete",
     "performance_sessions",
     "performance_session_line",
+    "game_settings_text",
     "note_problem",
     "widget_menu",
     "hardware_graph_apps",
