@@ -40,6 +40,9 @@ const PIECE: usize = 64 * 1024;
 // A free key may ask 4 times a minute: a lookup, then once every 20 s, all files together
 const ASK_AGAIN: Duration = Duration::from_secs(20);
 const GIVE_UP: Duration = Duration::from_secs(60 * 60);
+// An upload with nothing sent nor answered for that long: the connection is gone. VirusTotal takes its time
+// to answer after a big file.
+const SILENT: Duration = Duration::from_secs(5 * 60);
 
 // ---------- The files ----------
 
@@ -200,7 +203,8 @@ pub struct Threat {
 }
 
 /// why: "key" (refused), "limit" (too many requests), "offline", "file" (can't be read), "slow" (no
-/// result yet), "no-key" (none saved), "locked" (SyncR is), "other"
+/// result yet), "no-key" (none saved), "locked" (SyncR is), "busy" (VirusTotal has a problem of its own),
+/// "other"
 #[derive(serde::Serialize, Clone, Debug, PartialEq)]
 pub struct Problem {
   pub why: &'static str,
@@ -330,7 +334,7 @@ fn start(app: &AppHandle, id: u64, stage: Stage, work: impl Future<Output = Resu
     job.begin(stage);
     let running = tauri::async_runtime::spawn(async move {
       let result = work.await;
-      if let Err(Problem { why: why @ ("other" | "slow"), .. }) = &result {
+      if let Err(Problem { why: why @ ("other" | "slow" | "busy"), .. }) = &result {
         log::warn!("VirusTotal: {why}");
       }
       let window = in_front(&ended, WINDOW);
@@ -584,7 +588,8 @@ fn close_window(app: &AppHandle) {
   std::thread::spawn(move || {
     let _work = lock(&WINDOW_WORK);
     // Another file came meanwhile: the window is its own now
-    if jobs().shown().is_none() {      if let Some(window) = app.get_webview_window(WINDOW) {
+    if jobs().shown().is_none() {
+      if let Some(window) = app.get_webview_window(WINDOW) {
         remove(&app, &window);
       }
     }
@@ -671,12 +676,14 @@ async fn send(request: reqwest::RequestBuilder, key: &str) -> Result<Value, Prob
   let status = response.status().as_u16();
   let body = response.bytes().await.map_err(offline)?;
   let body: Value = serde_json::from_slice(&body).unwrap_or_default();
+  let said = || body["error"]["message"].as_str().map_or(format!("HTTP {status}"), str::to_string);
   match status {
     200 => Ok(body),
     401 => Err(problem("key", "")),
     404 => Err(problem("unknown", "")),
     429 => Err(problem("limit", "")),
-    _ => Err(problem("other", body["error"]["message"].as_str().map_or(format!("HTTP {status}"), str::to_string))),
+    500..=599 => Err(problem("busy", said())),
+    _ => Err(problem("other", said())),
   }
 }
 
@@ -744,15 +751,16 @@ async fn wait_for(api: &str, key: &str, analysis: &str, again: Duration) -> Resu
   let since = Instant::now();
   while since.elapsed() < GIVE_UP {
     let turn = next_turn(&mut lock(&LAST_TURN), Instant::now(), again);
-    tokio::time::sleep_until(turn.into()).await;    match get(format!("{api}/analyses/{analysis}"), key).await {
+    tokio::time::sleep_until(turn.into()).await;
+    match get(format!("{api}/analyses/{analysis}"), key).await {
       Ok(body) => {
         let about = &body["data"]["attributes"];
         if about["status"] == "completed" {
           return Ok(known(&about["stats"], &about["results"], about["date"].as_i64(), Threat::default()));
         }
       }
-      // It's sent already: a full minute or a short cut in the connection only means waiting
-      Err(e) if matches!(e.why, "limit" | "offline" | "unknown") => {}
+      // It's sent already: a full minute, a short cut in the connection or a problem at VirusTotal only means waiting
+      Err(e) if matches!(e.why, "limit" | "offline" | "unknown" | "busy") => {}
       Err(e) => return Err(e),
     }
   }
@@ -775,6 +783,7 @@ async fn upload(api: &str, key: &str, path: &Path, biggest_direct: u64, tell: im
   let name = path.file_name().unwrap_or_default().to_string_lossy().replace(['"', '\r', '\n'], "_");
   let head = format!("--{line}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n");
   let unread = Arc::new(AtomicBool::new(false));
+  let moved = Arc::new(Mutex::new(Instant::now()));
   let body = FileBody {
     head: Some(head.into()),
     tail: Some(format!("\r\n--{line}--\r\n").into()),
@@ -783,11 +792,27 @@ async fn upload(api: &str, key: &str, path: &Path, biggest_direct: u64, tell: im
     size,
     steps: Steps::default(),
     unread: unread.clone(),
+    moved: moved.clone(),
     tell: Box::new(tell),
   };
   let request = client().post(address).header("content-type", format!("multipart/form-data; boundary={line}")).body(reqwest::Body::wrap(body));
-  let body = send(request, key).await.map_err(|e| if unread.load(Ordering::Relaxed) { problem("file", e.detail) } else { e })?;
+  let body = while_it_moves(send(request, key), &moved, SILENT).await.map_err(|e| if unread.load(Ordering::Relaxed) { problem("file", e.detail) } else { e })?;
   analysis_number(&body)
+}
+
+// Waits as long as something moves: a connection can end without a word. No limit for the whole: a big file
+// takes hours on a slow line.
+async fn while_it_moves<T>(work: impl Future<Output = Result<T, Problem>>, moved: &Mutex<Instant>, longest: Duration) -> Result<T, Problem> {
+  let mut work = std::pin::pin!(work);
+  loop {
+    let left = longest.saturating_sub(lock(moved).elapsed());
+    if let Ok(done) = tokio::time::timeout(left, work.as_mut()).await {
+      return done;
+    }
+    if lock(moved).elapsed() >= longest {
+      return Err(problem("offline", "No answer"));
+    }
+  }
 }
 
 fn analysis_number(body: &Value) -> Result<String, Problem> {
@@ -823,6 +848,7 @@ struct FileBody {
   tail: Option<Bytes>,
   steps: Steps,
   unread: Arc<AtomicBool>, // the file couldn't be read to its end
+  moved: Arc<Mutex<Instant>>, // when the last piece was asked for: those before are on their way
   tell: Box<dyn Fn(f64) + Send + Sync>,
 }
 
@@ -832,6 +858,7 @@ impl Body for FileBody {
 
   fn poll_frame(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<io::Result<Frame<Bytes>>>> {
     let this = self.get_mut();
+    *lock(&this.moved) = Instant::now();
     if let Some(head) = this.head.take() {
       return Poll::Ready(Some(Ok(Frame::data(head))));
     }
@@ -1039,11 +1066,13 @@ mod tests {
   #[test]
   fn an_unknown_file_and_the_problems() {
     let error = |status| (status, r#"{"error":{"message":"Busy"}}"#.to_string());
-    let (api, asked) = server(vec![error(404), error(404), error(401), error(429), error(503)]);
+    let (api, asked) = server(vec![error(404), error(404), error(401), error(429), error(503), (500, String::new()), error(400)]);
     assert_eq!(block_on(look(&api, KEY, "a", BIGGEST)), Ok(Answer::Unknown { too_big: false }));
     assert_eq!(block_on(look(&api, KEY, "a", BIGGEST + 1)), Ok(Answer::Unknown { too_big: true }));
     assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("key", "")));
     assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("limit", "")));
+    assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("busy", "Busy")));
+    assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("busy", "HTTP 500")));
     assert_eq!(block_on(look(&api, KEY, "a", 1)), Err(problem("other", "Busy")));
     asked.join().unwrap();
     let offline = block_on(look(&api, KEY, "secret-print", 1)).unwrap_err();
@@ -1111,9 +1140,47 @@ mod tests {
   #[test]
   fn waits_for_the_result() {
     let state = |status: &str| (200, format!(r#"{{"data":{{"attributes":{{"status":"{status}","date":9,"stats":{RESULTS},"results":{NAMES}}}}}}}"#));
-    let (api, asked) = server(vec![state("queued"), (429, String::new()), state("in-progress"), state("completed")]);
+    let (api, asked) = server(vec![state("queued"), (429, String::new()), (503, "<html>".to_string()), (500, String::new()), state("in-progress"), state("completed")]);
     assert_eq!(block_on(wait_for(&api, KEY, "ab12==", Duration::from_millis(1))), Ok(three_of_63(9)));
     assert_eq!(asked.join().unwrap()[0].line, "get /analyses/ab12== http/1.1");
+  }
+
+  #[test]
+  fn a_silent_connection_is_given_up() {
+    let longest = Duration::from_millis(400);
+    let since = Instant::now();
+    let never = std::future::pending::<Result<(), Problem>>();
+    assert_eq!(block_on(while_it_moves(never, &Mutex::new(since), longest)), Err(problem("offline", "No answer")));
+    assert!(since.elapsed() >= longest);
+    // Slow, but it moves: as long as it takes
+    let moved = Mutex::new(Instant::now());
+    let since = Instant::now();
+    let slow = async {
+      for _ in 0..6 {
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        *lock(&moved) = Instant::now();
+      }
+      Ok(7)
+    };
+    assert_eq!(block_on(while_it_moves(slow, &moved, longest)), Ok(7));
+    assert!(since.elapsed() > longest * 2);
+    // Its own problem comes through
+    let refused = async { Err::<(), _>(problem("limit", "")) };
+    assert_eq!(block_on(while_it_moves(refused, &Mutex::new(Instant::now()), longest)), Err(problem("limit", "")));
+  }
+
+  // Each piece sent counts, up to the last one
+  #[test]
+  fn the_pieces_say_it_moves() {
+    let long_ago = Instant::now().checked_sub(Duration::from_secs(60)).unwrap();
+    let moved = Arc::new(Mutex::new(long_ago));
+    let file = File::open(file("moves.bin", &[1; 10])).unwrap();
+    let mut body = FileBody { head: Some(Bytes::from_static(b"a")), file, left: 10, size: 10, tail: Some(Bytes::from_static(b"z")), steps: Steps::default(), unread: Arc::default(), moved: moved.clone(), tell: Box::new(|_| {}) };
+    for _ in 0..3 {
+      *lock(&moved) = long_ago;
+      assert!(matches!(Pin::new(&mut body).poll_frame(&mut Context::from_waker(std::task::Waker::noop())), Poll::Ready(Some(Ok(_)))));
+      assert!(lock(&moved).elapsed() < Duration::from_secs(30));
+    }
   }
 
   #[test]

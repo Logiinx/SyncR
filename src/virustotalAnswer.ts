@@ -22,7 +22,7 @@ export type Answer =
 export type Known = Extract<Answer, { kind: 'known' }>
 
 export interface Problem {
-  why: 'key' | 'no-key' | 'locked' | 'limit' | 'offline' | 'file' | 'slow' | 'other'
+  why: 'key' | 'no-key' | 'locked' | 'limit' | 'offline' | 'file' | 'slow' | 'busy' | 'other'
   detail: string
 }
 
