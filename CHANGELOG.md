@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **Fixed:** Performance overlay: a frame limit blamed in quiet scenes without one (PC only)
 - **Fixed:** Performance overlay: live FPS numbers stuck in a game’s name (PC only)
 
 ## [3.6.2] - 2026-12-29

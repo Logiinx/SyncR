@@ -46,7 +46,8 @@ const LIMIT_MINUTE: Duration = Duration::from_secs(60);
 const LIMIT_SETTLES: Duration = Duration::from_secs(2); // back in the game: it speeds up again, left out of the averages
 const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
 const CARD_ALL_FULL: f64 = 98.5; // no limit then: a still scene is as steady as one
-const STEADY: f64 = 0.004; // this close to the top counts as at it: a limit has to be plain to see, as a quiet scene is nearly as steady
+const STEADY: f64 = 0.0025; // this close to the top counts as at it: a limit has to be plain to see, as a quiet scene is nearly as steady
+const STEADY_KNOWN: f64 = 0.004; // the same for a limit the game has already shown: it always comes back to the same rate, a quiet scene doesn't
 const AT_TOP: f64 = 0.012; // the same once it's known to be a limit, with a card that has room: it may waver
 
 // The last LIMIT_OVER, on average
@@ -63,6 +64,7 @@ pub struct Lately {
 #[derive(Default)]
 pub struct Limits {
   recent: VecDeque<(Instant, f64, f64)>, // pictures a second, the card's load in %
+  known: Vec<f64>, // the frame limits this game has shown, in pictures a second
   pub now: Option<Limit>, // None: not known yet
   against: u32, // answers in a row that say otherwise
   left: Option<(Option<Limit>, Instant)>, // behind another window: what `now` was before, and since when
@@ -86,14 +88,17 @@ impl Limits {
   // What the last seconds say, before `now` waits for three in a row: for the coach
   pub fn add(&mut self, at: Instant, shown: f64, load: f64) -> Option<Lately> {
     if self.recent.back().is_some_and(|last| at.duration_since(last.0) > LIMIT_PAUSE) {
-      *self = Limits::default();
+      *self = Limits { known: std::mem::take(&mut self.known), ..Limits::default() };
     }
     self.recent.push_back((at, shown, load));
     while self.recent.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_OVER) {
       self.recent.pop_front();
     }
-    let lately = self.lately(at)?;
+    let (lately, top) = self.lately(at)?;
     let answer = lately.limit;
+    if answer == Limit::Fps && !self.knows(top) {
+      self.known.push(top);
+    }
     self.against = if self.now == Some(answer) { 0 } else { self.against + 1 };
     // Three in a row, so the word doesn't flicker
     if self.now.is_none() || self.against == 3 {
@@ -106,7 +111,12 @@ impl Limits {
     Some(lately)
   }
 
-  fn lately(&self, at: Instant) -> Option<Lately> {
+  fn knows(&self, rate: f64) -> bool {
+    self.known.iter().any(|limit| (limit - rate).abs() < limit * STEADY_KNOWN)
+  }
+
+  // And the top the frames per second came back to, or reached
+  fn lately(&self, at: Instant) -> Option<(Lately, f64)> {
     if at.duration_since(self.recent.front()?.0) < LIMIT_LEAST {
       return None;
     }
@@ -116,7 +126,11 @@ impl Limits {
     let mut rates: Vec<f64> = settled().map(|(_, shown, _)| *shown).collect();
     rates.sort_by(f64::total_cmp);
     let top = rates.get(count * 9 / 10)?; // not the very highest: one odd count
-    let near = if load < CARD_FULL && self.now == Some(Limit::Fps) { AT_TOP } else { STEADY };
+    let near = match self.now {
+      Some(Limit::Fps) if load < CARD_FULL => AT_TOP,
+      _ if self.knows(*top) => STEADY_KNOWN,
+      _ => STEADY,
+    };
     let at_top = rates.iter().filter(|rate| (*rate - top).abs() < top * near).count();
     // Just back in the game: too few counts yet to name a limit, any scene can be steady for that long
     if at_top * 2 >= count && settled().next().is_none_or(|first| at.duration_since(first.0) < LIMIT_LEAST) {
@@ -128,7 +142,7 @@ impl Limits {
       false if load >= CARD_FULL => Limit::Gpu,
       false => Limit::Cpu,
     };
-    Some(Lately { shown: rates.iter().sum::<f64>() / count as f64, load, limit })
+    Some((Lately { shown: rates.iter().sum::<f64>() / count as f64, load, limit }, *top))
   }
 
   // How much of the last minute each one held it back, in %: the two biggest
@@ -533,6 +547,18 @@ mod tests {
     // A quiet scene is no limit (recorded in a game at 59 frames a second, half of them generated)
     let quiet: fn(u64) -> f64 = |half| [59.8, 59.4, 59.7, 59.6, 59.3, 58.0, 59.2, 59.6, 59.2, 59.4, 59.5, 59.4, 59.1, 59.0, 59.1, 59.0][half as usize % 16];
     assert_eq!(after(60, quiet, 82.0), Some(Limit::Cpu));
+    // An even quieter one, in the same game
+    let quieter: fn(u64) -> f64 = |half| [59.4, 59.6, 59.7, 59.7, 59.4, 59.5, 59.5, 59.6, 59.4, 59.3, 59.2, 59.1, 59.5, 59.4, 58.7, 58.9][half as usize % 16];
+    assert_eq!((after(8, quieter, 85.0), after(60, quieter, 89.0)), (Some(Limit::Cpu), Some(Limit::Gpu)));
+    // As uneven, but at a limit the game has shown before: still the limit, also after a loading screen
+    // (recorded in a game limited to 120)
+    let again: fn(u64) -> f64 = |half| [118.7, 119.3, 119.7, 119.6, 119.7, 119.5, 119.6, 119.9, 119.9, 119.2, 119.1, 119.6, 119.8][half as usize % 13];
+    let mut limits = Limits::default();
+    let later = limited(&mut limits, start, 20, |_| 120.0, 55.0);
+    let later = limited(&mut limits, later, 20, UNEVEN, 97.0);
+    assert_eq!((after(20, again, 90.0), limits.now), (Some(Limit::Gpu), Some(Limit::Gpu)));
+    limited(&mut limits, later + Duration::from_secs(5), 20, again, 90.0);
+    assert_eq!(limits.now, Some(Limit::Fps));
     // A limit that wavers as much is still one, once it has been plain to see
     let wavers: fn(u64) -> f64 = |half| 119.2 + (half % 5) as f64 * 0.4;
     let mut limits = Limits::default();
