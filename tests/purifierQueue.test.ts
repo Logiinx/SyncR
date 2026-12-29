@@ -7,6 +7,7 @@ const env = vi.hoisted(() => ({
   device: { on: true, mode: 'auto', level: 1 },
   timer: null as { id: number; total: number; remain: number; since: number } | null,
   offline: false,
+  timerFails: '' as '' | 'read' | 'set', // the timer only: before the old one is removed, or after
   signedIn: true,
   calls: [] as string[],
 }))
@@ -42,9 +43,15 @@ vi.mock('../src/vesync', () => {
     setPower: async (on: boolean) => call(on ? 'on' : 'off', () => (env.device.on = on)),
     setMode: async (mode: string) => call(mode, () => (env.device.mode = mode), true),
     setLevel: async (level: number) => call(`speed ${level}`, () => Object.assign(env.device, { level, mode: 'manual' }), true),
-    readTimer: async () => env.timer,
+    readTimer: async () => {
+      if (env.timerFails === 'read') throw new VesyncError('offline')
+      return env.timer
+    },
     clearTimer: async () => call('no timer', () => (env.timer = null)),
-    setTimer: async (seconds: number) => call(`timer ${Math.round(seconds / 60)}`, () => (env.timer = { id: 1, total: seconds, remain: seconds, since: Date.now() }), true),
+    setTimer: async (seconds: number) => {
+      if (env.timerFails === 'set') throw new VesyncError('offline')
+      call(`timer ${Math.round(seconds / 60)}`, () => (env.timer = { id: 1, total: seconds, remain: seconds, since: Date.now() }), true)
+    },
   }
 })
 
@@ -70,6 +77,7 @@ const EXAMPLE = steps([2, 30], [1, 60], ['off', 30])
 
 beforeEach(async () => {
   env.offline = false
+  env.timerFails = ''
   env.signedIn = true
   env.device = { on: true, mode: 'auto', level: 1 }
   queueAction({ do: 'cancel' })
@@ -107,6 +115,45 @@ test('the purifier’s timer gone (a change by hand dropped it): set again', asy
   env.timer = null
   await minutes(3)
   expect(env.timer).not.toBe(null)
+})
+
+test('its timer not set again after a step: Cancel still removes the one before', async () => {
+  start(EXAMPLE)
+  await minutes(29)
+  env.timerFails = 'read'
+  await minutes(2)
+  expect(sent()).toEqual(['speed 2', 'speed 1'])
+  expect(env.timer).not.toBe(null)
+  env.timerFails = ''
+  queueAction({ do: 'cancel' })
+  await minutes(1)
+  expect(env.timer).toBe(null)
+})
+
+test('its timer removed, then not set: tried again at the next look, then left alone', async () => {
+  start(EXAMPLE)
+  await minutes(29)
+  env.timerFails = 'set'
+  await minutes(2)
+  expect(env.timer).toBe(null)
+  env.timerFails = ''
+  await minutes(1)
+  expect(env.timer).not.toBe(null)
+  env.calls = []
+  await minutes(20)
+  expect(env.calls).toEqual([])
+})
+
+test('a timer from before, not replaced at first: replaced at the next look', async () => {
+  env.timer = { id: 1, total: 600, remain: 600, since: Date.now() }
+  await checkNow()
+  env.timerFails = 'read'
+  start(EXAMPLE)
+  await minutes(1)
+  expect(env.timer.total).toBe(600)
+  env.timerFails = ''
+  await minutes(1)
+  expect(env.timer.total).toBeGreaterThan(80 * 60)
 })
 
 test('not ending with Off: a timer from before goes, none is set', async () => {

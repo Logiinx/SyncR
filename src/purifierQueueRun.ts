@@ -21,6 +21,7 @@ let working = false
 let turningOff = false // the step being sent is Off: not a turn-off by hand
 let wasOn = false
 let armTried = 0
+let armFailed = false // the purifier's timer couldn't be set: tried again at the next look
 
 export function startPurifierQueue() {
   if (!isPcApp()) return
@@ -41,6 +42,7 @@ export function queueAction(action: QueueAction) {
 function start(queue: Queue) {
   saveQueue(queue)
   armTried = 0
+  armFailed = false
   saveRun({ name: queue.name.trim(), steps: queue.steps, startedAt: Date.now(), done: -1, armed: null, problem: null })
   void work()
 }
@@ -140,17 +142,23 @@ async function step(run: QueueRun) {
 // (the queue takes its place)
 async function ownTimer(run: QueueRun, sent: boolean) {
   const first = getRun()?.armed == null
+  if (armFailed) {
+    await checkNow()
+    if (!same(run) || getLive().problem) return
+  }
   const { status } = getLive()
   if (!status?.on) return
   if (!endsOff(run.steps)) {
     if (first && (!status.timer || !(await sendStep({ kind: 'timer', seconds: 0 })))) change(run, { armed: false })
     return
   }
-  if (!first && !sent && (status.timer || Date.now() - armTried < REARM)) return
+  if (!first && !sent && !armFailed && (status.timer || Date.now() - armTried < REARM)) return
   armTried = Date.now()
   const seconds = Math.round((stepStart(run.steps, run.steps.length - 1, run.startedAt) - Date.now()) / 1000)
   if (seconds < 1) return
-  const armed = !(await sendStep({ kind: 'timer', seconds }))
-  if (same(run)) change(run, { armed })
-  else if (armed && !getRun()) await sendStep({ kind: 'timer', seconds: 0 }) // cancelled meanwhile
+  armFailed = !!(await sendStep({ kind: 'timer', seconds }))
+  // Not set: the one from the step before may still be on the purifier, so `armed` stays as it was
+  if (armFailed) return
+  if (same(run)) change(run, { armed: true })
+  else if (!getRun()) await sendStep({ kind: 'timer', seconds: 0 }) // cancelled meanwhile
 }
