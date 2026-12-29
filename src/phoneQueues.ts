@@ -13,7 +13,7 @@ import { subscribeVesync, vesyncReady } from './vesync'
 // The air purifier's queues on the phone (Android app; mockup purifier-in-app-and-queue.html, 5):
 // the PC keeps and runs them, the phone's Air purifier page shows them and asks the PC for changes,
 // over their link (phone_queues.rs), so only while connected. The PC tells its queues and the
-// running one when asked and after every change; the phone keeps the last it heard, to show them
+// running one when asked, after every change and once the link is back; the phone keeps the last it heard, to show them
 // (grayed) while the PC is away.
 
 interface PcSays {
@@ -50,6 +50,8 @@ export function startPhoneQueues() {
 
 // ── The PC ──
 
+const say = () => void send({ queues: getQueues(), run: getRun(), ready: getAirPurifier().on && vesyncReady(), now: Date.now() })
+
 let telling = false
 // Several changes in a row: told once, after the last
 function tell() {
@@ -57,7 +59,7 @@ function tell() {
   telling = true
   queueMicrotask(() => {
     telling = false
-    void send({ queues: getQueues(), run: getRun(), ready: getAirPurifier().on && vesyncReady(), now: Date.now() })
+    say()
   })
 }
 
@@ -68,6 +70,9 @@ function startPc() {
     if (action) queueAction(action)
     if (said) tell()
   })
+  // The link is up, or answers again: what changed meanwhile wasn't told, and the phone may not have
+  // noticed it was gone, so it wouldn't ask
+  void listen<boolean>('link-status', ({ payload }) => payload && say())
   subscribeQueues(tell)
   subscribeAirPurifier(tell)
   subscribeVesync(tell)
