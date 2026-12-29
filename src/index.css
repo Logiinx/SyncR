@@ -11333,6 +11333,23 @@ button {
   line-height: 16px;
 }
 
+.game-setting .tip {
+  color: color-mix(in srgb, var(--text-blue), var(--text));
+}
+
+/* A tip about no setting of the list, above it */
+.game-settings-tip {
+  margin-top: 10px;
+  padding: 0 6px;
+  line-height: 18px;
+}
+
+.game-settings-tip small {
+  display: block;
+  color: var(--text-gray);
+  font-size: 13px;
+}
+
 .dialog .game-settings-list > p {
   margin: 10px 6px 8px;
   font-size: 0.85em;

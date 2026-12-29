@@ -1,4 +1,5 @@
 import { fold } from './foldText'
+import { currentLanguage, frenchSpaces } from './i18n'
 
 // What to choose in a game's graphics settings (PC; user, 2026-12-29), for the games savemyframes.com
 // covers. The list is a file of SyncR's (gameSettingsList.json, made by .claude/savemyframes/make-list.mjs):
@@ -59,6 +60,16 @@ export function findGame(list: GameSettings[], exe: string, name = '') {
 }
 
 export const settingsFor = async (exe: string, name?: string) => findGame(await loadList(), exe, name)
+
+// The site's tips, rewritten short in our own words, in English and French (gameSettingsTips.json: not
+// in src/fr/, so they're only loaded with the window). About a setting of the list: its name. Else a
+// title, for the top of the list.
+export type GameTip = [about: string | [en: string, fr: string], en: string, fr: string]
+export const tipsFor = (id: string) => import('./gameSettingsTips.json').then(({ default: tips }) => (tips as unknown as Record<string, GameTip[]>)[id] ?? [])
+
+const said = (en: string, fr: string) => (currentLanguage() === 'fr' ? frenchSpaces(fr) : en)
+export const tipText = ([, en, fr]: GameTip) => said(en, fr)
+export const tipTitle = ([about]: GameTip) => (typeof about === 'string' ? undefined : said(...about))
 
 // Every setting of a setup. The ray tracing ones only when it's on.
 export function settingsOf({ setups, rows }: GameSettings, setup: number): GameSetting[] {

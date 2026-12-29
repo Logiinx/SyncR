@@ -4,7 +4,7 @@ import { ICON_SIZES } from './appIcons'
 import { AppIcon } from './AppRuleLine'
 import CloseButton from './CloseButton'
 import { gameName, type CoachGame } from './coach'
-import { isChange, profilesOf, settingsFor, settingsOf, setupFor, type GameNote, type GameSetting, type GameSettings, type GameSetup, type SettingsFps } from './gameSettings'
+import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipsFor, tipText, tipTitle, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
 import { percentText, t } from './i18n'
 import { openLink } from './links'
 import { SettingRow } from './SettingsCard'
@@ -16,17 +16,22 @@ import Window from './Window'
 // games, only when it's one of the site's, which opens a window: every setting, in the order of the game's menu.
 
 export default function RecommendedSettings({ game, color }: { game: CoachGame; color: string }) {
-  const [settings, setSettings] = useState<GameSettings>()
+  const [found, setFound] = useState<{ settings: GameSettings; tips: GameTip[] }>()
   const [open, setOpen] = useState(false)
   useEffect(() => {
     let gone = false
-    settingsFor(game.exe, game.name).then((found) => !gone && setSettings(found), (error) => console.error('Settings of a game:', error))
+    const find = async () => {
+      const settings = await settingsFor(game.exe, game.name)
+      const tips = settings && (await tipsFor(settings.id))
+      if (!gone) setFound(settings && tips && { settings, tips })
+    }
+    find().catch((error) => console.error('Settings of a game:', error))
     return () => {
       gone = true
     }
   }, [game.exe, game.name])
 
-  if (!settings) return null
+  if (!found) return null
   return (
     <>
       <SettingRow
@@ -40,7 +45,7 @@ export default function RecommendedSettings({ game, color }: { game: CoachGame; 
         </button>
       </SettingRow>
       {/* Out of Settings' page, like the other windows over it (AddAppRow.tsx) */}
-      {open && createPortal(<SettingsWindow game={game} color={color} settings={settings} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<SettingsWindow game={game} color={color} {...found} onClose={() => setOpen(false)} />, document.body)}
     </>
   )
 }
@@ -49,7 +54,7 @@ const profileName = (profile: GameSetup['profile']) =>
   ({ optimized: t('Optimized'), quality: t('Quality'), performance: t('Performance'), competitive: t('Competitive') })[profile]
 const rayName = (ray: GameSetup['ray']) => ({ off: t('Ray tracing off'), on: t('On|ray tracing'), pt: t('Path tracing') })[ray]
 
-function SettingsWindow({ game, color, settings, onClose }: { game: CoachGame; color: string; settings: GameSettings; onClose: () => void }) {
+function SettingsWindow({ game, color, settings, tips, onClose }: { game: CoachGame; color: string; settings: GameSettings; tips: GameTip[]; onClose: () => void }) {
   const [picked, setPicked] = useState({ profile: settings.setups[0].profile, ray: settings.setups[0].ray })
   const { profiles, rays } = profilesOf(settings)
   const setup = setupFor(settings, picked.profile, picked.ray)
@@ -91,6 +96,12 @@ function SettingsWindow({ game, color, settings, onClose }: { game: CoachGame; c
       )}
       <div className="game-settings-list">
         <TestPc fps={settings.setups[setup].fps} />
+        {tips.map((tip) => tipTitle(tip) && (
+          <div key={tipTitle(tip)} className="game-settings-tip">
+            {tipTitle(tip)}
+            <small>{tipText(tip)}</small>
+          </div>
+        ))}
         <div className="game-settings-head">
           <b>{t('Set {highest}, then change {n} of {all}', { highest: settings.base, n: rows.filter(isChange).length, all: rows.length })}</b>
           <span>{t('Setting')}</span>
@@ -98,8 +109,13 @@ function SettingsWindow({ game, color, settings, onClose }: { game: CoachGame; c
           <span>{t('Choose|setting')}</span>
         </div>
         {rows.map((row, index) => (
-          // Two of a game's settings can have the same name
-          <SettingLine key={`${row.name} ${rows.slice(0, index).filter(({ name }) => name === row.name).length}`} setting={row} dot={differs(row, index)} />
+          // Two of a game's settings can have the same name: the tip goes under the first
+          <SettingLine
+            key={`${row.name} ${rows.slice(0, index).filter(({ name }) => name === row.name).length}`}
+            setting={row}
+            dot={differs(row, index)}
+            tip={rows.findIndex(({ name }) => name === row.name) === index ? tips.find(([about]) => about === row.name) : undefined}
+          />
         ))}
         <p>
           <button type="button" className="text-link" onClick={() => openLink(`https://savemyframes.com/${settings.page}`)}>
@@ -111,7 +127,7 @@ function SettingsWindow({ game, color, settings, onClose }: { game: CoachGame; c
   )
 }
 
-function SettingLine({ setting, dot }: { setting: GameSetting; dot: boolean }) {
+function SettingLine({ setting, dot, tip }: { setting: GameSetting; dot: boolean; tip?: GameTip }) {
   const { name, from, to, note } = setting
   const changed = isChange(setting)
   return (
@@ -133,6 +149,7 @@ function SettingLine({ setting, dot }: { setting: GameSetting; dot: boolean }) {
       ) : (
         <span className="dim">{to[0]?.text ?? t('Your choice')}</span>
       )}
+      {tip && <small className="tip">{tipText(tip)}</small>}
       {note && to.length > 0 && <small>{noteText(note)}</small>}
     </div>
   )

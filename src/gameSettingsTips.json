@@ -1,0 +1,228 @@
+{
+"tlou2":[
+  ["Environments Texture Quality","High here first. With 8 GB, keep characters and objects on Medium.","High ici d’abord. Avec 8 Go, laissez les personnages et les objets sur Medium."],
+  ["Anti-Aliasing / Upscaling","DLSS Quality: steadier ground and sharper movement, but some shimmer can stay.","DLSS Quality : sol plus stable et mouvements plus nets, mais un léger scintillement peut rester."],
+  [["Field of view","Champ de vision"],"From -10 to 0: about 9% fewer frames. At +10: 15% fewer.","De -10 à 0 : environ 9 % d’images en moins. À +10 : 15 % en moins."],
+  [["Stutters as you move around","Saccades en se déplaçant"],"The game prepares its graphics as you go: that loads the processor and can make it stutter.","Le jeu prépare ses graphismes en route : ça charge le processeur et peut faire saccader."]],
+"expedition33":[
+  [["TSR anti-aliasing","Anti-aliasing TSR"],"Epic: sharper, but far fewer frames.","Epic : plus net, mais beaucoup moins d’images."],
+  [["DLSS or XeSS","DLSS ou XeSS"],"DLSS first, XeSS if your card can’t: both flicker less than TSR.","DLSS d’abord, XeSS si votre carte ne l’a pas : les deux scintillent moins que TSR."],
+  [["Image too sharp","Image trop accentuée"],"A mod, ClairObscurFix, can soften it.","Un mod, ClairObscurFix, permet de l’adoucir."],
+  [["Sudden drops","Chutes soudaines"],"In the version tested, they could come when something hid your character.","Dans la version testée, elles pouvaient venir quand quelque chose cachait votre personnage."]],
+"phantom":[
+  ["Ray Tracing Quality","On: better shadows and reflections, but less steady. Only if your processor has room to spare.","On : ombres et reflets plus beaux, mais moins régulier. Seulement si votre processeur a de la marge."],
+  [["Super Resolution Output","Super Resolution Output"],"Balanced at 100% looks sharper than Quality at 90%, for about the same frames.","Balanced à 100 % est plus net que Quality à 90 %, pour à peu près autant d’images."],
+  [["Dynamic Resolution","Dynamic Resolution"],"In the test, it stayed at 720p even above 60 FPS.","Dans le test, elle restait en 720p même au-dessus de 60 FPS."],
+  [["TSR","TSR"],"Ultra: sharper than FSR 3 or XeSS (DP4a) in the test, but fewer frames.","Ultra : plus net que FSR 3 ou XeSS (DP4a) dans le test, mais moins d’images."]],
+"cs2":[
+  ["Dynamic Shadows","All: you see the enemies’ shadows. Keep the shadow quality on High too.","All : vous voyez l’ombre des ennemis. Laissez aussi la qualité des ombres sur High."],
+  ["NVIDIA Reflex Low Latency","A quicker response, on cards that have it. Try Boost if you need more.","Une réponse plus rapide, sur les cartes qui l’ont. Essayez Boost s’il en faut plus."],
+  ["Maximum FPS In Game","Try it in real matches: steady frames count more than the highest number.","Essayez en vraie partie : des images régulières comptent plus que le plus grand nombre."],
+  ["EQ Profile","Crisp: clearer sounds. Try Natural if you like it better.","Crisp : des sons plus clairs. Essayez Natural si vous préférez."],
+  ["Music Volume","No music, so nothing distracts you from the sounds.","Pas de musique : rien ne vous distrait des sons."]],
+"witcher":[
+  ["Bloom","Off: better contrast and colors, less washed out.","Off : meilleur contraste et couleurs moins délavées."],
+  ["GTAO Quality","Medium: try it if High or Ultra draws dark edges around characters.","Medium : à essayer si High ou Ultra dessine des bords sombres autour des personnages."],
+  ["Screen Space Reflections","Low: about 20% more frames, if simpler reflections are fine for you.","Low : environ 20 % d’images en plus, si des reflets plus simples vous vont."],
+  [["Ray tracing: your choice","Ray tracing : à vous de voir"],"Richer light, but heavy on both the processor and the graphics card.","Une lumière plus riche, mais lourde pour le processeur et la carte graphique."]],
+"cyberpunk":[
+  ["Cascaded Shadows Resolution","Medium is fine too, if you prefer.","Medium va aussi, si vous préférez."],
+  ["Screen Space Reflections","High is fine too, if you prefer.","High va aussi, si vous préférez."],
+  ["Ambient Occlusion","Low is fine too, if you prefer.","Low va aussi, si vous préférez."],
+  [["Ray tracing: your choice","Ray tracing : à vous de voir"],"If you turn it on, start with the reflections: they change the looks the most.","Si vous l’activez, commencez par les reflets : c’est ce qui change le plus l’image."],
+  [["Crowd Density","Crowd Density"],"Lower it if your processor is the limit.","À baisser si c’est votre processeur qui limite."],
+  [["AMD SMT","AMD SMT"],"On, if your AMD processor has it.","On, si votre processeur AMD l’a."]],
+"rdr2":[
+  ["Lighting Quality","Medium: High only with frames to spare, it can take up to 18% of them.","Medium : High seulement s’il reste des images, ça peut en prendre jusqu’à 18 %."],
+  ["Soft Shadows","Ultra: softer shadow edges. Off if you prefer.","Ultra : des ombres aux bords plus doux. Off si vous préférez."],
+  ["Reflection Quality","Reflections are heavy. Ultra: 21% fewer frames than Low.","Les reflets sont lourds. Ultra : 21 % d’images en moins que Low."],
+  ["Tree Tessellation","On: up to 15% fewer frames. Keep Tree Quality on Ultra for the looks.","On : jusqu’à 15 % d’images en moins. Gardez Tree Quality sur Ultra pour l’aspect."]],
+"wukong":[
+  ["Visual Effect Quality","From Very High up: flickering shadows, and fog that costs many frames.","À partir de Very High : des ombres qui scintillent, et un brouillard qui coûte beaucoup d’images."],
+  ["Global Illumination","Never Low: it removes the best lighting (Lumen). Cinematic: 37% fewer frames than Low.","Jamais Low : la plus belle lumière (Lumen) disparaît. Cinematic : 37 % d’images en moins que Low."],
+  ["Reflection Quality","Very High: puddles flicker less. Low: about 10% more frames.","Very High : les flaques scintillent moins. Low : environ 10 % d’images en plus."],
+  ["Full Ray Tracing","On: sharper shadows, but more stutters and a very busy graphics card.","On : des ombres plus nettes, mais plus de saccades et une carte graphique très chargée."]],
+"hogwarts":[
+  ["Effect Quality","Ultra: up to 18% fewer frames than Low, and reflections can look worse.","Ultra : jusqu’à 18 % d’images en moins que Low, et des reflets parfois moins beaux."],
+  ["Texture Quality","With DLSS or FSR 2, they fit better in the graphics memory.","Avec DLSS ou FSR 2, elles tiennent mieux dans la mémoire graphique."],
+  ["Ray Tracing Reflections","On: up to 42% fewer frames on an RTX 3060 Ti.","On : jusqu’à 42 % d’images en moins sur une RTX 3060 Ti."],
+  [["Upscaling","Upscaling"],"DLSS or FSR 2, not FSR 1.0 or NIS.","DLSS ou FSR 2, pas FSR 1.0 ni NIS."]],
+"ghost":[
+  ["Texture Quality","Very High can need more than 8 GB of graphics memory.","Very High peut demander plus de 8 Go de mémoire graphique."],
+  ["Shadow Quality","Very High: about 8% fewer frames. Ultra: about 16%.","Very High : environ 8 % d’images en moins. Ultra : environ 16 %."],
+  ["Level of Detail","High: fewer things appear late. Medium: easier on the processor.","High : moins d’objets qui apparaissent tard. Medium : plus léger pour le processeur."],
+  ["Ambient Occlusion","XeGTAO: more accurate shading, for about 8% fewer frames.","XeGTAO : un ombrage plus juste, pour environ 8 % d’images en moins."]],
+"gow":[
+  ["Textures","High takes less graphics memory than Ultra.","High prend moins de mémoire graphique qu’Ultra."],
+  ["Models","High: about 5% fewer frames in busy scenes. Medium: simpler shapes.","High : environ 5 % d’images en moins dans les scènes chargées. Medium : des formes plus simples."],
+  ["Shadows","Medium: 5 to 19% fewer frames than Low, depending on the scene.","Medium : 5 à 19 % d’images en moins que Low, selon la scène."],
+  ["Tessellation","High: about 21% fewer frames in the Realm Between Realms.","High : environ 21 % d’images en moins dans le royaume entre les royaumes."]],
+"tlou":[
+  ["Directional Shadow Resolution","In the version tested (1.1.0), pixelated even on Ultra.","Dans la version testée (1.1.0), pixelisées même sur Ultra."],
+  ["Ambient Character Density","Low if your processor is the limit: steadier frames.","Low si c’est votre processeur qui limite : des images plus régulières."],
+  [["Textures","Textures"],"With 8 GB: High or Ultra for characters and environments, Low for effects.","Avec 8 Go : High ou Ultra pour les personnages et les décors, Low pour les effets."],
+  [["DLSS and FSR","DLSS et FSR"],"In the test, DLSS had glitches with the flashlight, and FSR shimmered in motion.","Dans le test, DLSS avait des défauts avec la lampe torche, et FSR scintillait en mouvement."]],
+"spider":[
+  ["Texture Quality","Higher can fill the graphics memory. Even Medium sometimes had trouble loading.","Plus haut, elles peuvent remplir la mémoire graphique. Même Medium se chargeait parfois mal."],
+  ["Ambient Occlusion","HBAO+: about 12% fewer frames. XeGTAO: about 14%.","HBAO+ : environ 12 % d’images en moins. XeGTAO : environ 14 %."],
+  ["Level of Detail","High: about 23% fewer frames. Medium: about 16%.","High : environ 23 % d’images en moins. Medium : environ 16 %."],
+  ["Ray Traced Reflections","The one worth having: the site advises against the other ray tracing effects.","Les seuls qui valent le coup : le site déconseille les autres effets de ray tracing."]],
+"horizon":[
+  ["Texture Quality","Higher can make an 8 GB card stutter.","Plus haut, une carte de 8 Go peut saccader."],
+  ["Clouds Quality","Very High: up to 23% fewer frames than Low in the Burning Shores expansion.","Very High : jusqu’à 23 % d’images en moins que Low dans l’extension Burning Shores."],
+  [["NVIDIA Reflex","NVIDIA Reflex"],"Stutters and fewer frames in the version tested. A newer one may have fixed it.","Des saccades et moins d’images dans la version testée. Une plus récente l’a peut-être corrigé."],
+  [["TAA","TAA"],"DLAA, or an upscaler like DLSS, looks better.","DLAA, ou un upscaler comme DLSS, est plus beau."]],
+"hzdr":[
+  ["Texture Quality","Higher can overfill the graphics memory, and the game slows down.","Plus haut, la mémoire graphique peut déborder, et le jeu ralentit."],
+  ["Shadow Quality","Medium: about 13% fewer frames than Off, but better indoors than Low.","Medium : environ 13 % d’images en moins que Off, mais plus beau que Low en intérieur."],
+  ["Level of Detail","Medium in Meridian, hard on the processor. High outdoors.","Medium à Méridian, lourde pour le processeur. High en extérieur."],
+  ["Terrain Quality","Medium keeps the marks left in the ground, almost for free. Very High: about 7% fewer frames.","Medium garde les traces au sol, presque sans rien coûter. Very High : environ 7 % d’images en moins."]],
+"kcd":[
+  ["Object Detail","Medium if your processor is the limit, above all in busy places.","Medium si c’est votre processeur qui limite, surtout dans les lieux chargés."],
+  ["Shadow Quality","The heaviest setting of the game.","Le réglage le plus lourd du jeu."],
+  ["Vegetation Detail","Medium if your processor is the limit.","Medium si c’est votre processeur qui limite."],
+  [["DLSS","DLSS"],"Quality: a steadier image and fewer trails than FSR in the test.","Quality : une image plus stable et moins de traînées que FSR dans le test."],
+  [["Experimental settings","Réglages expérimentaux"],"Leave them off: many frames for little change.","Laissez-les désactivés : beaucoup d’images perdues pour peu de changement."]],
+"shadows":[
+  ["Terrain Quality","Fewer frames after loading a save? Change it, then set it back: that fixed it in the version tested.","Moins d’images après un chargement ? Changez-le, puis remettez-le : ça suffisait dans la version testée."],
+  [["Dynamic Resolution","Dynamic Resolution"],"25–44%: helps to stay at 60 FPS, but villages can still drop.","25–44 % : aide à rester à 60 FPS, mais ça peut encore chuter dans les villages."],
+  [["DLSS","DLSS"],"Presets J and K: trails behind particles, and about 7% fewer frames.","Presets J et K : des traînées derrière les particules, et environ 7 % d’images en moins."],
+  [["Frame Generation","Frame Generation"],"Only from 50–60 real FPS, and with graphics memory to spare.","Seulement à partir de 50–60 FPS réels, et s’il reste de la mémoire graphique."]],
+"crimson":[
+  ["Displacement Scale","On: glitches in motion, and 2 to 3% fewer frames.","On : des défauts en mouvement, et 2 à 3 % d’images en moins."],
+  ["Lighting Quality","Ultra or Cinematic: sharper reflections in water. Max: steadier light indoors, still flickers outdoors.","Ultra ou Cinematic : reflets plus nets dans l’eau. Max : plus stable en intérieur, scintille encore dehors."],
+  ["Decorative Meshes","Off: fewer things pop up close to you. Almost no change in frames.","Off : moins d’objets qui surgissent près de vous. Presque autant d’images."],
+  [["DLSS, FSR or XeSS","DLSS, FSR ou XeSS"],"DLSS 4: less noise with ray tracing. 4.5: better particles. XeSS (DP4a) looked worse than FSR 3.","DLSS 4 : moins de bruit en ray tracing. 4.5 : de meilleures particules. XeSS (DP4a) : moins beau que FSR 3."],
+  [["Ray Reconstruction","Ray Reconstruction"],"Preset E: less noise than D, and more frames on an RTX 4070 SUPER. Still heavy.","Preset E : moins de bruit que D, et plus d’images sur une RTX 4070 SUPER. Reste lourd."]],
+"bf6":[
+  ["Texture Quality","Low if it stutters with 8 GB. The test used Low.","Low si ça saccade avec 8 Go. Le test utilisait Low."],
+  ["Effects Quality","Low: fewer particles, with little visible change.","Low : moins de particules, sans grande différence visible."],
+  ["Sun Shadow Quality","Medium: about 4% fewer frames than Low, in a heavy scene.","Medium : environ 4 % d’images en moins que Low, dans une scène lourde."],
+  ["Screen Space AO and GI","GTAO costs fewer frames than SSGI.","GTAO coûte moins d’images que SSGI."]],
+"gtaenh":[
+  ["High Resolution Shadows","On: about 13% fewer frames than Very High shadows without it.","On : environ 13 % d’images en moins que des ombres Very High sans lui."],
+  ["Post FX","Ultra: about 16% fewer frames than Normal. High keeps the glow of lights.","Ultra : environ 16 % d’images en moins que Normal. High garde le halo des lumières."],
+  ["Ray Traced Reflections","High: 6 to 10% fewer frames. Ultra: up to 25%.","High : 6 à 10 % d’images en moins. Ultra : jusqu’à 25 %."],
+  ["Ray Traced Global Illumination","High or Very High: about 16% fewer frames. Ultra: 43%.","High ou Very High : environ 16 % d’images en moins. Ultra : 43 %."]],
+"fh6":[
+  ["Environment Texture Quality","Ultra if your card has 12 GB.","Ultra si votre carte a 12 Go."],
+  ["Particle Effects Quality","No more rain or snow? Set it to Ultra, then back.","Plus de pluie ni de neige ? Mettez Ultra, puis revenez."],
+  [["Ray tracing: your choice","Ray tracing : à vous de voir"],"Better light in tunnels and on shaded roads, but some noise and a busier graphics card.","Une lumière plus belle dans les tunnels et à l’ombre, mais du bruit et une carte graphique plus chargée."],
+  [["DLSS 4.5 or TAA","DLSS 4.5 ou TAA"],"Fewer trails behind cars. DLSS 4.5: up to 37% fewer frames on an RTX 3060 Ti.","Moins de traînées derrière les voitures. DLSS 4.5 : jusqu’à 37 % d’images en moins sur une RTX 3060 Ti."]],
+"re9":[
+  ["Hair Strands","On: about 9% fewer frames, and more graphics memory used.","On : environ 9 % d’images en moins, et plus de mémoire graphique utilisée."],
+  ["Mesh Quality","Low: steadier frames in detailed places like Raccoon City.","Low : des images plus régulières dans les lieux détaillés comme Raccoon City."],
+  ["Screen Space Reflections","On: up to 13% fewer frames, and visible noise without ray tracing.","On : jusqu’à 13 % d’images en moins, et du bruit visible sans ray tracing."],
+  ["Shadow Quality","Max: can take over 1 GB more graphics memory, with less steady frames.","Max : peut prendre plus de 1 Go de mémoire graphique en plus, avec des images moins régulières."]],
+"ds2":[
+  ["Texture Quality","High without ray tracing. Medium if it stutters.","High sans ray tracing. Medium si ça saccade."],
+  ["Reflections","High: only about 4% fewer frames than Off.","High : seulement 4 % d’images en moins que Off, environ."],
+  ["Level of Detail","Very High can overfill the graphics memory when you aim. Still stutters? Lower the textures.","Very High peut saturer la mémoire graphique quand vous visez. Ça saccade encore ? Baissez les textures."],
+  ["Cloud Quality","Very High: up to 32% fewer frames than Low. Medium still looks clean.","Very High : jusqu’à 32 % d’images en moins que Low. Medium reste propre."]],
+"indy":[
+  ["Texture Pool Size","For a card with 8 GB. Lowering the hair frees some more memory.","Pour une carte de 8 Go. Baisser les cheveux libère encore un peu de mémoire."],
+  ["Shadow Quality","Ultra: up to 18% fewer frames than Low.","Ultra : jusqu’à 18 % d’images en moins que Low."],
+  [["Full Ray Tracing: your choice","Full Ray Tracing : à vous de voir"],"Its sun shadows: about 50% fewer frames. With its reflections, turn on indirect lighting too.","Ses ombres du soleil : environ 50 % d’images en moins. Avec ses reflets, activez aussi l’éclairage indirect."],
+  [["Frame Generation: your choice","Frame Generation : à vous de voir"],"Can look smoother, but a slower response and more graphics memory used.","Peut être plus fluide, mais la réponse est plus lente et la mémoire graphique plus remplie."]],
+"sh2":[
+  ["Ray Tracing","On: better reflections and light, but far fewer frames. Off keeps a simpler version (Lumen).","On : reflets et lumière plus beaux, mais bien moins d’images. Off garde une version plus simple (Lumen)."],
+  ["Shadow Quality","Low: more frames, but the light and fog lose a little quality.","Low : plus d’images, mais la lumière et le brouillard perdent un peu en qualité."],
+  ["Texture Quality","High nearly fills 8 GB in 1440p.","High remplit presque 8 Go en 1440p."],
+  ["Shaders Quality","Medium: see-through things look right, without the cost of High.","Medium : ce qui est transparent s’affiche bien, sans le coût de High."]],
+"poe2":[
+  ["Lighting","Keep Shadows + GI if you have enough frames, else Shadows Only.","Gardez Shadows + GI si vous avez assez d’images, sinon Shadows Only."],
+  ["Shadow Quality","Raise it, and the sun’s shadows, only with frames to spare.","À monter, comme les ombres du soleil, seulement s’il reste des images."],
+  ["Renderer","Does it stutter? Try DirectX 12.","Ça saccade ? Essayez DirectX 12."],
+  ["Audio Channel Count","Low: a little less work for the processor.","Low : un peu moins de travail pour le processeur."]],
+"haloce":[
+  ["Global Illumination Quality","High keeps the indirect light, and costs fewer frames than Ultra.","High garde la lumière indirecte, et coûte moins d’images qu’Ultra."],
+  ["Lighting Quality","High: better shadows from nearby lights, and less noise.","High : de meilleures ombres près des lumières, et moins de bruit."],
+  ["Reflections","They cost the most in caves.","C’est dans les grottes qu’ils coûtent le plus."],
+  ["Atmospheric Quality","Low: more frames. Higher: better clouds and light through glass or water.","Low : plus d’images. Plus haut : des nuages plus beaux, et la lumière à travers le verre ou l’eau."]],
+"controlres":[
+  ["Texture Resolution","With frame generation too: Medium for a card with 12 GB.","Avec la génération d’images aussi : Medium pour une carte de 12 Go."],
+  ["Volumetric Lighting","High: only about 4% fewer frames, but hard to tell apart.","High : seulement 4 % d’images en moins environ, mais la différence se voit à peine."],
+  ["Direct Lighting","Start with this one. Indirect Lighting only with frames and graphics memory to spare.","Commencez par celui-ci. Indirect Lighting seulement s’il reste des images et de la mémoire graphique."],
+  ["DLSS Ray Reconstruction","Clearer on an RTX 40 or 50. On an RTX 20 or 30: Preset K, denoising on Medium or High.","Plus net sur une RTX 40 ou 50. Sur une RTX 20 ou 30 : Preset K, débruitage sur Medium ou High."]],
+"mafia":[
+  ["Global Illumination","High keeps the best lighting (Lumen), and costs fewer frames than Epic.","High garde la plus belle lumière (Lumen), et coûte moins d’images qu’Epic."],
+  ["Shadows","Medium: less graphics memory. High: better shadows and light rays.","Medium : moins de mémoire graphique. High : de plus belles ombres et rayons de lumière."],
+  ["Textures","Low: fewer stutters. For sharper ones, force 16x AF in your graphics card’s app.","Low : moins de saccades. Pour plus de netteté, forcez l’AF 16x dans l’appli de votre carte graphique."],
+  [["DLSS","DLSS"],"Preset E: leaves shimmer less on an RTX 30, but movement is a little blurrier.","Preset E : les feuilles scintillent moins sur une RTX 30, mais les mouvements sont un peu plus flous."]],
+"helldivers2":[
+  ["Shadow Quality","Medium: well-drawn shadows, about 4% fewer frames than Low. High: about 7%.","Medium : des ombres bien dessinées, environ 4 % d’images en moins que Low. High : environ 7 %."],
+  ["Particle Quality","High: about 21% fewer frames than Lowest. Lower stays steadier in big fights.","High : environ 21 % d’images en moins que Lowest. Plus bas, c’est plus régulier dans les gros combats."],
+  ["Reflection Quality","High: heavier, with visible mistakes in the reflections.","High : plus lourd, avec des erreurs visibles dans les reflets."],
+  ["Volumetric Fog Quality","Low keeps the mood.","Low garde l’ambiance."],
+  ["Volumetric Cloud Quality","Lowest: more frames, and hard to notice while playing.","Lowest : plus d’images, et ça se remarque à peine en jouant."]],
+"spidermanremastered":[
+  ["Texture Quality","Very High needed more graphics memory than the test’s card had.","Very High demandait plus de mémoire graphique que n’en avait la carte du test."],
+  ["Ambient Occlusion","SSAO: steadier shading than HBAO+ in the version tested.","SSAO : un ombrage plus régulier que HBAO+ dans la version testée."],
+  ["Weather Particle Quality","Low avoids clouds that cost many frames.","Low évite des nuages qui coûtent beaucoup d’images."],
+  ["Object Range","6 or 7: a fair load for a processor like the Ryzen 5 5600X.","6 ou 7 : une charge raisonnable pour un processeur comme le Ryzen 5 5600X."]],
+"eldenring":[
+  ["Ray Tracing Quality","Off: many more frames, with little change to the looks.","Off : beaucoup plus d’images, sans trop changer l’aspect du jeu."],
+  ["Volumetric Quality","High: well-drawn fog. Medium: more frames in heavy scenes.","High : un brouillard bien dessiné. Medium : plus d’images dans les scènes lourdes."],
+  [["Stutters","Saccades"],"Some come from the processor: lower settings won’t remove them.","Certaines viennent du processeur : baisser les réglages ne les enlève pas."],
+  [["More than 60 FPS","Plus de 60 FPS"],"The test used a mod that lifts the game’s limit.","Le test utilisait un mod qui enlève la limite du jeu."]],
+"liesofp":[
+  ["Shadow Quality","High: the lights stay visible, with more frames than Best.","High : les lumières restent visibles, avec plus d’images que Best."],
+  ["Texture Quality","Short of graphics memory? High with 6 to 8 GB, Medium with 4 GB.","Pas assez de mémoire graphique ? High avec 6 à 8 Go, Medium avec 4 Go."],
+  ["Effect Quality","Still drops in fights? Lower it more.","Ça chute encore en combat ? Baissez-le davantage."],
+  ["Vegetation Quality","Still drops outdoors? Lower it more, and the fog too.","Ça chute encore dehors ? Baissez-la davantage, et le brouillard aussi."],
+  ["Ambient Occlusion Quality","Try Off if your graphics card is the limit.","Essayez Off si c’est votre carte graphique qui limite."],
+  [["DLSS or FSR 2","DLSS ou FSR 2"],"On Quality: DLSS for an RTX card, FSR 2 for the others.","Sur Quality : DLSS pour une carte RTX, FSR 2 pour les autres."]],
+"shf":[
+  ["Indirect Lighting","Lumen High keeps the indirect light, with more frames than Epic.","Lumen High garde la lumière indirecte, avec plus d’images qu’Epic."],
+  ["Reflections","Lumen High keeps them, with more frames than Epic.","Lumen High les garde, avec plus d’images qu’Epic."],
+  ["Shadow Quality","Medium keeps the shadows and the fog effects, with more frames.","Medium garde les ombres et les effets de brouillard, avec plus d’images."],
+  ["Texture Quality","Medium helps against stutters.","Medium aide contre les saccades."],
+  ["Shader Quality","Medium keeps plants and objects moving, with more frames than Very High.","Medium garde les plantes et les objets en mouvement, avec plus d’images que Very High."]],
+"mw4":[
+  ["Ray Tracing","On: very heavy, with noisy reflections.","On : très lourd, avec des reflets bruités."],
+  ["Texture Resolution","Normal with texture streaming on Minimal, or Low with it on Optimized.","Normal avec le streaming des textures sur Minimal, ou Low avec Optimized."],
+  ["Shader Quality","Medium: surfaces look right. Low: more frames, and you see better.","Medium : des surfaces bien rendues. Low : plus d’images, et on voit mieux."],
+  ["Volumetric Quality","Medium: better clouds. Low: more frames for multiplayer.","Medium : de plus beaux nuages. Low : plus d’images pour le multijoueur."]],
+"townfall":[
+  ["Fog Quality","Low keeps the mood, with more frames.","Low garde l’ambiance, avec plus d’images."],
+  ["Texture Quality","Lower them if it stutters.","À baisser si ça saccade."],
+  ["Reflections","High keeps most of the detail, with more frames than Ultra.","High garde l’essentiel des détails, avec plus d’images qu’Ultra."],
+  ["Global Illumination","High keeps most of the light, with more frames than Ultra.","High garde l’essentiel de la lumière, avec plus d’images qu’Ultra."],
+  ["Ray Tracing","On: clearer reflections. Off if you need more frames.","On : des reflets plus nets. Off s’il vous faut plus d’images."]],
+"enshrouded":[
+  ["Upscaling","DLSS Quality, with these settings: about 9.4 GB of graphics memory, down from 11.4.","DLSS Quality, avec ces réglages : environ 9,4 Go de mémoire graphique, au lieu de 11,4."],
+  ["Shadows","Quality: clear shadows up close. Ultra Quality shimmers less, but can cost frames.","Quality : des ombres nettes de près. Ultra Quality scintille moins, mais peut coûter des images."],
+  ["Indirect Lighting","Balance: less noise than Performance, without the cost of the higher ones.","Balance : moins de bruit que Performance, sans le coût des niveaux au-dessus."],
+  ["Fog","Raise it if you have frames to spare.","À monter s’il vous reste des images."],
+  ["Small Foliage","Balance: the grass stays thick, with more frames.","Balance : l’herbe reste dense, avec plus d’images."]],
+"sekiro":[
+  ["Texture Quality","Max if you have graphics memory to spare.","Max s’il vous reste de la mémoire graphique."],
+  ["SSAO","Off only if you need more frames.","Off seulement s’il vous faut plus d’images."],
+  ["Shadow Quality","Medium: less detailed shadows. The frames it gives weren’t measured.","Medium : des ombres moins détaillées. Le gain d’images n’a pas été mesuré."],
+  [["60 FPS at most","60 FPS au maximum"],"The game stops there: going higher takes a mod. It runs easily on a recent PC.","Le jeu s’arrête là : il faut un mod pour aller plus haut. Il tourne sans peine sur un PC récent."]],
+"dlbeast":[
+  ["Texture Quality","A good start for a card with 8 GB. Both tests used it.","Un bon point de départ pour une carte de 8 Go. Les deux tests l’utilisaient."],
+  ["Draw Distance Multiplier","From 300 to 130: the biggest gain of all. 150 to see farther.","De 300 à 130 : le plus gros gain de tous. 150 pour voir plus loin."],
+  ["Shadow Quality","Low, with Screen Space Shadows on to keep the finest ones.","Low, avec Screen Space Shadows activé pour garder les plus fines."],
+  ["Global Illumination Quality","High costs almost no frames.","High ne coûte presque pas d’images."]],
+"stalker2":[
+  ["Texture Quality","Stutters, or textures that load late? Lower them.","Des saccades, ou des textures qui se chargent tard ? Baissez-les."],
+  ["Async Compute","Can help when the graphics card is the limit, and hurt when it’s the processor. Try both.","Peut aider quand la carte graphique limite, et gêner quand c’est le processeur. Essayez les deux."],
+  ["Shading Quality","Low removes the soft shadows in corners. Above Medium, they mostly get stronger.","Low enlève les ombres douces dans les coins. Au-dessus de Medium, elles sont surtout plus marquées."],
+  ["Global Illumination","High leaves graphics memory for High or Epic textures.","High laisse de la mémoire graphique pour des textures High ou Epic."],
+  ["Shadow Quality","Epic: about 24% fewer frames in foggy scenes. High: steadier shadows than Medium.","Epic : environ 24 % d’images en moins dans le brouillard. High : des ombres plus stables que Medium."],
+  [["NVIDIA Reflex","NVIDIA Reflex"],"Try it off if the frames aren’t steady.","Essayez sans, si les images ne sont pas régulières."]],
+"blackflag":[
+  ["Shadow Quality","Very High and Ultra High: big drops when ships collide.","Very High et Ultra High : de grosses chutes quand des navires se heurtent."],
+  [["Dynamic Resolution","Dynamic Resolution"],"In the test: 34% at most, with DLSS 4 (preset K). 25% for more frames.","Dans le test : 34 % au maximum, avec DLSS 4 (preset K). 25 % pour plus d’images."]],
+"grayzone":[
+  ["Global Illumination","Low removes the best lighting (Lumen), which shows indoors. Medium is in between.","Low enlève la plus belle lumière (Lumen), et ça se voit en intérieur. Medium est entre les deux."],
+  ["Texture Resolution","Medium: a good start with 8 GB. Not Low if textures load late.","Medium : un bon point de départ avec 8 Go. Pas Low si les textures se chargent tard."],
+  ["Reflections Quality","High adds more accurate reflections (Lumen), but costs more frames.","High ajoute des reflets plus justes (Lumen), mais coûte plus d’images."],
+  ["Foliage Quality","Low: plants close to you can look too simple.","Low : les plantes près de vous peuvent paraître trop simples."]],
+"fortnite":[
+  ["Frame Rate Limit","Near your screen’s rate, when that keeps the frames steadier.","Près de la fréquence de votre écran, quand ça rend les images plus régulières."],
+  ["Rendering Mode","Performance, with low meshes and textures: the clearest view for competition.","Performance, avec meshes et textures au plus bas : la vue la plus claire en compétition."],
+  ["NVIDIA Reflex Low Latency","Try Boost too, if it feels quicker.","Essayez aussi Boost, si ça vous paraît plus rapide."],
+  ["Visualize Sound Effects","Shows sounds on screen. With High sound quality, you hear better where they come from.","Montre les sons à l’écran. Avec le son sur High, vous entendez mieux d’où ils viennent."]]
+}

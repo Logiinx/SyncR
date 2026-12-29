@@ -1,6 +1,9 @@
-import { expect, test } from 'vitest'
-import { findGame, isChange, profilesOf, settingsFor, settingsOf, setupFor, toLower, type GameSettings } from '../src/gameSettings'
+import { expect, test, vi } from 'vitest'
+import { findGame, isChange, profilesOf, settingsFor, settingsOf, setupFor, toLower, type GameSettings, type GameTip } from '../src/gameSettings'
 import data from '../src/gameSettingsList.json'
+import allTips from '../src/gameSettingsTips.json'
+
+vi.mock('../src/i18n', () => ({})) // needs a page
 
 // The settings to lower in each game: the list itself, and finding a game in it
 
@@ -126,5 +129,30 @@ test('every game in the list is complete', () => {
       }
       if (fps) expect(fps.to > 20 && (fps.from === undefined ? fps.gain === undefined : fps.gain! > 0 && Math.abs((fps.to / fps.from - 1) * 100 - fps.gain!) < 2.5), `${game.name}: ${fps.from} to ${fps.to}, ${fps.gain}%`).toBe(true)
     })
+  }
+})
+
+test('the tips: every game has some, in both languages, short, each about a setting of its list or with a title', () => {
+  const tips = allTips as unknown as Record<string, GameTip[]>
+  expect(Object.keys(tips).sort()).toEqual(list.map((game) => game.id).sort())
+  for (const { id, rows } of list) {
+    const names = rows.map(([name]) => name)
+    expect(tips[id].length, id).toBeGreaterThan(1)
+    // One per setting or title: only the first would show
+    expect(new Set(tips[id].map(([about]) => String(about))).size, id).toBe(tips[id].length)
+    for (const [about, en, fr] of tips[id]) {
+      const where = `${id}, ${about}`
+      if (typeof about === 'string') expect(names, where).toContain(about)
+      else {
+        expect(about, where).toHaveLength(2)
+        expect(names, where).not.toContain(about[0]) // it has a line to go under
+      }
+      expect(en.length > 10 && en.length <= 105, `${where}: ${en.length}`).toBe(true)
+      expect(fr.length > 10 && fr.length <= 120, `${where}: ${fr.length}`).toBe(true)
+      expect(en + fr, where).not.toMatch(/['"]| {2}/)
+      expect(fr, where).not.toMatch(/\d (%|Go)|\d%|[^ ][:;!?]/) // French spacing
+      expect(en.match(/\d+/g)?.join(), where).toBe(fr.replace(/(\d),(\d)/g, '$1.$2').match(/\d+/g)?.join()) // the same numbers
+      expect(en.endsWith('.') && fr.endsWith('.'), where).toBe(true)
+    }
   }
 })
