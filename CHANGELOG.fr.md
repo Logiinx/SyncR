@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** Overlay de performances : chiffres de FPS restés dans le nom d’un jeu (PC uniquement)
+
 ## [3.6.2] - 2026-12-29
 
 **Application**

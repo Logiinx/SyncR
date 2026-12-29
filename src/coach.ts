@@ -29,7 +29,7 @@ export interface CoachResult {
 
 export interface CoachGame {
   exe: string // the program's file name
-  name?: string // both from its window, the first time it's played
+  name?: string // both from its window, while it's played (nameGame)
   icons?: Icons
   played?: number // when, the last time
   result?: CoachResult
@@ -106,16 +106,22 @@ export function aimHighest(exe: string, highest: boolean) {
 
 // A new game again, if it's played again
 export function forgetGame(exe: string) {
+  looks.delete(exe.toLowerCase())
   saveGames(games.filter((game) => !sameExe(game.exe, exe)))
 }
 
-export const gameName = (game: CoachGame) => game.name ?? game.exe.replace(/\.exe$/i, '')
+// Two games with one name (their windows say the same): each with its file's name behind it
+export function gameName(game: CoachGame, all: CoachGame[] = games) {
+  const file = game.exe.replace(/\.exe$/i, '')
+  const twice = all.some((other) => other.name === game.name && !sameExe(other.exe, game.exe))
+  return !game.name ? file : twice ? `${game.name} (${file})` : game.name
+}
 
 // How a game shows in every list: the coach's name and icon for it (its window's title says more than
 // its file), else the ones it was added with, else its file's name
 export function gameLook(exe: string, coach: CoachGame[], added?: { name: string; icons: Icons }) {
   const known = coach.find((game) => sameExe(game.exe, exe))
-  return { name: known?.name ?? added?.name ?? gameName({ exe }), icons: { ...added?.icons, ...known?.icons } }
+  return { name: known?.name ? gameName(known, coach) : added?.name ?? gameName({ exe }), icons: { ...added?.icons, ...known?.icons } }
 }
 
 const goalOf = (game: CoachGame) => (game.highest ? 'highest' : `${settings.least}-${settings.ideal}`)
@@ -235,20 +241,36 @@ export function coachConfig() {
 }
 
 // Its name and icon, taken while it runs: its window's title first, as a game's file often has a code
-// name or none ("PathOfExileSteam"). A few tries (its window may have no title yet), as it reads every
-// open app's file.
-const TRIES = 5
-const tries = new Map<string, number>()
+// name or none ("PathOfExileSteam"). Looked at a few times each time SyncR runs: its window may have no
+// title yet, or a title with live numbers in it. No more, as each look reads every open app's file.
+const LOOKS = 5
+const looks = new Map<string, number>() // by its file, in lower case
 
 async function nameGame(exe: string) {
-  const game = games.find((game) => sameExe(game.exe, exe))
-  if (!game || (game.name && Object.keys(game.icons ?? {}).length)) return
-  const tried = tries.get(game.exe) ?? 0
-  if (tried >= TRIES) return
-  tries.set(game.exe, tried + 1)
+  const looked = looks.get(exe.toLowerCase()) ?? 0
+  if (looked >= LOOKS) return
+  looks.set(exe.toLowerCase(), looked + 1)
   const { apps } = await askOpenApps()
   const app = apps.find((app) => sameExe(app.exe, exe))
-  if (app) saveGames(games.map((game) => (sameExe(game.exe, exe) ? { ...game, name: app.title.trim() || app.name, icons: app.icons } : game)))
+  const game = games.find((game) => sameExe(game.exe, exe))
+  if (!app || !game) return
+  const name = nameFrom(game.name, app)
+  const icons = Object.keys(game.icons ?? {}).length ? game.icons : app.icons
+  if (name !== game.name || icons !== game.icons) saveGames(games.map((other) => (other === game ? { ...game, name, icons } : other)))
+}
+
+// What its title says now against the name kept so far: only the start they share stays, "Americas | larp"
+// of "Americas | larp 35 fps 28.6 ms/frame". They share nothing: another window ("Loading"), the name
+// stays; or a title that starts with a live number: its program's own name.
+export function nameFrom(kept: string | undefined, { title, name }: { title: string; name: string }) {
+  const now = title.trim()
+  if (!kept) return now || name
+  if (!now) return kept
+  const [before, words] = [kept.split(/\s+/), now.split(/\s+/)]
+  const changed = before.findIndex((word, index) => word !== words[index])
+  if (changed < 0) return kept
+  if (changed === 0) return /\d/.test(before[0]) && /\d/.test(words[0]) ? name : kept
+  return before.slice(0, changed).join(' ').replace(/[\s|:·•,;([{–—-]+$/, '') || kept
 }
 
 // The icon sizes the list misses (SyncR's scale or a screen changed), for the games running now

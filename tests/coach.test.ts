@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (_: string, run: typeof 
 const stored = new Map<string, string>([['syncr.coachGames', '[{"exe":"Old.exe","found":true,"quiet":true,"last":{"verdict":"heavy","shown":70}},{"broken":1},null]']])
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
-const { FAR, IDEAL, LEAST, aimHighest, coachConfig, forgetGame, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
+const { FAR, IDEAL, LEAST, aimHighest, coachConfig, forgetGame, gameLook, gameName, nameFrom, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
 
 const report = (more: object) => ({ exe: 'Game.exe', verdict: null, shown: 0, load: 0, held: null, minutes: 1, found: false, closed: false, told: false, ...more })
 const after = (...reports: object[]) => reports.reduce<ReturnType<typeof withReport>>((list, more) => withReport(list, report(more)), [])[0]
@@ -151,6 +151,47 @@ test('its page changes what Rust gets', async () => {
   sent = 0
   forgetGame('game.exe')
   expect([sent, kept().map((game: { exe: string }) => game.exe)]).toEqual([1, ['Old.exe']])
+})
+
+test('a name keeps only what its title always says', () => {
+  const after = (...titles: string[]) => titles.reduce<string | undefined>((kept, title) => nameFrom(kept, { title, name: 'larp' }), undefined)
+  const live = (fps: number, ms: number) => `Americas | larp ${fps} fps ${ms} ms/frame 6746 draws/frame`
+  expect(after(live(35, 28.6), live(35, 28.4), live(60, 16.6))).toBe('Americas | larp')
+  expect(after(live(35, 28.6), live(60, 16.6), live(35, 28.6), '')).toBe('Americas | larp')
+  expect(after('Game - Level 1', 'Game - Menu')).toBe('Game')
+  expect(after('Game [35fps]', 'Game [60fps]')).toBe('Game')
+  // Always the same, a number of its own included
+  expect(after(' Path of Exile 2 ', 'Path of Exile 2')).toBe('Path of Exile 2')
+  expect(after('S.T.A.L.K.E.R. 2: Heart', 'S.T.A.L.K.E.R. 2: Heart')).toBe('S.T.A.L.K.E.R. 2: Heart')
+  // Nothing in common: another window, or it starts with the live number
+  expect(after('My Game', 'Loading')).toBe('My Game')
+  expect(after('35 fps | Game', '60 fps | Game', '61 fps | Game')).toBe('larp')
+  expect(after('')).toBe('larp')
+})
+
+test('two games with one name say which is which', () => {
+  const [larp, tequila, other] = [{ exe: 'larp.exe', name: 'Americas' }, { exe: 'Tequila.exe', name: 'Americas' }, { exe: 'other.exe' }]
+  const names = (...all: { exe: string; name?: string }[]) => all.map((game) => gameName(game, all))
+  expect(names(larp, tequila, other)).toEqual(['Americas (larp)', 'Americas (Tequila)', 'other'])
+  expect(names(larp, other, { exe: 'third.exe' })).toEqual(['Americas', 'other', 'third'])
+  expect(gameLook('LARP.exe', [larp, tequila]).name).toBe('Americas (larp)')
+  expect(gameLook('other.exe', [larp, other], { name: 'Added', icons: {} }).name).toBe('Added')
+})
+
+test('a live title is corrected while the game is played, and again once deleted', async () => {
+  startCoach(() => {})
+  const kept = () => JSON.parse(stored.get('syncr.coachGames')!).find((game: { exe: string }) => game.exe === 'live.exe')
+  const play = async (title: string, name: string) => {
+    open.apps = [{ exe: 'live.exe', name: 'live', title, icons: { 20: 'data:image/png,a' } }]
+    tell({ payload: report({ exe: 'live.exe' }) })
+    await vi.waitFor(() => expect(kept()?.name).toBe(name))
+  }
+  await play('Live 35 fps', 'Live 35 fps')
+  await play('Live 60 fps', 'Live')
+  for (let i = 0; i < 6; i++) await play('Live 60 fps', 'Live') // past the looks it takes
+  forgetGame('LIVE.exe')
+  await play('Live 40 fps', 'Live 40 fps')
+  forgetGame('live.exe')
 })
 
 test('no keys, no words about them', () => {
