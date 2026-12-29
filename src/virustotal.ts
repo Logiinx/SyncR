@@ -6,6 +6,7 @@ import { subscribe as onLanguageChange, t } from './i18n'
 import { read, write } from './localState'
 import { isPcApp } from './platform'
 import { VIRUSTOTAL_SECRET, getSecret, setSecret } from './secrets'
+import { setVirusTotalListShown } from './virustotalCards'
 
 // The VirusTotal module (PC), the main window's side: its settings (Settings → VirusTotal), the
 // user's key, and "Analyze with VirusTotal" in Explorer's menu. The lookup, the upload and the small
@@ -91,6 +92,8 @@ export function startVirusTotal() {
   update({ hasKey: getSecret(VIRUSTOTAL_SECRET) !== null })
   onLockChange(send)
   onLanguageChange(() => current.on && updateMenu())
+  // A page that crashed or reloaded with Settings' list open never said it was gone (VirusTotalFiles.tsx)
+  setVirusTotalListShown(false)
   send()
   if (current.on) updateMenu()
 }
