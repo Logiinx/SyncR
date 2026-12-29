@@ -4,6 +4,14 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** VirusTotal: “Try again” could show the old result of a replaced file (PC only)
+- **Fixed:** VirusTotal: a check still running could show as failed (PC only)
+- **Small fixes:** VirusTotal: no upload stuck at 100%, no missing result card (PC only)
+
+**Video** (PC only)
+- **Small fixes:** YouTube’s thin progress line in place, pictures in the player’s Moments list
+
 ## [3.6.1] - 2026-12-29
 
 **App**

@@ -4,6 +4,14 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** VirusTotal : « Réessayer » pouvait montrer l’ancien résultat d’un fichier remplacé (PC uniquement)
+- **Corrigé :** VirusTotal : une analyse encore en cours pouvait s’afficher en échec (PC uniquement)
+- **Petites corrections :** VirusTotal : plus d’envoi bloqué à 100 %, ni de résultat sans notification (PC uniquement)
+
+**Vidéo** (PC uniquement)
+- **Petites corrections :** fine ligne de progression bien placée sur YouTube, images dans la liste Moments du lecteur
+
 ## [3.6.1] - 2026-12-29
 
 **Application**
