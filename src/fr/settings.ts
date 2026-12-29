@@ -568,6 +568,7 @@ export const settings = {
   'Lower the graphics a lot.': 'Baissez beaucoup les graphismes.',
   'Lower the graphics step by step.': 'Baissez les graphismes cran par cran.',
   'In this game, at most:': 'Dans ce jeu, au maximum :',
+  'By SaveMyFrames.com · all of them in SyncR': 'Par SaveMyFrames.com · tous dans SyncR',
   'By SaveMyFrames.com': 'Par SaveMyFrames.com',
   'Held back by the processor': 'Freiné par le processeur',
   'Lower graphics won’t help much. Try view distance, crowds or physics.': 'Baisser les graphismes n’aidera pas beaucoup. Essayez la distance d’affichage, les foules ou la physique.',

@@ -208,7 +208,7 @@ test('a game whose settings are known gets its own advice', async () => {
   start({ payload: 'ELDENRING.exe' })
   await vi.waitFor(() => expect(sent).toBe(1))
   const [{ exe, by, says }] = coachConfig().advice
-  expect([exe, by, Object.keys(says)]).toEqual(['eldenring.exe', 'By SaveMyFrames.com', ['heavy', 'heavyFar', 'faster']])
+  expect([exe, by, Object.keys(says)]).toEqual(['eldenring.exe', 'By SaveMyFrames.com · all of them in SyncR', ['heavy', 'heavyFar', 'faster']])
   expect(says.heavy).toEqual(['Lower the graphics a little. In this game, at most:', [['Shadow Quality', 'High'], ['Volumetric Quality', 'High'], ['Effects Quality', 'Medium'], ['Lighting Quality', 'Low']]])
   expect(says.heavyFar).toEqual(['Lower the graphics a lot. In this game, at most:', [['Shadow Quality', 'Medium'], ['Volumetric Quality', 'Medium'], ['Effects Quality', 'Medium'], ['Lighting Quality', 'Low']]])
   // Rust takes them for the same messages

@@ -245,13 +245,13 @@ async function readSettings(exe: string) {
 }
 
 // What the box says in such a game, in place of "shadows first…". "At most": SyncR can't see the
-// settings you have, yours may be lower already.
+// settings you have, yours may be lower already. All of them: GameSettingsWindow.tsx.
 function advice() {
   const inGame = (text: string) => `${text} ${t('In this game, at most:')}`
   const [little, lot, steps] = [inGame(t('Lower the graphics a little.')), inGame(t('Lower the graphics a lot.')), inGame(t('Lower the graphics step by step.'))]
   return [...played].flatMap(([exe, game]) => {
     const [few, most] = [toLower(game, false), toLower(game, true)]
-    return few.length && most.length ? [{ exe, by: t('By SaveMyFrames.com'), says: { heavy: [little, few], heavyFar: [lot, most], faster: [steps, most] } }] : []
+    return few.length && most.length ? [{ exe, by: t('By SaveMyFrames.com · all of them in SyncR'), says: { heavy: [little, few], heavyFar: [lot, most], faster: [steps, most] } }] : []
   })
 }
 

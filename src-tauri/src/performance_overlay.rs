@@ -2120,11 +2120,12 @@ mod tests {
     let row = |name: &str, value: &str| (name.to_string(), value.to_string());
     let rows = vec![row("Shadow Quality", "High"), row("Real-Time Reflections Quality of Every Water Surface", "Very High")];
     let text = "Baissez beaucoup les graphismes. Dans ce jeu, au maximum :";
-    let known = painter.say(&Say { title: "Trop lourd".into(), text: text.into(), rows, by: "Par SaveMyFrames.com".into(), foot: "Au moins 90 · Ctrl+Alt+T : terminer".into() }).unwrap();
+    let known = painter.say(&Say { title: "Trop lourd".into(), text: text.into(), rows, by: "Par SaveMyFrames.com · tous dans SyncR".into(), foot: "Au moins 90 · Ctrl+Alt+T : terminer".into() }).unwrap();
     assert!(parts(&known) == [Part::Title, Part::Text, Part::Text, Part::Row, Part::Row, Part::Foot, Part::Foot], "{}", known.len());
     assert_eq!((known[3].text.as_str(), known[3].value.as_str(), known[4].value.as_str()), ("Shadow Quality", "High", "Very High"));
     let cut = painter.text(&known[4].text, &painter.row).unwrap().width + painter.text("Very High", &painter.strong).unwrap().width + SAY_ROW_BETWEEN;
     assert!(known[4].text.starts_with("Real-Time Ref") && known[4].text.ends_with('…') && cut <= OPEN_WIDTH && cut > OPEN_WIDTH - 14.0, "{} {cut}", known[4].text);
+    assert!(painter.wrap("By SaveMyFrames.com · all of them in SyncR", painter.format(Part::Foot)).unwrap().len() == 1);
     let every = details(&COUNT, &Limits::default(), None, &hardware(62.0), &ALL, &config);
     for corner in [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight] {
       // 24 for the line, 7 + 6 around, then its lines and the 5 over the last
