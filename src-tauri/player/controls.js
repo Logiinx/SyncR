@@ -2688,6 +2688,8 @@ function playerControls(env, media) {
       video.removeEventListener(kind, passOn)
       next.addEventListener(kind, passOn)
     }
+    lineMoves.unobserve(video)
+    lineMoves.observe(next) // also places the line now
     video = next
     if (sound?.source) {
       sound.source.disconnect()
