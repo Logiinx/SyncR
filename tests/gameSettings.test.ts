@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { findGame, settingsFor, settingsOf, toLower, type GameSettings } from '../src/gameSettings'
+import { findGame, isChange, profilesOf, settingsFor, settingsOf, setupFor, toLower, type GameSettings } from '../src/gameSettings'
 import data from '../src/gameSettingsList.json'
 
 // The settings to lower in each game: the list itself, and finding a game in it
@@ -77,6 +77,29 @@ test('what to lower first: up to 4, shadows, then fog and effects', () => {
           if (words.includes(from) && words.includes(value)) expect(words.indexOf(value), `${game.name}, ${name}: ${from} to ${value}`).toBeLessThan(words.indexOf(from))
         }
       }
+    }
+  }
+})
+
+test('what to change from the highest settings', () => {
+  const setting = (from: string, ...to: string[]) => isChange({ name: '', from, to: to.map((text) => ({ text, tested: true })) })
+  expect(setting('Ultra', 'High')).toBe(true)
+  expect(setting('Ultra', 'Ultra')).toBe(false)
+  expect(setting('Ultra', 'High', 'Ultra')).toBe(true) // the lower one is fine too
+  expect(setting('', 'Quality')).toBe(true) // the highest isn't known
+  expect(setting('Default')).toBe(false) // your choice
+})
+
+test('each profile can be picked with each ray tracing mode, with the same settings in the same order', () => {
+  for (const game of list) {
+    const { profiles, rays } = profilesOf(game)
+    for (const ray of rays) {
+      const names = profiles.map((profile) => {
+        const setup = setupFor(game, profile, ray)
+        expect(setup, `${game.name}, ${profile}, ${ray}`).toBeGreaterThanOrEqual(0)
+        return settingsOf(game, setup).map(({ name }) => name).join()
+      })
+      expect(new Set(names).size, game.name).toBe(1)
     }
   }
 })

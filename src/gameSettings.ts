@@ -67,6 +67,13 @@ export function settingsOf({ setups, rows }: GameSettings, setup: number): GameS
   return rows.filter(([, , , , ray]) => !(ray && off)).map(([name, from, to, note]) => ({ name, from: here(from), to: choices(here(to)), note: (note && here(note)) || undefined }))
 }
 
+// Something to change from the highest settings (also when those aren't known), not to leave as it is
+export const isChange = ({ from, to }: GameSetting) => to.length > 0 && !(to.length === 1 && to[0].text === from)
+
+// What a game's setups let you pick, in the list's order: every profile exists with every ray tracing mode
+export const profilesOf = ({ setups }: GameSettings) => ({ profiles: [...new Set(setups.map(({ profile }) => profile))], rays: [...new Set(setups.map(({ ray }) => ray))] })
+export const setupFor = ({ setups }: GameSettings, profile: GameSetup['profile'], ray: GameSetup['ray']) => setups.findIndex((setup) => setup.profile === profile && setup.ray === ray)
+
 // "Medium* or High": the star is the tested one. "High or above" is one choice.
 function choices(value: string) {
   if (!value) return []

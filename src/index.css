@@ -11171,6 +11171,173 @@ button {
   line-height: 17px;
 }
 
+/* What to choose in a game's settings (GameSettingsWindow.tsx, mockup game-settings.html, B): the switches
+   stay at the top, the list scrolls under them with its columns' names stuck to its top */
+.dialog.game-settings {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.game-settings > .dialog-head {
+  align-items: center;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+
+.game-settings > .dialog-head h2 {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.game-settings > .dialog-head .close-button {
+  margin-block: 0;
+}
+
+.game-settings-switches {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.game-settings-list {
+  min-height: 0;
+  margin: 0 -20px;
+  padding: 0 14px 6px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border-top: 1px solid var(--border);
+}
+
+.game-settings-pc {
+  margin: 12px 6px 0;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--bg);
+  line-height: 20px;
+}
+
+.game-settings-pc b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-settings-pc .gain {
+  margin-left: 8px;
+  color: var(--text-green);
+}
+
+.game-settings-pc .how {
+  margin-left: 8px;
+  color: var(--text-dim);
+}
+
+.game-settings-pc small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+
+.game-settings-pc dl {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.game-settings-pc dl > div {
+  display: flex;
+  gap: 10px;
+}
+
+.game-settings-pc dt {
+  flex: 0 0 100px;
+  color: var(--text-dim);
+}
+
+.game-settings-pc dd {
+  margin: 0;
+}
+
+.game-settings-head,
+.game-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 132px;
+  gap: 0 12px;
+  padding: 7px 6px;
+  line-height: 18px;
+}
+
+.game-settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-top: 4px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-overlay);
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+
+.game-settings-head b {
+  grid-column: 1 / -1;
+  margin-bottom: 5px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.game-setting {
+  border-radius: 4px;
+}
+
+.game-setting:nth-child(even) {
+  background: rgb(255 255 255 / 3.5%);
+}
+
+.game-setting:hover {
+  background: var(--hover);
+}
+
+.game-setting b {
+  font-weight: 600;
+}
+
+.game-setting .dim {
+  color: var(--text-dim);
+}
+
+.game-setting .other {
+  color: var(--text-gray);
+}
+
+/* What changes between the two profiles */
+.game-setting i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  border-radius: 3px;
+  background: var(--text-blue);
+  vertical-align: 2px;
+}
+
+.game-setting small {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  line-height: 16px;
+}
+
+.dialog .game-settings-list > p {
+  margin: 10px 6px 8px;
+  font-size: 0.85em;
+}
+
 /* "Add app…" (AddAppWindow.tsx, mockup add-app-window.html B): a search box, the running apps on
    two lines each, "Choose a file…" at the bottom. One height, so searching never moves it. */
 .dialog.add-app {

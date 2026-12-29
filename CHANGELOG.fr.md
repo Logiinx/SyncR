@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Nouveau :** Overlay de performances : vos sessions d’un jeu, dessinées, dans Vos jeux (PC uniquement)
+- **Nouveau :** Overlay de performances : réglages conseillés pour 43 jeux, dans Vos jeux (PC uniquement)
 - **Nouveau :** Purificateur d’air : des programmes (vitesse 2, 30 min, éteint) : « Programme… » près de la minuterie, téléphone aussi
 - **Nouveau :** Purificateur d’air : sa télécommande aussi en haut de SyncR, celle de la barre des tâches facultative (PC uniquement)
 - **Amélioré :** Overlay de performances : le coach dit quoi baisser en premier, réglage par réglage dans 43 jeux (PC uniquement)
