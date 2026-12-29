@@ -31,6 +31,8 @@ mod performance_overlay;
 #[cfg(windows)]
 mod performance_record;
 #[cfg(windows)]
+mod performance_sessions;
+#[cfg(windows)]
 mod problem_log;
 #[cfg(windows)]
 mod quick_card;
@@ -802,6 +804,8 @@ pub fn run() {
       performance_overlay::performance_recordings,
       performance_overlay::performance_recordings_open,
       performance_overlay::performance_recordings_delete,
+      performance_overlay::performance_sessions,
+      performance_overlay::performance_session_line,
       problem_log::note_problem,
       widget_menu::widget_menu,
       widget_menu::hardware_graph_apps,

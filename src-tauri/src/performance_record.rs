@@ -199,7 +199,7 @@ impl Session {
 // "<moved>:<kept>:<new ones>". Read back: the ones before without their first <moved>, of which <kept>
 // stay, then the new ones.
 #[derive(Default)]
-struct Waits(Vec<u32>);
+pub struct Waits(Vec<u32>);
 
 impl Waits {
   fn write(&mut self, waits: &[u32]) -> String {
@@ -210,12 +210,22 @@ impl Waits {
     self.0 = waits.to_vec();
     format!("{moved}:{kept}:{}", new.join(","))
   }
+
+  // One of those lines read back. None: it isn't one.
+  pub fn read(&mut self, written: &str) -> Option<&[u32]> {
+    let mut parts = written.splitn(3, ':');
+    let (moved, kept): (usize, usize) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+    let new = parts.next()?.split(',').filter(|wait| !wait.is_empty()).map(|wait| wait.parse().ok()).collect::<Option<Vec<u32>>>()?;
+    let stays = self.0.get(moved..moved.checked_add(kept)?)?;
+    self.0 = [stays, &new].concat();
+    Some(&self.0)
+  }
 }
 
 // --- The files ---
 
 // Only those made here: a text file named after a moment, "2026-12-27 21-14-03 Game.txt"
-fn recordings(folder: &Path) -> Vec<(String, PathBuf, u64)> {
+pub fn recordings(folder: &Path) -> Vec<(String, PathBuf, u64)> {
   let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
   let mut files: Vec<_> = entries
     .flatten()
@@ -230,7 +240,7 @@ fn recordings(folder: &Path) -> Vec<(String, PathBuf, u64)> {
   files
 }
 
-fn game_of(name: &str) -> Option<&str> {
+pub fn game_of(name: &str) -> Option<&str> {
   let (when, game) = name.strip_suffix(".txt")?.split_at_checked(20)?;
   let fits = when.bytes().zip("0000-00-00 00-00-00 ".bytes()).all(|(is, like)| if like == b'0' { is.is_ascii_digit() } else { is == like });
   (fits && !game.is_empty()).then_some(game)
@@ -305,32 +315,26 @@ mod tests {
     }
   }
 
-  fn read(before: &[u32], written: &str) -> Vec<u32> {
-    let parts: Vec<&str> = written.split(':').collect();
-    let (moved, kept): (usize, usize) = (parts[0].parse().unwrap(), parts[1].parse().unwrap());
-    let new = parts[2].split(',').filter(|wait| !wait.is_empty()).map(|wait| wait.parse::<u32>().unwrap());
-    before[moved..].iter().take(kept).copied().chain(new).collect()
-  }
-
   #[test]
   fn waits_come_back_the_same() {
     // A game's waits, each tenth: even, uneven, with a long one that fills several, and nothing
     let game: Vec<u32> = (0..600u32).map(|step| match step { 200..=207 => 7431, 300..=330 => 0, 400..=600 => 62, _ => 60 + step * 7919 % 23 }).collect();
-    let (mut waits, mut before) = (Waits::default(), Vec::new());
+    let (mut waits, mut back) = (Waits::default(), Waits::default());
     let mut end = 100;
     for turn in 0..90 {
       let mut now = game[end - 100..end].to_vec();
       now[99] = now[99].saturating_sub(turn % 3); // not over yet
       let written = waits.write(&now);
-      assert_eq!(read(&before, &written), now, "{written}");
+      assert_eq!(back.read(&written), Some(&now[..]), "{written}");
       assert!(turn == 0 || written.split(',').count() <= 12, "{written}");
-      before = now;
       end += 5 + (turn as usize) % 2;
     }
     for odd in [&[][..], &[5, 5, 5], &[5], &[]] {
       let written = waits.write(odd);
-      assert_eq!(read(&before, &written), odd, "{written}");
-      before = odd.to_vec();
+      assert_eq!(back.read(&written), Some(odd), "{written}");
+    }
+    for wrong in ["", "0:0", "0:9:1", "9:0:1", "0:0:x", "-1:0:1", "1:18446744073709551615:"] {
+      assert_eq!(back.read(wrong), None, "{wrong}");
     }
   }
 

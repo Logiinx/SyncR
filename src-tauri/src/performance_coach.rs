@@ -290,36 +290,51 @@ const STUTTER_AROUND: usize = 10; // tenths before and after one that say what i
 const STUTTER_LONG: u32 = 1000; // tenths of a ms: from then on, one wait can fill several tenths
 const STUTTERS_LAST: Duration = Duration::from_secs(300); // of play: many games stutter at first, then calm down by themselves
 
-// Whether the game stutters, from the longest wait in each tenth of a second
+// The stutters of a game, each one once, though every count brings the last 10 s again (also for your
+// sessions, performance_sessions.rs)
 #[derive(Default)]
-struct Stutters {
+pub struct StutterReader {
   since: Option<Instant>, // read up to there
   last: Option<Instant>,
-  seen: VecDeque<(Duration, u32)>, // how many, when, in time played
-  began: Option<Duration>, // it stutters since then, in time played
 }
 
-impl Stutters {
-  // waits: the last 10 s, in tenths of a ms (0: nothing), the newest last and not over yet. together: the
-  // pictures of each real frame, generated ones included, which share its wait (frames.rs).
-  fn add(&mut self, at: Instant, played: Duration, waits: &[u32], together: u32) {
+impl StutterReader {
+  // The new ones: how long before this count. None: not read this time. waits: the last 10 s, in tenths of
+  // a ms (0: nothing), the newest last and not over yet. together: the pictures of each real frame,
+  // generated ones included, which share its wait (frames.rs).
+  pub fn read(&mut self, at: Instant, waits: &[u32], together: u32) -> Option<Vec<Duration>> {
     // A loading screen, or back from another window: what came before isn't play
     let stopped = self.last.is_none_or(|last| at.saturating_duration_since(last) > LIMIT_PAUSE);
     self.last = Some(at);
     let Some(since) = self.since.filter(|_| !stopped) else {
       self.since = Some(at);
-      return;
+      return None;
     };
     let passed = at.saturating_duration_since(since);
     if passed < STUTTERS_EVERY {
-      return;
+      return None;
     }
     let steps = (passed.as_millis() / 100) as usize;
     self.since = Some(since + Duration::from_millis(steps as u64 * 100)); // the rest is for the next read
     // The last second is for the next read too: what comes after it isn't known yet
     let end = waits.len().saturating_sub(STUTTER_AROUND);
-    let count = (end.saturating_sub(steps)..end).filter(|step| stutter_ends(waits, together, *step)).count() as u32;
-    self.seen.push_back((played, count));
+    let ago = |step: usize| Duration::from_millis((waits.len() - step) as u64 * 100);
+    Some((end.saturating_sub(steps)..end).filter(|step| stutter_ends(waits, together, *step)).map(ago).collect())
+  }
+}
+
+// Whether the game stutters, from the longest wait in each tenth of a second
+#[derive(Default)]
+struct Stutters {
+  reader: StutterReader,
+  seen: VecDeque<(Duration, u32)>, // how many, when, in time played
+  began: Option<Duration>, // it stutters since then, in time played
+}
+
+impl Stutters {
+  fn add(&mut self, at: Instant, played: Duration, waits: &[u32], together: u32) {
+    let Some(new) = self.reader.read(at, waits, together) else { return };
+    self.seen.push_back((played, new.len() as u32));
     while self.seen.front().is_some_and(|first| played.saturating_sub(first.0) >= STUTTERS_OVER) {
       self.seen.pop_front();
     }

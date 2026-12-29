@@ -101,6 +101,8 @@ fn main() {
     "performance_recordings",
     "performance_recordings_open",
     "performance_recordings_delete",
+    "performance_sessions",
+    "performance_session_line",
     "note_problem",
     "widget_menu",
     "hardware_graph_apps",

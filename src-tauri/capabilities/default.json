@@ -81,6 +81,8 @@
     "allow-performance-recordings",
     "allow-performance-recordings-open",
     "allow-performance-recordings-delete",
+    "allow-performance-sessions",
+    "allow-performance-session-line",
     "allow-note-problem",
     "allow-google-sign-in",
     "allow-protect-secret",

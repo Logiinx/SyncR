@@ -41,6 +41,7 @@ use crate::mouse_battery::gdi::Canvas;
 use crate::performance_coach::{Limit, Limits};
 use crate::performance_coach_box::{self as coach, Say, Talk};
 use crate::performance_record::{self as record, Recorder, Said as Noted, Sample};
+use crate::performance_sessions as sessions;
 use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, other_monitor, whole_area};
 use crate::window_layout::{class_name, program};
 use std::cell::RefCell;
@@ -345,6 +346,20 @@ pub async fn performance_recordings_open(app: tauri::AppHandle) -> Result<(), St
 pub async fn performance_recordings_delete(app: tauri::AppHandle, game: Option<String>) -> Result<(), String> {
   let folder = recordings_folder(&app)?;
   crate::phone_service::off_main(move || record::delete(&folder, game.as_deref()).map_err(|e| e.to_string())).await?
+}
+
+// Your sessions of a game (performance_sessions.rs, gameSessions.ts). exe: its file name.
+#[tauri::command]
+pub async fn performance_sessions(app: tauri::AppHandle, exe: String) -> Result<Vec<sessions::Run>, String> {
+  let folder = recordings_folder(&app)?;
+  crate::phone_service::off_main(move || sessions::runs(&folder, &exe)).await
+}
+
+// The line of some of its runs, by the names `performance_sessions` gave
+#[tauri::command]
+pub async fn performance_session_line(app: tauri::AppHandle, files: Vec<String>) -> Result<Vec<sessions::Line>, String> {
+  let folder = recordings_folder(&app)?;
+  crate::phone_service::off_main(move || sessions::lines(&folder, &files)).await
 }
 
 #[derive(Clone, Copy, PartialEq)]
