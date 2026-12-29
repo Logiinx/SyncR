@@ -44,6 +44,7 @@ const LIMIT_LEAST: Duration = Duration::from_millis(4400); // before the first a
 const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a loading screen, hidden): starts afresh
 const LIMIT_MINUTE: Duration = Duration::from_secs(60);
 const LIMIT_SETTLES: Duration = Duration::from_secs(2); // back in the game: it speeds up again, left out of the averages
+const LIMIT_LOADING: Duration = Duration::from_secs(120); // idle for longer: a light game, not a loading screen (72 s at most in the recordings)
 const CARD_IDLE: f64 = 30.0; // %, under it: a loading screen, or a menu (mostly 3 to 25 in the recordings)
 const CARD_BUSY: f64 = 60.0; // %, from then on it's over: the card goes from one to the other at once
 const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
@@ -81,7 +82,7 @@ impl Limits {
   // that is forgotten, and the answer from before stays until there's a new one.
   pub fn in_front(&mut self, at: Instant, front: bool) {
     if !front {
-      self.left = self.left.or(Some((self.before(), at)));
+      self.left = self.left.or(Some((self.before(at), at)));
     } else if let Some((now, since)) = self.left.take() {
       self.play_again(now, since, at);
     }
@@ -90,8 +91,14 @@ impl Limits {
   // The same once a loading screen is over: the card, idle until then, works again
   fn loading(&mut self, at: Instant, load: f64) {
     if load < CARD_IDLE {
-      self.idle = self.idle.or(Some((self.before(), at)));
-    } else if load >= CARD_BUSY {
+      self.idle = self.idle.or(Some((self.before(at), at)));
+    } else if load < CARD_BUSY {
+      // Between the two for as long as an answer takes: over as well, the game just isn't a heavy one
+      let long = self.recent.front().is_some_and(|first| at.duration_since(first.0) >= LIMIT_LEAST);
+      if long && self.recent.iter().all(|(.., load)| *load >= CARD_IDLE) {
+        self.idle = None;
+      }
+    } else {
       // Not only the count before: one can be half of each
       let just = self.recent.iter().rev().take_while(|(was, ..)| at.duration_since(*was) <= LIMIT_PAUSE).any(|(.., load)| *load < CARD_IDLE);
       // A light game may go from one to the other all the time: it needs long enough for an answer in between
@@ -104,8 +111,9 @@ impl Limits {
   }
 
   // What `now` was in the game itself, before another window or a loading screen
-  fn before(&self) -> Option<Limit> {
-    self.left.or(self.idle).map_or(self.now, |(now, _)| now)
+  fn before(&self, at: Instant) -> Option<Limit> {
+    let loading = self.idle.filter(|(_, since)| at.duration_since(*since) < LIMIT_LOADING);
+    self.left.or(loading).map_or(self.now, |(now, _)| now)
   }
 
   fn play_again(&mut self, now: Option<Limit>, since: Instant, at: Instant) {
@@ -710,6 +718,16 @@ mod tests {
     let mut limits = Limits::default();
     let light = play(&mut limits, 0..240, true, |_| 60.0, |half| if half % 4 < 2 { 25.0 } else { 65.0 });
     assert!(only(&light[30..], &[Some(Limit::Fps)]), "{light:?}");
+    // A light game, hardly ever above "idle", then one between the two after a loading screen: back from another
+    // window, what was said in the game is said again, not what was known before it "loaded"
+    for (after, load) in [(260, |_| 20.0), (40, |_| 45.0)] as [(u64, fn(u64) -> f64); 2] {
+      let mut limits = Limits::default();
+      play(&mut limits, 0..10, true, menu, idle);
+      play(&mut limits, 10..after, true, |_| 60.0, load);
+      play(&mut limits, after..after + 20, false, UNEVEN, load);
+      let back = play(&mut limits, after + 20..after + 60, true, |_| 60.0, load);
+      assert!(only(&back, &[Some(Limit::Fps)]), "{back:?}");
+    }
   }
 
   const LOOKS: Aim = Aim::Looks { least: 90.0, ideal: 160.0 };
