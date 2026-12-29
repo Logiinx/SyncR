@@ -112,7 +112,7 @@ test('every game in the list is complete', () => {
   const files = list.flatMap((game) => game.files)
   expect(new Set(files).size).toBe(files.length)
   expect(new Set(list.map((game) => game.id)).size).toBe(list.length)
-  const notes = ['taste', 'broken', 'memory', 'memory8', 'memory8at1440', 'memory8highWithRay', 'memory8noRay', 'memory12withRay']
+  const notes = ['taste', 'broken', 'memory', 'memory8', 'memory8medium', 'memory8at1440', 'memory8highWithRay', 'memory8noRay', 'memory12withRay']
   for (const game of list) {
     expect(game.files.join(), game.name).toBe(game.files.join().toLowerCase())
     // Each profile once per ray tracing mode
@@ -123,13 +123,26 @@ test('every game in the list is complete', () => {
       expect(settings.length, game.name).toBeGreaterThan(3)
       expect(settings.some(({ from, to }) => to[0]?.text !== from), game.name).toBe(true)
       for (const { name, from, to, note } of settings) {
-        expect(`${name}${from}${to.map(({ text }) => text)}`, `${game.name}, ${name}`).not.toMatch(/[↑↓*—]|undefined|nconfirmed/)
+        expect(`${name}${from}${to.map(({ text }) => text)}`, `${game.name}, ${name}`).not.toMatch(/[↑↓*—]|undefined|nconfirmed|N\/A|Not applicable|dependent|optional/)
         if (!to.length) expect(note).toBe('taste')
         if (note) expect(notes).toContain(note)
       }
       if (fps) expect(fps.to > 20 && (fps.from === undefined ? fps.gain === undefined : fps.gain! > 0 && Math.abs((fps.to / fps.from - 1) * 100 - fps.gain!) < 2.5), `${game.name}: ${fps.from} to ${fps.to}, ${fps.gain}%`).toBe(true)
     })
   }
+})
+
+test('textures: never the ones the test used as the highest, a note about 8 GB on the right value', () => {
+  const of = (id: string, name: string) => settingsOf(list.find((game) => game.id === id)!, 0).find((setting) => setting.name === name)!
+  for (const [id, name] of [['tlou2', 'Characters Texture Quality'], ['spider', 'Texture Quality'], ['re9', 'Texture Quality'], ['indy', 'Texture Pool Size']]) {
+    expect(of(id, name).from, id).toBe('')
+    expect(isChange(of(id, name)), id).toBe(true) // one to set, not to leave as it is
+  }
+  for (const game of list) for (const [name, from] of game.rows) if (/textur.*(quality|resolution)|pool/i.test(name)) expect(from, `${game.name}, ${name}`).not.toMatch(/^(Low|Medium)$/)
+  // On the site: "Use Medium on 8 GB GPUs", "Very High or Ultra if VRAM permits"
+  expect(of('phantom', 'Environment Texture Quality')).toMatchObject({ note: 'memory8medium', to: [{ text: 'Very High' }, { text: 'Ultra' }] })
+  // One test for two profiles that aren't the same
+  expect(list.find((game) => game.id === 'poe2')!.setups.map(({ fps }) => fps?.about)).toEqual(['shared', 'shared'])
 })
 
 test('the tips: every game has some, in both languages, short, each about a setting of its list or with a title', () => {

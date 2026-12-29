@@ -5,7 +5,7 @@ import { currentLanguage, frenchSpaces } from './i18n'
 // covers. The list is a file of SyncR's (gameSettingsList.json, made by .claude/savemyframes/make-list.mjs):
 // nothing is asked from the site. Setting names and values stay in English, as on the site.
 
-export type GameNote = 'taste' | 'broken' | 'memory' | 'memory8' | 'memory8at1440' | 'memory8highWithRay' | 'memory8noRay' | 'memory12withRay'
+export type GameNote = 'taste' | 'broken' | 'memory' | 'memory8' | 'memory8medium' | 'memory8at1440' | 'memory8highWithRay' | 'memory8noRay' | 'memory12withRay'
 
 // Frames per second on the site's test PC
 export interface SettingsFps {
@@ -13,7 +13,7 @@ export interface SettingsFps {
   gain?: number
   to: number
   orMore?: boolean
-  about?: 'estimated' | 'separate' | 'moment' | 'older' // not simply measured: two separate tests, a single moment, an older version of the game
+  about?: 'estimated' | 'separate' | 'shared' | 'moment' | 'older' // not simply measured: two separate tests, one test for both profiles, a single moment, an older version of the game
   card: string
   processor?: string
   memory?: string

@@ -161,6 +161,7 @@ const noteText = (note: GameNote) =>
     broken: t('May not work well in the game'),
     memory: t('Uses less graphics memory'),
     memory8: t('For a card with 8 GB'),
+    memory8medium: t('Medium for a card with 8 GB'),
     memory8at1440: t('For a card with 8 GB, in 1440p'),
     memory8highWithRay: t('High for a card with 8 GB, in 1440p with ray tracing'),
     memory8noRay: t('For a card with 8 GB, without ray tracing'),
@@ -178,7 +179,7 @@ function TestPc({ fps }: { fps: SettingsFps | null }) {
     [t('Resolution'), fps.size],
     [t('Tested by'), fps.by],
   ]
-  const how = about && { estimated: t('estimated'), separate: t('from two separate tests'), moment: t('at a single moment'), older: t('on an older version of the game') }[about]
+  const how = about && { estimated: t('estimated'), separate: t('from two separate tests'), shared: t('one test for both profiles'), moment: t('at a single moment'), older: t('on an older version of the game') }[about]
   return (
     <div className="game-settings-pc">
       <b>{t('{n} FPS', { n: `${from === undefined ? '' : `${from} → `}${to}${orMore ? '+' : ''}` })}</b>

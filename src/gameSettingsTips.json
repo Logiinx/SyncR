@@ -110,6 +110,7 @@
   [["Ray tracing: your choice","Ray tracing : à vous de voir"],"Better light in tunnels and on shaded roads, but some noise and a busier graphics card.","Une lumière plus belle dans les tunnels et à l’ombre, mais du bruit et une carte graphique plus chargée."],
   [["DLSS 4.5 or TAA","DLSS 4.5 ou TAA"],"Fewer trails behind cars. DLSS 4.5: up to 37% fewer frames on an RTX 3060 Ti.","Moins de traînées derrière les voitures. DLSS 4.5 : jusqu’à 37 % d’images en moins sur une RTX 3060 Ti."]],
 "re9":[
+  ["Texture Quality","The test’s graphics cards had 8 or 12 GB. Go higher if yours has more.","Les cartes graphiques du test avaient 8 ou 12 Go. Montez si la vôtre a plus."],
   ["Hair Strands","On: about 9% fewer frames, and more graphics memory used.","On : environ 9 % d’images en moins, et plus de mémoire graphique utilisée."],
   ["Mesh Quality","Low: steadier frames in detailed places like Raccoon City.","Low : des images plus régulières dans les lieux détaillés comme Raccoon City."],
   ["Screen Space Reflections","On: up to 13% fewer frames, and visible noise without ray tracing.","On : jusqu’à 13 % d’images en moins, et du bruit visible sans ray tracing."],
