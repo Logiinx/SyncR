@@ -38,6 +38,7 @@ pub struct Reader {
   missing: Option<(Instant, &'static str)>, // no helper to ask: since when, and why
   failures: u32, // failed readings in a row
   answered: Option<SystemTime>, // its last answer
+  gaps: Gaps,
 }
 
 type Reading = (Option<f64>, Option<f64>, &'static str); // °C, W, why not
@@ -56,10 +57,20 @@ static RETRY_NOW: AtomicBool = AtomicBool::new(false);
 
 impl Reader {
   pub fn new() -> Reader {
-    Reader { supported: ryzen(), client: None, missing: None, failures: 0, answered: None }
+    Reader { supported: ryzen(), client: None, missing: None, failures: 0, answered: None, gaps: Gaps::default() }
   }
 
   pub fn read(&mut self) -> Reading {
+    let asked = Instant::now();
+    let reading = self.ask();
+    let why = reading.0.is_none().then(|| why_none(reading.2, asked.elapsed()));
+    if let Some(line) = self.gaps.after(why, asked, Instant::now()) {
+      log::warn!("{line}");
+    }
+    reading
+  }
+
+  fn ask(&mut self) -> Reading {
     if !self.supported {
       return (None, None, UNSUPPORTED);
     }
@@ -103,6 +114,56 @@ impl Reader {
       self.failures = 0;
     }
     (celsius, watts.filter(|_| recent), state)
+  }
+}
+
+// Why a reading has no temperature, for the problem log. A helper that closed cuts the pipe at once; one
+// that's only late (the whole PC hung for a moment) uses up the wait.
+fn why_none(state: &str, took: Duration) -> &'static str {
+  match state {
+    NOT_RUNNING if took >= Duration::from_millis(WAIT_MS as u64 * 9 / 10) => "the helper didn't answer in time",
+    NOT_RUNNING => "the helper closed",
+    OK => "the sensor was busy (another program reads it too) or gave nothing",
+    FAILED => "the reading failed",
+    NO_PAWNIO => "PawnIO doesn't answer",
+    OUTDATED => "the helper is from another version",
+    _ => "no helper",
+  }
+}
+
+// The times without a temperature after there was one, for the problem log: the widget's line just
+// disappears, and nothing else says when, or why. One line when it's back, or once it has lasted.
+#[derive(Default)]
+struct Gaps {
+  had_one: bool, // before the first temperature it isn't a gap: no helper, or not started yet
+  gap: Option<Gap>,
+}
+
+struct Gap {
+  since: Instant,
+  why: &'static str, // the first reason: what follows is only the way back
+  told: bool,
+}
+
+const LASTING: Duration = Duration::from_secs(10); // as the widget's "helper stopped" (hardware.ts)
+
+impl Gaps {
+  // After each reading, `why` it has no temperature (None: it has one). The line to log, if any.
+  fn after(&mut self, why: Option<&'static str>, asked: Instant, now: Instant) -> Option<String> {
+    let Some(why) = why else {
+      self.had_one = true;
+      let gap = self.gap.take()?;
+      return Some(format!("CPU temperature back, missing for {:.1} s: {}", now.duration_since(gap.since).as_secs_f64(), gap.why));
+    };
+    if !self.had_one {
+      return None;
+    }
+    let gap = self.gap.get_or_insert(Gap { since: asked, why, told: false });
+    if gap.told || now.duration_since(gap.since) < LASTING {
+      return None;
+    }
+    gap.told = true;
+    Some(format!("CPU temperature still missing after {} s: {}", LASTING.as_secs(), gap.why))
   }
 }
 
@@ -559,6 +620,69 @@ mod tests {
     assert_eq!(read("ok 52.125 -"), (Some(52.125), None, OK));
     assert_eq!((read("nopawnio").2, read("unsupported").2, read("failed").2, read("ok 5").2), (NO_PAWNIO, UNSUPPORTED, FAILED, FAILED));
     assert_eq!(reading_from("1 ok 52 88"), (None, None, OUTDATED));
+  }
+
+  #[test]
+  fn tells_a_late_helper_from_a_closed_one() {
+    assert_eq!(why_none(NOT_RUNNING, Duration::from_millis(1003)), "the helper didn't answer in time");
+    assert_eq!(why_none(NOT_RUNNING, Duration::from_millis(2)), "the helper closed");
+    assert!(why_none(OK, Duration::from_millis(210)).starts_with("the sensor was busy"));
+  }
+
+  // Through a real pipe: a helper that takes the question and hangs, and one that closes
+  #[test]
+  fn a_hung_helper_is_late_and_a_stopped_one_closed() {
+    use windows_sys::Win32::Foundation::GENERIC_READ;
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, ReadFile, FILE_FLAG_OVERLAPPED, FILE_WRITE_DATA, OPEN_EXISTING, PIPE_ACCESS_DUPLEX};
+    use windows_sys::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, PIPE_TYPE_BYTE, PIPE_WAIT};
+    use windows_sys::Win32::System::Threading::CreateEventW;
+    for (hangs, why) in [(true, "the helper didn't answer in time"), (false, "the helper closed")] {
+      let name = wide(&format!(r"\\.\pipe\SyncR-test-gap-{}-{hangs}", std::process::id()));
+      let server = unsafe { CreateNamedPipeW(name.as_ptr(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_WAIT, 1, 64, 64, 0, null()) } as usize;
+      let helper = std::thread::spawn(move || {
+        let (server, mut question, mut moved) = (server as HANDLE, [0u8; 1], 0u32);
+        unsafe {
+          ConnectNamedPipe(server, null_mut());
+          ReadFile(server, question.as_mut_ptr(), 1, &mut moved, null_mut());
+          if hangs {
+            ReadFile(server, question.as_mut_ptr(), 1, &mut moved, null_mut()); // until SyncR gives up
+          }
+          CloseHandle(server);
+        }
+      });
+      let pipe = unsafe { CreateFileW(name.as_ptr(), GENERIC_READ | FILE_WRITE_DATA, 0, null(), OPEN_EXISTING, FILE_FLAG_OVERLAPPED, null_mut()) };
+      assert_ne!(pipe, INVALID_HANDLE_VALUE);
+      let mut reader = Reader::new();
+      reader.supported = true;
+      reader.client = Some(Client { pipe, event: unsafe { CreateEventW(null(), 1, 0, null()) } });
+      reader.gaps.had_one = true;
+      assert_eq!(reader.read(), (None, None, NOT_RUNNING));
+      assert_eq!(reader.gaps.gap.as_ref().map(|gap| gap.why), Some(why));
+      helper.join().unwrap();
+    }
+  }
+
+  #[test]
+  fn logs_each_time_without_a_temperature() {
+    let start = Instant::now();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    let mut gaps = Gaps::default();
+    // Not started yet: no gap, however long
+    assert_eq!(gaps.after(Some("the helper closed"), at(0), at(0)), None);
+    assert_eq!(gaps.after(Some("the helper closed"), at(20_000), at(20_000)), None);
+    assert_eq!(gaps.after(None, at(21_000), at(21_001)), None);
+    assert_eq!(gaps.after(None, at(22_000), at(22_001)), None);
+    // A short one: one line, from the first question without an answer, with the first reason
+    assert_eq!(gaps.after(Some("the helper didn't answer in time"), at(23_000), at(24_000)), None);
+    assert_eq!(gaps.after(Some("the helper closed"), at(24_100), at(24_101)), None);
+    assert_eq!(gaps.after(None, at(24_600), at(24_601)).as_deref(), Some("CPU temperature back, missing for 1.6 s: the helper didn't answer in time"));
+    assert_eq!(gaps.after(None, at(25_000), at(25_001)), None);
+    // A long one: said once while it lasts, and when it's back
+    assert_eq!(gaps.after(Some("the helper closed"), at(30_000), at(30_001)), None);
+    assert_eq!(gaps.after(Some("the helper closed"), at(39_000), at(39_001)), None);
+    assert_eq!(gaps.after(Some("the helper closed"), at(40_000), at(40_001)).as_deref(), Some("CPU temperature still missing after 10 s: the helper closed"));
+    assert_eq!(gaps.after(Some("the helper closed"), at(50_000), at(50_001)), None);
+    assert_eq!(gaps.after(None, at(60_000), at(60_000)).as_deref(), Some("CPU temperature back, missing for 30.0 s: the helper closed"));
   }
 
   #[test]
