@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { changed, db } from './db'
 import { capitalize, plural, t } from './i18n'
-import { clockTime, dayMonth, nearDay, shortDate, weekdayDate, weekdayNames } from './dates'
+import { clockTime, dayMonth, lengthText, nearDay, shortDate, weekdayDate, weekdayNames } from './dates'
 import type { PostponeRule } from './postponeTime'
 
 // The quick choices of a reminder card's Postpone (ReminderAlerts.tsx) and the words that show
@@ -65,12 +65,7 @@ const clockOf = (minutes: number) => clockTime(new Date(2000, 0, 1, 0, minutes).
 // "18:30", "24 Dec"
 export function postponeLabel(rule: PostponeRule): string {
   const withTime = (text: string, time?: number) => (time === undefined ? text : `${text} ${clockOf(time)}`)
-  if (rule.kind === 'in') {
-    const hours = Math.floor(rule.minutes / 60)
-    const minutes = rule.minutes % 60
-    if (!hours) return t('{n} min', { n: minutes })
-    return minutes ? `${t('{n} h', { n: hours })} ${String(minutes).padStart(2, '0')}` : t('{n} h', { n: hours })
-  }
+  if (rule.kind === 'in') return lengthText(rule.minutes)
   if (rule.kind === 'days') {
     const text = rule.days === 1 ? t('Tomorrow')
       : rule.days === 7 ? t('Next week')

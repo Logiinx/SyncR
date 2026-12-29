@@ -3,6 +3,7 @@ import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { IDEAL, LEAST, aimHighest, forgetGame, gameName, onScale, readGameIcons, resultOf, resultWords, saveCoach, useCoach, useCoachGames, type CoachGame } from './coach'
 import { dayLabel } from './dates'
+import GameSessions from './GameSessionsWindow'
 import { SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
@@ -110,6 +111,7 @@ function GameLine({ game, open, onOpen, onMenu, color }: { game: CoachGame; open
           <option value="highest">{t('Highest FPS')}</option>
         </select>
       </SettingRow>
+      <GameSessions game={game} color={color} />
     </AppRuleLine>
   )
 }

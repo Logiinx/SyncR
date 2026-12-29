@@ -122,6 +122,13 @@ export function ageText(time: number) {
   return plural(Math.floor(days / 365), '{n} year ago', '{n} years ago')
 }
 
+// "45 min", "2 h", "1 h 05": how long something lasts
+export function lengthText(minutes: number) {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
+  if (!hours) return t('{n} min', { n: rest })
+  return rest ? `${t('{n} h', { n: hours })} ${String(rest).padStart(2, '0')}` : t('{n} h', { n: hours })
+}
+
 // How many calendar days until that time (0: today)
 export const daysUntil = (time: number) => Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
 

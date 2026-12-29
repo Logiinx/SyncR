@@ -6610,7 +6610,8 @@ button {
   width: 340px;
 }
 
-.hardware-graph {
+.hardware-graph,
+.game-sessions {
   --hardware-cpu: #5b95e6; /* told apart by color-blind eyes too */
   --hardware-gpu: #5fb374;
   --hardware-memory: #b07ef0;
@@ -10474,6 +10475,252 @@ button {
 
 .settings-part:disabled .coach-facts dt {
   color: var(--text-faint);
+}
+
+/* A game's sessions (GameSessionsWindow.tsx, mockup your-sessions.html, 1C 2A 3A): the one picked drawn at the
+   top (SessionGraph.tsx), the list scrolls under it */
+.dialog.game-sessions {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  padding-bottom: 0;
+}
+
+.game-sessions > .dialog-head {
+  align-items: center;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+
+.game-sessions > .dialog-head h2 {
+  flex: 0 1 auto;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.game-sessions-all {
+  flex: 1 0 auto;
+  color: var(--text-dim);
+  font-size: 0.9em;
+}
+
+.game-sessions > .dialog-head .close-button {
+  margin-block: 0;
+}
+
+.game-sessions-drawn {
+  flex-shrink: 0;
+  margin: 0 -20px;
+  padding: 0 20px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dialog .game-sessions-drawn > p {
+  margin: 0 0 8px;
+  color: var(--text);
+}
+
+.game-sessions-length {
+  margin-left: 8px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+
+/* The graph's and its words' room, while it's read or couldn't be */
+.game-sessions-wait {
+  display: grid;
+  place-content: center;
+  height: 190px;
+}
+
+.session-graph svg {
+  display: block;
+  overflow: visible;
+}
+
+.session-graph text {
+  fill: var(--text-dim);
+  font-size: 11px;
+}
+
+.session-graph line {
+  stroke-width: 1;
+}
+
+.session-graph .grid {
+  stroke: var(--border);
+  shape-rendering: crispEdges;
+}
+
+.session-graph .break {
+  stroke: var(--text-off);
+  stroke-dasharray: 2 3;
+}
+
+.session-graph .now {
+  stroke: var(--text-dim);
+}
+
+.session-graph .stutter {
+  stroke: var(--warn);
+  stroke-width: 1.5;
+}
+
+.session-graph path:is(.all, .real) {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.session-graph path.real {
+  stroke: var(--text-gray); /* the overlay's own two shades */
+}
+
+.session-graph .held {
+  fill: var(--border-strong); /* not known */
+  shape-rendering: crispEdges;
+}
+
+.session-graph .held.gpu {
+  fill: var(--hardware-gpu);
+}
+
+.session-graph .held.cpu {
+  fill: var(--hardware-cpu);
+}
+
+.session-graph .held.fps {
+  fill: var(--text-dim);
+}
+
+.session-graph .mark line {
+  stroke: var(--link);
+}
+
+.session-graph .mark :is(path, text) {
+  fill: var(--link);
+}
+
+.session-words {
+  display: grid;
+  margin-top: 8px;
+  font-size: 0.85em;
+  line-height: 20px;
+}
+
+.dialog .session-words > p {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px; /* one line in French too, with 3-digit numbers */
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-words > p.hidden {
+  visibility: hidden;
+}
+
+.session-words b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.session-words i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.session-words i:is(.all, .real) {
+  width: 13px;
+  height: 2px;
+  border-radius: 0;
+  vertical-align: 3px;
+}
+
+.session-words i.real {
+  background: var(--text-gray);
+}
+
+.session-words i.gpu {
+  background: var(--hardware-gpu);
+}
+
+.session-words i.cpu {
+  background: var(--hardware-cpu);
+}
+
+.session-words i.fps {
+  background: var(--text-dim);
+}
+
+.session-words i.stutter {
+  width: 2px;
+  height: 11px;
+  border-radius: 0;
+  background: var(--warn);
+  vertical-align: -1px;
+}
+
+.game-sessions .stutters {
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+.game-sessions .marks {
+  color: var(--link);
+  white-space: nowrap;
+}
+
+.game-sessions-list {
+  max-height: 300px;
+  margin: 0 -20px;
+  padding: 6px 12px 8px;
+  overflow-y: auto;
+}
+
+/* In a small window: two of them and a bit stay in view, the window itself scrolls */
+.game-sessions-list:has(> :nth-child(3)) {
+  min-height: 116px;
+}
+
+.game-sessions-list:not(:has(> :nth-child(3))) {
+  flex-shrink: 0;
+}
+
+.game-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.6fr) minmax(0, 1.25fr);
+  align-items: start;
+  column-gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 6px;
+  line-height: 19px;
+  text-align: left;
+}
+
+.game-session:hover {
+  background: var(--hover);
+}
+
+.game-session.on {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.game-session small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  line-height: 17px;
 }
 
 /* "Add app…" (AddAppWindow.tsx, mockup add-app-window.html B): a search box, the running apps on

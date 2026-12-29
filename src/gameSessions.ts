@@ -1,3 +1,5 @@
+import { lengthText } from './dates'
+import { t } from './i18n'
 import { invoke } from './invoke'
 
 // Your sessions of a game (PC; user, 2026-12-29, mockup your-sessions.html, 1C 2A 3A), from the performance
@@ -81,6 +83,7 @@ function sessionOf(runs: Run[]): Session {
 
 export interface LinePoint {
   x: number // s played before it
+  lasts: number // s
   at: number // the PC's clock
   shown: number
   real: number | null
@@ -106,7 +109,8 @@ export function lineOf(lines: RunLine[]): SessionLine {
       const before = places.at(-1)
       const afterBreak = line.points.length > 0 && (!before || from - (before.from + STEP) >= BREAK)
       if (afterBreak) line.breaks.push(line.played)
-      line.points.push({ x: line.played, at: start + from * 1000, shown, real, held, afterBreak })
+      // Some loading screens make more frames than they show: nothing generated then
+      line.points.push({ x: line.played, lasts: STEP, at: start + from * 1000, shown, real: real === null ? null : Math.min(real, shown), held, afterBreak })
       places.push({ from, x: line.played })
       line.played += STEP
     }
@@ -121,6 +125,34 @@ export function lineOf(lines: RunLine[]): SessionLine {
   }
   return line
 }
+
+// A long session has more points than there's room for: neighbours become one, never across a break.
+// most: how many fit.
+export function thinned(points: LinePoint[], most: number): LinePoint[] {
+  const size = Math.ceil(points.length / Math.max(1, most))
+  if (size === 1) return points
+  const parts: LinePoint[][] = []
+  for (const point of points) {
+    const last = parts.at(-1)
+    if (last && last.length < size && !point.afterBreak) last.push(point)
+    else parts.push([point])
+  }
+  const mean = (numbers: number[]) => numbers.reduce((sum, number) => sum + number, 0) / numbers.length
+  return parts.map((part) => {
+    const real = part.flatMap((point) => point.real ?? [])
+    const times = (held: Held | null) => part.filter((point) => point.held === held).length
+    return {
+      ...part[0],
+      lasts: part.length * STEP,
+      shown: mean(part.map((point) => point.shown)),
+      real: real.length ? mean(real) : null,
+      held: part.map((point) => point.held).reduce((longest, held) => (times(held) > times(longest) ? held : longest)),
+    }
+  })
+}
+
+// "45 s", "26 min", "1 h 05"
+export const playedText = (seconds: number) => (seconds < 60 ? t('{n} s', { n: Math.round(seconds) }) : lengthText(Math.round(seconds / 60)))
 
 // exe: the game's file name
 export const readSessions = async (exe: string) => sessionsOf(await invoke<Run[]>('performance_sessions', { exe }))
