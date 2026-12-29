@@ -86,6 +86,7 @@ mod file_transfer;
 #[allow(dead_code)] // the phone's half until phase 5, release 2, step 3
 mod phone_files;
 mod phone_notifications;
+mod phone_queues;
 mod phone_service;
 // The air purifier module (vesync.ts): PC and Android
 mod vesync;
@@ -694,7 +695,8 @@ pub fn run() {
       phone_service::phone::phone_files_cancel,
       phone_service::link_connected,
       phone_service::link_ping,
-      phone_service::link_forget
+      phone_service::link_forget,
+      phone_queues::link_queues
     ]);
 
   // The link with the phone, shared by its commands and the phone's notifications on it
@@ -815,6 +817,7 @@ pub fn run() {
       phone_service::link_connected,
       phone_service::link_ping,
       phone_service::link_forget,
+      phone_queues::link_queues,
       phone_notifications::pc::phone_notices,
       phone_notifications::pc::phone_chats,
       phone_notifications::pc::phone_notices_dismiss,
@@ -847,6 +850,7 @@ pub fn run() {
     .manage(phone_clipboard::Clipboard::start(phone_links.clone()))
     .manage(phone_files::Files::start(phone_links.clone()))
     .manage(phone_files::pc::PcFiles::default())
+    .manage(phone_queues::Queues::start(phone_links.clone()))
     .manage(phone_links);
 
   // Remembers the window's size, position (also on another monitor) and maximized state,
@@ -882,6 +886,11 @@ pub fn run() {
         widget_menu::init(app.handle().clone());
         phone_notifications::pc::tell_page(app.handle());
         phone_clipboard::pc::init(app.handle());
+        use tauri::Emitter;
+        let page = app.handle().clone();
+        app.state::<std::sync::Arc<phone_queues::Queues>>().on_page(Box::new(move |text| {
+          let _ = page.emit_to("main", "link-queues", text);
+        }));
         // Started by Explorer's Send to: the files wait for the page
         phone_files::pc::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>(), true);
         virustotal::from_explorer(app.handle(), &std::env::args().collect::<Vec<_>>(), true);

@@ -449,6 +449,7 @@ pub mod phone {
         let keeper = link_android::keeper();
         app.manage(keeper.links());
         app.manage(keeper);
+        app.manage(link_android::queues());
         link_android::page(app.clone());
         Ok(())
       })

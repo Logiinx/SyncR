@@ -45,6 +45,7 @@ import { blockHiddenUndo } from './hiddenUndo'
 import { isPcApp } from './platform'
 import { startProblemLog } from './problemLog'
 import { startPhoneLink } from './phoneLink'
+import { startPhoneQueues } from './phoneQueues'
 import { startPhoneClipboard } from './phoneClipboard'
 import { startPhoneFiles } from './phoneFiles'
 import { startPhoneReceived } from './phoneReceived'
@@ -123,6 +124,7 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
     void startPhoneReceived()
     startAirPurifier() // needs the VeSync sign-in, decrypted above
     startPurifierQueue()
+    startPhoneQueues()
     startPurifierStrip()
     startQuickCard().catch(console.error)
     startSharedCards().catch(console.error)

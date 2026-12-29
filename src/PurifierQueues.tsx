@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { ChevronLeft, Play, Plus, Trash2 } from 'lucide-react'
 import { durationText, problemText } from './airPurifier'
+import { useBack } from './backStack'
 import { clockTime } from './dates'
 import { decimal, t } from './i18n'
-import { MAX_MINUTES, MAX_STEPS, endsOff, stepName, stepNow, stepShortName, stepStart, useQueues, type Queue, type QueueAction, type QueueRun, type QueueStep, type StepWhat } from './purifierQueue'
+import { MAX_MINUTES, MAX_NAME, MAX_STEPS, WHATS, endsOff, stepName, stepNow, stepShortName, stepStart, useQueues, type Queue, type QueueAction, type QueueRun, type QueueStep } from './purifierQueue'
 import { FillSwitch } from './tabLines'
 
-// The air purifier's queues in its remote (PC; mockups purifier-queue-editor.html, C, and
+// The air purifier's queues in its remote (PC, and the phone's page while its PC is there; mockups purifier-queue-editor.html, C, and
 // purifier-in-app-and-queue.html, 4A): "Queue…" beside Timer opens the list (▶ starts one, a click
 // on the rest opens it), or a new one when there's none. A queue is a bar of its steps, a longer
 // one wider; the chosen one is changed below, with the remote's switches. Every change is kept at
 // once: under its name, or as the last one without a name. The one running takes the timer's place.
 
-const WHATS: StepWhat[] = ['auto', 1, 2, 3, 'sleep', 'off', 'wait']
 const TIMES = [10, 20, 30, 60, 120, 240] // minutes
 const HOUR = 60
 const MINI_WORDS = 6 // in the list, a queue with more steps shows them without their words: no room
@@ -27,9 +27,16 @@ const newQueue = (): Queue => ({
   ],
 })
 
-export function QueueViews({ act, onBack }: { act: (action: QueueAction) => void; onBack: () => void }) {
+interface ViewsProps {
+  act: (action: QueueAction) => void
+  blocked: string // the phone: why the PC can't take one now; nothing to press then
+  onBack: () => void
+}
+
+export function QueueViews({ act, blocked, onBack }: ViewsProps) {
   const { queues } = useQueues()
-  const [open, setOpen] = useState<Queue | null>(() => (queues.length ? null : newQueue()))
+  const [open, setOpen] = useState<Queue | null>(() => (queues.length || blocked ? null : newQueue()))
+  useBack(onBack, !open)
   const [deleting, setDeleting] = useState<string | null>(null) // asked first, in its line's place
   const start = (queue: Queue) => {
     act({ do: 'start', queue })
@@ -41,6 +48,7 @@ export function QueueViews({ act, onBack }: { act: (action: QueueAction) => void
         key={open.id}
         first={open}
         saved={queues.some((queue) => queue.id === open.id)}
+        blocked={blocked}
         act={act}
         onStart={start}
         onBack={() => (queues.length ? setOpen(null) : onBack())}
@@ -53,10 +61,12 @@ export function QueueViews({ act, onBack }: { act: (action: QueueAction) => void
           <ChevronLeft size={18} />
         </button>
         <span>{t('Queues|purifier')}</span>
-        <button className="icon-button" title={t('New queue')} onClick={() => setOpen(newQueue())}>
+        <button className="icon-button" title={t('New queue')} disabled={!!blocked} onClick={() => setOpen(newQueue())}>
           <Plus size={16} />
         </button>
       </div>
+      {blocked && <p className="purifier-remote-problem">{blocked}</p>}
+      {!blocked && !queues.length && <p className="purifier-queues-none">{t('No queue yet')}</p>}
       <div className="purifier-queues">
         {queues.map((queue) => queue.id === deleting ? (
           <div key={queue.id} className="purifier-queue-confirm">
@@ -70,7 +80,7 @@ export function QueueViews({ act, onBack }: { act: (action: QueueAction) => void
           </div>
         ) : (
           <div key={queue.id}>
-            <button className="purifier-queue-open" onClick={() => setOpen(queue)}>
+            <button className="purifier-queue-open" disabled={!!blocked} onClick={() => setOpen(queue)}>
               <span className={queue.name.trim() ? undefined : 'unnamed'}>
                 <b>{queue.name.trim() || t('Last one|queue')}</b>
                 {queue.steps.length > 1 && <small>{durationText(total(queue.steps))}</small>}
@@ -84,10 +94,10 @@ export function QueueViews({ act, onBack }: { act: (action: QueueAction) => void
               </span>
             </button>
             {/* Under the mouse, in the place of its length */}
-            <button className="icon-button purifier-queue-delete" title={t('Delete this queue')} onClick={() => setDeleting(queue.id)}>
+            <button className="icon-button purifier-queue-delete" title={t('Delete this queue')} disabled={!!blocked} onClick={() => setDeleting(queue.id)}>
               <Trash2 size={14} />
             </button>
-            <button className="icon-button" title={t('Start')} onClick={() => start(queue)}>
+            <button className="icon-button" title={t('Start')} disabled={!!blocked} onClick={() => start(queue)}>
               <Play size={15} />
             </button>
           </div>
@@ -100,12 +110,13 @@ export function QueueViews({ act, onBack }: { act: (action: QueueAction) => void
 interface EditorProps {
   first: Queue // as it was when opened
   saved: boolean
+  blocked: string
   act: (action: QueueAction) => void
   onStart: (queue: Queue) => void
   onBack: () => void
 }
 
-function Editor({ first, saved, act, onStart, onBack }: EditorProps) {
+function Editor({ first, saved, blocked, act, onStart, onBack }: EditorProps) {
   const [queue, setQueue] = useState(first)
   const [picked, setPicked] = useState(0)
   const [custom, setCustom] = useState(false)
@@ -126,24 +137,22 @@ function Editor({ first, saved, act, onStart, onBack }: EditorProps) {
   // Emptied while typing another name: not saved yet, it would take the last one's place
   const rename = (name: string) => (name.trim() ? save({ ...queue, name }) : setQueue({ ...queue, name }))
   const keepName = () => saved && !queue.name.trim() && act({ do: 'save', queue })
+  const back = () => {
+    keepName()
+    onBack()
+  }
+  useBack(back)
 
   return (
     <>
       <div className="strip-popup-head purifier-queue-head">
-        <button
-          className="icon-button"
-          title={t('Your queues')}
-          onClick={() => {
-            keepName()
-            onBack()
-          }}
-        >
+        <button className="icon-button" title={t('Your queues')} onClick={back}>
           <ChevronLeft size={18} />
         </button>
         <input
           type="text"
           value={queue.name}
-          maxLength={40}
+          maxLength={MAX_NAME}
           placeholder={t('Name it to keep it')}
           aria-label={t('Name it to keep it')}
           spellCheck={false}
@@ -216,9 +225,10 @@ function Editor({ first, saved, act, onStart, onBack }: EditorProps) {
           </>
         )}
       </div>
+      {blocked && <p className="purifier-remote-problem">{blocked}</p>}
       <div className="purifier-remote-foot purifier-queue-foot">
         <span>{t(endsOff(steps) ? 'Off at {time}' : 'Done at {time}', { time: clockTime(stepStart(steps, last, now)) })}</span>
-        <button className="setting-button primary" onClick={() => onStart(queue)}>
+        <button className="setting-button primary" disabled={!!blocked} onClick={() => onStart(queue)}>
           {t('Start')}
         </button>
       </div>
@@ -280,7 +290,7 @@ function CustomTime({ minutes, onChange, onDone }: { minutes: number; onChange: 
 
 // In the timer's place: the steps as a bar filling up, the step now with its time left, the last
 // one with its time. `said`: the remote already says why VeSync doesn't answer.
-export function QueueRunning({ run, now, said, onCancel }: { run: QueueRun; now: number; said: boolean; onCancel: () => void }) {
+export function QueueRunning({ run, now, said, blocked, onCancel }: { run: QueueRun; now: number; said: boolean; blocked: string; onCancel: () => void }) {
   const at = Math.max(now, run.startedAt) // started since the last tick
   const last = run.steps.length - 1
   const index = stepNow(run, at)
@@ -290,7 +300,7 @@ export function QueueRunning({ run, now, said, onCancel }: { run: QueueRun; now:
     <>
       <div className="purifier-remote-label purifier-remote-line">
         <span>{run.name ? t('Queue · {name}', { name: run.name }) : t('Queue|purifier')}</span>
-        <button className="text-link" onClick={onCancel}>
+        <button className="text-link" disabled={!!blocked} title={blocked || undefined} onClick={onCancel}>
           {t('Cancel')}
         </button>
       </div>

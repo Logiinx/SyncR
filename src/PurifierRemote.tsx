@@ -7,7 +7,7 @@ import Spinner from './Spinner'
 import StripPopup, { type Anchor } from './StripPopup'
 import { FillSwitch } from './tabLines'
 import type { PurifierCommand } from './purifierLive'
-import { useQueues, type QueueAction } from './purifierQueue'
+import { mayRun, useQueues, type QueueAction } from './purifierQueue'
 import { QueueRunning, QueueViews } from './PurifierQueues'
 import type { PurifierStatus } from './vesync'
 
@@ -15,7 +15,7 @@ import type { PurifierStatus } from './vesync'
 // left click on its taskbar strip, in the widget menu's window (widgetMenu.tsx), just above the
 // strip (StripPopup). Name, ⚙ (Settings → Air purifier) and the power button; the air quality in
 // a ring colored like the purifier's; mode, then the auto preference (Auto) or the fan speed
-// (Manual, Sleep); timer, with "Queue…" beside it (PC), or the running queue; display and child lock; the filter with its Reset, and when it was read.
+// (Manual, Sleep); timer, with "Queue…" beside it, or the running queue; display and child lock; the filter with its Reset, and when it was read.
 // Off: everything stays, grayed; picking a mode, a speed or a timer turns it on (purifierLive.ts).
 // It shows the main window's latest state (localStorage) and sends its changes there (they show
 // at once, through the same state); opening it asks the main window to check right away.
@@ -57,12 +57,13 @@ export const purifierClass = (live: PurifierLive) => `purifier-remote${live.stat
 interface PanelProps {
   live: PurifierLive
   change: (command: PurifierCommand) => void
-  queue?: (action: QueueAction) => void // PC: the queues; none on the phone's page
+  queue?: (action: QueueAction) => void // the queues; the phone: only with a PC paired, which runs them
+  blocked?: string // the phone: why its PC can't take one now
   onSettings: () => void
 }
 
 // The remote's content: head, air, controls, filter line; or the queues in their place (PurifierQueues.tsx)
-export function PurifierPanel({ live, change, queue, onSettings }: PanelProps) {
+export function PurifierPanel({ live, change, queue, blocked = '', onSettings }: PanelProps) {
   const [inQueues, setInQueues] = useState(false)
   const { run } = useQueues()
   const [now, setNow] = useState(Date.now)
@@ -78,7 +79,7 @@ export function PurifierPanel({ live, change, queue, onSettings }: PanelProps) {
   const age = (live.at && ageText(live.at)) || capitalize(t('just now'))
   const refused = live.failed && now - live.failed.at < FAILED_SHOWN ? live.failed.text : null
 
-  if (queue && inQueues) return <QueueViews act={queue} onBack={() => setInQueues(false)} />
+  if (queue && inQueues) return <QueueViews act={queue} blocked={blocked} onBack={() => setInQueues(false)} />
   return (
     <>
       <div className="strip-popup-head">
@@ -113,7 +114,7 @@ export function PurifierPanel({ live, change, queue, onSettings }: PanelProps) {
             status={status}
             timerLeft={timerLeft(status, now)}
             change={change}
-            run={queue && run ? <QueueRunning run={run} now={now} said={!!live.problem} onCancel={() => queue({ do: 'cancel' })} /> : null}
+            run={queue && run && (!blocked || mayRun(run, status, now)) ? <QueueRunning run={run} now={now} said={!!live.problem} blocked={blocked} onCancel={() => queue({ do: 'cancel' })} /> : null}
             onQueues={queue && (() => setInQueues(true))}
           />
           {confirmReset ? (

@@ -2,9 +2,9 @@ import { useSyncExternalStore } from 'react'
 import { read, write } from './localState'
 import { decimal, t } from './i18n'
 import type { PurifierCommand } from './purifierLive'
-import type { VesyncProblem } from './vesync'
+import type { PurifierStatus, VesyncProblem } from './vesync'
 
-// The air purifier's queues (PC; mockups purifier-queue-editor.html, C, and
+// The air purifier's queues (kept and run by the PC, shown on the phone too: phoneQueues.ts; mockups purifier-queue-editor.html, C, and
 // purifier-in-app-and-queue.html, 4A): steps one after the other ("speed 2 for 30 min, speed 1 for
 // 1 h, off"), started by hand. Here: what a queue is, the ones kept on this PC and the one running,
 // for every window; without the VeSync code. Only the main window changes them and runs the steps
@@ -31,9 +31,23 @@ export interface QueueRun {
 }
 export type QueueAction = { do: 'save' | 'start'; queue: Queue } | { do: 'delete'; id: string } | { do: 'cancel' }
 
+export const WHATS: StepWhat[] = ['auto', 1, 2, 3, 'sleep', 'off', 'wait'] // as the editor lists them
 export const MAX_STEPS = 10
+export const MAX_NAME = 40
 export const MAX_MINUTES = 24 * 60
 const MINUTE = 60_000
+
+// An action that came from the phone, checked: null if it isn't one
+export function checkedAction(raw: unknown): QueueAction | null {
+  const action = raw as { do?: unknown; id?: unknown; queue?: Partial<Queue> } | null | undefined
+  if (action?.do === 'cancel') return { do: 'cancel' }
+  if (action?.do === 'delete') return typeof action.id === 'string' ? { do: 'delete', id: action.id } : null
+  if (action?.do !== 'save' && action?.do !== 'start') return null
+  const { id, name, steps } = action.queue ?? {}
+  if (typeof id !== 'string' || typeof name !== 'string' || !Array.isArray(steps) || !steps.length || steps.length > MAX_STEPS) return null
+  if (!steps.every((step) => WHATS.includes(step?.what) && step.minutes >= 1 && step.minutes <= MAX_MINUTES)) return null
+  return { do: action.do, queue: { id, name: name.slice(0, MAX_NAME), steps: steps.map(({ what, minutes }) => ({ what, minutes })) } }
+}
 
 // ── Times ──
 
@@ -51,6 +65,14 @@ export function stepNow(run: QueueRun, now: number) {
 export function settingStep(steps: QueueStep[], index: number) {
   while (index >= 0 && steps[index].what === 'wait') index--
   return index
+}
+
+// The phone, its PC away: the run it last heard of may be over since (past its end, or the
+// purifier off though the step isn't)
+export function mayRun(run: QueueRun, status: PurifierStatus, now: number) {
+  const index = stepNow(run, now)
+  const setting = settingStep(run.steps, index)
+  return index < run.steps.length - 1 && (status.on || setting < 0 || run.steps[setting].what === 'off')
 }
 
 export const endsOff = (steps: QueueStep[]) => steps[steps.length - 1].what === 'off'
@@ -94,6 +116,9 @@ export const getQueues = () => state.queues
 export const getRun = () => state.run
 export const saveRun = (run: QueueRun | null) => set({ run }) // main window only
 
+// The phone's copy of the PC's
+export const saveFromPc = (queues: Queue[], run: QueueRun | null) => set({ queues, run })
+
 // Main window only. Named: kept where it was (a new one last). Without a name: first, in place of the
 // one before it.
 export function saveQueue(queue: Queue) {
@@ -105,7 +130,7 @@ export function saveQueue(queue: Queue) {
 }
 export const deleteQueue = (id: string) => set({ queues: state.queues.filter((queue) => queue.id !== id) })
 
-function subscribe(listener: () => void) {
+export function subscribeQueues(listener: () => void) {
   const onStorage = (e: StorageEvent) => {
     if (e.key !== QUEUES_KEY && e.key !== RUN_KEY) return
     state = load()
@@ -121,4 +146,4 @@ function subscribe(listener: () => void) {
 }
 
 // The queues and the one running, in any window
-export const useQueues = () => useSyncExternalStore(subscribe, () => state)
+export const useQueues = () => useSyncExternalStore(subscribeQueues, () => state)

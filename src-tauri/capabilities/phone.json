@@ -45,6 +45,7 @@
     "allow-phone-files-cancel",
     "allow-link-connected",
     "allow-link-ping",
-    "allow-link-forget"
+    "allow-link-forget",
+    "allow-link-queues"
   ]
 }

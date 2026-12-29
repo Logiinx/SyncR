@@ -7107,6 +7107,11 @@ button {
   border-top: 1px solid var(--border);
 }
 
+.purifier-queues-none {
+  margin: 10px 0 4px;
+  color: var(--text-dim);
+}
+
 .purifier-queue-open {
   flex: 1;
   padding: 0;
@@ -7403,6 +7408,51 @@ button {
   font-weight: 400;
 }
 
+/* Nothing to press (the phone, its PC away): grayed */
+.purifier-remote .text-link:disabled,
+.purifier-queue-open:disabled b,
+.purifier-queue-open:disabled small,
+.purifier-queue-open:disabled .purifier-queue-mini i,
+.purifier-queues .icon-button:disabled,
+.purifier-queue-head .icon-button:disabled {
+  background: none;
+  color: var(--text-faint);
+  text-decoration: none;
+  cursor: default;
+}
+
+.purifier-queue-open:disabled .purifier-queue-mini i {
+  background: var(--border);
+}
+
+/* A finger: no hover, so the bin has its own place by the ▶; bigger buttons */
+@media (pointer: coarse) {
+  .purifier-queue-delete {
+    position: static;
+    visibility: visible;
+  }
+
+  .purifier-queues > div:is(:hover, :focus-within) small {
+    visibility: visible;
+  }
+
+  .purifier-queues > div {
+    gap: 6px;
+  }
+
+  .purifier-queues .icon-button,
+  .purifier-queue-head .icon-button,
+  .purifier-queue-step .icon-button {
+    min-width: 36px;
+    height: 36px;
+  }
+
+  .purifier-remote-line .text-link {
+    margin: -8px -6px;
+    padding: 8px 6px;
+  }
+}
+
 /* The phone's Air purifier page (PurifierView.tsx, mockup P1): the same remote on the page,
    at most 420 px wide and centered (unfolded Fold) */
 .purifier-page .purifier-remote {
@@ -7413,6 +7463,16 @@ button {
   font-size: 14px;
 }
 
+.purifier-page .purifier-queue-parts > button {
+  flex-basis: 82px; /* its text is bigger */
+}
+
+.purifier-page .purifier-queue-parts > .purifier-queue-add {
+  flex-basis: 28px;
+}
+
+.purifier-page .purifier-queue-parts > button:not(.active) > span,
+.purifier-page .purifier-queue-custom input,
 .purifier-page .purifier-remote .fill-switch {
   background: var(--bg-sunken);
 }

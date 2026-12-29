@@ -6,7 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **New:** Performance overlay: your sessions of a game, drawn, in Your games (PC only)
-- **New:** Air purifier: queues, like speed 2 for 30 min, then off: “Queue…” by its timer (PC only)
+- **New:** Air purifier: queues (speed 2, 30 min, off): “Queue…” by its timer, phone too
 - **New:** Air purifier: its remote at the top of SyncR too, the taskbar one optional (PC only)
 - **Fixed:** Performance overlay: “Limited by” wrong right after a loading screen (PC only)
 - **Fixed:** Performance overlay: a frame limit blamed in quiet scenes without one (PC only)

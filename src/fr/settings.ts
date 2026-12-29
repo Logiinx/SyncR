@@ -1221,6 +1221,7 @@ export const settings = {
   'Queue · {name}': 'Programme · {name}',
   'Queues|purifier': 'Programmes',
   'New queue': 'Nouveau programme',
+  'No queue yet': 'Aucun programme pour l’instant',
   'Your queues': 'Vos programmes',
   'Back to the remote': 'Retour à la télécommande',
   'Last one|queue': 'Le dernier',
@@ -1242,5 +1243,9 @@ export const settings = {
   'Delete this queue': 'Supprimer ce programme',
   'Delete “{name}”?|queue': 'Supprimer « {name} » ?',
   'Delete this queue?': 'Supprimer ce programme ?',
+  'Needs your PC: it’s not connected': 'Il faut votre PC : il n’est pas connecté',
+  'Your PC doesn’t answer: is its SyncR up to date?': 'Votre PC ne répond pas : son SyncR est-il à jour ?',
+  'Turn on Air purifier in SyncR on your PC first': 'Activez d’abord Purificateur d’air dans SyncR sur votre PC',
+  'Your PC didn’t answer: try again': 'Votre PC n’a pas répondu : réessayez',
   'Step not made yet · {reason}': 'Étape pas encore faite · {reason}',
 }

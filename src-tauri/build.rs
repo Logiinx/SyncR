@@ -129,6 +129,7 @@ fn main() {
     "link_connected",
     "link_ping",
     "link_forget",
+    "link_queues",
     "phone_notices",
     "phone_chats",
     "phone_notices_dismiss",

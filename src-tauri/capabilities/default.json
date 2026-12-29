@@ -32,6 +32,7 @@
     "allow-link-connected",
     "allow-link-ping",
     "allow-link-forget",
+    "allow-link-queues",
     "allow-phone-notices",
     "allow-phone-chats",
     "allow-phone-notices-dismiss",

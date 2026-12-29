@@ -102,6 +102,7 @@ function setLink(change: Partial<LinkState>) {
   for (const listener of listeners) listener()
 }
 
+export const currentLink = () => link
 export const useLink = () => useSyncExternalStore(subscribe, () => link)
 
 function seen() {

@@ -17,6 +17,7 @@ use crate::phone_files::phone::{Around, PhoneFiles};
 use crate::phone_files::Files;
 use crate::file_transfer::{Listed, Opener};
 use crate::phone_notifications::{Android, App, PhoneSide};
+use crate::phone_queues::Queues;
 use crate::phone_service;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::{jboolean, jlong};
@@ -50,6 +51,7 @@ struct Parts {
   side: Arc<PhoneSide>,
   clipboard: Arc<Clipboard>,
   files: Arc<PhoneFiles>,
+  queues: Arc<Queues>,
 }
 
 // How long a send from Share or the tile waits for the link to connect
@@ -64,10 +66,16 @@ fn parts() -> &'static Parts {
     let clipboard = Clipboard::start(links.clone());
     clipboard.on_arrived(Arc::new(arrived));
     let files = Files::start(links.clone());
+    let queues = Queues::start(links.clone());
+    queues.on_page(Box::new(|text| {
+      if let Some(app) = APP.lock().unwrap().as_ref() {
+        let _ = app.emit_to("main", "link-queues", text);
+      }
+    }));
     let keeper = Keeper::start(links, OnAndroid);
     let files = PhoneFiles::start(files, keeper.clone(), OnAndroid);
     hear_knocks(keeper.clone());
-    Parts { keeper, side, clipboard, files }
+    Parts { keeper, side, clipboard, files, queues }
   })
 }
 
@@ -102,6 +110,11 @@ fn hear_knocks(keeper: Arc<Keeper>) {
 /// The process's keeper
 pub fn keeper() -> Arc<Keeper> {
   parts().keeper.clone()
+}
+
+/// The purifier's queues, for the page's command
+pub fn queues() -> Arc<Queues> {
+  parts().queues.clone()
 }
 
 fn notifications() -> &'static PhoneSide {
