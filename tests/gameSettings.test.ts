@@ -1,0 +1,81 @@
+import { expect, test } from 'vitest'
+import { findGame, settingsFor, settingsOf, type GameSettings } from '../src/gameSettings'
+import data from '../src/gameSettingsList.json'
+
+// The settings to lower in each game: the list itself, and finding a game in it
+
+const list = data as unknown as GameSettings[]
+const id = (exe: string, name?: string) => findGame(list, exe, name)?.id
+
+test('a game is found by its program', () => {
+  expect(id('Sekiro.exe')).toBe('sekiro')
+  expect(id('SEKIRO.EXE', 'Something else')).toBe('sekiro')
+  expect(id('b1-Win64-Shipping.exe')).toBe('wukong')
+  expect(id('FortniteClient-Win64-Shipping.exe')).toBe('fortnite')
+})
+
+test('else by its exact name', () => {
+  expect(id('renamed.exe', '  SILENT HILL 2 ')).toBe('sh2')
+  expect(id('renamed.exe', 'HELLDIVERS™ 2')).toBe('helldivers2')
+  expect(id('renamed.exe', 'God of War Ragnarok')).toBe('gow')
+  expect(id('renamed.exe', "Marvel's Spider-Man 2")).toBe('spider')
+  // Another game of the same series, or a name that only starts the same
+  expect(id('nightreign.exe', 'ELDEN RING NIGHTREIGN')).toBeUndefined()
+  expect(id('GTA5.exe', 'Grand Theft Auto V')).toBeUndefined()
+  expect(id('SILENT HILL.exe', 'Silent Hill')).toBeUndefined()
+  for (const name of ['', '   ', '™', undefined]) expect(id('Game.exe', name)).toBeUndefined()
+})
+
+test('a program two games share needs the name too', () => {
+  for (const exe of ['PathOfExileSteam.exe', 'PathOfExile_x64Steam.exe']) {
+    expect(id(exe, 'Path of Exile 2')).toBe('poe2')
+    expect(id(exe, 'Path of Exile')).toBeUndefined()
+    expect(id(exe)).toBeUndefined()
+  }
+  expect(id('KingdomCome.exe', 'Kingdom Come: Deliverance')).toBeUndefined()
+  expect(id('KingdomCome.exe', 'Kingdom Come: Deliverance II')).toBe('kcd')
+})
+
+test('the list is loaded when asked', async () => {
+  expect((await settingsFor('eldenring.exe'))?.name).toBe('Elden Ring')
+  expect(await settingsFor('Game.exe', 'Some game')).toBeUndefined()
+})
+
+test('the settings of each setup', () => {
+  const witcher = list.find((game) => game.id === 'witcher')!
+  const setup = (profile: string, ray: string) => settingsOf(witcher, witcher.setups.findIndex((one) => one.profile === profile && one.ray === ray))
+  const one = (settings: ReturnType<typeof setup>, name: string) => settings.find((setting) => setting.name === name)
+  expect(one(setup('performance', 'off'), 'Screen Space Reflections')).toEqual({ name: 'Screen Space Reflections', from: 'High', to: [{ text: 'Low', tested: true }], note: undefined })
+  expect(one(setup('performance', 'on'), 'Screen Space Reflections')?.to[0].text).toBe('High')
+  expect(one(setup('quality', 'off'), 'Grass Density')?.to).toEqual([{ text: 'Medium', tested: true }, { text: 'High', tested: false }])
+  expect(one(setup('quality', 'off'), 'Water Quality')?.to).toEqual([{ text: 'High or above', tested: true }])
+  expect(one(setup('quality', 'off'), 'Terrain Quality')?.note).toBe('broken')
+  // Ray tracing's own settings only when it's on
+  expect(one(setup('quality', 'off'), 'Ray Traced Shadows')).toBeUndefined()
+  expect(one(setup('quality', 'on'), 'Ray Traced Shadows')?.to[0].text).toBe('Off')
+})
+
+test('every game in the list is complete', () => {
+  expect(list.length).toBeGreaterThan(40)
+  const files = list.flatMap((game) => game.files)
+  expect(new Set(files).size).toBe(files.length)
+  expect(new Set(list.map((game) => game.id)).size).toBe(list.length)
+  const notes = ['taste', 'broken', 'memory', 'memory8', 'memory8at1440', 'memory8highWithRay', 'memory8noRay', 'memory12withRay']
+  for (const game of list) {
+    expect(game.files.join(), game.name).toBe(game.files.join().toLowerCase())
+    // Each profile once per ray tracing mode
+    expect(new Set(game.setups.map(({ profile, ray }) => profile + ray)).size, game.name).toBe(game.setups.length)
+    for (const [name, ...parts] of game.rows) for (const part of parts) if (Array.isArray(part)) expect(part, `${game.name}, ${name}`).toHaveLength(game.setups.length)
+    game.setups.forEach(({ fps }, setup) => {
+      const settings = settingsOf(game, setup)
+      expect(settings.length, game.name).toBeGreaterThan(3)
+      expect(settings.some(({ from, to }) => to[0]?.text !== from), game.name).toBe(true)
+      for (const { name, from, to, note } of settings) {
+        expect(`${name}${from}${to.map(({ text }) => text)}`, `${game.name}, ${name}`).not.toMatch(/[↑↓*—]|undefined|nconfirmed/)
+        if (!to.length) expect(note).toBe('taste')
+        if (note) expect(notes).toContain(note)
+      }
+      if (fps) expect(fps.to > 20 && (fps.from === undefined ? fps.gain === undefined : fps.gain! > 0 && Math.abs((fps.to / fps.from - 1) * 100 - fps.gain!) < 2.5), `${game.name}: ${fps.from} to ${fps.to}, ${fps.gain}%`).toBe(true)
+    })
+  }
+})
