@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { invoke } from './invoke'
-import { ModuleSwitch, SettingRow } from './SettingsCard'
+import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import SecretField from './SecretField'
 import { FILTER_ALERT_LEVELS, REFRESH_CHOICES, problemText, refreshText, saveAirPurifier, statusLine, useAirPurifier } from './airPurifier'
 import { checkNow, useLive } from './purifierLive'
@@ -26,11 +26,30 @@ export default function AirPurifierSection() {
         on={settings.on}
         onChange={(on) => saveAirPurifier({ on })}
       />
-      <fieldset className="settings-part" disabled={!settings.on}>
+      <SettingsPart disabled={!settings.on}>
+        <Column />
         <h4 className="settings-card-sub">{t('VeSync account')}</h4>
         {account?.signedIn ? <SignedIn email={account.email} on={settings.on} /> : <SignInRows email={account?.email ?? ''} />}
         {isAndroidApp() && <MiniRemoteRows />}
-      </fieldset>
+        {isPcApp() && <Column />}
+        {isPcApp() && <h4 className="settings-card-sub">{t('Where it shows')}</h4>}
+        {isPcApp() && <WhereRows />}
+      </SettingsPart>
+    </>
+  )
+}
+
+// PC: the taskbar strip, the title bar's button, or both (mockup purifier-in-app-and-queue.html, 2A)
+function WhereRows() {
+  const settings = useAirPurifier()
+  return (
+    <>
+      <SettingRow label={t('In the taskbar')} desc={t('The air’s number by the clock.')} about={t('A click on it opens the remote.')}>
+        <input type="checkbox" checked={settings.inTaskbar} onChange={(e) => saveAirPurifier({ inTaskbar: e.target.checked })} />
+      </SettingRow>
+      <SettingRow label={t('In SyncR')} desc={t('A button at the top of the window.')} about={t('The air’s number too. A click on it opens the remote.')}>
+        <input type="checkbox" checked={settings.inSyncR} onChange={(e) => saveAirPurifier({ inSyncR: e.target.checked })} />
+      </SettingRow>
     </>
   )
 }

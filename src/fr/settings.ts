@@ -1178,6 +1178,13 @@ export const settings = {
     'Seulement quand la page Purificateur d’air est ouverte ; aussi à son ouverture ou au retour dans SyncR.',
   'Very often (5 s) means many requests to VeSync, which might slow your account down.':
     'Très souvent (5 s), cela fait beaucoup de requêtes à VeSync, qui pourrait ralentir votre compte.',
+  'Where it shows': 'Où l’afficher',
+  'In the taskbar': 'Dans la barre des tâches',
+  'The air’s number by the clock.': 'Le chiffre de l’air, près de l’horloge.',
+  'A click on it opens the remote.': 'Un clic dessus ouvre la télécommande.',
+  'In SyncR': 'Dans SyncR',
+  'A button at the top of the window.': 'Un bouton en haut de la fenêtre.',
+  'The air’s number too. A click on it opens the remote.': 'Avec le chiffre de l’air. Un clic dessus ouvre la télécommande.',
   'Mini remote': 'Mini-télécommande',
   'Its own app': 'Sa propre app',
   'A small “Purifier” app, for One Hand Operation’s app panel.': 'Une petite app « Purificateur », pour le panneau d’apps de One Hand Operation.',

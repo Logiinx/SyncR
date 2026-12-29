@@ -477,7 +477,37 @@ button {
   right: -3px;
 }
 
-/* Its list, dropping down from it over the note like a menu (unfolds and folds like one:
+/* The air purifier's button before it (PurifierButton.tsx): the fan, the PM2.5 number in its ring's
+   color; dim while the purifier is off or doesn't answer */
+.purifier-button {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.purifier-button.on {
+  color: var(--text);
+}
+
+.purifier-button:hover,
+.purifier-button.open {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Its remote, dropping down: scrolls in a very short window */
+.menu-backdrop > .strip-popup {
+  max-height: calc(100vh / var(--zoom, 1) - 60px);
+  overflow-y: auto;
+}
+
+/* The 📱 list, dropping down from its button over the note like a menu (unfolds and folds like one:
    menu-in, animations.ts): the pop-up's cards and rows (PhoneCards.tsx), scrolling when long.
    Sizes from the window's height: see "App scale" in CLAUDE.md. */
 .phone-drop {

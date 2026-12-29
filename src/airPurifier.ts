@@ -12,10 +12,12 @@ export interface AirPurifierSettings {
   on: boolean
   refresh: number // seconds between readings (purifierLive.ts); 0: only when the remote is open
   filterAlert: number // filter life (%) at which the PC's pop-up warns (filterAlert.ts); 0: never
+  inTaskbar: boolean // PC: the taskbar strip (purifierStrip.ts)
+  inSyncR: boolean // PC: the title bar's button (PurifierButton.tsx)
 }
 
 const KEY = 'syncr.airPurifier'
-const DEFAULTS: AirPurifierSettings = { on: false, refresh: 60, filterAlert: 10 }
+const DEFAULTS: AirPurifierSettings = { on: false, refresh: 60, filterAlert: 10, inTaskbar: true, inSyncR: false }
 // Settings → Air purifier → Refresh readings (5 s: many requests to VeSync, it may slow the account down)
 export const REFRESH_CHOICES = [5, 15, 30, 60, 300, 900, 1800, 0]
 // Settings → Air purifier → Filter alert (0: Off)
@@ -49,7 +51,8 @@ export function filterIsLow(percent: number) {
 export const useAirPurifier = () => useSyncExternalStore(subscribeAirPurifier, () => current)
 
 // The phone's Air purifier page (PurifierView.tsx) among the open tabs (like GAMES_TAB): the
-// Android app (and the browser while developing), module on. The PC has its taskbar strip instead.
+// Android app (and the browser while developing), module on. The PC has its taskbar strip and its
+// title bar button instead.
 export const PURIFIER_TAB = 'air-purifier'
 export const usePurifierPage = () => useAirPurifier().on && (isAndroidApp() || import.meta.env.DEV)
 

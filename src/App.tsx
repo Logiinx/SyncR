@@ -55,6 +55,7 @@ import WhatsNew, { UpdatedChip } from './WhatsNew'
 import HelperUpdateButton from './HelperUpdateButton'
 import SyncButton from './SyncButton'
 import PhoneButton from './PhoneButton'
+import PurifierButton from './PurifierButton'
 import WindowControls from './WindowControls'
 import { usePage } from './animations'
 import { isPcApp } from './platform'
@@ -463,6 +464,7 @@ function App() {
         <UpdateButton />
         <HelperUpdateButton />
         <UpdatedChip />
+        <PurifierButton />
         <PhoneButton />
         <SyncButton />
         <WindowControls />

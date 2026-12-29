@@ -8,8 +8,8 @@ import { checkNow, getLive, send, subscribeLive, type PurifierCommand } from './
 import { subscribeVesync, vesyncReady } from './vesync'
 
 // The air purifier's taskbar strip (PC; drawn by air_purifier.rs): what it shows and its tooltip,
-// sent whenever they change, from the main window's latest state (purifierLive.ts). Module off or
-// signed out: no strip. Its right-click menu's choices and its remote's changes (PurifierRemote.tsx)
+// sent whenever they change, from the main window's latest state (purifierLive.ts). Module off,
+// signed out or Settings → Air purifier → In the taskbar off: no strip. Its right-click menu's choices and its remote's changes (PurifierRemote.tsx)
 // come back here (widget_menu.rs).
 
 // As air_purifier.rs reads it
@@ -35,7 +35,7 @@ export function startPurifierStrip() {
     const failed = getLive().failed
     const left = failed ? failed.at + FAILED_SHOWN - Date.now() : 0
     if (left > 0) failedEnds = setTimeout(update, left + 100) // the line goes
-    const shown = active() ? shownNow(getLive()) : null
+    const shown = active() && getAirPurifier().inTaskbar ? shownNow(getLive()) : null
     const json = JSON.stringify(shown)
     if (json === sent) return
     sent = json
@@ -60,7 +60,8 @@ export function startPurifierStrip() {
 const active = () => getAirPurifier().on && vesyncReady()
 const COMMANDS: PurifierCommand['kind'][] = ['power', 'mode', 'level', 'preference', 'display', 'childLock', 'timer', 'resetFilter']
 
-function shownNow({ status, problem, failed }: PurifierLive): Shown {
+function shownNow(live: PurifierLive): Shown {
+  const { status, problem } = live
   const on = status?.on ?? false
   const number = on && status?.pm25 != null ? decimal(status.pm25, 0) : '–' // i18n-ok
   return {
@@ -69,11 +70,15 @@ function shownNow({ status, problem, failed }: PurifierLive): Shown {
     dim: (status !== null && !on) || problem !== null,
     asleep: problem !== null,
     size: getMouseBattery().size,
-    tip: tipText(status, problem, failed && Date.now() - failed.at < FAILED_SHOWN ? failed.text : null),
+    tip: tipNow(live),
   }
 }
 
-// Windows' tooltip, one line each: "Levoit Core 300S: Auto", "Air: Very good · PM2.5 8 µg/m³",
+// The strip's tooltip now, also the title bar button's (PurifierButton.tsx)
+export const tipNow = ({ status, problem, failed }: PurifierLive) =>
+  tipText(status, problem, failed && Date.now() - failed.at < FAILED_SHOWN ? failed.text : null)
+
+// One line each: "Levoit Core 300S: Auto", "Air: Very good · PM2.5 8 µg/m³",
 // "Filter: 87%" (", time to replace it" at the filter alert's level), then what went wrong when the last check failed, and a change VeSync just refused
 function tipText(status: PurifierLive['status'], problem: PurifierLive['problem'], refused: string | null) {
   const name = PURIFIER_NAME
