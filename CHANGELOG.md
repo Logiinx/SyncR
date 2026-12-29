@@ -7,6 +7,7 @@ All notable changes to SyncR. Newest version first.
 **App**
 - **Fixed:** VirusTotal: “Try again” could show the old result of a replaced file (PC only)
 - **Fixed:** VirusTotal: a check still running could show as failed (PC only)
+- **Fixed:** Performance overlay: “Limited by” wrong when you came back to a game (PC only)
 - **Small fixes:** VirusTotal: no upload stuck at 100%, no missing result card (PC only)
 
 **Video** (PC only)

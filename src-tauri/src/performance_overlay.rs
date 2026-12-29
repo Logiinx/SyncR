@@ -393,7 +393,6 @@ struct Game {
   split: Split,
   numbers: Option<Numbers>, // on the line now (None: nothing yet, or a loading screen)
   limits: Limits,
-  front: bool, // it was in front at the last count
   widths: Widths,
 }
 
@@ -985,7 +984,7 @@ impl Local {
     if !self.game.as_ref().is_some_and(|game| (game.window, game.program, game.added) == (window, program, added)) {
       let draws = drawing_process(program);
       let playing = self.kept.as_ref().is_some_and(|kept| (kept.window, kept.program) == (window, program));
-      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, limits: Limits::default(), front: true, widths: LEAST_WIDTHS });
+      self.game = Some(Game { window, program, added, draws, size: (1, 1), playing, split: Split::default(), numbers: None, limits: Limits::default(), widths: LEAST_WIDTHS });
       self.watch_moves(added.then_some(window));
     }
     self.choice.switch(&mut self.aside, program);
@@ -1023,10 +1022,7 @@ impl Local {
       let now = Instant::now();
       // The coach hears only what is played: many games slow down behind another window
       let front = process_of(unsafe { GetForegroundWindow() }) == process_of(window);
-      if front && !game.front {
-        game.limits.back();
-      }
-      game.front = front;
+      game.limits.in_front(now, front);
       let lately = game.limits.add(now, count.shown, load);
       if let (Some(talk), Some(lately)) = (self.choice.talk.as_mut().filter(|_| front && game.playing), lately) {
         talk.add(now, lately, &count.waits, count.together());

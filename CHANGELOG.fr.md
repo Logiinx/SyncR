@@ -7,6 +7,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Application**
 - **Corrigé :** VirusTotal : « Réessayer » pouvait montrer l’ancien résultat d’un fichier remplacé (PC uniquement)
 - **Corrigé :** VirusTotal : une analyse encore en cours pouvait s’afficher en échec (PC uniquement)
+- **Corrigé :** Overlay de performances : « Limité par » faux au retour dans un jeu (PC uniquement)
 - **Petites corrections :** VirusTotal : plus d’envoi bloqué à 100 %, ni de résultat sans notification (PC uniquement)
 
 **Vidéo** (PC uniquement)
