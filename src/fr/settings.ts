@@ -1257,7 +1257,6 @@ export const settings = {
   'On|purifier': 'Allumé',
   'Auto|purifier': 'Auto',
   'Sleep|purifier': 'Veille',
-  'Fan speed {n}': 'Vitesse {n}',
   '{name}: {state}': '{name} : {state}',
   'No reading yet': 'Aucune mesure pour l’instant',
   'Air: {level}': 'Air : {level}',

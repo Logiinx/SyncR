@@ -127,10 +127,13 @@ export function airLevelName(level: number | null) {
 // "2 h 14", "45 min" (under a minute: "1 min")
 export const durationText = (seconds: number) => lengthText(Math.max(1, Math.ceil(seconds / 60)))
 
+// What it's set to while on
+export const modeName = ({ mode, level }: PurifierStatus) =>
+  mode === 'auto' ? t('Auto|purifier') : mode === 'sleep' ? t('Sleep|purifier') : t('Speed {n}', { n: decimal(level, 0) })
+
 // One line for Settings: "On · Auto · PM2.5 8 µg/m³" or "Off"
 export function statusLine(status: PurifierStatus) {
   if (!status.on) return t('Off|purifier')
-  const mode = status.mode === 'auto' ? t('Auto|purifier') : status.mode === 'sleep' ? t('Sleep|purifier') : t('Fan speed {n}', { n: decimal(status.level, 0) })
   const air = status.pm25 === null ? '' : ` · PM2.5 ${decimal(status.pm25, 0)} µg/m³` // i18n-ok
-  return `${t('On|purifier')} · ${mode}${air}`
+  return `${t('On|purifier')} · ${modeName(status)}${air}`
 }

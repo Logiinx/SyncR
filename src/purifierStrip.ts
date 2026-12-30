@@ -1,6 +1,6 @@
 import { invoke } from './invoke'
 import { listen } from '@tauri-apps/api/event'
-import { PURIFIER_NAME, airLevelName, filterIsLow, getAirPurifier, problemText, subscribeAirPurifier, type PurifierLive } from './airPurifier'
+import { PURIFIER_NAME, airLevelName, filterIsLow, getAirPurifier, modeName, problemText, subscribeAirPurifier, type PurifierLive } from './airPurifier'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
 import { getMouseBattery, subscribeMouseBattery } from './mouseBattery'
 import { isPcApp } from './platform'
@@ -88,14 +88,7 @@ function tipText(status: PurifierLive['status'], problem: PurifierLive['problem'
   const lines: string[] = []
   if (!status) lines.push(name, problem ? problemText(problem) : t('No reading yet'))
   else {
-    const mode = !status.on
-      ? t('Off|purifier')
-      : status.mode === 'auto'
-        ? t('Auto|purifier')
-        : status.mode === 'sleep'
-          ? t('Sleep|purifier')
-          : t('Fan speed {n}', { n: decimal(status.level, 0) })
-    lines.push(t('{name}: {state}', { name, state: mode }))
+    lines.push(t('{name}: {state}', { name, state: status.on ? modeName(status) : t('Off|purifier') }))
     if (status.on && status.pm25 !== null) {
       const level = airLevelName(status.airLevel)
       const value = `PM2.5 ${decimal(status.pm25, 0)} µg/m³` // i18n-ok
