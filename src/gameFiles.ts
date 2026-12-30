@@ -160,7 +160,11 @@ export function changed(id: string, file: GameFile, wanted: Record<string, strin
     if (set !== yours) changes[key] = { before: yours, set }
   }
   const others = Object.keys(wanted).map((name) => wanted[name] !== null && along[name])
-  for (const [name, to] of Object.entries({ ...Object.assign({}, ...others), ...wanted } as typeof wanted)) {
+  // The other way round: a group no longer on Custom, so the game ignores its parts: back to yours
+  const wordAfter = (name: string) => wanted[name] ?? wordsOf(id, name)!.words[yoursOf(wordsOf(id, name)!.key) ?? '']
+  const ignored = Object.keys(along).filter((part) => before[wordsOf(id, part)!.key] && Object.entries(along[part]).some(([group, needed]) => group in wanted && wordAfter(group) !== needed))
+  const back = Object.fromEntries(ignored.map((part) => [part, null]))
+  for (const [name, to] of Object.entries({ ...back, ...Object.assign({}, ...others), ...wanted } as typeof wanted)) {
     const setting = wordsOf(id, name)
     const yours = setting && yoursOf(setting.key)
     const set = to === null ? yours : setting && wordIn(setting.words, to)
@@ -216,8 +220,16 @@ export async function detailsOf(settings: GameSettings): Promise<GameDetails> {
   return { settings, tips, about, file }
 }
 
-// Where a value stands among a setting's: 0 = the lowest
-const levelOf = (id: string, name: string, word: string) => Object.values(wordsOf(id, name)?.words ?? {}).indexOf(word)
+// A setting's values, from the lowest, as in gameFiles.json. By number when they all are: JavaScript puts the whole
+// ones first ("0", "1", "0.25").
+export function levelsOf(id: string, name: string) {
+  const levels = Object.entries(wordsOf(id, name)?.words ?? {})
+  if (levels.every(([value]) => value && !isNaN(Number(value)))) levels.sort(([a], [b]) => Number(a) - Number(b))
+  return levels.map(([, word]) => word)
+}
+
+// Where a value stands among them: 0 = the lowest
+const levelOf = (id: string, name: string, word: string) => levelsOf(id, name).indexOf(word)
 
 // Known, and none of the recommended ones. "High or above": from High up. A setting that's your choice never differs.
 export const differs = (id: string, setting: GameSetting, now: string | undefined) => now !== undefined && setting.to.length > 0 && !isRecommended(id, setting, now)

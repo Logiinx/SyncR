@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { bestOf, canSet, changed, detailsOf, differs, FILES, readFile, setInFile, settingsIn, stepTo, valuesOf, withValues, type GameFile } from '../src/gameFiles'
+import { bestOf, canSet, changed, detailsOf, differs, FILES, levelsOf, readFile, setInFile, settingsIn, stepTo, valuesOf, withValues, type GameFile } from '../src/gameFiles'
 import { loadList, settingsOf, type GameSetting } from '../src/gameSettings'
 
 vi.mock('../src/i18n', () => ({})) // needs a page
@@ -197,6 +198,22 @@ test('Red Dead 2: the water’s own settings only count when Water Quality is on
   expect(settingsIn('rdr2', one)).toEqual({ used: { 'Water Quality': 'Custom', 'Water Refraction Quality': 'Medium' }, current: { 'Water Quality': 'High', 'Water Refraction Quality': 'High' } })
   expect(settingsIn('rdr2', click('rdr2', one, { 'Water Refraction Quality': null })).used).toEqual({ 'Water Quality': 'Custom', 'Water Refraction Quality': 'High' })
   expect(click('rdr2', one, { 'Water Refraction Quality': null, 'Water Quality': null })).toEqual(start)
+  // Water Quality back to yours, or on another one: the game ignores them again, so they go back too
+  expect(click('rdr2', one, { 'Water Quality': null })).toEqual(start)
+  expect(settingsIn('rdr2', click('rdr2', one, { 'Water Quality': 'Low' })).used).toEqual({ 'Water Quality': 'Low', 'Water Refraction Quality': 'High' })
+  expect(settingsIn('rdr2', click('rdr2', one, { 'Water Quality': 'Custom' })).used).toEqual({ 'Water Quality': 'Custom', 'Water Refraction Quality': 'Medium' })
+  // Yours was Custom already: nothing to put back
+  const custom = file('<a><waterQuality>kSettingLevel_Custom</waterQuality><waterRefractionQuality>kSettingLevel_High</waterRefractionQuality></a>')
+  const two = click('rdr2', custom, { 'Water Refraction Quality': 'Medium' })
+  expect(settingsIn('rdr2', click('rdr2', two, { 'Water Quality': null })).used).toEqual({ 'Water Quality': 'Custom', 'Water Refraction Quality': 'Medium' })
+})
+
+// JavaScript puts whole numbers first in a list of names: "0", "1", then "0.25"
+test('every setting’s values go from low to high, as written in gameFiles.json', () => {
+  const written = [...readFileSync('src/gameFiles.json', 'utf8').matchAll(/"([^"\n]+)": \["[^"\n]+", \{([^{}]*)\}\]/g)].map(([, name, words]) => `${name}: ${[...words.matchAll(/: "([^"]*)"/g)].map(([, word]) => word).join(' < ')}`)
+  const read = Object.keys(FILES).filter((id) => id !== 'nightreign').flatMap((id) => Object.entries(FILES[id].keys).flatMap(([name, key]) => (typeof key === 'string' ? [] : [`${name}: ${levelsOf(id, name).join(' < ')}`])))
+  expect(written.length).toBeGreaterThan(20)
+  expect(read).toEqual(written)
 })
 
 const KCD = '<?xml version="1.0" encoding="us-ascii"?>\r\n<Attributes Version="31">\r\n\t<Attr name="fps" value="0" />\r\n\t<Attr name="keybinds_settings" value="&lt;keybinds /&gt;&#10;" />\r\n\t<Attr name="sys_spec_Shading" value="4" />\r\n\t<Attr name="sys_spec_Shadows" value="5" />\r\n\t<Attr name="sys_spec_Texture" value="9" />\r\n</Attributes>'

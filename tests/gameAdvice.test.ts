@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { toLower, toRaise, type Named } from '../src/gameAdvice'
-import { bestOf, FILES, isKnown, type Current } from '../src/gameFiles'
+import { bestOf, FILES, isKnown, levelsOf, type Current } from '../src/gameFiles'
 import { loadList, settingsOf } from '../src/gameSettings'
 
 vi.mock('../src/i18n', () => ({})) // needs a page
@@ -12,7 +12,7 @@ const game = (id: string) => list.find((one) => one.id === id)!
 const said = (named: Named[]) => named.map(([name, now, to]) => `${name}: ${now} → ${to}`)
 // Every setting that can be read, at one level: 0 the lowest, 1 the highest
 const allAt = (id: string, level: 0 | 1): Current =>
-  Object.fromEntries(Object.entries(FILES[id].keys).map(([name, key]) => [name, Object.values(typeof key === 'string' ? FILES[id].words : key[1]).at(level ? -1 : 0)!]))
+  Object.fromEntries(Object.keys(FILES[id].keys).map((name) => [name, levelsOf(id, name).at(level ? -1 : 0)!]))
 
 // The user's own (2026-12-30)
 const SEKIRO: Current = { 'Texture Quality': 'Max', 'Antialiasing Application': 'On', SSAO: 'Max', 'Depth of Field': 'Low', 'Motion Blur': 'Low', 'Shadow Quality': 'Max', 'Lighting Quality': 'Max', 'Effects Quality': 'Max', 'Volumetric Quality': 'Max', 'Reflection Quality': 'Max', 'Water Surface Quality': 'High', 'Shader Quality': 'High' }
@@ -47,6 +47,19 @@ test('a little: the profile for the looks first, a lot: the one for the frames',
   expect(said(toLower(game('eldenring'), false, { ...now, 'Shadow Quality': 'High' }))).toEqual(['Shadow Quality: High → Medium', 'Grass Quality: High → Medium'])
   // Ray tracing costs the most
   expect(said(toLower(game('eldenring'), false, { ...now, 'Ray Tracing Quality': 'High' }))[0]).toBe('Ray Tracing Quality: High → Off')
+})
+
+test('Path of Exile 2: Bloom at 75 % is lower than the recommended 100 %', () => {
+  for (const Bloom of ['0%', '25%', '50%', '75%']) {
+    expect(toLower(game('poe2'), false, { Bloom }).map(([name]) => name)).not.toContain('Bloom')
+    expect(said(toRaise(game('poe2'), { Bloom }))).toEqual([`Bloom: ${Bloom} → 100%`])
+  }
+})
+
+test('ambient occlusion, however the game writes it', () => {
+  expect(toLower(game('cs2'), false).map(([name, , to]) => `${name}: ${to}`)).toContain('Ambient Occlusion: Medium')
+  const now = { ...allAt('cyberpunk', 0), 'Ambient Occlusion': 'High', 'Cascaded Shadows Range': 'High' }
+  expect(said(toLower(game('cyberpunk'), false, now))).toEqual(['Cascaded Shadows Range: High → Medium', 'Ambient Occlusion: High → Medium'])
 })
 
 test('what can’t be read comes last, to what at most', () => {

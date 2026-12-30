@@ -187,9 +187,13 @@ function useGameFile(game: string, first: GameFile | null) {
   useEffect(() => {
     if (!FILES[game]) return
     let works = !!latest.current
+    let looking = false // one at a time: a slow folder would make a line of them, and a click waits behind it
     const look = () => {
+      if (looking) return
+      looking = true
       last.current = last.current.then(async () => {
         const read = await readFile(game)
+        looking = false
         works = !!read // it can't be read: only tried again when you come back, what was read before stays
         keep(read)
       })
