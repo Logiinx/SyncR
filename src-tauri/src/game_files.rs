@@ -158,11 +158,20 @@ fn changes_file(game: &Game) -> PathBuf {
   game.kept.join("changes.json")
 }
 
+// What SyncR changed: nothing if it never did. One that can't be read now (another program has it open) is an error,
+// never "nothing": the next change would write over it, and what was there before would be lost.
+fn changes(game: &Game) -> Result<Map<String, Value>, String> {
+  let Some(bytes) = read(&changes_file(game))? else { return Ok(Map::new()) };
+  Ok(serde_json::from_slice(&bytes).unwrap_or_else(|e| {
+    log::warn!("What SyncR changed in a game's settings is damaged, so forgotten: {e}");
+    Map::new()
+  }))
+}
+
 fn state(game: &Game, open: bool) -> Result<Option<GameFile>, String> {
   let Some(bytes) = read(&game.file)? else { return Ok(None) };
   let text = text_of(&bytes).ok_or("A game's settings file isn't text")?;
-  let changes = std::fs::read(changes_file(game)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
-  Ok(Some(GameFile { text, open, saved: backups(&game.kept).last().map(|(made, _)| *made), changes }))
+  Ok(Some(GameFile { text, open, saved: backups(&game.kept).last().map(|(made, _)| *made), changes: changes(game)? }))
 }
 
 struct Wanted {
@@ -187,10 +196,10 @@ fn write(game: &Game, open: bool, wanted: &Wanted) -> Result<Option<&'static str
   if std::fs::metadata(&game.file).is_ok_and(|file| file.permissions().readonly()) {
     return Ok(Some("readonly"));
   }
+  let noted = changes_file(game);
+  let before = read(&noted)?;
   back_up(game, &bytes, wanted.fresh)?;
   // What was there before is noted first: without it there's no way back
-  let noted = changes_file(game);
-  let before = std::fs::read(&noted).ok();
   replace(&noted, &serde_json::to_vec(&wanted.changes).map_err(|e| e.to_string())?)?;
   if let Err(error) = replace(&game.file, &bytes_of(&wanted.text, &bytes)) {
     let _ = match before {
@@ -203,7 +212,12 @@ fn write(game: &Game, open: bool, wanted: &Wanted) -> Result<Option<&'static str
 }
 
 fn runs(exes: &[&str]) -> bool {
-  crate::drawing_process::processes().iter().any(|process| exes.iter().any(|exe| process.exe.eq_ignore_ascii_case(exe)))
+  is_in(&crate::drawing_process::processes(), exes)
+}
+
+// An empty list: Windows couldn't make it (SyncR itself is always in it), so the game may well be running
+fn is_in(all: &[crate::drawing_process::Process], exes: &[&str]) -> bool {
+  all.is_empty() || all.iter().any(|process| exes.iter().any(|exe| process.exe.eq_ignore_ascii_case(exe)))
 }
 
 // None: not one of the list, or not on this PC
@@ -374,10 +388,24 @@ mod tests {
     drop(held);
     assert_eq!((test.bytes(), test.noted()), (b"one".to_vec(), Some("one".into())));
     assert_eq!(std::fs::read_dir(test.0.file.parent().unwrap()).unwrap().count(), 2);
+    // What SyncR noted can't be read now: said, and nothing is written over it
+    let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(changes_file(&test.0)).unwrap();
+    assert!(state(&test.0, false).is_err() && test.write("one", "two", false).is_err());
+    drop(held);
+    assert_eq!((test.bytes(), test.noted()), (b"one".to_vec(), Some("one".into())));
+    // Damaged: there's nothing to get back from it, and the game's settings can still be changed
+    std::fs::write(changes_file(&test.0), b"{\"to\":").unwrap();
+    assert_eq!((test.noted(), test.write("one", "two", false), test.noted()), (None, Ok(None), Some("two".into())));
     // No room for the backup: no change either
     let test = Test::new("no-backup", b"mine");
     std::fs::write(&test.0.kept, b"a file where the folder goes").unwrap();
     assert!(test.write("mine", "one", true).is_err());
     assert_eq!(test.bytes(), b"mine");
+  }
+
+  #[test]
+  fn a_game_runs_unless_windows_says_it_does_not() {
+    assert!(!runs(&["no such game.exe"]));
+    assert!(is_in(&[], &["no such game.exe"])); // Windows couldn't make the list
   }
 }
