@@ -1,6 +1,6 @@
 import { alertMarkId, changed, db, type VideoFollow, type VideoPlace, type VideoRow } from './db'
-import { clueOf, suggestionFolders } from './videoFolders'
-import { fileInto, learn, putBackOf, teachersOf } from './videoSuggest'
+import { clueOf, type ShownVideo, suggestionFolders } from './videoFolders'
+import { fileInto, learn, putBackOf, type SuggestModel, type Suggestion, teachersOf } from './videoSuggest'
 
 // Folders that file by themselves (user, 2026-12-24): when a check finds new videos, those that clearly
 // belong in a folder with its switch on go in, without passing through To sort. Which folder: fileInto
@@ -34,7 +34,7 @@ async function fileRows(follow: VideoFollow, rows: VideoRow[]) {
       id: ids[i],
       folderId: into.folderId,
       clue: null, // teaches nothing: it would confirm its own guesses
-      filed: { sameChannel: into.sameChannel, words: [...into.yourWords, ...into.learnedWords] },
+      filed: whyFiled(into),
       // Not now but when it came out: a move by hand on another device, not received here yet, is
       // always newer, so it wins (localWins, sync.ts)
       updatedAt: row.published,
@@ -49,4 +49,36 @@ async function fileRows(follow: VideoFollow, rows: VideoRow[]) {
     return free.length
   })
   if (saved) changed()
+}
+
+const whyFiled = ({ sameChannel, yourWords, learnedWords }: Suggestion) => ({ sameChannel, words: [...yourWords, ...learnedWords] })
+
+// ---------- What was in To sort before ----------
+
+// "3 videos in To sort fit here" (user, 2026-12-30; "What goes here…", VideoFolderSorting.tsx): those
+// the folder would take if they were new. Unlike new ones, also those added by their link or put back
+// in To sort by hand: only a click moves them.
+export interface Fitting {
+  videoId: string
+  filed: NonNullable<VideoPlace['filed']>
+}
+export function fittingIn(model: SuggestModel, folderId: string, toSort: ShownVideo[]): Fitting[] {
+  return toSort.flatMap((video) => {
+    const into = fileInto(model, clueOf(video))
+    return into?.folderId === folderId ? [{ videoId: video.id, filed: whyFiled(into) }] : []
+  })
+}
+
+// Moves them, as if the folder had filed them when they came (✦, teaches nothing). Gives the places
+// they had (Undo: putPlacesBack).
+export async function fileWaiting(folderId: string, videos: Fitting[]) {
+  const ids = videos.map((video) => alertMarkId(video.videoId))
+  const before = await db.transaction('rw', db.videoPlaces, async () => {
+    const old = await db.videoPlaces.bulkGet(ids)
+    // Now: a click, so it wins over an older move
+    await db.videoPlaces.bulkPut(videos.map(({ filed }, i) => ({ ...old[i], id: ids[i], folderId, clue: null, filed, updatedAt: Date.now() })))
+    return videos.map(({ videoId }, i) => ({ videoId, place: old[i] }))
+  })
+  changed()
+  return before
 }

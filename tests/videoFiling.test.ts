@@ -32,6 +32,9 @@ const { db, alertMarkId } = await import('../src/db')
 const { checkVideos } = await import('../src/video')
 const { moveToFolder, putPlacesBack } = await import('../src/videoFolders')
 const { localWins } = await import('../src/sync')
+const { fileWaiting, fittingIn } = await import('../src/videoFiling')
+const { learn, putBackOf, teachersOf } = await import('../src/videoSuggest')
+const { suggestionFolders } = await import('../src/videoFolders')
 
 const CHANNEL = 'youtube UC1'
 const folder = (id: string, set = {}) => ({ id, name: id, parentId: null, channel: null, deleted: false, updatedAt: 1, ...set })
@@ -158,4 +161,64 @@ test('a move by hand on another device wins, even one made before this check', a
   await find({ id: 'a', title: 'A' })
   const here = (await placeOf('a'))!
   expect(localWins(here, { ...here, folderId: 'other', filed: undefined, updatedAt: Date.now() - 60_000 })).toBe(false)
+})
+
+// ---------- "3 videos in To sort fit here" ----------
+
+// What the folder's window offers to move, for these videos of To sort
+async function fitting(folderId: string, ...videos: ReturnType<typeof shown>[]) {
+  const places = await db.videoPlaces.toArray()
+  return fittingIn(learn(suggestionFolders(await db.videoFolders.toArray()), teachersOf(places), putBackOf(places)), folderId, videos)
+}
+const always = (key = CHANNEL) => ({ channelRules: [{ key, name: 'Kraig', does: 'files' as const }] })
+const otherChannel = (id: string, title: string) => ({ ...shown(id, title), channelId: 'UC2', channel: 'Beau' })
+
+test('a channel just set to always go here: its videos in To sort fit, not another channel’s', async () => {
+  await db.videoPlaces.clear()
+  await db.videoFolders.put(folder('hike', { files: true }))
+  expect(await fitting('hike', shown('a', 'A'))).toEqual([])
+  await db.videoFolders.put(folder('hike', { files: true, ...always() }))
+  expect(await fitting('hike', shown('a', 'A'), otherChannel('b', 'B'))).toEqual([{ videoId: 'youtube-a', filed: { sameChannel: true, words: [] } }])
+})
+
+test('words and channels noticed for sure count too, a channel only suggested doesn’t', async () => {
+  expect(await fitting('hike', shown('a', 'A'))).toHaveLength(1) // 3 sorted there by hand
+  await db.videoPlaces.clear()
+  await sortBefore('hike', 2)
+  expect(await fitting('hike', shown('a', 'A'))).toEqual([])
+  await db.videoFolders.put(folder('hike', { files: true, words: ['hiking'] }))
+  expect(await fitting('hike', shown('a', 'We hiked'), shown('b', 'Pasta'))).toMatchObject([{ videoId: 'youtube-a', filed: { words: ['hiking'] } }])
+})
+
+test('nothing fits a folder that only suggests, or when two folders are both sure; an inner one goes first', async () => {
+  await db.videoFolders.put(folder('hike', always()))
+  expect(await fitting('hike', shown('a', 'A'))).toEqual([])
+  await db.videoFolders.bulkPut([folder('hike', { files: true, words: ['trail'] }), folder('run', { files: true, words: ['race'] })])
+  await db.videoPlaces.clear()
+  expect(await fitting('hike', shown('a', 'Trail race'), shown('b', 'Trail'))).toMatchObject([{ videoId: 'youtube-b' }])
+  await db.videoFolders.put(folder('run', { files: true, words: ['race'], parentId: 'hike' }))
+  expect(await fitting('hike', shown('a', 'Trail race'))).toEqual([])
+  expect(await fitting('run', shown('a', 'Trail race'))).toHaveLength(1)
+})
+
+test('moved, also those added by link or put back by hand; Undo gives each its old place', async () => {
+  const id = (video: string) => alertMarkId(`youtube-${video}`)
+  await db.videoFolders.put(folder('hike', { files: true, ...always() }))
+  await moveToFolder(shown('back', 'Back'), null)
+  await db.videoPlaces.update(id('back'), { syncedRev: 'r1' })
+  await db.addedVideos.put({ id: id('added'), videoId: 'youtube-added', platform: 'youtube', channelId: 'UC1', url: '', updatedAt: 1 } as never)
+  const old = (await placeOf('back'))!
+  const fit = await fitting('hike', shown('new', 'New'), shown('back', 'Back'), shown('added', 'Added'))
+  expect(fit.map((video) => video.videoId)).toEqual(['youtube-new', 'youtube-back', 'youtube-added'])
+
+  const before = await fileWaiting('hike', fit)
+  for (const video of ['new', 'back', 'added']) expect(await placeOf(video)).toMatchObject({ id: id(video), folderId: 'hike', clue: null, filed: { sameChannel: true, words: [] } })
+  expect((await placeOf('back'))?.syncedRev).toBe('r1') // still the same file in Dropbox
+  expect((await placeOf('back'))!.updatedAt).toBeGreaterThanOrEqual(old.updatedAt)
+  expect(teachersOf(await db.videoPlaces.toArray())).toHaveLength(3) // those sorted before: these teach nothing
+
+  await putPlacesBack(before)
+  expect(await placeOf('new')).toMatchObject({ folderId: null, clue: undefined, filed: undefined })
+  expect(await placeOf('back')).toMatchObject({ folderId: null, clue: old.clue })
+  expect(await fitting('hike', shown('new', 'New'), shown('back', 'Back'))).toHaveLength(2) // offered again
 })

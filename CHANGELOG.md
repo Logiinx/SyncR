@@ -10,6 +10,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Ctrl+Z did nothing right after “- ” or “1. ” made a list
 - **Small fixes:** the cursor when a line joins a quote, Backspace right after “- ”
 
+**Video** (PC only)
+- **New:** a folder can take its videos already in To sort: What goes here…
+
 **Sync**
 - **Fixed:** a change from your other device could come up to 30 s late
 

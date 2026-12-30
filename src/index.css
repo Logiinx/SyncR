@@ -11778,6 +11778,24 @@ button {
   font-size: 0.9em;
 }
 
+/* What To sort has for the folder, then the same line once moved (same height: nothing jumps) */
+.video-sorting-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin-top: 10px;
+}
+
+.video-sorting-now > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.video-sorting-moved {
+  color: var(--text-dim);
+}
+
 /* + Word in the title: its box and buttons on one line, a dim line under */
 .video-rules-box {
   display: flex;

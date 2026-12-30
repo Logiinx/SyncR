@@ -2555,7 +2555,7 @@ function VideoView() {
           onClose={() => setNaming(null)}
         />
       )}
-      {sorting && <VideoFolderSorting folderId={sorting} onClose={() => setSorting(null)} />}
+      {sorting && <VideoFolderSorting folderId={sorting} toSort={towatchBase.filter((video) => unsorted(video) && !video.gone)} onClose={() => setSorting(null)} />}
       {deleting && (
         <Dialog
           request={{

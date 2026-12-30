@@ -8,10 +8,11 @@ import { FormChoice, FormGroupTitle } from './FormParts'
 import { plural, t } from './i18n'
 import PickWindow, { type PickItem } from './PickWindow'
 import { channelKey, searchMatches, wordList } from './video'
-import { changeRules, suggestionFolders } from './videoFolders'
+import { fileWaiting, fittingIn } from './videoFiling'
+import { changeRules, putPlacesBack, type ShownVideo, suggestionFolders } from './videoFolders'
 import { ChannelPicture } from './VideoLogo'
 import { addWords, bringBack, dropRule, type FolderMode, type FolderRule, folderRules, makeAlways, modeOf, setMode } from './videoRules'
-import { putBackOf, teachersOf } from './videoSuggest'
+import { learn, putBackOf, teachersOf } from './videoSuggest'
 import Window from './Window'
 
 // A channel as the window shows it: its follow's name and picture, else what a video of it said
@@ -27,12 +28,15 @@ const SHOWN = 8 // noticed ones shown before "Show all"
 // "What goes here…" on a folder's right-click (user, 2026-12-28, mockup video-folder-sorting.html A):
 // what the folder does with a new video that looks right for it, then the channels and words that point
 // to it: yours ("Always"), those noticed from what you sorted, and the removed ones. Saved right away,
-// synced. What the rules mean: videoRules.ts, videoSuggest.ts.
-export default function VideoFolderSorting({ folderId, onClose }: { folderId: string; onClose: () => void }) {
+// synced. What the rules mean: videoRules.ts, videoSuggest.ts. toSort: the videos To sort shows; the
+// folder can take those that fit it (user, 2026-12-30, mockup video-folder-sort-now.html A).
+export default function VideoFolderSorting({ folderId, toSort, onClose }: { folderId: string; toSort: ShownVideo[]; onClose: () => void }) {
   const boxRef = useRef<HTMLElement>(null)
   const [addingChannel, setAddingChannel] = useState(false)
   const [addingWord, setAddingWord] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const [moved, setMoved] = useState<{ before: Awaited<ReturnType<typeof fileWaiting>>; undone?: boolean } | null>(null)
+  const moving = useRef(false)
   const data = useLiveQuery(async () => {
     const [allFolders, places, follows, added] = await Promise.all([db.videoFolders.toArray(), db.videoPlaces.toArray(), db.videoFollows.toArray(), db.addedVideos.toArray()])
     // Songs never go in these folders
@@ -65,6 +69,26 @@ export default function VideoFolderSorting({ folderId, onClose }: { folderId: st
   const keep = (rule: Pick<FolderRule, 'kind' | 'key' | 'name'>) => void changeRules(folderId, (now) => makeAlways(now, rule), rule.kind === 'channel' ? rule.key : undefined)
   const drop = (rule: FolderRule) => void changeRules(folderId, (now) => dropRule(now, rule))
   const title = t('What goes in {name}', { name: folder.name })
+
+  // What To sort has for this folder. The list follows a move or its Undo a moment later: until then
+  // the line stays as it is, or the window would change height twice.
+  const justMoved = new Set(moved?.before.map((video) => video.videoId))
+  const movedShown = !!moved && !(moved.undone && toSort.some((video) => justMoved.has(video.id)))
+  const fitting = mode === 'move' ? fittingIn(learn(folders, teachers, putBack), folderId, toSort).filter((video) => moved?.undone || !justMoved.has(video.videoId)) : []
+  async function moveFitting() {
+    if (moving.current) return // a double click: the second would take the places just given for the old ones
+    moving.current = true
+    try {
+      setMoved({ before: await fileWaiting(folderId, fitting) })
+    } finally {
+      moving.current = false
+    }
+  }
+  async function undoMove() {
+    if (!moved) return
+    await putPlacesBack(moved.before)
+    setMoved({ ...moved, undone: true })
+  }
 
   const channelPicks = (query: string) => {
     const left = [...channels.values()]
@@ -118,6 +142,18 @@ export default function VideoFolderSorting({ folderId, onClose }: { folderId: st
               {!addingWord && <AddTag onClick={() => setAddingWord(true)}>{t('Word in the title')}</AddTag>}
             </div>
             {addingWord && <WordBox folder={folder} onClose={() => setAddingWord(false)} />}
+            {movedShown && (
+              <div className="video-sorting-now">
+                <span className="video-sorting-moved">{plural(moved.before.length, '{n} video moved here from To sort', '{n} videos moved here from To sort')}</span>
+                <button className="text-link" onClick={() => void undoMove()}>{t('Undo')}</button>
+              </div>
+            )}
+            {fitting.length > 0 && (
+              <div className="video-sorting-now">
+                <span>{plural(fitting.length, '{n} video in To sort fits here', '{n} videos in To sort fit here')}</span>
+                <button className="setting-button" onClick={() => void moveFitting()}>{fitting.length > 1 ? t('Move them here') : t('Move it here')}</button>
+              </div>
+            )}
             <FormGroupTitle>{t('Noticed from your sorting')}</FormGroupTitle>
             {shown.map((rule) => (
               <div key={`${rule.kind} ${rule.key}`} className="video-rule">

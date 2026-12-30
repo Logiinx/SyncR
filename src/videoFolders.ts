@@ -53,7 +53,7 @@ export async function convertChannelFolders() {
 }
 
 // A video as the list shows it (FeedVideo in video.ts): title is DeArrow's when originalTitle is set
-interface ShownVideo {
+export interface ShownVideo {
   id: string
   platform: string
   channelId: string

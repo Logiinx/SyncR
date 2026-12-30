@@ -10,6 +10,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Ctrl+Z ne faisait rien juste après une liste créée avec « - » ou « 1. »
 - **Petites corrections :** curseur quand une ligne rejoint une citation, Retour arrière juste après « - »
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** un dossier peut prendre ses vidéos déjà dans À trier : Ce qui va ici…
+
 **Synchronisation**
 - **Corrigé :** un changement de l’autre appareil pouvait arriver 30 s en retard
 
