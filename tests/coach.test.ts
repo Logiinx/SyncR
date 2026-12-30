@@ -19,9 +19,9 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (event: string, run: typ
 const stored = new Map<string, string>([['syncr.coachGames', '[{"exe":"Old.exe","found":true,"quiet":true,"last":{"verdict":"heavy","shown":70}},{"broken":1},null]']])
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
-const { FAR, IDEAL, LEAST, aimHighest, coachConfig, forgetGame, gameLook, gameName, nameFrom, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
+const { FAR_UNDER, IDEAL, LEAST, aimHighest, coachConfig, forgetGame, gameLook, gameName, nameFrom, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
 
-const report = (more: object) => ({ exe: 'Game.exe', verdict: null, shown: 0, load: 0, held: null, minutes: 1, found: false, closed: false, told: false, ...more })
+const report = (more: object) => ({ exe: 'Game.exe', verdict: null, shown: 0, load: 0, held: null, minutes: 1, found: false, closed: false, told: false, room: null, ...more })
 const after = (...reports: object[]) => reports.reduce<ReturnType<typeof withReport>>((list, more) => withReport(list, report(more)), [])[0]
 
 test('a game stays quiet once found or closed', () => {
@@ -49,6 +49,18 @@ test('a long session without its balance is said once', () => {
   expect(after({ found: true }, heavy, { told: true }, heavy)).toMatchObject({ found: false, quiet: true, last })
   // The next session is short: still to say
   expect(after({ found: true }, heavy, {}).last).toEqual(last)
+})
+
+// Its busy parts need the settings as they are: nothing to say next time, whatever its calm ones could take
+test('room in the calm parts only is no reason to change anything', () => {
+  const heavy = { verdict: 'heavy', shown: 70, minutes: 12 }
+  const room = { verdict: 'room', shown: 120, load: 60, held: 'fps', minutes: 12 }
+  expect(after(heavy, { ...room, room: 'calmOnly' }).last).toBeUndefined()
+  expect(after(heavy, { ...room, verdict: 'overIdeal', room: 'calmOnly' }).last).toBeUndefined()
+  expect(after(heavy, { ...room, room: 'calmOnly', minutes: 5 }).last).toMatchObject({ verdict: 'heavy' }) // too short
+  for (const size of ['little', 'lot']) expect(after({ ...room, room: size })).toMatchObject({ last: { verdict: 'room' }, result: { room: size } })
+  // The processor is still what's slow
+  expect(after({ ...room, verdict: 'processor', room: 'calmOnly' }).last).toMatchObject({ verdict: 'processor' })
 })
 
 test('a short session never replaces a result that is sure', () => {
@@ -87,12 +99,24 @@ test('every verdict Rust has gets its words and its place on the scale', () => {
 test('a little or a lot, with the same numbers as Rust', () => {
   const rust = readFileSync('src-tauri/src/performance_coach.rs', 'utf8')
   const number = (name: string) => Number(rust.match(new RegExp(`const ${name}: f64 = ([0-9.]+);`))?.[1])
-  expect(FAR).toEqual({ under: number('FAR_UNDER'), over: number('FAR_OVER'), load: number('FAR_LOAD') })
-  const said = (verdict: string, shown: number, load: number, held = 'gpu') => resultWords({ verdict, shown, load, held, goal: '', sure: true })![1]
+  expect(FAR_UNDER).toBe(number('FAR_UNDER'))
+  const said = (verdict: string, shown: number, load: number, held = 'gpu', room?: string) => resultWords({ verdict, shown, load, held, room, goal: '', sure: true })![1]
   expect([said('heavy', 71, 97), said('heavy', 73, 97)]).toEqual(['Lower the graphics a lot: shadows first, then fog and effects.', 'Lower the graphics a little: shadows first, then fog and effects.'])
-  expect([said('room', 120, 59, 'cpu'), said('room', 120, 60, 'cpu')]).toEqual(['Raise the quality a lot: it should cost few frames.', 'Raise the quality a little: it should cost few frames.'])
-  expect([said('room', 120, 59, 'fps'), said('room', 120, 60, 'fps')]).toEqual(['Raise the quality a lot: you should keep the same frames.', 'Raise the quality a little: you should keep the same frames.'])
-  expect([said('overIdeal', 201, 97), said('overIdeal', 200, 97)]).toEqual(['Raise the quality a lot, or set a frame limit around 160.', 'Raise the quality a little, or set a frame limit around 160.'])
+  // Better graphics: as Rust found it, from the busy parts; one kept before that: a little
+  expect([said('room', 120, 50, 'cpu', 'lot'), said('room', 120, 50, 'cpu')]).toEqual(['Raise the quality a lot: it should cost few frames.', 'Raise the quality a little: it should cost few frames.'])
+  expect([said('room', 120, 50, 'fps', 'lot'), said('room', 120, 50, 'fps', 'little')]).toEqual(['Raise the quality a lot: you should keep the same frames.', 'Raise the quality a little: you should keep the same frames.'])
+  expect([said('overIdeal', 300, 97, 'gpu', 'lot'), said('overIdeal', 300, 97, 'gpu', 'little')]).toEqual(['Raise the quality a lot, or set a frame limit around 160.', 'Raise the quality a little, or set a frame limit around 160.'])
+  const names = [...rust.matchAll(/Room::\w+ => "(\w+)"/g)].map(([, name]) => name)
+  expect(names).toEqual(['soFar', 'calmOnly', 'little', 'lot'])
+  const all = (verdict: string) => names.map((room) => resultWords({ verdict, shown: 170, load: 50, held: 'cpu', room, goal: '', sure: true })![0])
+  expect(all('room')).toEqual(['Room so far', 'Room in calm parts only', 'Room for better graphics', 'Room for better graphics'])
+  expect(all('overIdeal')).toEqual(all('room'))
+  expect([said('room', 120, 50, 'cpu', 'calmOnly'), said('overIdeal', 300, 97, 'gpu', 'calmOnly')]).toEqual(['Busy parts use the whole graphics card: keep these settings.', 'Busy parts run slower: keep these settings, or set a frame limit around 160.'])
+  // On the scale: still balanced, then just over it
+  const place = (room: string) => onScale({ verdict: 'room', shown: 120, load: 50, held: 'fps', room, goal: '', sure: true })
+  expect(place('calmOnly') < 64 && place('soFar') > 64 && place('soFar') < place('little')).toBe(true)
+  // The processor's: with a card that has room, what to raise too
+  expect(names.map((room) => said('processor', 70, 60, 'cpu', room).includes('has room'))).toEqual([false, false, true, true])
   // The others have no size
   expect(said('processor', 20, 20, 'cpu')).toMatch('view distance')
   expect(said('faster', 20, 20, 'fps')).toMatch('Fine if you chose it')
@@ -279,9 +303,18 @@ test('a game SyncR can read: only what is worth a change, as it is now', async (
     roomLimitFar: ['Raise the quality a lot. As in Elden Ring:', raised],
     overIdeal: ['Raise the quality a little, or set a frame limit around 160. As in Elden Ring:', raised],
     overIdealFar: ['Raise the quality a lot, or set a frame limit around 160. As in Elden Ring:', raised],
+    processorRoom: ['Try lower view distance, crowds or physics. The graphics card has room: raising this should cost few frames. As in Elden Ring:', raised],
   })
   // Rust takes them for the same messages
   for (const message of Object.keys(says('nightreign.exe')!)) expect(Object.keys(coachConfig().words.messages)).toContain(message)
+  // More to raise: 2 for a little, 4 for a lot, and none that costs the processor too when that's what is slow
+  files.nightreign = file({ TextureQuality: 'LOW', GrassQuality: 'LOW', SSAO: 'LOW', ReflectionQuality: 'LOW', ShadowQuality: 'LOW' })
+  start({ payload: 'nightreign.exe' })
+  await vi.waitFor(() => expect(sent).toBe(3))
+  const names = (message: string) => (says('nightreign.exe')![message] as [string, string[][]])[1].map(([name]) => name)
+  for (const message of ['room', 'roomLimit', 'overIdeal']) expect(names(message)).toEqual(['Texture Quality', 'Grass Quality'])
+  for (const message of ['roomFar', 'roomLimitFar', 'overIdealFar']) expect(names(message)).toEqual(['Texture Quality', 'Grass Quality', 'SSAO', 'Reflection Quality'])
+  expect(names('processorRoom')).toEqual(['Texture Quality', 'SSAO'])
   // Changed while it's played, seen with its next report. Every other setting unknown: "at most".
   files.nightreign = file({ TextureQuality: 'MAX' })
   tell({ payload: report({ exe: 'nightreign.exe' }) })

@@ -280,6 +280,94 @@ impl Aim {
   }
 }
 
+// How much better the graphics could be. The settings have to fit the busy part of the game too, and the coach
+// often looks at a calm one (a hub before a run, a menu).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Room {
+  SoFar, // played too little to say
+  CalmOnly, // the busy part needs the settings as they are
+  Little,
+  Lot,
+}
+
+impl Room {
+  // As the page keeps it (coach.ts)
+  pub fn name(self) -> &'static str {
+    match self {
+      Room::SoFar => "soFar",
+      Room::CalmOnly => "calmOnly",
+      Room::Little => "little",
+      Room::Lot => "lot",
+    }
+  }
+}
+
+// Tried on 32 recordings (2026-12-30): with these, "a little" was never said for a card that has room where 15 %
+// more work for it would have cost over 3 frames a second. With the busiest minute, not half of it, it was.
+const BUSY_OVER: Duration = Duration::from_secs(600); // of play, looked at together
+const BUSY_PART: Duration = Duration::from_secs(30); // of it, in all: the busiest seconds, wherever they are
+const BUSY_FROM: Duration = Duration::from_secs(180); // of play, before it says anything
+const BUSY_STAYS: f64 = 2.0; // %, more or less than the border before it changes its mind
+const FRAMES_STAY: f64 = 0.03; // the same for the frames per second
+const LITTLE_COSTS: f64 = 1.2; // what raising may cost at most, over ideal: 120 frames a second become 100
+const LOT_COSTS: f64 = 1.5;
+
+// The last BUSY_OVER of play, for what its busy part leaves
+#[derive(Default)]
+struct Busy {
+  counts: VecDeque<(Duration, Duration, Lately)>, // when, in `seen`, and how long
+  seen: Duration, // played, without the loading screens and the menus
+  idle: Duration, // in one go until now
+  card: Option<Room>, // what the card has left, at these frames per second
+  frames: Option<Room>, // what the frames per second have left, over ideal
+}
+
+impl Busy {
+  fn add(&mut self, since: Duration, aim: Aim, lately: Lately) {
+    let idle = lately.load < CARD_IDLE;
+    self.idle = if idle { self.idle + since } else { Duration::ZERO };
+    if idle && self.idle < LIMIT_LOADING {
+      return;
+    }
+    self.seen += since;
+    self.counts.push_back((self.seen, since, lately));
+    while self.counts.front().is_some_and(|first| self.seen.saturating_sub(first.0) > BUSY_OVER) {
+      self.counts.pop_front();
+    }
+    // A lot only once all of it is known: the busy part may still have to come
+    let long = self.seen >= BUSY_OVER;
+    let has = |room: Option<Room>| matches!(room, Some(Room::Little | Room::Lot));
+    let border = |was: bool| if was { BUSY_STAYS } else { -BUSY_STAYS };
+    let load = self.busiest(|lately| lately.load);
+    self.card = Some(match () {
+      _ if load >= CARD_FULL + border(has(self.card)) => Room::CalmOnly,
+      _ if long && load < FAR_LOAD + border(self.card == Some(Room::Lot)) => Room::Lot,
+      _ => Room::Little,
+    });
+    if let Aim::Looks { least, .. } = aim {
+      let slow = -self.busiest(|lately| -lately.shown);
+      let enough = |costs: f64, was: bool| slow >= least * costs * if was { 1.0 - FRAMES_STAY } else { 1.0 + FRAMES_STAY };
+      self.frames = Some(match () {
+        _ if !enough(LITTLE_COSTS, has(self.frames)) => Room::CalmOnly,
+        _ if long && enough(LOT_COSTS, self.frames == Some(Room::Lot)) => Room::Lot,
+        _ => Room::Little,
+      });
+    }
+  }
+
+  // What this is at least, in the seconds where it's the highest: BUSY_PART of them in all
+  fn busiest(&self, of: impl Fn(Lately) -> f64) -> f64 {
+    let mut all: Vec<(f64, Duration)> = self.counts.iter().map(|(_, lasted, lately)| (of(*lately), *lasted)).collect();
+    all.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+    let mut together = Duration::ZERO;
+    let reached = all.iter().find(|(_, lasted)| {
+      together += *lasted;
+      together >= BUSY_PART
+    });
+    reached.or(all.last()).map_or(0.0, |(value, _)| *value)
+  }
+}
+
 const FAR_UNDER: f64 = 0.8;
 const FAR_OVER: f64 = 1.25;
 const FAR_LOAD: f64 = 60.0; // %
@@ -448,13 +536,14 @@ pub struct Coach {
   recent: VecDeque<(Duration, Lately)>, // over SOON: when, in time played
   limited: bool,
   far: (Option<Verdict>, bool), // for this advice: whether it takes a lot
+  busy: Busy,
   stutters: Stutters,
   results: [Tally; Verdict::ALL.len()],
 }
 
 impl Coach {
   pub fn new(aim: Aim) -> Coach {
-    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, balanced: Duration::ZERO, recent: VecDeque::new(), limited: false, far: (None, false), stutters: Stutters::default(), results: [Tally::default(); Verdict::ALL.len()] }
+    Coach { aim, last: None, played: Duration::ZERO, soon: Judge::new(SOON), sure: Judge::new(SURE), found: false, balanced: Duration::ZERO, recent: VecDeque::new(), limited: false, far: (None, false), busy: Busy::default(), stutters: Stutters::default(), results: [Tally::default(); Verdict::ALL.len()] }
   }
 
   // The longest wait in each tenth of the last 10 s, before the count they came with
@@ -467,6 +556,7 @@ impl Coach {
     self.last = Some(at);
     let since = if since <= LIMIT_PAUSE { since } else { Duration::ZERO };
     self.played += since;
+    self.busy.add(since, self.aim, lately);
     self.soon.add(self.played, self.aim, lately, false);
     // A dip the advice still calls balanced is no "too heavy" in the result: the two would contradict each other
     self.sure.add(self.played, self.aim, lately, self.soon.now == Some(Verdict::Balanced));
@@ -541,9 +631,21 @@ impl Coach {
     self.limited
   }
 
-  // Whether the advice takes a lot, not a little
+  // Whether the advice takes a lot, not a little. Raising the graphics: only if the busy part has as much room.
   pub fn far(&self) -> bool {
-    self.far.1
+    let (advice, far) = self.far;
+    far && advice.and_then(|advice| self.room(advice)).is_none_or(|room| room == Room::Lot)
+  }
+
+  // How much better the graphics could be, for what says there's room, or that the processor holds the game back
+  // (the card waits for it then: better graphics cost few frames). None: the other ones.
+  pub fn room(&self, verdict: Verdict) -> Option<Room> {
+    let room = match verdict {
+      Verdict::Room | Verdict::Processor => self.busy.card,
+      Verdict::OverIdeal => self.busy.frames,
+      _ => return None,
+    };
+    Some(room.filter(|_| self.busy.seen >= BUSY_FROM).unwrap_or(Room::SoFar))
   }
 
   // How the game runs, once it's sure. Never found while it stutters; found before that, it stays.
@@ -877,7 +979,7 @@ mod tests {
     };
     let (slow, good, room) = (lately(60.0, 70.0, Fps), lately(120.0, 90.0, Fps), lately(120.0, 50.0, Fps));
     assert_eq!(after(slow, 4), (Some(Heavy), true, false)); // a moment isn't enough
-    assert_eq!([after(slow, 6), after(good, 6), after(room, 6)], [(Some(OwnLimit), false, true), (Some(Balanced), false, true), (Some(Room), true, true)]);
+    assert_eq!([after(slow, 6), after(good, 6), after(room, 6)], [(Some(OwnLimit), false, true), (Some(Balanced), false, true), (Some(Room), false, true)]);
     // Also with a card nearly full
     assert_eq!(after(lately(60.0, 98.2, Fps), 6), (Some(OwnLimit), false, true));
     // The limit taken off
@@ -928,7 +1030,7 @@ mod tests {
     let at = play(&mut coach, at, 15, |_| close);
     assert_eq!((coach.advice(), coach.far()), (Some(Heavy), false));
     let at = play(&mut coach, at, 20, |_| room);
-    assert_eq!((coach.advice(), coach.far()), (Some(Room), true));
+    assert_eq!((coach.advice(), coach.far()), (Some(Room), false)); // the busy part is still too heavy
     let at = play(&mut coach, at, 20, |_| close);
     assert_eq!((coach.advice(), coach.far()), (Some(Heavy), false));
     // At the border, going over it every few seconds: it stays, whichever it was
@@ -942,6 +1044,78 @@ mod tests {
         assert_eq!(coach.far(), was);
       }
     }
+  }
+
+  // Room only counts if the busy part has it too, once enough was played to know
+  #[test]
+  fn raises_only_what_the_busy_part_allows() {
+    use super::Room::*;
+    use Limit::*;
+    let (calm, busy) = (lately(130.0, 50.0, Fps), lately(100.0, 95.0, Gpu));
+    let says = |coach: &Coach| (coach.advice(), coach.room(Verdict::Room), coach.far());
+    // A calm start: nothing sure for 3 minutes, a lot only after 10
+    let mut coach = Coach::new(LOOKS);
+    let at = play(&mut coach, Instant::now(), 170, |_| calm);
+    assert_eq!(says(&coach), (Some(Verdict::Room), Some(SoFar), false));
+    let at = play(&mut coach, at, 20, |_| calm);
+    assert_eq!(says(&coach), (Some(Verdict::Room), Some(Little), false));
+    let at = play(&mut coach, at, 420, |_| calm);
+    assert_eq!(says(&coach), (Some(Verdict::Room), Some(Lot), true));
+    // Then a fight, half a minute in all: not back to calm before 10 minutes without one
+    let at = play(&mut coach, at, 25, |_| busy);
+    assert_eq!(coach.room(Verdict::Room), Some(Lot));
+    let at = play(&mut coach, at, 60, |_| calm);
+    let at = play(&mut coach, at, 10, |_| busy);
+    let at = play(&mut coach, at, 480, |_| calm);
+    assert_eq!(says(&coach), (Some(Verdict::Room), Some(CalmOnly), false));
+    play(&mut coach, at, 120, |_| calm);
+    assert_eq!(says(&coach), (Some(Verdict::Room), Some(Lot), true));
+    // Something in between: a little
+    let mut coach = Coach::new(LOOKS);
+    play(&mut coach, Instant::now(), 700, |half| lately(130.0, if half % 40 < 10 { 72.0 } else { 45.0 }, Fps));
+    assert_eq!(says(&coach), (Some(Verdict::Room), Some(Little), false));
+  }
+
+  #[test]
+  fn raises_with_a_waiting_card_or_too_many_frames() {
+    use super::Room::*;
+    use Limit::*;
+    // The processor holds it back: the card is what has room, never "a lot" of a remedy
+    let after = |load| {
+      let mut coach = Coach::new(LOOKS);
+      play(&mut coach, Instant::now(), 700, |_| lately(70.0, load, Cpu));
+      (coach.advice(), coach.room(Verdict::Processor), coach.far())
+    };
+    assert_eq!([after(70.0), after(87.0)], [(Some(Verdict::Processor), Some(Little), false), (Some(Verdict::Processor), Some(CalmOnly), false)]);
+    // Over ideal: the frames per second count, the card is always full there
+    let after = |slow| {
+      let mut coach = Coach::new(LOOKS);
+      play(&mut coach, Instant::now(), 700, |half| lately(if half % 40 < 10 { slow } else { 260.0 }, 97.0, Gpu));
+      (coach.advice(), coach.room(Verdict::OverIdeal), coach.far())
+    };
+    let over = Some(Verdict::OverIdeal);
+    assert_eq!([after(100.0), after(120.0), after(180.0)], [(over, Some(CalmOnly), false), (over, Some(Little), false), (over, Some(Lot), true)]);
+    // The others have nothing to do with it
+    assert_eq!(Coach::new(LOOKS).room(Verdict::Heavy), None);
+  }
+
+  // A loading screen says nothing about the game, one that hardly works the card does
+  #[test]
+  fn counts_a_light_game_as_played() {
+    use super::Room::*;
+    let (loading, busy) = (lately(120.0, 5.0, Limit::Fps), lately(120.0, 95.0, Limit::Fps));
+    let mut coach = Coach::new(LOOKS);
+    let mut at = Instant::now();
+    for _ in 0..4 {
+      at = play(&mut coach, at, 40, |_| busy);
+      at = play(&mut coach, at, 100, |_| loading);
+    }
+    assert_eq!(coach.room(Verdict::Room), Some(SoFar)); // 160 s of play
+    play(&mut coach, at, 30, |_| busy);
+    assert_eq!(coach.room(Verdict::Room), Some(CalmOnly));
+    let mut coach = Coach::new(LOOKS);
+    play(&mut coach, Instant::now(), 330, |_| loading);
+    assert_eq!((coach.advice(), coach.room(Verdict::Room)), (Some(Verdict::Room), Some(Little)));
   }
 
   // Ten seconds of waits at 120 pictures a second, a stutter of 60 ms in every `each`th tenth (0: none)

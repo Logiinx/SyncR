@@ -77,14 +77,17 @@ function atMost(list: GameSetting[], now: Current) {
 }
 
 // What to raise when there's room, to the profile for the looks: what should cost the fewest frames first, the
-// shadows last. Not what costs the processor, which may be what holds the frames back.
+// shadows last. Not what costs the processor, which may be what holds the frames back; when it surely is (cardOnly),
+// not the ones that cost both either.
 const COSTLY = [LIGHT, EFFECTS, FOG, SHADOWS]
-export function toRaise(game: GameSettings, now: Current): Named[] {
+const BOTH = [SHADOWS, PLANTS]
+export function toRaise(game: GameSettings, now: Current, cardOnly = false): Named[] {
   const [list = []] = listsOf(game, LOOKS)
   const higher = list.flatMap((setting): Named[] => {
     const [mine, best] = [now[setting.name], bestOf(game.id, setting)]
     const can = mine && best && differs(game.id, setting, mine) && !setting.note?.startsWith('memory') && !PROCESSOR.test(setting.name)
-    return can && stepTo(game.id, setting.name, mine, best) > 0 ? [[setting.name, mine, withoutSide(best)]] : []
+    const costsBoth = cardOnly && BOTH.some((group) => group.test(setting.name))
+    return can && !costsBoth && stepTo(game.id, setting.name, mine, best) > 0 ? [[setting.name, mine, withoutSide(best)]] : []
   })
   const isCostly = ([name]: Named) => COSTLY.some((group) => group.test(name))
   const cheap = pick(higher.filter((setting) => !isCostly(setting)), [TEXTURES, PLANTS, OCCLUSION, REFLECTIONS, ...all(OTHERS)])

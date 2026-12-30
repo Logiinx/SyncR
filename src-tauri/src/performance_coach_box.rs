@@ -5,7 +5,7 @@
 // What it found is kept by the page, for each game (coach.ts), told through Report.
 // No window and nothing of Windows in here. Nothing here may panic, as in performance_overlay.rs.
 
-use crate::performance_coach::{Aim, Coach, Lately, Verdict};
+use crate::performance_coach::{self as thinking, Aim, Coach, Lately, Verdict};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -70,7 +70,11 @@ enum Message {
   Heavy, // a small change should do
   HeavyFar, // a big one is needed, as in the other Far ones
   Processor,
+  ProcessorRoom, // with a card that has room
   OwnLimit,
+  RoomSoFar, // played too little to be sure
+  RoomCalmOnly, // not in the busy parts
+  OverIdealCalmOnly,
   Room,
   RoomFar,
   RoomLimit, // the same, at a frame limit
@@ -112,6 +116,7 @@ pub struct Report {
   found: bool, // this time
   closed: bool,
   told: bool, // it said that last time was different
+  room: Option<&'static str>, // how much better the graphics could be, where the verdict is about it (Room)
 }
 
 impl Config {
@@ -196,7 +201,8 @@ impl Talk {
     let name = |verdict: Option<Verdict>| verdict.map_or("-", Verdict::name);
     let stutters = coach.stuttering().map_or("calm", |lasts| if lasts { "still" } else { "stutters" });
     let is = |yes: bool, word: &'static str| if yes { word } else { "" };
-    let more = [is(coach.far(), " far"), is(coach.limited(), " limited"), is(coach.found(), " found"), is(self.open, " open")].concat();
+    let room = coach.advice().and_then(|advice| coach.room(advice));
+    let more = [is(coach.far(), " far"), is(room == Some(thinking::Room::SoFar), " soFar"), is(room == Some(thinking::Room::CalmOnly), " calmOnly"), is(coach.limited(), " limited"), is(coach.found(), " found"), is(self.open, " open")].concat();
     format!("{} {} {stutters}{more}", name(coach.advice()), name(coach.result()))
   }
 
@@ -277,6 +283,13 @@ impl Talk {
       return (if lasts { Message::StuttersStill } else { Message::StuttersNow }, goal);
     }
     let sure = self.sure == Some(advice) || self.closes.is_some();
+    match (advice, self.coach.room(advice)) {
+      (Verdict::Processor, Some(thinking::Room::Little | thinking::Room::Lot)) => return (Message::ProcessorRoom, &words.least),
+      (Verdict::Room | Verdict::OverIdeal, Some(thinking::Room::SoFar)) => return (Message::RoomSoFar, goal),
+      (Verdict::Room, Some(thinking::Room::CalmOnly)) => return (Message::RoomCalmOnly, goal),
+      (Verdict::OverIdeal, Some(thinking::Room::CalmOnly)) => return (Message::OverIdealCalmOnly, goal),
+      _ => {}
+    }
     match advice {
       Verdict::Heavy => (size(Message::Heavy, Message::HeavyFar), &words.least),
       Verdict::Processor => (Message::Processor, &words.least),
@@ -332,6 +345,7 @@ impl Talk {
       found: self.coach.found(),
       closed: self.closed,
       told: self.told,
+      room: went.and_then(|went| self.coach.room(went.verdict)).map(thinking::Room::name),
     })
   }
 }
@@ -350,7 +364,7 @@ pub mod tests {
   // As the page sends it (coach.ts): each message is its own name here
   pub fn sent(on: bool, games: &str) -> String {
     let names = [
-      "measuring", "heavy", "heavyFar", "processor", "ownLimit", "room", "roomFar", "roomLimit", "roomLimitFar", "overIdeal", "overIdealFar", "looksBalanced", "balanced", "faster", "fasterLimit", "looksTop",
+      "measuring", "heavy", "heavyFar", "processor", "processorRoom", "ownLimit", "roomSoFar", "roomCalmOnly", "overIdealCalmOnly", "room", "roomFar", "roomLimit", "roomLimitFar", "overIdeal", "overIdealFar", "looksBalanced", "balanced", "faster", "fasterLimit", "looksTop",
       "top", "noCard", "stuttersNow", "stuttersStill", "lastSlow", "lastRoom", "lastFaster", "lastStutters",
     ];
     let messages = names.map(|name| format!(r#""{name}":["{name}","{{n}}"]"#)).join(",");
@@ -444,14 +458,14 @@ pub mod tests {
     game.play(5, HEAVY);
     let measuring = game.talk.says(game.at, false, &game.config).unwrap();
     assert!(measuring.title == "measuring" && measuring.text == "Nothing left." && measuring.rows.is_empty());
-    let mut said = |lately| {
-      game.play(45, lately);
+    let mut said = |seconds, lately| {
+      game.play(seconds, lately);
       game.talk.says(game.at, false, &game.config).unwrap()
     };
-    let heavy = said(HEAVY);
+    let heavy = said(45, HEAVY);
     assert_eq!((heavy.title.as_str(), heavy.text.as_str(), heavy.foot.as_str()), ("heavy", "In this game:", "New game · T: close"));
     assert_eq!(heavy.rows, [("Shadows", "High", "Low"), ("Fog", "", "Medium")].map(|(name, now, to)| (name.to_string(), now.to_string(), to.to_string())));
-    let room = said(ROOM);
+    let room = said(700, ROOM);
     assert!(room.title == "room" && room.text != heavy.text && room.rows.is_empty());
     // Another game, one without a name, an app that is none
     let mut other = Playing::new(Some("Game.exe"), true, "");
@@ -479,7 +493,7 @@ pub mod tests {
     // Without a name, by hand: it works, and nothing is kept
     let mut game = Playing::new(None, true, "");
     game.press();
-    assert_eq!((game.play(120, ROOM), game.reports.len()), (text("room", "90 to 160 · T: done"), 0));
+    assert_eq!((game.play(200, ROOM), game.reports.len()), (text("room", "90 to 160 · T: done"), 0));
     // No NVIDIA card
     let mut game = Playing::new(Some("Game.exe"), true, "");
     assert!(game.talk.says(game.at, true, &game.config).is_none());
@@ -528,9 +542,29 @@ pub mod tests {
     game.press();
     let mut title = |shown, load, limit| game.play(45, lately(shown, load, limit)).unwrap().0;
     assert_eq!([title(48.0, 97.0, Limit::Gpu), title(82.0, 97.0, Limit::Gpu)], ["heavyFar", "heavy"]);
-    assert_eq!([title(150.0, 50.0, Limit::Cpu), title(150.0, 70.0, Limit::Cpu)], ["roomFar", "room"]);
-    assert_eq!([title(120.0, 50.0, Limit::Fps), title(120.0, 70.0, Limit::Fps)], ["roomLimitFar", "roomLimit"]);
-    assert_eq!([title(300.0, 97.0, Limit::Gpu), title(180.0, 97.0, Limit::Gpu)], ["overIdealFar", "overIdeal"]);
+    // Better graphics: how much only shows over the game's busy part
+    let after = |seconds, shown, load, limit| {
+      let mut game = Playing::new(Some("Game.exe"), true, "");
+      game.press();
+      let title = game.play(seconds, lately(shown, load, limit)).unwrap().0;
+      (title, game.reports.last().and_then(|report| report.room))
+    };
+    let is = |title: &str, room| (title.to_string(), Some(room));
+    for (shown, load, limit, little, lot) in [(150.0, 50.0, Limit::Cpu, "room", "roomFar"), (120.0, 50.0, Limit::Fps, "roomLimit", "roomLimitFar"), (300.0, 97.0, Limit::Gpu, "overIdeal", "overIdealFar")] {
+      assert_eq!([130, 300, 700].map(|seconds| after(seconds, shown, load, limit)), [is("roomSoFar", "soFar"), is(little, "little"), is(lot, "lot")]);
+    }
+    assert_eq!([after(700, 150.0, 70.0, Limit::Cpu).0, after(700, 120.0, 70.0, Limit::Fps).0, after(700, 180.0, 97.0, Limit::Gpu).0], ["room", "roomLimit", "overIdeal"]);
+    // The processor's: the plain words until the card surely has room
+    assert_eq!([60, 300, 700].map(|seconds| after(seconds, 70.0, 60.0, Limit::Cpu).0), ["processor", "processorRoom", "processorRoom"]);
+    assert_eq!(after(700, 70.0, 87.0, Limit::Cpu), is("processor", "calmOnly"));
+    // A busy part that needs the settings as they are
+    let calm = |calm| {
+      let mut game = Playing::new(Some("Game.exe"), true, "");
+      game.play(240, lately(95.0, 97.0, Limit::Gpu));
+      game.press(); // it closed by itself: balanced
+      game.play(60, calm).unwrap().0
+    };
+    assert_eq!([calm(lately(150.0, 50.0, Limit::Cpu)), calm(lately(120.0, 50.0, Limit::Fps)), calm(lately(300.0, 97.0, Limit::Gpu))], ["roomCalmOnly", "roomCalmOnly", "overIdealCalmOnly"]);
   }
 
   // Opened in a game that is balanced: it stays, until the settings were changed and are good again
@@ -540,8 +574,8 @@ pub mod tests {
     game.play(120, GOOD);
     game.press();
     assert_eq!(game.play(60, GOOD), text("balanced", "90 to 160 · T: done"));
-    assert_eq!(game.play(28, ROOM), text("room", "90 to 160 · T: done"));
-    assert_eq!(game.play(80, ROOM), text("room", "90 to 160 · T: done"));
+    assert_eq!(game.play(28, ROOM), text("roomCalmOnly", "90 to 160 · T: done"));
+    assert_eq!(game.play(80, ROOM), text("roomCalmOnly", "90 to 160 · T: done"));
     assert_eq!(game.play(40, GOOD), text("looksBalanced", "90 to 160 · T: done"));
     assert_eq!(game.play(60, GOOD), None);
   }

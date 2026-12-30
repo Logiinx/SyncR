@@ -61,6 +61,9 @@ test('what to raise: textures first, shadows last, never what costs the processo
   expect(said(toRaise(game('nightreign'), raised))).toEqual(['Lighting Quality: Medium → Maximum', 'Shadow Quality: Medium → High'])
   expect(toRaise(game('nightreign'), { ...raised, 'Lighting Quality': 'Low', 'Shadow Quality': 'High' })).toEqual([]) // Low is fine too
   expect(toRaise(game('nightreign'), {})).toEqual([])
+  // Held back by the processor: not the grass and the shadows either
+  expect(said(toRaise(game('nightreign'), NIGHTREIGN, true))).toEqual(['Texture Quality: Medium → Maximum', 'SSAO: Off → Maximum', 'Reflection Quality: High → Maximum', 'Lighting Quality: Medium → Maximum'])
+  expect(said(toRaise(game('nightreign'), raised, true))).toEqual(['Lighting Quality: Medium → Maximum'])
 })
 
 test('every game that can be read: never a setting of taste, always to a value its file knows, and it ends', () => {

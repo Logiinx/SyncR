@@ -26,6 +26,7 @@ export interface CoachResult {
   shown: number // frames per second
   load: number // the graphics card's, in %
   held: string // what held them back: gpu, cpu or fps (a limit)
+  room?: string | null // how much better its graphics could be: Room in performance_coach.rs. None: kept before 2026-12-30.
   goal: string // what the game aimed for then (goalOf)
   sure: boolean // found, or a long enough session: a short one no longer replaces it
 }
@@ -53,6 +54,7 @@ export interface CoachReport {
   found: boolean // this time
   closed: boolean
   told: boolean // it said that last time was different
+  room: string | null // Room in performance_coach.rs, where the verdict is about it
 }
 
 const KEY = 'syncr.coach'
@@ -132,19 +134,23 @@ const goalOf = (game: CoachGame) => (game.highest ? 'highest' : `${settings.leas
 // Its result. None: not known yet, also after its goal has changed.
 export const resultOf = (game: CoachGame) => (game.result?.goal === goalOf(game) ? game.result : undefined)
 
+const aboutRoom = (verdict: string) => verdict === 'room' || verdict === 'overIdeal'
+const hasRoom = (room?: string | null) => room === 'little' || room === 'lot'
+
 // The list with this report in it, the game played last first
-export function withReport(list: CoachGame[], { exe, verdict, shown, load, held, minutes, found, closed, told }: CoachReport): CoachGame[] {
+export function withReport(list: CoachGame[], { exe, verdict, shown, load, held, minutes, found, closed, told, room }: CoachReport): CoachGame[] {
   const before = list.find((game) => sameExe(game.exe, exe)) ?? { exe }
-  const different = !found && verdict !== null && minutes >= LONG_ENOUGH
+  const long = verdict !== null && minutes >= LONG_ENOUGH
+  const fits = found || (long && aboutRoom(verdict) && !hasRoom(room)) // its busy parts need the settings as they are
   const [goal, sure] = [goalOf(before), found || minutes >= LONG_ENOUGH]
   const replaces = verdict !== null && held !== null && (sure || !before.result?.sure || before.result.goal !== goal)
   const game: CoachGame = {
     ...before,
     played: Date.now(),
-    result: replaces ? { verdict, shown, load, held, goal, sure } : before.result,
+    result: replaces ? { verdict, shown, load, held, room, goal, sure } : before.result,
     quiet: before.quiet || closed || found,
     found: found || (!!before.found && !told), // said once: not again until it's found again
-    last: different ? { verdict, shown } : found || told ? undefined : before.last,
+    last: long && !fits ? { verdict, shown } : fits || told ? undefined : before.last,
   }
   return [game, ...list.filter((other) => !sameExe(other.exe, exe))]
 }
@@ -158,7 +164,12 @@ function messages() {
     heavy: [t('Too heavy'), t('Lower the graphics a little: shadows first, then fog and effects.')],
     heavyFar: [t('Too heavy'), t('Lower the graphics a lot: shadows first, then fog and effects.')],
     processor: [t('Held back by the processor'), t('Lower graphics won’t help much. Try view distance, crowds or physics.')],
+    processorRoom: [t('Held back by the processor'), `${t('Try lower view distance, crowds or physics.')} ${t('The graphics card has room: better lighting or reflections should cost little.')}`],
     ownLimit: [t('Held by your frame limit'), t('Raise it to {n} or more, or keep it if you chose it.', { n: least })],
+    // The busy parts decide: not played enough yet, or they need the settings as they are
+    roomSoFar: [t('Room so far'), t('Play a busy part, to be sure.')],
+    roomCalmOnly: [t('Room in calm parts only'), t('Busy parts use the whole graphics card: keep these settings.')],
+    overIdealCalmOnly: [t('Room in calm parts only'), t('Busy parts run slower: keep these settings, or set a frame limit around {n}.', { n: ideal })],
     room: [t('Room for better graphics'), t('Raise the quality a little: it should cost few frames.')],
     roomFar: [t('Room for better graphics'), t('Raise the quality a lot: it should cost few frames.')],
     roomLimit: [t('Room for better graphics'), t('Raise the quality a little: you should keep the same frames.')],
@@ -181,32 +192,27 @@ function messages() {
   }
 }
 
-// Whether it takes a lot, not a little: the numbers of performance_coach.rs (Aim::far)
-export const FAR = { under: 0.8, over: 1.25, load: 60 }
-
-function isFar({ verdict, shown, load }: CoachResult) {
-  switch (verdict) {
-    case 'heavy': return shown < settings.least * FAR.under
-    case 'overIdeal': return shown > settings.ideal * FAR.over
-    case 'room': return load < FAR.load
-    default: return false
-  }
-}
+// Too heavy by a lot, not a little: the number of performance_coach.rs (Aim::far)
+export const FAR_UNDER = 0.8
 
 // A result in words, as the box says it
 export function resultWords(result: CoachResult): string[] | undefined {
-  const { verdict, held } = result
+  const { verdict, shown, held, room } = result
   const all: Record<string, string[] | undefined> = messages()
   if (verdict === 'stutters') return [t('Stutters'), all.stuttersStill![1]] // the box's title is too long for the list
+  if (verdict === 'processor' && hasRoom(room)) return all.processorRoom
+  if (aboutRoom(verdict) && room && !hasRoom(room)) return room === 'soFar' ? all.roomSoFar : all[`${verdict}CalmOnly`]
   const atLimit = `${verdict}Limit` // i18n-ok
   const key = held === 'fps' && all[atLimit] ? atLimit : verdict
-  return (isFar(result) && all[`${key}Far`]) || all[key]
+  const lot = verdict === 'heavy' ? shown < settings.least * FAR_UNDER : room === 'lot'
+  return (lot && all[`${key}Far`]) || all[key]
 }
 
 // Where its mark is on the scale, in %: too slow, balanced (from 36 to 64), room for better graphics
-export function onScale({ verdict, shown, load }: CoachResult) {
+export function onScale({ verdict, shown, load, room }: CoachResult) {
   const { least, ideal } = settings
   const between = (from: number, to: number, part: number) => from + (to - from) * Math.min(1, Math.max(0, part))
+  if (aboutRoom(verdict) && room && !hasRoom(room)) return room === 'calmOnly' ? 62 : 67 // nothing to change; not sure yet
   switch (verdict) {
     case 'balanced': case 'top': case 'stutters': return 50
     case 'faster': return 20 // how much more it could do isn't known
@@ -266,8 +272,9 @@ function advice() {
       return [`${text} ${named.every(([, mine]) => mine) ? inGame : t('In this game, at most:')}`, named]
     }
     const higher = now ? toRaise(game, now) : []
-    const raise = (text: string): Said => [`${text} ${inGame}`, higher]
-    const [little, lot] = [raise(t('Raise the quality a little.')), raise(t('Raise the quality a lot.'))]
+    const free = now ? toRaise(game, now, true) : []
+    const raise = (text: string, named: Named[]): Said => [`${text} ${inGame}`, named]
+    const [few, little, lot] = [higher.slice(0, LITTLE), t('Raise the quality a little.'), t('Raise the quality a lot.')]
     return [{
       exe,
       says: {
@@ -275,12 +282,17 @@ function advice() {
         heavyFar: lower(t('Lower the graphics a lot.'), true),
         faster: lower(t('Lower the graphics step by step.'), true),
         // Nothing to raise: the usual sentence
-        ...(higher.length && { room: little, roomFar: lot, roomLimit: little, roomLimitFar: lot, overIdeal: raise(all.overIdeal[1]), overIdealFar: raise(all.overIdealFar[1]) }),
+        ...(higher.length && {
+          room: raise(little, few), roomFar: raise(lot, higher), roomLimit: raise(little, few), roomLimitFar: raise(lot, higher),
+          overIdeal: raise(all.overIdeal[1], few), overIdealFar: raise(all.overIdealFar[1], higher),
+        }),
+        ...(free.length && { processorRoom: raise(`${t('Try lower view distance, crowds or physics.')} ${t('The graphics card has room: raising this should cost few frames.')}`, free.slice(0, LITTLE)) }),
       },
     }]
   })
 }
 type Said = [text: string, rows: Named[]]
+const LITTLE = 2 // settings to raise, when there's a little room
 
 // For performance_coach_box.rs, with the overlay's own settings (performanceOverlay.ts)
 export function coachConfig() {
