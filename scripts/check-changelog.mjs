@@ -1,7 +1,8 @@
 // Fails the build when CHANGELOG.fr.md doesn't follow CHANGELOG.md line by line: same versions,
 // same areas, same number of lines, each starting with its tag (New: = Nouveau :). New-style lines
 // must follow the tag order inside an area and stay short. Older versions keep the old verbs (Added = Ajout).
-import { readFileSync } from 'node:fs'
+// Also fails when a module of Settings isn't an area, or an area has no icon.
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -63,6 +64,19 @@ for (let i = 0; i < Math.min(en.length, fr.length) && errors.length < 10; i++) {
   const area = a.match(/^\*\*([\w ]+)\*\*( \(PC only\))?$/)
   if (!area || b !== `**${AREAS[area[1]]}**${area[2] ? PC_ONLY.fr : ''}`) errors.push(where)
 }
+
+// A new module: an area above, its icon in both languages, and a commit area (that file is only on the developer's PC)
+const modules = [...lines('src/SettingsDialog.tsx').join('\n').matchAll(/name: t\('([^'|]+)[^']*'\).*\bmodule: true/g)].map((m) => m[1])
+const icons = (lines('src/WhatsNew.tsx').join('\n').match(/const AREA_ICONS.*= \{([^}]*)\}/)?.[1] ?? '')
+  .split(',').map((entry) => entry.split(':')[0].trim().replace(/^'|'$/g, ''))
+const commitAreas = existsSync(ROOT + '.claude/commit-areas') ? lines('.claude/commit-areas') : null
+if (!modules.length) errors.push('No module found in src/SettingsDialog.tsx: did its list change?')
+for (const name of modules) if (!AREAS[name]) errors.push(`Module "${name}": add it to AREAS in scripts/check-changelog.mjs`)
+for (const [name, inFrench] of Object.entries(AREAS)) {
+  for (const one of new Set([name, inFrench])) if (!icons.includes(one)) errors.push(`Area "${one}": no icon in AREA_ICONS (src/WhatsNew.tsx)`)
+  if (commitAreas && !commitAreas.includes(name)) errors.push(`Area "${name}": add it to .claude/commit-areas`)
+}
+
 if (errors.length) {
   console.error(errors.join('\n'))
   process.exit(1)
