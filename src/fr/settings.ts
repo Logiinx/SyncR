@@ -700,7 +700,7 @@ export const settings = {
   'Change them in the game’s own menu': 'À changer dans le menu du jeu',
   'From here, the game would put its own back': 'D’ici, le jeu remettrait les siens',
   'The game changed its file meanwhile. Try again.': 'Le jeu a changé son fichier entre-temps. Réessayez.',
-  'Not changed: its settings file is read-only': 'Pas changé : son fichier de réglages est en lecture seule',
+  'Not changed: its settings file is read-only': 'Non changé : son fichier de réglages est en lecture seule',
   'Couldn’t change its settings file': 'Impossible de changer son fichier de réglages',
   'This game’s settings aren’t on this PC': 'Les réglages de ce jeu ne sont pas sur ce PC',
   'SyncR can’t read this game’s settings yet': 'SyncR ne sait pas encore lire les réglages de ce jeu',
