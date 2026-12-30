@@ -712,7 +712,7 @@ export const settings = {
   'Not the same in Quality and Performance': 'Différent entre Qualité et Performance',
   'A matter of taste': 'Une question de goût',
   'May not work well in the game': 'Peut mal fonctionner dans le jeu',
-  'Uses less graphics memory': 'Prend moins de mémoire graphique',
+  'Uses less GPU memory': 'Prend moins de mémoire graphique',
   'For a card with 8 GB': 'Pour une carte de 8 Go',
   'Medium for a card with 8 GB': 'Medium pour une carte de 8 Go',
   'For a card with 8 GB, in 1440p': 'Pour une carte de 8 Go, en 1440p',

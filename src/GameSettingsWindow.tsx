@@ -387,7 +387,7 @@ const noteText = (note: GameNote) =>
   ({
     taste: t('A matter of taste'),
     broken: t('May not work well in the game'),
-    memory: t('Uses less graphics memory'),
+    memory: t('Uses less GPU memory'),
     memory8: t('For a card with 8 GB'),
     memory8medium: t('Medium for a card with 8 GB'),
     memory8at1440: t('For a card with 8 GB, in 1440p'),
