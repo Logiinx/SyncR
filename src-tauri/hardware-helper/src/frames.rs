@@ -53,6 +53,8 @@ const SECOND: u64 = 10_000_000; // times are kept in 100 ns steps
 const KEPT: u64 = 60 * SECOND; // the lows are over the last minute
 // No picture for this long (a loading screen, Alt+Tab): no numbers, then everything starts afresh
 const PAUSE: u64 = 2 * SECOND;
+const PART: u64 = SECOND / 4; // which window is the game: its pictures in each part of
+const PARTS: usize = 20; // the last 5 s
 const GRAPH_STEP: u64 = SECOND / 10;
 const GRAPH_POINTS: u64 = 100;
 const MOST_TOGETHER: f64 = 8.0; // pictures per real frame; more would be a wrong count
@@ -111,7 +113,7 @@ impl Seen {
       return None;
     }
     let since = newest.saturating_sub(SECOND);
-    let times = busiest(chains, since)?;
+    let times = busiest(chains, newest)?;
     let count = after(times, since);
     let shown = per_second(times.range(times.len() - count..).copied())?;
 
@@ -136,9 +138,18 @@ impl Seen {
   }
 }
 
-// A program can draw into several windows (a launcher, tools): the busiest one is the game
-fn busiest(chains: &Chains, since: u64) -> Option<&VecDeque<u64>> {
-  chains.values().max_by_key(|times| after(times, since))
+// A program can draw into several windows (a launcher, tools, a player's buttons): the game is the one that
+// usually draws the most, of those that still do. Not the most in the last second: buttons that fade in are
+// drawn at the screen's rate for a moment, and their numbers took the place of a film at 24 a second.
+fn busiest(chains: &Chains, newest: u64) -> Option<&VecDeque<u64>> {
+  chains.values().max_by_key(|times| {
+    let since = |part: usize| after(times, newest.saturating_sub(part as u64 * PART));
+    let mut parts: [usize; PARTS] = std::array::from_fn(|part| since(part + 1) - since(part));
+    parts.sort_unstable();
+    let lately = after(times, newest.saturating_sub(SECOND));
+    // The last one: two that have only just begun
+    (lately >= 2, parts[PARTS / 2], lately)
+  })
 }
 
 fn after(times: &VecDeque<u64>, since: u64) -> usize {
@@ -149,7 +160,7 @@ impl Seen {
   // The last minute, picture by picture, for a recording (shared.rs, MINUTE). None: no pictures there
   fn minute(&self, chains: &Chains, now: u64) -> Option<String> {
     let newest = chains.values().filter_map(|times| times.back().copied()).max()?;
-    let times = busiest(chains, newest.saturating_sub(SECOND))?;
+    let times = busiest(chains, newest)?;
     let kept = |time: &u64| now.saturating_sub(*time) <= KEPT;
     let mut text = String::from("P");
     tell(&mut text, times.iter().copied().filter(kept).collect(), now);
@@ -659,6 +670,42 @@ mod tests {
         assert!(near(seen.low01, steady / 5.0) && longest.abs_diff(usual * 5) < 5, "{seen:?}");
       } else {
         assert!(near(seen.low01, steady) && seen.graph.iter().all(|wait| wait.abs_diff(usual) <= 1), "{made}: {seen:?}");
+      }
+    }
+
+    // A film at 24 a second, and its player's buttons in a window of their own: 4 a second, but 240 for a
+    // moment each time the mouse moves. The film's numbers all along.
+    watch(15);
+    for tick in 0..240 * 20 {
+      let time = START + tick * SECOND / 240;
+      if tick % 10 == 0 {
+        picture(15, time, 1, 0);
+      }
+      if tick % 60 == 0 || tick > 480 && tick % 840 < 84 {
+        picture(15, time + 10, 2, 0);
+      }
+      if tick > 480 && tick % 24 == 0 {
+        let seen = stats(time + 20).unwrap();
+        assert!(near(Some(seen.shown), 24.0) && seen.graph.iter().all(|wait| *wait < 420), "{tick}: {seen:?}");
+      }
+    }
+
+    // Another window becomes the game: soon when the one before only slows down, at once when it stops
+    for (slows, within) in [(true, 3), (false, 1)] {
+      watch(16);
+      for tick in 0..240 * 20 {
+        let time = START + tick * SECOND / 240;
+        let before = tick < 2400;
+        if before || slows && tick % 60 == 0 {
+          picture(16, time, 1, 0);
+        }
+        if !before && tick % 2 == 0 {
+          picture(16, time + 10, 2, 0);
+        }
+        if tick % 24 == 0 && (240..2400).contains(&tick) || tick >= 2400 + within * 240 + 24 {
+          let seen = stats(time + 20).unwrap();
+          assert!((seen.shown - if before { 240.0 } else { 120.0 }).abs() < 2.0, "{tick}: {seen:?}");
+        }
       }
     }
 
