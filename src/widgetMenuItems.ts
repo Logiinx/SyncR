@@ -5,23 +5,27 @@ import { SIZES } from './hardware'
 import { percentText, t } from './i18n'
 import type { MenuProps } from './widgetMenu'
 
-// What the desktop widgets' right-click menus share (hardwareMenu.tsx, spotifyMenu.tsx): the same
-// lines, with the same words and icons.
+// What the desktop widgets' right-click menus share (hardwareMenu.tsx, spotifyMenu.tsx), and the
+// performance overlay's (overlayMenu.tsx): the same lines, with the same words and icons.
+
+interface MenuSettings {
+  background: number
+  size: number
+}
 
 // The settings both widgets have
-interface WidgetSettings {
+interface WidgetSettings extends MenuSettings {
   onTop: boolean
   hideFullScreen: boolean
   locked: boolean
   theme: string
   frame: string
-  background: number
-  size: number
 }
 
 type Choices<Value> = readonly (readonly [Value, () => string])[]
+type Send<Settings> = MenuProps<{ change?: Partial<Settings>; preview?: Partial<Settings> | null; hide?: boolean }>['send']
 
-export function useWidgetMenu<Settings extends WidgetSettings>(stored: () => Settings, send: MenuProps<{ change?: Partial<Settings>; preview?: Partial<Settings> | null; hide?: boolean }>['send']) {
+export function useMenuLists<Settings extends MenuSettings>(stored: () => Settings, send: Send<Settings>) {
   const [settings, setSettings] = useState<Settings>(stored)
   const change = (part: Partial<Settings>) => {
     setSettings((now) => ({ ...now, ...part }))
@@ -50,13 +54,25 @@ export function useWidgetMenu<Settings extends WidgetSettings>(stored: () => Set
       }),
     },
   })
+  const percents = (values: readonly number[]): Choices<number> => values.map((value) => [value, () => percentText(value)])
+
+  return {
+    settings,
+    change,
+    list,
+    opacity: (values: readonly number[]) => list(t('Opacity'), Blend, 'background', percents(values) as Choices<Settings['background']>),
+    size: (values: readonly number[]) => list(t('Size'), Scaling, 'size', percents(values) as Choices<Settings['size']>),
+  }
+}
+
+export function useWidgetMenu<Settings extends WidgetSettings>(stored: () => Settings, send: Send<Settings>) {
+  const { settings, change, list, opacity, size } = useMenuLists(stored, send)
   const tick = (label: string, icon: LucideIcon, key: 'onTop' | 'hideFullScreen' | 'locked'): MenuItem => ({
     label,
     icon,
     checked: settings[key],
     onClick: () => change({ [key]: !settings[key] } as Partial<Settings>),
   })
-  const percents = (values: readonly number[]): Choices<number> => values.map((value) => [value, () => percentText(value)])
 
   return {
     settings,
@@ -70,8 +86,8 @@ export function useWidgetMenu<Settings extends WidgetSettings>(stored: () => Set
     ],
     theme: (choices: Choices<Settings['theme']>) => list(t('Theme'), Palette, 'theme', choices),
     frame: (choices: Choices<Settings['frame']>) => list(t('Frame'), Square, 'frame', choices),
-    opacity: (values: readonly number[]) => list(t('Opacity'), Blend, 'background', percents(values) as Choices<Settings['background']>),
-    size: () => list(t('Size'), Scaling, 'size', percents(SIZES) as Choices<Settings['size']>),
+    opacity,
+    size: () => size(SIZES),
     hide: (): MenuItem => ({ label: t('Hide widget'), icon: EyeOff, onClick: () => void send('choice', { hide: true }) }),
   }
 }

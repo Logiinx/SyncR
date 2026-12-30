@@ -5,17 +5,18 @@ import { HelperMark } from './AdminHelperButton'
 import { ICON_SIZES } from './appIcons'
 import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { OverlayLookDrawing, OverlayReadingsDrawing, type LookRow } from './PerformanceOverlayDrawings'
-import { gameLook, useCoachGames } from './coach'
+import { useCoachGames } from './coach'
+import { gameLook } from './coachGames'
 import CoachSettings from './CoachSettings'
 import RecordingSettings from './RecordingSettings'
 import ShortcutRow from './ShortcutRow'
 import { Column, ModuleSwitch, SettingRow, SettingsPart } from './SettingsCard'
 import { DrawnGroup } from './SettingsDrawings'
 import { percentText, secondsText, t } from './i18n'
+import { BACKGROUNDS, CORNERS, EDGES, SIZES, SPEEDS, readingGroups, type OverlayPlace, type PerformanceOverlaySettings } from './overlaySettings'
 import {
-  BACKGROUNDS, CORNERS, EDGES, SIZES, SPEEDS, addOverlayApp, addOverlayFile, deleteOverlayApp, readAppsToAdd, savePerformanceOverlay, switchOverlayApp,
-  tickReading, togglePerformanceOverlay, useOverlayApps, usePerformanceOverlay,
-  type OverlayPlace, type PerformanceOverlaySettings, type Reading,
+  addOverlayApp, addOverlayFile, deleteOverlayApp, readAppsToAdd, savePerformanceOverlay, switchOverlayApp, tickReading, togglePerformanceOverlay,
+  useOverlayApps, usePerformanceOverlay,
 } from './performanceOverlay'
 import { useMonitorCount } from './useMonitorCount'
 
@@ -44,7 +45,7 @@ export default function PerformanceOverlaySection() {
         <CoachSettings />
         <RecordingSettings />
         <h4 className="settings-card-sub">{t('Shortcuts')}</h4>
-        <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it.')} about={t('Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
+        <ShortcutRow id="unfoldOverlay" label={t('Unfold it')} desc={t('Or Ctrl + click on it. For its menu, Ctrl + right-click.')} about={t('Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.')} />
         <ShortcutRow id="hideOverlay" label={t('Hide it')} desc={t('Until you press again, or the next game.')} />
         <h4 className="settings-card-sub">{t('Readings')}</h4>
         <DrawnGroup<OverlayPlace> first="line" draw={(row) => <OverlayReadingsDrawing settings={settings} row={row} />}>
@@ -119,38 +120,7 @@ export default function PerformanceOverlaySection() {
 }
 
 // Each reading's two checkboxes: on the line, in the unfolded box (user, 2026-12-24, mockup
-// performance-overlay-choose-readings.html, A). A function: the texts follow the language.
-const readingGroups = (): { name?: string; rows: { reading: Reading | 'fps'; label: string; about?: string }[] }[] => [
-  {
-    rows: [
-      { reading: 'fps', label: t('Frames per second'), about: t('Always shown: it’s the overlay’s main number.') },
-      { reading: 'real', label: t('Real frames'), about: t('A second number, when a game generates frames.') },
-      { reading: 'low1', label: t('1% low'), about: t('How low it drops: the slowest 1% of the last minute.') },
-      { reading: 'low01', label: t('0.1% low'), about: t('The slowest 0.1% of the last minute: the worst stutters. “–” until there are 1000 frames.') },
-      { reading: 'time', label: t('Frame time'), about: t('The time between two frames.') },
-      { reading: 'limitedBy', label: t('Limited by'), about: t('What holds the frames per second back. “GPU”: the graphics card, so lower graphics settings give more. “CPU”: the processor, so lowering them barely helps, and raising them often costs little. “FPS”: a frame limit or V-Sync. “–” for the first seconds. Needs an NVIDIA card.') },
-      { reading: 'graph', label: t('Last 10 seconds'), about: t('The time between frames, drawn as a line: a spike is a stutter. Only unfolded.') },
-    ],
-  },
-  {
-    name: 'DLSS',
-    rows: [
-      { reading: 'dlssVersion', label: t('DLSS version'), about: t('“Off” when the game has DLSS but isn’t using it. Nothing shows for a game without DLSS. Needs an NVIDIA card.') },
-      { reading: 'dlssPreset', label: t('DLSS preset'), about: t('Its letter, when you chose one in the NVIDIA app. When the game chooses, NVIDIA doesn’t say which: “game’s preset”. “DLSS RR” is Ray Reconstruction, which has presets of its own.') },
-    ],
-  },
-  {
-    name: t('CPU and GPU'),
-    rows: [
-      { reading: 'cpuTemp', label: t('CPU temperature') },
-      { reading: 'cpuLoad', label: t('CPU load') },
-      { reading: 'gpuTemp', label: t('GPU temperature'), about: t('Needs an NVIDIA card.') },
-      { reading: 'gpuLoad', label: t('GPU load'), about: t('Needs an NVIDIA card.') },
-      { reading: 'gpuMemUsed', label: t('GPU memory'), about: t('What all your apps use together, not the game alone. Needs an NVIDIA card.') },
-    ],
-  },
-]
-
+// performance-overlay-choose-readings.html, A).
 function ReadingTicks({ settings }: { settings: PerformanceOverlaySettings }) {
   const places: [OverlayPlace, string][] = [['line', t('Line')], ['unfolded', t('Unfolded')]]
   return (

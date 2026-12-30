@@ -1,50 +1,22 @@
 import { useSyncExternalStore } from 'react'
 import { invoke } from './invoke'
 import { setUpHelper } from './adminHelper'
+import { listen } from '@tauri-apps/api/event'
 import { validIcons, type Icons } from './appIcons'
-import { coachConfig, coachGames, gameName, startCoach } from './coach'
-import type { PopupCorner } from './desktop'
+import { aimHighest, coachConfig, coachGames, gameName, startCoach } from './coach'
 import { onHardwareChange, storedHardware } from './hardware'
 import { decimal, percentText, subscribe as onLanguageChange, t } from './i18n'
-import { read, write } from './localState'
+import { write } from './localState'
 import { askOpenApps, pickAppFile, sameExe, withNewGameIcons, withNewIcons, type OpenApp } from './openApps'
+import { KEY, READINGS, storedOverlay, type LeftOutGame, type OverlayMenuChoice, type OverlayPlace, type PerformanceOverlaySettings, type Reading } from './overlaySettings'
 import { isPcApp } from './platform'
+import { workingShortcutText } from './shortcuts'
 import { syncedList } from './syncedList'
 
 // Performance overlay module (PC, Settings → Performance overlay): over a full-screen game, a small
 // line with its frames per second (performance_overlay.rs, which finds the game and draws the line;
 // the admin helper counts). Kept on this device, except the list of apps: a synced setting, as a backup for a new PC
 // or a Windows reinstall (the phone ignores it), like Keyboard language's.
-
-// What it can show besides the frames per second, always there (performance_overlay.rs has the same
-// names). The last 10 seconds: unfolded only.
-export const READINGS = ['real', 'low1', 'low01', 'time', 'limitedBy', 'graph', 'dlssVersion', 'dlssPreset', 'cpuTemp', 'cpuLoad', 'gpuTemp', 'gpuLoad', 'gpuMemUsed'] as const
-export type Reading = (typeof READINGS)[number]
-export type OverlayPlace = 'line' | 'unfolded'
-
-export interface PerformanceOverlaySettings {
-  on: boolean
-  size: number // in %, on top of Windows' scaling of the screen (SIZES)
-  word: boolean // "FPS" after the number
-  line: Reading[] // ticked for the line
-  unfolded: Reading[] // ticked for the unfolded box
-  everyMs: number // between two numbers (SPEEDS)
-  otherScreen: boolean // on another screen than the game's: no delay added to the game
-  corner: PopupCorner
-  edge: number // from the screen's sides, in px (EDGES)
-  always: boolean // also while other windows cover the game, or it's minimized
-  background: number // how solid its box is, in % (BACKGROUNDS)
-  hideFromCapture: boolean // recordings and screenshots don't see it
-  record: boolean // what the coach sees and says is saved (recordings.ts)
-  neverRecord: LeftOutGame[] // but not in these games
-}
-
-// A game left out of the recordings (RecordingSettings.tsx)
-export interface LeftOutGame {
-  exe: string // the program's file name
-  name: string
-  icons: Icons
-}
 
 // An app added by hand: over it whatever it is (on), or never (off)
 export interface OverlayApp {
@@ -55,65 +27,10 @@ export interface OverlayApp {
   icons: Icons
 }
 
-export const SIZES = [100, 125, 150, 175, 200]
-export const SPEEDS = [250, 500, 1000, 2000]
-export const EDGES = [0, 4, 8, 12]
-export const BACKGROUNDS = [100, 80, 60, 40, 20] // no 0: the text couldn't be read over a bright game
-export const CORNERS: [PopupCorner, () => string][] = [
-  ['top-left', () => t('Top left')],
-  ['top-right', () => t('Top right')],
-  ['bottom-left', () => t('Bottom left')],
-  ['bottom-right', () => t('Bottom right')],
-]
-
-const KEY = 'syncr.performanceOverlay'
 const list = syncedList('performanceoverlay') // the list (lower case: Dropbox lists file names in lower case)
-const DEFAULTS: PerformanceOverlaySettings = {
-  on: false,
-  size: 125,
-  word: true,
-  line: ['real', 'limitedBy'],
-  unfolded: [...READINGS],
-  everyMs: 1000,
-  otherScreen: false,
-  corner: 'top-left',
-  edge: 12,
-  always: false,
-  background: 80,
-  hideFromCapture: false,
-  record: false,
-  neverRecord: [],
-}
-
-// The switches there were before each reading had its two checkboxes (2026-12-24)
-interface Before {
-  real?: boolean
-  detailed?: boolean
-  hardware?: boolean
-  dlssVersion?: boolean
-  dlssPreset?: boolean
-}
-
-function fromSwitches({ real, detailed, hardware, dlssVersion, dlssPreset }: Before): Record<OverlayPlace, string[]> {
-  if ([real, detailed, hardware, dlssVersion, dlssPreset].every((saved) => saved === undefined)) return DEFAULTS
-  const first = real === false ? [] : ['real']
-  const both = [...first, 'low1', 'low01', 'time', ...(dlssVersion ? ['dlssVersion'] : []), ...(dlssPreset ? ['dlssPreset'] : []), ...(hardware ? ['cpuTemp', 'gpuTemp', 'gpuMemUsed'] : [])]
-  return { line: detailed ? both : first, unfolded: [...both, 'graph', ...(hardware ? ['cpuLoad', 'gpuLoad'] : [])] }
-}
-
-// What was saved, without anything Rust wouldn't know (an older or newer version)
-export function savedOverlay(saved: Partial<PerformanceOverlaySettings> & Before): PerformanceOverlaySettings {
-  const { real, detailed, hardware, dlssVersion, dlssPreset, ...rest } = saved
-  const before = fromSwitches({ real, detailed, hardware, dlssVersion, dlssPreset })
-  const known = (list: unknown, otherwise: string[]) => READINGS.filter((reading) => (Array.isArray(list) ? list : otherwise).includes(reading))
-  const neverRecord = (Array.isArray(rest.neverRecord) ? rest.neverRecord : [])
-    .filter((game) => typeof game?.exe === 'string')
-    .map(({ exe, name, icons }) => ({ exe, name: typeof name === 'string' ? name : exe, icons: validIcons(icons) }))
-  return { ...DEFAULTS, ...rest, neverRecord, line: known(rest.line, before.line).filter((reading) => reading !== 'graph'), unfolded: known(rest.unfolded, before.unfolded) }
-}
-
-let current = savedOverlay(read(KEY, {}))
+let current = storedOverlay()
 let apps: OverlayApp[] = []
+let preview: OverlayMenuChoice['preview'] = null // a corner, size or opacity under the mouse in its menu
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void) {
@@ -155,13 +72,14 @@ export function overlayWords() {
     frameLimit: t('Frame limit'),
     marked: t('Moment marked, {time}'),
     notRecorded: t('This game isn’t recorded'),
+    hideKeys: workingShortcutText('hideOverlay') ?? '',
   }
 }
 
 function send() {
   if (!isPcApp()) return
   const { fahrenheit } = storedHardware()
-  const config = { ...current, neverRecord: current.neverRecord.map(({ exe }) => exe), fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), coach: coachConfig(), words: overlayWords() }
+  const config = { ...current, ...preview, neverRecord: current.neverRecord.map(({ exe }) => exe), fahrenheit, apps: apps.map(({ exe, on }) => ({ exe, on })), coach: coachConfig(), words: overlayWords() }
   invoke('performance_overlay_config', { config }).catch(console.error)
 }
 
@@ -195,8 +113,17 @@ function showApps(list: OverlayApp[]) {
 }
 
 // Starts on. One line per program: in the list already, it stays as it is.
-export function addOverlayApp({ exe, name, icons }: OpenApp) {
-  if (!apps.some((app) => sameExe(app.exe, exe))) void saveApps([...apps, { id: crypto.randomUUID(), exe, name, on: true, icons }])
+export function addOverlayApp({ exe, name, icons }: Pick<OpenApp, 'exe' | 'name' | 'icons'>, on = true) {
+  if (!apps.some((app) => sameExe(app.exe, exe))) void saveApps([...apps, { id: crypto.randomUUID(), exe, name, on, icons }])
+}
+
+// "Never show over it" in its menu: its line in the list, switched off. Its icon comes right after, as
+// reading it takes a moment and the overlay has to go at once.
+function neverOver({ exe, name }: { exe: string; name: string }) {
+  const listed = apps.find((app) => sameExe(app.exe, exe))
+  if (listed) return switchOverlayApp(listed.id, false)
+  addOverlayApp({ exe, name, icons: {} }, false)
+  readAppsToAdd().catch(console.error)
 }
 
 export function switchOverlayApp(id: string, on: boolean) {
@@ -264,12 +191,35 @@ function validApps(value: unknown): OverlayApp[] {
     .map((app) => ({ id: app.id, exe: app.exe, name: typeof app.name === 'string' ? app.name : app.exe, on: app.on !== false, icons: validIcons(app.icons) }))
 }
 
+// A choice in its right-click menu (overlayMenu.tsx)
+export function chooseInMenu({ change, preview: shown, never, highest, recorded }: OverlayMenuChoice) {
+  if (change) {
+    preview = null // drawn once, with the choice: not first as saved
+    savePerformanceOverlay(change)
+  } else if (shown !== undefined && shown !== preview) {
+    preview = shown
+    if (current.on) send()
+  }
+  if (never) neverOver(never)
+  if (highest) aimHighest(highest.exe, highest.on)
+  if (recorded?.on) recordAgain(recorded.exe)
+  else if (recorded) leaveOut({ exe: recorded.exe, name: recorded.name, icons: {} })
+}
+
+// "Performance overlay settings…" in that menu: App opens Settings on its page
+export function listenPerformanceOverlayOpen(open: () => void) {
+  if (!isPcApp()) return () => {}
+  const stop = listen('performance-overlay-open', open)
+  return () => void stop.then((unlisten) => unlisten())
+}
+
 // Main window, once the database is open (main.tsx): turns it on, then follows the list, also when
 // sync brings it. Not before: a game turned off in the list would be listened to for a moment.
 export function startPerformanceOverlay() {
   if (!isPcApp()) return
   onLanguageChange(() => current.on && send())
   startCoach(() => current.on && send())
+  void listen<OverlayMenuChoice>('performance-overlay-menu', ({ payload }) => chooseInMenu(payload))
   let { fahrenheit } = storedHardware()
   onHardwareChange((now) => {
     if (now.fahrenheit === fahrenheit) return

@@ -12,6 +12,7 @@ import { t, useLanguage } from './i18n'
 import HardwareGraph from './HardwareGraph'
 import HardwareMenu from './hardwareMenu'
 import SpotifyMenu from './spotifyMenu'
+import OverlayMenu, { type OverlayAbout } from './overlayMenu'
 import MouseBatteryPopup from './MouseBatteryPopup'
 import PurifierRemote from './PurifierRemote'
 import { isPcApp } from './platform'
@@ -19,7 +20,7 @@ import { startProblemLog } from './problemLog'
 import { loadLive } from './airPurifier'
 
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify
-// strip and widget): a page of its own in a see-through window over the whole monitor (widget_menu.rs). The
+// strip and widget, the performance overlay): a page of its own in a see-through window over the whole monitor (widget_menu.rs). The
 // window is made hidden as soon as the mouse is over one of them, so a right-click shows the menu
 // at once; it's removed when the menu closes, or a few seconds after the mouse leaves without a
 // right-click. The app's own menu (ContextMenu), so it looks and behaves the same. Whose menu it
@@ -31,13 +32,14 @@ import { loadLive } from './airPurifier'
 
 // Whose menu, where to open: the mouse, and the window's size, in screen pixels
 interface OpenAt {
-  for: 'hardware' | 'spotify-strip' | 'spotify-widget' | 'mouse-battery' | 'air-purifier'
+  for: 'hardware' | 'spotify-strip' | 'spotify-widget' | 'mouse-battery' | 'air-purifier' | 'performance-overlay'
   popup?: boolean // its pop-up (mouse battery, air purifier's remote, hardware graph), not a menu
   anchor?: { left: number; top: number; right: number; bottom: number } | null // the pop-up's owner, screen pixels
   x: number
   y: number
   w: number
   h: number
+  about?: OverlayAbout | null // what the performance overlay is over: always there for its menu
   monitors: number // how many monitors (the Spotify strip's "Use the other screen in full screen" needs two)
 }
 declare global {
@@ -51,7 +53,7 @@ declare global {
 export interface MenuProps<Choice> {
   x: number
   y: number
-  send: (action: 'choice' | 'settings', choice?: Choice) => Promise<void>
+  send: (action: 'choice' | 'settings' | 'hide', choice?: Choice) => Promise<void> // hide: the performance overlay's
   onClose: () => void
 }
 
@@ -146,6 +148,7 @@ function WidgetMenu() {
     }
     return <MouseBatteryPopup anchor={at.anchor ?? null} x={props.x} y={props.y} onSettings={settings} onClose={props.onClose} />
   }
+  if (at.for === 'performance-overlay') return <OverlayMenu {...props} about={at.about!} />
   if (at.for === 'hardware' && at.popup) return <HardwareGraph anchor={at.anchor ?? null} {...props} onSettings={settings} />
   // Its menu closes as "Graph" is pressed (onClose first): the window stays, for the graph
   const graph = () => {

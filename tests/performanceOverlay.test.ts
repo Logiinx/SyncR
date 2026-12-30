@@ -4,18 +4,24 @@ import { expect, test, vi } from 'vitest'
 // two lists of ticked readings, and nothing Windows' side doesn't know is sent to it
 
 vi.mock('../src/i18n', () => ({ t: (text: string) => text, decimal: (n: number, digits: number) => n.toFixed(digits), percentText: (n: number) => `${n}%`, subscribe: () => {} }))
-vi.mock('../src/platform', () => ({ isPcApp: () => false }))
-vi.mock('../src/db', () => ({ db: {}, changed: () => {} }))
+const sent: { size: number; corner: string; apps: { exe: string; on: boolean }[] }[] = []
+vi.mock('../src/platform', () => ({ isPcApp: () => true }))
+vi.mock('../src/db', () => ({ db: { settings: { update: async () => 1 } }, changed: () => {} }))
 vi.mock('../src/adminHelper', () => ({ setUpHelper: async () => {} }))
 vi.mock('../src/appearance', () => ({}))
-vi.mock('../src/coach', () => ({ coachGames: () => [{ exe: 'larp.exe', name: 'larp' }, { exe: 'Other.exe' }], gameName: (game: { exe: string; name?: string }) => game.name ?? game.exe }))
+const aims: unknown[] = []
+vi.mock('../src/shortcuts', () => ({ workingShortcutText: () => 'Ctrl+Alt+Shift+F' }))
+vi.mock('../src/coach', () => ({ coachConfig: () => ({}), aimHighest: (...aim: unknown[]) => aims.push(aim), coachGames: () => [{ exe: 'larp.exe', name: 'larp' }, { exe: 'Other.exe' }], gameName: (game: { exe: string; name?: string }) => game.name ?? game.exe }))
 vi.mock('../src/appIcons', () => ({ validIcons: (icons: unknown) => icons ?? {} }))
 vi.mock('../src/hardware', () => ({ storedHardware: () => ({ fahrenheit: false }), onHardwareChange: () => {} }))
-vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }))
+vi.mock('../src/openApps', async (load) => ({ ...(await load<object>()), askOpenApps: async () => ({ languages: [], apps: [], wanted: [] }) }))
+vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }))
+vi.mock('../src/invoke', () => ({ invoke: async (command: string, { config }: { config: (typeof sent)[number] }) => void (command === 'performance_overlay_config' && sent.push(config)) }))
 const stored = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
-const { READINGS, leaveOut, playedToLeaveOut, recordAgain, savedOverlay, tickReading } = await import('../src/performanceOverlay')
+const { READINGS, savedOverlay } = await import('../src/overlaySettings')
+const { chooseInMenu, leaveOut, playedToLeaveOut, recordAgain, savePerformanceOverlay, tickReading } = await import('../src/performanceOverlay')
 
 const lists = (saved: object) => {
   const { line, unfolded } = savedOverlay(saved)
@@ -68,4 +74,35 @@ test('games never recorded: added once, offered again once removed, broken ones 
   expect(saved()).toEqual([])
   expect(savedOverlay({ neverRecord: 'broken' } as object).neverRecord).toEqual([])
   expect(savedOverlay({ neverRecord: [null, { exe: 'a.exe' }, { name: 'no file' }] } as object).neverRecord).toEqual([{ exe: 'a.exe', name: 'a.exe', icons: {} }])
+})
+
+test('its menu: a look under the mouse is shown, not saved', () => {
+  savePerformanceOverlay({ on: true, size: 125 })
+  const saved = () => JSON.parse(stored.get('syncr.performanceOverlay')!)
+  chooseInMenu({ preview: { size: 200 } })
+  expect([sent.at(-1)!.size, saved().size]).toEqual([200, 125])
+  chooseInMenu({ preview: null })
+  expect(sent.at(-1)!.size).toBe(125)
+  // Chosen: sent once, with it. The menu closing then has nothing to take back.
+  chooseInMenu({ preview: { corner: 'top-right' } })
+  const before = sent.length
+  chooseInMenu({ change: { corner: 'top-right' } })
+  chooseInMenu({ preview: null })
+  expect([sent.length - before, sent.at(-1)!.corner, saved().corner]).toEqual([1, 'top-right', 'top-right'])
+})
+
+test('its menu: never over a program, one line each', () => {
+  chooseInMenu({ never: { exe: 'Nuvio.exe', name: 'Nuvio' } })
+  chooseInMenu({ never: { exe: 'nuvio.EXE', name: 'Nuvio' } })
+  expect(sent.at(-1)!.apps).toEqual([{ exe: 'Nuvio.exe', on: false }])
+})
+
+test('its menu: what goes for one game', () => {
+  const left = () => JSON.parse(stored.get('syncr.performanceOverlay')!).neverRecord.map((game: { exe: string }) => game.exe)
+  chooseInMenu({ recorded: { exe: 'larp.exe', name: 'larp', on: false } })
+  expect(left()).toContain('larp.exe')
+  chooseInMenu({ recorded: { exe: 'LARP.exe', name: 'larp', on: true } })
+  expect(left()).not.toContain('larp.exe')
+  chooseInMenu({ highest: { exe: 'larp.exe', on: true } })
+  expect(aims).toEqual([['larp.exe', true]])
 })

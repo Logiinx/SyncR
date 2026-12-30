@@ -1,5 +1,5 @@
 // The right-click menu of SyncR's windows outside the app (the Hardware widget, the Spotify strip,
-// the Spotify widget and the air purifier strip), and their pop-ups (the mouse battery strip's, the
+// the Spotify widget, the air purifier strip and the performance overlay), and their pop-ups (the mouse battery strip's, the
 // air purifier strip's, the Hardware widget's graph): a page of its own (widget-menu.html) in a see-through window over (all but one
 // column of) the monitor, so the menu and its side lists can open anywhere on it, and a click elsewhere
 // lands on it and closes the menu, like the app's own menus. Making that window and loading its
@@ -16,13 +16,14 @@ use tauri::{AppHandle, Emitter, Manager, Webview, WebviewUrl, WebviewWindow, Web
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+  GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, GWL_EXSTYLE,
+  WS_EX_TOOLWINDOW,
 };
 
 pub const MENU: &str = "widget-menu";
 
 // Whose menu it is: its page shows that one's items, and its choices go to that one's part of the
-// main window (hardware.ts, spotify.ts, purifierLive.ts)
+// main window (hardware.ts, spotify.ts, purifierLive.ts, performanceOverlay.ts)
 #[derive(Clone, Copy, PartialEq)]
 pub enum Owner {
   Hardware,
@@ -30,6 +31,7 @@ pub enum Owner {
   SpotifyWidget,
   MouseBattery,
   AirPurifier,
+  PerformanceOverlay,
 }
 
 impl Owner {
@@ -41,6 +43,7 @@ impl Owner {
       Owner::SpotifyWidget => "spotify-widget",
       Owner::MouseBattery => "mouse-battery",
       Owner::AirPurifier => "air-purifier",
+      Owner::PerformanceOverlay => "performance-overlay",
     }
   }
   // For the main window: "<module>-menu" (a choice) and "<module>-open" (its settings…)
@@ -50,6 +53,7 @@ impl Owner {
       Owner::SpotifyStrip | Owner::SpotifyWidget => "spotify",
       Owner::MouseBattery => "mouse-battery",
       Owner::AirPurifier => "air-purifier",
+      Owner::PerformanceOverlay => "performance-overlay",
     }
   }
 }
@@ -71,6 +75,8 @@ struct MenuState {
   away: u32,              // seconds the mouse has been off the owner while it waits
   making: u32,            // seconds it has been loading, or open without showing
   menu: isize,            // the menu's own window (0: not built yet)
+  about: Option<serde_json::Value>, // what its page has to know (the overlay's: which game)
+  before: isize,          // the window that gets the keyboard back once it closes: the game (0: Windows chooses)
   made: u64,              // which menu (each one made gets the next number): a late one knows it's not wanted
 }
 const NO_AREA: RECT = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -83,6 +89,8 @@ static STATE: Mutex<MenuState> = Mutex::new(MenuState {
   away: 0,
   making: 0,
   menu: 0,
+  about: None,
+  before: 0,
   made: 0,
 });
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
@@ -148,17 +156,22 @@ pub fn prepare(owner: Owner, window: HWND) {
 // Right-click on an owner: its menu where the mouse is. Waiting: shown now; still being made:
 // once its page is in; not made (a right-click without a move over it first): made now.
 pub fn open(owner: Owner, window: HWND) {
-  open_as(owner, window, false);
+  open_as(owner, window, false, None);
+}
+
+// The same over a game, which gets the keyboard back once it closes. about: for the page.
+pub fn open_over(owner: Owner, window: HWND, about: serde_json::Value) {
+  open_as(owner, window, false, Some(about));
 }
 
 // Left click on the mouse battery or air purifier strip, or the Hardware widget: its pop-up by it, in the same window as the menus
 // (ready as soon as the mouse is over the strip; a click anywhere else, the strip too, lands on
 // the window and closes it)
 pub fn open_popup(owner: Owner, window: HWND) {
-  open_as(owner, window, true);
+  open_as(owner, window, true, None);
 }
 
-fn open_as(owner: Owner, window: HWND, popup: bool) {
+fn open_as(owner: Owner, window: HWND, popup: bool, about: Option<serde_json::Value>) {
   let Some((mouse, area)) = mouse_monitor() else { return };
   let made_for = {
     let mut state = lock(&STATE);
@@ -167,6 +180,8 @@ fn open_as(owner: Owner, window: HWND, popup: bool) {
     }
     state.owner = owner;
     state.window = window as isize;
+    state.before = if about.is_some() { unsafe { GetForegroundWindow() as isize } } else { 0 };
+    state.about = about;
     match state.stage {
       Stage::Making => {
         state.open_at = Some((mouse, popup));
@@ -302,7 +317,10 @@ fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT, popup: bool) {
     }
     let area = covered(area);
     let mut owner_rect = NO_AREA;
-    let owner_window = lock(&STATE).window as HWND;
+    let (owner_window, about) = {
+      let state = lock(&STATE);
+      (state.window as HWND, state.about.clone())
+    };
     // The owner's window may be gone meanwhile: then no place, and the page uses the mouse
     let anchor = (!owner_window.is_null() && unsafe { GetWindowRect(owner_window, &mut owner_rect) } != 0).then(|| {
       serde_json::json!({
@@ -316,6 +334,7 @@ fn show(owner: Owner, mouse: POINT, area: RECT, made_for: RECT, popup: bool) {
       "popup": popup,
       "anchor": anchor,
       "for": owner.page(),
+      "about": about,
       "x": mouse.x - area.left,
       "y": mouse.y - area.top,
       "w": (area.right - area.left).max(1),
@@ -393,6 +412,21 @@ fn close() {
   });
 }
 
+// Still in front as it closes: the game gets the keyboard back (Windows could give it to SyncR's own
+// window). Another window came to the front meanwhile (Settings, a click on another screen): it stays.
+fn give_back() {
+  let (menu, before) = {
+    let state = lock(&STATE);
+    (state.menu as HWND, state.before as HWND)
+  };
+  // before may be gone: Windows is asked first, and checks the handle itself
+  unsafe {
+    if !menu.is_null() && !before.is_null() && GetForegroundWindow() == menu && IsWindow(before) != 0 && SetForegroundWindow(before) == 0 {
+      log::warn!("menu closed: Windows didn't give the keyboard back to the window before");
+    }
+  }
+}
+
 // SyncR in front, on this owner's page in Settings
 pub fn open_settings(app: &AppHandle, owner: Owner) {
   let _ = app.emit_to("main", &format!("{}-open", owner.module()), ());
@@ -416,7 +450,8 @@ pub fn hardware_graph_apps(app: AppHandle, answer: serde_json::Value) {
 
 // From the menu's page: "loaded" (its page is in, hidden), "ready" (the menu is drawn: show it),
 // "choice" (a changed option, for the main window: hardware.ts, spotify.ts), "settings" (the
-// owner's settings…), "close". Whose menu it is comes from here, not from the page.
+// owner's settings…), "hide" (the performance overlay, until the next game), "close".
+// Whose menu it is comes from here, not from the page.
 #[tauri::command]
 pub fn widget_menu(app: AppHandle, action: String, choice: Option<serde_json::Value>) {
   let owner = lock(&STATE).owner;
@@ -455,7 +490,9 @@ pub fn widget_menu(app: AppHandle, action: String, choice: Option<serde_json::Va
     "settings" => {
       open_settings(&app, owner);
     }
+    "hide" if owner == Owner::PerformanceOverlay => crate::performance_overlay::pressed(crate::performance_overlay::Press::Hide),
     "close" => {
+      give_back();
       lock(&STATE).stage = Stage::Closing;
       close();
     }

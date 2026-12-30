@@ -1,8 +1,8 @@
 import type { Icons } from './appIcons'
-import { gameLook, type CoachGame } from './coach'
+import { gameLook, type CoachGame } from './coachGames'
 import { invoke } from './invoke'
 import { sameExe } from './openApps'
-import type { LeftOutGame } from './performanceOverlay'
+import type { LeftOutGame } from './overlaySettings'
 
 // The performance overlay's recordings (PC; user, 2026-12-27, mockup game-recordings.html, A): what the
 // coach saw and said in each game, in small files on this PC, to make its rules better. Written by Rust

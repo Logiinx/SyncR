@@ -44,6 +44,7 @@ import { listenVirusTotalOpen } from './virustotal'
 import { listenAirPurifierOpen } from './purifierStrip'
 import { onTileOpen, type TileTarget } from './purifierTile'
 import { listenHardwareOpen } from './hardware'
+import { listenPerformanceOverlayOpen } from './performanceOverlay'
 import { listenSpotifyOpen } from './spotify'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useMissed } from './mailAlerts'
@@ -248,6 +249,7 @@ function App() {
       listenMouseBatteryOpen(() => openOn('mouse-battery')),
       listenAirPurifierOpen(() => openOn('air-purifier')),
       listenHardwareOpen(() => openOn('hardware')),
+      listenPerformanceOverlayOpen(() => openOn('performance-overlay')),
       listenSpotifyOpen(() => openOn('spotify')),
       listenVirusTotalOpen(() => openOn('virustotal')),
     ]

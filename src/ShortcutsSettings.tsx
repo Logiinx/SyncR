@@ -119,7 +119,7 @@ export default function ShortcutsSection() {
         pc && blackScreen.on && { id: 'blackScreen' },
         pc && video && { id: 'videoLink' },
         pc && paired && { id: 'sendToPhone' },
-        pc && overlay.on && { id: 'unfoldOverlay', desc: t('Or Ctrl + click on it.') },
+        pc && overlay.on && { id: 'unfoldOverlay', desc: t('Or Ctrl + click on it. For its menu, Ctrl + right-click.') },
         pc && overlay.on && { id: 'hideOverlay', desc: t('Until you press again, or the next game.') },
         pc && overlay.on && coach.on && { id: 'gameCoach', desc: t('In a game: what to change in its settings.') },
         pc && overlay.on && overlay.record && { id: 'markMoment', desc: t('In its recording, when the coach seems wrong or it stutters.') },

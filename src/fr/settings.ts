@@ -543,7 +543,17 @@ export const settings = {
   'Two numbers when a game generates frames (DLSS and others): all of them, then the real ones. It can’t show over a game in exclusive full screen: choose borderless in the game’s settings.':
     'Deux nombres quand un jeu génère des images (DLSS et autres) : toutes, puis les vraies. Il ne peut pas s’afficher sur un jeu en plein écran exclusif : choisissez « sans bordure » dans les réglages du jeu.',
   'Unfold it': 'Le déplier',
-  'Or Ctrl + click on it.': 'Ou Ctrl + clic dessus.',
+  'Or Ctrl + click on it. For its menu, Ctrl + right-click.': 'Ou Ctrl + clic dessus. Pour son menu, Ctrl + clic droit.',
+  'Never show over it': 'Ne jamais afficher dessus',
+  'This game hides its name from SyncR.': 'Ce jeu cache son nom à SyncR.',
+  'To bring it back: Settings → Performance overlay → Apps.': 'Pour le remettre : Paramètres → Overlay de performances → Applications.',
+  'The game coach is off in Settings.': 'Le coach de jeu est désactivé dans les Paramètres.',
+  '“Record performance” is off in Settings.': '« Enregistrer les performances » est désactivé dans les Paramètres.',
+  'Every game': 'Tous les jeux',
+  'Every app': 'Toutes les applications',
+  'Hide until the next game': 'Masquer jusqu’au prochain jeu',
+  '{keys} shows it again.': '{keys} l’affiche à nouveau.',
+  'Performance overlay settings…': 'Paramètres Overlay de performances…',
   'Shows more for a moment: what is ticked under “Unfolded” below. Again: folded. Ctrl + click works while the mouse pointer shows.':
     'Affiche plus de détails un moment : ce qui est coché sous « Déplié » plus bas. À nouveau : replié. Ctrl + clic marche quand le pointeur de la souris est visible.',
   'Hide it': 'Le masquer',

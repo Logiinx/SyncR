@@ -19,7 +19,8 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (event: string, run: typ
 const stored = new Map<string, string>([['syncr.coachGames', '[{"exe":"Old.exe","found":true,"quiet":true,"last":{"verdict":"heavy","shown":70}},{"broken":1},null]']])
 vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) })
 
-const { FAR_UNDER, IDEAL, LEAST, aimHighest, coachConfig, forgetGame, gameLook, gameName, nameFrom, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
+const { FAR_UNDER, IDEAL, LEAST, aimHighest, coachConfig, forgetGame, gameName, nameFrom, onScale, readGameIcons, resultOf, resultWords, saveCoach, startCoach, withReport } = await import('../src/coach')
+const { gameLook } = await import('../src/coachGames')
 
 const report = (more: object) => ({ exe: 'Game.exe', verdict: null, shown: 0, load: 0, held: null, minutes: 1, found: false, closed: false, told: false, room: null, ...more })
 const after = (...reports: object[]) => reports.reduce<ReturnType<typeof withReport>>((list, more) => withReport(list, report(more)), [])[0]
@@ -341,4 +342,11 @@ test('no keys, no words about them', () => {
   expect(coachConfig().words).toMatchObject({ done: 'Ctrl+Alt+T: done', close: 'Ctrl+Alt+T: close', again: 'Ctrl+Alt+T: tune it again' })
   keys = undefined
   expect(coachConfig().words).toMatchObject({ done: '', close: '', again: '', least: 'At least 90', between: '90 to 160' })
+})
+
+test('a goal chosen before the coach knows the game', () => {
+  aimHighest('Brand.exe', true)
+  aimHighest('BRAND.exe', false)
+  expect(coachConfig().games.filter((game) => /^brand/i.test(game.exe))).toMatchObject([{ exe: 'Brand.exe', highest: false }])
+  forgetGame('Brand.exe')
 })

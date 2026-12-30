@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
 import { storedHardware, toFahrenheit } from './hardware'
 import { decimal, percentText, t } from './i18n'
-import { overlayWords, type OverlayPlace, type PerformanceOverlaySettings, type Reading } from './performanceOverlay'
+import type { OverlayPlace, PerformanceOverlaySettings, Reading } from './overlaySettings'
+import { overlayWords } from './performanceOverlay'
 import { Drawing } from './SettingsDrawings'
 
 // Settings → Performance overlay's small drawings (user, 2026-12-24, mockup

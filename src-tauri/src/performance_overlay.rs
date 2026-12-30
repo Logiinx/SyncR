@@ -12,7 +12,8 @@
 // The page's list of apps wins over that: on, the line shows over the app whatever it is, in the
 // corner of its window; off, never (nothing listens to it).
 // The line is a window of its own above the others, see-through, that lets every click through and
-// never takes the focus. Only Ctrl + click stays with it, while the mouse pointer shows (take_clicks).
+// never takes the focus. Only the clicks with Ctrl held stay with it, while the mouse pointer shows
+// (take_clicks): left unfolds it, right opens its menu (widget_menu.rs, overlayMenu.tsx).
 // Any window over a game shown directly adds a delay (about 10 ms measured, however it's drawn): Windows
 // then mixes the two pictures. "Screen" on the page puts the line on the other screen instead, where it adds none.
 // Unfolded (Ctrl + click or its shortcut; look: .claude/mockups/performance-overlay-unfolded.html, B):
@@ -42,8 +43,9 @@ use crate::performance_coach::{Limit, Limits};
 use crate::performance_coach_box::{self as coach, Say, Talk};
 use crate::performance_record::{self as record, Recorder, Said as Noted, Sample};
 use crate::performance_sessions as sessions;
+use crate::widget_menu::{self, Owner};
 use crate::widget_place::{covered, full_screen_window, monitor_dpi, on_screen, other_monitor, whole_area};
-use crate::window_layout::{class_name, program};
+use crate::window_layout::{class_name, program, shown_name};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
@@ -73,13 +75,15 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
   CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetAncestor, GetClientRect, GetCursorInfo, GetForegroundWindow, GetMessageW,
   GetWindowLongPtrW, GetWindowThreadProcessId, IsWindowVisible, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
   UpdateLayeredWindow, CURSORINFO, CURSOR_SHOWING, EVENT_OBJECT_LOCATIONCHANGE, GA_ROOT, GWL_EXSTYLE, HWND_TOPMOST, IDC_HAND, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
-  WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_DESTROY, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+  WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 const TIMER: usize = 1;
 const MOUSE_TIMER: usize = 2;
 const MOUSE_EVERY: u32 = 50; // ms between looks at the mouse and Ctrl, only while the line shows
 const WM_PRESSED: u32 = WM_APP + 1; // one of the shortcuts: a Press
+const WM_CHANGED: u32 = WM_APP + 2; // its settings
+const MENU_EVERY: Duration = Duration::from_secs(1); // between two looks at its menu (widget_menu::away)
 const LOOK_EVERY: u32 = 1000; // ms between looks for a game
 const COUNT_EVERY: u32 = 500; // ms at most between two counts, while there is one: it leaves with the game, even when its numbers change slowly
 const NOTED_FOR: Duration = Duration::from_secs(2); // "Moment marked, 21:14"
@@ -238,6 +242,7 @@ struct Words {
   frame_limit: String,
   marked: String, // "Moment marked, {time}"
   not_recorded: String, // said instead in a game left out
+  hide_keys: String, // its shortcut, for the menu. May be empty.
 }
 
 #[derive(serde::Deserialize, Clone)]
@@ -301,8 +306,11 @@ pub fn performance_overlay_config(app: tauri::AppHandle, config: Config) {
   if shared.config.as_ref().is_some_and(|config| config.record) != record {
     hotkeys::set_on(&app, &[Shortcut::MarkMoment], record);
   }
-  shared.config = on.then_some(config); // while it runs, the next count reads it
+  shared.config = on.then_some(config); // while it runs, the next count reads it too
   if was_on == on {
+    if shared.controller != 0 {
+      unsafe { PostMessageW(shared.controller as HWND, WM_CHANGED, 0, 0) };
+    }
     return;
   }
   hotkeys::set_on(&app, &[Shortcut::UnfoldOverlay, Shortcut::HideOverlay], on);
@@ -615,6 +623,7 @@ struct Local {
   hook: Option<(HWND, HWINEVENTHOOK)>, // tells when this window (an added app's) moves
   painter: Option<Painter>,
   shown: Option<Shown>, // None: hidden
+  menu_looked: Instant,
 }
 
 struct Shown {
@@ -718,7 +727,7 @@ fn run(app: tauri::AppHandle, start: u64) {
     }
     LOCAL.with(|local| {
       *local.borrow_mut() =
-        Some(Local { controller, hardware: ForOverlay::new(&app), recorder: Recorder::new(recordings_folder(&app).ok(), app.package_info().version.to_string()), noted: None, app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), aside: None, overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None });
+        Some(Local { controller, hardware: ForOverlay::new(&app), recorder: Recorder::new(recordings_folder(&app).ok(), app.package_info().version.to_string()), noted: None, app, every: 0, frames: Frames::default(), dlss: dlss::Reader::default(), game: None, kept: None, choice: Choice::default(), aside: None, overlay: null_mut(), taking: false, uncaptured: false, hook: None, painter: Painter::new(), shown: None, menu_looked: Instant::now() });
     });
     tick();
     let mut message: MSG = std::mem::zeroed();
@@ -755,6 +764,10 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
       press.map(change);
       0
     }
+    WM_CHANGED => {
+      redraw();
+      0
+    }
     WM_CLOSE => {
       // Also closes the pipe: the helper stops listening
       let local = LOCAL.with(|local| local.try_borrow_mut().ok().and_then(|mut local| local.take()));
@@ -764,6 +777,7 @@ unsafe extern "system" fn controller_proc(window: HWND, message: u32, wparam: WP
           if !local.overlay.is_null() {
             DestroyWindow(local.overlay);
           }
+          widget_menu::away(Owner::PerformanceOverlay, null_mut()); // a waiting menu goes with it
         }
         DestroyWindow(window);
       }
@@ -784,9 +798,52 @@ unsafe extern "system" fn overlay_proc(window: HWND, message: u32, wparam: WPARA
       change(Press::Unfold);
       0
     }
+    // Made ready as the button goes down, not as soon as the mouse is over the line: Ctrl + click never
+    // needs it, and a game shouldn't pay for it
+    WM_RBUTTONDOWN => {
+      widget_menu::prepare(Owner::PerformanceOverlay, window);
+      0
+    }
+    WM_RBUTTONUP => {
+      open_menu(window);
+      0
+    }
+    WM_CONTEXTMENU => 0,
     WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
     _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
   }
+}
+
+// Ctrl + right-click: its menu, told what the line is over (overlayMenu.tsx). exe: none for a game whose
+// anti-cheat hides its name, which no list can know then.
+fn open_menu(overlay: HWND) {
+  let hide_keys = lock().config.as_ref().map(|config| config.words.hide_keys.clone());
+  let about = LOCAL.with(|local| {
+    let local = local.try_borrow().ok()?;
+    let local = local.as_ref()?;
+    let app = app_of(local.game.as_ref()?.window).map(|(window, exe, path)| (shown_name(window, &exe, &path), exe));
+    let game = !app.as_ref().is_some_and(|(_, exe)| not_a_game(exe));
+    let (name, exe) = app.unzip();
+    Some(serde_json::json!({ "exe": exe, "name": name, "game": game, "unfolded": local.choice.open, "hideKeys": hide_keys }))
+  });
+  if let Some(about) = about {
+    widget_menu::open_over(Owner::PerformanceOverlay, overlay, about);
+  }
+}
+
+// The settings changed (its menu, the page): seen at once. Without counting: the coach wants its counts
+// evenly spaced.
+fn redraw() {
+  LOCAL.with(|local| {
+    let Ok(mut local) = local.try_borrow_mut() else { return };
+    let Some(local) = local.as_mut().filter(|local| local.shown.is_some()) else { return };
+    let Some(config) = lock().config.clone() else { return };
+    let Some(window) = local.game.as_ref().map(|game| game.window) else { return };
+    let never = app_of(window).is_some_and(|(_, exe, _)| listed(&config.apps, &exe) == Some(false));
+    if never || local.show(window, &config).is_none() {
+      local.hide();
+    }
+  });
 }
 
 // Hides the line or shows it again, unfolds or folds it, opens or closes the coach's box, or marks a
@@ -831,6 +888,10 @@ fn tick() {
     }
     local.watch_hardware(&config);
     local.watch_mouse();
+    if local.menu_looked.elapsed() >= MENU_EVERY {
+      local.menu_looked = Instant::now();
+      widget_menu::away(Owner::PerformanceOverlay, if local.shown.is_some() { local.overlay } else { null_mut() });
+    }
     // Nothing to count while a kept game draws nothing
     let counts = local.game.as_ref().is_some_and(|game| !game.numbers.as_ref().is_some_and(|numbers| stopped(&numbers.count)));
     let every = if counts { count_every } else { LOOK_EVERY };
@@ -1234,9 +1295,9 @@ impl Local {
       (size, corner)
     };
     // Windows keeps all "on top" windows in one layer, where the latest one shown wins: back to its
-    // top when another window came to the front, and now and then
+    // top when another window came to the front, and now and then. Not over SyncR's own menu.
     let front = unsafe { GetForegroundWindow() } as isize;
-    let raised = self.shown.as_ref().filter(|shown| shown.front == front && shown.raised.elapsed() < RAISE_EVERY).map(|shown| shown.raised);
+    let raised = self.shown.as_ref().filter(|shown| widget_menu::is_open() || (shown.front == front && shown.raised.elapsed() < RAISE_EVERY)).map(|shown| shown.raised);
     if raised.is_none() {
       unsafe { SetWindowPos(self.overlay, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW) };
     }
@@ -1966,7 +2027,7 @@ mod tests {
 
   // As the page sends it (performanceOverlay.ts)
   fn config() -> Config {
-    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"record":false,"neverRecord":["Quiet.exe"],"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit","marked":"Moment marked, {time}","notRecorded":"This game isn’t recorded"}}"#;
+    let sent = r#"{"on":true,"size":150,"word":true,"line":["real","gpuMemUsed"],"unfolded":["real","low1","low01","time","graph","dlssVersion","dlssPreset","cpuTemp","cpuLoad","gpuTemp","gpuLoad","gpuMemUsed"],"fahrenheit":false,"everyMs":1000,"otherScreen":true,"corner":"bottom-right","edge":4,"always":true,"background":80,"hideFromCapture":false,"record":false,"neverRecord":["Quiet.exe"],"apps":[{"exe":"Game.exe","on":false}],"words":{"low1":"1% low","low01":"0.1% low","time":"Frame time","point":".","short1":"1%","short01":"0.1%","degrees":"{n} °C","percent":"{percent}%","memory":"{n} GB","memoryOf":"{used} / {total} GB","preset":"Preset {letter}","ownPreset":"game’s preset","off":"Off","limit":"Limit","limitedBy":"Limited by","lastMinute":"Last minute","frameLimit":"Frame limit","marked":"Moment marked, {time}","notRecorded":"This game isn’t recorded","hideKeys":"Ctrl+Alt+Shift+F"}}"#;
     let mut sent: serde_json::Value = serde_json::from_str(sent).unwrap();
     sent["coach"] = serde_json::from_str(&coach::tests::sent(false, "")).unwrap();
     serde_json::from_value(sent).unwrap()

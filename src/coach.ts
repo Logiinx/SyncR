@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { listen } from '@tauri-apps/api/event'
-import { validIcons, type Icons } from './appIcons'
+import { GAMES_KEY, SETTINGS_KEY, nameAmong, storedCoach, storedGames, type CoachGame, type CoachResult, type CoachSettings } from './coachGames'
 import { toLower, toRaise, type Named } from './gameAdvice'
 import { readFile, settingsIn, type GameFile } from './gameFiles'
 import { settingsFor, type GameSettings } from './gameSettings'
 import { t } from './i18n'
-import { read, write } from './localState'
+import { write } from './localState'
 import { askOpenApps, sameExe, withNewGameIcons } from './openApps'
 import { onShortcutsChange, workingShortcutText } from './shortcuts'
 
@@ -13,35 +13,6 @@ import { onShortcutsChange, workingShortcutText } from './shortcuts'
 // the overlay's line that says what to change in a game's settings. Rust finds it out and shows it
 // (performance_coach.rs, performance_coach_box.rs); here: its settings, its words and what it found
 // in each game (its page: CoachSettings.tsx). Kept on this device: it depends on this PC's graphics card.
-
-export interface CoachSettings {
-  on: boolean
-  least: number // frames per second: under it, too slow
-  ideal: number // over it, better graphics are worth it
-}
-
-// How a game ran, on average while `verdict` was its result
-export interface CoachResult {
-  verdict: string // Verdict in performance_coach.rs
-  shown: number // frames per second
-  load: number // the graphics card's, in %
-  held: string // what held them back: gpu, cpu or fps (a limit)
-  room?: string | null // how much better its graphics could be: Room in performance_coach.rs. None: kept before 2026-12-30.
-  goal: string // what the game aimed for then (goalOf)
-  sure: boolean // found, or a long enough session: a short one no longer replaces it
-}
-
-export interface CoachGame {
-  exe: string // the program's file name
-  name?: string // both from its window, while it's played (nameGame)
-  icons?: Icons
-  played?: number // when, the last time
-  result?: CoachResult
-  highest?: boolean // it aims for as many frames per second as possible, whatever the two numbers
-  quiet?: boolean // found or closed once: the box no longer opens by itself
-  found?: boolean // its balance was found, and no session has said otherwise since
-  last?: { verdict: string; shown: number } // the last session, when it was long enough and never balanced
-}
 
 // How a game goes, sent while it's played (Report in performance_coach_box.rs)
 export interface CoachReport {
@@ -57,17 +28,14 @@ export interface CoachReport {
   room: string | null // Room in performance_coach.rs, where the verdict is about it
 }
 
-const KEY = 'syncr.coach'
-const GAMES_KEY = 'syncr.coachGames'
-const DEFAULTS: CoachSettings = { on: true, least: 90, ideal: 160 }
 const LONG_ENOUGH = 10 // minutes: a shorter session says nothing about the settings
 
 // What the two numbers can be: 30 for a slow game, up to a fast screen's
 export const LEAST = [30, 40, 50, 60, 75, 90, 100, 120, 144]
 export const IDEAL = [40, 50, 60, 75, 90, 100, 120, 144, 160, 180, 200, 240, 360]
 
-let settings: CoachSettings = { ...DEFAULTS, ...read<Partial<CoachSettings>>(KEY, {}) }
-let games = validGames(read<unknown>(GAMES_KEY, []))
+let settings = storedCoach()
+let games = storedGames()
 let tellRust = () => {}
 const listeners = new Set<() => void>()
 
@@ -81,11 +49,7 @@ function subscribe(listener: () => void) {
 export const useCoach = () => useSyncExternalStore(subscribe, () => settings)
 export const coachGames = () => games
 export const useCoachGames = () => useSyncExternalStore(subscribe, () => games)
-
-function validGames(value: unknown): CoachGame[] {
-  if (!Array.isArray(value)) return []
-  return value.filter((game) => typeof game?.exe === 'string').map((game) => ({ ...game, icons: validIcons(game.icons) }))
-}
+export const gameName = (game: CoachGame, all = games) => nameAmong(game, all)
 
 function saveGames(next: CoachGame[]) {
   games = next
@@ -98,14 +62,20 @@ function saveGames(next: CoachGame[]) {
 export function saveCoach(change: Partial<CoachSettings>) {
   settings = { ...settings, ...change }
   if (settings.ideal <= settings.least) settings.ideal = IDEAL.find((ideal) => ideal > settings.least)!
-  write(KEY, settings)
+  write(SETTINGS_KEY, settings)
   // Said with the numbers of before
   if (change.least || change.ideal) games = games.map((game) => ({ ...game, last: undefined }))
   saveGames(games)
 }
 
-// What a game aims for. Changed, the coach starts afresh there: its box opens by itself again.
+// What a game aims for. Changed, the coach starts afresh there: its box opens by itself again. A game too
+// new to be in the list (chosen in the overlay's menu) comes in it.
 export function aimHighest(exe: string, highest: boolean) {
+  if (!games.some((game) => sameExe(game.exe, exe))) {
+    saveGames([{ exe, highest, played: Date.now() }, ...games])
+    nameGame(exe).catch(console.error)
+    return
+  }
   saveGames(games.map((game) => (sameExe(game.exe, exe) ? { ...game, highest, quiet: false, found: false, last: undefined } : game)))
 }
 
@@ -113,20 +83,6 @@ export function aimHighest(exe: string, highest: boolean) {
 export function forgetGame(exe: string) {
   looks.delete(exe.toLowerCase())
   saveGames(games.filter((game) => !sameExe(game.exe, exe)))
-}
-
-// Two games with one name (their windows say the same): each with its file's name behind it
-export function gameName(game: CoachGame, all: CoachGame[] = games) {
-  const file = game.exe.replace(/\.exe$/i, '')
-  const twice = all.some((other) => other.name === game.name && !sameExe(other.exe, game.exe))
-  return !game.name ? file : twice ? `${game.name} (${file})` : game.name
-}
-
-// How a game shows in every list: the coach's name and icon for it (its window's title says more than
-// its file), else the ones it was added with, else its file's name
-export function gameLook(exe: string, coach: CoachGame[], added?: { name: string; icons: Icons }) {
-  const known = coach.find((game) => sameExe(game.exe, exe))
-  return { name: known?.name ? gameName(known, coach) : added?.name ?? gameName({ exe }), icons: { ...added?.icons, ...known?.icons } }
 }
 
 const goalOf = (game: CoachGame) => (game.highest ? 'highest' : `${settings.least}-${settings.ideal}`)
