@@ -13,6 +13,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 **Synchronisation**
 - **Corrigé :** un changement de l’autre appareil pouvait arriver 30 s en retard
 
+**Rappels**
+- **Corrigé :** parfois, un événement ajouté ailleurs arrivait 10 minutes plus tard
+
 ## [3.7.2] - 2026-12-30
 
 **Vidéo** (PC uniquement)

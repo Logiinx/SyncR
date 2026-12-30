@@ -13,6 +13,9 @@ All notable changes to SyncR. Newest version first.
 **Sync**
 - **Fixed:** a change from your other device could come up to 30 s late
 
+**Reminders**
+- **Fixed:** now and then, an event added elsewhere came 10 minutes late
+
 ## [3.7.2] - 2026-12-30
 
 **Video** (PC only)

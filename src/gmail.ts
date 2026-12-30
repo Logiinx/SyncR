@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { appAddress, CLIENT_ID, idTokenClaims, redirectUri, signInInBrowser, tokenRequest } from './google'
 import { getSecret, GMAIL_SECRET, setSecret } from './secrets'
 import { base64Url, challengeFor, isOwnSignInState, newSignInState, returnKind } from './signIn'
+import { readAgain } from './hiccups'
 import { isPcApp } from './platform'
 
 // Gmail accounts (PC: pop-ups for new mail). Each account has its own Google sign-in, apart
@@ -282,7 +283,7 @@ export async function googleApi(
       throw Object.assign(new Error(`${name}: ${error}`, { cause: error }), { offline: true })
     }
   }
-  let { token, res, text } = await send()
+  let { token, res, text } = await ((init.method ?? 'GET') === 'GET' ? readAgain(send) : send())
   if (res.status === 401) {
     if (accessTokens.get(email)?.token === token) accessTokens.delete(email) // else already renewed
     ;({ res, text } = await send())

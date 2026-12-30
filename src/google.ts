@@ -1,5 +1,6 @@
 import { invoke } from './invoke'
 import { t } from './i18n'
+import { readAgain } from './hiccups'
 import { db } from './db'
 import { igdbProxyFetch } from './igdb'
 import { getSecret, GOOGLE_SECRET, setSecret } from './secrets'
@@ -233,7 +234,7 @@ export async function calendarApi(path: string, init: RequestInit = {}) {
       throw Object.assign(new Error(t('No connection to Google Calendar (offline?)'), { cause }), { offline: true })
     }
   }
-  let res = await send()
+  let res = await ((init.method ?? 'GET') === 'GET' ? readAgain(send) : send())
   if (res.status === 401) {
     const auth = loadAuth()
     if (auth) saveAuth({ refreshToken: auth.refreshToken, name: auth.name }) // forget the access token
