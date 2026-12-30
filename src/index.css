@@ -11559,10 +11559,6 @@ button {
   line-height: 16px;
 }
 
-.game-settings-foot .problem {
-  color: var(--error);
-}
-
 /* "Add app…" (AddAppWindow.tsx, mockup add-app-window.html B): a search box, the running apps on
    two lines each, "Choose a file…" at the bottom. One height, so searching never moves it. */
 .dialog.add-app {

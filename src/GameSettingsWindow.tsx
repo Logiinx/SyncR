@@ -6,6 +6,7 @@ import { AppIcon } from './AppRuleLine'
 import CloseButton from './CloseButton'
 import { gameName, type CoachGame } from './coach'
 import { clockTime, nearDay, shortDate } from './dates'
+import { ErrorLine } from './ErrorBox'
 import { bestOf, canSet, detailsOf, differs, FILES, isSetTo, readFile, setInFile, settingsIn, stepTo, type Current, type GameDetails, type GameFile, type Refused } from './gameFiles'
 import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipText, tipTitle, type GameAbout, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
 import { percentText, plural, t } from './i18n'
@@ -268,7 +269,7 @@ function Foot({ game, rows, file, now, problem, onSet }: FootProps) {
       ) : (
         <span>
           {problem && problems[problem] ? (
-            <span className="problem">{problems[problem]}</span>
+            <ErrorLine>{problems[problem]}</ErrorLine>
           ) : changed.length > 0 ? (
             plural(changed.length, '{n} changed|setting', '{n} changed|settings')
           ) : (
