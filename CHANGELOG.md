@@ -6,6 +6,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **Better:** What’s new: each module has its own title, no longer all under App
+- **Better:** an update’s box shows changes from up to three modules, by name
 
 ## [3.7.1] - 2026-12-30
 

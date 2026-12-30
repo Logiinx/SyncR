@@ -7861,8 +7861,10 @@ button {
   color: var(--text-dim);
 }
 
-/* Area name ("Video"): a small blue label with the area's icon, space above it (user, 2026-11-12) */
-.whats-new-body .whats-new-area {
+/* Area name ("Video"): a small blue label with the area's icon, space above it (user, 2026-11-12).
+   Also in the update's box (.update-card-body), closer together */
+.whats-new-body .whats-new-area,
+.update-card-body .whats-new-area {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -12656,6 +12658,15 @@ button {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.update-card-body .whats-new-area {
+  margin-top: 11px;
+  font-size: 12px;
+}
+
+.update-card-body .whats-new-area:first-child {
+  margin-top: 0;
 }
 
 .update-card-body strong {

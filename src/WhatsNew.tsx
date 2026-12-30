@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { invoke } from './invoke'
 import { currentLanguage, frenchSpaces, t } from './i18n'
@@ -10,7 +10,7 @@ import CloseButton from './CloseButton'
 import { richText } from './richText'
 import { shortDate } from './dates'
 import { isAndroidApp, isPcApp } from './platform'
-import { AREA, PC_ONLY, SMALL_FIXES, firstChanges, hasPhoneChanges, isNewer, phoneRelease, type Release } from './releaseNotes'
+import { PC_ONLY, SMALL_FIXES, areaName, firstChanges, hasPhoneChanges, isNewer, phoneRelease, type Release } from './releaseNotes'
 import UpdateChip, { DONE_MS } from './UpdateChip'
 import { AppWindow, Bell, Cpu, Fan, FileText, Gamepad2, Gauge, Keyboard, Mail, MonitorOff, Mouse, RefreshCw, Smartphone, StickyNote, Video } from 'lucide-react'
 import { ScreenWindowsIcon, SpotifyIcon, VirusTotalIcon } from './settingsIcons'
@@ -42,6 +42,18 @@ const AREA_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   'Mouse battery': Mouse, 'Batterie de la souris': Mouse, Spotify: SpotifyIcon, VirusTotal: VirusTotalIcon,
   'Window Layout': ScreenWindowsIcon, 'Disposition des fenêtres': ScreenWindowsIcon,
   'Keyboard language': Keyboard, 'Langue du clavier': Keyboard, 'Black screen': MonitorOff, 'Écran noir': MonitorOff,
+}
+
+// An area's title: a small blue label after its icon
+function AreaTitle({ name, tag }: { name: string; tag?: ReactNode }) {
+  const Icon = AREA_ICONS[name]
+  return (
+    <h4 className="whats-new-area">
+      {Icon && <Icon size={14} />}
+      {name}
+      {tag}
+    </h4>
+  )
 }
 
 // The releases after `since`, up to this version, newest first (the changelog's order).
@@ -87,17 +99,8 @@ function ReleaseNotes({ release, showVersion }: { release: Release; showVersion:
     if (line.startsWith('- ')) items.push(line.slice(2))
     else {
       flushList()
-      const [text, tag] = pcOnly(line)
-      const heading = text.match(/^###\s+(.*)/) ?? text.match(AREA)
-      const Icon = heading && AREA_ICONS[heading[1]]
-      if (heading)
-        blocks.push(
-          <h4 key={blocks.length} className="whats-new-area">
-            {Icon && <Icon size={14} />}
-            {heading[1]}
-            {tag}
-          </h4>
-        )
+      const area = areaName(line)
+      if (area !== undefined) blocks.push(<AreaTitle key={blocks.length} name={area} tag={pcOnly(line)[1]} />)
       else blocks.push(<p key={blocks.length}>{richText(line)}</p>)
     }
   }
@@ -129,18 +132,25 @@ export function updateRelease(version: string, notes: string): Release {
   return { version, body: text.split(/\r?\n/).filter((line) => line.trim()) }
 }
 
-// In the update's box: its first changes (on a phone, only the phone's) and a link to all of them
+// In the update's box: its first changes under their area (on a phone, only the phone's) and a link
+// to all of them
 export function UpdateNews({ release, onAll }: { release: Release; onAll: () => void }) {
-  const { lines, total } = firstChanges(isPcApp() ? release : phoneRelease(release)[0])
-  if (!lines.length) return <p>{t('Only PC changes in this version.')}</p>
+  const { areas, total } = firstChanges(isPcApp() ? release : phoneRelease(release)[0])
+  const shown = areas.reduce((sum, { lines }) => sum + lines.length, 0)
+  if (!shown) return <p>{t('Only PC changes in this version.')}</p>
   return (
     <>
-      <ul>
-        {lines.map((line, i) => (
-          <li key={i}>{richText(line)}</li>
-        ))}
-      </ul>
-      {total > lines.length && (
+      {areas.map(({ name, lines }) => (
+        <Fragment key={name}>
+          {name && <AreaTitle name={name} />}
+          <ul>
+            {lines.map((line, i) => (
+              <li key={i}>{richText(line)}</li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
+      {total > shown && (
         <button className="text-link" onClick={onAll}>
           {t('All {n} changes', { n: total })}
         </button>

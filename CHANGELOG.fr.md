@@ -6,6 +6,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Amélioré :** Nouveautés : chaque module a son titre, plus tout sous Application
+- **Amélioré :** le cadre d’une mise à jour montre jusqu’à trois modules, avec leur nom
 
 ## [3.7.1] - 2026-12-30
 

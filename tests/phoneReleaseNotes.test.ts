@@ -41,9 +41,29 @@ it('compares versions number by number', () => {
   expect(isNewer('0.90.0', '')).toBe(true)
 })
 
-it('the update box: the first changes, small fixes only alone', () => {
-  const body = ['**Video** (PC only)', '- **New:** a', '- **Small fixes:** b', '**App**', '- **Fixed:** c (PC only)', '- **Better:** d', '- **Better:** e']
-  expect(firstChanges({ version: '1.0.0', body })).toEqual({ lines: ['**New:** a', '**Fixed:** c', '**Better:** d'], total: 5 })
-  expect(firstChanges({ version: '1.0.0', body: ['**App**', '- **Petites corrections :** b'] })).toEqual({ lines: ['**Petites corrections :** b'], total: 1 })
-  expect(firstChanges({ version: '1.0.0', body: [] })).toEqual({ lines: [], total: 0 })
+describe('the update box', () => {
+  // "Video: New a, Fixed b" for each area shown
+  const shown = (...body: string[]) => firstChanges(release(...body)).areas.map(({ name, lines }) => `${name}: ${lines.join(', ').replaceAll('**', '').replaceAll(':', '')}`)
+
+  it('shows the first change of each area, up to three', () => {
+    const body = ['**Video** (PC only)', '- **New:** a', '- **New:** b', '**Games**', '- **New:** c (PC only)', '**App**', '- **Fixed:** d', '**Notes**', '- **Fixed:** e']
+    expect(shown(...body)).toEqual(['Video: New a', 'Games: New c', 'App: Fixed d'])
+    expect(firstChanges(release(...body)).total).toBe(5)
+  })
+
+  it('takes the next ones when there are fewer areas, in the order of the changelog', () => {
+    expect(shown('**Video**', '- **New:** a', '- **New:** b', '- **New:** c', '**App**', '- **Fixed:** d')).toEqual(['Video: New a, New b', 'App: Fixed d'])
+    expect(shown('**Video**', '- **New:** a', '**App**', '- **Fixed:** b', '- **Fixed:** c', '- **Fixed:** d')).toEqual(['Video: New a', 'App: Fixed b, Fixed c'])
+    expect(shown('**Video**', '- **New:** a', '- **New:** b', '- **New:** c', '- **New:** d')).toEqual(['Video: New a, New b, New c'])
+  })
+
+  it('leaves small fixes out, unless there is nothing else', () => {
+    expect(shown('**Video**', '- **Small fixes:** a', '**App**', '- **Fixed:** b')).toEqual(['App: Fixed b'])
+    expect(shown('**App**', '- **Petites corrections :** a')).toEqual(['App: Petites corrections  a'])
+  })
+
+  it('has no title for a change without an area, and nothing for an empty version', () => {
+    expect(firstChanges(release('- **New:** a')).areas).toEqual([{ name: '', lines: ['**New:** a'] }])
+    expect(firstChanges(release())).toEqual({ areas: [], total: 0 })
+  })
 })
