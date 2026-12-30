@@ -1043,7 +1043,6 @@ export const settings = {
   'No answer': 'Pas de réponse',
   'Ping from {name}': 'Ping de {name}',
   // The phone clipboard (phoneClipboard.ts): the 📱 list's icon, Settings → Shortcuts, the pop-up's line
-  'Send the clipboard to the phone': 'Envoyer le presse-papiers au téléphone',
   'Send the copied text to the phone': 'Envoyer le texte copié au téléphone',
   'Lock SyncR': 'Verrouiller SyncR',
   'Asks for the PIN. Reminders and sync go on.': 'Demande le code PIN. Rappels et synchro continuent.',

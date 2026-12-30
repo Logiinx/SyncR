@@ -256,8 +256,8 @@ function PhoneDrop({ name, link, dropping, notices, calls, apps, sends, start }:
           className="phone-drop-icon"
           onClick={sendClipboardToPhone}
           disabled={!link.connected}
-          title={t('Send the clipboard to the phone')}
-          aria-label={t('Send the clipboard to the phone')}
+          title={t('Send clipboard to phone')}
+          aria-label={t('Send clipboard to phone')}
         >
           <Clipboard size={15} />
         </button>
