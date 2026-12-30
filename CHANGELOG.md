@@ -4,14 +4,16 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.7.3] - 2026-12-30
+
+**Video** (PC only)
+- **New:** a folder can take its videos already in To sort: What goes here…
+
 **Notes**
 - **Changed:** “Checklist” turns the whole list, no longer only your line
 - **Fixed:** “Checklist” on a list with sub-lists turned part of it into plain lines
 - **Fixed:** Ctrl+Z did nothing right after “- ” or “1. ” made a list
 - **Small fixes:** the cursor when a line joins a quote, Backspace right after “- ”
-
-**Video** (PC only)
-- **New:** a folder can take its videos already in To sort: What goes here…
 
 **Sync**
 - **Fixed:** a change from your other device could come up to 30 s late

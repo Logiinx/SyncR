@@ -4,14 +4,16 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.7.3] - 2026-12-30
+
+**Vidéo** (PC uniquement)
+- **Nouveau :** un dossier peut prendre ses vidéos déjà dans À trier : Ce qui va ici…
+
 **Notes**
 - **Changé :** « Liste à cocher » change toute la liste, plus seulement votre ligne
 - **Corrigé :** « Liste à cocher » cassait en partie une liste avec des sous-listes
 - **Corrigé :** Ctrl+Z ne faisait rien juste après une liste créée avec « - » ou « 1. »
 - **Petites corrections :** curseur quand une ligne rejoint une citation, Retour arrière juste après « - »
-
-**Vidéo** (PC uniquement)
-- **Nouveau :** un dossier peut prendre ses vidéos déjà dans À trier : Ce qui va ici…
 
 **Synchronisation**
 - **Corrigé :** un changement de l’autre appareil pouvait arriver 30 s en retard
