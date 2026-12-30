@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.7.4] - 2026-12-31
+
 **Batterie de la souris** (PC uniquement)
 - **Nouveau :** la souris sur l’estimation du graphique donne le pourcentage prévu
 - **Nouveau :** graphique « Cette charge », depuis la dernière charge, affiché d’abord

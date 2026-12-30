@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.7.4] - 2026-12-31
+
 **Mouse battery** (PC only)
 - **New:** the mouse over the graph’s estimate tells the percent to expect
 - **New:** “This charge” graph, since the last charge, shown first
