@@ -58,6 +58,10 @@ test('room in the calm parts only is no reason to change anything', () => {
   expect(after(heavy, { ...room, room: 'calmOnly' }).last).toBeUndefined()
   expect(after(heavy, { ...room, verdict: 'overIdeal', room: 'calmOnly' }).last).toBeUndefined()
   expect(after(heavy, { ...room, room: 'calmOnly', minutes: 5 }).last).toMatchObject({ verdict: 'heavy' }) // too short
+  // "So far": nothing is sure yet, even after a long session
+  const soFar = { ...room, room: 'soFar', minutes: 30 }
+  expect(after({ ...heavy, held: 'gpu' }, soFar)).toMatchObject({ last: { verdict: 'heavy' }, result: { verdict: 'heavy', sure: true } })
+  expect(after(soFar)).toMatchObject({ last: undefined, result: { verdict: 'room', sure: false } })
   for (const size of ['little', 'lot']) expect(after({ ...room, room: size })).toMatchObject({ last: { verdict: 'room' }, result: { room: size } })
   // The processor is still what's slow
   expect(after({ ...room, verdict: 'processor', room: 'calmOnly' }).last).toMatchObject({ verdict: 'processor' })

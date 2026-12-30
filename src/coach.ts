@@ -140,9 +140,10 @@ const hasRoom = (room?: string | null) => room === 'little' || room === 'lot'
 // The list with this report in it, the game played last first
 export function withReport(list: CoachGame[], { exe, verdict, shown, load, held, minutes, found, closed, told, room }: CoachReport): CoachGame[] {
   const before = list.find((game) => sameExe(game.exe, exe)) ?? { exe }
-  const long = verdict !== null && minutes >= LONG_ENOUGH
-  const fits = found || (long && aboutRoom(verdict) && !hasRoom(room)) // its busy parts need the settings as they are
-  const [goal, sure] = [goalOf(before), found || minutes >= LONG_ENOUGH]
+  // Room "so far", the busy parts not played enough: it says nothing yet, however long the session
+  const long = verdict !== null && minutes >= LONG_ENOUGH && !(aboutRoom(verdict) && room === 'soFar')
+  const fits = found || (long && aboutRoom(verdict) && room === 'calmOnly') // its busy parts need the settings as they are
+  const [goal, sure] = [goalOf(before), found || long]
   const replaces = verdict !== null && held !== null && (sure || !before.result?.sure || before.result.goal !== goal)
   const game: CoachGame = {
     ...before,
