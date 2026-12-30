@@ -7,6 +7,7 @@ const env = vi.hoisted(() => ({
   connected: false,
   sent: [] as Record<string, unknown>[],
   goes: true, // the link takes the message
+  takes: [] as number[], // ms, for the next ones
   hear: (_: { payload: string }) => {},
   link: [] as (() => void)[],
   notices: [] as string[],
@@ -18,6 +19,8 @@ vi.mock('../src/platform', () => ({ isPcApp: () => false, isAndroidApp: () => tr
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (_: string, hear: typeof env.hear) => ((env.hear = hear), () => {}) }))
 vi.mock('../src/invoke', () => ({
   invoke: async (_: string, { text }: { text: string }) => {
+    const takes = env.takes.shift()
+    if (takes) await new Promise((resolve) => setTimeout(resolve, takes))
     if (env.goes) env.sent.push(JSON.parse(text))
     return env.goes
   },
@@ -56,8 +59,9 @@ beforeEach(async () => {
   env.notices = []
 })
 
-test('connected: it asks; the PC’s queues show, its run on the phone’s clock', () => {
+test('connected: it asks; the PC’s queues show, its run on the phone’s clock', async () => {
   link(true)
+  await seconds(0)
   expect(env.sent).toEqual([{ ask: true }])
   const now = Date.now()
   says({ run: { ...QUEUE, startedAt: now + 90_000 - 60_000, done: 0, armed: true, problem: null }, now: now + 90_000 }) // the PC's clock runs 90 s fast
@@ -123,6 +127,7 @@ test('Start: sent; no answer, said once', async () => {
 test('the link lost while editing: the last change goes once it is back, a Start never does', async () => {
   link(true)
   says()
+  await seconds(0)
   env.goes = false
   await askPc({ do: 'save', queue: QUEUE })
   expect(env.notices).toEqual([])
@@ -130,9 +135,44 @@ test('the link lost while editing: the last change goes once it is back, a Start
   await askPc({ do: 'save', queue: { ...QUEUE, name: 'Night' } })
   await askPc({ do: 'start', queue: QUEUE })
   expect(env.notices).toHaveLength(1)
+  // Back, but gone again before it went: kept for the next time
+  link(true)
+  await seconds(1)
+  link(false)
   env.goes = true
   link(true)
-  expect(env.sent.slice(1)).toEqual([{ action: { do: 'save', queue: { ...QUEUE, name: 'Night' } } }, { ask: true }])
+  await seconds(0)
+  const night = { action: { do: 'save', queue: { ...QUEUE, name: 'Night' } } }
+  expect(env.sent.slice(1)).toEqual([night, { ask: true }])
+  link(false)
+  link(true)
+  await seconds(0)
+  expect(env.sent.slice(3)).toEqual([{ ask: true }])
+})
+
+test('an edit still unsaved, then a newer one that went: the older one is never sent', async () => {
+  link(true)
+  says()
+  await seconds(0)
+  env.goes = false
+  await askPc({ do: 'save', queue: { ...QUEUE, name: 'Old' } })
+  env.goes = true
+  await askPc({ do: 'save', queue: { ...QUEUE, name: 'New' } })
+  link(false)
+  link(true)
+  await seconds(0)
+  expect(env.sent.map((sent) => (sent.action ? 'New' : 'ask'))).toEqual(['ask', 'New', 'ask'])
+  expect(JSON.stringify(env.sent)).not.toContain('Old')
+})
+
+test('a name typed fast: one message at a time, in order', async () => {
+  link(true)
+  await seconds(0)
+  env.sent = []
+  env.takes = [300, 100, 10] // the first ones are the slowest
+  for (const name of ['N', 'Ni', 'Nig']) void askPc({ do: 'save', queue: { ...QUEUE, name } })
+  await seconds(1)
+  expect(env.sent.map(({ action }) => (action as { queue: { name: string } }).queue.name)).toEqual(['N', 'Ni', 'Nig'])
 })
 
 test('what the PC takes from the phone', () => {

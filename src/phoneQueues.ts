@@ -27,11 +27,19 @@ type PhoneSays = { ask: true } | { action: QueueAction }
 const SETTLED = 2000 // ms
 const ANSWER = 5000 // ms: how long the phone waits for the PC
 
-const send = (message: PcSays | PhoneSays) =>
-  invoke<boolean>('link_queues', { text: JSON.stringify(message) }).catch((error) => {
-    console.error('Queues to the other side', error)
-    return false
-  })
+// One after the other: sent together, an older one could get there last and win (a name being typed)
+let last: Promise<unknown> = Promise.resolve()
+function send(message: PcSays | PhoneSays) {
+  const text = JSON.stringify(message)
+  const sending = last.then(() =>
+    invoke<boolean>('link_queues', { text }).catch((error) => {
+      console.error('Queues to the other side', error)
+      return false
+    }),
+  )
+  last = sending
+  return sending
+}
 
 function heard<T>(text: string): T | null {
   try {
@@ -110,8 +118,7 @@ function startPhone() {
       silent = false
       clearTimeout(waiting)
       if (connected) {
-        if (unsaved) void send({ action: unsaved })
-        unsaved = null
+        if (unsaved) void sendChange(unsaved)
         askPcQueues()
       }
     }
@@ -139,12 +146,21 @@ export function askPcQueues() {
   wait(() => {})
 }
 
+const queueOf = (action: QueueAction | null) => (action?.do === 'delete' ? action.id : action && 'queue' in action ? action.queue.id : null)
+
+// False: it didn't go. The unsaved one is kept until it did, or a newer change to the same queue.
+async function sendChange(action: QueueAction) {
+  const went = await send({ action })
+  if (went && queueOf(action) === queueOf(unsaved)) unsaved = null
+  return went
+}
+
 // A change made on the phone
 export async function askPc(action: QueueAction) {
   const noAnswer = () => notice(t('Your PC didn’t answer: try again'))
   if (currentLink().connected) {
     wait(noAnswer) // before it's sent: the answer can be there first
-    if (await send({ action })) return
+    if (await sendChange(action)) return
     clearTimeout(waiting)
   }
   if (action.do === 'save') unsaved = action
