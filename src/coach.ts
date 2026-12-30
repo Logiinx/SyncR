@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { validIcons, type Icons } from './appIcons'
-import { settingsFor, toLower, type GameSettings } from './gameSettings'
+import { toLower, toRaise, type Named } from './gameAdvice'
+import { readFile, settingsIn, type GameFile } from './gameFiles'
+import { settingsFor, type GameSettings } from './gameSettings'
 import { t } from './i18n'
 import { read, write } from './localState'
 import { askOpenApps, sameExe, withNewGameIcons } from './openApps'
@@ -232,28 +234,53 @@ function words() {
   }
 }
 
-// The games played since SyncR started that have settings to choose (gameSettings.ts), by their file in lower case
-const played = new Map<string, GameSettings>()
+// The games played since SyncR started that have settings to choose (gameSettings.ts), by their file in lower case,
+// with their own settings file when SyncR can read it (gameFiles.ts)
+const played = new Map<string, { settings: GameSettings; file: GameFile | null }>()
 
-// Its name may come later than its file, so it's looked for again with each report
+// With each report, about once a minute: a game's name may come later than its file, and its settings may have changed
+// (many games only save them when you quit)
 async function readSettings(exe: string) {
-  if (played.has(exe.toLowerCase())) return
-  const found = await settingsFor(exe, games.find((game) => sameExe(game.exe, exe))?.name)
-  if (!found || found.like) return // another game's settings: too unsure for the box
-  played.set(exe.toLowerCase(), found)
+  const known = played.get(exe.toLowerCase())
+  const settings = known?.settings ?? (await settingsFor(exe, games.find((game) => sameExe(game.exe, exe))?.name))
+  if (!settings) return
+  const file = (await readFile(settings.id)) ?? known?.file ?? null // being written: as it was
+  if (known && file?.text === known.file?.text) return
+  played.set(exe.toLowerCase(), { settings, file })
   tellRust()
 }
 
-// What the box says in such a game, in place of "shadows first…". "At most": SyncR can't see the
-// settings you have, yours may be lower already. All of them: GameSettingsWindow.tsx.
+// What the box says in such a game, in place of "shadows first…" (mockup coach-box-now.html): which of your settings to
+// change, or to what "at most" when SyncR can't read them, as yours may be lower already. All of them, and where they
+// come from: GameSettingsWindow.tsx.
 function advice() {
-  const inGame = (text: string) => `${text} ${t('In this game, at most:')}`
-  const [little, lot, steps] = [inGame(t('Lower the graphics a little.')), inGame(t('Lower the graphics a lot.')), inGame(t('Lower the graphics step by step.'))]
-  return [...played].flatMap(([exe, game]) => {
-    const [few, most] = [toLower(game, false), toLower(game, true)]
-    return few.length && most.length ? [{ exe, by: t('By SaveMyFrames.com · all of them in SyncR'), says: { heavy: [little, few], heavyFar: [lot, most], faster: [steps, most] } }] : []
+  const all = messages()
+  return [...played].flatMap(([exe, { settings: game, file }]) => {
+    if (game.like && !file) return [] // another game's settings: too unsure for "at most"
+    const now = file ? settingsIn(game.id, file).used : undefined
+    const inGame = game.like ? t('As in Elden Ring:') : t('In this game:')
+    const lower = (text: string, lot: boolean): Said => {
+      const named = toLower(game, lot, now)
+      const none = game.like ? t('Your settings are already as low as recommended for Elden Ring.') : t('Your settings are already as low as recommended.')
+      if (!named.length) return [`${none} ${t('Try a lower resolution, or DLSS if the game has it.')}`, []]
+      return [`${text} ${named.every(([, mine]) => mine) ? inGame : t('In this game, at most:')}`, named]
+    }
+    const higher = now ? toRaise(game, now) : []
+    const raise = (text: string): Said => [`${text} ${inGame}`, higher]
+    const [little, lot] = [raise(t('Raise the quality a little.')), raise(t('Raise the quality a lot.'))]
+    return [{
+      exe,
+      says: {
+        heavy: lower(t('Lower the graphics a little.'), false),
+        heavyFar: lower(t('Lower the graphics a lot.'), true),
+        faster: lower(t('Lower the graphics step by step.'), true),
+        // Nothing to raise: the usual sentence
+        ...(higher.length && { room: little, roomFar: lot, roomLimit: little, roomLimitFar: lot, overIdeal: raise(all.overIdeal[1]), overIdealFar: raise(all.overIdealFar[1]) }),
+      },
+    }]
   })
 }
+type Said = [text: string, rows: Named[]]
 
 // For performance_coach_box.rs, with the overlay's own settings (performanceOverlay.ts)
 export function coachConfig() {

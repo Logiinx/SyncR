@@ -111,32 +111,3 @@ function choices(value: string) {
   const all = value.split(/ or (?!above|lower)/i)
   return all.map((text) => ({ text: text.replace('*', ''), tested: all.length === 1 || text.endsWith('*') }))
 }
-
-// What to lower first, in groups (the coach's advice: shadows first, then fog and effects), by their
-// name in the game's menu. A second one of a group only once each group had its turn. Not the
-// textures: they take the card's memory, not its frames. The last group costs the processor more.
-const FIRST = [/shadow/i, /fog|volumetric|cloud|atmospher/i, /effect|particle|vfx/i, /light|illumination/i, /reflection/i, /grass|foliage|vegetation/i, /ambient occlusion|AO\b/]
-const THEN = [/shader|shading/i, /level of detail|distance|draw|population|crowd|traffic|density/i, /terrain|geometry|geometric|mesh|detail/i]
-const NEVER = /texture/i
-const UNCLEAR = /above|below|custom|n\/a|dependent/i // never "at most High or above"
-
-// Up to 4 settings to lower in a game, and to what at most. a lot: with its profile for the most frames.
-export function toLower(game: GameSettings, lot: boolean): [name: string, value: string][] {
-  const order: GameSetup['profile'][] = lot ? ['competitive', 'performance', 'optimized', 'quality'] : ['optimized', 'quality', 'performance', 'competitive']
-  const setups = game.setups.filter(({ ray }) => ray === 'off')
-  const setup = order.map((profile) => setups.find((one) => one.profile === profile)).find(Boolean)
-  if (!setup) return []
-  const lower = settingsOf(game, game.setups.indexOf(setup)).flatMap(({ name, from, to, note }): [string, string][] => {
-    // The tested value. When that is the highest one, the one before it, if any: they go from low to high.
-    const value = to.slice(0, to.findIndex(({ tested }) => tested) + 1).map(({ text }) => text.split(' / ')[0]).findLast((text) => text !== from)
-    return !from || !value || note === 'taste' || note === 'broken' || NEVER.test(name) || UNCLEAR.test(value) ? [] : [[name, value]]
-  })
-  const picked: [string, string][] = []
-  for (const groups of [FIRST, FIRST, THEN]) {
-    for (const group of groups) {
-      const next = lower.find((setting) => group.test(setting[0]) && !picked.includes(setting))
-      if (next && picked.length < 4) picked.push(next)
-    }
-  }
-  return picked
-}

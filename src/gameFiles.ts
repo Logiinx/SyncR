@@ -114,7 +114,7 @@ export function settingsIn(id: string, file: GameFile) {
 }
 
 const wordIn = (words: Words, wanted: string) => Object.entries(words).find(([, word]) => word === withoutSide(wanted))?.[0]
-const withoutSide = (text: string) => text.replace(/ or (above|lower)$/i, '') // "High or above" is set to High
+export const withoutSide = (text: string) => text.replace(/ or (above|lower)$/i, '') // "High or above" is set to High
 
 export const canSet = (id: string, name: string, to: string) => !FILES[id]?.onlyShown?.includes(name) && wordIn(wordsOf(id, name)?.words ?? {}, to) !== undefined
 export const isSetTo = (now: string | undefined, to: string) => now === withoutSide(to)

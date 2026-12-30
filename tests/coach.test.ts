@@ -10,6 +10,9 @@ vi.mock('../src/shortcuts', () => ({ workingShortcutText: () => keys, onShortcut
 let tell: (event: { payload: unknown }) => void = () => {}
 let start = tell
 vi.mock('../src/appearance', () => ({ currentZoom: () => 1 }))
+const files: Record<string, string | null> = {} // the games' settings files, by the game's id
+vi.mock('../src/platform', async () => ({ ...(await vi.importActual<object>('../src/platform')), isPcApp: () => true }))
+vi.mock('../src/invoke', () => ({ invoke: async (_: string, { id }: { id: string }) => (files[id] ? { text: files[id], open: true, saved: null, changes: {} } : null) }))
 const open = { apps: [] as object[], wanted: [20] }
 vi.mock('../src/openApps', async () => ({ ...(await vi.importActual<object>('../src/openApps')), askOpenApps: async () => open }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (event: string, run: typeof tell) => void (event === 'coach-playing' ? (start = run) : (tell = run)) }))
@@ -235,10 +238,10 @@ test('a game whose settings are known gets its own advice', async () => {
   expect(coachConfig().advice).toEqual([])
   start({ payload: 'ELDENRING.exe' })
   await vi.waitFor(() => expect(sent).toBe(1))
-  const [{ exe, by, says }] = coachConfig().advice
-  expect([exe, by, Object.keys(says)]).toEqual(['eldenring.exe', 'By SaveMyFrames.com · all of them in SyncR', ['heavy', 'heavyFar', 'faster']])
-  expect(says.heavy).toEqual(['Lower the graphics a little. In this game, at most:', [['Shadow Quality', 'High'], ['Volumetric Quality', 'High'], ['Effects Quality', 'Medium'], ['Lighting Quality', 'Low']]])
-  expect(says.heavyFar).toEqual(['Lower the graphics a lot. In this game, at most:', [['Shadow Quality', 'Medium'], ['Volumetric Quality', 'Medium'], ['Effects Quality', 'Medium'], ['Lighting Quality', 'Low']]])
+  const [{ exe, says }] = coachConfig().advice
+  expect([exe, Object.keys(says)]).toEqual(['eldenring.exe', ['heavy', 'heavyFar', 'faster']])
+  expect(says.heavy).toEqual(['Lower the graphics a little. In this game, at most:', [['Shadow Quality', '', 'High'], ['Volumetric Quality', '', 'High'], ['Effects Quality', '', 'Medium'], ['Lighting Quality', '', 'Low']]])
+  expect(says.heavyFar).toEqual(['Lower the graphics a lot. In this game, at most:', [['Shadow Quality', '', 'Medium'], ['Volumetric Quality', '', 'Medium'], ['Effects Quality', '', 'Medium'], ['Lighting Quality', '', 'Low']]])
   // Rust takes them for the same messages
   for (const message of Object.keys(says)) expect(Object.keys(coachConfig().words.messages)).toContain(message)
   // Again: nothing new to say. A game that isn't in the list: the general advice.
@@ -251,6 +254,50 @@ test('a game whose settings are known gets its own advice', async () => {
   await vi.waitFor(() => expect(coachConfig().advice.map(({ exe }) => exe)).toEqual(['eldenring.exe', 'renamed.exe']))
   expect(sent).toBe(4) // the two, its report and its name
   forgetGame('renamed.exe')
+})
+
+test('a game SyncR can read: only what is worth a change, as it is now', async () => {
+  let sent = 0
+  startCoach(() => sent++)
+  const says = (exe: string): Record<string, unknown> | undefined => coachConfig().advice.find((game) => game.exe === exe)?.says
+  const file = (values: Record<string, string>) => `<config>${Object.entries(values).map(([name, value]) => `<${name}>${value}</${name}>`).join('')}</config>`
+  // Nightreign has Elden Ring's settings: nothing until its file is read
+  start({ payload: 'nightreign.exe' })
+  await vi.waitFor(() => expect(sent).toBe(1))
+  expect(says('nightreign.exe')).toBeUndefined()
+  files.nightreign = file({ ShadowQuality: 'MAX', TextureQuality: 'LOW' })
+  start({ payload: 'nightreign.exe' })
+  await vi.waitFor(() => expect(sent).toBe(2))
+  const raised = [['Texture Quality', 'Low', 'Maximum']]
+  expect(says('nightreign.exe')).toEqual({
+    heavy: ['Lower the graphics a little. As in Elden Ring:', [['Shadow Quality', 'Maximum', 'High']]],
+    heavyFar: ['Lower the graphics a lot. As in Elden Ring:', [['Shadow Quality', 'Maximum', 'Medium']]],
+    faster: ['Lower the graphics step by step. As in Elden Ring:', [['Shadow Quality', 'Maximum', 'Medium']]],
+    room: ['Raise the quality a little. As in Elden Ring:', raised],
+    roomFar: ['Raise the quality a lot. As in Elden Ring:', raised],
+    roomLimit: ['Raise the quality a little. As in Elden Ring:', raised],
+    roomLimitFar: ['Raise the quality a lot. As in Elden Ring:', raised],
+    overIdeal: ['Raise the quality a little, or set a frame limit around 160. As in Elden Ring:', raised],
+    overIdealFar: ['Raise the quality a lot, or set a frame limit around 160. As in Elden Ring:', raised],
+  })
+  // Rust takes them for the same messages
+  for (const message of Object.keys(says('nightreign.exe')!)) expect(Object.keys(coachConfig().words.messages)).toContain(message)
+  // Changed while it's played, seen with its next report. Every other setting unknown: "at most".
+  files.nightreign = file({ TextureQuality: 'MAX' })
+  tell({ payload: report({ exe: 'nightreign.exe' }) })
+  await vi.waitFor(() => expect(says('nightreign.exe')!.heavy).toEqual(['Lower the graphics a little. In this game, at most:', [['Shadow Quality', '', 'High'], ['Volumetric Quality', '', 'High'], ['Effects Quality', '', 'Medium'], ['Lighting Quality', '', 'Low']]]))
+  expect(Object.keys(says('nightreign.exe')!)).toEqual(['heavy', 'heavyFar', 'faster']) // nothing to raise: the usual sentence
+  // Can't be read for a moment: as it was
+  const before = says('nightreign.exe')
+  files.nightreign = null
+  tell({ payload: report({ exe: 'nightreign.exe' }) })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(says('nightreign.exe')).toEqual(before)
+  // Everything as low as it gets
+  files.sekiro = file(Object.fromEntries(['TextureQuality', 'SSAO', 'DepthOfField', 'MotionBlur', 'ShadowQuality', 'LightingQuality', 'EffectsQuality', 'VolumetricEffectQuality', 'ReflectionQuality', 'WaterSurfaceQuality', 'ShadeQuality'].map((name) => [name, 'DISABLE'])))
+  start({ payload: 'sekiro.exe' })
+  await vi.waitFor(() => expect(says('sekiro.exe')?.heavy).toEqual(['Your settings are already as low as recommended. Try a lower resolution, or DLSS if the game has it.', []]))
+  forgetGame('nightreign.exe')
 })
 
 test('no keys, no words about them', () => {

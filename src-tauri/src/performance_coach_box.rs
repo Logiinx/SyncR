@@ -38,12 +38,14 @@ struct Last {
   shown: f64,
 }
 
+// A setting: its name, what it's set to (empty: not known), what to set it to
+pub type Row = (String, String, String);
+
 // A game whose own settings are known: what is said there in place of the usual sentence
 #[derive(serde::Deserialize, Clone)]
 struct InGame {
   exe: String,
-  by: String, // where they come from
-  says: BTreeMap<Message, (String, Vec<(String, String)>)>, // a sentence, then what to lower: a setting, its value
+  says: BTreeMap<Message, (String, Vec<Row>)>, // a sentence, then what to change
 }
 
 // In the app's language. A shortcut's words are empty while it has no keys.
@@ -94,8 +96,7 @@ enum Message {
 pub struct Say {
   pub title: String,
   pub text: String,
-  pub rows: Vec<(String, String)>, // a game's settings to lower, then where they come from: both may be empty
-  pub by: String,
+  pub rows: Vec<Row>, // a game's settings to change; may be empty
   pub foot: String, // may be empty
 }
 
@@ -261,8 +262,8 @@ impl Talk {
     };
     let mut said = say(words, message, 0.0, foot)?;
     let own = config.advice.iter().find(|game| self.exe.as_ref().is_some_and(|exe| exe.eq_ignore_ascii_case(&game.exe)));
-    if let Some((game, (text, rows))) = own.and_then(|game| Some((game, game.says.get(&message)?))) {
-      (said.text, said.rows, said.by) = (text.clone(), rows.clone(), game.by.clone());
+    if let Some((text, rows)) = own.and_then(|game| game.says.get(&message)) {
+      (said.text, said.rows) = (text.clone(), rows.clone());
     }
     Some(said)
   }
@@ -338,7 +339,7 @@ impl Talk {
 fn say(words: &Words, message: Message, shown: f64, foot: &[&str]) -> Option<Say> {
   let (title, text) = words.messages.get(&message)?;
   let foot: Vec<&str> = foot.iter().copied().filter(|part| !part.is_empty()).collect();
-  Some(Say { title: title.clone(), text: text.replace("{n}", &format!("{shown:.0}")), rows: Vec::new(), by: String::new(), foot: foot.join(" · ") })
+  Some(Say { title: title.clone(), text: text.replace("{n}", &format!("{shown:.0}")), rows: Vec::new(), foot: foot.join(" · ") })
 }
 
 #[cfg(test)]
@@ -356,7 +357,7 @@ pub mod tests {
     let words = format!(
       r#"{{"messages":{{{messages}}},"least":"At least 90","between":"90 to 160","highest":"Highest FPS","newGame":"New game","closes":"Closes by itself","done":"T: done","close":"T: close","again":"T: tune it again"}}"#
     );
-    format!(r#"{{"on":{on},"least":90,"ideal":160,"games":[{games}],"advice":[{{"exe":"Known.exe","by":"By a site","says":{{"heavy":["In this game:",[["Shadows","Low"],["Fog","Medium"]]]}}}}],"words":{words}}}"#)
+    format!(r#"{{"on":{on},"least":90,"ideal":160,"games":[{games}],"advice":[{{"exe":"Known.exe","says":{{"heavy":["In this game:",[["Shadows","High","Low"],["Fog","","Medium"]]],"measuring":["Nothing left.",[]]}}}}],"words":{words}}}"#)
   }
 
   fn config(on: bool, games: &str) -> Config {
@@ -434,20 +435,24 @@ pub mod tests {
     assert!((6..=14).contains(&game.reports.len()), "{:?}", game.reports.len());
   }
 
-  // A game whose settings are known: only the messages that lower the graphics change
+  // A game whose settings are known: only the messages the page has other words for change
   #[test]
   fn names_the_settings_of_a_known_game() {
     let mut game = Playing::new(Some("KNOWN.exe"), true, "");
     assert_eq!((game.talk.starts().as_deref(), game.talk.starts()), (Some("KNOWN.exe"), None));
+    // Other words, no settings
+    game.play(5, HEAVY);
+    let measuring = game.talk.says(game.at, false, &game.config).unwrap();
+    assert!(measuring.title == "measuring" && measuring.text == "Nothing left." && measuring.rows.is_empty());
     let mut said = |lately| {
       game.play(45, lately);
       game.talk.says(game.at, false, &game.config).unwrap()
     };
     let heavy = said(HEAVY);
-    assert_eq!((heavy.title.as_str(), heavy.text.as_str(), heavy.by.as_str(), heavy.foot.as_str()), ("heavy", "In this game:", "By a site", "New game · T: close"));
-    assert_eq!(heavy.rows, [("Shadows".to_string(), "Low".to_string()), ("Fog".into(), "Medium".into())]);
+    assert_eq!((heavy.title.as_str(), heavy.text.as_str(), heavy.foot.as_str()), ("heavy", "In this game:", "New game · T: close"));
+    assert_eq!(heavy.rows, [("Shadows", "High", "Low"), ("Fog", "", "Medium")].map(|(name, now, to)| (name.to_string(), now.to_string(), to.to_string())));
     let room = said(ROOM);
-    assert!(room.title == "room" && room.text != heavy.text && room.rows.is_empty() && room.by.is_empty());
+    assert!(room.title == "room" && room.text != heavy.text && room.rows.is_empty());
     // Another game, one without a name, an app that is none
     let mut other = Playing::new(Some("Game.exe"), true, "");
     other.play(45, HEAVY);

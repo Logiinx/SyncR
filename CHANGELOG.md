@@ -10,7 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Performance overlay: your settings beside them, changed in a click, in 5 games (PC only)
 - **New:** Air purifier: queues (speed 2, 30 min, off): “Queue…” by its timer, phone too
 - **New:** Air purifier: its remote at the top of SyncR too, the taskbar one optional (PC only)
-- **Better:** Performance overlay: the coach says what to lower first, by name in 43 games (PC only)
+- **Better:** Performance overlay: the coach names what to lower in 44 games, or raise in 5 (PC only)
 - **Fixed:** Performance overlay: “Limited by” wrong right after a loading screen (PC only)
 - **Fixed:** Performance overlay: a frame limit blamed in quiet scenes without one (PC only)
 - **Fixed:** Performance overlay: “Balanced” kept from a game’s calm first minutes (PC only)
