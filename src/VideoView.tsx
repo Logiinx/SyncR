@@ -2355,7 +2355,7 @@ function VideoView() {
           under={picking.under}
           lines={pickLines(picking.kind)}
           lit={picking.kind === 'channels' ? `c:${oneChannel}` : lit}
-          search={picking.kind === 'channels' ? { placeholder: t('Find a channel'), none: t('No channel') } : undefined}
+          search={picking.kind === 'channels' ? { placeholder: t('Search channels'), none: t('No channel') } : undefined}
           onPick={(key) => {
             setPicking(null)
             if (key.startsWith('c:')) storeChannel(key.slice(2))

@@ -78,8 +78,8 @@ export function VideoFaces({ channels, picked, finding, onPick, onMenu, onFind }
         className="ghost find"
         aria-haspopup="menu"
         aria-expanded={finding}
-        aria-label={t('Find a channel')}
-        title={t('Find a channel')}
+        aria-label={t('Search channels')}
+        title={t('Search channels')}
         onClick={(e) => onFind(e.currentTarget.getBoundingClientRect())}
       >
         <Search size={16} />

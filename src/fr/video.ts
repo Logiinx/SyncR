@@ -633,7 +633,6 @@ export const video = {
   'A long one, over 1 h': 'Une longue, plus de 1 h',
   'More: new songs in Music': 'Plus : nouvelles chansons dans Musique',
   Channels: 'Chaînes',
-  'Find a channel': 'Chercher une chaîne',
   'No channel': 'Aucune chaîne',
   Earlier: 'Plus tôt',
   'in {folder}': 'dans {folder}',
