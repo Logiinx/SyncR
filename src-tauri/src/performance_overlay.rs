@@ -90,11 +90,12 @@ const OVERLAY_CLASS: &str = "SyncROverlay";
 
 // Full screen too, but not games (lower case): browsers, video players, Windows' own, and apps
 // often used full screen
-const NOT_GAMES: [&str; 47] = [
+const NOT_GAMES: [&str; 51] = [
   "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe", "arc.exe", "zen.exe", "librewolf.exe",
   "waterfox.exe", "floorp.exe", "thorium.exe", "chromium.exe",
   "vlc.exe", "mpv.exe", "mpvnet.exe", "mpc-hc.exe", "mpc-hc64.exe", "mpc-be.exe", "mpc-be64.exe", "potplayer.exe", "potplayermini.exe",
   "potplayermini64.exe", "wmplayer.exe", "microsoft.media.player.exe", "video.ui.exe", "kodi.exe", "plex.exe", "stremio.exe", "smplayer.exe", "netflix.exe",
+  "stremio-shell-ng.exe", "nuvio.exe", "jellyfinmediaplayer.exe", "plex htpc.exe",
   "explorer.exe", "applicationframehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "lockapp.exe",
   "snippingtool.exe", "screenclippinghost.exe", "photos.exe",
   "steamwebhelper.exe", "discord.exe", "spotify.exe", "powerpnt.exe", "code.exe", "obs64.exe",
@@ -1817,7 +1818,7 @@ mod tests {
 
   #[test]
   fn knows_what_is_no_game() {
-    assert!(not_a_game("Chrome.exe") && not_a_game("VLC.exe") && not_a_game("Bubbles.scr"));
+    assert!(not_a_game("Chrome.exe") && not_a_game("VLC.exe") && not_a_game("Nuvio.exe") && not_a_game("Bubbles.scr"));
     assert!(!not_a_game("larp.exe") && !not_a_game("PathOfExileSteam.exe"));
     assert!(NOT_GAMES.iter().all(|exe| *exe == exe.to_lowercase()));
   }

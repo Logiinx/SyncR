@@ -12,6 +12,8 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** Air purifier: “Queue” has its own row under the timer, phone too
 - **Fixed:** Air purifier: the timer’s numbers jumping under the mouse or when picked
 - **Fixed:** the mouse’s back button closes the 📱 list, its chats and the taskbar’s pop-ups (PC only)
+- **Fixed:** Performance overlay: showing over films in Nuvio and a few other players (PC only)
+- **Fixed:** Performance overlay: a wrong FPS and “CPU” when an app draws in two windows (PC only)
 - **Fixed:** Air purifier: its queue ended even when VeSync refused to turn it off
 - **Fixed:** Air purifier: a queue changed on the phone could be lost, or keep an older name
 - **Fixed:** Performance overlay: the coach’s Bloom advice was backwards in Path of Exile 2 (PC only)
