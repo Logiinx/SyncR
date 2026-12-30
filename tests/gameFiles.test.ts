@@ -256,6 +256,7 @@ test('Helldivers 2: a setting changed in the game since takes its lines along to
 test('Path of Exile 2 and Phantom Blade Zero: words and numbers', () => {
   const poe2 = '\uFEFF[DISPLAY]\r\nrenderer_type=DirectX12\r\nshadow_type=Low\r\ntexture_quality=Medium\r\nlight_quality=1\r\nscreenspace_effects_resolution=2\r\nuse_dynamic_resolution=false\r\n'
   expect(usedIn('poe2', poe2)).toEqual({ Renderer: 'DirectX 12', 'Shadow Quality': 'Low', 'Texture Quality': 'Medium', 'Number of Lights': 'Medium', 'Sun Shadow Quality': 'High', 'Dynamic Resolution': 'Off' })
+  expect(usedIn('poe2', 'screenspace_effects_resolution=1')).toEqual({}) // its menu only has Low and High
   expect(click('poe2', file(poe2), { 'Texture Quality': 'High' }).text).toBe(poe2.replace('Medium', 'TextureQualityHigh'))
   expect(stepTo('poe2', 'Renderer', 'DirectX 12', 'Vulkan')).toBe(0)
   const phantom = '[GraphicsQualitySettings]\r\nr.GraphicsQuality=2\r\ngq.ShadowQualityLevel=4\r\ngq.HairQualityLevel=1\r\n[/Script/ProjectPBZ.PBZSettingsLocal]\r\nGraphicsQualityLevel=2\r\n'

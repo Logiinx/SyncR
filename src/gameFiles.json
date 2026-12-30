@@ -183,7 +183,7 @@
       "Texture Filtering": ["texture_filtering", { "2": "2x", "4": "4x", "8": "8x", "16": "16x" }],
       "Lighting": ["screenspace_effects", { "1": "Shadows Only", "2": "Shadows + GI" }],
       "Shadow Quality": "shadow_type",
-      "Sun Shadow Quality": ["screenspace_effects_resolution", { "0": "Low", "1": "Medium", "2": "High" }],
+      "Sun Shadow Quality": ["screenspace_effects_resolution", { "0": "Low", "2": "High" }],
       "Number of Lights": ["light_quality", { "0": "Low", "1": "Medium", "2": "High" }],
       "Bloom": ["bloom_strength", { "0": "0%", "0.25": "25%", "0.5": "50%", "0.75": "75%", "1": "100%" }],
       "Water Detail Level": ["water_detail", { "0": "Low", "1": "High" }],
