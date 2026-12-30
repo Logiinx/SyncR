@@ -8,6 +8,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** on a YouTube live, your delay after LIVE (“~2 s”)
 - **Fixed:** YouTube’s LIVE button landed seconds behind after going back
 
+**Performance overlay** (PC only)
+- **New:** settings and tips for WARDOGS, Onimusha and AION 2
+
 **App**
 - **Better:** What’s new: each module has its own title, no longer all under App
 - **Better:** an update’s box shows changes from up to three modules, by name

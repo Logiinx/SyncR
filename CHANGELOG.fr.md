@@ -8,6 +8,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Nouveau :** en direct sur YouTube, votre retard après EN DIRECT (« ~2 s »)
 - **Corrigé :** EN DIRECT (YouTube) gardait du retard après un retour en arrière
 
+**Overlay de performances** (PC uniquement)
+- **Nouveau :** réglages et conseils pour WARDOGS, Onimusha et AION 2
+
 **Application**
 - **Amélioré :** Nouveautés : chaque module a son titre, plus tout sous Application
 - **Amélioré :** le cadre d’une mise à jour montre jusqu’à trois modules, avec leur nom
