@@ -1,6 +1,6 @@
 import { getAirPurifier, subscribeAirPurifier } from './airPurifier'
 import { isPcApp } from './platform'
-import { checkNow, getLive, send, sendStep, subscribeLive } from './purifierLive'
+import { checkNow, getLive, isAnswered, send, sendStep, subscribeLive } from './purifierLive'
 import { deleteQueue, endsOff, getRun, saveQueue, saveRun, settingStep, stepCommand, stepNow, stepStart, type Queue, type QueueAction, type QueueRun } from './purifierQueue'
 import { clearTimer, hasVesyncAccount, readTimer, subscribeVesync, vesyncReady } from './vesync'
 
@@ -15,13 +15,15 @@ import { clearTimer, hasVesyncAccount, readTimer, subscribeVesync, vesyncReady }
 const LOOK = 30_000 // ms: how often it looks at the time (a timer set before the PC slept can be late), and tries again
 const LATE = 2 * 60_000 // ms: past the end by more than this, the purifier's own timer has done it
 const REARM = 5 * 60_000 // ms: at most this often, the purifier's timer found missing is set again
+const SOON = 4 // tries
+const LONGEST = 24 * 60 * 60 // s: its longest timer (assumed). A queue that ends later sets it once that's near enough.
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let working = false
 let turningOff = false // the step being sent is Off: not a turn-off by hand
 let wasOn = false
 let armTried = 0
-let armFailed = false // the purifier's timer couldn't be set: tried again at the next look
+let armFails = 0 // in a row, the purifier's timer couldn't be set: tried again at each look, after SOON of them every REARM
 
 export function startPurifierQueue() {
   if (!isPcApp()) return
@@ -42,7 +44,7 @@ export function queueAction(action: QueueAction) {
 function start(queue: Queue) {
   saveQueue(queue)
   armTried = 0
-  armFailed = false
+  armFails = 0
   saveRun({ name: queue.name.trim(), steps: queue.steps, startedAt: Date.now(), done: -1, armed: null, problem: null })
   void work()
 }
@@ -59,10 +61,11 @@ function over() {
   saveRun(null)
 }
 
-// Turned off by hand (SyncR, its own button, VeSync's app, the phone): the queue is over
+// Turned off by hand (SyncR, its own button, VeSync's app, the phone): the queue is over. In SyncR it shows
+// as off at once, but VeSync may refuse: only once it answered.
 function followPurifier() {
   const status = getLive().status
-  if (!status) return
+  if (!status || !isAnswered()) return
   const turnedOff = wasOn && !status.on && !turningOff
   wasOn = status.on
   const run = getRun()
@@ -142,23 +145,28 @@ async function step(run: QueueRun) {
 // (the queue takes its place)
 async function ownTimer(run: QueueRun, sent: boolean) {
   const first = getRun()?.armed == null
-  if (armFailed) {
+  const justTried = Date.now() - armTried < REARM
+  if (armFails >= SOON && !sent && justTried) return
+  if (armFails) {
     await checkNow()
-    if (!same(run) || getLive().problem) return
+    if (!same(run)) return
+    if (getLive().problem) return failed()
   }
   const { status } = getLive()
   if (!status?.on) return
-  if (!endsOff(run.steps)) {
-    if (first && (!status.timer || !(await sendStep({ kind: 'timer', seconds: 0 })))) change(run, { armed: false })
-    return
-  }
-  if (!first && !sent && !armFailed && (status.timer || Date.now() - armTried < REARM)) return
-  armTried = Date.now()
   const seconds = Math.round((stepStart(run.steps, run.steps.length - 1, run.startedAt) - Date.now()) / 1000)
-  if (seconds < 1) return
-  armFailed = !!(await sendStep({ kind: 'timer', seconds }))
-  // Not set: the one from the step before may still be on the purifier, so `armed` stays as it was
-  if (armFailed) return
-  if (same(run)) change(run, { armed: true })
-  else if (!getRun()) await sendStep({ kind: 'timer', seconds: 0 }) // cancelled meanwhile
+  const sets = endsOff(run.steps) && seconds <= LONGEST
+  if (!sets && !first) return
+  if (!sets && !status.timer) return change(run, { armed: false })
+  if (sets && (seconds < 1 || (!first && !sent && !armFails && (status.timer || justTried)))) return
+  armTried = Date.now()
+  // Not done: the one from the step before may still be on the purifier, so `armed` stays as it was
+  if (await sendStep({ kind: 'timer', seconds: sets ? seconds : 0 })) return failed()
+  armFails = 0
+  if (same(run)) change(run, { armed: sets })
+  else if (sets && !getRun()) await sendStep({ kind: 'timer', seconds: 0 }) // cancelled meanwhile
+}
+function failed() {
+  armTried = Date.now()
+  armFails++
 }

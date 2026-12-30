@@ -249,8 +249,8 @@ async function runOnce(command: PurifierCommand, before: PurifierStatus) {
 export function send(command: PurifierCommand) {
   if (!active() || !live.status) return
   const before = live.status
+  changing() // before it shows: it isn't answered yet
   update({ status: applied(before, command), failed: null })
-  changing()
   queue = queue
     .then(() => runOnce(command, before))
     .then(() => taken(command))
@@ -303,8 +303,13 @@ function changing() {
 }
 function changed() {
   pending--
-  if (pending === 0) afterChange = setTimeout(() => void checkNow(), AFTER_CHANGE)
+  if (pending > 0) return
+  afterChange = setTimeout(() => void checkNow(), AFTER_CHANGE)
+  update({}) // told again: what's shown is no longer only asked for
 }
+
+// VeSync answered every change: what's shown is what it took, not one it may still refuse
+export const isAnswered = () => pending === 0
 
 // VeSync took a change: kept until a read shows it. It replaces an earlier change to the same
 // setting: kept, that one (on, before this off) stayed on screen once a late read showed this one,

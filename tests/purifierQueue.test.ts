@@ -8,6 +8,8 @@ const env = vi.hoisted(() => ({
   timer: null as { id: number; total: number; remain: number; since: number } | null,
   offline: false,
   timerFails: '' as '' | 'read' | 'set', // the timer only: before the old one is removed, or after
+  timerTries: 0,
+  powerFails: false,
   signedIn: true,
   calls: [] as string[],
 }))
@@ -40,10 +42,14 @@ vi.mock('../src/vesync', () => {
       if (env.offline) throw new VesyncError('offline')
       return { ...env.device, filter: 80, airLevel: 1, pm25: 5, display: true, childLock: false, preference: 'default', roomSize: 20, timer: env.timer }
     },
-    setPower: async (on: boolean) => call(on ? 'on' : 'off', () => (env.device.on = on)),
+    setPower: async (on: boolean) => {
+      if (env.powerFails) throw new VesyncError('server', '', 7)
+      call(on ? 'on' : 'off', () => (env.device.on = on))
+    },
     setMode: async (mode: string) => call(mode, () => (env.device.mode = mode), true),
     setLevel: async (level: number) => call(`speed ${level}`, () => Object.assign(env.device, { level, mode: 'manual' }), true),
     readTimer: async () => {
+      env.timerTries++
       if (env.timerFails === 'read') throw new VesyncError('offline')
       return env.timer
     },
@@ -60,7 +66,7 @@ vi.useFakeTimers()
 
 const { saveAirPurifier } = await import('../src/airPurifier')
 saveAirPurifier({ on: true, refresh: 60, filterAlert: 0 })
-const { startAirPurifier, send, checkNow } = await import('../src/purifierLive')
+const { startAirPurifier, send, checkNow, getLive } = await import('../src/purifierLive')
 const { startPurifierQueue, queueAction } = await import('../src/purifierQueueRun')
 const { getQueues, getRun, saveQueue } = await import('../src/purifierQueue')
 startAirPurifier()
@@ -78,6 +84,7 @@ const EXAMPLE = steps([2, 30], [1, 60], ['off', 30])
 beforeEach(async () => {
   env.offline = false
   env.timerFails = ''
+  env.powerFails = false
   env.signedIn = true
   env.device = { on: true, mode: 'auto', level: 1 }
   queueAction({ do: 'cancel' })
@@ -144,6 +151,39 @@ test('its timer removed, then not set: tried again at the next look, then left a
   expect(env.calls).toEqual([])
 })
 
+test('its timer never set: tried at each look for a while, then now and then; set once it works', async () => {
+  for (const list of [EXAMPLE, steps([2, 90], ['auto', 30])]) {
+    queueAction({ do: 'cancel' })
+    await minutes(10)
+    env.timer = { id: 1, total: 600, remain: 600, since: Date.now() }
+    await checkNow()
+    env.timerFails = 'read'
+    env.timerTries = 0
+    start(list)
+    await minutes(3)
+    expect(env.timerTries).toBe(4)
+    await minutes(20)
+    expect(env.timerTries).toBeLessThanOrEqual(8)
+    env.timerFails = ''
+    await minutes(6)
+    expect(getRun()?.armed).toBe(list === EXAMPLE)
+    expect(env.timer === null).toBe(list !== EXAMPLE)
+  }
+})
+
+test('an end further than its longest timer: set once near enough, the one from before removed', async () => {
+  env.timer = { id: 1, total: 600, remain: 600, since: Date.now() }
+  await checkNow()
+  start(steps([2, 20 * 60], [1, 10 * 60], ['off', 30]))
+  await minutes(1)
+  expect(env.calls).toEqual(['speed 2', 'no timer'])
+  await minutes(5 * 60)
+  expect(env.timer).toBe(null)
+  await minutes(60)
+  expect(env.timer?.total).toBeGreaterThan(23 * 3600)
+  expect(getRun()?.armed).toBe(true)
+})
+
 test('a timer from before, not replaced at first: replaced at the next look', async () => {
   env.timer = { id: 1, total: 600, remain: 600, since: Date.now() }
   await checkNow()
@@ -208,11 +248,35 @@ test('turned off in SyncR: over, its timer too', async () => {
   start(EXAMPLE)
   await minutes(5)
   send({ kind: 'power', on: false })
+  await vi.advanceTimersByTimeAsync(100)
   expect(getRun()).toBe(null)
   await minutes(120)
   expect(env.device.on).toBe(false)
   expect(env.timer).toBe(null)
   expect(sent()).toEqual(['speed 2', 'off'])
+})
+
+test('turning off refused: the queue and its timer stay, the next step is made', async () => {
+  start(EXAMPLE)
+  await minutes(5)
+  env.powerFails = true
+  send({ kind: 'power', on: false })
+  await minutes(1)
+  expect(getRun()).not.toBe(null)
+  expect(env.timer).not.toBe(null)
+  expect(getLive()).toMatchObject({ status: { on: true } })
+  await minutes(25)
+  expect(sent()).toEqual(['speed 2', 'speed 1'])
+})
+
+test('turned off just as a step is due: the step does not turn it on again', async () => {
+  start(steps([2, 30], [1, 60], ['auto', 30]))
+  await minutes(29)
+  sleep(1)
+  send({ kind: 'power', on: false })
+  await minutes(3)
+  expect(getRun()).toBe(null)
+  expect(env.device.on).toBe(false)
 })
 
 test('turned off on the purifier while the PC slept: the next step does not turn it on', async () => {
