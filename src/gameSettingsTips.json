@@ -225,5 +225,10 @@
   ["Frame Rate Limit","Near your screen’s rate, when that keeps the frames steadier.","Près de la fréquence de votre écran, quand ça rend les images plus régulières."],
   ["Rendering Mode","Performance, with low meshes and textures: the clearest view for competition.","Performance, avec meshes et textures au plus bas : la vue la plus claire en compétition."],
   ["NVIDIA Reflex Low Latency","Try Boost too, if it feels quicker.","Essayez aussi Boost, si ça vous paraît plus rapide."],
-  ["Visualize Sound Effects","Shows sounds on screen. With High sound quality, you hear better where they come from.","Montre les sons à l’écran. Avec le son sur High, vous entendez mieux d’où ils viennent."]]
+  ["Visualize Sound Effects","Shows sounds on screen. With High sound quality, you hear better where they come from.","Montre les sons à l’écran. Avec le son sur High, vous entendez mieux d’où ils viennent."]],
+"monsterhunterwilds":[
+  ["Upscaling Mode","Balanced: the best mix of sharpness and frames in the test, with a recent DLSS.","Balanced : le meilleur compromis entre netteté et images dans le test, avec un DLSS récent."],
+  ["Texture Quality","High if your card has the memory. The optional high-resolution pack can make it stutter.","High si votre carte a assez de mémoire. Le pack haute résolution, en option, peut faire saccader."],
+  ["Shadow Quality","Low: only 1 or 2 FPS more. Medium is fine too, if you prefer.","Low : seulement 1 ou 2 FPS de plus. Medium va aussi, si vous préférez."],
+  ["NVIDIA Reflex Low Latency","On + Boost: the game responds faster, above all when the processor is the limit.","On + Boost : le jeu réagit plus vite, surtout quand c’est le processeur qui limite."]]
 }

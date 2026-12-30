@@ -58,7 +58,7 @@ export function withNightreign(list: GameSettings[]): GameSettings[] {
 }
 
 export const loadList = () => import('./gameSettingsList.json').then(({ default: list }) => withNightreign(list as unknown as GameSettings[]))
-export const KNOWN_GAMES = 44 // how many it has, said before it's loaded (a test checks)
+export const KNOWN_GAMES = 45 // how many it has, said before it's loaded (a test checks)
 
 // Letters and digits only: "SILENT HILL 2  " and "Silent Hill 2" are the same
 const plain = (name: string) => fold(name).folded.replace(/[^\p{L}\p{N}]+/gu, '')

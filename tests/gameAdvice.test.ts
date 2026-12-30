@@ -116,7 +116,8 @@ test('a game that can’t be read: up to 4, shadows, then fog and effects', () =
       expect(new Set(picked.map(([name]) => name)).size, game.name).toBe(picked.length)
       for (const [name, now, value] of picked) {
         expect(now).toBe('')
-        expect(`${name}${value}`, game.name).not.toMatch(/texture|above|custom|[*/]/i)
+        expect(`${name}${value}`, game.name).not.toMatch(/texture|above|custom|\*/i)
+        expect(value, game.name).not.toContain('/') // one value. A name can have one: "Sky/Cloud Quality"
         expect(value.length, `${game.name}: ${value}`).toBeLessThan(16) // its row has room for it
         // Never higher than the game's highest settings
         const setups = game.setups.flatMap(({ ray }, setup) => (ray === 'off' ? [setup] : []))
