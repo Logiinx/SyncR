@@ -4,6 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Notes**
+- **Changé :** « Liste à cocher » change toute la liste, plus seulement votre ligne
+- **Corrigé :** « Liste à cocher » cassait en partie une liste avec des sous-listes
+- **Corrigé :** Ctrl+Z ne faisait rien juste après une liste créée avec « - » ou « 1. »
+- **Petites corrections :** curseur quand une ligne rejoint une citation, Retour arrière juste après « - »
+
 ## [3.7.2] - 2026-12-30
 
 **Vidéo** (PC uniquement)
