@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-30
+
 **App**
 - **New:** Performance overlay: your sessions of a game, drawn, in Your games (PC only)
 - **New:** Performance overlay: settings and tips for 44 games: “Known optimized games” (PC only)
