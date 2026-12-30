@@ -4,6 +4,14 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Batterie de la souris** (PC uniquement)
+- **Nouveau :** la souris sur l’estimation du graphique donne le pourcentage prévu
+- **Nouveau :** graphique « Cette charge », depuis la dernière charge, affiché d’abord
+- **Amélioré :** graphique plus clair : jours nommés, et le jour où elle sera faible
+- **Amélioré :** sur la nuit, le graphique dit quand la souris était en veille
+- **Changé :** Charges a maintenant son propre bouton, à droite
+- **Corrigé :** la fenêtre sautait en passant à Charges
+
 ## [3.7.3] - 2026-12-30
 
 **Vidéo** (PC uniquement)

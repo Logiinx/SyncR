@@ -4,6 +4,14 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Mouse battery** (PC only)
+- **New:** the mouse over the graph’s estimate tells the percent to expect
+- **New:** “This charge” graph, since the last charge, shown first
+- **Better:** clearer graph: every day named, and the day it gets low
+- **Better:** over the night, the graph says when the mouse was asleep
+- **Changed:** Charges is now a button of its own, on the right
+- **Fixed:** the pop-up jumped when switching to Charges
+
 ## [3.7.3] - 2026-12-30
 
 **Video** (PC only)

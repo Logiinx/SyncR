@@ -4,11 +4,13 @@ import { t } from './i18n'
 
 // What the Hardware graph (HardwareGraph.tsx) and the mouse battery's (MouseBatteryPopup.tsx) share:
 // the size, the horizontal lines with their numbers, the hours under them, the line at midnight and
-// the mouse. Each draws its own lines inside. Mockup: .claude/mockups/mouse-battery-graph.html, B and H2.
+// the mouse. Each draws its own lines inside. Mockup: .claude/mockups/mouse-battery-graph.html, B and H2;
+// the battery's since: mouse-battery-graph-2.html.
 
 export const GRAPH_W = 306 // as wide as the pop-ups' inside
 export const GRAPH_H = 120
 export const GRAPH_PAD = 6 // above the top line and below the bottom one
+const NUMBER_ROOM = 13 // from one line's number to the next, at least
 const TODAY_ROOM = 66 // "Today" by the midnight line, "Aujourd’hui" in French
 
 export interface Levels {
@@ -24,13 +26,14 @@ interface Props {
   left: number // room for the numbers of the lines
   levels: Levels
   levelText: (level: number) => string
+  over?: number // a level with a number of its own, drawn inside: the ones too close give way
   onPoint: (place: number | null) => void // the mouse: 0 at the graph's left, 1 at its right; null: gone
   onPress?: (place: number) => void // a click there
   marks?: number // room for marks between the graph and its times
   children: ReactNode
 }
 
-export function TimeGraph({ left, levels, levelText, onPoint, onPress, marks = 0, children }: Props) {
+export function TimeGraph({ left, levels, levelText, over, onPoint, onPress, marks = 0, children }: Props) {
   const lines = Array.from({ length: Math.round((levels.high - levels.low) / levels.step) + 1 }, (_, i) => levels.low + i * levels.step)
   const height = GRAPH_H + marks + 18 // with the times
 
@@ -55,9 +58,11 @@ export function TimeGraph({ left, levels, levelText, onPoint, onPress, marks = 0
       {lines.map((level) => (
         <g key={level}>
           <line className="grid" x1={left} x2={GRAPH_W} y1={levelY(levels, level)} y2={levelY(levels, level)} />
-          <text x={left - 6} y={levelY(levels, level) + 4} textAnchor="end">
-            {levelText(level)}
-          </text>
+          {(over === undefined || Math.abs(levelY(levels, level) - levelY(levels, over)) >= NUMBER_ROOM) && (
+            <text x={left - 6} y={levelY(levels, level) + 4} textAnchor="end">
+              {levelText(level)}
+            </text>
+          )}
         </g>
       ))}
       {children}
@@ -65,11 +70,11 @@ export function TimeGraph({ left, levels, levelText, onPoint, onPress, marks = 0
   )
 }
 
-// A word under the graph, left out too close to an edge
-export function TimeLabel({ x, left, marks = 0, children }: { x: number; left: number; marks?: number; children: string }) {
+// A word under the graph, left out too close to an edge. lit: brighter (today)
+export function TimeLabel({ x, left, marks = 0, lit, children }: { x: number; left: number; marks?: number; lit?: boolean; children: string }) {
   if (x < left + 10 || x > GRAPH_W - 14) return null
   return (
-    <text x={x} y={GRAPH_H + marks + 14} textAnchor="middle">
+    <text className={lit ? 'lit' : undefined} x={x} y={GRAPH_H + marks + 14} textAnchor="middle">
       {children}
     </text>
   )

@@ -8,6 +8,7 @@ vi.mock('../src/localState', () => ({ read: (_key: string, fallback: unknown) =>
 
 import {
   addReading,
+  chargeStart,
   chargingSince,
   correctedNow,
   drainedFast,
@@ -15,10 +16,13 @@ import {
   graphParts,
   jump,
   lastCharged,
+  lineAt,
   loadHistory,
+  momentAt,
   perDay,
   percentScale,
   shownReadings,
+  smoothed,
   timeLeft,
   type History,
 } from '../src/mouseBatteryHistory'
@@ -392,6 +396,60 @@ describe('the graph', () => {
     const list = [reading(0, 40, true), reading(10, 50, true), reading(20, 60), reading(100, 30, true)]
     expect(graphParts(list, 0, 110 * MIN).charging).toEqual([[0, 20 * MIN], [100 * MIN, 110 * MIN]])
     expect(graphParts(list, 5 * MIN, 110 * MIN).charging[0]).toEqual([5 * MIN, 20 * MIN])
+  })
+
+  test('the smooth line: from each level to the next, by the time in use', () => {
+    const steps = [reading(0, 80), reading(20, 80), reading(40, 75), reading(60, 75), reading(80, 70), reading(100, 70)]
+    // The latest level stays flat
+    expect(smoothed(steps).map((r) => r.percent)).toEqual([80, 77.5, 75, 72.5, 70, 70])
+    // Asleep from 20 to 400: flat meanwhile
+    const night = [reading(0, 80), reading(20, 80), reading(400, 80), reading(420, 75)]
+    expect(smoothed(night).map((r) => r.percent)).toEqual([80, 77.5, 77.5, 75])
+    // Never in use between two levels: as read
+    expect(smoothed([reading(0, 80), reading(400, 80), reading(800, 75)]).map((r) => r.percent)).toEqual([80, 80, 75])
+    // A big fall while nothing was read: not moved before it
+    expect(smoothed([reading(0, 80), reading(20, 80), reading(4000, 30)]).map((r) => r.percent)).toEqual([80, 80, 30])
+    expect(smoothed([])).toEqual([])
+  })
+
+  test('the smooth line: plugging in and unplugging stay sharp', () => {
+    const list = [reading(0, 40), reading(20, 40), reading(40, 50, true), reading(60, 50, true), reading(80, 60, true), reading(100, 60, true), reading(120, 55)]
+    expect(smoothed(list).map((r) => r.percent)).toEqual([40, 40, 50, 55, 60, 60, 55])
+  })
+
+  test('this charge starts when the last one seen was plugged in', () => {
+    expect(chargeStart(empty())).toBeNull()
+    const before = feed(empty(), [[0, 40], [10 * MIN, 30]])
+    expect(chargeStart(before)).toBeNull()
+    const charged = feed(before, [[HOUR, 40, true], [2 * HOUR, 90, true], [3 * HOUR, 90], [5 * HOUR, 85]])
+    expect(chargeStart(charged)).toBe(HOUR)
+    // Plugged in again: the same one until it's unplugged
+    const again = feed(charged, [[2 * DAY, 60, true], [2 * DAY + HOUR, 90, true]])
+    expect(chargeStart(again)).toBe(HOUR)
+    expect(chargeStart(feed(again, [[2 * DAY + 2 * HOUR, 90]]))).toBe(2 * DAY)
+    // Longer ago than the readings kept: from the first one
+    const old = { ...charged, readings: charged.readings.slice(-1) }
+    expect(chargeStart(old)).toBe(5 * HOUR)
+  })
+
+  test('every moment says something: the nearest reading, asleep, the guess', () => {
+    const list = [reading(0, 80), reading(10, 79), reading(20, 78), reading(500, 77)]
+    const path: [number, number][] = [[600 * MIN, 77], [1200 * MIN, 47]]
+    const at = (minute: number) => momentAt(list, list, path, minute * MIN, 600 * MIN)
+    expect(at(0)).toMatchObject({ kind: 'reading', percent: 80 })
+    expect(at(6)).toMatchObject({ kind: 'reading', at: 10 * MIN, percent: 79, said: list[1] })
+    expect(at(28)).toMatchObject({ kind: 'reading', at: 20 * MIN }) // right after it
+    expect(at(200)).toEqual({ kind: 'asleep', at: 200 * MIN, percent: 78, from: 20 * MIN, to: 500 * MIN })
+    expect(at(495)).toMatchObject({ kind: 'reading', at: 500 * MIN })
+    expect(at(590)).toMatchObject({ kind: 'reading', at: 500 * MIN }) // under 2 h: not called asleep
+    expect(at(900)).toEqual({ kind: 'guess', at: 900 * MIN, percent: 62 })
+    expect(momentAt(list, list, [], 900 * MIN, 900 * MIN)).toMatchObject({ kind: 'asleep', from: 500 * MIN, to: 900 * MIN })
+    expect(momentAt(list, list, path, -DAY, 600 * MIN)).toBeNull()
+    expect(momentAt([], [], path, 0, 600 * MIN)).toBeNull()
+  })
+
+  test('how high a line is between its points, and past its ends', () => {
+    expect([0, 10, 15, 20, 30].map((at) => lineAt([[10, 80], [20, 60]], at))).toEqual([80, 80, 70, 60, 60])
   })
 
   test('zoomed in on round percents, at least two spaces, within 0 to 100', () => {

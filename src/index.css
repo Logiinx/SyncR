@@ -6471,6 +6471,11 @@ button {
   background: var(--error);
 }
 
+/* The estimate under the mouse: striped, by a small tile (one long gradient would smear its edges) */
+.battery-popup .battery-popup-bar i.guess {
+  background: linear-gradient(90deg, var(--text-blue) 5px, transparent 5px) 0 0 / 9px 100%;
+}
+
 /* Asleep: the last reading, dimmed (a color, never an opacity: the text stays sharp) */
 .battery-popup.asleep .battery-popup-percent {
   color: var(--text-dim);
@@ -6531,6 +6536,16 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.battery-popup-pointed .guess {
+  color: var(--text-blue);
+}
+
+/* As high as the graph with its times (TimeGraph.tsx), whatever is chosen: the pop-up never jumps.
+   The table's 7 lines fit in it. */
+.battery-popup-view {
+  min-height: 138px;
+}
+
 .battery-popup .time-graph {
   --reading: var(--text-blue);
 }
@@ -6542,16 +6557,48 @@ button {
   stroke-opacity: 0.45;
 }
 
-.battery-popup .time-graph .guess {
+.battery-popup .time-graph .line {
+  stroke-width: 2;
+}
+
+.battery-popup .time-graph .under {
+  fill: var(--reading);
+  fill-opacity: 0.16;
+}
+
+.battery-popup .time-graph .under.guess {
+  fill-opacity: 0.06;
+}
+
+/* After now: the estimate, down to the low level */
+.battery-popup .time-graph .ahead {
   fill: none;
   stroke: var(--reading);
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }
 
-.battery-popup .time-graph .low {
+.battery-popup .time-graph .now {
+  stroke: var(--text-faint);
+}
+
+.battery-popup .time-graph line.low {
   stroke: var(--error);
   stroke-opacity: 0.7;
+}
+
+.battery-popup .time-graph text.low {
+  fill: var(--error);
+}
+
+.time-graph text.lit {
+  fill: var(--text);
+}
+
+/* The moment under the mouse, on the estimate */
+.battery-popup .time-graph .dot.open {
+  fill: var(--bg-overlay);
+  stroke: var(--reading);
 }
 
 .battery-popup .time-graph .charging {
@@ -6567,7 +6614,8 @@ button {
 
 .battery-popup-charges th,
 .battery-popup-charges td {
-  padding: 3px 0 3px 12px;
+  padding: 0 0 0 12px;
+  line-height: 19px;
   text-align: right;
   white-space: nowrap;
 }

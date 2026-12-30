@@ -53,6 +53,8 @@ const FULL = 90 // a curve counts from this percent or more
 const HIGHEST_LOW = 50 // the highest low level Settings offers (LOW_LEVELS)
 const NEAR_LOW = 15 // down to this close to the low level: the rest is a straight line
 const COMPARE = 20 // two charges are compared over this many points at least
+const NEXT_LEVEL = 10 // points at most between two neighboring levels (the mouse tells by 5)
+const SLEPT = 2 * HOUR // nothing read for longer: the graph says so under the mouse
 
 export const loadHistory = () => withUse(read<History>(HISTORY_KEY, { readings: [], cycles: [] }))
 
@@ -318,6 +320,69 @@ export function shownReadings(history: History): Reading[] {
     })
   }
   return shown
+}
+
+// The same readings as one line going down, not in steps: the mouse only tells its percent by 5, so
+// each level counts from when it first showed, and between two of them the line follows the time in
+// use (flat while the mouse sleeps). The latest level stays flat: nobody knows yet where it's going.
+// So does one before a bigger fall (nothing read for days): it wasn't there yet when last read.
+export function smoothed(shown: Reading[]): Reading[] {
+  const smooth = shown.map((r) => ({ ...r }))
+  for (let first = 0, next = 0; first < shown.length; first = next) {
+    const { percent, charging } = shown[first]
+    const used = [0] // ms in use since the level first showed, for each of its readings
+    for (next = first + 1; next < shown.length; next++) {
+      const time = shown[next].at - shown[next - 1].at
+      used.push(used[used.length - 1] + (time <= BREAK ? time : 0))
+      if (shown[next].percent !== percent || shown[next].charging !== charging) break
+    }
+    const all = used[used.length - 1]
+    if (next === shown.length || shown[next].charging !== charging || !all || Math.abs(shown[next].percent - percent) > NEXT_LEVEL) continue
+    for (let i = first + 1; i < next; i++) smooth[i].percent += ((shown[next].percent - percent) * used[i - first]) / all
+  }
+  return smooth
+}
+
+// When the last charge seen began, where "This charge" starts: the first reading on the charger
+// before the last unplug, or the first one kept when that's older (null: no charge seen yet).
+// Plugged in again: still the one before, until the mouse is unplugged.
+export function chargeStart(history: History): number | null {
+  const { readings } = history
+  const unplugged = lastCharged(history)
+  if (unplugged === null || !readings.length) return null
+  let index = Math.max(0, readings.findIndex((r) => r.at === unplugged))
+  while (index > 0 && readings[index - 1].charging) index--
+  return readings[index].at
+}
+
+// What the graph says about a moment under the mouse
+export type Moment =
+  | { kind: 'reading'; at: number; percent: number; said: Reading } // the nearest one; said: as the mouse gave it
+  | { kind: 'asleep'; at: number; percent: number; from: number; to: number } // nothing read between these two
+  | { kind: 'guess'; at: number; percent: number }
+
+// readings: as saved; shown: the same, as shownReadings gives them; path: the way down from now
+// (TimeLeft). null: before the first reading.
+export function momentAt(readings: Reading[], shown: Reading[], path: [number, number][], at: number, now: number): Moment | null {
+  if (at > now && path.length) return { kind: 'guess', at, percent: lineAt(path, at) }
+  if (!shown.length || shown[0].at - at > SLEPT) return null
+  const after = shown.findIndex((r) => r.at >= at)
+  const before = after < 0 ? shown.length - 1 : Math.max(0, after - 1)
+  const from = shown[before].at
+  const to = after < 0 ? now : shown[after].at
+  // Close to an end of the hole: the reading there
+  if (to - from > SLEPT && at - from > EVERY && (after < 0 || to - at > EVERY)) return { kind: 'asleep', at, percent: shown[before].percent, from, to }
+  const index = after >= 0 && to - at < at - from ? after : before
+  return { kind: 'reading', at: shown[index].at, percent: shown[index].percent, said: readings[index] }
+}
+
+// How high a line is at that time (before its start or after its end: as there)
+export function lineAt(line: [at: number, percent: number][], at: number): number {
+  const next = line.findIndex((point) => point[0] >= at)
+  if (next < 0) return line[line.length - 1][1]
+  if (next === 0) return line[0][1]
+  const [[a, from], [b, to]] = [line[next - 1], line[next]]
+  return from + ((to - from) * (at - a)) / (b - a)
 }
 
 // What the graph shows of the readings (shown: as shownReadings gives them) since that time (ms):

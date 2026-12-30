@@ -15,6 +15,11 @@ export function shortDate(time: number) {
 // "Sat 19" ("sam. 19"): a day close by, under a graph
 export const weekdayDay = (time: number) => new Date(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })
 
+// "Sat" ("sam."), or its first letters ("Sa"): the same with less room
+export function weekdayShort(time: number, letters?: number) {
+  return new Date(time).toLocaleDateString(locale(), { weekday: 'short' }).slice(0, letters)
+}
+
 // "Tuesday" ("mardi"), inside a sentence: a day less than a week away
 export const weekdayName = (time: number) => new Date(time).toLocaleDateString(locale(), { weekday: 'long' })
 
