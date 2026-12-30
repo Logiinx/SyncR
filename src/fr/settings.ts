@@ -1339,6 +1339,7 @@ export const settings = {
   'Off at {time}': 'Éteint à {time}',
   'Done at {time}': 'Fini à {time}',
   '{step} at {time}': '{step} à {time}',
+  'then {step} at {time}': '{step} à {time}', // no “puis”: no room
   '{step} · {time} left': '{step} · encore {time}',
   'Delete this queue': 'Supprimer ce programme',
   'Delete “{name}”?|queue': 'Supprimer « {name} » ?',

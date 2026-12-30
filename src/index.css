@@ -7067,7 +7067,7 @@ button {
   font-size: 13px;
 }
 
-/* Its queues (PurifierQueues.tsx, PC; mockup purifier-queue-editor.html, C) */
+/* Its queues (PurifierQueues.tsx, PC; mockup purifier-queue-layout.html, 1A and 2B) */
 .purifier-remote-line {
   display: flex;
   align-items: center;
@@ -7194,13 +7194,15 @@ button {
   white-space: nowrap;
 }
 
-.purifier-queue-mini {
+/* The steps in a row (QueueBar), a longer one wider */
+.purifier-queue-bar {
   display: flex;
   gap: 2px;
   margin-top: 5px;
 }
 
-.purifier-queue-mini i {
+.purifier-queue-bar i {
+  position: relative;
   flex: 1 1 auto; /* its word first, then the longer the wider */
   min-width: 0;
   padding: 0 4px;
@@ -7216,81 +7218,116 @@ button {
   overflow: hidden;
 }
 
-.purifier-queue-mini i:last-child {
+.purifier-queue-bar i:last-child {
   min-width: 26px;
 }
 
-.purifier-queue-open:hover .purifier-queue-mini i,
+.purifier-queue-open:hover .purifier-queue-bar i,
 .purifier-queue-open:hover .unnamed b {
   color: var(--text);
 }
 
-/* The steps: a longer one is wider; more than a row holds go on the next */
-.purifier-queue-parts {
+/* While it runs: taller, each part filling up behind its word */
+.purifier-queue-bar.running {
+  margin: 6px 0;
+}
+
+.purifier-queue-bar.running i {
+  height: 20px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.purifier-queue-bar.running i.begun {
+  color: var(--text);
+}
+
+.purifier-queue-bar b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+
+.purifier-queue-bar i > span {
+  position: relative;
+}
+
+/* The steps, a line each; past 7 they scroll (half a line shows there's more) */
+.purifier-queue-lines {
+  max-height: 225px;
+  margin-top: 10px;
+  overflow-y: auto;
+}
+
+.purifier-queue-lines > div {
+  position: relative;
+  border-radius: 5px;
+}
+
+.purifier-queue-lines > div:hover {
+  background: var(--hover);
+}
+
+.purifier-queue-lines > div.active {
+  background: var(--accent);
+}
+
+/* The whole line picks it; its bin lies over the right end */
+.purifier-queue-line {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 12px;
-}
-
-.purifier-queue-parts > button {
-  flex: 1 1 74px;
-  min-width: 0;
-  padding: 0;
-  text-align: left;
-}
-
-.purifier-queue-parts > button > span {
-  display: block;
+  align-items: center;
   box-sizing: border-box;
-  height: 44px;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  line-height: 17px;
+  width: 100%;
+  height: 30px;
+  padding: 0 38px 0 8px;
+  text-align: left;
   white-space: nowrap;
-  overflow: hidden;
 }
 
-.purifier-queue-parts small {
-  display: block;
+.purifier-queue-line time {
+  flex: 0 0 46px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.purifier-queue-line span {
+  flex: 1;
+}
+
+.purifier-queue-line small {
   color: var(--text-dim);
   font-size: 12px;
 }
 
-.purifier-queue-parts time {
-  padding-left: 2px;
-  color: var(--text-dim);
-  font-size: 11px;
-}
-
-.purifier-queue-parts > button:hover > span {
-  border-color: var(--text-dim);
-}
-
-.purifier-queue-parts > button.active > span {
-  border-color: var(--accent-edge);
-  background: var(--accent);
-}
-
-.purifier-queue-parts > button.active small {
+.purifier-queue-lines > .active :is(time, small, .icon-button) {
   color: var(--text);
 }
 
-.purifier-queue-parts > .purifier-queue-add {
-  display: grid;
-  flex: 0 0 28px;
-  box-sizing: border-box;
-  place-items: center;
-  height: 44px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
+.purifier-queue-lines .icon-button {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  margin-top: -13px;
+  height: 26px;
+  visibility: hidden;
+}
+
+.purifier-queue-lines > div:is(.active, :hover, :focus-within) .icon-button {
+  visibility: visible;
+}
+
+.purifier-queue-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
   color: var(--text-dim);
 }
 
 .purifier-queue-add:hover:not(:disabled) {
-  border-color: var(--text-dim);
   color: var(--text);
 }
 
@@ -7299,14 +7336,12 @@ button {
   cursor: default;
 }
 
-.purifier-queue-step {
-  height: 26px;
-  margin: 8px 0 4px;
-}
-
 /* As tall for the last step, which has no time: the buttons under it stay in place */
 .purifier-queue-controls {
   min-height: 104px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .purifier-queue-controls p {
@@ -7394,28 +7429,6 @@ button {
   font-size: 13px;
 }
 
-/* Running: a part per step, filling up */
-.purifier-queue-bar {
-  display: flex;
-  gap: 3px;
-  margin: 6px 0;
-}
-
-.purifier-queue-bar i {
-  flex: 1 1 0;
-  min-width: 3px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border-strong);
-  overflow: hidden;
-}
-
-.purifier-queue-bar b {
-  display: block;
-  height: 100%;
-  background: var(--link);
-}
-
 .purifier-queue-now {
   display: flex;
   justify-content: space-between;
@@ -7423,6 +7436,11 @@ button {
   color: var(--text-dim);
   font-size: 12px;
   white-space: nowrap;
+}
+
+.purifier-queue-now span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .purifier-queue-now b {
@@ -7434,7 +7452,7 @@ button {
 .purifier-remote .text-link:disabled,
 .purifier-queue-open:disabled b,
 .purifier-queue-open:disabled small,
-.purifier-queue-open:disabled .purifier-queue-mini i,
+.purifier-queue-open:disabled .purifier-queue-bar i,
 .purifier-queues .icon-button:disabled,
 .purifier-queue-head .icon-button:disabled {
   background: none;
@@ -7443,7 +7461,7 @@ button {
   cursor: default;
 }
 
-.purifier-queue-open:disabled .purifier-queue-mini i {
+.purifier-queue-open:disabled .purifier-queue-bar i {
   background: var(--border);
 }
 
@@ -7464,9 +7482,31 @@ button {
 
   .purifier-queues .icon-button,
   .purifier-queue-head .icon-button,
-  .purifier-queue-step .icon-button {
+  .purifier-queue-lines .icon-button {
     min-width: 36px;
     height: 36px;
+  }
+
+  /* The page scrolls, not the steps; a bin only on the chosen one */
+  .purifier-queue-lines {
+    max-height: none;
+  }
+
+  .purifier-queue-line,
+  .purifier-queue-add {
+    height: 40px;
+  }
+
+  .purifier-queue-line {
+    padding-right: 46px;
+  }
+
+  .purifier-queue-lines .icon-button {
+    margin-top: -18px;
+  }
+
+  .purifier-queue-lines > div:not(.active) .icon-button {
+    visibility: hidden;
   }
 
   .purifier-remote-line .text-link {
@@ -7485,15 +7525,6 @@ button {
   font-size: 14px;
 }
 
-.purifier-page .purifier-queue-parts > button {
-  flex-basis: 82px; /* its text is bigger */
-}
-
-.purifier-page .purifier-queue-parts > .purifier-queue-add {
-  flex-basis: 28px;
-}
-
-.purifier-page .purifier-queue-parts > button:not(.active) > span,
 .purifier-page .purifier-queue-custom input,
 .purifier-page .purifier-remote .fill-switch {
   background: var(--bg-sunken);

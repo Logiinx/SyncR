@@ -5,6 +5,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Amélioré :** Purificateur d’air : les étapes d’un programme en liste, une par ligne, téléphone aussi
+- **Amélioré :** Purificateur d’air : un programme en cours nomme ses étapes et la suivante, téléphone aussi
 - **Changé :** Purificateur d’air : « Programme » a sa propre ligne sous la minuterie, téléphone aussi
 - **Corrigé :** Purificateur d’air : les chiffres de la minuterie sautaient sous la souris ou au clic
 

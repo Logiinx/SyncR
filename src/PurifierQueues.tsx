@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, Play, Plus, Trash2 } from 'lucide-react'
 import { durationText, problemText } from './airPurifier'
 import { useBack } from './backStack'
@@ -7,15 +7,14 @@ import { decimal, t } from './i18n'
 import { MAX_MINUTES, MAX_NAME, MAX_STEPS, WHATS, endsOff, stepName, stepNow, stepShortName, stepStart, useQueues, type Queue, type QueueAction, type QueueRun, type QueueStep } from './purifierQueue'
 import { FillSwitch } from './tabLines'
 
-// The air purifier's queues in its remote (PC, and the phone's page while its PC is there; mockups purifier-queue-editor.html, C, and
-// purifier-in-app-and-queue.html, 4A): "Queue ›" under the timer opens the list (▶ starts one, a click
-// on the rest opens it), or a new one when there's none. A queue is a bar of its steps, a longer
-// one wider; the chosen one is changed below, with the remote's switches. Every change is kept at
-// once: under its name, or as the last one without a name. The one running takes the timer's place.
+// The air purifier's queues in its remote (PC, and the phone's page while its PC is there; mockup purifier-queue-layout.html, 1A and 2B): "Queue ›" under the timer opens the list (▶ starts one, a click
+// on the rest opens it), or a new one when there's none. A queue opened is a list, a line per step; the
+// chosen one is changed below, with the remote's switches. Every change is kept at once: under its
+// name, or as the last one without a name. The one running takes the timer's place.
 
 const TIMES = [10, 20, 30, 60, 120, 240] // minutes
 const HOUR = 60
-const MINI_WORDS = 6 // in the list, a queue with more steps shows them without their words: no room
+const BAR_WORDS = 6 // a bar with more steps shows them without their words: no room
 
 const total = (steps: QueueStep[]) => stepStart(steps, steps.length - 1, 0) / 1000 // seconds
 const newQueue = (): Queue => ({
@@ -85,13 +84,7 @@ export function QueueViews({ act, blocked, onBack }: ViewsProps) {
                 <b>{queue.name.trim() || t('Last one|queue')}</b>
                 {queue.steps.length > 1 && <small>{durationText(total(queue.steps))}</small>}
               </span>
-              <span className="purifier-queue-mini">
-                {queue.steps.map((step, i) => (
-                  <i key={i} style={{ flexGrow: i === queue.steps.length - 1 ? 0 : step.minutes + 20 }}>
-                    {queue.steps.length <= MINI_WORDS && stepShortName(step.what)}
-                  </i>
-                ))}
-              </span>
+              <QueueBar steps={queue.steps} />
             </button>
             {/* Under the mouse, in the place of its length */}
             <button className="icon-button purifier-queue-delete" title={t('Delete this queue')} disabled={!!blocked} onClick={() => setDeleting(queue.id)}>
@@ -104,6 +97,21 @@ export function QueueViews({ act, blocked, onBack }: ViewsProps) {
         ))}
       </div>
     </>
+  )
+}
+
+// A queue's steps in a row, a longer one wider: in the list, and while it runs (`filled`: how much of
+// each is done, 0 to 1)
+function QueueBar({ steps, filled }: { steps: QueueStep[]; filled?: number[] }) {
+  return (
+    <span className={`purifier-queue-bar${filled ? ' running' : ''}`}>
+      {steps.map((step, i) => (
+        <i key={i} className={filled?.[i] ? 'begun' : undefined} style={{ flexGrow: i === steps.length - 1 ? 0 : step.minutes + 20 }}>
+          {!!filled?.[i] && <b style={{ width: `${filled[i] * 100}%` }} />}
+          {steps.length <= BAR_WORDS && <span>{stepShortName(step.what)}</span>}
+        </i>
+      ))}
+    </span>
   )
 }
 
@@ -125,6 +133,12 @@ function Editor({ first, saved, blocked, act, onStart, onBack }: EditorProps) {
   const step = steps[picked]
   const now = Date.now()
 
+  // A step added under the last line in view: scrolled to
+  const lines = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    lines.current?.children[picked]?.scrollIntoView({ block: 'nearest' })
+  }, [picked, steps.length])
+
   const save = (next: Queue) => {
     setQueue(next)
     act({ do: 'save', queue: next })
@@ -134,6 +148,10 @@ function Editor({ first, saved, blocked, act, onStart, onBack }: EditorProps) {
     setCustom(false)
   }
   const setStep = (change: Partial<QueueStep>) => save({ ...queue, steps: steps.map((other, i) => (i === picked ? { ...other, ...change } : other)) })
+  const remove = (index: number) => {
+    save({ ...queue, steps: steps.filter((_, i) => i !== index) })
+    pick(Math.min(index < picked ? picked - 1 : picked, last - 1))
+  }
   // Emptied while typing another name: not saved yet, it would take the last one's place
   const rename = (name: string) => (name.trim() ? save({ ...queue, name }) : setQueue({ ...queue, name }))
   const keepName = () => saved && !queue.name.trim() && act({ do: 'save', queue })
@@ -161,49 +179,33 @@ function Editor({ first, saved, blocked, act, onStart, onBack }: EditorProps) {
           onBlur={keepName}
         />
       </div>
-      <div className="purifier-queue-parts">
-        {steps.map((part, i) => (
-          <button
-            key={i}
-            className={`${i === picked ? 'active' : ''}${i === last ? ' last' : ''}`}
-            style={{ flexGrow: i === last ? 0 : Math.min(part.minutes, 240) + 30 }}
-            aria-pressed={i === picked}
-            onClick={() => pick(i)}
-          >
-            <span>
-              {stepName(part.what)}
-              <small>{i === last ? t('stays|step') : durationText(part.minutes * 60)}</small>
-            </span>
-            <time>{clockTime(stepStart(steps, i, now))}</time>
-          </button>
+      <div className="purifier-queue-lines" ref={lines}>
+        {steps.map((line, i) => (
+          <div key={i} className={i === picked ? 'active' : undefined}>
+            <button className="purifier-queue-line" aria-pressed={i === picked} onClick={() => pick(i)}>
+              <time>{clockTime(stepStart(steps, i, now))}</time>
+              <span>{stepName(line.what)}</span>
+              <small>{i === last ? t('stays|step') : durationText(line.minutes * 60)}</small>
+            </button>
+            {steps.length > 1 && (
+              <button className="icon-button" title={t('Remove this step')} onClick={() => remove(i)}>
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
         ))}
-        <button
-          className="purifier-queue-add"
-          title={t('Add a step')}
-          disabled={steps.length >= MAX_STEPS}
-          onClick={() => {
-            save({ ...queue, steps: [...steps, { what: steps[last].what === 'off' ? 1 : 'off', minutes: 30 }] })
-            pick(steps.length)
-          }}
-        >
-          <Plus size={14} />
-        </button>
       </div>
-      <div className="purifier-remote-label purifier-remote-line purifier-queue-step">
-        <span>{t('Step {n}', { n: decimal(picked + 1, 0) })}</span>
-        {steps.length > 1 && (
-          <button
-            className="icon-button"
-            title={t('Remove this step')}
-            onClick={() => {
-              save({ ...queue, steps: steps.filter((_, i) => i !== picked) })
-              pick(Math.min(picked, last - 1))
-            }}
-          >
-            <Trash2 size={14} />
-          </button>
-        )}
-      </div>
+      <button
+        className="purifier-queue-add"
+        disabled={steps.length >= MAX_STEPS}
+        onClick={() => {
+          save({ ...queue, steps: [...steps, { what: steps[last].what === 'off' ? 1 : 'off', minutes: 30 }] })
+          pick(steps.length)
+        }}
+      >
+        <Plus size={14} />
+        {t('Add a step')}
+      </button>
       <div className="purifier-queue-controls">
         <FillSwitch
           className="purifier-queue-switch"
@@ -288,7 +290,7 @@ function CustomTime({ minutes, onChange, onDone }: { minutes: number; onChange: 
   )
 }
 
-// In the timer's place: the steps as a bar filling up, the step now with its time left, the last
+// In the timer's place: the steps as a bar filling up, the step now with its time left, the next
 // one with its time. `said`: the remote already says why VeSync doesn't answer.
 export function QueueRunning({ run, now, said, blocked, onCancel }: { run: QueueRun; now: number; said: boolean; blocked: string; onCancel: () => void }) {
   const at = Math.max(now, run.startedAt) // started since the last tick
@@ -304,16 +306,12 @@ export function QueueRunning({ run, now, said, blocked, onCancel }: { run: Queue
           {t('Cancel')}
         </button>
       </div>
-      <div className="purifier-queue-bar" title={run.steps.map((_, i) => line(i)).join('\n')}>
-        {run.steps.slice(0, last).map((step, i) => (
-          <i key={i} style={{ flexGrow: step.minutes }}>
-            <b style={{ width: `${Math.max(0, Math.min(1, (at - starts[i]) / (starts[i + 1] - starts[i]))) * 100}%` }} />
-          </i>
-        ))}
+      <div title={run.steps.map((_, i) => line(i)).join('\n')}>
+        <QueueBar steps={run.steps} filled={run.steps.map((_, i) => (i === last ? Number(index === last) : Math.max(0, Math.min(1, (at - starts[i]) / (starts[i + 1] - starts[i])))))} />
       </div>
       <div className="purifier-queue-now">
         <b>{index < last ? t('{step} · {time} left', { step: stepName(run.steps[index].what), time: durationText((starts[index + 1] - at) / 1000) }) : stepName(run.steps[last].what)}</b>
-        {index < last && <span>{line(last)}</span>}
+        {index < last && <span>{t('then {step} at {time}', { step: stepName(run.steps[index + 1].what), time: clockTime(starts[index + 1]) })}</span>}
       </div>
       {run.problem && !said && <p className="purifier-remote-problem">{t('Step not made yet · {reason}', { reason: problemText(run.problem) })}</p>}
     </>

@@ -5,6 +5,8 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **Better:** Air purifier: a queue’s steps are a list, one line each, phone too
+- **Better:** Air purifier: a running queue names its steps and the next one, phone too
 - **Changed:** Air purifier: “Queue” has its own row under the timer, phone too
 - **Fixed:** Air purifier: the timer’s numbers jumping under the mouse or when picked
 
