@@ -25,11 +25,8 @@ log = "0.4"
 regex = "1"
 # unstable: the video player window holds two pages (lib.rs, open_video_player)
 tauri = { version = "2.12.3", features = ["tray-icon", "unstable"] }
-tauri-plugin-log = "2"
 tauri-plugin-process = "2"
 tauri-plugin-opener = "2"
-# "Save as" window for an email's attached files (lib.rs, save_attachment)
-tauri-plugin-dialog = "2"
 # Attached files come from Gmail as base64 text (lib.rs, attachment_bytes)
 base64 = "0.22"
 # The own Twitch player's video (lib.rs, player_answer). The same setup as the updater's, so
@@ -54,6 +51,8 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["r
 tauri-plugin-window-state = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
+# "Save as" window for an email's attached files (lib.rs, save_attachment)
+tauri-plugin-dialog = "2"
 
 # Windows DPAPI for secrets (lib.rs, dpapi). Same version Tauri already uses.
 # Also the mouse battery (mouse_battery.rs): the receiver (HID, SetupDi, file reads) and its strip in the
@@ -78,6 +77,10 @@ webview2-com = "0.39"
 # Graphics_Imaging to turn it into pixels for the taskbar strip; Media_Audio + System_Com: its volume in the mixer).
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Storage_EnhancedStorage", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Graphics_Imaging", "Media_Control", "Storage_Streams"] }
 windows-numerics = "0.3.1"
+
+# The test app's log on the phone (lib.rs); the PC has its own (problem_log.rs)
+[target.'cfg(not(windows))'.dependencies]
+tauri-plugin-log = "2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-deep-link = "2"
