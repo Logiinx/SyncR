@@ -12,7 +12,11 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** Air purifier: “Queue” has its own row under the timer, phone too
 - **Fixed:** Air purifier: the timer’s numbers jumping under the mouse or when picked
 - **Fixed:** the mouse’s back button closes the 📱 list, its chats and the taskbar’s pop-ups (PC only)
-- **Small fixes:** Air purifier: long queue names on hover, times written “2 h 14”
+- **Fixed:** Air purifier: its queue ended even when VeSync refused to turn it off
+- **Fixed:** Air purifier: a queue changed on the phone could be lost, or keep an older name
+- **Fixed:** Performance overlay: the coach’s Bloom advice was backwards in Path of Exile 2 (PC only)
+- **Fixed:** Performance overlay: the coach never named ambient occlusion in most games (PC only)
+- **Small fixes:** long queue names on hover, times as “2 h 14”, Red Dead 2’s linked settings
 
 ## [3.7.0] - 2026-12-30
 

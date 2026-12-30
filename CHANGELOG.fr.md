@@ -12,7 +12,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** Purificateur d’air : « Programme » a sa propre ligne sous la minuterie, téléphone aussi
 - **Corrigé :** Purificateur d’air : les chiffres de la minuterie sautaient sous la souris ou au clic
 - **Corrigé :** le bouton retour de la souris ferme la liste 📱, ses discussions et les bulles de la barre des tâches (PC uniquement)
-- **Petites corrections :** Purificateur d’air : noms longs des programmes au survol, durées écrites « 2 h 14 »
+- **Corrigé :** Purificateur d’air : son programme s’arrêtait même quand VeSync refusait de l’éteindre
+- **Corrigé :** Purificateur d’air : un programme modifié au téléphone pouvait se perdre ou garder un ancien nom
+- **Corrigé :** Overlay de performances : conseil inversé du coach pour le Bloom dans Path of Exile 2 (PC uniquement)
+- **Corrigé :** Overlay de performances : le coach ne nommait pas l’occlusion ambiante dans la plupart des jeux (PC uniquement)
+- **Petites corrections :** noms longs des programmes au survol, « 2 h 14 », réglages liés de Red Dead 2
 
 ## [3.7.0] - 2026-12-30
 
