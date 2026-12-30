@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.7.2] - 2026-12-30
+
 **Video** (PC only)
 - **New:** on a YouTube live, your delay after LIVE (“~2 s”)
 - **Fixed:** YouTube’s LIVE button landed seconds behind after going back

@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.7.2] - 2026-12-30
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** en direct sur YouTube, votre retard après EN DIRECT (« ~2 s »)
 - **Corrigé :** EN DIRECT (YouTube) gardait du retard après un retour en arrière
