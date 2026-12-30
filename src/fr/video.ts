@@ -407,6 +407,7 @@ export const video = {
   'Go to a time': 'Aller à un moment',
   'LIVE': 'EN DIRECT',
   'Back to live': 'Revenir au direct',
+  'About {delay} behind the stream. A delay added by the streamer isn’t counted.': 'Environ {delay} de retard sur le direct. Un délai ajouté par le streamer n’est pas compté.',
   'Back to where you were': 'Revenir où vous étiez',
   'After a big jump in the video.': 'Après un grand saut dans la vidéo.',
   'Twitch answered {status}': 'Twitch a répondu {status}',

@@ -402,9 +402,10 @@ function controlsData() {
       rememberFollowed: t('Only for followed channels'),
       rememberMusic: t('Not for music videos'),
       rememberLive: t('Not while it’s live'),
-      // "● LIVE" after the time while a stream is still live; its tooltip when behind (controls.js)
+      // "● LIVE ~2 s" after the time while a stream is still live; its tooltips behind and at live (controls.js)
       live: t('LIVE'),
       backToLive: t('Back to live'),
+      liveDelay: t('About {delay} behind the stream. A delay added by the streamer isn’t counted.'),
       jumpBack: t('Back to where you were'), // the button after a far jump (controls.js)
       liveBadge: t('Live'), // on the full-screen header's picture
       rememberLate: t('Only in the first 30 minutes'),

@@ -418,6 +418,41 @@
     const atYouTubeLive = (edge) => (typeof edge.isAtLiveHead === 'boolean' ? edge.isAtLiveHead : edge.seekableEnd - (player.getCurrentTime() || 0) < LIVE_NEAR)
     // Seconds between real life and what is on screen
     const liveDelay = (edge) => (edge.ingestionTime ? wall() - edge.ingestionTime : NaN)
+    // YouTube's time, for the delay after LIVE: this PC's clock can be seconds off (1.4 once, user's PC,
+    // 2026-12-30), and the number with it. YouTube's answers only say the second, so they are asked
+    // around the moment it changes, each one halving what's left to find. Then counted with the page's
+    // timer, which doesn't move when Windows sets the clock.
+    const CLOCK_CLOSE = 0.15 // seconds: close enough
+    const CLOCK_ASKS = 8
+    const CLOCK_AGAIN = 3600 // seconds; a minute when it failed
+    const pageTime = () => performance.now() / 1000
+    let youTubeClock = null // YouTube's time when the page's timer was 0
+    let clockAsk = 0 // the page's time from which it's asked (again)
+    const askClock = async () => {
+      clockAsk = pageTime() + CLOCK_AGAIN
+      try {
+        let least = -Infinity
+        let most = Infinity
+        for (let i = 0; i < CLOCK_ASKS && !(most - least < CLOCK_CLOSE); i++) {
+          const sent = pageTime()
+          const answer = await fetch('/generate_204', { cache: 'no-store', credentials: 'omit' })
+          const got = pageTime()
+          const second = Date.parse(answer.headers.get('date') ?? '') / 1000
+          if (Number.isNaN(second)) throw new Error('no time in the answer')
+          least = Math.max(least, second - got)
+          most = Math.min(most, second + 1 - sent)
+          if (most < least) throw new Error('two different times')
+          // The next answer when, by the middle guess, a second changes
+          const guess = (least + most) / 2 + pageTime() + (got - sent) / 2
+          await new Promise((done) => setTimeout(done, (Math.ceil(guess) - guess) * 1000))
+        }
+        youTubeClock = (least + most) / 2
+      } catch (error) {
+        console.warn("YouTube's time not known, the PC's is used", error)
+        clockAsk = pageTime() + 60
+        youTubeClock ??= wall() - pageTime()
+      }
+    }
     // Everything up to the live point is loaded, about: on some streams YouTube's end is up to a
     // piece further than what there is to load
     const LIVE_ROUND = 3 // seconds
@@ -614,6 +649,13 @@
         const near = edge.seekableEnd - player.getCurrentTime() < LIVE_NEAR
         if (/ULTRA/.test(delayKind()) || !near || !newestLoaded(edge)) jumpToYouTubeLive(edge)
         skipOnceLoaded()
+      },
+      // From when YouTube got the picture shown until now: not the streamer's own part of the delay
+      delay: () => {
+        const edge = !adPlaying() && liveEdge()
+        if (!edge) return null
+        if (pageTime() >= clockAsk) askClock()
+        return youTubeClock !== null && edge.ingestionTime ? youTubeClock + pageTime() - edge.ingestionTime : NaN
       },
       play: () => player.playVideo(),
       pause: () => player.pauseVideo(),

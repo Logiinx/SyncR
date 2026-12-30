@@ -28,6 +28,7 @@
 //   qualityText(): shown on the ⚙️ button, setQuality(value),
 //   link(seconds or none): the video's address, starting at that second (none: no right-click menu),
 //   live(): a stream still live, atLive(): at its latest point (or close), goLive(): go there,
+//   delay() (YouTube only): seconds behind the stream, NaN while it isn't known, null: not shown,
 //   subtitles (only a player that has them): { tracks(): [{ value, text }], track(): the value on
 //     or '' when off, setTrack(value or ''), toggle(), size(), setSize(n), moved(), resetPlace() }
 // }
@@ -114,7 +115,7 @@ function playerControls(env, media) {
           <span id="level-text"></span>
         </div>
         <button class="button" id="time"><span id="time-now"></span><span id="time-beside"></span></button>
-        <button class="button" id="live" hidden><span id="live-dot"></span><span id="live-text"></span></button>
+        <button class="button" id="live" hidden><span id="live-dot"></span><span id="live-text"></span><span id="live-delay"></span></button>
         <div id="spacer"></div>
         <button class="button" id="subtitles" hidden></button>
         <button class="button" id="settings"><svg id="settings-wait" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><svg id="settings-gear" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span id="settings-text"></span></button>
@@ -273,16 +274,32 @@ function playerControls(env, media) {
     const on = !!media.live?.()
     $('live').hidden = !on
     $('header').classList.toggle('live', on)
-    if (!on) return
+    if (!on) return delayShown = null
     const behind = !media.atLive()
     $('live').classList.toggle('behind', behind)
-    $('live').title = behind ? labels.backToLive || '' : ''
+    const delay = delayText()
+    $('live-delay').textContent = delay && `~${delay}`
+    $('live').title = behind ? labels.backToLive || '' : delay && (labels.liveDelay || '').replace('{delay}', delay)
+  }
+  // How late the picture is, after LIVE (user, 2026-12-30): "2 s", "2 min 05 s", "1 h 04 min" (the
+  // same in English and French). Steady: another second only once it's clearly there
+  let delayShown = null
+  function delayText() {
+    const delay = media.delay?.() ?? null
+    if (delay === null) delayShown = null
+    else if (Number.isFinite(delay) && (delayShown === null || Math.abs(delay - delayShown) > 0.7)) delayShown = Math.max(Math.round(delay), 0)
+    if (delayShown === null) return ''
+    const two = (number) => String(number).padStart(2, '0')
+    const minutes = Math.floor(delayShown / 60)
+    if (!minutes) return `${delayShown}\u00a0s`
+    if (minutes < 60) return `${minutes}\u00a0min\u00a0${two(delayShown % 60)}\u00a0s`
+    return `${Math.floor(minutes / 60)}\u00a0h\u00a0${two(minutes % 60)}\u00a0min`
   }
   // ---- A narrow bar (small window, large app scale): parts go in this order until the rest fits
-  // uncut: the chapter's name (its button stays), the gear's text, the word LIVE (its dot stays: user 2026-12-06, the only quick way back),
+  // uncut: the chapter's name (its button stays), the gear's text, the delay, the word LIVE (its dot stays: user 2026-12-06, the only quick way back),
   // ±5 s, the time, then the chat button while it can't show, the games or chapters button, ⏭. Measured, not
   // set widths: Twitch's bar has two buttons more than YouTube's, and texts change with the language.
-  const DROPS = ['drop-part-name', 'drop-gear', 'drop-live', 'drop-jumps', 'drop-time', 'drop-chat', 'drop-games', 'drop-next']
+  const DROPS = ['drop-part-name', 'drop-gear', 'drop-delay', 'drop-live', 'drop-jumps', 'drop-time', 'drop-chat', 'drop-games', 'drop-next']
   const cut = (element) => !!element && element.offsetParent !== null && element.scrollWidth > element.clientWidth + 0.5
   const barFits = (bar) => bar.scrollWidth <= bar.clientWidth && !cut($('time')) && !cut($('settings-text'))
   function fitBar() {
@@ -297,7 +314,7 @@ function playerControls(env, media) {
   let fitted = ''
   function fitBarIfChanged() {
     const bar = $('bar')
-    const key = [$('bottom').clientWidth, $('time-now').textContent.length, $('time-beside').textContent.length, $('settings-text').textContent, $('chapter-name')?.textContent, $('chat-button').className, ...[...bar.children].map((part) => (part.hidden ? 0 : 1))].join('|')
+    const key = [$('bottom').clientWidth, $('time-now').textContent.length, $('time-beside').textContent.length, $('live-delay').textContent.length, $('settings-text').textContent, $('chapter-name')?.textContent, $('chat-button').className, ...[...bar.children].map((part) => (part.hidden ? 0 : 1))].join('|')
     if (key === fitted) return
     fitted = key
     fitBar()
@@ -770,6 +787,8 @@ function playerControls(env, media) {
   videoEvents.addEventListener('timeupdate', drawTime)
   videoEvents.addEventListener('durationchange', drawTime)
   videoEvents.addEventListener('progress', drawTime)
+  // A live paused, or stopped to load: no event comes, but the delay after LIVE goes on growing
+  setInterval(() => { if (media.delay && media.live?.()) drawTime() }, 500)
 
   $('play').onclick = togglePlay
   $('big').onclick = togglePlay
@@ -2913,6 +2932,8 @@ const CONTROLS_CSS = `
   #chapter-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   #chapter-name:empty { display: none; }
   #live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-red, #f0716b); }
+  #live-delay { font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; color: #c4c4c4; }
+  #live-delay:empty { display: none; }
   #live.behind #live-dot { background: var(--text-dim, #9a9a9a); }
   /* At the live point it's only a sign: nothing to click */
   #live:not(.behind) { cursor: default; background: none; }
@@ -2925,7 +2946,7 @@ const CONTROLS_CSS = `
   #settings.switching #settings-wait { display: block; flex-shrink: 0; animation: turn 0.8s linear infinite; }
   /* A small window at a large app scale: the least needed go first (fitBar measures which) */
   #bottom { container-type: inline-size; }
-  #bar.drop-gear #settings-text, #bar.drop-live #live-text, #bar.drop-jumps :is(#back, #forward), #bar.drop-time #time,
+  #bar.drop-gear #settings-text, #bar.drop-delay #live-delay, #bar.drop-live #live-text, #bar.drop-jumps :is(#back, #forward), #bar.drop-time #time,
   #bar.drop-chat #chat-button.off, #bar.drop-games :is(#games, #chapters), #bar.drop-part-name #chapter-name, #bar.drop-next #next { display: none; }
   @container (max-width: 540px) { #time-beside { display: none; } }
 

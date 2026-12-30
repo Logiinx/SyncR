@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Vidéo** (PC uniquement)
+- **Nouveau :** en direct sur YouTube, votre retard après EN DIRECT (« ~2 s »)
 - **Corrigé :** EN DIRECT (YouTube) gardait du retard après un retour en arrière
 
 **Application**
