@@ -4,9 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-30
+
 **Application**
 - **Nouveau :** Overlay de performances : Ctrl + clic droit pour son menu, dont « Ne jamais afficher dessus » (PC uniquement)
 - **Nouveau :** Overlay de performances : un ⓘ dit à quoi sert chaque réglage d’un jeu (PC uniquement)
+- **Nouveau :** Overlay de performances : réglages et conseils pour Monster Hunter Wilds (PC uniquement)
 - **Amélioré :** Purificateur d’air : les étapes d’un programme en liste, une par ligne, téléphone aussi
 - **Amélioré :** Overlay de performances : les réglages d’un jeu en tableau, plus clairs (PC uniquement)
 - **Amélioré :** Purificateur d’air : un programme en cours nomme ses étapes et la suivante, téléphone aussi
