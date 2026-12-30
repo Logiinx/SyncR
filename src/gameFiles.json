@@ -153,5 +153,90 @@
       "Ray Tracing Shadows": ["bEnableRaytracingShadows", { "False": "Off", "True": "On" }],
       "Ray Tracing Ambient Occlusion": ["bEnableRaytracingAO", { "False": "Off", "True": "On" }]
     }
+  },
+  "phantom": {
+    "custom": { "r.GraphicsQuality": "-1", "GraphicsQualityLevel": "-1" },
+    "words": { "0": "Low", "1": "Medium", "2": "High", "3": "Very High", "4": "Ultra" },
+    "keys": {
+      "Shadow Quality": "gq.ShadowQualityLevel",
+      "Reflection Quality": "gq.ReflectionQualityLevel",
+      "Post-Processing Quality": "gq.PostProcessQualityLevel",
+      "Lighting Quality": "gq.LightingQualityLevel",
+      "Effects Quality": "gq.EffectQualityLevel",
+      "Material Quality": "gq.MaterialQualityLevel",
+      "Ambient Occlusion Quality": "gq.AmbientOcclusionQualityLevel",
+      "Depth of Field Quality": "gq.DepthOfFieldQualityLevel",
+      "View Distance": "gq.ViewDistanceLevel",
+      "Character Texture Quality": "gq.CharacterTextureQualityLevel",
+      "Character Model Quality": "gq.CharacterMeshQualityLevel",
+      "High-Quality Hair": ["gq.HairQualityLevel", { "0": "Off", "1": "On" }],
+      "Environment Texture Quality": "gq.SceneTextureQualityLevel",
+      "Environment Model Quality": "gq.SceneMeshQualityLevel",
+      "Environment Detail Quality": "gq.SceneDetailLevel"
+    }
+  },
+  "poe2": {
+    "custom": {},
+    "words": { "Low": "Low", "Medium": "Medium", "High": "High", "Ultra": "Ultra" },
+    "keys": {
+      "Texture Quality": ["texture_quality", { "TextureQualityLow": "Low", "Medium": "Medium", "TextureQualityHigh": "High" }],
+      "Texture Filtering": ["texture_filtering", { "2": "2x", "4": "4x", "8": "8x", "16": "16x" }],
+      "Lighting": ["screenspace_effects", { "1": "Shadows Only", "2": "Shadows + GI" }],
+      "Shadow Quality": "shadow_type",
+      "Sun Shadow Quality": ["screenspace_effects_resolution", { "0": "Low", "1": "Medium", "2": "High" }],
+      "Number of Lights": ["light_quality", { "0": "Low", "1": "Medium", "2": "High" }],
+      "Bloom": ["bloom_strength", { "0": "0%", "0.25": "25%", "0.5": "50%", "0.75": "75%", "1": "100%" }],
+      "Water Detail Level": ["water_detail", { "0": "Low", "1": "High" }],
+      "Dynamic Resolution": ["use_dynamic_resolution", { "true": "On", "false": "Off" }],
+      "Dynamic Culling": ["use_dynamic_particle_culling2", { "true": "On", "false": "Off" }],
+      "Engine Multithreading": ["engine_multithreading_mode", { "enabled": "On" }],
+      "Renderer": ["renderer_type", { "DirectX11": "DirectX 11", "DirectX12": "DirectX 12", "Vulkan": "Vulkan" }]
+    }
+  },
+  "helldivers2": {
+    "custom": { "graphics_preset": "4" },
+    "words": { "0": "Lowest", "1": "Low", "2": "Medium", "3": "High", "4": "Ultra" },
+    "with": {
+      "object_lod_quality": { "lod_selection_multiplier": [0.5, 1, 1.5] },
+      "shadows": {
+        "forward_local_lights_cast_shadows": [false, false, true, true, true],
+        "deferred_local_lights_cast_shadows": [false, false, true, true, true],
+        "last_grass_shadow_slice": [0, 1, 1, 1, 1],
+        "sun_shadow_map_filter_quality": ["\"medium\"", "\"low\"", "\"medium\"", "\"high\"", "\"high\""],
+        "local_lights_shadow_map_filter_quality": ["\"medium\"", "\"low\"", "\"medium\"", "\"high\"", "\"high\""],
+        "local_lights_shadow_atlas_size": [[1, 1], [1, 1], [1024, 1024], [2048, 2048], [2048, 2048]],
+        "max_num_shadow_casters": [0, 0, 2, 4, 4],
+        "sun_shadow_map_size": [[1024, 512], [1024, 1024], [1024, 1024], [2048, 2048], [4096, 4096]],
+        "last_slice_subdivisions": [3, 3, 2, 2, 1]
+      },
+      "reflection_quality": {
+        "ssr_enabled": [false, false, false, true],
+        "cubemap_resolution": [[64, 64], [256, 256], [256, 256], [256, 256]],
+        "cubemap_high_altitude_clouds_resolution": [[32, 32], [64, 64], [64, 64], [64, 64]],
+        "cubemap_volumetric_clouds_resolution": [[16, 16], [32, 32], [32, 32], [32, 32]],
+        "cubemap_mip_levels": [4, 6, 6, 6]
+      },
+      "scatter_density": { "scatter_distance_multiplier": ["0.69999998807907104", "0.85000002384185791", "1", "1.7999999523162842"] },
+      "terrain_quality": { "terrain_trample_enabled": [false, false, true], "terrain_blending_enabled": [false, true, true] },
+      "volumetric_fog_quality": { "far_fog_enabled": [false, true, true, true] },
+      "volumetric_clouds_quality": { "high_altitude_clouds_enabled": [false, true, true, true] },
+      "lighting_and_material_quality": { "light_falloff_end_target": [75, 45, 10], "light_falloff_end_target_bias": [0.5, 1, 1] }
+    },
+    "keys": {
+      "Object Detail Quality": ["object_lod_quality", { "0": "Low", "1": "Medium", "2": "High" }],
+      "Render Distance": ["view_distance", { "\"low\"": "Low", "\"medium\"": "Medium", "\"high\"": "High", "\"ultra\"": "Ultra" }],
+      "Shadow Quality": "shadows",
+      "Particle Quality": "particle_quality",
+      "Reflection Quality": "reflection_quality",
+      "Space Quality": ["space_quality", { "0": "Low", "2": "High" }],
+      "Ambient Occlusion": ["ssao_enabled", { "0": "Off", "1": "On" }],
+      "Screen Space Global Illumination": ["ssgi_enabled", { "0": "Off", "1": "On" }],
+      "Vegetation and Rubble Density": ["scatter_density", { "0": "Low", "1": "Medium", "2": "High", "3": "Ultra" }],
+      "Terrain Quality": ["terrain_quality", { "0": "Low", "1": "Medium", "2": "High" }],
+      "Volumetric Fog Quality": "volumetric_fog_quality",
+      "Volumetric Cloud Quality": "volumetric_clouds_quality",
+      "Lighting Quality": ["lighting_and_material_quality", { "0": "Low", "1": "Medium", "2": "High" }],
+      "Anti Aliasing": ["taa_enabled", { "false": "Off", "true": "On" }]
+    }
   }
 }

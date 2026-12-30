@@ -23,29 +23,33 @@ enum Folder {
 }
 use Folder::*;
 
-// Where its file is, and the program it runs as
-fn place(id: &str) -> Option<(Folder, &'static str, &'static str)> {
+// Where its file is, and the programs it can run as
+fn place(id: &str) -> Option<(Folder, &'static str, &'static [&'static str])> {
   Some(match id {
-    "sekiro" => (Roaming, r"Sekiro\GraphicsConfig.xml", "sekiro.exe"),
-    "eldenring" => (Roaming, r"EldenRing\GraphicsConfig.xml", "eldenring.exe"),
-    "nightreign" => (Roaming, r"Nightreign\GraphicsConfig.xml", "nightreign.exe"),
-    "cyberpunk" => (Local, r"CD Projekt Red\Cyberpunk 2077\UserSettings.json", "Cyberpunk2077.exe"),
-    "rdr2" => (Documents, r"Rockstar Games\Red Dead Redemption 2\Settings\system.xml", "RDR2.exe"),
-    "kcd" => (SavedGames, r"kingdomcome2\profiles\default\attributes.xml", "KingdomCome.exe"),
-    "expedition33" => (Local, r"Sandfall\Saved\Config\Windows\GameUserSettings.ini", "SandFall-Win64-Shipping.exe"),
-    "hogwarts" => (Local, r"Hogwarts Legacy\Saved\Config\WindowsNoEditor\GameUserSettings.ini", "HogwartsLegacy.exe"),
+    "sekiro" => (Roaming, r"Sekiro\GraphicsConfig.xml", &["sekiro.exe"]),
+    "eldenring" => (Roaming, r"EldenRing\GraphicsConfig.xml", &["eldenring.exe"]),
+    "nightreign" => (Roaming, r"Nightreign\GraphicsConfig.xml", &["nightreign.exe"]),
+    "cyberpunk" => (Local, r"CD Projekt Red\Cyberpunk 2077\UserSettings.json", &["Cyberpunk2077.exe"]),
+    "rdr2" => (Documents, r"Rockstar Games\Red Dead Redemption 2\Settings\system.xml", &["RDR2.exe"]),
+    "kcd" => (SavedGames, r"kingdomcome2\profiles\default\attributes.xml", &["KingdomCome.exe"]),
+    "expedition33" => (Local, r"Sandfall\Saved\Config\Windows\GameUserSettings.ini", &["SandFall-Win64-Shipping.exe"]),
+    "hogwarts" => (Local, r"Hogwarts Legacy\Saved\Config\WindowsNoEditor\GameUserSettings.ini", &["HogwartsLegacy.exe"]),
+    "phantom" => (Local, r"ProjectPBZ\Saved\Config\Windows\GameUserSettings.ini", &["PBZ.exe", "PBZ-Win64-Shipping.exe"]),
+    "helldivers2" => (Roaming, r"Arrowhead\Helldivers2\user_settings.config", &["helldivers2.exe"]),
+    // Path of Exile 1 runs as the same ones
+    "poe2" => (Documents, r"My Games\Path of Exile 2\poe2_production_Config.ini", &["PathOfExile.exe", "PathOfExile_x64.exe", "PathOfExileSteam.exe", "PathOfExile_x64Steam.exe", "PathOfExile_KG.exe", "PathOfExileEGS.exe"]),
     _ => return None,
   })
 }
 
 struct Game {
   file: PathBuf,
-  exe: &'static str,
+  exes: &'static [&'static str],
   kept: PathBuf, // the folder of its backups
 }
 
 fn game(app: &tauri::AppHandle, id: &str) -> Result<Option<Game>, String> {
-  let Some((folder, file, exe)) = place(id) else { return Ok(None) };
+  let Some((folder, file, exes)) = place(id) else { return Ok(None) };
   let paths = app.path();
   let folder = match folder {
     Roaming => paths.data_dir(),
@@ -54,7 +58,7 @@ fn game(app: &tauri::AppHandle, id: &str) -> Result<Option<Game>, String> {
     SavedGames => crate::hardware::helper::known_folder(&windows_sys::Win32::UI::Shell::FOLDERID_SavedGames).ok_or(tauri::Error::UnknownPath),
   };
   let kept = paths.app_local_data_dir().map_err(|e| e.to_string())?.join("game-settings").join(id);
-  Ok(Some(Game { file: folder.map_err(|e| e.to_string())?.join(file), exe, kept }))
+  Ok(Some(Game { file: folder.map_err(|e| e.to_string())?.join(file), exes, kept }))
 }
 
 // Some games write theirs in UTF-16 (two bytes a letter), without always saying so at the start.
@@ -198,15 +202,15 @@ fn write(game: &Game, open: bool, wanted: &Wanted) -> Result<Option<&'static str
   Ok(None)
 }
 
-fn runs(exe: &str) -> bool {
-  crate::drawing_process::processes().iter().any(|process| process.exe.eq_ignore_ascii_case(exe))
+fn runs(exes: &[&str]) -> bool {
+  crate::drawing_process::processes().iter().any(|process| exes.iter().any(|exe| process.exe.eq_ignore_ascii_case(exe)))
 }
 
 // None: not one of the list, or not on this PC
 #[tauri::command]
 pub async fn game_settings_read(app: tauri::AppHandle, id: String) -> Result<Option<GameFile>, String> {
   let Some(game) = game(&app, &id)? else { return Ok(None) };
-  crate::phone_service::off_main(move || state(&game, runs(game.exe))).await?
+  crate::phone_service::off_main(move || state(&game, runs(game.exes))).await?
 }
 
 #[derive(Serialize)]
@@ -219,7 +223,7 @@ pub struct Written {
 pub async fn game_settings_write(app: tauri::AppHandle, id: String, was: String, text: String, changes: Map<String, Value>, fresh: bool) -> Result<Written, String> {
   let game = game(&app, &id)?.ok_or("Not a game of the list")?;
   let work = move || {
-    let open = runs(game.exe);
+    let open = runs(game.exes);
     let refused = write(&game, open, &Wanted { was, text, changes, fresh })?;
     if refused.is_none() {
       log::info!("Game settings changed: {id}");
@@ -240,7 +244,7 @@ mod tests {
       let folder = std::env::temp_dir().join(format!("syncr-game-files-{}-{name}", std::process::id()));
       std::fs::create_dir_all(&folder).unwrap();
       std::fs::write(folder.join("a.xml"), bytes).unwrap();
-      Test(Game { file: folder.join("a.xml"), exe: "", kept: folder.join("kept") })
+      Test(Game { file: folder.join("a.xml"), exes: &[], kept: folder.join("kept") })
     }
     fn write(&self, was: &str, text: &str, fresh: bool) -> Result<Option<&'static str>, String> {
       let changes = serde_json::from_str(&format!(r#"{{"to":"{text}"}}"#)).unwrap();
@@ -285,10 +289,10 @@ mod tests {
     for id in ["", "sekir", "..", r"..\Sekiro\GraphicsConfig.xml", "SEKIRO"] {
       assert!(place(id).is_none(), "{id}");
     }
-    for id in ["sekiro", "eldenring", "nightreign", "cyberpunk", "rdr2", "kcd", "expedition33", "hogwarts"] {
-      let (_, file, exe) = place(id).unwrap();
+    for id in ["sekiro", "eldenring", "nightreign", "cyberpunk", "rdr2", "kcd", "expedition33", "hogwarts", "phantom", "helldivers2", "poe2"] {
+      let (_, file, exes) = place(id).unwrap();
       assert!(!file.contains("..") && !file.contains(':') && !file.starts_with('\\'), "{file}");
-      assert!(exe.ends_with(".exe"), "{exe}");
+      assert!(!exes.is_empty() && exes.iter().all(|exe| exe.ends_with(".exe")), "{exes:?}");
     }
   }
 

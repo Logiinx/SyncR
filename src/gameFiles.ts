@@ -8,12 +8,14 @@ import { isPcApp } from './platform'
 // which of its lines is which setting of the list (gameSettingsList.json), and its values in the words of the game's menu.
 // Only what's sure is there: a setting left out shows "–". Each one was checked on real files.
 
+type Level = string | number | boolean | number[]
 type Words = Record<string, string> // the file's word: the menu's, from the lowest to the highest
 interface GameKnown {
   words: Words
   keys: Record<string, string | [key: string, words: Words]> // by the setting's name in the list
   custom: Record<string, string> // the game's preset, by the file's words: on another one, the game may not use the settings one by one. Not put back.
   along?: Record<string, Record<string, string>> // a setting the game only uses when another one is on "Custom"
+  with?: Record<string, Record<string, Level[]>> // the lines the game changes with one of its own, by that one's number
   onlyShown?: string[] // SyncR doesn't change these
   menuOnly?: true // nor any of them: the game puts its own back at its start
 }
@@ -26,6 +28,11 @@ interface GameKnown {
 // - Clair Obscur: Expedition 33 and Hogwarts Legacy have the same settings in a save too (a .sav), which wins
 // - Hogwarts Legacy: its file calls the material "shading" and the fog "volumetrics"
 // - Kingdom Come: Deliverance II: from 1 (Low) to 5 (Experimental)
+// - Path of Exile 2: checked against its menu. Sun Shadow Quality is "screenspace_effects_resolution", the only
+//   list of the menu left once the others are matched. On for its dynamic resolution and culling is the lighter one.
+// - Helldivers 2: from the post "Interesting analysis of user_settings.config file" on Steam and a picture of its
+//   menu. Space Quality: what 1 is called isn't known.
+// - Phantom Blade Zero: what the numbers of its ray tracing are isn't known
 const known = data as unknown as Record<string, GameKnown>
 // Nightreign's file has the same lines as Elden Ring's, but for ray tracing
 export const FILES: Record<string, GameKnown> = { ...known, nightreign: known.eldenring }
@@ -47,8 +54,8 @@ export function valuesOf(text: string) {
     }
     look(JSON.parse(text))
   } else if (!isXml(text)) {
-    // name=value, one a line
-    for (const [, name, value] of text.matchAll(/^([\w.]+)=([^\r\n]*)/gm)) add(name, value.trim())
+    // name=value or name = value, one a line. Helldivers 2: [ … ] over several lines.
+    for (const [, name, value] of text.matchAll(/^[ \t]*([\w.]+)[ \t]*=[ \t]*(\[\r?\n[^\]]*\]|[^\r\n]*)/gm)) add(name, value.trim())
   } else {
     // Kingdom Come: <Attr name="…" value="…" />
     for (const [, name, value] of text.matchAll(/<Attr name="([\w.-]+)" value="([^"]*)"/g)) add(name, value)
@@ -66,7 +73,7 @@ export function withValues(text: string, wanted: Record<string, string>) {
       ? changed.replace(new RegExp(`"name"\\s*:\\s*"${key}"[^{}]*`, 'g'), (option) => withOption(option, value))
       : isXml(text)
         ? changed.replace(new RegExp(`(<(?:Attr name="${key}" value="|${key}(?:\\s+value="|>)))[^"<]*`, 'g'), (_, start: string) => start + value)
-        : changed.replace(new RegExp(`^(${key.replaceAll('.', '\\.')}=)[^\\r\\n]*`, 'gm'), (_, start: string) => start + value)
+        : changed.replace(new RegExp(`^([ \\t]*${key.replaceAll('.', '\\.')}[ \\t]*=[ \\t]*)(?:\\[\\r?\\n[^\\]]*\\]|[^\\r\\n]*)`, 'gm'), (_, start: string) => start + value)
   }
   const [before, after] = [valuesOf(text), valuesOf(changed)]
   for (const key of new Set([...before.keys(), ...after.keys(), ...Object.keys(wanted)])) {
@@ -116,7 +123,10 @@ export interface GameFile {
 function stillThere(id: string, { text, changes }: GameFile): GameFile['changes'] {
   const values = valuesOf(text)
   if (Object.entries(FILES[id].custom).some(([key, custom]) => (values.get(key) ?? custom) !== custom)) return {}
-  return Object.fromEntries(Object.entries(changes).filter(([key, { before, set }]) => before !== set && values.get(key) === set))
+  const there = Object.fromEntries(Object.entries(changes).filter(([key, { before, set }]) => before !== set && values.get(key) === set))
+  // The lines that go with one changed in the game since are the game's too
+  for (const [key, others] of Object.entries(FILES[id].with ?? {})) if (!there[key]) for (const other of Object.keys(others)) delete there[other]
+  return there
 }
 
 // used: what the file says. current: yours, from before SyncR changed it.
@@ -133,6 +143,9 @@ export const isKnown = (id: string, name: string, to: string) => !FILES[id]?.onl
 export const canSet = (id: string, name: string, to: string) => !FILES[id]?.menuOnly && isKnown(id, name, to)
 export const isSetTo = (now: string | undefined, to: string) => now === withoutSide(to)
 
+// As Helldivers 2 writes them
+const lineOf = (level: Level) => (Array.isArray(level) ? `[\n${level.map((one) => `\t\t${one}\n`).join('')}\t]` : String(level))
+
 // The file with some settings changed. null: back to yours.
 export function changed(id: string, file: GameFile, wanted: Record<string, string | null>) {
   const { custom, along = {}, menuOnly } = FILES[id]
@@ -140,15 +153,23 @@ export function changed(id: string, file: GameFile, wanted: Record<string, strin
   const [values, before] = [valuesOf(file.text), stillThere(id, file)]
   const changes = { ...before }
   const words: Record<string, string> = {}
+  const yoursOf = (key: string) => before[key]?.before ?? values.get(key)
+  const put = (key: string, yours: string, set: string) => {
+    words[key] = set
+    delete changes[key]
+    if (set !== yours) changes[key] = { before: yours, set }
+  }
   const others = Object.keys(wanted).map((name) => wanted[name] !== null && along[name])
   for (const [name, to] of Object.entries({ ...Object.assign({}, ...others), ...wanted } as typeof wanted)) {
     const setting = wordsOf(id, name)
-    const yours = setting && (before[setting.key]?.before ?? values.get(setting.key))
+    const yours = setting && yoursOf(setting.key)
     const set = to === null ? yours : setting && wordIn(setting.words, to)
     if (!setting || !yours || !set) continue
-    words[setting.key] = set
-    delete changes[setting.key]
-    if (set !== yours) changes[setting.key] = { before: yours, set }
+    put(setting.key, yours, set)
+    for (const [key, levels] of Object.entries(FILES[id].with?.[setting.key] ?? {})) {
+      const mine = yoursOf(key)
+      if (mine) put(key, mine, set === yours ? mine : lineOf(levels[Number(set)]))
+    }
   }
   if (Object.keys(changes).length) for (const key of Object.keys(custom)) if (values.has(key)) words[key] = custom[key]
   // fresh: nothing of SyncR's is in the file now, so it's worth a new backup
@@ -216,7 +237,7 @@ export function bestOf(id: string, { name, to }: GameSetting) {
 }
 
 // Values that don't go from "less work" to "more work" for the graphics card
-const NO_ORDER = /DLSS|API/
+const NO_ORDER = /DLSS|API|Renderer/
 
 // Lower (-1) or higher (1) than what it's set to; 0: can't be said
 export function stepTo(id: string, name: string, now: string, to: string) {

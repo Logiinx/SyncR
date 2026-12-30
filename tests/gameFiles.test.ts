@@ -227,6 +227,42 @@ test('name=value lines: only the asked one, to the letter', () => {
   expect(() => withValues(HOGWARTS, { missing: '1' })).toThrow()
 })
 
+const HELLDIVERS = 'version = 15\nrender_settings = {\n\tshadows = 4\n\tview_distance = "ultra"\n\tterrain_quality = 2\n\tlast_slice_subdivisions = 1\n\tsun_shadow_map_filter_quality = "high"\n\tsun_shadow_map_size = [\n\t\t4096\n\t\t4096\n\t]\n\tmax_num_shadow_casters = 4\n\tgraphics_preset = 3\n\tshadows_x = 4\n}\nfov = 66\n'
+
+test('Helldivers 2: a setting takes along the lines the game changes with it, there and back', () => {
+  const start = file(HELLDIVERS.replace('graphics_preset = 3', 'graphics_preset = 4'))
+  expect(settingsIn('helldivers2', start).used).toEqual({ 'Shadow Quality': 'Ultra', 'Render Distance': 'Ultra', 'Terrain Quality': 'High' })
+  const one = click('helldivers2', start, { 'Shadow Quality': 'Medium' })
+  // Not the ones this file doesn't have
+  expect(one.text).toBe(start.text.replace('shadows = 4', 'shadows = 2').replace('subdivisions = 1', 'subdivisions = 2').replace('filter_quality = "high"', 'filter_quality = "medium"').replaceAll('4096', '1024').replace('casters = 4', 'casters = 2'))
+  expect(settingsIn('helldivers2', one).current['Shadow Quality']).toBe('Ultra')
+  const two = click('helldivers2', one, { 'Shadow Quality': 'High' })
+  expect(valuesOf(two.text).get('sun_shadow_map_size')).toBe('[\n\t\t2048\n\t\t2048\n\t]')
+  for (const back of [null, 'Ultra']) expect(click('helldivers2', two, { 'Shadow Quality': back })).toEqual(start)
+  // Its preset goes on Custom
+  expect(valuesOf(click('helldivers2', file(HELLDIVERS), { 'Render Distance': 'High' }).text).get('graphics_preset')).toBe('4')
+})
+
+test('Helldivers 2: a setting changed in the game since takes its lines along too', () => {
+  const start = file(HELLDIVERS.replace('graphics_preset = 3', 'graphics_preset = 4'))
+  const one = click('helldivers2', start, { 'Shadow Quality': 'Medium' })
+  // Set to Low there: the lines that stay as SyncR set them are yours now
+  const played = { ...one, text: one.text.replace('shadows = 2', 'shadows = 1').replace('casters = 2', 'casters = 0') }
+  const back = click('helldivers2', played, { 'Shadow Quality': 'High' }, { 'Shadow Quality': null })
+  expect(back.text).toBe(played.text)
+  expect(back.changes).toEqual({})
+})
+
+test('Path of Exile 2 and Phantom Blade Zero: words and numbers', () => {
+  const poe2 = '\uFEFF[DISPLAY]\r\nrenderer_type=DirectX12\r\nshadow_type=Low\r\ntexture_quality=Medium\r\nlight_quality=1\r\nscreenspace_effects_resolution=2\r\nuse_dynamic_resolution=false\r\n'
+  expect(usedIn('poe2', poe2)).toEqual({ Renderer: 'DirectX 12', 'Shadow Quality': 'Low', 'Texture Quality': 'Medium', 'Number of Lights': 'Medium', 'Sun Shadow Quality': 'High', 'Dynamic Resolution': 'Off' })
+  expect(click('poe2', file(poe2), { 'Texture Quality': 'High' }).text).toBe(poe2.replace('Medium', 'TextureQualityHigh'))
+  expect(stepTo('poe2', 'Renderer', 'DirectX 12', 'Vulkan')).toBe(0)
+  const phantom = '[GraphicsQualitySettings]\r\nr.GraphicsQuality=2\r\ngq.ShadowQualityLevel=4\r\ngq.HairQualityLevel=1\r\n[/Script/ProjectPBZ.PBZSettingsLocal]\r\nGraphicsQualityLevel=2\r\n'
+  expect(usedIn('phantom', phantom)).toEqual({ 'Shadow Quality': 'Ultra', 'High-Quality Hair': 'On' })
+  expect(click('phantom', file(phantom), { 'Shadow Quality': 'High' }).text).toBe(phantom.replaceAll('=2', '=-1').replace('Level=4', 'Level=2'))
+})
+
 test('only what the list says is changed, never by a guess', () => {
   const start = file(RDR2)
   expect(canSet('rdr2', 'NVIDIA DLSS', 'Balanced')).toBe(false)
