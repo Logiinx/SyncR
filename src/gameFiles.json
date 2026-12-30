@@ -1,5 +1,6 @@
 {
   "eldenring": {
+    "custom": { "QualitySetting": "CUSTOM" },
     "words": { "DISABLE": "Off", "LOW": "Low", "MEDIUM": "Medium", "HIGH": "High", "MAX": "Maximum" },
     "keys": {
       "Ray Tracing Quality": "RaytracingQuality",
@@ -20,6 +21,7 @@
     }
   },
   "sekiro": {
+    "custom": { "QualitySetting": "CUSTOM" },
     "words": { "DISABLE": "Off", "LOW": "Low", "MEDIUM": "Medium", "HIGH": "High", "MAX": "Max" },
     "keys": {
       "Texture Quality": "TextureQuality",
@@ -37,6 +39,7 @@
     }
   },
   "cyberpunk": {
+    "custom": { "QuickPresets": "Custom" },
     "words": { "Off": "Off", "Low": "Low", "Medium": "Medium", "High": "High", "Ultra": "Ultra", "Insane": "Psycho" },
     "keys": {
       "Contact Shadow": ["ContactShadows", { "false": "Off", "true": "On" }],
@@ -54,6 +57,15 @@
     }
   },
   "rdr2": {
+    "custom": { "locked": "false" },
+    "along": {
+      "Near Volumetric Resolution": { "Volumetrics Quality": "Custom" },
+      "Far Volumetric Resolution": { "Volumetrics Quality": "Custom" },
+      "Volumetric Lighting Quality": { "Volumetrics Quality": "Custom" },
+      "Water Refraction Quality": { "Water Quality": "Custom" },
+      "Water Reflection Quality": { "Water Quality": "Custom" }
+    },
+    "onlyShown": ["NVIDIA DLSS"],
     "words": { "kSettingLevel_Low": "Low", "kSettingLevel_Medium": "Medium", "kSettingLevel_High": "High", "kSettingLevel_Ultra": "Ultra", "kSettingLevel_Custom": "Custom" },
     "keys": {
       "Texture Quality": "textureQuality",

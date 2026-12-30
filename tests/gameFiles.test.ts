@@ -1,24 +1,26 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { currentOf, detailsOf, differs, FILES, readCurrent, stepTo, valuesOf } from '../src/gameFiles'
+import { bestOf, canSet, changed, detailsOf, differs, FILES, readFile, setInFile, settingsIn, stepTo, valuesOf, withValues, type GameFile } from '../src/gameFiles'
 import { loadList, settingsOf, type GameSetting } from '../src/gameSettings'
 
 vi.mock('../src/i18n', () => ({})) // needs a page
-const pc = vi.hoisted(() => ({ app: true, text: null as string | null | Error, asked: [] as unknown[] }))
+const pc = vi.hoisted(() => ({ app: true, file: null as unknown, asked: [] as [string, Record<string, unknown>][], written: [] as unknown[] }))
 vi.mock('../src/platform', () => ({ isPcApp: () => pc.app }))
 vi.mock('../src/invoke', () => ({
-  invoke: async (command: string, args: unknown) => {
+  invoke: async (command: string, args: Record<string, unknown>) => {
     pc.asked.push([command, args])
-    if (pc.text instanceof Error) throw pc.text
-    return pc.text
+    if (pc.file instanceof Error) throw pc.file
+    return command === 'game_settings_write' ? pc.written.shift() : pc.file
   },
 }))
 
 // What a game is set to now, from its own settings file
 
-beforeEach(() => Object.assign(pc, { app: true, text: null, asked: [] }))
+beforeEach(() => Object.assign(pc, { app: true, file: null, asked: [], written: [] }))
 
 const list = await loadList()
 const game = (id: string) => list.find((one) => one.id === id)!
+const file = (text: string, changes: GameFile['changes'] = {}): GameFile => ({ text, open: false, saved: null, changes })
+const usedIn = (id: string, text: string) => settingsIn(id, file(text)).used
 const setting = (name: string, ...to: string[]): GameSetting => ({ name, from: '', to: to.map((text) => ({ text, tested: true })) })
 
 const SEKIRO = `<?xml version="1.0" encoding="utf-16"?>\r\n<config>\r\n  <ScreenMode>FULLSCREEN</ScreenMode>\r\n  <QualitySetting>MAX</QualitySetting>\r\n  <TextureQuality>MAX</TextureQuality>\r\n  <Antialiasing>ON</Antialiasing>\r\n  <SSAO> HIGH </SSAO>\r\n  <MotionBlur>DISABLE</MotionBlur>\r\n  <ShadowQuality>NEW_WORD</ShadowQuality>\r\n</config>`
@@ -47,35 +49,35 @@ const CYBERPUNK = JSON.stringify({
 })
 
 test('each way a game writes its settings', () => {
-  expect(currentOf('sekiro', SEKIRO)).toEqual({ 'Texture Quality': 'Max', 'Antialiasing Application': 'On', SSAO: 'High', 'Motion Blur': 'Off' }) // a word that isn't known: left out
-  expect(currentOf('rdr2', RDR2)).toEqual({ 'Tessellation Quality': 'High', 'Shadow Quality': 'Medium', 'Anisotropic Filtering': '16x', 'NVIDIA DLSS': 'Quality', 'Graphics API': 'Vulkan', 'Long Shadows': 'Off' })
-  expect(currentOf('cyberpunk', CYBERPUNK)).toEqual({ 'Contact Shadow': 'On', Anisotropy: '16', 'Screen Space Reflections': 'Psycho', 'Ambient Occlusion': 'Low' }) // there twice with two values: left out
+  expect(usedIn('sekiro', SEKIRO)).toEqual({ 'Texture Quality': 'Max', 'Antialiasing Application': 'On', SSAO: 'High', 'Motion Blur': 'Off' }) // a word that isn't known: left out
+  expect(usedIn('rdr2', RDR2)).toEqual({ 'Tessellation Quality': 'High', 'Shadow Quality': 'Medium', 'Anisotropic Filtering': '16x', 'NVIDIA DLSS': 'Quality', 'Graphics API': 'Vulkan', 'Long Shadows': 'Off' })
+  expect(usedIn('cyberpunk', CYBERPUNK)).toEqual({ 'Contact Shadow': 'On', Anisotropy: '16', 'Screen Space Reflections': 'Psycho', 'Ambient Occlusion': 'Low' }) // there twice with two values: left out
 })
 
 test('a word of JavaScript’s own is no value', () => {
-  expect(currentOf('sekiro', '<SSAO>constructor</SSAO><MotionBlur>toString</MotionBlur>')).toEqual({})
+  expect(usedIn('sekiro', '<SSAO>constructor</SSAO><MotionBlur>toString</MotionBlur>')).toEqual({})
   expect([...valuesOf('<a>1</a><b value="2"/><c><d>3</d></c><e value=""/>')]).toEqual([['a', '1'], ['b', '2'], ['d', '3'], ['e', '']])
 })
 
 test('nothing to show: another device, a game not known or not there, a file that can’t be read', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  pc.text = SEKIRO
-  expect((await readCurrent('sekiro'))?.SSAO).toBe('High')
-  expect(pc.asked).toEqual([['game_settings_text', { id: 'sekiro' }]])
-  expect(await readCurrent('witcher')).toBeNull()
+  pc.file = file(SEKIRO)
+  expect(await readFile('sekiro')).toBe(pc.file)
+  expect(pc.asked).toEqual([['game_settings_read', { id: 'sekiro' }]])
+  expect(await readFile('witcher')).toBeNull()
   pc.app = false
-  expect(await readCurrent('sekiro')).toBeNull()
+  expect(await readFile('sekiro')).toBeNull()
   expect(pc.asked).toHaveLength(1) // not even asked
   pc.app = true
-  for (const text of [null, '', 'something else', '<config></config>']) {
-    pc.text = text
-    expect(await readCurrent('sekiro')).toBeNull()
+  for (const one of [null, file(''), file('something else'), file('<config></config>')]) {
+    pc.file = one
+    expect(await readFile('sekiro')).toBeNull()
   }
   expect(warn).not.toHaveBeenCalled()
-  pc.text = new Error('locked')
-  expect(await readCurrent('sekiro')).toBeNull()
-  pc.text = '{ half a file'
-  expect(await readCurrent('cyberpunk')).toBeNull()
+  pc.file = new Error('locked')
+  expect(await readFile('sekiro')).toBeNull()
+  pc.file = file('{ half a file')
+  expect(await readFile('cyberpunk')).toBeNull()
   expect(warn).toHaveBeenCalledTimes(2)
   warn.mockRestore()
 })
@@ -123,10 +125,10 @@ test('the games read: every setting is one of the list’s, once, with the list�
 })
 
 test('all a window needs, Nightreign’s being Elden Ring’s', async () => {
-  pc.text = '<SSAO>MAX</SSAO><RaytracingQuality>LOW</RaytracingQuality>'
-  const { settings, tips, now } = await detailsOf(game('nightreign'))
+  pc.file = file('<SSAO>MAX</SSAO><RaytracingQuality>LOW</RaytracingQuality>')
+  const { settings, tips, file: read } = await detailsOf(game('nightreign'))
   expect(settings.name).toBe('Elden Ring Nightreign')
-  expect(now?.SSAO).toBe('Maximum')
+  expect(settingsIn('nightreign', read!).used.SSAO).toBe('Maximum')
   expect(settings.rows.map(([name]) => name)).toEqual(game('eldenring').rows.map(([name]) => name).filter((name) => name !== 'Ray Tracing Quality'))
   expect(settings.setups.every(({ fps }) => fps === null)).toBe(true) // not tested in it
   const names = settings.rows.map(([name]) => name)
@@ -134,4 +136,109 @@ test('all a window needs, Nightreign’s being Elden Ring’s', async () => {
   expect(tips.length).toBeGreaterThan(0)
   for (const [about] of tips) expect([...names, 'Ray Tracing Quality']).toContain(about)
   expect((await detailsOf(game('eldenring'))).tips.length).toBeGreaterThan(tips.length)
+})
+
+// Several clicks one after the other, as the window does
+function click(id: string, now: GameFile, ...clicks: Record<string, string | null>[]) {
+  return clicks.reduce((last, wanted) => {
+    const { text, changes } = changed(id, last, wanted)
+    return { ...last, text, changes }
+  }, now)
+}
+
+test('a click sets the game, a click on yours goes back, to the letter', () => {
+  const start = file(SEKIRO.replace('>MAX</Quality', '>CUSTOM</Quality'))
+  const one = click('sekiro', start, { SSAO: 'Medium' })
+  expect(one.text).toBe(start.text.replace('<SSAO> HIGH </SSAO>', '<SSAO>MEDIUM</SSAO>'))
+  expect(settingsIn('sekiro', one)).toMatchObject({ used: { SSAO: 'Medium', 'Texture Quality': 'Max' }, current: { SSAO: 'High', 'Texture Quality': 'Max' } })
+  const two = click('sekiro', one, { SSAO: 'Low' }, { 'Texture Quality': 'High' })
+  expect(settingsIn('sekiro', two)).toMatchObject({ used: { SSAO: 'Low', 'Texture Quality': 'High' }, current: { SSAO: 'High', 'Texture Quality': 'Max' } })
+  const back = click('sekiro', two, { SSAO: null, 'Texture Quality': null })
+  expect(back).toEqual({ ...start, text: start.text.replace(' HIGH ', 'HIGH') })
+  // Yours picked as the recommended one: nothing of SyncR's is left either
+  expect(click('sekiro', one, { SSAO: 'High' }).changes).toEqual({})
+})
+
+test('a backup only when nothing of SyncR’s is in the file', () => {
+  const start = file(SEKIRO)
+  expect(changed('sekiro', start, { SSAO: 'Low' }).fresh).toBe(true)
+  const one = click('sekiro', start, { SSAO: 'Low' })
+  expect(changed('sekiro', one, { 'Texture Quality': 'High' }).fresh).toBe(false)
+  expect(changed('sekiro', click('sekiro', one, { SSAO: null }), { SSAO: 'Low' }).fresh).toBe(true)
+  expect(changed('sekiro', { ...one, text: one.text.replace('LOW', 'MAX') }, { SSAO: 'Low' }).fresh).toBe(true)
+})
+
+test('changed in the game since: that one is yours now', () => {
+  const one = click('sekiro', file(SEKIRO), { SSAO: 'Low', 'Texture Quality': 'High' })
+  const played = { ...one, text: one.text.replace('<SSAO>LOW', '<SSAO>MAX') }
+  expect(settingsIn('sekiro', played)).toMatchObject({ used: { SSAO: 'Max', 'Texture Quality': 'High' }, current: { SSAO: 'Max', 'Texture Quality': 'Max' } })
+  // Set again: back is what the game had
+  const again = click('sekiro', played, { SSAO: 'Low' })
+  expect(settingsIn('sekiro', again).current.SSAO).toBe('Max')
+  expect(settingsIn('sekiro', click('sekiro', again, { SSAO: null })).used.SSAO).toBe('Max')
+  // One of the game's presets picked there: all are yours, also one that has the same value
+  const preset = { ...one, text: one.text.replace('<QualitySetting>CUSTOM', '<QualitySetting>HIGH') }
+  expect(settingsIn('sekiro', preset).current).toEqual(settingsIn('sekiro', preset).used)
+  expect(changed('sekiro', preset, { SSAO: 'Medium' })).toMatchObject({ fresh: true, changes: { SSAO: { before: 'LOW', set: 'MEDIUM' } } })
+})
+
+test('the preset goes on Custom, or the game may not use the change', () => {
+  expect(valuesOf(click('sekiro', file(SEKIRO), { SSAO: 'Low' }).text).get('QualitySetting')).toBe('CUSTOM')
+  expect(valuesOf(click('rdr2', file(RDR2), { 'Shadow Quality': 'High' }).text).get('locked')).toBe('false')
+  const presets = CYBERPUNK.replace('"data":[', '"data":[{"options":[{"name":"QuickPresets","value":"Ultra","index":4}]},')
+  expect(click('cyberpunk', file(presets), { 'Ambient Occlusion': 'Medium' }).text).toContain('{"name":"QuickPresets","value":"Custom","index":0}')
+  // Nothing changed: left alone
+  expect(click('sekiro', file(SEKIRO), { SSAO: 'High' }).text).toContain('<QualitySetting>MAX')
+})
+
+test('Red Dead 2: the water’s own settings only count when Water Quality is on Custom', () => {
+  const start = file('<a><waterQuality>kSettingLevel_High</waterQuality><waterRefractionQuality>kSettingLevel_High</waterRefractionQuality></a>')
+  const one = click('rdr2', start, { 'Water Refraction Quality': 'Medium' })
+  expect(settingsIn('rdr2', one)).toEqual({ used: { 'Water Quality': 'Custom', 'Water Refraction Quality': 'Medium' }, current: { 'Water Quality': 'High', 'Water Refraction Quality': 'High' } })
+  expect(settingsIn('rdr2', click('rdr2', one, { 'Water Refraction Quality': null })).used).toEqual({ 'Water Quality': 'Custom', 'Water Refraction Quality': 'High' })
+  expect(click('rdr2', one, { 'Water Refraction Quality': null, 'Water Quality': null })).toEqual(start)
+})
+
+test('only what the list says is changed, never by a guess', () => {
+  const start = file(RDR2)
+  expect(canSet('rdr2', 'NVIDIA DLSS', 'Balanced')).toBe(false)
+  expect(canSet('rdr2', 'Soft Shadows', 'Off')).toBe(false) // its word isn't known
+  expect(canSet('witcher', 'Shadow Quality', 'High')).toBe(false)
+  expect(canSet('sekiro', 'Shadow Quality', 'Medium or above')).toBe(true)
+  expect(valuesOf(click('sekiro', file(SEKIRO), { SSAO: 'Medium or above' }).text).get('SSAO')).toBe('MEDIUM')
+  for (const wanted of [{ Unknown: 'High' }, { 'Shadow Quality': 'Extreme' }, { 'Shadow Quality': null }, { 'Reflection MSAA': 'Off' }, {}]) expect(click('rdr2', start, wanted as Record<string, string | null>)).toEqual(start)
+  // Not in the game's own list of values, or a file with another shape: refused, nothing written
+  expect(() => withValues('{"data":[{"name":"SSR","value":"Low","index":0,"values":["Low","High"]}]}', { SSR: 'Ultra' })).toThrow()
+  expect(() => withValues('{"data":[{"value":"Low","name":"SSR"}]}', { SSR: 'High' })).toThrow()
+  expect(() => withValues('<a>1</a>', { b: '2' })).toThrow()
+  expect(withValues('{"data":[{"name":"SSR","value":"Low","default":1.50,"index":0,"values":["Low","High"]}]}', { SSR: 'High' })).toBe('{"data":[{"name":"SSR","value":"High","default":1.50,"index":1,"values":["Low","High"]}]}')
+  expect(withValues('<ab>1</ab><a>1</a><a value="1" />', { a: '$2' })).toBe('<ab>1</ab><a>$2</a><a value="$2" />')
+})
+
+test('the one set by “All recommended”: the tested one it can write', () => {
+  const one = (name: string, ...to: [string, boolean][]) => bestOf('rdr2', { name, from: '', to: to.map(([text, tested]) => ({ text, tested })) })
+  expect(one('Shadow Quality', ['High', false], ['Ultra', true])).toBe('Ultra')
+  expect(one('Soft Shadows', ['Off', true], ['Ultra', false])).toBe('Ultra')
+  expect(one('NVIDIA DLSS', ['Quality', true])).toBeUndefined()
+  expect(one('Shadow Quality')).toBeUndefined()
+})
+
+test('written by Rust: the file changed meanwhile is tried once more, on what is there now', async () => {
+  const [start, newer] = [file('<SSAO>MAX</SSAO><ShadowQuality>MAX</ShadowQuality>'), file('<SSAO>MAX</SSAO><ShadowQuality>LOW</ShadowQuality>')]
+  const done = file('<SSAO>LOW</SSAO><ShadowQuality>LOW</ShadowQuality>', { SSAO: { before: 'MAX', set: 'LOW' } })
+  pc.written = [{ file: newer, refused: 'changed' }, { file: done, refused: null }]
+  expect(await setInFile('sekiro', start, { SSAO: 'Low' })).toEqual({ file: done, refused: null })
+  expect(pc.asked).toEqual([
+    ['game_settings_write', { id: 'sekiro', was: start.text, text: '<SSAO>LOW</SSAO><ShadowQuality>MAX</ShadowQuality>', changes: done.changes, fresh: true }],
+    ['game_settings_write', { id: 'sekiro', was: newer.text, text: done.text, changes: done.changes, fresh: true }],
+  ])
+  pc.written = [{ file: { ...start, open: true }, refused: 'open' }]
+  expect(await setInFile('sekiro', start, { SSAO: 'Low' })).toMatchObject({ refused: 'open', file: { open: true } })
+  pc.written = [{ file: null, refused: 'changed' }]
+  expect(await setInFile('sekiro', start, { SSAO: 'Low' })).toEqual({ refused: 'changed', file: null })
+  expect(pc.asked).toHaveLength(4)
+  // The one in use: nothing to write
+  expect(await setInFile('sekiro', start, { SSAO: 'Max' })).toEqual({ refused: null, file: start })
+  expect(await setInFile('sekiro', start, { SSAO: null })).toEqual({ refused: null, file: start })
+  expect(pc.asked).toHaveLength(4)
 })

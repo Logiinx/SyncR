@@ -11274,7 +11274,58 @@ button {
 
 /* What it's set to now is known (mockup game-settings-now.html): room for two values with their arrows */
 .with-current > :is(.game-settings-head, .game-setting) {
-  grid-template-columns: minmax(0, 1fr) 96px 196px;
+  grid-template-columns: minmax(0, 1fr) 102px 196px;
+}
+
+/* Values that aren't buttons start where the buttons' words do */
+.with-current > .game-settings-head > span + span,
+.with-current > .game-setting > span + span:not(:has(> span > .game-value)) {
+  padding-left: 10px;
+}
+
+.with-current > .game-setting {
+  align-items: center;
+  min-height: 38px;
+  padding-block: 5px;
+}
+
+/* Your value or a recommended one: a click sets the game to it. Blue: in use. */
+.game-value {
+  justify-self: start;
+  padding: 2px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-gray);
+  white-space: nowrap;
+}
+
+.game-value:hover:not(:disabled, .on) {
+  border-color: var(--text-dim);
+  color: var(--text);
+}
+
+.game-value.on {
+  border-color: var(--accent-edge);
+  background: var(--accent);
+  color: var(--text);
+  cursor: default;
+}
+
+/* The game runs */
+.game-value:disabled {
+  border-color: var(--border);
+  color: var(--text-off);
+  cursor: default;
+}
+
+.game-value.on:disabled {
+  background: color-mix(in srgb, var(--accent) 45%, var(--bg-overlay));
+  color: var(--text-gray);
+}
+
+.game-value:disabled > span {
+  color: inherit;
 }
 
 .game-settings-head {
@@ -11320,11 +11371,11 @@ button {
   color: var(--text-gray);
 }
 
-.game-setting .lower {
+:is(.game-setting, .game-settings-foot) .lower {
   color: var(--text-green);
 }
 
-.game-setting .higher {
+:is(.game-setting, .game-settings-foot) .higher {
   color: var(--text-orange);
 }
 
@@ -11366,6 +11417,40 @@ button {
 .dialog .game-settings-list > p {
   margin: 10px 6px 8px;
   font-size: 0.85em;
+}
+
+/* All of them at once, and the backup: always there, under the list */
+.game-settings-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 9px 20px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  line-height: 18px;
+}
+
+.game-settings-foot.with-current {
+  min-height: 58px;
+  color: var(--text);
+}
+
+.game-settings-foot > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.game-settings-foot small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  line-height: 16px;
+}
+
+.game-settings-foot .problem {
+  color: var(--error);
 }
 
 /* "Add app…" (AddAppWindow.tsx, mockup add-app-window.html B): a search box, the running apps on

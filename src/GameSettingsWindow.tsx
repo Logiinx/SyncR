@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { ICON_SIZES, type Icons } from './appIcons'
 import { AppIcon } from './AppRuleLine'
 import CloseButton from './CloseButton'
 import { gameName, type CoachGame } from './coach'
-import { detailsOf, differs, readCurrent, stepTo, type Current, type GameDetails } from './gameFiles'
+import { clockTime, nearDay, shortDate } from './dates'
+import { bestOf, canSet, detailsOf, differs, FILES, isSetTo, readFile, setInFile, settingsIn, stepTo, type Current, type GameDetails, type GameFile, type Refused } from './gameFiles'
 import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipText, tipTitle, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
 import { percentText, plural, t } from './i18n'
 import { openLink } from './links'
@@ -16,8 +17,9 @@ import Window from './Window'
 // What to choose in a game's own settings (PC; user, 2026-12-29, mockup .claude/mockups/game-settings.html,
 // B), from savemyframes.com (gameSettings.ts): a row under the game in Settings → Performance overlay → Your
 // games, only when it's one of the site's, which opens a window: every setting, in the order of the game's menu.
-// What yours is set to now stands beside it when SyncR can read the game's file (gameFiles.ts; 2026-12-30,
-// mockup game-settings-now.html), else what the highest settings have.
+// What yours is set to stands beside it when SyncR can read the game's file (gameFiles.ts; 2026-12-30, mockup
+// game-settings-now.html), else what the highest settings have. Yours and the recommended one: a click sets the
+// game to that one straight away, the blue one is in use.
 // All the site's games, played or not: KnownGames.tsx.
 
 export default function RecommendedSettings({ game, color }: { game: CoachGame; color: string }) {
@@ -75,14 +77,9 @@ export const WINDOW_CLASS = 'dialog game-settings' // i18n-ok
 const SettingsWindow = (shown: Shown) => <Window className={WINDOW_CLASS} label={windowLabel(shown.name)} onClose={shown.onClose}><SettingsContent {...shown} /></Window>
 
 // What the window has in it
-export function SettingsContent({ name, icons, color, settings, tips, now: first, onBack, onClose }: Shown) {
-  const [now, setNow] = useState(first)
-  // Back from the game: maybe changed there. Not readable at that moment: what was read before stays.
-  useEffect(() => {
-    const look = () => void readCurrent(settings.id).then((read) => read && setNow(read))
-    window.addEventListener('focus', look)
-    return () => window.removeEventListener('focus', look)
-  }, [settings.id])
+export function SettingsContent({ name, icons, color, settings, tips, file: first, onBack, onClose }: Shown) {
+  const { file, problem, set } = useGameFile(settings.id, first)
+  const now = file && settingsIn(settings.id, file)
   const [picked, setPicked] = useState({ profile: settings.setups[0].profile, ray: settings.setups[0].ray })
   const { profiles, rays } = profilesOf(settings)
   const setup = setupFor(settings, picked.profile, picked.ray)
@@ -142,7 +139,7 @@ export function SettingsContent({ name, icons, color, settings, tips, now: first
           </div>
         ))}
         <div className="game-settings-head">
-          <b>{now ? differText(settings.id, rows, now) : t('Set {highest}, then change {n} of {all}', { highest: settings.base, n: rows.filter(isChange).length, all: rows.length })}</b>
+          <b>{now ? differText(settings.id, rows, now.current) : t('Set {highest}, then change {n} of {all}', { highest: settings.base, n: rows.filter(isChange).length, all: rows.length })}</b>
           <span>{t('Setting')}</span>
           <span>{now ? t('Current|setting') : t('Highest|setting')}</span>
           <span>{t('Recommended|setting')}</span>
@@ -153,7 +150,8 @@ export function SettingsContent({ name, icons, color, settings, tips, now: first
             key={`${row.name} ${rows.slice(0, index).filter(({ name }) => name === row.name).length}`}
             game={settings.id}
             setting={row}
-            current={now}
+            now={now}
+            onSet={file?.open ? undefined : set}
             dot={hasDot(row, index)}
             tip={rows.findIndex(({ name }) => name === row.name) === index ? tips.find(([about]) => about === row.name) : undefined}
           />
@@ -164,7 +162,121 @@ export function SettingsContent({ name, icons, color, settings, tips, now: first
           </button>
         </p>
       </div>
+      <Foot game={settings.id} rows={rows} file={file} now={now} problem={problem} onSet={set} />
     </>
+  )
+}
+
+// The game's file, read again every 2 s and when you come back to SyncR (changed in the game, the game closed), and
+// changed. One at a time: a click right after another one starts from what that one wrote.
+function useGameFile(game: string, first: GameFile | null) {
+  const [file, setFile] = useState(first)
+  const [problem, setProblem] = useState<Refused | 'failed' | null>(null)
+  const latest = useRef(first)
+  const last = useRef<Promise<unknown>>(Promise.resolve())
+  const keep = (read: GameFile | null) => {
+    if (!read || JSON.stringify(read) === JSON.stringify(latest.current)) return
+    latest.current = read
+    setFile(read)
+  }
+
+  useEffect(() => {
+    if (!FILES[game]) return
+    let works = !!latest.current
+    const look = () => {
+      last.current = last.current.then(async () => {
+        const read = await readFile(game)
+        works = !!read // it can't be read: only tried again when you come back, what was read before stays
+        keep(read)
+      })
+    }
+    const timer = setInterval(() => works && !document.hidden && look(), 2000)
+    window.addEventListener('focus', look)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', look)
+    }
+  }, [game])
+
+  const set = (wanted: Record<string, string | null>) => {
+    last.current = last.current.then(async () => {
+      if (!latest.current) return
+      try {
+        const { file, refused } = await setInFile(game, latest.current, wanted)
+        keep(file)
+        setProblem(refused)
+      } catch (error) {
+        console.error('Changing a game’s settings:', error)
+        setProblem('failed')
+      }
+    })
+  }
+  return { file, problem, set }
+}
+
+interface FootProps {
+  game: string
+  rows: GameSetting[]
+  file: GameFile | null
+  now: ReturnType<typeof settingsIn> | null
+  problem: Refused | 'failed' | null
+  onSet: (wanted: Record<string, string | null>) => void
+}
+
+// All of them at once, and the backup
+function Foot({ game, rows, file, now, problem, onSet }: FootProps) {
+  if (!file || !now) return <div className="game-settings-foot">{FILES[game] ? t('This game’s settings aren’t on this PC') : t('SyncR can’t read this game’s settings yet')}</div>
+  const { used, current } = now
+  const changed = Object.keys(used).filter((name) => used[name] !== current[name])
+  const best = rows.flatMap((row) => {
+    const to = row.note === 'taste' ? undefined : bestOf(game, row)
+    return to ? [{ row, to }] : []
+  })
+  const toSet = best.filter(({ row }) => differs(game, row, used[row.name]))
+  const steps = best.filter(({ row }) => differs(game, row, current[row.name])).map(({ row, to }) => stepTo(game, row.name, current[row.name], to))
+  const [lower, higher] = [-1, 1].map((step) => steps.filter((one) => one === step).length)
+  const day = file.saved && nearDay(file.saved)
+  const backup = file.saved
+    ? t('Backup made {when}', { when: day ? `${day.toLowerCase()}, ${clockTime(file.saved)}` : shortDate(file.saved) })
+    : t('A backup is made before the first change')
+  const problems = {
+    open: '', // the game runs, which is said already
+    changed: t('The game changed its file meanwhile. Try again.'),
+    readonly: t('Not changed: its settings file is read-only'),
+    failed: t('Couldn’t change its settings file'),
+  }
+  return (
+    <div className="game-settings-foot with-current">
+      {file.open ? (
+        <span>
+          {t('Close the game to change its settings')}
+          <small>{t('The game would write its own over them')}</small>
+        </span>
+      ) : (
+        <span>
+          {problem && problems[problem] ? (
+            <span className="problem">{problems[problem]}</span>
+          ) : changed.length > 0 ? (
+            plural(changed.length, '{n} changed|setting', '{n} changed|settings')
+          ) : (
+            lower + higher > 0 && (
+              <>
+                {t('Recommended:')}
+                {lower > 0 && <> <span className="lower">↓</span> {t('{n} lower', { n: lower })}</>}
+                {higher > 0 && <> <span className="higher">↑</span> {t('{n} higher', { n: higher })}</>}
+              </>
+            )
+          )}
+          <small>{backup}</small>
+        </span>
+      )}
+      <button type="button" className="setting-button" disabled={file.open || !changed.length} onClick={() => onSet(Object.fromEntries(changed.map((name) => [name, null])))}>
+        {t('All current')}
+      </button>
+      <button type="button" className="setting-button" disabled={file.open || !toSet.length} onClick={() => onSet(Object.fromEntries(toSet.map(({ row, to }) => [row.name, to])))}>
+        {t('All recommended')}
+      </button>
+    </div>
   )
 }
 
@@ -175,49 +287,69 @@ function differText(game: string, rows: GameSetting[], now: Current) {
   return n || read.length < rows.length ? plural(n, '{n} of {all} differs', '{n} of {all} differ', { all: read.length }) : t('All as recommended')
 }
 
-// current: what the game is set to now. null: not known, its highest settings stand there instead.
-function SettingLine({ game, setting, current, dot, tip }: { game: string; setting: GameSetting; current: Current | null; dot: boolean; tip?: GameTip }) {
+interface LineProps {
+  game: string
+  setting: GameSetting
+  now: ReturnType<typeof settingsIn> | null // null: not known, its highest settings stand there instead
+  onSet?: (wanted: Record<string, string | null>) => void // none: the game runs
+  dot: boolean
+  tip?: GameTip
+}
+
+function SettingLine({ game, setting, now, onSet, dot, tip }: LineProps) {
   const { name, from, to, note } = setting
-  const now = current?.[name]
-  const toChange = !current ? isChange(setting) : now === undefined ? to.length > 0 : differs(game, setting, now)
+  const [current, used] = [now?.current[name], now?.used[name]]
+  const toChange = !now ? isChange(setting) : current === undefined ? to.length > 0 : differs(game, setting, current)
+  // Changed for the other profile: it stays changeable here
+  const buttons = current !== undefined && (toChange || used !== current) && to.some(({ text }) => canSet(game, name, text))
+  const value = (text: string, set: string | null, on: boolean) => (
+    <Value on={on} step={set === null || current === undefined ? 0 : stepTo(game, name, current, text)} onClick={onSet && (() => onSet({ [name]: set }))}>
+      {text}
+    </Value>
+  )
   return (
     <div className="game-setting">
       <span>
         {name}
         {dot && <i title={t('Not the same in Quality and Performance')} />}
       </span>
-      {!current ? (
+      {!now ? (
         <span className="dim">{toChange && (from || '–')}</span>
-      ) : now === undefined ? (
+      ) : current === undefined ? (
         <span className="dim" title={t('SyncR can’t read this one')}>–</span>
+      ) : buttons ? (
+        value(current, null, used === current)
       ) : (
-        <span className={toChange ? undefined : 'dim'}>{now}</span>
+        <span className={toChange ? undefined : 'dim'}>{current}</span>
       )}
-      {toChange ? (
-        <span>
+      {toChange || buttons ? (
+        <span title={now && !buttons ? t('Only in the game’s own menu') : undefined}>
           {to.map(({ text, tested }, index) => (
             <span key={text}>
               {index > 0 && <span className="other"> {t('or|choice')} </span>}
-              {tested ? <b>{text}</b> : <span className="other">{text}</span>}
-              {now !== undefined && <Step to={stepTo(game, name, now, text)} />}
+              {buttons && canSet(game, name, text) && !isSetTo(current, text) ? value(text, text, isSetTo(used, text)) : tested ? <b>{text}</b> : <span className="other">{text}</span>}
             </span>
           ))}
         </span>
       ) : (
         <span className="dim">{to.map(({ text }) => text).join(` ${t('or|choice')} `) || t('Your choice')}</span>
       )}
+      {buttons && used !== undefined && used !== current && !to.some(({ text }) => isSetTo(used, text)) && <small>{t('Set to {value} now', { value: used })}</small>}
       {tip && <small className="tip">{tipText(tip)}</small>}
       {note && to.length > 0 && <small>{noteText(note)}</small>}
     </div>
   )
 }
 
-function Step({ to }: { to: number }) {
-  if (!to) return null
-  return to < 0 ? (
-    <span className="lower" title={t('Lower than your current one')}> ↓</span>
-  ) : (
-    <span className="higher" title={t('Higher than your current one: fewer frames')}> ↑</span>
+// One of the two values: in use when blue
+function Value({ on, step, onClick, children }: { on: boolean; step: number; onClick?: () => void; children: string }) {
+  const title = step < 0 ? t('Lower than your current one') : step > 0 ? t('Higher than your current one: fewer frames') : undefined
+  return (
+    <button type="button" className={on ? 'game-value on' : 'game-value'} aria-pressed={on} title={title} disabled={!onClick} onClick={onClick}>
+      {children}
+      {step < 0 && <span className="lower"> ↓</span>}
+      {step > 0 && <span className="higher"> ↑</span>}
+    </button>
   )
 }
 
