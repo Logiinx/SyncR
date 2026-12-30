@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronsDown, ChevronsUp, ChevronUp } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { ICON_SIZES, type Icons } from './appIcons'
 import { AppIcon } from './AppRuleLine'
@@ -18,8 +18,8 @@ import Window from './Window'
 // B), from savemyframes.com (gameSettings.ts): a row under the game in Settings → Performance overlay → Your
 // games, only when it's one of the site's, which opens a window: every setting, in the order of the game's menu.
 // What yours is set to stands beside it when SyncR can read the game's file (gameFiles.ts; 2026-12-30, mockup
-// game-settings-now.html), else what the highest settings have. Yours and the recommended one: a click sets the
-// game to that one straight away, the blue one is in use.
+// game-settings-now.html), else what the highest settings have. Yours and the recommended one are the cells of a
+// table (mockup game-settings-arrows.html): a click sets the game to that one straight away, the blue one is in use.
 // All the site's games, played or not: KnownGames.tsx.
 
 export default function RecommendedSettings({ game, color }: { game: CoachGame; color: string }) {
@@ -244,7 +244,7 @@ function Foot({ game, rows, file, now, problem, onSet }: FootProps) {
   })
   const toSet = best.filter(({ row }) => differs(game, row, used[row.name]))
   const steps = best.filter(({ row }) => differs(game, row, current[row.name])).map(({ row, to }) => stepTo(game, row.name, current[row.name], to))
-  const [lower, higher] = [-1, 1].map((step) => steps.filter((one) => one === step).length)
+  const [lower, higher] = [-1, 1].map((step) => steps.filter((one) => Math.sign(one) === step).length)
   const day = file.saved && nearDay(file.saved)
   const backup = file.saved
     ? t('Backup made {when}', { when: day ? `${day.toLowerCase()}, ${clockTime(file.saved)}` : shortDate(file.saved) })
@@ -272,8 +272,8 @@ function Foot({ game, rows, file, now, problem, onSet }: FootProps) {
             lower + higher > 0 && (
               <>
                 {t('Recommended:')}
-                {lower > 0 && <> <span className="lower">↓</span> {t('{n} lower', { n: lower })}</>}
-                {higher > 0 && <> <span className="higher">↑</span> {t('{n} higher', { n: higher })}</>}
+                {lower > 0 && <> <Step by={-1} /> {t('{n} lower', { n: lower })}</>}
+                {higher > 0 && <> <Step by={1} /> {t('{n} higher', { n: higher })}</>}
               </>
             )
           )}
@@ -319,10 +319,15 @@ function SettingLine({ game, setting, now, onSet, dot, tip }: LineProps) {
   )
   return (
     <div className="game-setting">
-      <span>
-        {name}
-        {dot && <i title={t('Not the same in Quality and Performance')} />}
-      </span>
+      <div>
+        <span className="game-setting-name">
+          {name}
+          {dot && <i title={t('Not the same in Quality and Performance')} />}
+        </span>
+        {buttons && used !== undefined && used !== current && !to.some(({ text }) => isSetTo(used, text)) && <small>{t('Set to {value} now', { value: used })}</small>}
+        {tip && <small className="tip">{tipText(tip)}</small>}
+        {note && to.length > 0 && <small>{noteText(note)}</small>}
+      </div>
       {!now ? (
         <span className="dim">{toChange && (from || '–')}</span>
       ) : current === undefined ? (
@@ -333,10 +338,10 @@ function SettingLine({ game, setting, now, onSet, dot, tip }: LineProps) {
         <span className={toChange ? undefined : 'dim'}>{current}</span>
       )}
       {toChange || buttons ? (
-        <span title={now && !buttons && !FILES[game]?.menuOnly ? t('Only in the game’s own menu') : undefined}>
+        <span className={buttons ? 'game-values' : undefined} title={now && !buttons && !FILES[game]?.menuOnly ? t('Only in the game’s own menu') : undefined}>
           {to.map(({ text, tested }, index) => (
             <span key={text}>
-              {index > 0 && <span className="other"> {t('or|choice')} </span>}
+              {index > 0 && !buttons && <span className="other"> {t('or|choice')} </span>}
               {buttons && canSet(game, name, text) && !isSetTo(current, text) ? value(text, text, isSetTo(used, text)) : tested ? <b>{text}</b> : <span className="other">{text}</span>}
             </span>
           ))}
@@ -344,23 +349,27 @@ function SettingLine({ game, setting, now, onSet, dot, tip }: LineProps) {
       ) : (
         <span className="dim">{to.map(({ text }) => text).join(` ${t('or|choice')} `) || t('Your choice')}</span>
       )}
-      {buttons && used !== undefined && used !== current && !to.some(({ text }) => isSetTo(used, text)) && <small>{t('Set to {value} now', { value: used })}</small>}
-      {tip && <small className="tip">{tipText(tip)}</small>}
-      {note && to.length > 0 && <small>{noteText(note)}</small>}
     </div>
   )
 }
 
-// One of the two values: in use when blue
+// One of the two values: in use when blue. The word alone is centered, its arrow hangs beside it.
 function Value({ on, step, onClick, children }: { on: boolean; step: number; onClick?: () => void; children: string }) {
   const title = step < 0 ? t('Lower than your current one') : step > 0 ? t('Higher than your current one: fewer frames') : undefined
   return (
     <button type="button" className={on ? 'game-value on' : 'game-value'} aria-pressed={on} title={title} disabled={!onClick} onClick={onClick}>
-      {children}
-      {step < 0 && <span className="lower"> ↓</span>}
-      {step > 0 && <span className="higher"> ↑</span>}
+      <span>
+        {children}
+        {step !== 0 && <Step by={step} />}
+      </span>
     </button>
   )
+}
+
+// Lower or higher, doubled from two steps
+function Step({ by }: { by: number }) {
+  const Icon = by < 0 ? (by < -1 ? ChevronsDown : ChevronDown) : by > 1 ? ChevronsUp : ChevronUp
+  return <Icon size={14} className={by < 0 ? 'lower' : 'higher'} />
 }
 
 const noteText = (note: GameNote) =>

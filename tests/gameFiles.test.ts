@@ -96,7 +96,7 @@ test('what differs from the recommended one', () => {
 
 test('lower or higher than now', () => {
   expect(stepTo('sekiro', 'Shadow Quality', 'Max', 'High')).toBe(-1)
-  expect(stepTo('sekiro', 'Shadow Quality', 'Low', 'High')).toBe(1)
+  expect(stepTo('sekiro', 'Shadow Quality', 'Low', 'High')).toBe(2)
   expect(stepTo('sekiro', 'Shadow Quality', 'Low', 'Medium or above')).toBe(1)
   expect(stepTo('sekiro', 'Shadow Quality', 'High', 'High')).toBe(0)
   expect(stepTo('cyberpunk', 'Anisotropy', '16', '8')).toBe(-1)

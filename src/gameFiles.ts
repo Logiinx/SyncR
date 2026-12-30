@@ -239,8 +239,8 @@ export function bestOf(id: string, { name, to }: GameSetting) {
 // Values that don't go from "less work" to "more work" for the graphics card
 const NO_ORDER = /DLSS|API|Renderer/
 
-// Lower (-1) or higher (1) than what it's set to; 0: can't be said
+// How many steps lower (-1, -2…) or higher (1, 2…) than what it's set to; 0: can't be said
 export function stepTo(id: string, name: string, now: string, to: string) {
   const [from, next] = [levelOf(id, name, now), levelOf(id, name, withoutSide(to))]
-  return NO_ORDER.test(name) || from < 0 || next < 0 || [now, to].includes('Custom') ? 0 : Math.sign(next - from)
+  return NO_ORDER.test(name) || from < 0 || next < 0 || [now, to].includes('Custom') ? 0 : next - from
 }

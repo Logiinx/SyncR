@@ -11325,59 +11325,93 @@ button {
   line-height: 18px;
 }
 
-/* What it's set to now is known (mockup game-settings-now.html): room for two values with their arrows */
-.with-current > :is(.game-settings-head, .game-setting) {
-  grid-template-columns: minmax(0, 1fr) 102px 196px;
+/* The values are centered, also up and down beside a name with a tip under it (user, 2026-12-30) */
+.game-setting {
+  align-items: center;
 }
 
-/* Values that aren't buttons start where the buttons' words do */
-.with-current > .game-settings-head > span + span,
-.with-current > .game-setting > span + span:not(:has(> span > .game-value)) {
-  padding-left: 10px;
+:is(.game-settings-head > span ~ span, .game-setting > span) {
+  text-align: center;
+}
+
+/* What it's set to now is known (mockup game-settings-arrows.html): the values you can pick are the cells of
+   a table, with room for two and their arrows */
+.with-current > :is(.game-settings-head, .game-setting) {
+  grid-template-columns: minmax(0, 1fr) 112px 232px;
+  column-gap: 2px;
 }
 
 .with-current > .game-setting {
-  align-items: center;
   min-height: 38px;
-  padding-block: 5px;
+  padding-block: 3px;
+}
+
+.with-current > .game-setting > div {
+  padding: 2px 10px 2px 0;
+}
+
+.game-values {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The same width each, unless a long word needs more */
+.game-values > span {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: max-content;
 }
 
 /* Your value or a recommended one: a click sets the game to it. Blue: in use. */
 .game-value {
-  justify-self: start;
-  padding: 2px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text-gray);
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 5%);
+  color: var(--text);
   white-space: nowrap;
 }
 
+/* Room for the arrow, on both sides so the word stays centered */
+.game-values .game-value {
+  padding: 0 20px;
+}
+
 .game-value:hover:not(:disabled, .on) {
-  border-color: var(--text-dim);
-  color: var(--text);
+  background: rgb(255 255 255 / 12%);
 }
 
 .game-value.on {
-  border-color: var(--accent-edge);
-  background: var(--accent);
-  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 75%, var(--bg-overlay));
   cursor: default;
+}
+
+/* The word alone is centered: the arrow beside it takes no room */
+.game-value > span {
+  position: relative;
+}
+
+.game-value svg {
+  position: absolute;
+  top: calc(50% - 7px);
+  left: calc(100% + 4px);
 }
 
 /* The game runs */
 .game-value:disabled {
-  border-color: var(--border);
   color: var(--text-off);
   cursor: default;
 }
 
 .game-value.on:disabled {
-  background: color-mix(in srgb, var(--accent) 45%, var(--bg-overlay));
+  background: color-mix(in srgb, var(--accent) 35%, var(--bg-overlay));
   color: var(--text-gray);
 }
 
-.game-value:disabled > span {
+.game-value:disabled svg {
   color: inherit;
 }
 
@@ -11443,8 +11477,9 @@ button {
   vertical-align: 2px;
 }
 
+/* A tip or a note stays under the name, on as many lines as it needs: never under the values */
 .game-setting small {
-  grid-column: 1 / -1;
+  display: block;
   color: var(--text-dim);
   font-size: 0.85em;
   line-height: 16px;
@@ -11488,6 +11523,11 @@ button {
 .game-settings-foot.with-current {
   min-height: 58px;
   color: var(--text);
+}
+
+/* As tall as the words beside it, whose middle is a little above their box's */
+.game-settings-foot svg {
+  vertical-align: -2px;
 }
 
 .game-settings-foot > span {
