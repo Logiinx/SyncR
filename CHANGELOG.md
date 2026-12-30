@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** YouTube’s LIVE button landed seconds behind after going back
+
 **App**
 - **Better:** What’s new: each module has its own title, no longer all under App
 - **Better:** an update’s box shows changes from up to three modules, by name

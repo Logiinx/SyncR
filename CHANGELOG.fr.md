@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Corrigé :** EN DIRECT (YouTube) gardait du retard après un retour en arrière
+
 **Application**
 - **Amélioré :** Nouveautés : chaque module a son titre, plus tout sous Application
 - **Amélioré :** le cadre d’une mise à jour montre jusqu’à trois modules, avec leur nom

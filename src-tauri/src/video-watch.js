@@ -536,7 +536,9 @@
       }
       // Only when loaded up to the newest there is
       // (left 0 while it plays: the browser says nothing is loaded at some spots of a stream, wrongly)
-      if (left <= 0 || now - hold.moved < liveFill() || !newestLoaded(edge)) return
+      // Not far back either: YouTube loads new video up to 5 s later there, whatever the connection
+      const farBack = edge.seekableEnd - player.getCurrentTime() > LIVE_NEAR
+      if (left <= 0 || farBack || now - hold.moved < liveFill() || !newestLoaded(edge)) return
       hold.ends = hold.ends.filter((one) => now - one.at < LIVE_PROOF)
       hold.ends.push({ at: now, end: loadedEnd() - now / 1000 })
       if (!closerTimer && now - hold.ends[0].at > LIVE_WINDOW) hold.lowest = lowestEnd(0)
@@ -605,6 +607,7 @@
         const edge = liveEdge()
         if (!edge) return
         shownLive = true
+        hold.moved = Date.now() // what was loaded for where it was doesn't count
         player.playVideo()
         // A little behind with the newest loaded: no need for YouTube's jump, which loads it again.
         // Not with a very low delay: YouTube's lands closer there
