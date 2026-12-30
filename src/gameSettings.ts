@@ -87,8 +87,18 @@ export async function tipsFor({ id, like }: GameSettings) {
   return like ? all.filter(([about]) => typeof about === 'string') : all // the others are about the test, or that game's own limits
 }
 
+// What each setting does (user, 2026-12-30: an ⓘ after its name), in our own words: the same names mean the same in
+// all the games ("all"), but for a game's own ones, under its id.
+export type GameAbout = [names: string[], en: string, fr: string]
+export type AboutSettings = Map<string, GameAbout>
+export async function aboutFor({ id, like }: GameSettings): Promise<AboutSettings> {
+  const { default: file } = await import('./gameSettingsAbout.json')
+  const about = file as unknown as Record<string, GameAbout[] | undefined>
+  return new Map([...about.all!, ...(about[like ?? id] ?? [])].flatMap((one) => one[0].map((name) => [name, one])))
+}
+
 const said = (en: string, fr: string) => (currentLanguage() === 'fr' ? frenchSpaces(fr) : en)
-export const tipText = ([, en, fr]: GameTip) => said(en, fr)
+export const tipText = ([, en, fr]: GameTip | GameAbout) => said(en, fr)
 export const tipTitle = ([about]: GameTip) => (typeof about === 'string' ? undefined : said(...about))
 
 // Every setting of a setup. The ray tracing ones only when it's on.

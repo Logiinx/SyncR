@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **New:** Performance overlay: an ⓘ says what each setting of a game does (PC only)
 - **Better:** Air purifier: a queue’s steps are a list, one line each, phone too
 - **Better:** Performance overlay: a game’s settings are a table, easier to read and click (PC only)
 - **Better:** Air purifier: a running queue names its steps and the next one, phone too

@@ -7,10 +7,11 @@ import CloseButton from './CloseButton'
 import { gameName, type CoachGame } from './coach'
 import { clockTime, nearDay, shortDate } from './dates'
 import { bestOf, canSet, detailsOf, differs, FILES, isSetTo, readFile, setInFile, settingsIn, stepTo, type Current, type GameDetails, type GameFile, type Refused } from './gameFiles'
-import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipText, tipTitle, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
+import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipText, tipTitle, type GameAbout, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
 import { percentText, plural, t } from './i18n'
+import InfoTip from './InfoTip'
 import { openLink } from './links'
-import { SettingRow } from './SettingsCard'
+import { aboutLabel, SettingRow } from './SettingsCard'
 import { FillSwitch } from './tabLines'
 import Window from './Window'
 
@@ -20,6 +21,7 @@ import Window from './Window'
 // What yours is set to stands beside it when SyncR can read the game's file (gameFiles.ts; 2026-12-30, mockup
 // game-settings-now.html), else what the highest settings have. Yours and the recommended one are the cells of a
 // table (mockup game-settings-arrows.html): a click sets the game to that one straight away, the blue one is in use.
+// What a setting does is in an ⓘ after its name, on the line under the mouse (mockup game-settings-values.html, 3B).
 // All the site's games, played or not: KnownGames.tsx.
 
 export default function RecommendedSettings({ game, color }: { game: CoachGame; color: string }) {
@@ -77,7 +79,7 @@ export const WINDOW_CLASS = 'dialog game-settings' // i18n-ok
 const SettingsWindow = (shown: Shown) => <Window className={WINDOW_CLASS} label={windowLabel(shown.name)} onClose={shown.onClose}><SettingsContent {...shown} /></Window>
 
 // What the window has in it
-export function SettingsContent({ name, icons, color, settings, tips, file: first, onBack, onClose }: Shown) {
+export function SettingsContent({ name, icons, color, settings, tips, about, file: first, onBack, onClose }: Shown) {
   const { file, problem, set } = useGameFile(settings.id, first)
   const now = file && settingsIn(settings.id, file)
   const [picked, setPicked] = useState({ profile: settings.setups[0].profile, ray: settings.setups[0].ray })
@@ -153,6 +155,7 @@ export function SettingsContent({ name, icons, color, settings, tips, file: firs
             now={now}
             onSet={file?.open ? undefined : set}
             dot={hasDot(row, index)}
+            about={about.get(row.name)}
             tip={rows.findIndex(({ name }) => name === row.name) === index ? tips.find(([about]) => about === row.name) : undefined}
           />
         ))}
@@ -303,11 +306,13 @@ interface LineProps {
   now: ReturnType<typeof settingsIn> | null // null: not known, its highest settings stand there instead
   onSet?: (wanted: Record<string, string | null>) => void // none: the game runs
   dot: boolean
+  about?: GameAbout
   tip?: GameTip
 }
 
-function SettingLine({ game, setting, now, onSet, dot, tip }: LineProps) {
+function SettingLine({ game, setting, now, onSet, dot, about, tip }: LineProps) {
   const { name, from, to, note } = setting
+  const lastWord = name.lastIndexOf(' ') + 1
   const [current, used] = [now?.current[name], now?.used[name]]
   const toChange = !now ? isChange(setting) : current === undefined ? to.length > 0 : differs(game, setting, current)
   // Changed for the other profile: it stays changeable here
@@ -321,8 +326,13 @@ function SettingLine({ game, setting, now, onSet, dot, tip }: LineProps) {
     <div className="game-setting">
       <div>
         <span className="game-setting-name">
-          {name}
-          {dot && <i title={t('Not the same in Quality and Performance')} />}
+          {name.slice(0, lastWord)}
+          {/* Never alone on a second line */}
+          <span className="game-setting-end">
+            {name.slice(lastWord)}
+            {dot && <i title={t('Not the same in Quality and Performance')} />}
+            {about && <InfoTip label={aboutLabel(name)}>{tipText(about)}</InfoTip>}
+          </span>
         </span>
         {buttons && used !== undefined && used !== current && !to.some(({ text }) => isSetTo(used, text)) && <small>{t('Set to {value} now', { value: used })}</small>}
         {tip && <small className="tip">{tipText(tip)}</small>}

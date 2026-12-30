@@ -5,6 +5,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Application**
+- **Nouveau :** Overlay de performances : un ⓘ dit à quoi sert chaque réglage d’un jeu (PC uniquement)
 - **Amélioré :** Purificateur d’air : les étapes d’un programme en liste, une par ligne, téléphone aussi
 - **Amélioré :** Overlay de performances : les réglages d’un jeu en tableau, plus clairs (PC uniquement)
 - **Amélioré :** Purificateur d’air : un programme en cours nomme ses étapes et la suivante, téléphone aussi

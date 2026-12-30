@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
-import { findGame, isChange, KNOWN_GAMES, loadList, matchingGames, profilesOf, settingsFor, settingsOf, setupFor, type GameSettings, type GameTip } from '../src/gameSettings'
+import { aboutFor, findGame, isChange, KNOWN_GAMES, loadList, matchingGames, profilesOf, settingsFor, settingsOf, setupFor, type GameAbout, type GameSettings, type GameTip } from '../src/gameSettings'
+import allAbout from '../src/gameSettingsAbout.json'
 import data from '../src/gameSettingsList.json'
 import allTips from '../src/gameSettingsTips.json'
 
@@ -157,4 +158,33 @@ test('the tips: every game has some, in both languages, short, each about a sett
       expect(en.endsWith('.') && fr.endsWith('.'), where).toBe(true)
     }
   }
+})
+
+test('what each setting does: all of them, in both languages, short, and none for a setting no game has', async () => {
+  for (const game of await loadList()) {
+    const about = await aboutFor(game)
+    for (const [name] of game.rows) expect(about.has(name), `${game.name}, ${name}`).toBe(true)
+  }
+  for (const [id, group] of Object.entries(allAbout as unknown as Record<string, GameAbout[]>)) {
+    const games = list.filter((game) => id === 'all' || game.id === id)
+    const names = group.flatMap(([names]) => names)
+    expect(new Set(names).size, id).toBe(names.length) // only the last one would show
+    for (const name of names) expect(games.some(({ rows }) => rows.some(([row]) => row === name)), `${id}, ${name}`).toBe(true)
+    for (const [[name], en, fr] of group) {
+      const where = `${id}, ${name}`
+      expect(en.length > 10 && en.length <= 150, `${where}: ${en.length}`).toBe(true)
+      expect(fr.length > 10 && fr.length <= 165, `${where}: ${fr.length}`).toBe(true)
+      expect(en + fr, where).not.toMatch(/['"]| {2}/)
+      expect(fr, where).not.toMatch(/\d%|[^ ][:;!?]/) // French spacing
+      expect(en.endsWith('.') && fr.endsWith('.'), where).toBe(true)
+    }
+  }
+})
+
+test('a name that means something else in a game has its own words there', async () => {
+  const words = async (id: string, name: string) => (await aboutFor((await loadList()).find((game) => game.id === id)!)).get(name)![1]
+  expect(await words('kcd', 'Texture Quality')).toContain('In this game')
+  expect(await words('ghost', 'Texture Quality')).not.toContain('In this game')
+  expect(await words('nightreign', 'Shader Quality')).toBe(await words('eldenring', 'Shader Quality')) // its settings are Elden Ring's
+  expect(await words('sekiro', 'Shader Quality')).not.toBe(await words('eldenring', 'Shader Quality'))
 })

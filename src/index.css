@@ -11477,6 +11477,23 @@ button {
   vertical-align: 2px;
 }
 
+/* What it does (ⓘ): only on the line under the mouse, or reached with the keyboard */
+.game-setting-end {
+  white-space: nowrap;
+}
+
+.game-setting-end .info-tip {
+  height: 18px;
+  margin: 0 -10px 0 4px; /* into the gap before the values, so fewer names need a second line */
+  vertical-align: top;
+}
+
+@media (hover: hover) {
+  .game-setting:not(:hover) .info-tip-button:not(:focus-visible, [aria-expanded='true']) {
+    opacity: 0;
+  }
+}
+
 /* A tip or a note stays under the name, on as many lines as it needs: never under the values */
 .game-setting small {
   display: block;

@@ -1,5 +1,5 @@
 import data from './gameFiles.json'
-import { tipsFor, type GameSetting, type GameSettings, type GameTip } from './gameSettings'
+import { aboutFor, tipsFor, type AboutSettings, type GameSetting, type GameSettings, type GameTip } from './gameSettings'
 import { invoke } from './invoke'
 import { isPcApp } from './platform'
 
@@ -208,11 +208,12 @@ export async function setInFile(id: string, file: GameFile, wanted: Record<strin
 export interface GameDetails {
   settings: GameSettings
   tips: GameTip[]
+  about: AboutSettings
   file: GameFile | null
 }
 export async function detailsOf(settings: GameSettings): Promise<GameDetails> {
-  const [tips, file] = await Promise.all([tipsFor(settings), readFile(settings.id)])
-  return { settings, tips, file }
+  const [tips, about, file] = await Promise.all([tipsFor(settings), aboutFor(settings), readFile(settings.id)])
+  return { settings, tips, about, file }
 }
 
 // Where a value stands among a setting's: 0 = the lowest
