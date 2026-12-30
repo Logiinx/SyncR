@@ -6,7 +6,7 @@ authors = ["Logiinx"]
 license = ""
 repository = ""
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.94"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -15,7 +15,7 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.2", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 serde_json = "1.0"
@@ -24,7 +24,7 @@ log = "0.4"
 # What the problem log hides (problem_log.rs); already in the build through Tauri
 regex = "1"
 # unstable: the video player window holds two pages (lib.rs, open_video_player)
-tauri = { version = "2.12.3", features = ["tray-icon", "unstable"] }
+tauri = { version = "2.13.1", features = ["tray-icon", "unstable"] }
 tauri-plugin-process = "2"
 tauri-plugin-opener = "2"
 # Attached files come from Gmail as base64 text (lib.rs, attachment_bytes)
