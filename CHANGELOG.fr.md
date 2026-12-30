@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Corrigé :** Purificateur d’air : les chiffres de la minuterie sautaient sous la souris ou au clic
+
 ## [3.7.0] - 2026-12-30
 
 **Application**

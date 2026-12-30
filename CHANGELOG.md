@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** Air purifier: the timer’s numbers jumping under the mouse or when picked
+
 ## [3.7.0] - 2026-12-30
 
 **App**
