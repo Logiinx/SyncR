@@ -67,8 +67,9 @@ export function QueueViews({ act, blocked, onBack }: ViewsProps) {
       {blocked && <p className="purifier-remote-problem">{blocked}</p>}
       {!blocked && !queues.length && <p className="purifier-queues-none">{t('No queue yet')}</p>}
       <div className="purifier-queues">
+        {/* The name whole on hover, wherever it may be cut */}
         {queues.map((queue) => queue.id === deleting ? (
-          <div key={queue.id} className="purifier-queue-confirm">
+          <div key={queue.id} className="purifier-queue-confirm" title={queue.name.trim() || undefined}>
             <span>{queue.name.trim() ? t('Delete “{name}”?|queue', { name: queue.name.trim() }) : t('Delete this queue?')}</span>
             <button className="text-link" onClick={() => act({ do: 'delete', id: queue.id })}>
               {t('Delete')}
@@ -79,7 +80,7 @@ export function QueueViews({ act, blocked, onBack }: ViewsProps) {
           </div>
         ) : (
           <div key={queue.id}>
-            <button className="purifier-queue-open" disabled={!!blocked} onClick={() => setOpen(queue)}>
+            <button className="purifier-queue-open" title={queue.name.trim() || undefined} disabled={!!blocked} onClick={() => setOpen(queue)}>
               <span className={queue.name.trim() ? undefined : 'unnamed'}>
                 <b>{queue.name.trim() || t('Last one|queue')}</b>
                 {queue.steps.length > 1 && <small>{durationText(total(queue.steps))}</small>}
@@ -297,19 +298,19 @@ export function QueueRunning({ run, now, said, blocked, onCancel }: { run: Queue
   const last = run.steps.length - 1
   const index = stepNow(run, at)
   const starts = run.steps.map((_, i) => stepStart(run.steps, i, run.startedAt))
-  const line = (i: number) => t('{step} at {time}', { step: stepName(run.steps[i].what), time: clockTime(starts[i]) })
+  const all = run.steps.map((step, i) => t('{step} at {time}', { step: stepName(step.what), time: clockTime(starts[i]) })).join('\n')
   return (
     <>
       <div className="purifier-remote-label purifier-remote-line">
-        <span>{run.name ? t('Queue · {name}', { name: run.name }) : t('Queue|purifier')}</span>
+        <span title={run.name || undefined}>{run.name ? t('Queue · {name}', { name: run.name }) : t('Queue|purifier')}</span>
         <button className="text-link" disabled={!!blocked} title={blocked || undefined} onClick={onCancel}>
           {t('Cancel')}
         </button>
       </div>
-      <div title={run.steps.map((_, i) => line(i)).join('\n')}>
+      <div title={all}>
         <QueueBar steps={run.steps} filled={run.steps.map((_, i) => (i === last ? Number(index === last) : Math.max(0, Math.min(1, (at - starts[i]) / (starts[i + 1] - starts[i])))))} />
       </div>
-      <div className="purifier-queue-now">
+      <div className="purifier-queue-now" title={all}>
         <b>{index < last ? t('{step} · {time} left', { step: stepName(run.steps[index].what), time: durationText((starts[index + 1] - at) / 1000) }) : stepName(run.steps[last].what)}</b>
         {index < last && <span>{t('then {step} at {time}', { step: stepName(run.steps[index + 1].what), time: clockTime(starts[index + 1]) })}</span>}
       </div>
