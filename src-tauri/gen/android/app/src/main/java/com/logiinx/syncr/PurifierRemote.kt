@@ -618,13 +618,12 @@ class PurifierRemote(
     }
   }
 
-  // "2 h 14 min", "45 min" (under a minute: "1 min"), as PurifierRemote.tsx
+  // "2 h 14", "45 min" (under a minute: "1 min"), as PurifierRemote.tsx
   private fun durationText(seconds: Long): String {
     val minutes = max(1L, (seconds + 59) / 60).toInt()
-    val rest = string(R.string.purifier_minutes, minutes % 60)
-    if (minutes < 60) return rest
+    if (minutes < 60) return string(R.string.purifier_minutes, minutes)
     val hours = string(R.string.purifier_hours, minutes / 60)
-    return if (minutes % 60 == 0) hours else "$hours $rest"
+    return if (minutes % 60 == 0) hours else "$hours ${(minutes % 60).toString().padStart(2, '0')}"
   }
 
   companion object {
