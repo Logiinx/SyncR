@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Clipboard, Smartphone, Upload } from 'lucide-react'
 import { plural, t } from './i18n'
+import { useBack } from './backStack'
 import { currentZoom } from './appearance'
 import { CountBadge } from './CountBadge'
 import { CallCards, PhoneCards } from './PhoneCards'
@@ -53,6 +54,7 @@ export default function PhoneButton() {
     setStart(null)
     setPlace(null)
   }
+  useBack(close, !!place, list) // the mouse's back button: an open chat first (PhoneChats.tsx)
 
   // A drag opened it: away from the list and the button ~0.3 s (the gap between them is crossed
   // quicker), or ended without sending (Esc, out of the window, dropped on a note) = closed again

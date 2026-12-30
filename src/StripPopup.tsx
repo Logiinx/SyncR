@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, type ReactNode } from 'react'
+import { useBack } from './backStack'
 import { placeBy, placeMenu } from './menuPlace'
 
 // The frame of a taskbar strip's pop-up (PC: the mouse battery's, the air purifier's remote),
 // shown in the widget menu's window (widgetMenu.tsx, widget_menu.rs): a raised box like the menus,
 // just above the strip, right edges lined up, unfolding upward. A click elsewhere (the strip too)
-// or Esc closes it; the window losing the focus too (widgetMenu.tsx).
+// Esc or the mouse's back button closes it; the window losing the focus too (widgetMenu.tsx).
 // Also the Hardware widget's graph (HardwareGraph.tsx), `below`: a widget can be anywhere on the
 // screen, so it opens under it, unfolding downward, or where there's room.
 
@@ -37,6 +38,7 @@ export default function StripPopup({ anchor, x, y, className, below, onClose, on
 
   // Above the strip, right edges lined up (kept inside the screen); without the strip, by the mouse
   const box = useRef<HTMLDivElement>(null)
+  useBack(onEscape, true, box) // the mouse's back button does as Esc
   // Placed again when its own size changes (the purifier's queues, taller than its remote)
   const [, placeAgain] = useReducer((count: number) => count + 1, 0)
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ChevronLeft, ExternalLink } from 'lucide-react'
+import { useBack } from './backStack'
 import { t } from './i18n'
 import { formatDue } from './reminders'
 import { lineTime } from './dates'
@@ -80,7 +81,7 @@ const STAMP_AFTER_MS = 60 * 60_000 // a time line before a message an hour or mo
 // One chat filling the list (mockup 1A and 3): ← back, its picture, name and app; the messages as
 // bubbles (theirs left, yours right in blue); the reply field, grayed with the reason while it can't
 // answer (Reply needs the chat's notification on the phone). ← or Backspace (not in a field with
-// text) goes back; Escape closes the whole list (PhoneButton.tsx).
+// text) or the mouse's back button goes back; Escape closes the whole list (PhoneButton.tsx).
 export function ChatView({ chat, app, notice, onBack }: {
   chat: KeptChat
   app: PhoneApp | undefined
@@ -91,6 +92,7 @@ export function ChatView({ chat, app, notice, onBack }: {
   const [, setSent] = useState(0)
   const scroller = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLButtonElement>(null)
+  useBack(onBack, true, back)
   const list = bubbles(chat)
   const reply = notice?.buttons.find((button) => button.reply)
   const why = !link.connected

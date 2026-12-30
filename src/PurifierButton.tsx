@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Fan } from 'lucide-react'
 import { useAirPurifier } from './airPurifier'
 import { currentZoom } from './appearance'
+import { useBack } from './backStack'
 import { useMenuEscape } from './ContextMenu'
 import { decimal } from './i18n'
 import { openSettings } from './openSettings'
@@ -18,16 +19,18 @@ const WIDTH = 300 // the remote's (CSS pixels)
 // mockup purifier-in-app-and-queue.html, 1B): the fan and the PM2.5 number in its ring's color, dim
 // while it's off or VeSync doesn't answer, the taskbar strip's tooltip. A click drops the remote
 // (PurifierRemote.tsx) down from it, over the note, like the 📱 list: closes on a click outside,
-// Escape or the button. No button while signed out, as for the strip.
+// Escape, the mouse's back button or the button. No button while signed out, as for the strip.
 export default function PurifierButton() {
   const settings = useAirPurifier()
   const account = useVesyncAccount()
   const live = useLive()
   const [place, setPlace] = useState<{ right: number; top: number } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   const close = () => setPlace(null)
   const shown = isPcApp() && settings.on && settings.inSyncR && !!account?.signedIn && !!account.purifier
   useMenuEscape(close, shown && !!place)
+  useBack(close, shown && !!place, box)
   if (!shown) return null
 
   // Under the button, right edges lined up, moved right if a narrow window would cut its left side
@@ -52,7 +55,7 @@ export default function PurifierButton() {
       </button>
       {place && (
         <div className="menu-backdrop" onMouseDown={close}>
-          <div className={`strip-popup downward ${purifierClass(live)}`} style={place} onMouseDown={(e) => e.stopPropagation()}>
+          <div ref={box} className={`strip-popup downward ${purifierClass(live)}`} style={place} onMouseDown={(e) => e.stopPropagation()}>
             <PurifierPanel
               live={live}
               change={send}
