@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Fan, Power, Settings } from 'lucide-react'
+import { ChevronRight, Fan, Power, Settings } from 'lucide-react'
 import { PURIFIER_NAME, airLevelName, durationText, filterIsLow, problemText, useSavedLive, type PurifierLive } from './airPurifier'
 import { ageText, clockTime } from './dates'
 import { capitalize, decimal, lowerFirst, percentText, t } from './i18n'
@@ -15,7 +15,8 @@ import type { PurifierStatus } from './vesync'
 // left click on its taskbar strip, in the widget menu's window (widgetMenu.tsx), just above the
 // strip (StripPopup). Name, ⚙ (Settings → Air purifier) and the power button; the air quality in
 // a ring colored like the purifier's; mode, then the auto preference (Auto) or the fan speed
-// (Manual, Sleep); timer, with "Queue…" beside it, or the running queue; display and child lock; the filter with its Reset, and when it was read.
+// (Manual, Sleep); timer, or the running queue; "Queue ›" (mockup purifier-queue-place.html, B),
+// display and child lock; the filter with its Reset, and when it was read.
 // Off: everything stays, grayed; picking a mode, a speed or a timer turns it on (purifierLive.ts).
 // It shows the main window's latest state (localStorage) and sends its changes there (they show
 // at once, through the same state); opening it asks the main window to check right away.
@@ -246,17 +247,10 @@ function Controls({ status, timerLeft, change, run, onQueues }: ControlsProps) {
       )}
       {run || (
         <>
-          <div className="purifier-remote-label purifier-remote-line">
-            <span>
-              {status.timer && timerLeft
-                ? t('Timer · off at {end} · {time} left', { end: clockTime(status.timer.since + status.timer.remain * 1000), time: durationText(timerLeft) })
-                : t('Timer')}
-            </span>
-            {onQueues && (
-              <button className="text-link" onClick={onQueues}>
-                {t('Queue…|purifier')}
-              </button>
-            )}
+          <div className="purifier-remote-label">
+            {status.timer && timerLeft
+              ? t('Timer · off at {end} · {time} left', { end: clockTime(status.timer.since + status.timer.remain * 1000), time: durationText(timerLeft) })
+              : t('Timer')}
           </div>
           <FillSwitch
             className="purifier-remote-switch purifier-remote-timer"
@@ -277,6 +271,12 @@ function Controls({ status, timerLeft, change, run, onQueues }: ControlsProps) {
         </>
       )}
       <div className="purifier-remote-toggles">
+        {!run && onQueues && (
+          <button className="purifier-remote-queue" onClick={onQueues}>
+            <span>{t('Queue|purifier')}</span>
+            <ChevronRight size={16} />
+          </button>
+        )}
         <label>
           <span>{t('Display')}</span>
           <input type="checkbox" checked={status.display} onChange={(e) => change({ kind: 'display', on: e.target.checked })} />

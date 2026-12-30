@@ -5,6 +5,7 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **App**
+- **Changed:** Air purifier: “Queue” has its own row under the timer, phone too
 - **Fixed:** Air purifier: the timer’s numbers jumping under the mouse or when picked
 
 ## [3.7.0] - 2026-12-30

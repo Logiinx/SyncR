@@ -8,7 +8,7 @@ import { MAX_MINUTES, MAX_NAME, MAX_STEPS, WHATS, endsOff, stepName, stepNow, st
 import { FillSwitch } from './tabLines'
 
 // The air purifier's queues in its remote (PC, and the phone's page while its PC is there; mockups purifier-queue-editor.html, C, and
-// purifier-in-app-and-queue.html, 4A): "Queue…" beside Timer opens the list (▶ starts one, a click
+// purifier-in-app-and-queue.html, 4A): "Queue ›" under the timer opens the list (▶ starts one, a click
 // on the rest opens it), or a new one when there's none. A queue is a bar of its steps, a longer
 // one wider; the chosen one is changed below, with the remote's switches. Every change is kept at
 // once: under its name, or as the last one without a name. The one running takes the timer's place.

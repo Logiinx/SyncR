@@ -1317,7 +1317,6 @@ export const settings = {
   'Reset the filter to {percent}?': 'Remettre le filtre à {percent} ?',
   'Updated {when}': 'Mis à jour {when}',
   // Its queues (PurifierQueues.tsx)
-  'Queue…|purifier': 'Programme…',
   'Queue|purifier': 'Programme',
   'Queue · {name}': 'Programme · {name}',
   'Queues|purifier': 'Programmes',

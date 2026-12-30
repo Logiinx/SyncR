@@ -6968,12 +6968,33 @@ button {
   margin-top: 6px;
 }
 
-.purifier-remote-toggles label {
+.purifier-remote-toggles label,
+.purifier-remote-queue {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 5px 0;
   cursor: pointer;
+}
+
+/* "Queue ›": a row like the two under it, its arrow lined up with their switches */
+.purifier-remote-queue {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 30px; /* as the switches make theirs */
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.purifier-remote-queue svg {
+  margin-right: -5px; /* the empty edge of the icon */
+  color: var(--text-dim);
+}
+
+.purifier-remote-queue:hover svg {
+  color: var(--text);
 }
 
 .purifier-remote-toggles label:hover input[type='checkbox']:not(:checked) {
