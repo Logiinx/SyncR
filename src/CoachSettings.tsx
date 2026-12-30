@@ -4,8 +4,10 @@ import AppRuleLine, { AppIcon, appColor, useDeleteMenu } from './AppRuleLine'
 import { IDEAL, LEAST, aimHighest, forgetGame, gameName, onScale, readGameIcons, resultOf, resultWords, saveCoach, useCoach, useCoachGames, type CoachGame } from './coach'
 import { dayLabel } from './dates'
 import GameSessions from './GameSessionsWindow'
+import type { Held } from './gameSessions'
 import RecommendedSettings from './GameSettingsWindow'
 import KnownGames from './KnownGames'
+import { heldName } from './SessionGraph'
 import { SettingRow } from './SettingsCard'
 import ShortcutRow from './ShortcutRow'
 import { t } from './i18n'
@@ -81,7 +83,7 @@ function GameLine({ game, open, onOpen, onMenu, color }: { game: CoachGame; open
   const [state, todo] = (result && resultWords(result)) ?? [t('Not known yet'), t('Play it for a few minutes.')]
   const { shown } = result ?? {}
   const facts: [string, string][] = [[t('What to do'), todo]]
-  if (result) facts.push([t('Limited by'), { gpu: 'GPU', cpu: 'CPU', fps: t('Frame limit') }[result.held] ?? '–']) // i18n-ok
+  if (result) facts.push([t('Limited by'), heldName(result.held as Held) ?? '–'])
   if (game.played) facts.push([t('Last played'), dayLabel(game.played)])
   return (
     <AppRuleLine

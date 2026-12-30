@@ -6809,6 +6809,10 @@ button {
    Mockup: .claude/mockups/air-purifier.html, section 3. Off: everything grayed by color (never an
    opacity: the text stays sharp), still clickable (a mode, speed or timer turns it on). */
 
+.purifier-remote {
+  font-variant-numeric: tabular-nums;
+}
+
 .purifier-remote .strip-popup-head .icon-button {
   margin-right: 0;
 }
@@ -10987,28 +10991,32 @@ button {
   padding-bottom: 0;
 }
 
-.game-sessions > .dialog-head {
+/* Its head and the game's settings' one: the game's name on one line, cut when long */
+:is(.game-sessions, .game-settings) > .dialog-head {
   align-items: center;
   flex-shrink: 0;
   margin-bottom: 10px;
 }
 
-.game-sessions > .dialog-head h2 {
-  flex: 0 1 auto;
+:is(.game-sessions, .game-settings) > .dialog-head h2 {
   margin: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+:is(.game-sessions, .game-settings) > .dialog-head .close-button {
+  margin-block: 0;
+}
+
+.game-sessions > .dialog-head h2 {
+  flex: 0 1 auto;
+}
+
 .game-sessions-all {
   flex: 1 0 auto;
   color: var(--text-dim);
   font-size: 0.9em;
-}
-
-.game-sessions > .dialog-head .close-button {
-  margin-block: 0;
 }
 
 .game-sessions-drawn {
@@ -11207,6 +11215,7 @@ button {
   border-radius: 6px;
   line-height: 19px;
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 
 .game-session:hover {
@@ -11232,23 +11241,6 @@ button {
   width: min(600px, 100%);
   padding-bottom: 0;
   overflow: hidden;
-}
-
-.game-settings > .dialog-head {
-  align-items: center;
-  flex-shrink: 0;
-  margin-bottom: 10px;
-}
-
-.game-settings > .dialog-head h2 {
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.game-settings > .dialog-head .close-button {
-  margin-block: 0;
 }
 
 .game-settings-switches {

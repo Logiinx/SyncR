@@ -9,7 +9,7 @@ import { clockTime, nearDay, shortDate } from './dates'
 import { ErrorLine } from './ErrorBox'
 import { bestOf, canSet, detailsOf, differs, FILES, isSetTo, readFile, setInFile, settingsIn, stepTo, type Current, type GameDetails, type GameFile, type Refused } from './gameFiles'
 import { isChange, profilesOf, settingsFor, settingsOf, setupFor, tipText, tipTitle, type GameAbout, type GameNote, type GameSetting, type GameSettings, type GameSetup, type GameTip, type SettingsFps } from './gameSettings'
-import { percentText, plural, t } from './i18n'
+import { lowerFirst, percentText, plural, t } from './i18n'
 import InfoTip from './InfoTip'
 import { openLink } from './links'
 import { aboutLabel, SettingRow } from './SettingsCard'
@@ -251,7 +251,7 @@ function Foot({ game, rows, file, now, problem, onSet }: FootProps) {
   const [lower, higher] = [-1, 1].map((step) => steps.filter((one) => Math.sign(one) === step).length)
   const day = file.saved && nearDay(file.saved)
   const backup = file.saved
-    ? t('Backup made {when}', { when: day ? `${day.toLowerCase()}, ${clockTime(file.saved)}` : shortDate(file.saved) })
+    ? t('Backup made {when}', { when: day ? `${lowerFirst(day)}, ${clockTime(file.saved)}` : shortDate(file.saved) })
     : t('A backup is made before the first change')
   const problems = {
     open: '', // the game runs, which is said already
