@@ -10,6 +10,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Ctrl+Z did nothing right after “- ” or “1. ” made a list
 - **Small fixes:** the cursor when a line joins a quote, Backspace right after “- ”
 
+**Sync**
+- **Fixed:** a change from your other device could come up to 30 s late
+
 ## [3.7.2] - 2026-12-30
 
 **Video** (PC only)

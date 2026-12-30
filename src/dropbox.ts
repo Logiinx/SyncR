@@ -548,15 +548,20 @@ export async function changesSince(cursor: string) {
 // Dropbox forgot the cursor (it does now and then): the whole listing is needed again
 export const isCursorReset = (error: unknown) => /"reset"|reset\//.test(String(error))
 
+// Dropbox adds up to 90 s at random to the time asked. Its most is 480 s, but something on the way cuts
+// the wait after exactly 500 s: most waits with no change failed, then nothing was heard for 30 s
+// (autoSync.ts, poll). So it answers by 490 s.
+const WAIT_S = 400
+
 // Waits (up to 8 minutes) until something changes in the app folder after the cursor.
 // Returns true if something changed. "backoff": seconds to wait before calling again.
 export async function waitForChanges(cursor: string, signal: AbortSignal) {
   const res = await fetch('https://notify.dropboxapi.com/2/files/list_folder/longpoll', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cursor, timeout: 480 }),
-    // Dropbox answers within 8 minutes (+ up to 90 s random delay); fail if it doesn't
-    signal: AbortSignal.any([signal, AbortSignal.timeout(600_000)]),
+    body: JSON.stringify({ cursor, timeout: WAIT_S }),
+    // No answer by then: a dead connection
+    signal: AbortSignal.any([signal, AbortSignal.timeout(510_000)]),
   })
   // Dropbox forgot the cursor: a sync gets a new one (sync.ts, isCursorReset). Waiting on the old
   // one again would never hear of anything. Not at once, in case it keeps answering this.

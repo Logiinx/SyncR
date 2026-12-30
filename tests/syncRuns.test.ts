@@ -335,6 +335,19 @@ test('Dropbox forgot where the live listener was: a sync follows, instead of wai
   expect(await waitForChanges('old', new AbortController().signal)).toEqual({ changes: true, backoff: 30 })
 })
 
+// Something on the way cuts the wait after exactly 500 s (problem log, 2026-12-30), and the next one
+// begins 30 s later. Dropbox adds up to 90 s to the time asked.
+test('the live listener asks for an answer before its connection is cut', async () => {
+  const asked: number[] = []
+  const real = globalThis.fetch
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    asked.push(JSON.parse(init.body as string).timeout)
+    return json({ changes: false })
+  })
+  await waitForChanges('any', new AbortController().signal).finally(() => vi.stubGlobal('fetch', real))
+  expect(asked[0] + 90).toBeLessThan(500)
+})
+
 describe('Board, Games and settings', () => {
   test('one card gone from Dropbox (an old deletion): gone here too', async () => {
     await db.cards.bulkAdd([card('a'), card('b')])
