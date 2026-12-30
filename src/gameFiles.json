@@ -101,5 +101,57 @@
       "Fur Quality": "furDisplayQuality",
       "Tree Tessellation": ["treeTessellationEnabled", { "false": "Off", "true": "On" }]
     }
+  },
+  "kcd": {
+    "custom": {},
+    "words": { "1": "Low", "2": "Medium", "3": "High", "4": "Ultra", "5": "Experimental" },
+    "keys": {
+      "Object Detail": "sys_spec_ObjectDetail",
+      "Particles": "sys_spec_Particles",
+      "Lighting": "sys_spec_Light",
+      "Global Illumination": "sys_spec_GlobalIllumination",
+      "Post Processing": "sys_spec_PostProcessing",
+      "Shader Quality": "sys_spec_Shading",
+      "Shadow Quality": "sys_spec_Shadows",
+      "Texture Quality": "sys_spec_Texture",
+      "Volumetric Effects Detail": "sys_spec_VolumetricEffects",
+      "Vegetation Detail": "sys_spec_Vegetation",
+      "Character Detail": "sys_spec_Characters"
+    }
+  },
+  "expedition33": {
+    "custom": {},
+    "menuOnly": true,
+    "words": { "0": "Low", "1": "Medium", "2": "High", "3": "Epic" },
+    "keys": {
+      "Shadows": "sg.ShadowQuality",
+      "Global Illumination": "sg.GlobalIlluminationQuality",
+      "Reflection": "sg.ReflectionQuality",
+      "Post Process": "sg.PostProcessQuality",
+      "Texture": "sg.TextureQuality",
+      "Visual Effects": "sg.EffectsQuality",
+      "Foliage": "sg.FoliageQuality",
+      "Shading": "sg.ShadingQuality"
+    }
+  },
+  "hogwarts": {
+    "custom": {},
+    "menuOnly": true,
+    "words": { "0": "Low", "1": "Medium", "2": "High", "3": "Ultra" },
+    "keys": {
+      "Effect Quality": "sg.EffectsQuality",
+      "Material Quality": "sg.ShadingQuality",
+      "Fog Quality": "sg.VolumetricsQuality",
+      "Sky Quality": "sg.SkyQuality",
+      "Foliage Quality": "sg.FoliageQuality",
+      "Post Processing": "sg.PostProcessQuality",
+      "Shadow Quality": "sg.ShadowQuality",
+      "Texture Quality": "sg.TextureQuality",
+      "View Distance": "sg.ViewDistanceQuality",
+      "Population Quality": "sg.PopulationQuality",
+      "Ray Tracing Reflections": ["bEnableRaytracingReflections", { "False": "Off", "True": "On" }],
+      "Ray Tracing Shadows": ["bEnableRaytracingShadows", { "False": "Off", "True": "On" }],
+      "Ray Tracing Ambient Occlusion": ["bEnableRaytracingAO", { "False": "Off", "True": "On" }]
+    }
   }
 }

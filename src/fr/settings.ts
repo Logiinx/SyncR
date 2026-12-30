@@ -697,6 +697,8 @@ export const settings = {
   'A backup is made before the first change': 'Une sauvegarde est faite avant le premier changement',
   'Close the game to change its settings': 'Fermez le jeu pour changer ses réglages',
   'The game would write its own over them': 'Il écrirait les siens par-dessus',
+  'Change them in the game’s own menu': 'À changer dans le menu du jeu',
+  'From here, the game would put its own back': 'D’ici, le jeu remettrait les siens',
   'The game changed its file meanwhile. Try again.': 'Le jeu a changé son fichier entre-temps. Réessayez.',
   'Not changed: its settings file is read-only': 'Pas changé : son fichier de réglages est en lecture seule',
   'Couldn’t change its settings file': 'Impossible de changer son fichier de réglages',

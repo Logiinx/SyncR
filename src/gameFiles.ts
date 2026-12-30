@@ -15,6 +15,7 @@ interface GameKnown {
   custom: Record<string, string> // the game's preset, by the file's words: on another one, the game may not use the settings one by one. Not put back.
   along?: Record<string, Record<string, string>> // a setting the game only uses when another one is on "Custom"
   onlyShown?: string[] // SyncR doesn't change these
+  menuOnly?: true // nor any of them: the game puts its own back at its start
 }
 
 // Notes on gameFiles.json:
@@ -22,11 +23,15 @@ interface GameKnown {
 // - Red Dead Redemption 2: its sliders ("3–4 steps") are left out, as the file has only a number. Soft Shadows'
 //   lowest one is "Off" in the menu, and what the file says then isn't known. DLSS: a second line goes with it
 //   (dlssQuality), and which number goes with which isn't known. "locked": its advanced settings.
+// - Clair Obscur: Expedition 33 and Hogwarts Legacy have the same settings in a save too (a .sav), which wins
+// - Hogwarts Legacy: its file calls the material "shading" and the fog "volumetrics"
+// - Kingdom Come: Deliverance II: from 1 (Low) to 5 (Experimental)
 const known = data as unknown as Record<string, GameKnown>
 // Nightreign's file has the same lines as Elden Ring's, but for ray tracing
 export const FILES: Record<string, GameKnown> = { ...known, nightreign: known.eldenring }
 
 const isJson = (text: string) => text.trimStart().startsWith('{')
+const isXml = (text: string) => text.trimStart().startsWith('<')
 
 // Every name and value in a file. A name that's there twice with two values isn't kept: which one counts isn't known.
 export function valuesOf(text: string) {
@@ -41,7 +46,12 @@ export function valuesOf(text: string) {
       Object.values(part).forEach(look)
     }
     look(JSON.parse(text))
+  } else if (!isXml(text)) {
+    // name=value, one a line
+    for (const [, name, value] of text.matchAll(/^([\w.]+)=([^\r\n]*)/gm)) add(name, value.trim())
   } else {
+    // Kingdom Come: <Attr name="…" value="…" />
+    for (const [, name, value] of text.matchAll(/<Attr name="([\w.-]+)" value="([^"]*)"/g)) add(name, value)
     // <Name>value</Name> or <name value="…" />
     for (const [, name, quoted, inside] of text.matchAll(/<([\w-]+)(?:\s+value="([^"]*)"\s*\/>|>([^<>]*)<\/\1>)/g)) add(name, quoted ?? inside.trim())
   }
@@ -54,7 +64,9 @@ export function withValues(text: string, wanted: Record<string, string>) {
   for (const [key, value] of Object.entries(wanted)) {
     changed = isJson(text)
       ? changed.replace(new RegExp(`"name"\\s*:\\s*"${key}"[^{}]*`, 'g'), (option) => withOption(option, value))
-      : changed.replace(new RegExp(`(<${key}(?:\\s+value="|>))[^"<]*`, 'g'), (_, start: string) => start + value)
+      : isXml(text)
+        ? changed.replace(new RegExp(`(<(?:Attr name="${key}" value="|${key}(?:\\s+value="|>)))[^"<]*`, 'g'), (_, start: string) => start + value)
+        : changed.replace(new RegExp(`^(${key.replaceAll('.', '\\.')}=)[^\\r\\n]*`, 'gm'), (_, start: string) => start + value)
   }
   const [before, after] = [valuesOf(text), valuesOf(changed)]
   for (const key of new Set([...before.keys(), ...after.keys(), ...Object.keys(wanted)])) {
@@ -116,12 +128,15 @@ export function settingsIn(id: string, file: GameFile) {
 const wordIn = (words: Words, wanted: string) => Object.entries(words).find(([, word]) => word === withoutSide(wanted))?.[0]
 export const withoutSide = (text: string) => text.replace(/ or (above|lower)$/i, '') // "High or above" is set to High
 
-export const canSet = (id: string, name: string, to: string) => !FILES[id]?.onlyShown?.includes(name) && wordIn(wordsOf(id, name)?.words ?? {}, to) !== undefined
+// One of its values, by the game's own menu. canSet: SyncR can change it to that one too.
+export const isKnown = (id: string, name: string, to: string) => !FILES[id]?.onlyShown?.includes(name) && wordIn(wordsOf(id, name)?.words ?? {}, to) !== undefined
+export const canSet = (id: string, name: string, to: string) => !FILES[id]?.menuOnly && isKnown(id, name, to)
 export const isSetTo = (now: string | undefined, to: string) => now === withoutSide(to)
 
 // The file with some settings changed. null: back to yours.
 export function changed(id: string, file: GameFile, wanted: Record<string, string | null>) {
-  const { custom, along = {} } = FILES[id]
+  const { custom, along = {}, menuOnly } = FILES[id]
+  if (menuOnly) wanted = {}
   const [values, before] = [valuesOf(file.text), stillThere(id, file)]
   const changes = { ...before }
   const words: Record<string, string> = {}
@@ -194,9 +209,9 @@ function isRecommended(id: string, { name, to }: GameSetting, now: string) {
   })
 }
 
-// The recommended one to set: the tested one, else the first
+// The recommended one to set, here or in the game's menu: the tested one, else the first
 export function bestOf(id: string, { name, to }: GameSetting) {
-  const can = to.filter(({ text }) => canSet(id, name, text))
+  const can = to.filter(({ text }) => isKnown(id, name, text))
   return (can.find(({ tested }) => tested) ?? can[0])?.text
 }
 

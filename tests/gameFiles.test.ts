@@ -199,6 +199,34 @@ test('Red Dead 2: the water’s own settings only count when Water Quality is on
   expect(click('rdr2', one, { 'Water Refraction Quality': null, 'Water Quality': null })).toEqual(start)
 })
 
+const KCD = '<?xml version="1.0" encoding="us-ascii"?>\r\n<Attributes Version="31">\r\n\t<Attr name="fps" value="0" />\r\n\t<Attr name="keybinds_settings" value="&lt;keybinds /&gt;&#10;" />\r\n\t<Attr name="sys_spec_Shading" value="4" />\r\n\t<Attr name="sys_spec_Shadows" value="5" />\r\n\t<Attr name="sys_spec_Texture" value="9" />\r\n</Attributes>'
+
+test('Kingdom Come: numbers, changed and put back to the letter', () => {
+  expect(usedIn('kcd', KCD)).toEqual({ 'Shader Quality': 'Ultra', 'Shadow Quality': 'Experimental' }) // a number that isn't known: left out
+  const one = click('kcd', file(KCD), { 'Shadow Quality': 'High', 'Shader Quality': 'Medium' })
+  expect(one.text).toBe(KCD.replace('Shading" value="4', 'Shading" value="2').replace('Shadows" value="5', 'Shadows" value="3'))
+  expect(settingsIn('kcd', one).current).toEqual({ 'Shader Quality': 'Ultra', 'Shadow Quality': 'Experimental' })
+  expect(click('kcd', one, { 'Shadow Quality': null, 'Shader Quality': null })).toEqual(file(KCD))
+})
+
+const HOGWARTS = '[/Script/Phoenix.PhoenixGameSettings]\r\nRecShadowQuality=1\r\nbEnableRaytracingShadows=True\r\n\r\n[ScalabilityGroups]\r\nsg.ShadowQuality=3\r\nsg.VolumetricsQuality=0\r\n'
+
+test('a game that puts its own back at its start: shown, named by the coach, never changed', () => {
+  const start = file(HOGWARTS)
+  expect(settingsIn('hogwarts', start).used).toEqual({ 'Shadow Quality': 'Ultra', 'Fog Quality': 'Low', 'Ray Tracing Shadows': 'On' })
+  expect(usedIn('expedition33', HOGWARTS)).toEqual({ Shadows: 'Epic' })
+  expect(canSet('hogwarts', 'Shadow Quality', 'High')).toBe(false)
+  expect(bestOf('hogwarts', setting('Shadow Quality', 'High'))).toBe('High')
+  expect(click('hogwarts', start, { 'Shadow Quality': 'High' })).toEqual(start)
+})
+
+test('name=value lines: only the asked one, to the letter', () => {
+  expect([...valuesOf('[a]\r\nx=1\r\ny=(b=2,c=3)\r\nz=\r\n;x=4\r\n[b]\r\ny=5')]).toEqual([['x', '1'], ['y', null], ['z', '']])
+  expect(withValues(HOGWARTS, { 'sg.ShadowQuality': '$1' })).toBe(HOGWARTS.replace('sg.ShadowQuality=3', () => 'sg.ShadowQuality=$1'))
+  expect(withValues('sgxA=1\nsg.A=2\nBsg.A=3', { 'sg.A': '0' })).toBe('sgxA=1\nsg.A=0\nBsg.A=3')
+  expect(() => withValues(HOGWARTS, { missing: '1' })).toThrow()
+})
+
 test('only what the list says is changed, never by a guess', () => {
   const start = file(RDR2)
   expect(canSet('rdr2', 'NVIDIA DLSS', 'Balanced')).toBe(false)

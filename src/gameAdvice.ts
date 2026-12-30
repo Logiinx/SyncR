@@ -1,4 +1,4 @@
-import { bestOf, canSet, differs, stepTo, withoutSide, type Current } from './gameFiles'
+import { bestOf, differs, isKnown, stepTo, withoutSide, type Current } from './gameFiles'
 import { settingsOf, setupFor, type GameSetting, type GameSettings, type GameSetup } from './gameSettings'
 
 // Which of a game's settings the coach's box names (coach.ts; PC; user, 2026-12-30, mockup
@@ -58,7 +58,7 @@ export function toLower(game: GameSettings, lot: boolean, now: Current = {}): Na
   const groups = [RAYS, ...FIRST, ...FIRST, SHADING, PROCESSOR, TERRAIN, ...all(OTHERS), ...all(TEXTURES)]
   // Too high for a profile; then, with none left, the lower values the site is fine with too
   const tooHigh = lists.map((list) => lowered(list, (setting, mine) => (differs(game.id, setting, mine) ? bestOf(game.id, setting) : undefined)))
-  const fineToo = lists.map((list) => lowered(list, ({ name, to }, mine) => to.findLast(({ text }) => canSet(game.id, name, text) && stepTo(game.id, name, mine, text) < 0)?.text))
+  const fineToo = lists.map((list) => lowered(list, ({ name, to }, mine) => to.findLast(({ text }) => isKnown(game.id, name, text) && stepTo(game.id, name, mine, text) < 0)?.text))
   const some = [...tooHigh, ...fineToo].find((list) => list.length)
   return some ? pick(some, groups) : atMost(lists[0] ?? [], now)
 }

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { toLower, toRaise, type Named } from '../src/gameAdvice'
-import { bestOf, canSet, FILES, type Current } from '../src/gameFiles'
+import { bestOf, FILES, isKnown, type Current } from '../src/gameFiles'
 import { loadList, settingsOf } from '../src/gameSettings'
 
 vi.mock('../src/i18n', () => ({})) // needs a page
@@ -76,14 +76,14 @@ test('every game that can be read: never a setting of taste, always to a value i
         expect(named.length, id).toBeLessThanOrEqual(4)
         for (const [name, mine, to] of named) {
           expect(taste, id).not.toContain(name)
-          expect([mine, canSet(id, name, to)], `${id}, ${name}`).toEqual([now[name], true])
+          expect([mine, isKnown(id, name, to)], `${id}, ${name}`).toEqual([now[name], true])
           expect(to, `${id}, ${name}`).not.toBe(mine)
           now[name] = to
         }
         expect(++rounds, id).toBeLessThan(20)
       }
-      // From the lowest: up to the profile for the looks, but for what costs the processor
-      if (!level) for (const setting of settingsOf(game(id), 0)) if (/shadow quality|texture quality/i.test(setting.name)) expect(now[setting.name], `${id}, ${setting.name}`).toBe(bestOf(id, setting))
+      // From the lowest: up to the profile for the looks, but for what costs the processor or needs the card's memory
+      if (!level) for (const setting of settingsOf(game(id), 0)) if (/shadow quality|texture quality/i.test(setting.name) && !setting.note?.startsWith('memory')) expect(now[setting.name], `${id}, ${setting.name}`).toBe(bestOf(id, setting))
     }
   }
 })

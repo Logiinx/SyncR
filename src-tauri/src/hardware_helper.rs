@@ -194,13 +194,14 @@ fn ryzen() -> bool {
   amd && family.is_some_and(|family| (0x17..=0x1A).contains(&family))
 }
 
-fn program_files() -> Option<PathBuf> {
+// One of Windows' own folders, wherever it was moved to
+pub fn known_folder(id: &windows_sys::core::GUID) -> Option<PathBuf> {
   use std::os::windows::ffi::OsStringExt;
   use windows_sys::Win32::System::Com::CoTaskMemFree;
-  use windows_sys::Win32::UI::Shell::{FOLDERID_ProgramFiles, SHGetKnownFolderPath};
+  use windows_sys::Win32::UI::Shell::SHGetKnownFolderPath;
   let mut path: windows_sys::core::PWSTR = null_mut();
   // path receives a text ending in 0, freed below (also on failure, as Windows asks)
-  let result = unsafe { SHGetKnownFolderPath(&FOLDERID_ProgramFiles, 0, null_mut(), &mut path) };
+  let result = unsafe { SHGetKnownFolderPath(id, 0, null_mut(), &mut path) };
   let folder = (result >= 0 && !path.is_null()).then(|| {
     // path is a text ending in 0
     let length = (0..).take_while(|&i| unsafe { *path.add(i) } != 0).count();
@@ -208,6 +209,10 @@ fn program_files() -> Option<PathBuf> {
   });
   unsafe { CoTaskMemFree(path.cast()) };
   folder
+}
+
+fn program_files() -> Option<PathBuf> {
+  known_folder(&windows_sys::Win32::UI::Shell::FOLDERID_ProgramFiles)
 }
 
 fn pawnio_installed() -> bool {

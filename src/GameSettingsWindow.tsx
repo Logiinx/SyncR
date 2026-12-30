@@ -226,6 +226,16 @@ interface FootProps {
 // All of them at once, and the backup
 function Foot({ game, rows, file, now, problem, onSet }: FootProps) {
   if (!file || !now) return <div className="game-settings-foot">{FILES[game] ? t('This game’s settings aren’t on this PC') : t('SyncR can’t read this game’s settings yet')}</div>
+  if (FILES[game].menuOnly) {
+    return (
+      <div className="game-settings-foot with-current">
+        <span>
+          {t('Change them in the game’s own menu')}
+          <small>{t('From here, the game would put its own back')}</small>
+        </span>
+      </div>
+    )
+  }
   const { used, current } = now
   const changed = Object.keys(used).filter((name) => used[name] !== current[name])
   const best = rows.flatMap((row) => {
@@ -323,7 +333,7 @@ function SettingLine({ game, setting, now, onSet, dot, tip }: LineProps) {
         <span className={toChange ? undefined : 'dim'}>{current}</span>
       )}
       {toChange || buttons ? (
-        <span title={now && !buttons ? t('Only in the game’s own menu') : undefined}>
+        <span title={now && !buttons && !FILES[game]?.menuOnly ? t('Only in the game’s own menu') : undefined}>
           {to.map(({ text, tested }, index) => (
             <span key={text}>
               {index > 0 && <span className="other"> {t('or|choice')} </span>}

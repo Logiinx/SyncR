@@ -19,6 +19,7 @@ enum Folder {
   Roaming,
   Local,
   Documents,
+  SavedGames,
 }
 use Folder::*;
 
@@ -30,6 +31,9 @@ fn place(id: &str) -> Option<(Folder, &'static str, &'static str)> {
     "nightreign" => (Roaming, r"Nightreign\GraphicsConfig.xml", "nightreign.exe"),
     "cyberpunk" => (Local, r"CD Projekt Red\Cyberpunk 2077\UserSettings.json", "Cyberpunk2077.exe"),
     "rdr2" => (Documents, r"Rockstar Games\Red Dead Redemption 2\Settings\system.xml", "RDR2.exe"),
+    "kcd" => (SavedGames, r"kingdomcome2\profiles\default\attributes.xml", "KingdomCome.exe"),
+    "expedition33" => (Local, r"Sandfall\Saved\Config\Windows\GameUserSettings.ini", "SandFall-Win64-Shipping.exe"),
+    "hogwarts" => (Local, r"Hogwarts Legacy\Saved\Config\WindowsNoEditor\GameUserSettings.ini", "HogwartsLegacy.exe"),
     _ => return None,
   })
 }
@@ -47,6 +51,7 @@ fn game(app: &tauri::AppHandle, id: &str) -> Result<Option<Game>, String> {
     Roaming => paths.data_dir(),
     Local => paths.local_data_dir(),
     Documents => paths.document_dir(),
+    SavedGames => crate::hardware::helper::known_folder(&windows_sys::Win32::UI::Shell::FOLDERID_SavedGames).ok_or(tauri::Error::UnknownPath),
   };
   let kept = paths.app_local_data_dir().map_err(|e| e.to_string())?.join("game-settings").join(id);
   Ok(Some(Game { file: folder.map_err(|e| e.to_string())?.join(file), exe, kept }))
@@ -280,7 +285,7 @@ mod tests {
     for id in ["", "sekir", "..", r"..\Sekiro\GraphicsConfig.xml", "SEKIRO"] {
       assert!(place(id).is_none(), "{id}");
     }
-    for id in ["sekiro", "eldenring", "nightreign", "cyberpunk", "rdr2"] {
+    for id in ["sekiro", "eldenring", "nightreign", "cyberpunk", "rdr2", "kcd", "expedition33", "hogwarts"] {
       let (_, file, exe) = place(id).unwrap();
       assert!(!file.contains("..") && !file.contains(':') && !file.starts_with('\\'), "{file}");
       assert!(exe.ends_with(".exe"), "{exe}");
