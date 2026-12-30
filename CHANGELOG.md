@@ -11,6 +11,8 @@ All notable changes to SyncR. Newest version first.
 - **Better:** Air purifier: a running queue names its steps and the next one, phone too
 - **Changed:** Air purifier: “Queue” has its own row under the timer, phone too
 - **Fixed:** Air purifier: the timer’s numbers jumping under the mouse or when picked
+- **Fixed:** the mouse’s back button closes the 📱 list, its chats and the taskbar’s pop-ups (PC only)
+- **Small fixes:** Air purifier: long queue names on hover, times written “2 h 14”
 
 ## [3.7.0] - 2026-12-30
 

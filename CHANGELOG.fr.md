@@ -11,6 +11,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** Purificateur d’air : un programme en cours nomme ses étapes et la suivante, téléphone aussi
 - **Changé :** Purificateur d’air : « Programme » a sa propre ligne sous la minuterie, téléphone aussi
 - **Corrigé :** Purificateur d’air : les chiffres de la minuterie sautaient sous la souris ou au clic
+- **Corrigé :** le bouton retour de la souris ferme la liste 📱, ses discussions et les bulles de la barre des tâches (PC uniquement)
+- **Petites corrections :** Purificateur d’air : noms longs des programmes au survol, durées écrites « 2 h 14 »
 
 ## [3.7.0] - 2026-12-30
 
