@@ -4,61 +4,75 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Better:** What’s new: each module has its own title, no longer all under App
+
 ## [3.7.1] - 2026-12-30
 
+**Performance overlay** (PC only)
+- **New:** Ctrl + right-click for its menu, “Never show over it” first
+- **New:** an ⓘ says what each setting of a game does
+- **New:** settings and tips for Monster Hunter Wilds
+- **Better:** a game’s settings are a table, easier to read and click
+- **Fixed:** it showed over films in Nuvio and a few other players
+- **Fixed:** a wrong FPS and “CPU” when an app draws in two windows
+- **Fixed:** the coach’s Bloom advice was backwards in Path of Exile 2
+- **Fixed:** the coach never named ambient occlusion in most games
+- **Small fixes:** Red Dead 2’s linked settings
+
+**Air purifier**
+- **Better:** a queue’s steps are a list, one line each, phone too
+- **Better:** a running queue names its steps and the next one, phone too
+- **Changed:** “Queue” has its own row under the timer, phone too
+- **Fixed:** the timer’s numbers jumping under the mouse or when picked
+- **Fixed:** a queue ended even when VeSync refused to turn the purifier off
+- **Fixed:** a queue changed on the phone could be lost, or keep an older name
+- **Small fixes:** long queue names on hover, times as “2 h 14”
+
 **App**
-- **New:** Performance overlay: Ctrl + right-click for its menu, “Never show over it” first (PC only)
-- **New:** Performance overlay: an ⓘ says what each setting of a game does (PC only)
-- **New:** Performance overlay: settings and tips for Monster Hunter Wilds (PC only)
-- **Better:** Air purifier: a queue’s steps are a list, one line each, phone too
-- **Better:** Performance overlay: a game’s settings are a table, easier to read and click (PC only)
-- **Better:** Air purifier: a running queue names its steps and the next one, phone too
-- **Changed:** Air purifier: “Queue” has its own row under the timer, phone too
-- **Fixed:** Air purifier: the timer’s numbers jumping under the mouse or when picked
 - **Fixed:** the mouse’s back button closes the 📱 list, its chats and the taskbar’s pop-ups (PC only)
-- **Fixed:** Performance overlay: showing over films in Nuvio and a few other players (PC only)
-- **Fixed:** Performance overlay: a wrong FPS and “CPU” when an app draws in two windows (PC only)
-- **Fixed:** Air purifier: its queue ended even when VeSync refused to turn it off
-- **Fixed:** Air purifier: a queue changed on the phone could be lost, or keep an older name
-- **Fixed:** Performance overlay: the coach’s Bloom advice was backwards in Path of Exile 2 (PC only)
-- **Fixed:** Performance overlay: the coach never named ambient occlusion in most games (PC only)
-- **Small fixes:** long queue names on hover, times as “2 h 14”, Red Dead 2’s linked settings
 
 ## [3.7.0] - 2026-12-30
 
-**App**
-- **New:** Performance overlay: your sessions of a game, drawn, in Your games (PC only)
-- **New:** Performance overlay: settings and tips for 44 games: “Known optimized games” (PC only)
-- **New:** Performance overlay: your settings beside them in 11 games, changed in a click in 9 (PC only)
-- **New:** Air purifier: queues (speed 2, 30 min, off): “Queue…” by its timer, phone too
-- **New:** Air purifier: its remote at the top of SyncR too, the taskbar one optional (PC only)
-- **Better:** Performance overlay: the coach names what to lower in 44 games, or raise in 11 (PC only)
-- **Better:** Performance overlay: “Room for better graphics” only if busy parts have it too (PC only)
-- **Better:** Performance overlay: the coach says what to raise when the processor is slow (PC only)
-- **Fixed:** Performance overlay: “Limited by” wrong right after a loading screen (PC only)
-- **Fixed:** Performance overlay: a frame limit blamed in quiet scenes without one (PC only)
-- **Fixed:** Performance overlay: “Balanced” kept from a game’s calm first minutes (PC only)
-- **Fixed:** Performance overlay: games named with live FPS numbers, or by their file (PC only)
+**Performance overlay** (PC only)
+- **New:** your sessions of a game, drawn, in Your games
+- **New:** settings and tips for 44 games: “Known optimized games”
+- **New:** your settings beside them in 11 games, changed in a click in 9
+- **Better:** the coach names what to lower in 44 games, or raise in 11
+- **Better:** “Room for better graphics” only if busy parts have it too
+- **Better:** the coach says what to raise when the processor is slow
+- **Fixed:** “Limited by” wrong right after a loading screen
+- **Fixed:** a frame limit blamed in quiet scenes without one
+- **Fixed:** “Balanced” kept from a game’s calm first minutes
+- **Fixed:** games named with live FPS numbers, or by their file
+
+**Air purifier**
+- **New:** queues (speed 2, 30 min, off): “Queue…” by its timer, phone too
+- **New:** its remote at the top of SyncR too, the taskbar one optional (PC only)
 
 ## [3.6.2] - 2026-12-29
 
-**App**
-- **Fixed:** VirusTotal: “Try again” could show the old result of a replaced file (PC only)
-- **Fixed:** VirusTotal: a check still running could show as failed (PC only)
-- **Fixed:** Performance overlay: “Limited by” wrong when you came back to a game (PC only)
-- **Small fixes:** VirusTotal: no upload stuck at 100%, no missing result card (PC only)
+**VirusTotal** (PC only)
+- **Fixed:** “Try again” could show the old result of a replaced file
+- **Fixed:** a check still running could show as failed
+- **Small fixes:** no upload stuck at 100%, no missing result card
+
+**Performance overlay** (PC only)
+- **Fixed:** “Limited by” wrong when you came back to a game
 
 **Video** (PC only)
 - **Small fixes:** YouTube’s thin progress line in place, pictures in the player’s Moments list
 
 ## [3.6.1] - 2026-12-29
 
+**Performance overlay** (PC only)
+- **New:** a bin in “Saved” deletes one game’s recordings
+- **Changed:** games never recorded are now in that list: click the line under “Saved”
+- **Changed:** settings renamed: “Hide from screen captures”, “GPU memory”
+- **Fixed:** one game under two names in its lists
+- **Fixed:** its drawing ignored the corner you picked
+
 **App**
-- **New:** Performance overlay → Saved: a bin deletes one game’s recordings (PC only)
-- **Changed:** games never recorded are now in that list: click the line under “Saved” (PC only)
-- **Changed:** overlay settings renamed: “Hide from screen captures”, “GPU memory” (PC only)
-- **Fixed:** Performance overlay: one game under two names in its lists (PC only)
-- **Fixed:** Performance overlay: its drawing ignored the corner you picked (PC only)
 - **Fixed:** the update window’s blue button had grayish text
 - **Small fixes:** steadier update bar, red if it fails, one search frame, lists fully grayed
 
@@ -73,21 +87,26 @@ All notable changes to SyncR. Newest version first.
 
 ## [3.6.0] - 2026-12-28
 
-**App**
-- **New:** right-click a file → Analyze with VirusTotal (turn it on in Settings) (PC only)
-- **New:** Performance overlay → Never recorded: games left out of the recordings (PC only)
-- **Better:** Settings leaves more room around it, to close it with a click outside (PC only)
-- **Fixed:** the update window opening unseen under another window
-- **Fixed:** overlay coach: “lower the graphics” when the processor is what’s slow (PC only)
-- **Fixed:** overlay coach: quiet scenes no longer taken for a frame limit (PC only)
-- **Fixed:** overlay coach: “Too heavy” in the list for a game it called balanced (PC only)
-- **Small fixes:** wide buttons in Performance overlay → Saved, “PC only” tags cut in two (PC only)
+**VirusTotal** (PC only)
+- **New:** right-click a file → Analyze with VirusTotal (turn it on in Settings)
+
+**Performance overlay** (PC only)
+- **New:** “Never recorded”: games left out of the recordings
+- **Fixed:** coach: “lower the graphics” when the processor is what’s slow
+- **Fixed:** coach: quiet scenes no longer taken for a frame limit
+- **Fixed:** coach: “Too heavy” in the list for a game it called balanced
+- **Small fixes:** wide buttons in “Saved”
 
 **Video** (PC only)
 - **Better:** sorting into folders: one choice and two short lists instead of rules
 - **Changed:** it opens with a right-click on a folder → What goes here…, not in Settings
 - **Changed:** a word you add always moves its videos, even if another folder fits too
 - **Removed:** “Keep what it has learned” and “Try a video”
+
+**App**
+- **Better:** Settings leaves more room around it, to close it with a click outside (PC only)
+- **Fixed:** the update window opening unseen under another window
+- **Small fixes:** “PC only” tags cut in two (PC only)
 
 **Mail** (PC only)
 - **Fixed:** a new mail sometimes took a minute to show up

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { invoke } from './invoke'
 import { currentLanguage, frenchSpaces, t } from './i18n'
@@ -12,7 +12,8 @@ import { shortDate } from './dates'
 import { isAndroidApp, isPcApp } from './platform'
 import { AREA, PC_ONLY, SMALL_FIXES, firstChanges, hasPhoneChanges, isNewer, phoneRelease, type Release } from './releaseNotes'
 import UpdateChip, { DONE_MS } from './UpdateChip'
-import { AppWindow, Bell, FileText, Gamepad2, Mail, RefreshCw, StickyNote, Video, type LucideIcon } from 'lucide-react'
+import { AppWindow, Bell, Cpu, Fan, FileText, Gamepad2, Gauge, Keyboard, Mail, MonitorOff, Mouse, RefreshCw, Smartphone, StickyNote, Video } from 'lucide-react'
+import { ScreenWindowsIcon, SpotifyIcon, VirusTotalIcon } from './settingsIcons'
 
 // After an update, shows once what changed since the version last used on this device.
 // The text comes from CHANGELOG.md or CHANGELOG.fr.md, built into the app. A new device shows nothing.
@@ -31,11 +32,16 @@ function pcOnly(line: string): [string, ReactNode] {
   const tag = line.match(PC_ONLY)
   return tag ? [line.slice(0, tag.index), <span className="tag-dim">{tag[1]}</span>] : [line, null]
 }
-// Each area's icon, the one the app shows for it (tab, Board, sync button, Settings' App card).
+// Each area's icon, the one the app shows for it (tab, Board, sync button, Settings' sidebar).
 // English and French names (i18n-ok: changelog area names, not shown texts)
-const AREA_ICONS: Record<string, LucideIcon> = {
+const AREA_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   Notes: FileText, Board: StickyNote, Reminders: Bell, Rappels: Bell, Games: Gamepad2, Jeux: Gamepad2,
   Mail, Video, Vidéo: Video, Sync: RefreshCw, Synchronisation: RefreshCw, App: AppWindow, Application: AppWindow,
+  Phone: Smartphone, Téléphone: Smartphone, 'Air purifier': Fan, 'Purificateur d’air': Fan,
+  'Performance overlay': Gauge, 'Overlay de performances': Gauge, 'Hardware monitor': Cpu, 'Moniteur matériel': Cpu,
+  'Mouse battery': Mouse, 'Batterie de la souris': Mouse, Spotify: SpotifyIcon, VirusTotal: VirusTotalIcon,
+  'Window Layout': ScreenWindowsIcon, 'Disposition des fenêtres': ScreenWindowsIcon,
+  'Keyboard language': Keyboard, 'Langue du clavier': Keyboard, 'Black screen': MonitorOff, 'Écran noir': MonitorOff,
 }
 
 // The releases after `since`, up to this version, newest first (the changelog's order).

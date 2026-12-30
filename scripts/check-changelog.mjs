@@ -6,7 +6,13 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const lines = (name) => readFileSync(ROOT + name, 'utf8').split(/\r?\n/)
-const AREAS = { Notes: 'Notes', Board: 'Board', Reminders: 'Rappels', Games: 'Jeux', Mail: 'Mail', Video: 'Vidéo', Sync: 'Synchronisation', App: 'Application' }
+// A module has its name in Settings. A new one also gets its icon in AREA_ICONS (src/WhatsNew.tsx).
+const AREAS = {
+  Notes: 'Notes', Board: 'Board', Reminders: 'Rappels', Games: 'Jeux', Mail: 'Mail', Video: 'Vidéo', Sync: 'Synchronisation', App: 'Application',
+  Phone: 'Téléphone', 'Air purifier': 'Purificateur d’air', 'Performance overlay': 'Overlay de performances', 'Hardware monitor': 'Moniteur matériel',
+  'Mouse battery': 'Batterie de la souris', Spotify: 'Spotify', 'Window Layout': 'Disposition des fenêtres', 'Keyboard language': 'Langue du clavier',
+  'Black screen': 'Écran noir', VirusTotal: 'VirusTotal',
+}
 const VERBS = { Added: 'Ajout', Improved: 'Amélioration', Changed: 'Changement', Removed: 'Suppression', Fixed: 'Correction' }
 const TAGS = { New: 'Nouveau', Better: 'Amélioré', Changed: 'Changé', Removed: 'Supprimé', Fixed: 'Corrigé', 'Small fixes': 'Petites corrections' }
 const ORDER = Object.keys(TAGS)
@@ -54,7 +60,7 @@ for (let i = 0; i < Math.min(en.length, fr.length) && errors.length < 10; i++) {
       errors.push(`CHANGELOG.md, ${version}: old verb "${verb[1]}", use a tag (${ORDER.join(', ')})`)
     continue
   }
-  const area = a.match(/^\*\*(\w+)\*\*( \(PC only\))?$/)
+  const area = a.match(/^\*\*([\w ]+)\*\*( \(PC only\))?$/)
   if (!area || b !== `**${AREAS[area[1]]}**${area[2] ? PC_ONLY.fr : ''}`) errors.push(where)
 }
 if (errors.length) {

@@ -4,61 +4,75 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Application**
+- **Amélioré :** Nouveautés : chaque module a son titre, plus tout sous Application
+
 ## [3.7.1] - 2026-12-30
 
+**Overlay de performances** (PC uniquement)
+- **Nouveau :** Ctrl + clic droit pour son menu, dont « Ne jamais afficher dessus »
+- **Nouveau :** un ⓘ dit à quoi sert chaque réglage d’un jeu
+- **Nouveau :** réglages et conseils pour Monster Hunter Wilds
+- **Amélioré :** les réglages d’un jeu en tableau, plus clairs
+- **Corrigé :** il s’affichait sur les films dans Nuvio et quelques autres lecteurs
+- **Corrigé :** FPS faux et « CPU » quand une app dessine dans deux fenêtres
+- **Corrigé :** conseil inversé du coach pour le Bloom dans Path of Exile 2
+- **Corrigé :** le coach ne nommait pas l’occlusion ambiante dans la plupart des jeux
+- **Petites corrections :** réglages liés de Red Dead 2
+
+**Purificateur d’air**
+- **Amélioré :** les étapes d’un programme en liste, une par ligne, téléphone aussi
+- **Amélioré :** un programme en cours nomme ses étapes et la suivante, téléphone aussi
+- **Changé :** « Programme » a sa propre ligne sous la minuterie, téléphone aussi
+- **Corrigé :** les chiffres de la minuterie sautaient sous la souris ou au clic
+- **Corrigé :** un programme s’arrêtait même quand VeSync refusait d’éteindre le purificateur
+- **Corrigé :** un programme modifié au téléphone pouvait se perdre ou garder un ancien nom
+- **Petites corrections :** noms longs des programmes au survol, « 2 h 14 »
+
 **Application**
-- **Nouveau :** Overlay de performances : Ctrl + clic droit pour son menu, dont « Ne jamais afficher dessus » (PC uniquement)
-- **Nouveau :** Overlay de performances : un ⓘ dit à quoi sert chaque réglage d’un jeu (PC uniquement)
-- **Nouveau :** Overlay de performances : réglages et conseils pour Monster Hunter Wilds (PC uniquement)
-- **Amélioré :** Purificateur d’air : les étapes d’un programme en liste, une par ligne, téléphone aussi
-- **Amélioré :** Overlay de performances : les réglages d’un jeu en tableau, plus clairs (PC uniquement)
-- **Amélioré :** Purificateur d’air : un programme en cours nomme ses étapes et la suivante, téléphone aussi
-- **Changé :** Purificateur d’air : « Programme » a sa propre ligne sous la minuterie, téléphone aussi
-- **Corrigé :** Purificateur d’air : les chiffres de la minuterie sautaient sous la souris ou au clic
 - **Corrigé :** le bouton retour de la souris ferme la liste 📱, ses discussions et les bulles de la barre des tâches (PC uniquement)
-- **Corrigé :** Overlay de performances : affiché sur les films dans Nuvio et quelques autres lecteurs (PC uniquement)
-- **Corrigé :** Overlay de performances : FPS faux et « CPU » quand une app dessine dans deux fenêtres (PC uniquement)
-- **Corrigé :** Purificateur d’air : son programme s’arrêtait même quand VeSync refusait de l’éteindre
-- **Corrigé :** Purificateur d’air : un programme modifié au téléphone pouvait se perdre ou garder un ancien nom
-- **Corrigé :** Overlay de performances : conseil inversé du coach pour le Bloom dans Path of Exile 2 (PC uniquement)
-- **Corrigé :** Overlay de performances : le coach ne nommait pas l’occlusion ambiante dans la plupart des jeux (PC uniquement)
-- **Petites corrections :** noms longs des programmes au survol, « 2 h 14 », réglages liés de Red Dead 2
 
 ## [3.7.0] - 2026-12-30
 
-**Application**
-- **Nouveau :** Overlay de performances : vos sessions d’un jeu, dessinées, dans Vos jeux (PC uniquement)
-- **Nouveau :** Overlay de performances : réglages et astuces pour 44 jeux : « Jeux optimisés connus » (PC uniquement)
-- **Nouveau :** Overlay de performances : vos réglages à côté dans 11 jeux, changés en un clic dans 9 (PC uniquement)
-- **Nouveau :** Purificateur d’air : des programmes (vitesse 2, 30 min, éteint) : « Programme… » près de la minuterie, téléphone aussi
-- **Nouveau :** Purificateur d’air : sa télécommande aussi en haut de SyncR, celle de la barre des tâches facultative (PC uniquement)
-- **Amélioré :** Overlay de performances : le coach nomme les réglages à baisser dans 44 jeux, ou à monter dans 11 (PC uniquement)
-- **Amélioré :** Overlay de performances : « Peut être plus beau » seulement si les passages chargés le permettent (PC uniquement)
-- **Amélioré :** Overlay de performances : le coach dit quoi monter quand c’est le processeur qui freine (PC uniquement)
-- **Corrigé :** Overlay de performances : « Limité par » faux juste après un chargement (PC uniquement)
-- **Corrigé :** Overlay de performances : limite de FPS accusée à tort dans les scènes calmes (PC uniquement)
-- **Corrigé :** Overlay de performances : « Équilibré » gardé des premières minutes calmes d’un jeu (PC uniquement)
-- **Corrigé :** Overlay de performances : jeux nommés avec leurs FPS, ou par leur fichier (PC uniquement)
+**Overlay de performances** (PC uniquement)
+- **Nouveau :** vos sessions d’un jeu, dessinées, dans Vos jeux
+- **Nouveau :** réglages et astuces pour 44 jeux : « Jeux optimisés connus »
+- **Nouveau :** vos réglages à côté dans 11 jeux, changés en un clic dans 9
+- **Amélioré :** le coach nomme les réglages à baisser dans 44 jeux, ou à monter dans 11
+- **Amélioré :** « Peut être plus beau » seulement si les passages chargés le permettent
+- **Amélioré :** le coach dit quoi monter quand c’est le processeur qui freine
+- **Corrigé :** « Limité par » faux juste après un chargement
+- **Corrigé :** limite de FPS accusée à tort dans les scènes calmes
+- **Corrigé :** « Équilibré » gardé des premières minutes calmes d’un jeu
+- **Corrigé :** jeux nommés avec leurs FPS, ou par leur fichier
+
+**Purificateur d’air**
+- **Nouveau :** des programmes (vitesse 2, 30 min, éteint) : « Programme… » près de la minuterie, téléphone aussi
+- **Nouveau :** sa télécommande aussi en haut de SyncR, celle de la barre des tâches facultative (PC uniquement)
 
 ## [3.6.2] - 2026-12-29
 
-**Application**
-- **Corrigé :** VirusTotal : « Réessayer » pouvait montrer l’ancien résultat d’un fichier remplacé (PC uniquement)
-- **Corrigé :** VirusTotal : une analyse encore en cours pouvait s’afficher en échec (PC uniquement)
-- **Corrigé :** Overlay de performances : « Limité par » faux au retour dans un jeu (PC uniquement)
-- **Petites corrections :** VirusTotal : plus d’envoi bloqué à 100 %, ni de résultat sans notification (PC uniquement)
+**VirusTotal** (PC uniquement)
+- **Corrigé :** « Réessayer » pouvait montrer l’ancien résultat d’un fichier remplacé
+- **Corrigé :** une analyse encore en cours pouvait s’afficher en échec
+- **Petites corrections :** plus d’envoi bloqué à 100 %, ni de résultat sans notification
+
+**Overlay de performances** (PC uniquement)
+- **Corrigé :** « Limité par » faux au retour dans un jeu
 
 **Vidéo** (PC uniquement)
 - **Petites corrections :** fine ligne de progression bien placée sur YouTube, images dans la liste Moments du lecteur
 
 ## [3.6.1] - 2026-12-29
 
+**Overlay de performances** (PC uniquement)
+- **Nouveau :** une corbeille par jeu dans « Enregistré », pour vider un seul jeu
+- **Changé :** les jeux jamais enregistrés sont dans cette liste : cliquez sous « Enregistré »
+- **Changé :** réglages renommés : « Masquer des captures d’écran », « Mémoire graphique »
+- **Corrigé :** un jeu sous deux noms dans ses listes
+- **Corrigé :** son dessin ignorait le coin choisi
+
 **Application**
-- **Nouveau :** Overlay de performances → Enregistré : une corbeille par jeu, pour vider un seul jeu (PC uniquement)
-- **Changé :** les jeux jamais enregistrés sont dans cette liste : cliquez sous « Enregistré » (PC uniquement)
-- **Changé :** réglages de l’overlay renommés : « Masquer des captures d’écran », « Mémoire graphique » (PC uniquement)
-- **Corrigé :** Overlay de performances : un jeu sous deux noms dans ses listes (PC uniquement)
-- **Corrigé :** Overlay de performances : son dessin ignorait le coin choisi (PC uniquement)
 - **Corrigé :** le bouton bleu de la fenêtre de mise à jour avait un texte grisâtre
 - **Petites corrections :** barre de mise à jour plus stable, rouge en cas d’échec, recherche à un seul cadre, listes bien grisées
 
@@ -73,21 +87,26 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [3.6.0] - 2026-12-28
 
-**Application**
-- **Nouveau :** clic droit sur un fichier → Analyser avec VirusTotal (à activer dans Paramètres) (PC uniquement)
-- **Nouveau :** Overlay de performances → Jamais enregistrés : jeux exclus des enregistrements (PC uniquement)
-- **Amélioré :** Paramètres laisse plus de place autour, pour fermer d’un clic à côté (PC uniquement)
-- **Corrigé :** la fenêtre de mise à jour s’ouvrait cachée sous une autre fenêtre
-- **Corrigé :** coach de l’overlay : « baissez les graphismes » alors que le processeur freine (PC uniquement)
-- **Corrigé :** coach de l’overlay : une scène calme n’est plus prise pour une limite d’images (PC uniquement)
-- **Corrigé :** coach de l’overlay : « Trop lourd » dans la liste pour un jeu dit équilibré (PC uniquement)
-- **Petites corrections :** boutons trop larges (Overlay de performances → Enregistré), « PC uniquement » coupé en deux (PC uniquement)
+**VirusTotal** (PC uniquement)
+- **Nouveau :** clic droit sur un fichier → Analyser avec VirusTotal (à activer dans Paramètres)
+
+**Overlay de performances** (PC uniquement)
+- **Nouveau :** « Jamais enregistrés » : jeux exclus des enregistrements
+- **Corrigé :** coach : « baissez les graphismes » alors que le processeur freine
+- **Corrigé :** coach : une scène calme n’est plus prise pour une limite d’images
+- **Corrigé :** coach : « Trop lourd » dans la liste pour un jeu dit équilibré
+- **Petites corrections :** boutons trop larges dans « Enregistré »
 
 **Vidéo** (PC uniquement)
 - **Amélioré :** rangement dans les dossiers : un choix et deux courtes listes, plus de règles
 - **Changé :** il s’ouvre d’un clic droit sur un dossier → Ce qui va ici…, plus dans Paramètres
 - **Changé :** un mot ajouté range toujours ses vidéos, même si un autre dossier convient
 - **Supprimé :** « Garder ce qu’il a appris » et « Essayer une vidéo »
+
+**Application**
+- **Amélioré :** Paramètres laisse plus de place autour, pour fermer d’un clic à côté (PC uniquement)
+- **Corrigé :** la fenêtre de mise à jour s’ouvrait cachée sous une autre fenêtre
+- **Petites corrections :** « PC uniquement » coupé en deux (PC uniquement)
 
 **Mail** (PC uniquement)
 - **Corrigé :** un nouveau mail mettait parfois une minute à s’afficher
