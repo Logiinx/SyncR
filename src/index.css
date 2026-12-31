@@ -16719,26 +16719,43 @@ button.history-row.selected {
   margin-bottom: 12px;
 }
 
-/* Watched's page: "‹ Back" as everywhere (no edge, unlike the bar's other buttons), then its name */
-.video-toolbar > .back-button {
-  height: auto;
-  align-self: stretch;
+/* "‹ Back" as everywhere, without its edge like the buttons beside it: on a channel's page in the bar, on
+   Rewatch's and Watched's in their own line */
+.video-toolbar > .back-button,
+.video-chip-line > .back-button {
   border-color: transparent;
   background: none;
 }
 
-.video-toolbar > .back-button:hover {
+.video-toolbar > .back-button {
+  height: auto;
+  align-self: stretch;
+  padding: 0 10px 0 4px; /* as in the pages' line, not the bar's own buttons' */
+}
+
+.video-chip-line > .back-button {
+  height: 34px;
+}
+
+.video-toolbar > .back-button:hover,
+.video-chip-line > .back-button:hover {
   background: var(--hover);
 }
 
-.video-page-name {
-  font-size: 1.07em;
-  font-weight: 600;
-}
-
+/* Plain buttons, the same on every page of the tab (user, 2026-12-31, mockup video-same-frame.html) */
 .video-toolbar .reminders-tools {
   flex-wrap: wrap;
+  gap: 4px;
   justify-content: flex-end;
+}
+
+.video-toolbar .reminders-tools > button {
+  border-color: transparent;
+  background: none;
+}
+
+.video-toolbar .reminders-tools > button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 /* All the bar's controls the same height, whether they hold text or just an icon */
@@ -16785,20 +16802,6 @@ button.history-row.selected {
   background: none;
 }
 
-/* A channel's page has the same plain buttons */
-.video-toolbar:is(.on-queue, .of-channel) .reminders-tools {
-  gap: 4px;
-}
-
-.video-toolbar:is(.on-queue, .of-channel) .reminders-tools > button {
-  border-color: transparent;
-  background: none;
-}
-
-.video-toolbar:is(.on-queue, .of-channel) .reminders-tools > button:hover:not(:disabled) {
-  background: var(--hover);
-}
-
 @container scroll-state(stuck: top) {
   .video-toolbar.on-queue::before {
     background: var(--bg);
@@ -16814,17 +16817,6 @@ button.history-row.selected {
 
 .video-toolbar:has(> .video-search) > .video-bar-place {
   bottom: 48px;
-}
-
-/* Watched's follows filter */
-.video-channel-filter {
-  max-width: 200px;
-  padding: 4px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
 }
 
 .video-list {
@@ -16954,8 +16946,7 @@ button.history-row.selected {
 /* To watch: the Queue, the folder buttons, then the list under headings (user, 2026-12-25, mockup
    video-tab-redesign-2.html 3). The buttons, then the headings under them, stay pinned right under the
    bar's background (12 px above the bar, 12 px under it) while the rest scrolls. */
-.video-toc,
-.video-shelves {
+.video-toc {
   --toc-top: calc(24px + var(--video-bar-height, 33px));
 }
 
@@ -17569,9 +17560,10 @@ button.history-row.selected {
   min-width: 0;
 }
 
+/* As high as the Queue's title line, so the bar's buttons are at the same place as on the other pages */
 .video-channel-head .video-follow-icon {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
 }
 
 .video-channel-head span.video-follow-icon {
@@ -17603,6 +17595,10 @@ button.history-row.selected {
   font-size: 0.85em;
 }
 
+.video-channel-about {
+  margin-top: -3px; /* both lines within the picture’s height */
+}
+
 .video-channel-about > span + span::before {
   content: '·';
   margin-right: 6px;
@@ -17629,108 +17625,20 @@ button.history-row.selected {
   margin-top: 8px;
 }
 
-/* Rewatch's page (user, 2026-12-31, mockup video-rewatch.html 1A; VideoShelves.tsx). In the bar: where you
-   are, each folder a click away, then its search box, always there. */
-.video-shelf-path {
-  anchor-name: --shelf-path; /* the Queue's strip starts after it (.beside-path) */
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-
-.video-shelf-path svg {
+/* Rewatch's page (user, 2026-12-31, mockup video-rewatch.html 1A; VideoShelves.tsx): between the folders of
+   its path */
+.video-chip-turn {
   flex-shrink: 0;
-}
-
-.video-shelf-path > .video-page-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 260px;
-  padding: 2px 4px;
-}
-
-.video-shelf-path > .video-page-name > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Rewatch gives way last: at the start of every path. In a small window its icon says it, so the
-   folders' names keep their room (mockup video-rewatch.html 6A). */
-.video-shelf-path > button.video-page-name:first-child {
-  flex-shrink: 0;
-}
-
-.video-shelf-path > .video-page-name:first-child {
-  gap: 12px;
-  margin-left: -4px; /* its icon at the path's start, whatever's around it */
-}
-
-@container video-column (width < 640px) {
-  .video-shelf-path > button.video-page-name:first-child > span {
-    display: none;
-  }
-}
-
-/* While something is dragged that one of them takes: places to drop it on, as high as the bar, nothing
-   moving. Where it is already: dim. */
-.video-shelf-path.dropping,
-.video-shelf-path.dropping > .video-page-name {
-  align-self: stretch;
-}
-
-.video-shelf-path.dropping > .video-page-name:not(.no-drop),
-.video-shelf-path.dropping > button.video-page-name:not(.no-drop, .drop-into):hover {
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--text) 6%, var(--bg));
-  color: var(--text);
-  cursor: grabbing;
-}
-
-.video-shelf-path.dropping > .video-page-name.no-drop {
-  background: none;
-  color: var(--text-faint);
-  cursor: grabbing;
-}
-
-.video-shelf-path.dropping > .video-page-name.drop-into.drop-into {
-  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
-}
-
-.video-shelf-path > button.video-page-name {
-  flex-shrink: 4; /* where you are keeps its name the longest */
-  border: none;
-  border-radius: 5px;
-  background: none;
-  color: var(--text-dim);
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.video-shelf-path > button.video-page-name:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.video-shelf-turn {
+  margin: 0 -2px;
   color: var(--text-faint);
 }
 
-/* One line whatever the width: the box gives way first */
-.video-toolbar .reminders-tools:has(> .always) {
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
+/* Its search box, always there, at the end of that line */
 .video-search.always {
   flex: 0 1 auto;
   width: 230px;
-  align-self: stretch;
-  min-width: 60px;
-  height: auto;
+  height: 34px;
+  margin-left: auto;
   border-color: var(--border-strong);
 }
 
@@ -18298,15 +18206,6 @@ button.history-row.selected {
 
 .video-bar-place:has(+ .of-rewatch) {
   right: calc(36% + 8px);
-}
-
-/* In a folder of Rewatch: from the path's end, 12 px after it like the bar's other pieces */
-.video-bar-place.beside-path {
-  left: calc(anchor(--shelf-path right) + 12px);
-}
-
-.video-bar-place.second-line {
-  left: 0; /* its top: videoDrag.ts underPath */
 }
 
 .video-bar-place > svg {

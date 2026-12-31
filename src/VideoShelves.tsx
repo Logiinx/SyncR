@@ -1,11 +1,12 @@
-import { ChevronRight, Repeat } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Fragment, type PointerEvent, type ReactNode } from 'react'
-import { decimal, plural, t } from './i18n'
+import { decimal, plural } from './i18n'
+import { VideoChip } from './VideoChips'
 import { realPicture } from './videoPicture'
 import type { FeedVideo } from './video'
 
 // Rewatch's page (user, 2026-12-31, mockup video-rewatch.html 1A): its folders shown like shelves, a
-// click goes in, and the way back is written in the bar. The rows themselves: VideoView's shelfRows.
+// click goes in, and the way back is written in the line over them. The rows themselves: VideoView's shelfRows.
 
 // A folder: a tile in the grid, a row in the list, like a video's. Its picture is made of four of its
 // videos (fewer than four pictures: the first one alone; none: its icon). What's dragged onto it goes in it;
@@ -50,23 +51,41 @@ export function ShelfRow({ id, name, icon, videos, onOpen, onMenu, onDrag }: {
   )
 }
 
-// Where you are, in the bar: Rewatch › Documentaries › History, each a click away but the last. While
-// something is dragged that one of them takes (dropping), they're places to drop it on (user, 2026-12-31,
-// mockup video-rewatch.html 6A; videoDrag.ts). folder: none for a playlist.
-export function ShelfPath({ places, dropping }: { places: { key: string; name: string; folder?: string; onOpen: () => void }[]; dropping: boolean }) {
-  return (
-    <nav className={`video-shelf-path${dropping ? ' dropping' : ''}`} aria-label={t('Rewatch')}>
-      {places.map(({ key, name, folder, onOpen }, index) => {
-        const inside = <>{index === 0 && <Repeat size={18} className="video-toc-rewatch" />}<span>{name}</span></>
-        return (
-          <Fragment key={key}>
-            {index > 0 && <ChevronRight size={15} className="video-shelf-turn" />}
-            {index < places.length - 1
-              ? <button className="video-page-name" title={name} data-drop-folder={folder} onClick={onOpen}>{inside}</button>
-              : <span className="video-page-name" title={name} data-drop-folder={folder} aria-current="page">{inside}</span>}
-          </Fragment>
-        )
-      })}
-    </nav>
-  )
+// Where you are, on Rewatch's and Watched's own line (VideoView's pageLine): Rewatch › Documentaries › History,
+// the last one lit, as To watch's folder buttons: a click goes there, what's dragged goes into it (folder:
+// none for a playlist or Watched; videoDrag.ts)
+export interface PagePlace {
+  key: string
+  icon: ReactNode
+  name: string
+  count: number
+  folder?: string
+  onOpen: () => void
+  onMenu?: (x: number, y: number) => void
+}
+export function PagePath({ places }: { places: PagePlace[] }) {
+  return places.map(({ key, icon, name, count, folder, onOpen, onMenu }, index) => {
+    const here = index === places.length - 1
+    return (
+      <Fragment key={key}>
+        {index > 0 && <ChevronRight size={15} className="video-chip-turn" />}
+        <VideoChip
+          id={key}
+          lit={here}
+          aria-current={here ? 'page' : undefined}
+          title={`${name}\n${plural(count, '{n} video', '{n} videos')}`}
+          data-drop-folder={folder}
+          onClick={onOpen}
+          onContextMenu={onMenu && ((e) => {
+            e.preventDefault()
+            onMenu(e.clientX, e.clientY)
+          })}
+        >
+          {icon}
+          <span className="video-chip-name">{name}</span>
+          <span className="video-chip-count">{decimal(count, 0)}</span>
+        </VideoChip>
+      </Fragment>
+    )
+  })
 }

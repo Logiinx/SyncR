@@ -4,6 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Amélioré :** À revoir et Vues ont les mêmes boutons que la page principale
+- **Amélioré :** dans Vues, choisissez une chaîne par son image, comme ailleurs
+- **Amélioré :** dans À revoir, clic droit sur le dossier ouvert pour le modifier
+- **Corrigé :** les autres vidéos sautaient quand vous en sortiez une de À trier
+
 ## [3.8.0] - 2026-12-31
 
 **Vidéo** (PC uniquement)

@@ -4,6 +4,12 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Better:** Rewatch and Watched have the same buttons as the main page
+- **Better:** in Watched, pick a channel by its picture, as on the main page
+- **Better:** in Rewatch, right-click the folder you’re in to edit it
+- **Fixed:** the other videos jumped when you dragged one out of To sort
+
 ## [3.8.0] - 2026-12-31
 
 **Video** (PC only)
