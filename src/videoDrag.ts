@@ -157,17 +157,22 @@ function holdCopy(row: HTMLElement, page: HTMLElement, buttons: HTMLElement | nu
   let listBox: DOMRect | null = null
   // Beside the mouse, but under all the lines, so it hides no button; over them near the window's bottom.
   // A folder's list open: beside that one, as high as the mouse.
+  // On Rewatch's page (no buttons), only beside the mouse.
   function smallPlace(toX: number, toY: number, passed: number) {
-    const lines = linesOf(buttons!)
     const width = (heading ? SMALL_HEADING : SMALL) * zoom
     const height = ((heading ? 44 : (SMALL * 9) / 16) + 8) * zoom
-    const top = Math.max(toY + 18 * zoom, lines.bottom + 6 * zoom)
     const pageRight = page.getBoundingClientRect().left + page.clientWidth * zoom
+    if (!buttons) {
+      const under = toY + 18 * zoom
+      return { x: Math.min(toX + 14 * zoom, pageRight - width - 8 * zoom), y: under + height > window.innerHeight ? toY - 10 * zoom - height : under }
+    }
+    const lines = linesOf(buttons)
+    const top = Math.max(toY + 18 * zoom, lines.bottom + 6 * zoom)
     const place = {
       x: Math.min(toX + 14 * zoom, pageRight - width - 8 * zoom),
       y: top + height > window.innerHeight ? Math.min(toY - 10 * zoom, lines.top) - height : top,
     }
-    const open = buttons!.querySelector(LIST)?.getBoundingClientRect()
+    const open = buttons.querySelector(LIST)?.getBoundingClientRect()
     if (open) listBox = open
     aside = animationsOn() ? aside + ((open ? 1 : 0) - aside) * (1 - Math.exp(-passed / 60)) : open ? 1 : 0
     if (!listBox || aside < 0.01) return place
@@ -200,7 +205,7 @@ function holdCopy(row: HTMLElement, page: HTMLElement, buttons: HTMLElement | nu
       const at = card.getBoundingClientRect()
       let left = toX - spot.x * at.width
       let top = toY - spot.y * at.height
-      if (beside && buttons) {
+      if (beside) {
         const to = smallPlace(toX, toY, passed)
         const part = beside * beside * (3 - 2 * beside) // slow at both ends
         left += (to.x - left) * part
@@ -255,7 +260,7 @@ const INTO_MS = 300
 function flyInto(button: HTMLElement, held: Held, page: HTMLElement) {
   const picture = held.picture()
   const from = picture?.getBoundingClientRect()
-  const to = button.getBoundingClientRect()
+  const to = (button.querySelector('.video-cover') ?? button).getBoundingClientRect() // Rewatch's folders: their picture
   void held.fade(INTO_MS * 0.3)
   if (!picture || !from?.width || !to.width || !animationsOn()) return Promise.resolve()
   const zoom = currentZoom()
@@ -320,13 +325,13 @@ function onButtons(buttons: HTMLElement | null, x: number, y: number) {
   return y >= top - around && y < bottom + around
 }
 // Those that take it; the others fade (again each time: opening a folder draws them again)
-function takingButtons(buttons: HTMLElement | null, takes: (el: HTMLElement) => boolean) {
-  return [...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? [])].filter((el) => {
+const thatTake = (places: Iterable<HTMLElement>, takes: (el: HTMLElement) => boolean) =>
+  [...places].filter((el) => {
     const taken = takes(el)
     el.classList.toggle('no-drop', !taken)
     return taken
   })
-}
+const takingButtons = (buttons: HTMLElement | null, takes: (el: HTMLElement) => boolean) => thatTake(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? [], takes)
 // The one under the mouse, whether it takes it or not, else the nearest that does: on its line first
 function aimedAt(buttons: HTMLElement | null, x: number, y: number, taking: HTMLElement[]) {
   const under = document.elementFromPoint(x, y)?.closest<HTMLElement>(BUTTON)
@@ -348,6 +353,28 @@ function aimedAt(buttons: HTMLElement | null, x: number, y: number, taking: HTML
   return nearest?.el ?? null
 }
 
+// Rewatch's page (VideoShelves.tsx; user, 2026-12-31, mockup video-rewatch.html 6A): its folders take what's
+// dropped on them, and so do those of the path in the bar, which the Queue's strip leaves in sight.
+const shelfPlaces = (page: HTMLElement | null) => [...(page?.querySelectorAll<HTMLElement>('.video-shelf[data-drop-folder]') ?? [])]
+const pathPlaces = (page: HTMLElement | null) => [...(page?.querySelectorAll<HTMLElement>('.video-shelf-path > .video-page-name') ?? [])]
+const barBottom = (page: HTMLElement) => page.querySelector('.video-toolbar')?.getBoundingClientRect().bottom ?? 0
+const isOn = (el: HTMLElement, x: number, y: number, around = 0) => {
+  const box = el.getBoundingClientRect()
+  return x >= box.left - around && x < box.right + around && y >= box.top - around && y < box.bottom + around
+}
+// The name the mouse is on in the path, by its height only; between two, the nearest that takes it
+const BETWEEN = 24 // px
+function pathNameAt(names: HTMLElement[], x: number, taking: HTMLElement[]) {
+  const away = (el: HTMLElement) => {
+    const { left, right } = el.getBoundingClientRect()
+    return Math.max(left - x, x - right, 0)
+  }
+  const under = names.find((el) => !away(el))
+  if (under) return taking.includes(under) ? under : null
+  const nearest = taking.reduce<HTMLElement | null>((best, el) => (best && away(best) <= away(el) ? best : el), null)
+  return nearest && away(nearest) < BETWEEN * currentZoom() ? nearest : null
+}
+
 // A long folder's list, near its top or bottom edge
 const scrollLines = (list: HTMLElement, y: number) => edgeScroll(list.querySelector<HTMLElement>('.video-pick-lines')!, y)
 
@@ -359,10 +386,11 @@ function queuePoint(list: HTMLElement, x: number, y: number) {
   return { x: head.offsetLeft + (x - box.left) / currentZoom(), y: head.offsetTop + (y - box.top) / currentZoom() }
 }
 
-// While something is lifted, VideoView's bar holds the places it can go to: the Queue's strip (its end)
-// and Rewatch's (user, 2026-12-31, mockup video-rewatch.html 3). drops counts drops into and out of the
-// Queue: the list then skips its adding and removing animations (the rows are already where they go).
-interface BarPlaces { queue: boolean; rewatch: boolean }
+// While something is lifted, VideoView's bar holds the places it can go to: the Queue's strip (its end),
+// Rewatch's (user, 2026-12-31, mockup video-rewatch.html 3) and, on Rewatch's page, its path. drops counts
+// drops into and out of the Queue: the list then skips its adding and removing animations (the rows are
+// already where they go).
+interface BarPlaces { queue: boolean; rewatch: boolean; path?: boolean }
 let lifted: BarPlaces | null = null
 let lifts = 0
 let drops = 0
@@ -385,18 +413,32 @@ export const useVideoLifted = () => useSyncExternalStore(subscribe, () => lifted
 // None for this one: those of the last drop, whose picture may still be on its way, go now.
 function showBarPlaces(places: BarPlaces) {
   const mine = ++lifts
-  const some = places.queue || places.rewatch
+  const some = places.queue || places.rewatch || !!places.path
   if (some || lifted) flushSync(() => changed({ lifted: some ? places : null }))
   return () => {
     if (mine === lifts && lifted) changed({ lifted: null })
   }
 }
-// The one the mouse is on, by its height: Rewatch's is on the right, all the rest is the Queue's
+// The bar on two lines (a small window): the strip takes the second whole, the path keeps the first
+function underPath(page: HTMLElement) {
+  const strip = page.querySelector<HTMLElement>('.video-bar-place.beside-path')
+  const path = page.querySelector<HTMLElement>('.video-shelf-path')
+  const tools = page.querySelector<HTMLElement>('.video-toolbar > .reminders-tools')
+  if (!strip || !path || !tools || tools.offsetTop < path.offsetTop + path.offsetHeight) return
+  strip.classList.add('second-line')
+  strip.style.top = `${tools.offsetTop}px`
+}
+// The one the mouse is on, by its height: Rewatch's is on the right, all the rest is the Queue's (beside
+// the path or under it, only from where it starts)
 const barPlaces = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('.video-bar-place')]
 function barPlaceAt(page: HTMLElement, x: number, y: number) {
   const places = barPlaces(page).filter((el) => y < el.getBoundingClientRect().bottom)
   const isRewatch = (el: HTMLElement) => el.dataset.dropFolder !== undefined
-  return places.find((el) => isRewatch(el) && x >= el.getBoundingClientRect().left) ?? places.find((el) => !isRewatch(el)) ?? null
+  const reached = (el: HTMLElement) => {
+    const { left, top } = el.getBoundingClientRect()
+    return el.matches('.second-line') ? y >= top : x >= left
+  }
+  return places.find((el) => isRewatch(el) && reached(el)) ?? places.find((el) => !isRewatch(el) && (!el.matches('.beside-path') || reached(el))) ?? null
 }
 export const useQueueDrops = () => useSyncExternalStore(subscribe, () => drops)
 export const useOpenedByDrag = () => useSyncExternalStore(subscribe, () => opened)
@@ -429,17 +471,19 @@ function restOpens() {
 // or onto To sort to take it out of its folder. toQueue: it can also go into the Queue (one the
 // Queue would show, not in it yet). A playlist's video (episode) only goes into the Queue.
 // toRewatch: puts it there (none: it can't go), from the bar's Rewatch place.
+// toFolder: moves it instead of the plain move (Rewatch's page, to say where it went).
 // onLift: once it's lifted (several others picked: they drop, it goes alone).
-export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { toQueue, toRewatch, episode, onLift }: {
+export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { toQueue, toRewatch, toFolder, episode, onLift }: {
   toQueue?: boolean
   toRewatch?: () => Promise<void>
+  toFolder?: (folderId: string | null) => Promise<void>
   episode?: boolean
   onLift?: () => void
 }) {
   dragToFolder(event, {
     from: video.folderId,
     accepts: folderRowFor(video, episode),
-    move: (folderId) => moveToFolder(video, folderId).then(() => {}),
+    move: toFolder ?? ((folderId) => moveToFolder(video, folderId).then(() => {})),
     toQueue: toQueue ? (before, after) => (void watchAgain(video), placeInQueue(video.id, before, after), video.id) : undefined,
     toRewatch,
     onLift,
@@ -482,12 +526,16 @@ export function dragPicked(event: ReactPointerEvent<HTMLElement>, picked: { vide
   })
 }
 
-// A playlist's heading: only into your own folders, or Rewatch. Out of one is by right-click.
-export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: string, from: string | null, toRewatch?: () => Promise<void>) {
+// A playlist, by its heading or its row: only into your own folders, or Rewatch. Out of one is by right-click
+// (in Rewatch also by the path). toRewatch, toFolder: as dragVideo's.
+export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: string, from: string | null, { toRewatch, toFolder }: {
+  toRewatch?: () => Promise<void>
+  toFolder?: (folderId: string | null) => Promise<void>
+}) {
   dragToFolder(event, {
     from,
     accepts: (el) => !!el.dataset.dropFolder,
-    move: (folderId) => changePlaylist(playlistId, { folderId }),
+    move: toFolder ?? ((folderId) => changePlaylist(playlistId, { folderId })),
     toRewatch,
   })
 }
@@ -686,7 +734,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
 // (null: none). toQueue: it can go into the Queue too (dragVideo), and puts it there (before / after:
 // the Queue's videos around the gap), giving the card's id to land on: over its box they open a gap where it would go; over the bar's
 // strip, that lights up like a folder (it goes at the end). toRewatch: the bar has a place for that too.
-// many: several picked go with it
+// On Rewatch's page it goes onto its folders and the path's. many: several picked go with it
 // (dragPicked): takes = how many a place takes (a lit one says "+3"), along = the other picked rows,
 // faint meanwhile.
 function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, move: moveTo, toQueue, toRewatch, many, onLift }: {
@@ -708,8 +756,8 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   const buttons = page && buttonsOf(page)
   const opening = restOpens()
   const buttonTakes = (el: HTMLElement) => el.dataset.dropFolder !== undefined && accepts(el) && changesPlace(el)
-  // No button it can go to, and not for the Queue or Rewatch: nowhere to go (Watched has no buttons)
-  if (!list || !page || (!toQueue && !toRewatch && ![...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? [])].some(buttonTakes))) return
+  // No button or folder it can go to, and not for the Queue or Rewatch: nowhere to go (Watched has no buttons)
+  if (!list || !page || (!toQueue && !toRewatch && ![...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []), ...shelfPlaces(page), ...pathPlaces(page)].some(buttonTakes))) return
 
   // The Queue, its gap opens there (none while a search finds nothing in it: only the strip then)
   const queueBox = toQueue ? page.querySelector<HTMLElement>(`.${QUEUE_BOX}`) : null
@@ -727,6 +775,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   let slots: Slot[] = [] // the Queue's, one more than its videos
   let held: Held | null = null
   let hidePlaces = () => {}
+  let withPath = false // the path takes it (Rewatch's page)
   const outline = queueBox && placeOutline(queueBox)
 
   // Where it would go in the Queue, the mouse over it: the place it's on (data-queue-group), or
@@ -769,7 +818,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     if (!over) return
     const lit = changesPlace(over)
     over.classList.toggle('drop-into', lit)
-    if (many && lit && !over.matches('.video-bar-place')) over.dataset.take = `+${many.takes(over)}` // i18n-ok
+    if (many && lit && !over.matches('.video-bar-place, .video-page-name')) over.dataset.take = `+${many.takes(over)}` // i18n-ok
   }
 
   // Several: the row as a stack with their count (the app's count badge, bigger) on its top right
@@ -798,22 +847,30 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     // The bar's places (VideoView): the strip takes it to the Queue's end, the other to Rewatch. No
     // scrolling over them, the page scrolls up just under them instead
     const strip = barPlaceAt(page!, pointerX, pointerY)
-    const onStrip = !!strip
+    const bottom = barBottom(page!)
+    const onPath = withPath && !strip && pointerY < bottom
+    const onStrip = !!strip || onPath
     const onRewatch = strip?.dataset.dropFolder !== undefined
+    const names = pathPlaces(page!)
+    const pathTaking = withPath ? thatTake(names, buttonTakes) : []
+    const pathName = onPath ? pathNameAt(names, pointerX, pathTaking) : null
+    // Rewatch's folders: not under the pinned bar
+    const near = onStrip || pointerY < bottom ? [] : shelfPlaces(page!).filter((el) => isOn(el, pointerX, pointerY, AROUND * currentZoom()) && buttonTakes(el))
+    const shelf = near.find((el) => isOn(el, pointerX, pointerY)) ?? null
     // The buttons are pinned over what scrolls under them, the Queue is above them
     const overButtons = !onStrip && onButtons(buttons, pointerX, pointerY)
     const folderList = onStrip ? null : listUnder(buttons, pointerX, pointerY)
     const overQueue = !!queueBox && !onStrip && !overButtons && pointerY < queueBox.getBoundingClientRect().bottom
     if (folderList) scrollLines(folderList, pointerY)
     else if (overQueue) scrollQueue(page!, pointerY)
-    else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? barPlaces(page!)[0]?.getBoundingClientRect().bottom)
+    else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? (withPath ? bottom : barPlaces(page!)[0]?.getBoundingClientRect().bottom))
     const taking = takingButtons(buttons, buttonTakes)
     const button = overButtons ? aimedAt(buttons, pointerX, pointerY, taking) : null
     opening.at(button, !!folderList)
     spot = onRewatch ? null : strip ? { head: strip } : overQueue ? queueSpot(queueBox!) : null
     openGap(spot)
-    setOver(onRewatch ? strip : spot ? ('head' in spot ? spot.head : null) : button && buttonTakes(button) ? button : null)
-    held?.setSmall(overButtons && taking.length > 0)
+    setOver(onRewatch ? strip : spot ? ('head' in spot ? spot.head : null) : button && buttonTakes(button) ? button : pathName ?? shelf)
+    held?.setSmall((overButtons && taking.length > 0) || near.length > 0)
     held?.follow(pointerX, pointerY)
     placeBadge()
     row.classList.toggle('home', !spot && !over) // its own place outlined: it goes back there
@@ -832,7 +889,9 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     for (const el of many?.along ?? []) el.classList.add('along') // the other picked rows faint
     for (const el of lists) el.classList.add('dragging', 'reordering')
     buttons?.classList.add('dragging')
-    hidePlaces = showBarPlaces({ queue: !!toQueue, rewatch: !!toRewatch })
+    withPath = pathPlaces(page!).some(buttonTakes)
+    hidePlaces = showBarPlaces({ queue: !!toQueue, rewatch: !!toRewatch, path: withPath })
+    underPath(page!)
     tick()
   }
   const onKey = (e: KeyboardEvent) => e.key === 'Escape' && end()
@@ -862,7 +921,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     for (const el of lists) el.classList.remove('dragging')
     buttons?.classList.remove('dragging')
     for (const el of buttons?.querySelectorAll(BUTTON) ?? []) el.classList.remove('no-drop')
-    const inBar = toFolder && target.matches('.video-bar-place') // it stays while the picture goes into it
+    const inBar = toFolder && target.matches('.video-bar-place, .video-page-name') // it stays while the picture goes into it
     if (toFolder) void flyInto(target, held!, page!).then(() => {
       opening.end()
       if (inBar) hidePlaces()
@@ -874,7 +933,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     if (toFolder) {
       closeGap()
       if (!inBar) hidePlaces()
-      const moved = inBar ? toRewatch!() : moveTo(folderOf(target))
+      const moved = target.matches('.video-bar-place') ? toRewatch!() : moveTo(folderOf(target))
       landInFolder(row, moved)
       if (many) void moved.catch(() => {}).then(() => window.setTimeout(() => many.along.forEach((el) => el.classList.contains('closing') || el.classList.remove('along')), LAND_WAIT_MS))
       return

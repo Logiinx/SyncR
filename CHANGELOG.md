@@ -8,6 +8,7 @@ All notable changes to SyncR. Newest version first.
 - **New:** Rewatch is now a page: its folders like shelves, with pictures
 - **New:** right-click: Add to Rewatch, in one of its folders if you want
 - **New:** drag a video onto Rewatch: its place shows at the top meanwhile
+- **New:** in Rewatch, drag videos and playlists onto a folder, or up the path
 - **New:** a search box in Rewatch, for all its folders at once
 - **Better:** in Rewatch, watched videos aren’t grayed and play from the start
 - **Better:** a Rewatch folder deleted: its videos stay in Rewatch

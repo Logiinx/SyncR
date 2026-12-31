@@ -8,7 +8,7 @@ import type { FeedVideo } from './video'
 // click goes in, and the way back is written in the bar. The rows themselves: VideoView's shelfRows.
 
 // A folder: a tile in the grid, a row in the list, like a video's. Its picture is made of four of its
-// videos (fewer than four pictures: the first one alone; none: its icon).
+// videos (fewer than four pictures: the first one alone; none: its icon). What's dragged onto it goes in it.
 export function ShelfRow({ id, name, icon, videos, onOpen, onMenu }: {
   id: string
   name: string
@@ -23,6 +23,7 @@ export function ShelfRow({ id, name, icon, videos, onOpen, onMenu }: {
     <li
       className="video-row video-shelf"
       data-item={`folder ${id}`} // i18n-ok
+      data-drop-folder={id}
       onContextMenu={(e) => {
         e.preventDefault()
         onMenu(e.clientX, e.clientY)
@@ -45,19 +46,23 @@ export function ShelfRow({ id, name, icon, videos, onOpen, onMenu }: {
   )
 }
 
-// Where you are, in the bar: Rewatch › Documentaries › History, each a click away but the last
-export function ShelfPath({ places }: { places: { key: string; name: string; onOpen: () => void }[] }) {
+// Where you are, in the bar: Rewatch › Documentaries › History, each a click away but the last. While
+// something is dragged that one of them takes (dropping), they're places to drop it on (user, 2026-12-31,
+// mockup video-rewatch.html 6A; videoDrag.ts). folder: none for a playlist.
+export function ShelfPath({ places, dropping }: { places: { key: string; name: string; folder?: string; onOpen: () => void }[]; dropping: boolean }) {
   return (
-    <nav className="video-shelf-path" aria-label={t('Rewatch')}>
-      <Repeat size={18} className="video-toc-rewatch" />
-      {places.map(({ key, name, onOpen }, index) => (
-        <Fragment key={key}>
-          {index > 0 && <ChevronRight size={15} className="video-shelf-turn" />}
-          {index < places.length - 1
-            ? <button className="video-page-name" title={name} onClick={onOpen}>{name}</button>
-            : <span className="video-page-name" title={name} aria-current="page">{name}</span>}
-        </Fragment>
-      ))}
+    <nav className={`video-shelf-path${dropping ? ' dropping' : ''}`} aria-label={t('Rewatch')}>
+      {places.map(({ key, name, folder, onOpen }, index) => {
+        const inside = <>{index === 0 && <Repeat size={18} className="video-toc-rewatch" />}<span>{name}</span></>
+        return (
+          <Fragment key={key}>
+            {index > 0 && <ChevronRight size={15} className="video-shelf-turn" />}
+            {index < places.length - 1
+              ? <button className="video-page-name" title={name} data-drop-folder={folder} onClick={onOpen}>{inside}</button>
+              : <span className="video-page-name" title={name} data-drop-folder={folder} aria-current="page">{inside}</span>}
+          </Fragment>
+        )
+      })}
     </nav>
   )
 }

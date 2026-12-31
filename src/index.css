@@ -17345,11 +17345,12 @@ button.history-row.selected {
 }
 
 /* It says how many of the picked ones it takes ("+3") in its count's place */
-.video-chip.drop-into[data-take] .video-chip-count {
+:is(.video-chip, .video-shelf).drop-into[data-take] .video-chip-count {
   display: none;
 }
 
-.drop-into[data-take]:is(.video-chip, .video-pick-lines button)::after {
+.drop-into[data-take]:is(.video-chip, .video-pick-lines button)::after,
+.video-shelf.drop-into[data-take] .video-shelf-name::after {
   content: attr(data-take);
   color: var(--text-blue);
   font-size: 0.88em;
@@ -17563,27 +17564,72 @@ button.history-row.selected {
 /* Rewatch's page (user, 2026-12-31, mockup video-rewatch.html 1A; VideoShelves.tsx). In the bar: where you
    are, each folder a click away, then its search box, always there. */
 .video-shelf-path {
+  anchor-name: --shelf-path; /* the Queue's strip starts after it (.beside-path) */
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
 }
 
-.video-shelf-path > svg {
+.video-shelf-path svg {
   flex-shrink: 0;
 }
 
-.video-shelf-path > .video-toc-rewatch {
-  margin-right: 6px;
-}
-
 .video-shelf-path > .video-page-name {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   max-width: 260px;
   padding: 2px 4px;
+}
+
+.video-shelf-path > .video-page-name > span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Rewatch gives way last: at the start of every path. In a small window its icon says it, so the
+   folders' names keep their room (mockup video-rewatch.html 6A). */
+.video-shelf-path > button.video-page-name:first-child {
+  flex-shrink: 0;
+}
+
+.video-shelf-path > .video-page-name:first-child {
+  gap: 12px;
+  margin-left: -4px; /* its icon at the path's start, whatever's around it */
+}
+
+@container video-column (width < 640px) {
+  .video-shelf-path > button.video-page-name:first-child > span {
+    display: none;
+  }
+}
+
+/* While something is dragged that one of them takes: places to drop it on, as high as the bar, nothing
+   moving. Where it is already: dim. */
+.video-shelf-path.dropping,
+.video-shelf-path.dropping > .video-page-name {
+  align-self: stretch;
+}
+
+.video-shelf-path.dropping > .video-page-name:not(.no-drop),
+.video-shelf-path.dropping > button.video-page-name:not(.no-drop):hover {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 6%, var(--bg));
+  color: var(--text);
+  cursor: grabbing;
+}
+
+.video-shelf-path.dropping > .video-page-name.no-drop {
+  background: none;
+  color: var(--text-faint);
+  cursor: grabbing;
+}
+
+.video-shelf-path.dropping > .video-page-name.drop-into.drop-into {
+  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
 }
 
 .video-shelf-path > button.video-page-name {
@@ -17618,6 +17664,11 @@ button.history-row.selected {
   min-width: 60px;
   height: auto;
   border-color: var(--border-strong);
+}
+
+/* As high as what it shows, for its blue while something is dragged onto it */
+.video-list.grid > .video-shelf {
+  align-self: start;
 }
 
 /* A folder's picture: four of its videos, or one */
@@ -18036,6 +18087,7 @@ button.history-row.selected {
 }
 
 .video-bar-place {
+  container-type: inline-size;
   position: absolute;
   inset: 0;
   display: flex;
@@ -18170,8 +18222,32 @@ button.history-row.selected {
   right: calc(36% + 8px);
 }
 
+/* In a folder of Rewatch: from the path's end, 12 px after it like the bar's other pieces */
+.video-bar-place.beside-path {
+  left: calc(anchor(--shelf-path right) + 12px);
+}
+
+.video-bar-place.second-line {
+  left: 0; /* its top: videoDrag.ts underPath */
+}
+
 .video-bar-place > svg {
   flex-shrink: 0;
+}
+
+/* Too narrow for its sentence: only the name */
+.video-bar-place > .short {
+  display: none;
+}
+
+@container (width < 240px) {
+  .video-bar-place > .long {
+    display: none;
+  }
+
+  .video-bar-place > .short {
+    display: inline;
+  }
 }
 
 .video-bar-place > span {

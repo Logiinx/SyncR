@@ -211,13 +211,14 @@ function ListCard({ at, title, shows, videos }: ListCardContent & { at: RefObjec
 
 // A playlist in a picked folder's list (user, 2026-12-09): a row in the list, a tile in the grid,
 // like a video's; a stacked picture with its number of videos. A click shows it (as its button).
-function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
+function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu, onPointerDown }: {
   playlist: VideoPlaylist
   episodes: FeedVideo[]
   inRewatch: boolean
   isNew: boolean
   onOpen: () => void
   onMenu: (x: number, y: number) => void
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => void // dragged into a folder
 }) {
   const rowRef = useRef<HTMLLIElement>(null)
   const hover = useRowHover()
@@ -230,6 +231,8 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
       ref={rowRef}
       className="video-row video-playlist-row"
       data-item={`playlist ${playlist.id}`} // i18n-ok
+      onPointerDown={onPointerDown}
+      onDragStart={(e) => e.preventDefault()} // the picture's own dragging
       onContextMenu={(e) => {
         e.preventDefault()
         onMenu(e.clientX, e.clientY)
@@ -309,7 +312,7 @@ const outOfWatched = (ids: string[]): Undoable => ({ label: plural(ids.length, '
 const outOfMusic = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video removed from Music', '{n} videos removed from Music'), done: clearWatched(ids) })
 const startedOver = (ids: string[]): Undoable => ({ label: plural(ids.length, '{n} video back to its start', '{n} videos back to their start'), done: startOver(ids) })
 
-function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWatched, queued, big, ofRewatch, from, place, after, toQueue, toRewatch, pick, folderButton, latest, ofPage = !!latest, onChannel, onMenu, offerUndo }: {
+function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWatched, queued, big, ofRewatch, from, place, after, toQueue, toRewatch, toFolder, pick, folderButton, latest, ofPage = !!latest, onChannel, onMenu, offerUndo }: {
   video: FeedVideo
   tile: boolean // the grid's, or a Queue card: its hover card is itself, bigger; a list's row has room for the details
   isNew: boolean
@@ -323,6 +326,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   after?: () => UpNext[] // worked out at the click: for each of many rows, it would slow every redraw
   toQueue?: boolean // it can be dragged into the Queue
   toRewatch?: () => Promise<void> // and into Rewatch: puts it there (none: it can't)
+  toFolder?: (folderId: string | null) => Promise<void> // into a folder its own way (shelfVideo)
   pick?: RowPick // none: this list can't pick (Watched), or the video is gone
   folderButton?: FolderButton
   place?: ReactNode // where it is, after its date, when the page doesn't show it (latestPlace)
@@ -448,7 +452,7 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
         : pick?.many && pick.on && !queued ? pick.drag
         : queued ? (e) => dragInQueue(e, video, { episode: !!playlistId, toRewatch, onLift: pick?.many ? pick.drop : undefined })
         : playlistId && !toQueue ? undefined
-        : (e) => dragVideo(e, video, { toQueue, toRewatch, episode: !!playlistId, onLift: pick?.many ? pick.drop : undefined })
+        : (e) => dragVideo(e, video, { toQueue, toRewatch, toFolder, episode: !!playlistId, onLift: pick?.many ? pick.drop : undefined })
       }
       onDragStart={(e) => e.preventDefault()} // the thumbnail's own dragging
       // On one of several picked: a menu for all of them. Else the usual one-video menu; the picks
@@ -1047,7 +1051,7 @@ function VideoView() {
     return <><Inbox size={14} /><span>{t('To sort')}</span></>
   }
   const videoRow = (video: FeedVideo, siblings: FeedVideo[]) => (
-    <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} lastWatched={video.again && !(searching && layout === 'grid')} after={upNextOf(video, siblings)} toQueue={toQueue(video)} toRewatch={toRewatch(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} place={shelves && searching ? latestPlace({ video, inLists: true }) : oneChannel && filter === 'all' && inTheQueue.has(video.id) && queuePlace()} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
+    <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} lastWatched={video.again && !(searching && layout === 'grid')} after={upNextOf(video, siblings)} toQueue={toQueue(video)} toRewatch={toRewatch(video)} toFolder={shelfVideo(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} place={shelves && searching ? latestPlace({ video, inLists: true }) : oneChannel && filter === 'all' && inTheQueue.has(video.id) && queuePlace()} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
   )
   // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
   // names the video's folder, unless that's the one picked. A list's rows only.
@@ -1172,6 +1176,17 @@ function VideoView() {
   const toRewatch = (video: FeedVideo, queued?: boolean) =>
     video.music || video.gone || isRewatch(video) ? undefined
       : () => addToRewatch([video], undefined, undefined, undefined, queued ? () => backInQueue(queue, [video.id], []) : undefined)
+  // Dragged onto one of Rewatch's folders, on its page or in its path: it leaves the list, so it says where
+  // it went, with Undo (mockup video-rewatch.html 6A). None for To watch's: their buttons show it.
+  const shelfVideo = (video: FeedVideo) => !isRewatch(video) ? undefined
+    : (folderId: string | null) => offerUndo({
+        label: t('Moved to {name}', { name: placeLabel(folderOf(folderId)) }),
+        done: moveToFolder(video, folderId).then((place) => () => putPlacesBack([{ videoId: video.id, place }])),
+      })
+  const pullPlaylist = (playlist: VideoPlaylist) => (e: React.PointerEvent<HTMLElement>) =>
+    dragPlaylist(e, playlist.id, placeOf(playlist), playlistInRewatch(playlist)
+      ? { toFolder: (folderId) => movePlaylist(playlist, folderId, t('Moved to {name}', { name: placeLabel(folderOf(folderId)) })) }
+      : { toRewatch: () => playlistToRewatch(playlist) })
   // One watched before goes to Watched, its ✓ back first so it never shows in To sort meanwhile; another to To sort
   const watchedBefore = (video: FeedVideo) => video.watched || !!video.watchedAt
   function removeFromRewatch(videos: FeedVideo[]) {
@@ -1365,7 +1380,7 @@ function VideoView() {
         count={episodes.length}
         countText={lastAt ? `${watchedCount} · ${lastWatchedText(lastAt)}` : watchedCount}
         onMenu={(x, y) => setPlaylistMenu({ playlist, x, y })}
-        onPointerDown={(e) => dragPlaylist(e, playlist.id, placeOf(playlist), inRewatch ? undefined : () => playlistToRewatch(playlist))}
+        onPointerDown={pullPlaylist(playlist)}
         card={{ videos: episodes }}
         actions={
           <>
@@ -1687,6 +1702,7 @@ function VideoView() {
       isNew={!playlistInRewatch(playlist) && episodes.some((video) => !video.watched && tagNew(video))}
       onOpen={() => setFilter(`p:${playlist.id}`)}
       onMenu={(x, y) => setPlaylistMenu({ playlist, x, y })}
+      onPointerDown={pullPlaylist(playlist)}
     />
   )
   function filteredRows(): ReactNode[] {
@@ -1736,7 +1752,7 @@ function VideoView() {
   function shelfHead() {
     const path = foldersOpen(shelfAt)
     const places = [
-      ...path.map((folder) => ({ key: folderKey(folder.id), name: folderName(folder), onOpen: () => setFilter(folderKey(folder.id)) })),
+      ...path.map((folder) => ({ key: folderKey(folder.id), folder: folder.id, name: folderName(folder), onOpen: () => setFilter(folderKey(folder.id)) })),
       ...(playlistShown ? [{ key: filter, name: playlistShown.playlist.name, onOpen: () => {} }] : []),
     ]
     const up = places.at(-2)
@@ -1745,7 +1761,7 @@ function VideoView() {
     return (
       <>
         <BackButton onClick={up ? up.onOpen : () => setList('towatch')} title={up ? t('Back to {name}', { name: up.name }) : t('Back to your videos')} />
-        <ShelfPath places={places} />
+        <ShelfPath places={places} dropping={!!videoLifted?.path} />
         {count > 0 && <span className="video-meta">{plural(count, '{n} video', '{n} videos')}</span>}
       </>
     )
@@ -2468,10 +2484,11 @@ function VideoView() {
           {search !== null && !shelves && searchBox()}
           {/* While a video is dragged, the bar is a place to drop it, from anywhere in the list: at the
               Queue's end if it can join it (user, 2026-11-18), and on its right in Rewatch (user,
-              2026-12-31, mockup video-rewatch.html 3; videoDrag.ts) */}
+              2026-12-31, mockup video-rewatch.html 3; videoDrag.ts). In a folder of Rewatch it leaves
+              the path in sight, which takes it too (6A) */}
           {videoLifted?.queue && (
-            <div className="video-bar-place" data-queue-head="">
-              <ListPlus size={15} /> <span>{t('Drop here to add to the Queue')}</span>
+            <div className={`video-bar-place${videoLifted.path ? ' beside-path' : ''}`} data-queue-head="">
+              <ListPlus size={15} /> <span className="long">{t('Drop here to add to the Queue')}</span><span className="short">{t('Queue')}</span>
             </div>
           )}
           {videoLifted?.rewatch && (
