@@ -590,7 +590,6 @@ export const video = {
   '{n} videos': '{n} vidéos',
   '{n} playlist': '{n} playlist',
   '{n} playlists': '{n} playlists',
-  '{n} new video': '{n} nouvelle vidéo',
   '{n} new videos': '{n} nouvelles vidéos',
   'Remove from Watched': 'Retirer des vues',
   'Clear watched videos': 'Effacer les vidéos vues',

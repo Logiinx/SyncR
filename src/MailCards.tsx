@@ -1,5 +1,5 @@
 import { useRef, type CSSProperties } from 'react'
-import { plural, t } from './i18n'
+import { t } from './i18n'
 import { Check, Mail, Trash2 } from 'lucide-react'
 import { loadAccounts } from './gmail'
 import type { MailAction, MailAlert } from './mailAlerts'
@@ -11,8 +11,8 @@ import { lineTime } from './dates'
 import { formatDue } from './reminders'
 import Spinner from './Spinner'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
+import CardStack, { olderClass } from './CardStack'
 import CardTop from './CardTop'
-import { SpecialIcon } from './tabIcons'
 
 // New emails in the desktop pop-up, below the reminders: the notifications' top (CardTop.tsx) with
 // the sender's first letter in a circle of the account's color (the card's line too), sender + when,
@@ -20,7 +20,7 @@ import { SpecialIcon } from './tabIcons'
 // text opens the mail to read in the pop-up (MailReader.tsx). Its buttons at the bottom (MailBar). A spinner before the time while a clicked mail is still
 // loading. Dragged left or right: the actions chosen in Settings → Alerts (MailDrag.tsx); each
 // one takes the card away, like its buttons. Only the newest email gets a card; the older ones
-// are one-line rows below it (MailRow). A sign-in code in the email: its Copy line above the buttons
+// are one-line rows in a gray box at its bottom (MailRow, CardStack.tsx). A sign-in code in the email: its Copy line above the buttons
 // (MailCodeLine.tsx), an icon on a row; once copied, the email counts as read and its card goes.
 
 // What a drag does to an email in the pop-up (card or row)
@@ -75,9 +75,9 @@ export function firstLetter(from: string) {
   return [...from].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? '?'
 }
 
-// An older email, as one line below the newest one's card (mockup H, from D): the sender's
-// letter (small), sender (bold until opened), subject, when, then the card's 3 actions as icons.
-// The account only by its color (line + letter). A click on the line opens it, like a card.
+// An older email, as one line in the newest one's card: the sender's letter (small), sender (bold
+// until opened), subject, when, then the card's 3 actions as icons. The account only by its color
+// (the letter's). A click on the line opens it, like a card.
 function MailRow({ alert, fading, loading, onAction, onCopied, onRead }: {
   alert: MailAlert
   fading: boolean
@@ -90,7 +90,7 @@ function MailRow({ alert, fading, loading, onAction, onCopied, onRead }: {
   const code = useMailCode(alert)
   return (
     <DragRow
-      className="drag-card"
+      className={olderClass(1)}
       unread={!alert.opened}
       leaves={() => true}
       onDrag={(action) => onAction(dragAction(alert, action))}
@@ -149,9 +149,8 @@ export function accountColor(email: string) {
   return color ? `var(--text-${color})` : undefined
 }
 
-// The newest email's card, the older ones as rows below it (when the card goes, the next one
-// becomes the card), under a "✉ N new emails" line (the Mail tab's icon and color, so it isn't
-// taken for the phone's block below), its "Mark all read" from 2 emails (mockup popup-shared-look B2)
+// The newest email's card with the older ones in it (when it goes, the next one becomes the card), and
+// "Mark all read" from 2 emails (CardStack.tsx)
 export function MailCards({ alerts, fading, loadingKey = null, onAction, onRead }: {
   alerts: MailAlert[]
   fading: Set<string> // keys of cards fading out by themselves
@@ -176,15 +175,10 @@ export function MailCards({ alerts, fading, loadingKey = null, onAction, onRead 
   if (alerts.length === 0) return null
   const all = (action: MailAction) => alerts.forEach((alert) => onAction(alert, action))
   return (
-    <>
-      <div className="reminder-alerts-head">
-        <span className="alerts-head-title">
-          <SpecialIcon kind="mail" size={13} />
-          {plural(alerts.length, '{n} new email', '{n} new emails')}
-        </span>
-        {alerts.length > 1 && <button onClick={() => all('mail-read')}>{t('Mark all read')}</button>}
-      </div>
-      {alerts.map((alert, i) => {
+    <CardStack
+      label={t('Mark all read')}
+      onAll={() => all('mail-read')}
+      items={alerts.map((alert, i) => {
         const props = {
           alert,
           fading: fading.has(alert.key),
@@ -198,6 +192,6 @@ export function MailCards({ alerts, fading, loadingKey = null, onAction, onRead 
         }
         return i === 0 ? <MailCard key={alert.key} {...props} single={alerts.length === 1} /> : <MailRow key={alert.key} {...props} />
       })}
-    </>
+    />
   )
 }

@@ -26,6 +26,7 @@ All notable changes to SyncR. Newest version first.
 
 **App**
 - **Better:** notifications: separate cards, all alike, clearer buttons
+- **Better:** older emails, videos and phone notifications in the newest’s card
 - **Changed:** a notification’s ✕ is in its corner, under the mouse
 - **Fixed:** a quick click on a menu just opening only closed it
 

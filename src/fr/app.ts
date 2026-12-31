@@ -32,6 +32,8 @@ export const app = {
   Restore: 'Restaurer',
   Maximize: 'Agrandir',
   'SyncR reminder': 'Rappel SyncR',
+  '{n} older|one': '{n} autre',
+  '{n} older': '{n} autres',
   'SyncR phone notifications': 'Notifications du téléphone SyncR',
   'Phone pop-up · drag me': 'Pop-up du téléphone · glissez-moi',
   'Sample card': 'Carte d’exemple',

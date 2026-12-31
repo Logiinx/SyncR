@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { Check, Clipboard, PhoneIncoming, PhoneOff, Reply, SendHorizontal, Smartphone, Upload, X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { plural, t } from './i18n'
+import { t } from './i18n'
 import { ErrorLine } from './ErrorBox'
 import { lineTime } from './dates'
 import { firstLetter } from './MailCards'
 import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
+import CardStack, { olderClass } from './CardStack'
 import CardTop from './CardTop'
 import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { sendFromPopup } from './popupWindow'
@@ -378,7 +379,8 @@ const flip = (keys: Set<string>, key: string, on: boolean) => {
 // The newest as a card, the others as rows (newest first); `open` = rows opened as cards,
 // `replying` = cards with the reply box open (told to the pop-up: those don't fade). Each one can
 // be dragged aside to dismiss it (also on the phone); ✕ dismisses it too, or with `onClose` (the
-// pop-up) only closes it. A chat's notification (row or card top) is opened by `onChat`: in the 📱
+// pop-up) only closes it. In the pop-up the older ones are in the newest's card, with Close all
+// (CardStack.tsx). A chat's notification (row or card top) is opened by `onChat`: in the 📱
 // list only those in `chats` (a kept chat's), in the pop-up (no `chats`) any.
 export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, onReplying, onChat }: {
   notices: PhoneNotice[]
@@ -386,7 +388,7 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
   fading?: Set<string> // the pop-up's cards fading out by themselves (phoneFadeKey)
   chats?: Set<string>
   onDismiss: (notice: PhoneNotice) => void
-  onClose?: (notice: PhoneNotice) => void
+  onClose?: (notices: PhoneNotice[]) => void
   onReplying?: (keys: Set<string>) => void
   onChat?: (notice: PhoneNotice) => void
 }) {
@@ -409,12 +411,12 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
   useEffect(() => {
     onReplying?.(replying)
   }, [replying]) // eslint-disable-line react-hooks/exhaustive-deps
-  return notices.map((notice, i) => {
+  const items = notices.map((notice, i) => {
     const newest = i === 0
     const chat = onChat && notice.chat?.messages.length && (!chats || chats.has(notice.key))
     const click = chat ? () => onChat(notice) : newest ? undefined : () => toggle(notice.key)
     return (
-      <DragRow key={notice.key} className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onDismiss(notice)}>
+      <DragRow key={notice.key} className={onClose ? olderClass(i) : 'drag-card'} sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onDismiss(notice)}>
         <PhoneItem
           notice={notice}
           app={apps[notice.app]}
@@ -422,12 +424,13 @@ export function PhoneCards({ notices, apps, fading, chats, onDismiss, onClose, o
           fading={!!fading?.has(phoneFadeKey(notice.key))}
           replying={replying.has(notice.key)}
           onReply={(on) => reply(notice.key, on)}
-          close={onClose ? closeButton(() => onClose(notice)) : dismissButton(() => onDismiss(notice))}
+          close={onClose ? closeButton(() => onClose([notice])) : dismissButton(() => onDismiss(notice))}
           onClick={click}
         />
       </DragRow>
     )
   })
+  return onClose ? <CardStack items={items} label={t('Close all')} onAll={() => onClose(notices)} /> : items
 }
 
 // A card's key among the pop-up's fading cards (ReminderPopup.tsx)
@@ -442,10 +445,9 @@ export const phoneFadeList = (notices: PhoneNotice[]) =>
 export const phoneFadeCards = (list: string, replying: Set<string>) =>
   (JSON.parse(list) as [string, number][]).map(([key, version]) => ({ key, version, opened: replying.has(key) }))
 
-// In the PC pop-up, its own box below SyncR's (mockup popup-shared-look B2), or the phone's own
-// window: a "📱 N phone notifications" line (the phone's color, Settings → Appearance) above them, its
-// "Close all" from 2, like the emails' head. ✕ and Close all only close cards here (still on the
-// phone and in the 📱 list); dragging one aside dismisses it on the phone too (user, 2026-12-05).
+// In the PC pop-up, below SyncR's cards, or in the phone's own window. ✕ and Close all only close
+// cards here (still on the phone and in the 📱 list); dragging one aside dismisses it on the phone too
+// (user, 2026-12-05).
 // A click on a chat's card or row closes it here too and opens the chat in SyncR (mockup
 // phone-messages.html 5A).
 export function PhonePopupCards({ notices, apps, fading, onDismiss, onClose, onReplying }: {
@@ -458,27 +460,18 @@ export function PhonePopupCards({ notices, apps, fading, onDismiss, onClose, onR
 }) {
   if (notices.length === 0) return null
   return (
-    <>
-      <div className="reminder-alerts-head">
-        <span className="alerts-head-title">
-          <Smartphone size={13} className="icon-phone" />
-          {plural(notices.length, '{n} phone notification', '{n} phone notifications')}
-        </span>
-        {notices.length > 1 && <button onClick={() => onClose(notices.map((notice) => notice.key))}>{t('Close all')}</button>}
-      </div>
-      <PhoneCards
-        notices={notices}
-        apps={apps}
-        fading={fading}
-        onDismiss={(notice) => onDismiss([notice.key])}
-        onClose={(notice) => onClose([notice.key])}
-        onReplying={onReplying}
-        onChat={(notice) => {
-          sendFromPopup({ id: chatId({ app: notice.app, id: notice.chat!.id }), action: 'phone-chat' })
-          onClose([notice.key])
-        }}
-      />
-    </>
+    <PhoneCards
+      notices={notices}
+      apps={apps}
+      fading={fading}
+      onDismiss={(notice) => onDismiss([notice.key])}
+      onClose={(closed) => onClose(closed.map((notice) => notice.key))}
+      onReplying={onReplying}
+      onChat={(notice) => {
+        sendFromPopup({ id: chatId({ app: notice.app, id: notice.chat!.id }), action: 'phone-chat' })
+        onClose([notice.key])
+      }}
+    />
   )
 }
 

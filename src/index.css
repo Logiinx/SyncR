@@ -2917,6 +2917,7 @@ button {
   font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 /* How far something is (a file coming in, an upload): its numbers change, the card keeps its height */
@@ -2946,9 +2947,8 @@ button {
   flex-shrink: 0;
 }
 
-.card-video .video-alert-thumb {
-  width: 100px;
-  border-radius: 6px;
+.card-video.big .video-alert-thumb {
+  width: 120px;
 }
 
 .card-video .video-duration {
@@ -2985,34 +2985,22 @@ button {
   color: var(--text-dim);
 }
 
-/* An email card fading out by itself (Settings → Alerts → Emails; ReminderPopup.tsx, FADE_OUT_MS) */
-.reminder-alert.fading {
+/* An email card fading out by itself (Settings → Alerts → Emails; ReminderPopup.tsx, FADE_OUT_MS);
+   with the frame around them when all of them do */
+.reminder-alert.fading,
+.card-stack:has(.fading):not(:has(.reminder-alert:not(.fading))) {
   opacity: 0;
   transition: opacity 0.4s ease;
 }
 
-/* A new-video card (VideoCards.tsx): the thumbnail beside the title and length */
-.video-alert-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 2px;
-}
-
+/* A video's picture on its card (VideoAlertCards.tsx) */
 .video-alert-thumb {
   flex-shrink: 0;
-  width: 96px;
+  width: 100px;
   aspect-ratio: 16 / 9;
-  border-radius: 4px;
+  border-radius: 6px;
   object-fit: cover;
   background: rgb(255 255 255 / 6%);
-}
-
-.video-alert-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
 }
 
 /* Large (Video settings): the Video tab's hover card (VideoHoverCard.tsx), with its sizes */
@@ -3022,63 +3010,20 @@ button {
   line-height: 1.45;
 }
 
-/* "Added to queue" (QueuedCard, VideoAlertCards.tsx): a confirmation. The message is the heading
-   in --queued-color (green added, blue already there), a badge of that color on a bigger picture,
-   then the title (2 lines) and logo · channel · length dim. A line at the bottom counts the
-   seconds before it goes (--countdown); it keeps counting with Animations off (it's information). */
-.queued-card {
-  position: relative;
-}
-
-.queued-thumb {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.queued-thumb .video-alert-thumb {
-  display: block;
-  width: 120px;
-}
-
-.queued-badge {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
+/* "Added to queue" (QueuedCard, VideoAlertCards.tsx): a confirmation. The message is the name, in
+   --queued-color (green added, blue already there), then the title, bright (2 lines). A line at the
+   bottom counts the seconds before it goes (--countdown); it keeps counting with Animations off
+   (it's information). */
+.queued-heading {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  background: var(--queued-color);
-  box-shadow: 0 0 0 2px var(--bg-overlay);
-  color: var(--bg-overlay);
-}
-
-.queued-heading {
+  gap: 6px;
   color: var(--queued-color);
 }
 
-.queued-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
+.card-text.queued-title {
   -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.queued-meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
-.queued-length {
-  flex-shrink: 0;
+  color: var(--text);
 }
 
 .queued-countdown {
@@ -3377,7 +3322,61 @@ button {
   padding-right: 32px;
 }
 
-/* An older email or video as one line below the newest one's card (MailRow in MailCards.tsx,
+/* Notifications of one kind as one card (CardStack.tsx; user 2026-12-31, mockup notifications.html, E):
+   the frame is around them all, the older ones in a gray box at its bottom. That box is drawn by each
+   of them (.older), its head first: they stay in one list with the newest. */
+.card-stack {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-overlay);
+}
+
+.card-stack .reminder-alert {
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+.card-stack:has(> :not(.older) button.reminder-alert-body:hover) {
+  background: color-mix(in srgb, var(--text) 5%, var(--bg-overlay));
+}
+
+.older {
+  margin: 0 12px;
+  background: rgb(255 255 255 / 5%);
+}
+
+.older-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 2px 6px 0 10px;
+  border-radius: 6px 6px 0 0;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.older-head button {
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.older-head button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.older:last-child {
+  margin-bottom: 12px;
+  padding-bottom: 2px;
+  border-radius: 0 0 6px 6px;
+}
+
+/* An older email or video as one line in the newest one's card (MailRow in MailCards.tsx,
    VideoRow in VideoAlertCards.tsx): the line can be clicked (opens or plays it), then the
    card's actions as icons (LineButtons in CardBar.tsx), colored like the bar's */
 .reminder-alert.card-line {
@@ -3399,6 +3398,33 @@ button {
 
 .card-line-body:hover {
   background: rgb(255 255 255 / 5%);
+}
+
+/* In the gray box: no colored line, the letter or picture has the color */
+.older > .drag-row-over > .card-line::before {
+  display: none;
+}
+
+.older .card-line-body {
+  padding-left: 10px;
+}
+
+/* A phone notification opened there: its card, closer to the box's edges */
+.older .bar-card > .reminder-alert-body {
+  padding: 8px 10px 10px 14px;
+}
+
+.older .bar-card > .reminder-alert-body::before {
+  top: 8px;
+}
+
+.older .bar-card :is(.card-bar, .card-field-row) {
+  padding: 0 8px 10px;
+}
+
+.older .card-corner-close {
+  top: 6px;
+  right: 5px;
 }
 
 .card-line .mail-letter {
@@ -3719,15 +3745,6 @@ button {
 
 /* Small text buttons: dim, lit under the mouse, no pill (user 2026-11-22);
    also the email reader's Show images / Always for … / Show original */
-/* "✉ 2 new emails", "📱 1 phone notification": the kind's icon in its color (Settings → Appearance).
-   The button's height (padding below), so the line doesn't shrink with 1 card (no button) */
-.alerts-head-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 0;
-}
-
 .reminder-alerts-head button,
 .mail-reader-images button {
   padding: 3px 10px;
@@ -4294,10 +4311,24 @@ button {
   border-top: 1px solid var(--border);
 }
 
-/* A card dragged aside (MailDrag.tsx): cut to its rounded corners */
+/* A card dragged aside (MailDrag.tsx): cut to its rounded corners. In a stack (CardStack.tsx) it slides
+   out of the frame, that has the corners; opaque there, the action is behind it. */
 .reminder-popup .drag-card {
   --drag-bg: transparent;
   border-radius: 8px;
+}
+
+.reminder-popup .card-stack > .drag-card {
+  --drag-bg: var(--bg-overlay);
+  border-radius: 0;
+}
+
+.reminder-popup .card-stack > .older {
+  --drag-bg: color-mix(in srgb, #fff 5%, var(--bg-overlay));
+}
+
+.reminder-popup .card-stack > .older:last-child {
+  border-radius: 0 0 6px 6px;
 }
 
 .sidebar-footer {
@@ -18443,10 +18474,6 @@ button.history-row.selected {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* the box's height, not the picture's */
   place-items: center;
   background: linear-gradient(135deg, color-mix(in srgb, var(--site) 28%, var(--bg)), var(--bg-raised));
-}
-
-.queued-thumb .video-alert-thumb.no-picture {
-  display: grid;
 }
 
 .no-picture .video-face {

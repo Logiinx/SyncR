@@ -26,6 +26,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Application**
 - **Amélioré :** notifications : des cartes séparées, toutes pareilles, boutons plus clairs
+- **Amélioré :** e-mails, vidéos et notifications plus anciens dans la carte du dernier
 - **Changé :** la ✕ d’une notification est dans son coin, sous la souris
 - **Corrigé :** un clic rapide sur un menu qui s’ouvre ne faisait que le fermer
 
