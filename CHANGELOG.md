@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-31
+
 **Video** (PC only)
 - **New:** the Queue on Rewatch and Watched too: click Show to open it
 - **New:** in Rewatch, drag a video from the Queue into a folder

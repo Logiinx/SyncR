@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-31
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** la file d’attente aussi sur À revoir et Vues : cliquez sur Afficher
 - **Nouveau :** dans À revoir, glissez une vidéo de la file dans un dossier
