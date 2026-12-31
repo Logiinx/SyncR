@@ -52,6 +52,8 @@ export const video = {
   'Edit folder': 'Modifier le dossier',
   'New folder in {name}': 'Nouveau dossier dans {name}',
   'New folder inside': 'Nouveau dossier à l’intérieur',
+  'What’s inside': 'Voir ce qu’il contient',
+  'All of {name}': 'Tout dans {name}',
   '3 levels at most': '3 niveaux au plus',
   'Move out of {name}': 'Sortir de {name}',
   Icon: 'Icône',

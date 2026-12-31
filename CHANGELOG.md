@@ -8,7 +8,9 @@ All notable changes to SyncR. Newest version first.
 - **New:** Rewatch is now a page: its folders like shelves, with pictures
 - **New:** a search box in Rewatch, for all its folders at once
 - **Better:** in Rewatch, watched videos aren’t grayed and play from the start
+- **Changed:** a folder’s ▾ lists what’s inside, instead of an extra line
 - **Changed:** Rewatch left the ⋯ menu for its own icon, beside Watched
+- **Small fixes:** the channels list in line with its button
 
 ## [3.7.5] - 2026-12-31
 

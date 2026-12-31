@@ -17038,7 +17038,7 @@ button.history-row.selected {
 }
 
 /* The folder buttons (user, 2026-12-25, mockup video-folder-buttons.html A, A, A): All, To sort, your
-   folders, Playlists and the channels' pictures, wrapping; a picked folder's own on smaller buttons under them */
+   folders, Playlists and the channels' pictures, wrapping; what's inside a folder is in the list under its ▾ */
 .video-chips {
   position: sticky;
   top: var(--toc-top);
@@ -17124,20 +17124,13 @@ button.history-row.selected {
   background: none;
 }
 
-/* The folder what the list shows is in: a blue edge */
-
 .video-chip.lit .video-toc-icon:not([style*='--folder-color']) {
   color: inherit;
 }
 
 .video-chip.lit .video-chip-count,
-.video-pick-lines > button.lit .video-chip-count {
+.video-pick-lines button.lit .video-chip-count {
   color: color-mix(in srgb, var(--text) 75%, var(--accent));
-}
-
-.video-chip.within {
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--text-blue);
 }
 
 /* + Folder, Playlists, the channels' magnifier and a channel's page's Follow: dim until hovered */
@@ -17215,21 +17208,69 @@ button.history-row.selected {
   box-shadow: 0 0 0 2px var(--bg);
 }
 
-/* Inside a folder: smaller */
-.video-chip-line.inside .video-chip {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 0.93em;
+/* A folder with others in it (user, 2026-12-31, mockup video-rewatch.html 2A): its name, then a ▾ */
+.video-chip.split {
+  gap: 0;
+  padding: 0;
 }
 
-.video-chip-line.inside .video-toc-icon:not(.plain) {
-  width: 22px;
-  height: 22px;
+.video-chip-open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 12px;
+  border-radius: 6px 0 0 6px;
 }
 
-.video-chip-turn {
-  margin-left: 6px;
-  color: var(--text-faint);
+.video-chip-inside {
+  display: grid;
+  flex-shrink: 0;
+  order: 1; /* after how many of the picked videos it takes ("+3") */
+  place-items: center;
+  width: 26px;
+  height: 100%;
+  border-radius: 0 6px 6px 0;
+  color: var(--text-dim);
+}
+
+.video-chip-inside:is(:hover, .menu-open) {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text);
+}
+
+.video-chip.lit > .video-chip-inside {
+  color: color-mix(in srgb, var(--text) 75%, var(--accent));
+}
+
+.video-chip.lit > .video-chip-inside:is(:hover, .menu-open) {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  color: var(--text);
+}
+
+.video-chips.dragging .video-chip-inside {
+  background: none;
+}
+
+/* "Trips ›" before the name of what the list shows in it */
+.video-chip-from {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin-right: -4px; /* the › as near the name after it */
+  color: color-mix(in srgb, var(--text) 75%, var(--accent));
+}
+
+.video-chip-from > span {
+  overflow: hidden;
+  max-width: 120px;
+  text-overflow: ellipsis;
+}
+
+.video-chip-from > svg {
+  flex-shrink: 0;
 }
 
 /* A new video inside: a blue dot */
@@ -17265,13 +17306,13 @@ button.history-row.selected {
 }
 
 .video-chips.dragging,
-.video-chips.dragging .video-chip {
+.video-chips.dragging .video-chip,
+.video-chips.dragging button {
   cursor: grabbing;
 }
 
-.video-chip.no-drop,
-.video-chip.no-drop .video-chip-count.video-chip-count,
-.video-chip.no-drop .video-toc-icon.video-toc-icon {
+.no-drop:is(.video-chip, .video-pick-lines button),
+.no-drop:is(.video-chip, .video-pick-lines button) :is(.video-chip-count, .video-toc-icon, .video-chip-from, .video-chip-inside):is(span, button) {
   color: var(--text-faint);
 }
 
@@ -17281,17 +17322,16 @@ button.history-row.selected {
 }
 
 .video-chip.lit.no-drop,
-.video-chip.lit.no-drop .video-chip-count.video-chip-count,
-.video-chip.lit.no-drop .video-toc-icon.video-toc-icon {
+.video-chip.lit.no-drop :is(.video-chip-count, .video-toc-icon, .video-chip-from, .video-chip-inside):is(span, button) {
   color: var(--text-dim);
 }
 
-.video-chip.no-drop .video-toc-icon {
+.no-drop .video-toc-icon {
   background: none; /* a folder's tint goes too */
 }
 
-.video-chip.no-drop .video-new-mark,
-.video-chip.no-drop .video-follow-icon {
+.no-drop .video-new-mark,
+.no-drop .video-follow-icon {
   filter: brightness(0.4);
 }
 
@@ -17308,7 +17348,7 @@ button.history-row.selected {
   display: none;
 }
 
-.video-chip.drop-into[data-take]::after {
+.drop-into[data-take]:is(.video-chip, .video-pick-lines button)::after {
   content: attr(data-take);
   color: var(--text-blue);
   font-size: 0.88em;
@@ -17329,6 +17369,7 @@ button.history-row.selected {
 
 /* The list under Channels and Playlists (VideoPickList.tsx): a menu, ten lines at most, then it scrolls */
 .context-menu.video-pick-list {
+  box-sizing: border-box; /* its width is kept once measured (VideoPickList) */
   width: max-content;
   min-width: 240px;
   max-width: 340px;
@@ -17371,13 +17412,55 @@ button.history-row.selected {
   scrollbar-width: thin;
 }
 
-.video-pick-lines > button {
+.video-pick-lines button {
   flex-shrink: 0;
+  width: 100%;
   padding: 6px 8px;
 }
 
-.context-menu .video-pick-lines > button.lit {
+.context-menu .video-pick-lines button.lit {
   background: var(--accent);
+}
+
+/* A folder's line and those inside it, each a step to the right: dragged together (videoDrag.ts dragFolder) */
+.video-pick-folder {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  border-radius: 5px;
+  user-select: none;
+}
+
+.video-pick-list.reordering .video-pick-folder:not(.lifted) {
+  transition: transform 0.15s var(--ease-open);
+}
+
+.video-pick-folder.lifted {
+  position: relative;
+  z-index: 2;
+  background: var(--bg-raised);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
+}
+
+.video-pick-list.dragging button {
+  cursor: grabbing;
+}
+
+/* Open under a folder while a video is dragged: only the line it goes into lights up */
+.context-menu.dropping .video-pick-lines button:not(.lit, .drop-into) {
+  background: none;
+}
+
+.context-menu.dropping .video-pick-lines button.lit:not(.drop-into) {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.context-menu .video-pick-lines button.drop-into {
+  background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
+}
+
+.video-pick-lines button.drop-into[data-take] .video-chip-count {
+  display: none;
 }
 
 .video-pick-lines .video-follow-icon {
@@ -17385,7 +17468,7 @@ button.history-row.selected {
   height: 24px;
 }
 
-.video-pick-lines .video-toc-icon,
+.video-pick-lines .video-toc-icon:not(.plain),
 .video-pick-lines span.video-follow-icon {
   background: var(--border);
 }

@@ -151,18 +151,30 @@ function holdCopy(row: HTMLElement, page: HTMLElement, buttons: HTMLElement | nu
   // From under the mouse (0) to beside it (1)
   let beside = 0
   let lastFrame = 0
-  let linesEnd: number | null = null // the buttons' last line's bottom, followed smoothly: a folder's line can open
-  // Beside the mouse, but under all the lines, so it hides no button; over them near the window's bottom
+  // How far it is on its way beside a folder's open list (0 to 1), and that list's place (its last one, closed)
+  let aside = 0
+  let listBox: DOMRect | null = null
+  // Beside the mouse, but under all the lines, so it hides no button; over them near the window's bottom.
+  // A folder's list open: beside that one, as high as the mouse.
   function smallPlace(toX: number, toY: number, passed: number) {
     const lines = linesOf(buttons!)
-    linesEnd = linesEnd === null || !animationsOn() ? lines.bottom : linesEnd + (lines.bottom - linesEnd) * (1 - Math.exp(-passed / 60))
+    const width = (heading ? SMALL_HEADING : SMALL) * zoom
     const height = ((heading ? 44 : (SMALL * 9) / 16) + 8) * zoom
-    const top = Math.max(toY + 18 * zoom, linesEnd + 6 * zoom)
+    const top = Math.max(toY + 18 * zoom, lines.bottom + 6 * zoom)
     const pageRight = page.getBoundingClientRect().left + page.clientWidth * zoom
-    return {
-      x: Math.min(toX + 14 * zoom, pageRight - ((heading ? SMALL_HEADING : SMALL) + 8) * zoom),
+    const place = {
+      x: Math.min(toX + 14 * zoom, pageRight - width - 8 * zoom),
       y: top + height > window.innerHeight ? Math.min(toY - 10 * zoom, lines.top) - height : top,
     }
+    const open = buttons!.querySelector(LIST)?.getBoundingClientRect()
+    if (open) listBox = open
+    aside = animationsOn() ? aside + ((open ? 1 : 0) - aside) * (1 - Math.exp(-passed / 60)) : open ? 1 : 0
+    if (!listBox || aside < 0.01) return place
+    const right = listBox.right + 8 * zoom
+    const x = right + width <= pageRight - 8 * zoom ? right : listBox.left - 8 * zoom - width
+    const middle = toY - height / 2
+    const y = listBox.top >= lines.top ? Math.min(Math.max(middle, lines.bottom + 6 * zoom), window.innerHeight - height) : Math.min(middle, lines.top - height)
+    return { x: place.x + (x - place.x) * aside, y: place.y + (y - place.y) * aside }
   }
   ;(buttons ?? page).append(holder)
   row.classList.add('copied')
@@ -192,7 +204,7 @@ function holdCopy(row: HTMLElement, page: HTMLElement, buttons: HTMLElement | nu
         const part = beside * beside * (3 - 2 * beside) // slow at both ends
         left += (to.x - left) * part
         top += (to.y - top) * part
-      } else linesEnd = null
+      } else aside = 0
       holder.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`
       row.classList.add('lifted', 'copied') // drawn again meanwhile (its picks dropping), it would lose them
     },
@@ -284,17 +296,24 @@ const listRow = (page: HTMLElement, id: string) => page.querySelector<HTMLElemen
 // To watch's folder buttons (VideoView's folderButtons), pinned over the list: places to drop a video
 // on. The mouse is on them by its height only: beside them is still their line. No need to be exact (6A): a bit
 // over or under the lines counts too, and between or beside buttons the nearest that takes it is the one.
+// A folder's list (VideoPickList), open under its button while a video rests on it, is one more place: with
+// the mouse on it only its lines count, elsewhere only the buttons it doesn't hide.
 const BUTTONS = '.video-chips'
-const BUTTON = '.video-chip'
+const BUTTON = '.video-chip, .video-pick-lines button'
+const LIST = '.video-pick-list'
 const buttonsOf = (page: HTMLElement) => page.querySelector<HTMLElement>(BUTTONS)
 const AROUND = 10 // px over and under the lines
 const BESIDE = 60 // px beside a button
-function linesOf(buttons: HTMLElement) {
-  const lines = [...buttons.children].filter((el) => !el.matches('.video-top-copy')).map((el) => el.getBoundingClientRect())
-  return { top: lines[0].top, bottom: lines[lines.length - 1].bottom }
+const linesOf = (buttons: HTMLElement) => buttons.querySelector('.video-chip-line')!.getBoundingClientRect()
+// The open list the mouse is on
+function listUnder(buttons: HTMLElement | null, x: number, y: number) {
+  const list = buttons?.querySelector<HTMLElement>(LIST)
+  const box = list?.getBoundingClientRect()
+  return list && box && x >= box.left && x < box.right && y >= box.top && y < box.bottom ? list : null
 }
-function onButtons(buttons: HTMLElement | null, y: number) {
+function onButtons(buttons: HTMLElement | null, x: number, y: number) {
   if (!buttons) return false
+  if (listUnder(buttons, x, y)) return true
   const { top, bottom } = linesOf(buttons)
   const around = AROUND * currentZoom()
   return y >= top - around && y < bottom + around
@@ -308,13 +327,18 @@ function takingButtons(buttons: HTMLElement | null, takes: (el: HTMLElement) => 
   })
 }
 // The one under the mouse, whether it takes it or not, else the nearest that does: on its line first
-function aimedAt(x: number, y: number, taking: HTMLElement[]) {
+function aimedAt(buttons: HTMLElement | null, x: number, y: number, taking: HTMLElement[]) {
   const under = document.elementFromPoint(x, y)?.closest<HTMLElement>(BUTTON)
   if (under) return under
   const zoom = currentZoom()
+  const open = buttons?.querySelector<HTMLElement>(LIST)
+  const cover = open?.getBoundingClientRect()
+  const onList = !!listUnder(buttons, x, y)
   let nearest: { el: HTMLElement; dx: number; dy: number } | null = null
   for (const el of taking) {
+    if (!!open?.contains(el) !== onList) continue
     const box = el.getBoundingClientRect()
+    if (!onList && cover && box.left >= cover.left && box.right <= cover.right && box.top >= cover.top && box.bottom <= cover.bottom) continue
     const dx = Math.max(box.left - x, x - box.right, 0)
     const dy = Math.max(box.top - y, y - box.bottom, 0)
     if (dx > BESIDE * zoom || dy > AROUND * zoom) continue
@@ -322,6 +346,9 @@ function aimedAt(x: number, y: number, taking: HTMLElement[]) {
   }
   return nearest?.el ?? null
 }
+
+// A long folder's list, near its top or bottom edge
+const scrollLines = (list: HTMLElement, y: number) => edgeScroll(list.querySelector<HTMLElement>('.video-pick-lines')!, y)
 
 // The mouse in the Queue's own pixels (offsetLeft / offsetTop: no scroll, no transforms), from its title
 // line, which never moves; the mouse is in the screen's (zoom)
@@ -336,8 +363,8 @@ function queuePoint(list: HTMLElement, x: number, y: number) {
 // adding and removing animations (the rows are already where they go).
 let lifted = false
 let drops = 0
-// The folder a dragged video rests on (data-opens: it has folders inside): VideoView shows those
-// meanwhile, so they can take it too (user, 2026-12-25)
+// The folder a dragged video rests on (data-opens: it has folders inside): VideoView opens its list
+// meanwhile, so they can take it too (user, 2026-12-25; a list since 2026-12-31)
 let opened: string | null = null
 const listeners = new Set<() => void>()
 function changed(next: { lifted?: boolean; dropped?: boolean; opened?: string | null }) {
@@ -354,16 +381,25 @@ export const useVideoLifted = () => useSyncExternalStore(subscribe, () => lifted
 export const useQueueDrops = () => useSyncExternalStore(subscribe, () => drops)
 export const useOpenedByDrag = () => useSyncExternalStore(subscribe, () => opened)
 
-const OPEN_AFTER_MS = 500 // the mouse resting on a folder button before it opens
+const OPEN_AFTER_MS = 500 // the mouse resting on a folder button before its list opens
+const CLOSE_AFTER_MS = 300 // off both before it closes: it hides videos and other buttons
 function restOpens() {
   let on: string | undefined
   let since = 0
+  let left = 0 // when the mouse left the open list and its button (0: on one)
   return {
-    // Called on each frame with the button under the mouse. It stays open until another opens.
-    at(button: HTMLElement | null) {
-      const id = button?.dataset.opens
-      if (id !== on) [on, since] = [id, performance.now()]
-      else if (id && id !== opened && performance.now() - since > OPEN_AFTER_MS) changed({ opened: id })
+    // Called on each frame with the button under the mouse, and whether it's on the open list
+    at(button: HTMLElement | null, onList: boolean) {
+      const now = performance.now()
+      const id = onList ? undefined : button?.dataset.opens
+      if (id !== on) [on, since] = [id, now]
+      else if (id && id !== opened && now - since > OPEN_AFTER_MS) changed({ opened: id })
+      if (!opened || onList || id === opened) left = 0
+      else if (!left) left = now
+      else if (now - left > CLOSE_AFTER_MS) {
+        left = 0
+        changed({ opened: null })
+      }
     },
     end: () => opened !== null && changed({ opened: null }),
   }
@@ -498,18 +534,20 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     if (!row.isConnected) return end()
     const listBottom = list!.getBoundingClientRect().bottom
     // Just over the buttons, between them and the Queue: on them already, not out for a moment
-    const overButtons = onButtons(buttons, pointerY) || (pointerY > listBottom && onButtons(buttons, pointerY + AROUND * currentZoom()))
+    const overButtons = onButtons(buttons, pointerX, pointerY) || (pointerY > listBottom && onButtons(buttons, pointerX, pointerY + AROUND * currentZoom()))
     const under = pointerY > listBottom // it leaves, the page scrolls there
+    const folderList = listUnder(buttons, pointerX, pointerY)
     if (overButtons) {
-      // Nothing scrolls while aiming at a button
+      // Nothing scrolls while aiming at a button, but a long folder's list
+      if (folderList) scrollLines(folderList, pointerY)
     } else if (under) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? listBottom)
     else scrollQueue(page!, pointerY)
     const at = queuePoint(list!, pointerX, pointerY)
     // Over the buttons: only one that takes it takes it out of the Queue
     const taking = takingButtons(buttons, buttonTakes)
-    const button = overButtons ? aimedAt(pointerX, pointerY, taking) : null
+    const button = overButtons ? aimedAt(buttons, pointerX, pointerY, taking) : null
     const target = button && buttonTakes(button) ? button : null
-    opening.at(button)
+    opening.at(button, !!folderList)
     out = overButtons ? !!target : under
     held?.card.classList.toggle('leaving', out && !target)
     held?.setSmall(overButtons && taking.length > 0)
@@ -720,13 +758,15 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const strip = toQueue ? page!.querySelector<HTMLElement>('.video-queue-strip') : null
     const onStrip = !!strip && pointerY < strip.getBoundingClientRect().bottom
     // The buttons are pinned over what scrolls under them, the Queue is above them
-    const overButtons = !onStrip && onButtons(buttons, pointerY)
+    const overButtons = !onStrip && onButtons(buttons, pointerX, pointerY)
+    const folderList = onStrip ? null : listUnder(buttons, pointerX, pointerY)
     const overQueue = !!queueBox && !onStrip && !overButtons && pointerY < queueBox.getBoundingClientRect().bottom
-    if (overQueue) scrollQueue(page!, pointerY)
+    if (folderList) scrollLines(folderList, pointerY)
+    else if (overQueue) scrollQueue(page!, pointerY)
     else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? strip?.getBoundingClientRect().bottom)
     const taking = takingButtons(buttons, buttonTakes)
-    const button = overButtons ? aimedAt(pointerX, pointerY, taking) : null
-    opening.at(button)
+    const button = overButtons ? aimedAt(buttons, pointerX, pointerY, taking) : null
+    opening.at(button, !!folderList)
     spot = onStrip ? { head: strip! } : overQueue ? queueSpot(queueBox!) : null
     openGap(spot)
     setOver(spot ? ('head' in spot ? spot.head : null) : button && buttonTakes(button) ? button : null)
@@ -861,6 +901,8 @@ type QueueSpot = { head: HTMLElement } | { rows: HTMLElement[]; place: number }
 // its name, the others back in place. Places are measured once, from the line's own corner (in CSS
 // pixels: no zoom), so they stay right while the page scrolls. Let go, it glides into its place, like the
 // Board's cards (into another folder: it fades there, the others close up). Esc puts it back.
+// The same in the list under a folder's ▾ (VideoPickList): its line, with those inside it, only moves up
+// and down; the middle half of a line's height = into that folder.
 export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, canNest, nest }: {
   reorder: (ids: string[]) => void // the level's folders, in their new order
   canNest: (id: string) => boolean
@@ -869,7 +911,8 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
   if (event.button !== 0 || event.pointerType !== 'mouse') return
   const chip = event.currentTarget
   const line = chip.parentElement
-  const buttons = chip.closest<HTMLElement>(BUTTONS)
+  const inList = chip.matches('.video-pick-folder')
+  const buttons = chip.closest<HTMLElement>(inList ? LIST : BUTTONS)
   if (!line || !buttons) return
   const items = [...line.children] as HTMLElement[] // the line's folders and what's around them
   const level = items.filter((el) => el.dataset.block !== undefined)
@@ -892,7 +935,10 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
   let room = 0
   let gap = 0
   let rowStep = 0
-  const inside = (box: Box, x: number, y: number) => y >= box.top && y < box.top + box.height && x > box.left + box.width / 4 && x < box.left + (box.width * 3) / 4
+  const inside = (box: Box, x: number, y: number) =>
+    inList
+      ? y > box.top + box.height / 4 && y < box.top + (box.height * 3) / 4
+      : y >= box.top && y < box.top + box.height && x > box.left + box.width / 4 && x < box.left + (box.width * 3) / 4
 
   // A screen place in the line's own pixels
   function inLine(x: number, y: number) {
@@ -902,6 +948,7 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
 
   function tick() {
     if (!chip.isConnected) return end()
+    if (inList) scrollLines(buttons!, pointerY)
     const at = inLine(pointerX, pointerY)
     const target = targetBoxes.findIndex((box) => inside(box, at.x, at.y))
     into = target < 0 ? null : targets[target]
@@ -910,7 +957,17 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
       place = index
       for (const el of items) if (el !== chip) el.style.transform = ''
       const box = targetBoxes[target]
-      chip.style.transform = `translate(${box.left + 14 - own.left}px, ${box.top + box.height - 4 - own.top}px)`
+      chip.style.transform = `translate(${inList ? 0 : box.left + 14 - own.left}px, ${box.top + box.height - 4 - own.top}px)`
+    } else if (inList) {
+      const grabbed = inLine(startX, startY).y + scrolled()
+      chip.style.transform = `translateY(${at.y - grabbed}px)`
+      // Before the first one whose middle is under the mouse; those between slide by its height
+      place = otherBoxes.findIndex((box) => at.y < box.top + box.height / 2)
+      if (place < 0) place = others.length
+      others.forEach((el, k) => {
+        const by = k < index && k >= place ? own.height : k >= index && k < place ? -own.height : 0
+        el.style.transform = by ? `translateY(${by}px)` : ''
+      })
     } else {
       const zoom = currentZoom()
       chip.style.transform = `translate(${(pointerX - startX) / zoom}px, ${(pointerY - startY) / zoom}px)`
@@ -926,7 +983,13 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
     frame = requestAnimationFrame(tick)
   }
 
+  // How far the list scrolled since it was lifted (a place in the line moves with it)
+  const lines = inList ? buttons.querySelector<HTMLElement>('.video-pick-lines') : null
+  let scrollStart = 0
+  const scrolled = () => (lines ? scrollStart - lines.scrollTop : 0)
+
   function lift() {
+    scrollStart = lines?.scrollTop ?? 0
     stopGlides(items) // the last one dropped, still on its way
     const zoom = currentZoom()
     const boxOf = (el: HTMLElement): Box => {
@@ -946,7 +1009,7 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
       const width = flexGrow === '0' ? el.getBoundingClientRect().width / zoom : parseFloat(flexBasis)
       return width + parseFloat(marginLeft) + parseFloat(marginRight)
     })
-    targets = [...buttons!.querySelectorAll<HTMLElement>(`${BUTTON}[data-nest]`)].filter((el) => el !== chip && canNest(el.dataset.nest!))
+    targets = [...buttons!.querySelectorAll<HTMLElement>('[data-nest]')].filter((el) => !chip.contains(el) && canNest(el.dataset.nest!))
     targetBoxes = targets.map(boxOf)
     buttons!.classList.add('dragging', 'reordering')
     chip.classList.add('lifted')
@@ -967,7 +1030,7 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', end)
     window.removeEventListener('pointercancel', end)
-    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('keydown', onKey, true)
     if (!started) return
     // Where it's let go (as dragToFolder's)
     if (e instanceof PointerEvent && e.type === 'pointerup' && chip.isConnected) {
@@ -1031,5 +1094,5 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', end)
   window.addEventListener('pointercancel', end)
-  window.addEventListener('keydown', onKey)
+  window.addEventListener('keydown', onKey, true) // the list's own Escape would keep it
 }

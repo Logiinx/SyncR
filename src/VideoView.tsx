@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronsRight, ChevronUp, Clock, CornerDownRight, Ellipsis, Eraser, ExternalLink, FolderCog, FolderInput, FolderOutput, FolderPlus, History, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListTree, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { ArrowDownUp, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, ChevronsRight, ChevronUp, Clock, Ellipsis, Eraser, ExternalLink, FolderCog, FolderInput, FolderOutput, FolderPlus, History, Inbox, Layers, LayoutGrid, List as ListIcon, ListOrdered, ListStart, ListChecks, ListTree, ListPlus, ListVideo, ListX, Music, Pencil, Play, Plus, RefreshCw, Repeat, RotateCcw, Search, Settings, Sparkle, SquarePlay, Trash2, Undo2, UserPlus, Users, WandSparkles, X } from 'lucide-react'
 import AllDone from './AllDone'
 import { animationsOn, coverIn, useListItems, usePage } from './animations'
 import { currentZoom, exactHeight } from './appearance'
@@ -699,8 +699,8 @@ function VideoView() {
     setShelf(to)
     setSearch(null)
   }
-  // The list open under the channels' magnifier or Playlists (VideoPickList)
-  const [picking, setPicking] = useState<{ kind: 'channels' | 'playlists'; under: DOMRect } | null>(null)
+  // The list open under the channels' magnifier, Playlists or a folder's ▾ (its id) (VideoPickList)
+  const [picking, setPicking] = useState<{ kind: 'channels' | 'playlists' | 'folder'; folder?: string; under: DOMRect } | null>(null)
   const savedOrder = useSectionOrder('towatch')
   const savedRewatchOrder = useSectionOrder('rewatch')
   const [layout, setLayout] = useLocalState<ListLayout>('syncr.video.layout', 'list')
@@ -1755,28 +1755,35 @@ function VideoView() {
     return open
   }
   const pickedPath = shownLatest ? [] : foldersOpen(folderPicked ?? (filter === 'music' ? MUSIC : null) ?? (playlistShown ? placeOf(playlistShown.playlist) : null))
-  // While a video is dragged: the folder it rests on instead (videoDrag.ts)
+  // The lit button: the top folder's for anything in it, which its name then says ("Trips › Norway")
+  const topPicked = pickedPath.length ? folderKey(pickedPath[0].id) : null
+  // A video dragged rests on that folder: its list opens to take it (videoDrag.ts)
   const openedByDrag = useOpenedByDrag()
-  const openPath = openedByDrag ? foldersOpen(openedByDrag) : pickedPath
-  const pickedKeys = new Set(pickedPath.map((folder) => folderKey(folder.id)))
   // One button: a click shows what it holds
   function chip(key: string, icon: ReactNode, label: string, videos: FeedVideo[], more: {
     drop?: string // a video dragged onto it goes into this folder ('': out of its folder)
-    opens?: string // the folder with others inside, shown while a dragged video rests on it
+    folder?: VideoFolder // the folder it is: with others or playlists inside, it has a ▾
+    opens?: string // the folder whose list opens while a dragged video rests on it
     reorder?: (e: React.PointerEvent<HTMLElement>) => void
     block?: string // the folder's id, among those of its line it can be dragged between
     nest?: string // a folder dragged onto it goes inside this one (videoDrag.ts dragFolder)
     onMenu?: (x: number, y: number) => void
     noDot?: boolean // new videos inside, but no blue dot on it
   } = {}) {
+    // Something in it is what the list shows: its name and count, after the folder's
+    const inIt = topPicked === key && lit !== key
+    const shown = !inIt ? videos : playlistShown ? playlistCounted(playlistShown) : folderVideos(pickedPath[pickedPath.length - 1])
+    const names = inIt ? [label, ...pickedPath.slice(1).map((folder) => folder.name), ...(playlistShown ? [playlistShown.playlist.name] : [])] : [label]
+    const holds = more.folder && (foldersInside(more.folder.id).length > 0 || playlistsIn(more.folder.id).length > 0)
     return (
       <VideoChip
         key={key}
         id={key}
-        lit={lit === key}
-        className={lit !== key && pickedKeys.has(key) ? 'within' : ''}
-        aria-pressed={lit === key}
-        title={videos.length ? `${label}\n${countAndTime(videos)}` : label}
+        lit={lit === key || inIt}
+        open={holds && (openedByDrag ?? (picking?.kind === 'folder' ? picking.folder : null)) === more.folder!.id}
+        inside={holds ? { title: t('What’s inside'), onOpen: (under) => setPicking({ kind: 'folder', folder: more.folder!.id, under }) } : undefined}
+        aria-pressed={lit === key || inIt}
+        title={shown.length ? `${names.join(' › ')}\n${countAndTime(shown)}` : names.join(' › ')}
         data-drop-folder={more.drop}
         data-opens={more.opens}
         data-block={more.block}
@@ -1792,9 +1799,10 @@ function VideoView() {
         })}
       >
         {icon}
-        <span className="video-chip-name">{label}</span>
-        {!more.noDot && videos.some(tagNew) && <span className="video-new-mark" title={t('New videos')} />}
-        <span className="video-chip-count">{decimal(videos.length, 0)}</span>
+        {inIt && <span className="video-chip-from"><span>{label}</span><ChevronRight size={14} /></span>}
+        <span className="video-chip-name">{names[names.length - 1]}</span>
+        {!more.noDot && shown.some(tagNew) && <span className="video-new-mark" title={t('New videos')} />}
+        <span className="video-chip-count">{decimal(shown.length, 0)}</span>
       </VideoChip>
     )
   }
@@ -1817,40 +1825,61 @@ function VideoView() {
     void saveSectionOrder(name, withLastInside(withLevelOrder(saved, leaving), inside.map((other) => other.id), folder.id))
     void moveFolder(folder.id, target)
   }
-  const opensOnDrag = (id: string) => (foldersInside(id).length ? id : undefined)
-  function folderChip(folder: VideoFolder) {
-    // Music's folders stay as they are (only songs go there)
-    const ofMusic = isInside(folder.id, MUSIC)
-    const orderName = folder.parentId === REWATCH ? 'rewatch' : 'towatch' // i18n-ok
-    const reorder = !ofMusic
-      ? (e: React.PointerEvent<HTMLElement>) => dragFolder(e, {
-          reorder: (ids) => void saveSectionOrder(orderName, withLevelOrder(orderName === 'rewatch' ? savedRewatchOrder : savedOrder, ids)),
-          canNest: (target) => canNestInto(folder, target),
-          nest: (target) => nestInto(folder, target),
-        })
-      : undefined
-    // Its videos and those of the playlists in it, as their buttons count them (user, 2026-12-09)
-    const videos = [...filterVideos(`f:${folder.id}`), ...playlistsInside(folder.id).flatMap(playlistCounted)]
-    // In Music: no drops, as songs only move by their menu and other videos can't go there.
-    return chip(`f:${folder.id}`, folderIconBox(folder), folder.name, videos, {
-      drop: ofMusic ? undefined : folder.id,
-      opens: ofMusic ? undefined : opensOnDrag(folder.id),
-      reorder,
-      block: ofMusic ? undefined : folder.id,
-      nest: ofMusic ? undefined : folder.id,
+  // Its videos and those of the playlists in it, as their lines count them (user, 2026-12-09)
+  const folderVideos = (folder: VideoFolder) => [...filterVideos(folderKey(folder.id)), ...playlistsInside(folder.id).flatMap(playlistCounted)]
+  // Pressed and dragged, by its button or its line in a list
+  const dragOf = (folder: VideoFolder) => (e: React.PointerEvent<HTMLElement>) => dragFolder(e, {
+    reorder: (ids) => void saveSectionOrder('towatch', withLevelOrder(savedOrder, ids)),
+    canNest: (target) => canNestInto(folder, target),
+    nest: (target) => nestInto(folder, target),
+  })
+  const folderChip = (folder: VideoFolder) =>
+    chip(folderKey(folder.id), folderIconBox(folder), folder.name, folderVideos(folder), {
+      folder,
+      drop: folder.id,
+      opens: foldersInside(folder.id).length ? folder.id : undefined,
+      reorder: dragOf(folder),
+      block: folder.id,
+      nest: folder.id,
       onMenu: (x, y) => setFolderMenu({ folder, x, y }),
     })
+  // The list under a folder's ▾ (user, 2026-12-31, mockup video-rewatch.html 2A): all of it, then its
+  // folders at every level, each with what's in it, and their playlists after them. Music's folders stay
+  // as they are: no drops, no drags (songs only move by their menu, other videos can't go there).
+  function insideLines(folder: VideoFolder): PickLine[] {
+    const ofMusic = isInside(folder.id, MUSIC)
+    const lineOf = (of: VideoFolder, more: Partial<PickLine>): PickLine => {
+      const videos = folderVideos(of)
+      return {
+        key: folderKey(of.id),
+        name: of.name,
+        icon: folderIconBox({ ...of, tinted: false }), // no circle, as in the menus: the names line up
+        count: decimal(videos.length, 0),
+        isNew: videos.some(tagNew),
+        ...(ofMusic ? {} : { drop: of.id, nest: of.id }),
+        ...more,
+      }
+    }
+    const inIt = (of: VideoFolder): PickLine[] => [
+      ...foldersInside(of.id).map((one) => lineOf(one, {
+        inside: inIt(one),
+        ...(ofMusic ? {} : { block: one.id, onDrag: dragOf(one) }),
+        onMenu: (x, y) => {
+          setPicking(null)
+          setFolderMenu({ folder: one, x, y })
+        },
+      })),
+      ...playlistsIn(of.id).map(playlistLine),
+    ]
+    return [
+      lineOf(folder, { name: t('All of {name}', { name: placeLabel(folder) }), icon: <span className="video-toc-icon plain"><Layers size={18} /></span>, divider: true }),
+      ...inIt(folder),
+    ]
   }
-  // A playlist in a folder: a button after that folder's others
-  const playlistChip = (entry: (typeof playlists)[number]) =>
-    chip(`p:${entry.playlist.id}`, <span className="video-toc-icon plain"><ListVideo size={18} /></span>, entry.playlist.name, playlistCounted(entry), {
-      onMenu: (x, y) => setPlaylistMenu({ playlist: entry.playlist, x, y }),
-    })
   const music = allFolders.find((folder) => folder.id === MUSIC)
   // Music opens from the More menu (user, 2026-12-25, mockup video-tab-redesign-2.html): its button only
   // shows while it, or a folder in it, is what the list shows
   const newSongs = !!feed?.music.some(tagNew)
-  const isOpen = (key: string) => lit === key || pickedKeys.has(key)
   // The playlists in no folder of yours (those in the old Added by you too)
   const loosePlaylists = playlists.filter(({ playlist }) => !placeOf(playlist) || placeOf(playlist) === ADDED)
   const groupNames: Record<GroupBy, () => string> = { newest: () => t('Newest|group'), length: () => t('Length'), channel: () => t('Channel'), months: () => t('Month|group') }
@@ -1872,15 +1901,23 @@ function VideoView() {
     },
   })
   const playlistsLit = loosePlaylists.some(({ playlist }) => lit === `p:${playlist.id}`)
+  // Its button's place, measured once as the list opens
+  const dropFolder = openedByDrag ? folderOf(openedByDrag) : undefined
+  const droppingUnder = useMemo(
+    () => (openedByDrag ? chipsRef.current?.querySelector(`[data-opens="${CSS.escape(openedByDrag)}"]`)?.getBoundingClientRect() : undefined),
+    [openedByDrag],
+  )
+  const droppingInto = dropFolder && droppingUnder ? { folder: dropFolder, under: droppingUnder } : null
   function folderButtons() {
     return (
-      <VideoChips box={chipsRef} lit={playlistsLit ? 'playlists' : lit} channel={oneChannel ? `c:${oneChannel}` : null}>
+      <VideoChips box={chipsRef} lit={playlistsLit ? 'playlists' : topPicked ?? lit} channel={oneChannel ? `c:${oneChannel}` : null}>
         <div className="video-chip-line">
           {/* Its dot is its icon; not there with nothing new */}
           {newOnes.length > 0 && chip('new', <span className="video-toc-icon plain"><span className="video-new-mark" /></span>, t('New|videos'), newOnes, { noDot: true })}
           {chip('all', <span className="video-toc-icon plain"><Layers size={18} /></span>, t('All|videos'), towatchBase)}
           {chip('sort', <span className="video-toc-icon plain video-toc-sort"><Inbox size={18} /></span>, t('To sort'), filterVideos('sort'), { drop: '' })}
-          {anyMusic && isOpen('music') && chip('music', <span className="video-toc-icon plain"><Music size={18} /></span>, t('Music'), songs, {
+          {anyMusic && topPicked === 'music' && chip('music', <span className="video-toc-icon plain"><Music size={18} /></span>, t('Music'), songs, {
+            folder: music,
             onMenu: (x, y) => music && setFolderMenu({ folder: music, x, y }),
           })}
           <span className="video-chip-divider" />
@@ -1917,18 +1954,7 @@ function VideoView() {
             />
           )}
         </div>
-        {/* The open folder's own folders and playlists, a line per level */}
-        {openPath.map((folder, level) => {
-          const inside = foldersInside(folder.id)
-          const lists = playlistsIn(folder.id)
-          return inside.length || lists.length ? (
-            <div key={folder.id} className="video-chip-line inside" style={level ? { paddingLeft: level * 22 } : undefined}>
-              <CornerDownRight size={15} className="video-chip-turn" />
-              {inside.map(folderChip)}
-              {lists.map(playlistChip)}
-            </div>
-          ) : null
-        })}
+        {droppingInto && <VideoPickList key={droppingInto.folder.id} dropping under={droppingInto.under} lines={insideLines(droppingInto.folder)} lit={lit} onPick={() => {}} onClose={() => {}} />}
       </VideoChips>
     )
   }
@@ -1941,23 +1967,24 @@ function VideoView() {
     isNew: inside.some(tagNew),
   }))
   const openChannelMenu = (key: string, x: number, y: number) => void followOf(key).then((follow) => setChannelMenu({ key, x, y, follow }))
-  // What the magnifier (channels) or Playlists ▾ lists
-  const pickLines = (kind: 'channels' | 'playlists'): PickLine[] =>
-    kind === 'playlists'
-      ? loosePlaylists.map((entry) => {
-          const counted = playlistCounted(entry)
-          return {
-            key: `p:${entry.playlist.id}`,
-            name: entry.playlist.name,
-            icon: <span className="video-toc-icon"><ListVideo size={18} /></span>,
-            count: decimal(counted.length, 0),
-            isNew: counted.some(tagNew),
-            onMenu: (x, y) => {
-              setPicking(null)
-              setPlaylistMenu({ playlist: entry.playlist, x, y })
-            },
-          }
-        })
+  function playlistLine(entry: (typeof playlists)[number]): PickLine {
+    const counted = playlistCounted(entry)
+    return {
+      key: `p:${entry.playlist.id}`,
+      name: entry.playlist.name,
+      icon: <span className="video-toc-icon plain"><ListVideo size={18} /></span>,
+      count: decimal(counted.length, 0),
+      isNew: counted.some(tagNew),
+      onMenu: (x, y) => {
+        setPicking(null)
+        setPlaylistMenu({ playlist: entry.playlist, x, y })
+      },
+    }
+  }
+  // What the magnifier (channels), Playlists ▾ or a folder's ▾ lists
+  const pickLines = ({ kind, folder }: NonNullable<typeof picking>): PickLine[] =>
+    kind === 'folder' ? insideLines(folderOf(folder!)!)
+      : kind === 'playlists' ? loosePlaylists.map((entry) => ({ ...playlistLine(entry), icon: <span className="video-toc-icon"><ListVideo size={18} /></span> }))
       : faces.map(({ key, name, icon, count, isNew }) => ({
           key: `c:${key}`,
           name,
@@ -2423,16 +2450,17 @@ function VideoView() {
       {addingVideos && <AddVideosDialog places={addPlaces()} start={addStart()} text={addingVideos.text} onAdded={showAddedVideos} onClose={() => setAddingVideos(null)} />}
       {addingPlaylist && <AddPlaylistDialog onAdded={showAdded} onClose={() => setAddingPlaylist(false)} />}
       {listOpen && <FollowsWindow onClose={() => setListOpen(false)} />}
-      {picking && (
+      {picking && (picking.kind !== 'folder' || folderOf(picking.folder!)) && (
         <VideoPickList
           under={picking.under}
-          lines={pickLines(picking.kind)}
+          lines={pickLines(picking)}
           lit={picking.kind === 'channels' ? `c:${oneChannel}` : lit}
           search={picking.kind === 'channels' ? { placeholder: t('Search channels'), none: t('No channel') } : undefined}
           onPick={(key) => {
             setPicking(null)
-            if (key.startsWith('c:')) storeChannel(key.slice(2))
-            else setFilter(key)
+            if (key.startsWith('c:')) return storeChannel(key.slice(2))
+            if (lit === key) storeChannel('') // as a button pressed again
+            setFilter(key)
           }}
           onClose={closePicking}
         />
