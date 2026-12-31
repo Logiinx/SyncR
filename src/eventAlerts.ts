@@ -4,6 +4,7 @@ import { alertMarkId, changed, db, type AlertMark, type CalendarEvent } from './
 import { clockTime, dayLabel, nearDay, shortDate } from './dates'
 import { deviceName } from './device'
 import { t } from './i18n'
+import { showNotice } from './notice'
 
 // The alerts of the Google Calendar events (calendarEvents.ts): each event's alert times
 // (its own, or the calendar's default: CalendarEvent.alerts; all-day events: see alertsOf) come
@@ -150,7 +151,7 @@ async function postpone(key: string, until: number) {
     if (!event) return
     if (!event.alerts.some((before) => event.start - before * MINUTE_MS === at)) {
       const when = `${dayLabel(event.start)}, ${clockTime(event.start)}`
-      window.dispatchEvent(new CustomEvent('sync-notice', { detail: t('Already postponed on another device. Now: {when}.', { when }) }))
+      showNotice(t('Already postponed on another device. Now: {when}.', { when }))
       return
     }
     // Google keeps whole minutes

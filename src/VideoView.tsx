@@ -14,6 +14,7 @@ import { useLocalState, write } from './localState'
 import { CHANNEL_LIST, useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
 import { cardWait, LIST_PIECES, useCardDelay, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
+import type { MessageKind } from './notice'
 import Spinner from './Spinner'
 import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, outOfRewatch, searchMatches, setFollowStartSkip, setWatched, startOver, tickAgain, useChecking, useVideoFeed, watchAgain, watchedBefore, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
@@ -649,6 +650,7 @@ function jumpToHeading(list: HTMLElement | null, key: string) {
 // The Video tab (video.ts). Uses the Games tab's page layout (.games).
 interface BottomMessage {
   label: string
+  kind?: MessageKind
   restore?: () => void
   skipped?: SkippedLink[]
   under?: BottomMessage
@@ -1311,7 +1313,7 @@ function VideoView() {
       return suggestion ? [{ video, folderId: suggestion.folderId }] : []
     })
     if (!moves.length) {
-      setUndo({ label: videos.length > 1 ? t('No suggestion for these: right-click to pick a folder') : t('No suggestion for this one: right-click to pick a folder') })
+      setUndo({ kind: 'info', label: videos.length > 1 ? t('No suggestion for these: right-click to pick a folder') : t('No suggestion for this one: right-click to pick a folder') })
       return
     }
     const before = await Promise.all(moves.map(async ({ video, folderId }) => ({ videoId: video.id, place: await moveToFolder(video, folderId) })))
@@ -2909,13 +2911,10 @@ function VideoView() {
         <div className="page-undo-spot">
           <div className={`page-undo-stack${picked.length > 0 && !videoLifted ? ' over-bar' : ''}`}>
             {pasted && (
-              <UndoMessage
-                error={!pasted.busy && !pasted.done}
-                label={pasted.busy ? <span className="undo-message-line"><Spinner size={13} /> {pasted.message}</span> : pasted.message}
-              />
+              <UndoMessage kind={pasted.busy ? 'busy' : pasted.done ? 'done' : 'error'} label={pasted.message} />
             )}
             {undo && (
-              <UndoMessage label={undo.label} onUndo={undo.restore} onClose={undo.skipped && (() => setUndo(null))}>
+              <UndoMessage kind={undo.kind} label={undo.label} onUndo={undo.restore} onClose={undo.skipped && (() => setUndo(null))}>
                 {undo.skipped && <SkippedList skipped={undo.skipped} />}
               </UndoMessage>
             )}

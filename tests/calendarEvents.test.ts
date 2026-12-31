@@ -307,8 +307,8 @@ test('an all-day alert rings at its hour, also on the days the clocks change', a
 test('Postpone pressed twice moves the event once, and doesn’t blame another device', async () => {
   google.set('a', timed('a', at))
   await refreshEvents()
-  const told: string[] = []
-  const onNotice = (e: Event) => told.push((e as CustomEvent<string>).detail)
+  const told: unknown[] = []
+  const onNotice = (e: Event) => told.push((e as CustomEvent).detail)
   window.addEventListener('sync-notice', onNotice)
   after = async (method) => { if (method === 'PATCH') await new Promise((resolve) => setTimeout(resolve, 40)) }
   const one = snoozeAlert(`event:a@${at}`, at + HOUR)

@@ -362,7 +362,7 @@ function MailView() {
       )}
       {failed && (
         <div className="page-undo-spot" title={failed.details}>
-          <UndoMessage className="page-undo" error label={failed.text} />
+          <UndoMessage className="page-undo" kind="error" label={failed.text} />
         </div>
       )}
     </main>

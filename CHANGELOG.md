@@ -28,6 +28,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** notifications: separate cards, all alike, clearer buttons
 - **Better:** older emails, videos and phone notifications in the newest’s card
 - **Better:** a notification opens and closes in place, without jumps
+- **Better:** short messages in SyncR all alike, with an icon first
 - **Changed:** a notification’s ✕ is in its corner, under the mouse
 - **Fixed:** notifications still moved with Animations off
 - **Fixed:** a quick click on a menu just opening only closed it

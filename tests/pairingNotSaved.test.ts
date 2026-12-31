@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest'
 
 const env = vi.hoisted(() => ({
   android: false,
-  notices: [] as string[],
+  notices: [] as { text: string; kind: string }[],
   handlers: new Map<string, (event: { payload: unknown }) => unknown>(),
 }))
 
@@ -46,7 +46,7 @@ test('PC: an unsaved pairing stays for now, and a notice says so', async () => {
   await startPhoneLink()
   await env.handlers.get('phone-paired')!({ payload: { key: 'new', name: 'Fold' } })
   expect(usePairing()).toEqual({ key: 'new', name: 'Fold' })
-  expect(env.notices).toEqual(["Paired for now, but Windows couldn’t store the pairing: pair the phone again after the next start."])
+  expect(env.notices).toEqual([{ text: "Paired for now, but Windows couldn’t store the pairing: pair the phone again after the next start.", kind: 'error' }])
 })
 
 test('phone: an unsaved pairing goes back to the one before', async () => {

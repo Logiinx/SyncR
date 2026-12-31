@@ -5,6 +5,7 @@ import { read, write } from './localState'
 import { endAllSessions } from './noteHistory'
 import { RetrySoonError, syncNow, type SyncResult } from './sync'
 import { playSyncSign } from './syncSign'
+import { showNotice } from './notice'
 
 // Runs sync automatically and keeps track of its status for the cloud button.
 // Syncs: when started (app open + unlocked), ~1.5 s after the user stops editing, right away
@@ -81,11 +82,6 @@ function setStatus(next: SyncStatus, message: string | null = null) {
   listeners.forEach((listener) => listener())
 }
 
-// Short message under the cloud button (shown by SyncButton)
-function notify(message: string) {
-  window.dispatchEvent(new CustomEvent('sync-notice', { detail: message }))
-}
-
 // ---------- Running a sync ----------
 
 function schedule(delay: number) {
@@ -139,7 +135,7 @@ async function run(manual = false, heard = false): Promise<SyncResult | undefine
       schedule(RETRY_SOON_MS)
     } else if (e instanceof TypeError || !navigator.onLine) {
       // fetch() throws TypeError when there's no connection
-      if (manual) notify(t('You’re offline. Changes will sync when you’re back online.'))
+      if (manual) showNotice(t('You’re offline. Changes will sync when you’re back online.'))
       buzzWanted = false // no buzz much later, when it's back
       signWanted = false
       setStatus('offline')
@@ -147,7 +143,7 @@ async function run(manual = false, heard = false): Promise<SyncResult | undefine
     } else {
       buzzWanted = false
       signWanted = false
-      if (manual || !failing) notify(message)
+      if (manual || !failing) showNotice(message, 'error')
       failing = true
       quickRetries = 0
       setStatus('error', message)
@@ -179,11 +175,11 @@ function synced(result: SyncResult, manual: boolean) {
   } else signWhenQuiet()
   signWanted = false
   if (!manual && result.conflicts) {
-    notify(plural(result.conflicts, '{n} conflict copy created.', '{n} conflict copies created.'))
+    showNotice(plural(result.conflicts, '{n} conflict copy created.', '{n} conflict copies created.'))
   }
   // Unreadable files are skipped every sync: told once, and again if their number changes
   if (!manual && result.unreadable && result.unreadable !== lastUnreadable) {
-    notify(plural(result.unreadable, '{n} item in Dropbox couldn’t be read and was skipped (saved with another passphrase?).', '{n} items in Dropbox couldn’t be read and were skipped (saved with another passphrase?).'))
+    showNotice(plural(result.unreadable, '{n} item in Dropbox couldn’t be read and was skipped (saved with another passphrase?).', '{n} items in Dropbox couldn’t be read and were skipped (saved with another passphrase?).'))
   }
   lastUnreadable = result.unreadable
 }

@@ -5,6 +5,7 @@ import { download, listFolder, upload } from './dropbox'
 import { getSecret, setSecret, SYNC_KEY_SECRET } from './secrets'
 import { refreshPassphraseBox } from './pinLock' // (pinLock.ts imports this file too: both only call each other later)
 import { isPcApp, sealsLocalData } from './platform'
+import { showNotice } from './notice'
 
 // End-to-end encryption for everything stored in Dropbox.
 // AES-256-GCM, key derived from the passphrase with PBKDF2-SHA256.
@@ -87,7 +88,7 @@ async function saveKey(key: CryptoKey | null) {
       const message = isPcApp()
         ? t('Unlocked for now, but Windows couldn’t store the sync key: SyncR will ask for the passphrase again at the next start.')
         : t('Unlocked for now, but Android couldn’t store the sync key: SyncR will ask for the passphrase again at the next start.')
-      window.dispatchEvent(new CustomEvent('sync-notice', { detail: message })) // SyncButton
+      showNotice(message, 'error')
     }
     await db.keys.delete('sync') // an old one (up to v0.26), see dropOldKey
   }

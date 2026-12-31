@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { lowerFirst, plural, t } from './i18n'
-import { Check, RefreshCw, Unplug } from 'lucide-react'
+import { RefreshCw, Unplug } from 'lucide-react'
 import { startAutoSync, stopAutoSync, syncByUser } from './autoSync'
 import { currentZoom } from './appearance'
 import ContextMenu from './ContextMenu'
@@ -11,14 +11,16 @@ import { finishConnect, isDropboxReturn } from './dropbox'
 import { finishConnect as finishGoogleConnect } from './google'
 import { onAppSignIn } from './signIn'
 import { finishGmailConnect } from './gmail'
+import type { MessageKind, Notice } from './notice'
 import PassphraseDialog from './PassphraseDialog'
 import type { SyncResult } from './sync'
 import { Cloud, Padlock, Ring } from './syncCloud'
 import { connectDropbox, disconnectQuestion, setSignInError, useSync } from './useSync'
 import { ageText } from './dates'
+import { MessageIcon } from './UndoMessage'
 import { isPcApp } from './platform'
 
-// "2 sent · 1 received · 1 conflict copy" (shown after a ✓)
+// "2 sent · 1 received · 1 conflict copy" (shown after a cloud)
 function describe(r: SyncResult) {
   const parts = [
     r.uploaded && plural(r.uploaded, '{n} sent|one', '{n} sent'),
@@ -30,10 +32,10 @@ function describe(r: SyncResult) {
   return parts.length ? parts.join(' · ') : t('Up to date')
 }
 
-// A short message under the button. `ok`: the result of a sync the user started (gets a ✓).
+// A short message under the button: a sync the user started, a sign-in's result, a notice (notice.ts)
 interface Message {
   text: string
-  ok: boolean
+  kind: MessageKind
   place: { right: number; top: number }
   leaving: boolean // fading out
 }
@@ -83,24 +85,27 @@ function SyncButton() {
     setHover(null)
   }
 
-  function showMessage(text: string, ok = false) {
-    if (buttonRef.current) setMessage({ text, ok, place: placeUnder(buttonRef.current), leaving: false })
+  function showMessage(text: string, kind: MessageKind) {
+    if (buttonRef.current) setMessage({ text, kind, place: placeUnder(buttonRef.current), leaving: false })
   }
 
-  // Messages fade out after 3 s (other messages, e.g. errors, are longer to read: 5 s)
+  // What worked fades out after 3 s (the others, e.g. errors, are longer to read: 5 s)
   const messageKey = message && !message.leaving ? message : null
   useEffect(() => {
     if (!messageKey) return
     const fadeOut = window.setTimeout(
       () => setMessage((m) => m && { ...m, leaving: true }),
-      messageKey.ok ? 3000 : 5000,
+      messageKey.kind === 'synced' || messageKey.kind === 'done' ? 3000 : 5000,
     )
     return () => window.clearTimeout(fadeOut)
   }, [messageKey])
 
   useEffect(() => {
     const onAskPassphrase = () => setAskPassphrase(true) // Settings → Sync
-    const onNotice = (e: Event) => showMessage((e as CustomEvent<string>).detail)
+    const onNotice = (e: Event) => {
+      const { text, kind } = (e as CustomEvent<Notice>).detail
+      showMessage(text, kind)
+    }
     window.addEventListener('ask-passphrase', onAskPassphrase)
     window.addEventListener('sync-notice', onNotice)
     dropOldKey().then((dropped) => {
@@ -124,8 +129,8 @@ function SyncButton() {
       const others = params ? [() => finishGoogleConnect(params)] : [finishGoogleConnect, finishGmailConnect]
       for (const finish of others) {
         finish()
-          .then((result) => result && showMessage(result.text, result.ok))
-          .catch((e) => showMessage(e instanceof Error ? e.message : String(e)))
+          .then((result) => result && showMessage(result.text, result.ok ? 'done' : 'error'))
+          .catch((e) => showMessage(e instanceof Error ? e.message : String(e), 'error'))
       }
     }
     finishSignIns()
@@ -152,7 +157,7 @@ function SyncButton() {
     else if (!unlocked) setAskPassphrase(true)
     else {
       const result = await syncByUser()
-      if (result) showMessage(describe(result), true)
+      if (result) showMessage(describe(result), 'synced')
     }
   }
 
@@ -233,14 +238,15 @@ function SyncButton() {
       )}
       {message && (
         <div
-          className={message.leaving ? 'sync-message leaving' : 'sync-message'}
+          className={message.leaving ? 'undo-message sync-message leaving' : 'undo-message sync-message'}
+          role={message.kind === 'error' ? 'alert' : undefined}
           style={message.place}
           // Its width, for its slide in (index.css, message-in)
           ref={(el) => el?.style.setProperty('--width', `${el.offsetWidth}px`)}
           onAnimationEnd={() => message.leaving && setMessage(null)}
         >
-          {message.ok && <Check size={14} className="sync-message-ok" />}
-          {message.text}
+          <MessageIcon kind={message.kind} />
+          <span className="undo-message-text">{message.text}</span>
         </div>
       )}
       {askDisconnect && <Dialog request={disconnectQuestion()} onClose={() => setAskDisconnect(false)} />}

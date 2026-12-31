@@ -1126,19 +1126,12 @@ button {
   }
 }
 
-/* Short message under the cloud button, e.g. "✓ 2 sent · 1 received". Fades in and out. */
+/* Short message under the cloud button, e.g. "2 sent · 1 received" (its box: .undo-message). Fades in
+   and out. */
 .sync-message {
   position: fixed;
   z-index: 20;
-  display: flex;
-  gap: 6px;
   max-width: min(320px, calc(100vw - 16px));
-  padding: 5px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-overlay);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
-  font-size: 13px;
   margin-right: calc(-1 * round(var(--away), var(--device-px, 1px)));
   animation: message-in var(--open-big) var(--ease-open);
 }
@@ -1163,13 +1156,6 @@ button {
     opacity: 0;
     transform: translateX(50%);
   }
-}
-
-/* The ✓ icon, centered on the first line (the message can wrap) */
-.sync-message-ok {
-  flex-shrink: 0;
-  margin-top: calc((1lh - 14px) / 2);
-  color: var(--ok);
 }
 
 .menu-button {
@@ -2385,27 +2371,46 @@ button {
   transition: none;
 }
 
-/* "Card deleted · Undo" for a few seconds (UndoMessage.tsx): at the bottom of the Board, over the Video and Reminders tabs */
+/* A short message, for a few seconds (UndoMessage.tsx; user 2026-12-31, mockup notifications.html, 4B):
+   its icon, its words, Undo. "Card deleted" at the bottom of the Board, over the Video, Reminders and
+   Mail tabs, "2 sent · 1 received" under the cloud button (SyncButton.tsx). One height, with a button
+   or not. */
 .undo-message {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 6px 6px 12px;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 4px 6px 4px 12px;
   border-radius: 8px;
   background: var(--bg-overlay);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   font-size: 13px;
+  color: var(--text);
+}
+
+.undo-message-text {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px 4px 0;
+  overflow-wrap: anywhere; /* a site's long answer */
+}
+
+.message-icon {
+  flex-shrink: 0;
+  color: var(--text-green);
+}
+
+.message-icon.info {
   color: var(--text-dim);
 }
 
-/* "Card restored" (Ctrl+Z, Board.tsx): no Undo button, same height as with it */
-.undo-message:not(:has(button)) {
-  padding-block: 10px;
-  padding-right: 12px;
+.message-icon.error {
+  color: var(--error);
 }
 
 .undo-message button {
+  flex-shrink: 0;
   padding: 4px 10px;
   border-radius: 6px;
   color: var(--link);
@@ -2427,25 +2432,18 @@ button {
   color: var(--text);
 }
 
-/* An icon before its words: something that didn't work, a link being read */
-.undo-message-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.undo-message-error {
-  color: var(--text);
-}
-
-/* With more under its line (Add videos' skipped links): that part on a line of its own */
+/* With more under its line (Add videos' skipped links): that part on a line of its own, under the words */
 .undo-message-long {
   flex-wrap: wrap;
+  gap: 0 10px;
   padding-bottom: 10px;
 }
 
 .undo-message-long > :last-child {
   flex-basis: 100%;
+  min-width: 0;
+  margin-top: 2px;
+  padding: 0 6px 0 26px;
 }
 
 .board-undo {
@@ -2470,10 +2468,10 @@ button {
   bottom: 16px;
   left: 16px;
   width: fit-content;
-  min-width: 260px;
   margin-inline: auto;
 }
 
+.sync-message,
 .page-undo,
 .page-undo-stack > .undo-message {
   box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
@@ -13206,8 +13204,7 @@ button {
   line-height: 1.4;
 }
 
-.error-box > svg,
-.undo-message-error .undo-message-line > svg {
+.error-box > svg {
   flex-shrink: 0;
   color: var(--error);
 }

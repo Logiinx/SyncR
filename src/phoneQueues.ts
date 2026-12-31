@@ -9,6 +9,7 @@ import { checkedAction, getQueues, getRun, saveFromPc, subscribeQueues, type Que
 import { queueAction } from './purifierQueueRun'
 import { checkNow } from './purifierLive'
 import { subscribeVesync, vesyncReady } from './vesync'
+import { showNotice } from './notice'
 
 // The air purifier's queues on the phone (Android app; mockup purifier-in-app-and-queue.html, 5):
 // the PC keeps and runs them, the phone's Air purifier page shows them and asks the PC for changes,
@@ -95,8 +96,6 @@ let waiting: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((listener) => listener())
 
-const notice = (text: string) => window.dispatchEvent(new CustomEvent('sync-notice', { detail: text })) // SyncButton
-
 function startPhone() {
   void listen<string>('link-queues', ({ payload }) => {
     const said = heard<PcSays>(payload)
@@ -157,7 +156,7 @@ async function sendChange(action: QueueAction) {
 
 // A change made on the phone
 export async function askPc(action: QueueAction) {
-  const noAnswer = () => notice(t('Your PC didn’t answer: try again'))
+  const noAnswer = () => showNotice(t('Your PC didn’t answer: try again'), 'error')
   if (currentLink().connected) {
     wait(noAnswer) // before it's sent: the answer can be there first
     if (await sendChange(action)) return

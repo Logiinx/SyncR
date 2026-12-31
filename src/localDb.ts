@@ -6,6 +6,7 @@ import { currentSealKey, previewKey, readyBlob, sealingLayer, setSealKey } from 
 import { getSecret, LOCAL_KEY_SECRET, openWaitingSecrets, pinLockOn, setSecret } from './secrets'
 import { encrypt, fromBase64, getKey, toBase64 } from './crypto'
 import { isPcApp, sealsLocalData } from './platform'
+import { showNotice } from './notice'
 
 // At the start in the apps, before the app shows (main.tsx): the key of the sealed local
 // database (sealing.ts), kept like the sign-ins (secrets.ts: protected by Windows on the PC, by
@@ -53,7 +54,7 @@ export async function prepareLocalDb(isPopup: boolean): Promise<LocalDbState> {
     const message = isPcApp()
       ? t('Your notes on this PC couldn’t be encrypted yet: SyncR tries again at the next start.')
       : t('Your notes on this phone couldn’t be encrypted yet: SyncR tries again at the next start.')
-    setTimeout(() => notice(message), 5000)
+    setTimeout(() => showNotice(message, 'error'), 5000)
     return 'ready'
   }
 }
@@ -89,10 +90,6 @@ export function receiveLocalKey() {
     })
     void stop.then(() => emit(KEY_REQUEST))
   })
-}
-
-function notice(message: string) {
-  window.dispatchEvent(new CustomEvent('sync-notice', { detail: message })) // SyncButton
 }
 
 async function move(key: Uint8Array) {

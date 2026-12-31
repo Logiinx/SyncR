@@ -6,6 +6,7 @@ import { isAndroidApp, isPcApp } from './platform'
 import { read as readLocal, write as writeLocal } from './localState'
 import { t } from './i18n'
 import { startPhoneNotices } from './phoneNotices'
+import { showNotice } from './notice'
 
 // The PC <-> phone link (Android app, phase 2), the page's side; the network parts are in Rust
 // (phone_service.rs, phone_link.rs). One phone with one PC: a new pairing replaces the old one.
@@ -183,9 +184,7 @@ export async function startPhoneLink() {
   if (!linkAvailable()) return
   changed(await load()) // only now: on the PC it may have waited for the unlock
   await listen<boolean>('link-status', ({ payload }) => setConnected(payload))
-  void listen('link-pinged', () =>
-    window.dispatchEvent(new CustomEvent('sync-notice', { detail: t('Ping from {name}', { name: current?.name ?? '' }) })),
-  )
+  void listen('link-pinged', () => showNotice(t('Ping from {name}', { name: current?.name ?? '' })))
   await listen('link-forgotten', () => void forgottenThere())
   void invoke<boolean>('link_connected').then((connected) => connected && setConnected(true))
   if (isPcApp()) {
@@ -193,7 +192,7 @@ export async function startPhoneLink() {
     void listen<{ key: string; name: string }>('phone-paired', async ({ payload }) => {
       if (await savePairing({ key: payload.key, name: payload.name })) return
       const message = t('Paired for now, but Windows couldn’t store the pairing: pair the phone again after the next start.')
-      window.dispatchEvent(new CustomEvent('sync-notice', { detail: message })) // SyncButton
+      showNotice(message, 'error')
     })
     // The phone connected from a new address: kept, so the PC can knock there after a restart
     await listen<string>('phone-address', ({ payload }) => {
