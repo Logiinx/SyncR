@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './fonts.css'
 import './index.css'
 import App from './App.tsx'
-import { applyAppearance, applyBackground, loadAppearance } from './appearance'
+import { applyAppearance, applyBackground, loadAppearance, setDevicePixel } from './appearance'
 import { endLeftoverMoving, popupPageOf } from './popupWindow'
 import ReminderPopup, { PhonePopup, PopupCrash } from './ReminderPopup'
 import { setUpScrollbars } from './scrollbars'
@@ -64,6 +64,7 @@ if (!isPopup) applyAppearance(loadAppearance())
 else {
   document.documentElement.classList.add('popup-page')
   applyBackground(loadAppearance())
+  setDevicePixel()
 }
 startMenuPresses()
 setUpScrollbars()

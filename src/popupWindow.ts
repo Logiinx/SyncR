@@ -195,17 +195,20 @@ export async function popupPlacer(of: ScreenFor = 'popup') {
   }
 }
 
-// A pop-up window of exactly this size (the phone's frame moved by hand, a crash)
+// A pop-up window of this size (the phone's frame moved by hand, a crash). Returns it in whole screen pixels.
 export async function placePopup(of: ScreenFor, { width, height }: { width: number; height: number }) {
   const { position, scale } = (await popupPlacer(of))(height, width)
-  await invoke('popup_place', { x: position.x, y: position.y, width: Math.round(width * scale), height: Math.round(height * scale), shown: null })
+  const [wide, tall] = [Math.round(width * scale), Math.round(height * scale)]
+  await invoke('popup_place', { x: position.x, y: position.y, width: wide, height: tall, shown: null })
+  return { width: wide / scale, height: tall / scale }
 }
 
 // The window with the cards: as big as it may get (SyncR's own: an email opens in it), see-through and
 // never moving, so cards can unfold and fold and an email open without it following them
 // (popup_window.rs says why). Only this part of it (logical pixels; the cards' width, or an open email's)
 // exists for the mouse. Returns where the cards are in it: growing from its top, its bottom or its middle,
-// `pad` away from that edge (a spot chosen by hand), on its left or right side, how wide, and how wide it is.
+// `pad` away from that edge (a spot chosen by hand), on its left or right side, how wide, and how big it is
+// (`room`: exactly).
 export async function placeCards(of: ScreenFor, { width = POPUP_WIDTH, height }: { width?: number; height: number }) {
   const place = await popupPlacer(of)
   const { maxHeight, maxWidth } = place(0)
@@ -217,6 +220,7 @@ export async function placeCards(of: ScreenFor, { width = POPUP_WIDTH, height }:
   const shown = { width: Math.min(Math.round(width * scale), wide), height: Math.min(Math.round(height * scale), tall) }
   await invoke('popup_place', { x: position.x, y: position.y, width: wide, height: tall, shown: { left: side === 'left' ? 0 : wide - shown.width, top, ...shown } })
   return {
+    room: { width: wide / scale, height: tall / scale },
     anchor,
     pad: anchor === 'middle' ? 0 : Math.max(0, (anchor === 'top' ? top : tall - top - shown.height) / scale),
     side,

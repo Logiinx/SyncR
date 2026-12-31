@@ -14,6 +14,11 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** the other videos jumped when you dragged one out of To sort
 - **Fixed:** scrolled down, a folder with few videos went back up to the Queue
 
+**App**
+- **Fixed:** notifications: black corners on a black background (PC only)
+- **Fixed:** notifications: a black block flashed above a new one (PC only)
+- **Fixed:** notifications: right and bottom edges cut on some screens (PC only)
+
 ## [3.8.0] - 2026-12-31
 
 **Video** (PC only)

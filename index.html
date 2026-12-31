@@ -23,9 +23,17 @@
       html.oled-all-black body {
         background: #000;
       }
+      /* The desktop pop-ups' window is see-through: around and between their cards, the screen shows.
+         After the black ones, which would win over the same in index.css. */
+      html.popup-page,
+      html.popup-page body {
+        background: transparent;
+      }
     </style>
     <!-- Settings → Appearance → Background black: black from the start too (appearance.ts) -->
     <script>
+      // The desktop pop-ups (popupWindow.ts), see-through from the start too
+      if (/[?&]view=(reminder|phone)-popup/.test(location.search)) document.documentElement.classList.add('popup-page')
       try {
         var background = JSON.parse(localStorage.getItem('syncr.appearance') || '{}').background
         if (background === 'black' || background === 'all-black') {

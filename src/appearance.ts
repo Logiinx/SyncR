@@ -74,8 +74,8 @@ export function exactHeight(element: HTMLElement) {
 
 // One screen pixel in the page's own pixels (app scaling × Windows' display scaling), as
 // --device-px: the windows' rise stops on whole screen pixels only (index.css, window-rise).
-// Followed when the window moves to a screen with another scaling.
-function setDevicePixel() {
+// Followed when the window moves to a screen with another scaling. The pop-ups set it too (main.tsx).
+export function setDevicePixel() {
   document.documentElement.style.setProperty('--device-px', `${1 / (currentZoom() * devicePixelRatio)}px`)
 }
 function followDevicePixel() {

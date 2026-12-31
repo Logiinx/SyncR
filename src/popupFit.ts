@@ -62,23 +62,25 @@ export function usePopupFit(of: ScreenFor, stackRef: RefObject<HTMLElement | nul
 
 export type Size = { width: number; height: number }
 
-// Where the page draws the cards in the window (index.css, .popup-page #root)
-function draw(anchor: string, pad: number, side = 'left', cards?: number) {
+// Where the page draws the cards in the window (index.css, .popup-page #root). room: the window's real size, as
+// 100vw and 100vh are rounded up (2 px too much at 175%): the cards' right and bottom edges were cut off.
+function draw(room: Size, anchor: string, pad: number, side = 'left', cards?: number) {
   const { dataset, style } = document.documentElement
   dataset.anchor = anchor
   dataset.side = side
   style.setProperty('--popup-pad', `${pad}px`)
   style.setProperty('--popup-cards', cards ? `${cards}px` : '100%')
+  style.setProperty('--window-w', `${room.width}px`)
+  style.setProperty('--window-h', `${room.height}px`)
 }
 
 async function fitCards(of: ScreenFor, part: { width?: number; height: number }) {
-  const { anchor, pad, side, cards, windowWidth } = await placeCards(of, part)
-  draw(anchor, pad, side, cards)
+  const { room, anchor, pad, side, cards, windowWidth } = await placeCards(of, part)
+  draw(room, anchor, pad, side, cards)
   // Windows is done before the page knows its new width (the cards are on its right side)
   for (let i = 0; i < 50 && Math.abs(window.innerWidth - windowWidth) > 1; i++) await new Promise((resolve) => setTimeout(resolve, 10))
 }
 
 export async function fitWhole(of: ScreenFor, size: Size) {
-  await placePopup(of, size)
-  draw('top', 0) // i18n-ok
+  draw(await placePopup(of, size), 'top', 0) // i18n-ok
 }

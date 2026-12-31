@@ -19,6 +19,9 @@ interface Open {
   size: Size
 }
 
+// In whole screen pixels: the part of the window that exists is cut on those, half of one would lose the box's edge
+const whole = (px: number) => Math.round(px * devicePixelRatio) / devicePixelRatio
+
 const HIDE_MS = 90 // the card's words go under a cover, the email's come out of it
 const SHOW_MS = 200
 
@@ -38,7 +41,7 @@ export function useReader(mails: MailAlert[], locked: boolean, stackRef: RefObje
     if (now.current && now.current.phase !== 'preparing') return
     const room = isPcApp() ? (await popupPlacer())(0) : { maxHeight: window.innerHeight, maxWidth: window.innerWidth }
     maxWidth.current = widestReader(room.maxWidth)
-    setOpen({ key: mail.key, phase: 'preparing', size: { width: READER_WIDTH, height: Math.round(room.maxHeight * 0.8) } })
+    setOpen({ key: mail.key, phase: 'preparing', size: { width: READER_WIDTH, height: whole(room.maxHeight * 0.8) } })
     if (!mail.opened) sendFromPopup({ id: mail.key, action: 'mail-opened' }) // marks it read
   }
 
@@ -47,7 +50,7 @@ export function useReader(mails: MailAlert[], locked: boolean, stackRef: RefObje
   function onReady(extra: number) {
     const one = now.current
     if (one?.phase !== 'preparing') return 0
-    const width = Math.max(one.size.width, Math.min(one.size.width + Math.ceil(extra), maxWidth.current))
+    const width = Math.max(one.size.width, whole(Math.min(one.size.width + Math.ceil(extra), maxWidth.current)))
     setOpen({ ...one, phase: 'ready', size: { ...one.size, width } })
     return width - one.size.width
   }

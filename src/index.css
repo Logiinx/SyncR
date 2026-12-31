@@ -4186,7 +4186,8 @@ button {
   flex-direction: column;
   justify-content: flex-end;
   box-sizing: border-box;
-  min-height: 100vh;
+  width: var(--window-w, 100%); /* its real size (draw in popupFit.ts) */
+  min-height: var(--window-h, 100vh);
   padding-bottom: var(--popup-pad, 0);
 }
 
@@ -18643,8 +18644,8 @@ button.history-row.selected {
   --from-y: 0px;
   --from-w: 0px;
   --from-h: 0px;
-  --to-x: calc(100vw - var(--to-w));
-  --to-y: calc(100vh - var(--to-h));
+  --to-x: calc(var(--window-w, 100vw) - var(--to-w));
+  --to-y: calc(var(--window-h, 100vh) - var(--to-h));
   position: fixed;
 }
 
@@ -18683,20 +18684,18 @@ button.history-row.selected {
 
 /* A picture opened in the email: over it, not the whole window (most of it isn't there) */
 .popup-page .image-viewer {
-  inset: auto 0 0 auto;
+  inset: calc(var(--window-h, 100vh) - var(--to-h)) auto auto calc(var(--window-w, 100vw) - var(--to-w));
   width: var(--to-w);
   height: var(--to-h);
   border-radius: 8px;
 }
 
 .popup-page[data-side='left'] .image-viewer {
-  right: auto;
   left: 0;
 }
 
 .popup-page[data-anchor='top'] .image-viewer {
   top: 0;
-  bottom: auto;
 }
 
 .video-grown {

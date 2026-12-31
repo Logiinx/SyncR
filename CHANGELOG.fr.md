@@ -14,6 +14,11 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** les autres vidéos sautaient quand vous en sortiez une de À trier
 - **Corrigé :** plus bas dans la page, un dossier peu rempli remontait à la file
 
+**Application**
+- **Corrigé :** notifications : coins noirs avec un fond noir (PC uniquement)
+- **Corrigé :** notifications : un bloc noir surgissait au-dessus (PC uniquement)
+- **Corrigé :** notifications : bords droit et bas coupés sur certains écrans (PC uniquement)
+
 ## [3.8.0] - 2026-12-31
 
 **Vidéo** (PC uniquement)
