@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLanguage } from './i18n'
-import { LogicalSize } from '@tauri-apps/api/dpi'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { loadBackground, onBackgroundChange, type ScreenFor } from './desktop'
+import { loadBackground, type ScreenFor } from './desktop'
 import { useDueReminders, type DueItem } from './dueReminders'
 import { useMailAlerts, type MailAction, type MailAlert } from './mailAlerts'
 import MailReader from './MailReader'
@@ -34,6 +33,8 @@ import { useVideoAlerts } from './videoAlerts'
 import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './VideoAlertCards'
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
 import { isPcApp } from './platform'
+import { fitCards, fitWhole, usePopupFit, type Size } from './popupFit'
+import { useUnfold } from './popupUnfold'
 import { closePhonePopped, dismissPhoneNotices, splitCalls, usePhonePopped, type PhonePopped } from './phoneNotices'
 import { CallCards, ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
 import { CLIP_FADE_SECONDS, clipAtOf, clipFadeKey, closeClipNote, useClipNote } from './phoneClipboard'
@@ -91,22 +92,17 @@ function ReminderPopup() {
   readingRef.current = reading !== undefined
   const readerSizeRef = useRef(readerSize)
   readerSizeRef.current = readerSize
-  const cardsSize = useRef<Size | null>(null) // the window's size before the email opened
+  const cardsSize = useRef<Size | null>(null) // the cards' size before the email opened
   const stageSize = useRef<Size>({ width: READER_WIDTH, height: 600 }) // where it's prepared
   const maxReaderWidth = useRef(READER_WIDTH)
 
   async function read(alert: MailAlert) {
     if (readerSizeRef.current) return
-    const list = stackRef.current
-    if (isPcApp()) {
-      const win = getCurrentWindow()
-      cardsSize.current = (await win.innerSize()).toLogical(await win.scaleFactor())
-    } else if (list) {
-      cardsSize.current = { width: list.offsetWidth, height: list.offsetHeight } // browser test
-    }
     const { maxHeight, maxWidth } = isPcApp()
       ? (await popupPlacer())(0)
       : { maxHeight: window.innerHeight, maxWidth: window.innerWidth }
+    const stack = stackRef.current
+    if (stack) cardsSize.current = { width: stack.offsetWidth, height: Math.min(stack.offsetHeight, maxHeight) }
     stageSize.current = { width: READER_WIDTH, height: Math.round(maxHeight * 0.8) }
     maxReaderWidth.current = Math.max(READER_WIDTH, Math.round(maxWidth * 0.9))
     setOpenKey(alert.key)
@@ -156,52 +152,25 @@ function ReminderPopup() {
         [{ clipPath: FULL_CLIP }, { clipPath: cornerClip(cardsSize.current, from) }],
         { duration: TIMING.closeBig, easing: EASE_CLOSE, fill: 'forwards' },
       ).finished
-      await placeWindow(cardsSize.current) // so the cards don't show in a corner of the big window
+      if (isPcApp()) await fitCards('popup', cardsSize.current.height) // so the cards don't show in a corner of the big window
     }
     setOpenKey(null)
     setReaderSize(null)
     then?.()
   }
 
-  // Fit the window to the cards (at most the screen's height) and keep it in its corner. Also
-  // when the screen or corner is changed in Settings (main window, same storage), and when an
-  // email opens or closes. One fit at a time (they're asynchronous).
-  const refitRef = useRef(() => {})
-  useEffect(() => {
+  // The window around the cards (popupFit.ts), or as big as the email being read. Opening one: it was
+  // drawn cut to the cards' size (below); now that the window is big (see-through around it), it opens
+  // up smoothly from its corner.
+  const fitRef = usePopupFit('popup', stackRef, () => (readingRef.current ? readerSizeRef.current : null), () => {
     const list = listRef.current
-    const stack = stackRef.current
-    if (!list || !stack) return
-    let queue = Promise.resolve()
-    const fit = async () => {
-      const place = await popupPlacer()
-      const reader = readingRef.current ? readerSizeRef.current : null
-      const height = reader?.height ?? Math.min(Math.ceil(stack.getBoundingClientRect().height), place(0).maxHeight)
-      if (height === 0) return
-      await placeWindow({ width: reader?.width ?? POPUP_WIDTH, height }, place)
-      // Opening an email: it was drawn cut to the cards' size (below); now that the window is
-      // big (see-through around it), it opens up smoothly from its corner
-      const from = list.dataset.growFrom
-      if (reader && from) {
-        delete list.dataset.growFrom
-        list.style.clipPath = ''
-        list.animate([{ clipPath: from }, { clipPath: FULL_CLIP }], {
-          duration: TIMING.openBig,
-          easing: EASE_OPEN,
-        })
-      }
-    }
-    const refit = () => {
-      queue = queue.then(fit).catch((error) => console.error(error))
-    }
-    refitRef.current = refit
-    const observer = new ResizeObserver(refit)
-    observer.observe(stack)
-    const stop = onBackgroundChange(refit)
-    return () => {
-      observer.disconnect()
-      stop()
-    }
-  }, [])
+    const from = list?.dataset.growFrom
+    if (!list || !from) return
+    delete list.dataset.growFrom
+    list.style.clipPath = ''
+    list.animate([{ clipPath: from }, { clipPath: FULL_CLIP }], { duration: TIMING.openBig, easing: EASE_OPEN })
+  })
+  useUnfold(stackRef, `${reading !== undefined} ${locked}`) // i18n-ok
   // The first frame of an open email: cut to the cards' size, so nothing jumps before the
   // window has grown (fit above). Closed: no cut left.
   useLayoutEffect(() => {
@@ -217,8 +186,8 @@ function ReminderPopup() {
     }
   }, [reading !== undefined]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    refitRef.current()
-  }, [reading !== undefined])
+    fitRef.current()
+  }, [reading !== undefined]) // eslint-disable-line react-hooks/exhaustive-deps
   // The same list until the cards change (a new one each time would restart the fade timers)
   const videoKeys = videos.map(({ alert }) => videoFadeKey(alert.id)).join(' ')
   const queuedKey = queued && queuedFadeKey(queued.at)
@@ -358,7 +327,7 @@ const clipFade = (key: string | null) => (key ? [{ key, fadeAfter: CLIP_FADE_SEC
 // The phone's own pop-up window (Settings → Phone → Pop-up, a spot of its own: popupWindow.ts):
 // only the phone's cards, sized and placed like the other pop-up, fading the same way (paused
 // while the mouse is over this window). Move by hand…: a frame to drag instead (the cards wait,
-// without fading); placed once, then only sized, so it stays where it's dragged.
+// without fading); placed once, so it stays where it's dragged.
 export function PhonePopup() {
   useLanguage()
   const phone = usePhonePopped()
@@ -368,43 +337,18 @@ export function PhonePopup() {
   const locked = useLocked() && !moving // the frame to drag has no words
   const listRef = useRef<HTMLDivElement>(null)
   const movingRef = useRef(moving)
-  const placedRef = useRef(false) // moving: placed already
-  const refitRef = useRef(() => {})
+  movingRef.current = moving
+  const fitRef = usePopupFit('phone', listRef, () => (movingRef.current && listRef.current ? { width: POPUP_WIDTH, height: Math.ceil(listRef.current.getBoundingClientRect().height) } : null))
+  useUnfold(listRef, `${moving} ${locked}`) // i18n-ok
   useEffect(() => {
-    const list = listRef.current
-    if (!list) return
-    let queue = Promise.resolve()
-    const fit = async () => {
-      const place = await popupPlacer('phone')
-      const height = Math.min(Math.ceil(list.getBoundingClientRect().height), place(0).maxHeight)
-      if (height <= 0) return
-      if (movingRef.current && placedRef.current) return getCurrentWindow().setSize(new LogicalSize(POPUP_WIDTH, height))
-      await placeWindow({ width: POPUP_WIDTH, height }, place)
-      placedRef.current = movingRef.current
-    }
-    const refit = () => {
-      queue = queue.then(fit).catch((error) => console.error(error))
-    }
-    refitRef.current = refit
-    const observer = new ResizeObserver(refit)
-    observer.observe(list)
-    const stop = onBackgroundChange(refit)
-    return () => {
-      observer.disconnect()
-      stop()
-    }
-  }, [])
-  useEffect(() => {
-    movingRef.current = moving
-    placedRef.current = false
-    refitRef.current()
+    fitRef.current()
     if (!moving) return
     // Takes the keyboard (the user asked for it in Settings), for Esc
     void getCurrentWindow().setFocus().catch((error) => console.error(error))
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPhoneMoving(false)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [moving])
+  }, [moving]) // eslint-disable-line react-hooks/exhaustive-deps
   const { calls, others } = splitCalls(phone.notices)
   const phoneList = phoneFadeList(others)
   const [replying, setReplying] = useState<Set<string>>(new Set())
@@ -553,7 +497,6 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number; ver
 // at once and only what's drawn moves: a cut (clip-path) that grows from the cards' size in the
 // pop-up's corner to the whole reader, or back (no scaling: the text stays sharp). Smooth,
 // unlike resizing the window in steps. Timings: animations.ts.
-type Size = { width: number; height: number }
 const RADIUS = 8 // px, the pop-up's corners (index.css, .reminder-popup)
 const FULL_CLIP = `inset(0px 0px 0px 0px round ${RADIUS}px)`
 
@@ -608,7 +551,7 @@ export function PopupCrash({ crash, of }: { crash: Crash; of: ScreenFor }) {
     if (!box) return
     const observer = new ResizeObserver(() => {
       const height = Math.ceil(box.getBoundingClientRect().height)
-      if (height) popupPlacer(of).then((place) => placeWindow({ width: POPUP_WIDTH, height }, place)).catch(console.error)
+      if (height) fitWhole(of, { width: POPUP_WIDTH, height }).catch(console.error)
     })
     observer.observe(box)
     return () => observer.disconnect()
@@ -619,14 +562,6 @@ export function PopupCrash({ crash, of }: { crash: Crash; of: ScreenFor }) {
       <CrashCard crash={crash} />
     </div>
   )
-}
-
-// Size first (in the scale of the screen it's on now), then the place for that height. Moving
-// to a screen with another scale makes Windows rescale it to the same logical size.
-async function placeWindow({ width, height }: Size, place?: Awaited<ReturnType<typeof popupPlacer>>) {
-  const win = getCurrentWindow()
-  await win.setSize(new LogicalSize(width, height))
-  await win.setPosition((place ?? (await popupPlacer()))(height, width).position)
 }
 
 export default ReminderPopup

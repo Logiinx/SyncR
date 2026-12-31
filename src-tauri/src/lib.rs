@@ -37,6 +37,8 @@ mod performance_sessions;
 #[cfg(windows)]
 mod problem_log;
 #[cfg(windows)]
+mod popup_window;
+#[cfg(windows)]
 mod quick_card;
 #[cfg(windows)]
 mod app_lock;
@@ -762,6 +764,7 @@ pub fn run() {
       link_shortcut::link_shortcut,
       app_lock::app_locked,
       app_lock::lock_config,
+      popup_window::popup_place,
       quick_card::quick_card_config,
       quick_card::quick_card,
       quick_card::quick_card_save,

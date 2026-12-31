@@ -55,6 +55,7 @@ fn main() {
     "link_shortcut",
     "app_locked",
     "lock_config",
+    "popup_place",
     "quick_card_config",
     "quick_card",
     "quick_card_save",

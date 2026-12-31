@@ -3331,6 +3331,11 @@ button {
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg-overlay);
+  padding-bottom: 12px; /* under the gray box; always there, so nothing jumps when it has folded */
+}
+
+.card-stack > :not(.older) {
+  margin-bottom: -12px; /* a card brings its own */
 }
 
 .card-stack .reminder-alert {
@@ -3354,6 +3359,7 @@ button {
   justify-content: space-between;
   box-sizing: border-box;
   height: 28px;
+  margin-top: 12px;
   padding: 2px 6px 0 10px;
   border-radius: 6px 6px 0 0;
   color: var(--text-dim);
@@ -3371,8 +3377,6 @@ button {
 }
 
 .older:last-child {
-  margin-bottom: 12px;
-  padding-bottom: 2px;
   border-radius: 0 0 6px 6px;
 }
 
@@ -4197,16 +4201,37 @@ button {
   user-select: none;
 }
 
+/* The window is as tall as the screen (placeCards, popupWindow.ts): the cards grow from the edge it's
+   at, --popup-pad away from it for a spot chosen by hand */
+.popup-page #root {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding-bottom: var(--popup-pad, 0);
+}
+
+.popup-page[data-anchor='top'] #root {
+  justify-content: flex-start;
+  padding: var(--popup-pad, 0) 0 0;
+}
+
+.popup-page[data-anchor='middle'] #root {
+  justify-content: center;
+}
+
 /* The cards one under the other, the window showing through between them (user 2026-12-31, mockup
    notifications.html, E). One box instead: an email being read, the lines while SyncR is locked, the
    phone's frame moved by hand, a crash. */
 .reminder-popup {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: contents; /* the gaps are the stack's: none jumps in with a list's first card */
+  gap: 8px; /* read by what unfolds and folds (animations.ts, itemFrames) */
 }
 
 .reminder-popup:is(.reading, .locked-cards, .moving, .crash-popup) {
+  display: flex;
+  flex-direction: column;
   gap: 0;
   box-sizing: border-box;
   overflow: hidden;
@@ -4215,15 +4240,11 @@ button {
   background: var(--bg-overlay);
 }
 
-/* SyncR's cards, then the phone's; a list with no cards isn't drawn */
+/* SyncR's cards, then the phone's */
 .popup-stack {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.reminder-popup:empty {
-  display: none;
 }
 
 /* While SyncR is locked (LockedCards.tsx, mockup lock-running.html, pop-ups A): only these lines, the

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { t } from './i18n'
 import { emit, listen } from '@tauri-apps/api/event'
+import { invoke } from './invoke'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { PhysicalPosition } from '@tauri-apps/api/dpi'
 import { availableMonitors, currentMonitor, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
@@ -159,6 +160,13 @@ export function handPlace(area: Monitor['workArea'], x: number, y: number, w: nu
   }
 }
 
+// Which way the cards grow from that spot: down from its top, up from its bottom, or both ways
+function anchorAt(spot: PopupSpot | HandPlace): Anchor {
+  if (typeof spot === 'object') return (spot.top + spot.bottom) / 2 < 0.5 ? 'top' : 'bottom'
+  return spot.startsWith('top') ? 'top' : spot.startsWith('bottom') ? 'bottom' : 'middle'
+}
+type Anchor = 'top' | 'bottom' | 'middle'
+
 // Where a pop-up of this height and width (logical pixels) goes: the chosen spot of its screen's work
 // area (the screen without the taskbar). A middle spot keeps the window centred on it as it grows.
 // In physical pixels with that screen's scale, so it also lands right on a second screen with
@@ -168,7 +176,7 @@ export async function popupPlacer(of: ScreenFor = 'popup') {
   const monitor = await popupMonitor(of)
   const spot = popupSpot(loadBackground(), of)
   return (height: number, width = POPUP_WIDTH) => {
-    if (!monitor) return { position: new PhysicalPosition(100, 100), scale: 1, maxHeight: 600, maxWidth: 800 }
+    if (!monitor) return { position: new PhysicalPosition(100, 100), scale: 1, maxHeight: 600, maxWidth: 800, anchor: 'top' as Anchor }
     const { size } = monitor.workArea
     const scale = monitor.scaleFactor
     const { x, y } = placeAt(spot, monitor.workArea, width * scale, height * scale, MARGIN * scale)
@@ -177,8 +185,29 @@ export async function popupPlacer(of: ScreenFor = 'popup') {
       scale,
       maxHeight: size.height / scale - 2 * MARGIN,
       maxWidth: size.width / scale - 2 * MARGIN,
+      anchor: anchorAt(spot),
     }
   }
+}
+
+// A pop-up window of exactly this size (an email being read, the phone's frame moved by hand)
+export async function placePopup(of: ScreenFor, { width, height }: { width: number; height: number }) {
+  const { position, scale } = (await popupPlacer(of))(height, width)
+  await invoke('popup_place', { x: position.x, y: position.y, width: Math.round(width * scale), height: Math.round(height * scale), shown: null })
+}
+
+// The window with the cards: as tall as it may get, see-through and never moving, so cards can unfold
+// and fold without it following them (popup_window.rs says why). Only the part this high (logical
+// pixels) exists for the mouse. Returns where the cards are in it: growing from its top, its bottom or
+// its middle, `pad` away from that edge (a spot chosen by hand).
+export async function placeCards(of: ScreenFor, height: number) {
+  const place = await popupPlacer(of)
+  const { maxHeight, scale, position, anchor } = place(place(0).maxHeight)
+  const tall = Math.round(maxHeight * scale)
+  const at = place(Math.min(height, maxHeight)).position.y - position.y
+  const shown = Math.min(Math.round(height * scale), tall)
+  await invoke('popup_place', { x: position.x, y: position.y, width: Math.round(POPUP_WIDTH * scale), height: tall, shown: { top: at, height: shown } })
+  return { anchor, pad: anchor === 'middle' ? 0 : Math.max(0, (anchor === 'top' ? at : tall - at - shown) / scale) }
 }
 
 // Per window: opening = being created; wanted = something to show (false once all is done: a
@@ -189,6 +218,7 @@ const state: Record<ScreenFor, { opening: boolean; wanted: boolean; closing: Pro
   phone: { opening: false, wanted: false, closing: null },
 }
 const GONE_CHECKS = 40 // every 25 ms: Windows takes a moment to really close one
+const LAST_CARD_MS = 300 // its last card folds first (TIMING.refold, animations.ts)
 
 async function openPopup(of: ScreenFor, onError: () => void) {
   // Marked at once: two changes in a row (e.g. reminders and emails loading at start) must not
@@ -247,6 +277,7 @@ async function createPopup(of: ScreenFor, onError: () => void) {
 }
 
 async function closePopup(of: ScreenFor) {
+  await new Promise((resolve) => setTimeout(resolve, LAST_CARD_MS))
   const popup = await WebviewWindow.getByLabel(labelOf(of))
   if (!popup || state[of].wanted) return // something new to show meanwhile: it stays
   const close = async () => {

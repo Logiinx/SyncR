@@ -90,7 +90,7 @@ function followDevicePixel() {
 }
 followDevicePixel()
 
-// The background (also in the pop-up, which takes nothing else from here). The phone's bars
+// The background, and animations on or off (also in the pop-up, which takes nothing else from here). The phone's bars
 // follow: through theme-color for the web app (index.html reads the setting too, so the start is
 // black already), through the Android side for the Android app (it keeps it for the next start,
 // with Animations, for its own lock page).
@@ -98,6 +98,8 @@ export function applyBackground({ background, animations }: Appearance) {
   const root = document.documentElement
   root.classList.toggle('oled-black', background === 'black')
   root.classList.toggle('oled-all-black', background === 'all-black')
+  // Animations off (see .no-animations in index.css, animations.ts)
+  root.classList.toggle('no-animations', !animations)
   const color = getComputedStyle(root).getPropertyValue('--bg').trim()
   if (!color) return
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
@@ -118,7 +120,7 @@ export function grayColors(names: string[]) {
 }
 
 export function applyAppearance(appearance: Appearance) {
-  const { scale, font, fontSize, showDates, animations } = appearance
+  const { scale, font, fontSize, showDates } = appearance
   applyBackground(appearance)
   const root = document.documentElement
   // Scaling: CSS zoom on the whole page. --zoom lets heights based on the window (100vh)
@@ -132,6 +134,4 @@ export function applyAppearance(appearance: Appearance) {
   root.style.setProperty('--note-size', `${fontSize}px`)
   // Dates in the note list (see .hide-note-dates in index.css)
   root.classList.toggle('hide-note-dates', !showDates)
-  // Animations off (see .no-animations in index.css, animations.ts)
-  root.classList.toggle('no-animations', !animations)
 }

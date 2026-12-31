@@ -19,6 +19,8 @@ export const TIMING = {
   closePhone: 240,
   peekIn: 260, // the sidebar opened by hovering (App.tsx): quicker, it should feel at hand
   peekOut: 180,
+  unfold: 340, // a notification opens in place, in the PC's pop-up (popupUnfold.ts; user, 2026-12-31)
+  refold: 240,
 }
 export const EASE_OPEN = 'cubic-bezier(0.32, 0.72, 0, 1)' // gentle start, smooth stop: things arriving
 export const EASE_CLOSE = 'cubic-bezier(0.4, 0, 0.6, 0.6)' // things leaving
@@ -69,7 +71,7 @@ function heightFrames(el: Element, display?: string): Keyframe[] {
 // height of 0 alone would still leave them)
 const FLAT = { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' }
 
-function upright(el: Element) {
+export function upright(el: Element) {
   const style = getComputedStyle(el)
   const { marginTop, marginBottom, paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = style
   return { height: 'auto', marginTop, marginBottom, paddingTop, paddingBottom, borderTopWidth, borderBottomWidth }
@@ -296,7 +298,7 @@ function isGrid(list: Element) {
 // Gone ↔ there. In a column: its height, margins and the gap after it (the last gap goes with it).
 // In a row (note tabs): the same with its width. In a grid: nothing moves. A leaving item also
 // fades (soft only while it goes); an arriving one fades in under a cover instead (itemIn).
-function itemFrames(el: Element, list: Element, leaving = false): Keyframe[] {
+export function itemFrames(el: Element, list: Element, leaving = false): Keyframe[] {
   const fade = (frames: Keyframe[]) => (leaving ? [{ ...frames[0], opacity: 0 }, { ...frames[1], opacity: 1 }] : frames)
   if (isGrid(list)) return fade([{}, {}]) // no scaling (blurry, then snaps)
   const listStyle = getComputedStyle(list)
@@ -320,10 +322,10 @@ function itemFrames(el: Element, list: Element, leaving = false): Keyframe[] {
 // An item arriving: it grows in (itemFrames) and its content fades in under a cover of its own
 // background (or of what's behind it), like a window's (index.css). The item itself is never
 // see-through: its text keeps ClearType, no 1px snap at the end.
-function itemIn(el: HTMLElement, list: Element) {
+export function itemIn(el: HTMLElement, list: Element, duration = TIMING.openSmall) {
   const frames = itemFrames(el, list)
-  if (Object.keys(frames[0]).length) el.animate(frames, { duration: TIMING.openSmall, easing: EASE_OPEN })
-  if (el.querySelector(':scope > .fade-cover')) return // React runs it twice in development
+  const growing = Object.keys(frames[0]).length ? el.animate(frames, { duration, easing: EASE_OPEN }) : undefined
+  if (el.querySelector(':scope > .fade-cover')) return growing // React runs it twice in development
   const cover = document.createElement('div')
   cover.className = 'fade-cover inside' // i18n-ok
   // Its own background, live (index.css: inherit), as it may still change (a new card starts
@@ -334,11 +336,12 @@ function itemIn(el: HTMLElement, list: Element) {
   if (placed) el.style.position = 'relative'
   el.append(cover)
   cover
-    .animate([{ '--cover': 1 }, { '--cover': 0 }], { duration: TIMING.openSmall, easing: EASE_OPEN })
+    .animate([{ '--cover': 1 }, { '--cover': 0 }], { duration, easing: EASE_OPEN })
     .finished.finally(() => {
       cover.remove()
       if (placed) el.style.position = ''
     })
+  return growing
 }
 
 // tinted: deleted by sync, so it's red for a moment first (syncTint)
@@ -352,7 +355,7 @@ function itemOut(copy: HTMLElement, list: Element, next: Node | null, tinted = f
 
 // Not found as the item itself (it has the same ids), nothing in it reacts
 const ITEM_IDS = ['data-card-id', 'data-line', 'data-item', 'data-block', 'data-nest', 'data-opens', 'data-drop-folder']
-function asCopy(copy: HTMLElement) {
+export function asCopy(copy: HTMLElement) {
   for (const el of [copy, ...copy.querySelectorAll(ITEM_IDS.map((name) => `[${name}]`).join())]) {
     for (const name of ITEM_IDS) el.removeAttribute(name)
   }

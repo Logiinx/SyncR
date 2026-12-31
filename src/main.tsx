@@ -148,7 +148,6 @@ else void loadSecrets().then(() => prepareLocalDb(isPopup)).then(async (state) =
   else if (state === 'key-missing') root.render(page('key-missing', <KeyMissing />))
   else if (isPopup) {
     followLanguageChoice()
-    followTabColors() // the ✉ / 📱 icons above the cards
     root.render(
       <StrictMode>
         <CrashBoundary fallback={(crash) => <PopupCrash crash={crash} of={popupPage} />}>

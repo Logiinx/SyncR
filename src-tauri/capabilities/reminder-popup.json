@@ -8,11 +8,10 @@
   ],
   "permissions": [
     "core:default",
-    "core:window:allow-set-size",
-    "core:window:allow-set-position",
     "core:window:allow-set-focus",
     "core:window:allow-destroy",
     "opener:default",
+    "allow-popup-place",
     "allow-protect-secret",
     "allow-unprotect-secret",
     "allow-open-attachment",

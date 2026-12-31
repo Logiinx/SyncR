@@ -1,10 +1,12 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 // The PC's pop-up window opens and closes with what there is to show (popupWindow.ts keepPopup). Windows
-// takes a moment to close one: something new just then must still get its pop-up. Stand-in for Tauri's windows.
+// takes a moment to close one, after its last card has folded: something new just then must still get its
+// pop-up. Stand-in for Tauri's windows.
 
 const env = vi.hoisted(() => ({ windows: new Map<string, object>(), created: 0 }))
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const FOLDED = 300 // LAST_CARD_MS in popupWindow.ts
 
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   WebviewWindow: class {
@@ -41,7 +43,7 @@ const isOpen = () => env.windows.has('phone-popup')
 
 beforeEach(async () => {
   keep(false)
-  await wait(100)
+  await wait(FOLDED + 100)
   env.created = 0
 })
 
@@ -50,12 +52,14 @@ test('opens, then closes', async () => {
   await wait(60)
   expect(isOpen()).toBe(true)
   keep(false)
-  await wait(100)
+  await wait(FOLDED - 100)
+  expect(isOpen(), 'its last card is folding').toBe(true)
+  await wait(200)
   expect(isOpen()).toBe(false)
 })
 
 test('something new while it closes: it opens again', async () => {
-  for (const pause of [0, 1, 3, 10, 25, 40]) {
+  for (const pause of [0, 10, FOLDED - 5, FOLDED, FOLDED + 3, FOLDED + 10, FOLDED + 25, FOLDED + 40]) {
     keep(true)
     await wait(60)
     keep(false)
@@ -75,6 +79,6 @@ test('gone again before it opened: none left', async () => {
   await wait(10)
   keep(true)
   keep(false)
-  await wait(200)
+  await wait(FOLDED + 200)
   expect(isOpen()).toBe(false)
 })
