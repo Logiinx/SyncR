@@ -1110,7 +1110,7 @@ impl Local {
       // The coach hears only what is played: many games slow down behind another window
       let front = process_of(unsafe { GetForegroundWindow() }) == process_of(window);
       game.limits.in_front(now, front);
-      let lately = game.limits.add(now, count.shown, load);
+      let lately = game.limits.add(now, count.shown, count.own(), load);
       if let (Some(talk), Some(lately)) = (self.choice.talk.as_mut().filter(|_| front && game.playing), lately) {
         talk.add(now, lately, &count.waits, count.together());
       }

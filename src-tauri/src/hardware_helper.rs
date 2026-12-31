@@ -285,6 +285,11 @@ impl Count {
   pub fn together(&self) -> u32 {
     self.real.filter(|real| *real > 0.0).map_or(1, |real| (self.shown / real).round().clamp(1.0, 8.0) as u32)
   }
+
+  // The game's own frames a second: all of them, unless some are generated
+  pub fn own(&self) -> f64 {
+    self.real.filter(|_| self.together() > 1).unwrap_or(self.shown)
+  }
 }
 
 impl Frames {
@@ -708,6 +713,8 @@ mod tests {
     }
     let together = |shown: f64, real: Option<f64>| Count { shown, real, ..count.clone() }.together();
     assert_eq!([together(160.0, None), together(61.0, Some(60.0)), together(158.0, Some(40.0)), together(160.0, Some(0.0)), together(900.0, Some(1.0))], [1, 1, 4, 1, 8]);
+    let own = |shown: f64, real: Option<f64>| Count { shown, real, ..count.clone() }.own();
+    assert_eq!([own(160.0, None), own(61.0, Some(60.0)), own(61.0, Some(30.0)), own(160.0, Some(0.0))], [160.0, 61.0, 30.0, 160.0]);
   }
 
   // Longer than the pipe holds at once: it comes in pieces, and too long is refused

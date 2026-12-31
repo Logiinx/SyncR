@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Overlay de performances** (PC uniquement)
+- **Corrigé :** « Limité par » souvent faux à votre limite avec la génération d’images
+
 **Batterie de la souris** (PC uniquement)
 - **Corrigé :** une charge faite PC éteint n’apparaissait pas dans Charges
 - **Corrigé :** pas de carte de batterie faible après une charge PC en veille

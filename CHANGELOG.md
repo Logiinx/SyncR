@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Performance overlay** (PC only)
+- **Fixed:** “Limited by” often wrong at your frame limit with frame generation
+
 **Mouse battery** (PC only)
 - **Fixed:** a charge while the PC was off didn’t show in Charges
 - **Fixed:** no low battery card after a charge while the PC was asleep
