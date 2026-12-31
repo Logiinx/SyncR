@@ -4,6 +4,10 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Mouse battery** (PC only)
+- **Fixed:** a charge while the PC was off didn’t show in Charges
+- **Fixed:** no low battery card after a charge while the PC was asleep
+
 ## [3.7.4] - 2026-12-31
 
 **Mouse battery** (PC only)

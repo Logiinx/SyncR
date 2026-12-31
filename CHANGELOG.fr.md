@@ -4,6 +4,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Batterie de la souris** (PC uniquement)
+- **Corrigé :** une charge faite PC éteint n’apparaissait pas dans Charges
+- **Corrigé :** pas de carte de batterie faible après une charge PC en veille
+
 ## [3.7.4] - 2026-12-31
 
 **Batterie de la souris** (PC uniquement)

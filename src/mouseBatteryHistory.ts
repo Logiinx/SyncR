@@ -9,6 +9,8 @@ import type { MouseBatteryStatus } from './mouseBattery'
 // reads 10–15 points high, and it slides back down for a while after unplugging. So a cycle's
 // "jump" is measured from the last charging reading to the first one an hour after unplugging, and
 // the drain per day starts from there.
+// Charged with the PC off (or on another plug), no charging reading is ever seen: the percent coming
+// back higher tells it (chargedUnseen).
 
 export interface Reading {
   at: number // ms
@@ -19,11 +21,11 @@ export interface Reading {
 
 export interface Cycle {
   unplugged: number // first reading without the charger (ms)
-  lastCharging: number // the percent just before, still on the charger
+  lastCharging: number // the percent just before, still on the charger (the whole charge unseen: the first one after)
   start: number // where the drain counts from: an hour after unplugging, while that reading isn't there the first one
   startPercent: number
   settled: boolean // start is the reading an hour after unplugging
-  unseen?: boolean // nothing read for BREAK before it (PC off): it may have charged on, or been unplugged long ago
+  unseen?: boolean // nothing read for BREAK before it (PC off), or the whole charge unseen: it may have charged on, or been unplugged long ago
   late?: boolean // that reading came over 3 h after unplugging (PC off, mouse asleep): jump unknown
   end: number // its latest reading (ms)
   endPercent: number
@@ -55,8 +57,11 @@ const NEAR_LOW = 15 // down to this close to the low level: the rest is a straig
 const COMPARE = 20 // two charges are compared over this many points at least
 const NEXT_LEVEL = 10 // points at most between two neighboring levels (the mouse tells by 5)
 const SLEPT = 2 * HOUR // nothing read for longer: the graph says so under the mouse
+// Off the charger, a percent back up by this much means a charge nobody saw. The mouse tells by 5 and
+// never went up by itself in 3 weeks of real readings; one step may still be its voltage at rest.
+export const CHARGED_RISE = 10
 
-export const loadHistory = () => withUse(read<History>(HISTORY_KEY, { readings: [], cycles: [] }))
+export const loadHistory = () => withUse(withUnseen(read<History>(HISTORY_KEY, { readings: [], cycles: [] })))
 
 // A check from Rust: saved when the mouse answered with something new
 export function recordStatus(status: MouseBatteryStatus) {
@@ -94,20 +99,14 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
   }
   if (previous?.charging) {
     // Unplugged (seen happening): a new cycle
-    const cycle: Cycle = {
-      unplugged: reading.at,
-      lastCharging: previous.percent,
-      start: reading.at,
-      startPercent: reading.percent,
-      settled: false,
-      end: reading.at,
-      endPercent: reading.percent,
-      done: false,
-      used: 0,
-      curve: [],
-    }
+    const cycle = newCycle(reading, previous.percent)
     if (reading.at - previous.at > BREAK) cycle.unseen = true
     return [...cycles, cycle].slice(-MAX_CYCLES)
+  }
+  if (chargedUnseen(previous, reading)) {
+    // The running cycle ended at its last reading, the new one counts from here
+    const before = open && !open.done ? dropCurves([...cycles.slice(0, -1), { ...open, done: true }]) : cycles
+    return [...before, { ...newCycle(reading, reading.percent), unseen: true }].slice(-MAX_CYCLES)
   }
   if (!open || open.done) return cycles // no unplug seen yet (first days): no cycle
   const next = { ...open, end: reading.at, endPercent: reading.percent, ...addUse(open, previous, reading) }
@@ -119,6 +118,39 @@ function updateCycles(cycles: Cycle[], previous: Reading | undefined, reading: R
     if (since > 3 * HOUR) next.late = true
   }
   return [...cycles.slice(0, -1), next]
+}
+
+const newCycle = (reading: Reading, lastCharging: number): Cycle => ({
+  unplugged: reading.at,
+  lastCharging,
+  start: reading.at,
+  startPercent: reading.percent,
+  settled: false,
+  end: reading.at,
+  endPercent: reading.percent,
+  done: false,
+  used: 0,
+  curve: [],
+})
+
+const chargedUnseen = (previous: Reading | undefined, reading: Reading) =>
+  !!previous && !previous.charging && !reading.charging && reading.percent - previous.percent >= CHARGED_RISE
+
+// Cycles saved before unseen charges were told ran on through them: cut there, by going through
+// their readings again (while these are kept)
+function withUnseen(history: History): History {
+  const { readings, cycles } = history
+  const cut = cycles.flatMap((cycle) => {
+    const first = readings.findIndex((r) => r.at === cycle.unplugged)
+    if (first < 0) return [cycle]
+    const own = readings.slice(first).filter((r) => r.at <= cycle.end)
+    if (!own.some((r, index) => chargedUnseen(own[index - 1], r))) return [cycle]
+    let parts: Cycle[] = [{ ...newCycle(own[0], cycle.lastCharging), ...(cycle.unseen && { unseen: true }) }]
+    own.slice(1).forEach((r, index) => (parts = updateCycles(parts, own[index], r)))
+    if (cycle.done) parts[parts.length - 1] = { ...parts[parts.length - 1], done: true }
+    return parts
+  })
+  return cut.length === cycles.length ? history : { readings, cycles: dropCurves(cut) }
 }
 
 // The cycle's hours of use and curve with this reading. Asleep, the mouse uses almost nothing, so

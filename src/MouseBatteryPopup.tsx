@@ -106,7 +106,11 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
   const full = charging && last ? fullAt(history, last) : null
   const shownHistory = useMemo(() => shownReadings(history), [history])
   const smoothHistory = useMemo(() => smoothed(shownHistory), [shownHistory])
-  const began = useMemo(() => chargeStart(history), [history])
+  const began = useMemo(() => {
+    const at = chargeStart(history)
+    // Charged with the PC off: nobody knows when it rose, so no room before for a rise
+    return at === null || !history.readings.some((r) => r.at === at && r.charging) ? at : at - CHARGE_ROOM
+  }, [history])
 
   const now = Date.now()
   const pointed = hover === null ? null : momentAt(history.readings, shownHistory, left?.path ?? [], hover, now)
@@ -194,7 +198,7 @@ export default function MouseBatteryPopup({ anchor, x, y, onSettings, onClose }:
         ) : (
           <Graph
             readings={view === 'day' ? shownHistory : smoothHistory}
-            from={view === 'day' ? now - DAY : view === 'week' || began === null ? now - 7 * DAY : began - CHARGE_ROOM}
+            from={view === 'day' ? now - DAY : view === 'week' || began === null ? now - 7 * DAY : began}
             zoomed={view === 'day'}
             left={left}
             low={low}

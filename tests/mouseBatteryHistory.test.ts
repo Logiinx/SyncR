@@ -117,6 +117,50 @@ describe('cycles', () => {
     expect(h.cycles[0].endPercent).toBe(70)
     expect(h.cycles[1].lastCharging).toBe(96)
   })
+
+  // Unplugged at 0, down to 25 %, then charged with the PC off: found full, off its cable
+  const start: [number, number, boolean?][] = [[0, 95, true], [MIN, 100], [61 * MIN, 100], [61 * MIN + 20 * MIN, 95], [5 * DAY, 25]]
+  const back: [number, number, boolean?][] = [[5 * DAY + 12 * HOUR, 100], [5 * DAY + 13 * HOUR + MIN, 100], [6 * DAY, 90]]
+
+  test('charged with the PC off: the charge ends at its last reading, the next one starts when it is back', () => {
+    const h = feed(empty(), [...start, ...back])
+    expect(h.cycles).toHaveLength(2)
+    expect(h.cycles[0]).toMatchObject({ unplugged: MIN, end: 5 * DAY, endPercent: 25, done: true })
+    expect(h.cycles[1]).toMatchObject({ unplugged: 5 * DAY + 12 * HOUR, startPercent: 100, end: 6 * DAY, endPercent: 90, done: false })
+    expect(jump(h.cycles[1])).toBeNull() // never read on the charger
+    expect(lastCharged(h)).toBe(5 * DAY + 12 * HOUR)
+    expect(chargeStart(h)).toBe(5 * DAY + 12 * HOUR)
+    expect(correctedNow(feed(empty(), [...start, back[0]]), { percent: 100, charging: false })).toBeNull()
+  })
+
+  test('one step up is not a charge, two are', () => {
+    expect(feed(empty(), [...start, [6 * DAY, 30]]).cycles).toHaveLength(1)
+    expect(feed(empty(), [...start, [6 * DAY, 35]]).cycles).toHaveLength(2)
+  })
+
+  test('a first charge nobody saw starts the first cycle', () => {
+    const h = feed(empty(), [[0, 40], [DAY, 100], [2 * DAY, 90]])
+    expect(h.cycles).toHaveLength(1)
+    expect(h.cycles[0]).toMatchObject({ unplugged: DAY, endPercent: 90, done: false })
+  })
+
+  test('saved before as one long charge: cut in two when read, the same as seen live, once', () => {
+    for (const after of [back, [...back, [7 * DAY, 88, true], [7 * DAY + HOUR, 100, true], [7 * DAY + 2 * HOUR, 100]] as typeof back]) {
+      const live = feed(empty(), [...start, ...after])
+      const [first, second, ...rest] = live.cycles
+      const { end, endPercent, done } = second
+      saved.value = { ...live, cycles: [{ ...first, end, endPercent, done, used: 40 }, ...rest] }
+      expect(loadHistory()).toEqual(live)
+      saved.value = live
+      expect(loadHistory()).toBe(live)
+    }
+    // Its start older than the readings kept: left as it is
+    const live = feed(empty(), [...start, ...back])
+    const long = { ...live.cycles[0], end: 6 * DAY, endPercent: 90, done: false }
+    saved.value = { readings: live.readings.slice(2), cycles: [long] }
+    expect(loadHistory().cycles).toEqual([long])
+    saved.value = null
+  })
 })
 
 describe('numbers shown', () => {

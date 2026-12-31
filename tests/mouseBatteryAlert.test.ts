@@ -76,6 +76,20 @@ describe('low battery card', () => {
     expect(card()?.percent).toBe(15)
   })
 
+  test('after a charge nobody saw (PC asleep, another plug): again at the next low', async () => {
+    await start()
+    check(15)
+    battery.closeLowAlert()
+    check(24) // not enough to be sure
+    check(15)
+    expect(card()).toBeNull()
+    check(null)
+    check(100)
+    expect(card()).toBeNull()
+    check(15)
+    expect(card()?.percent).toBe(15)
+  })
+
   test('goes when charging starts', async () => {
     await start()
     check(10)

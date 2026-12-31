@@ -6,7 +6,7 @@ import { lowerFirst, percentText, subscribe as onLanguageChange, t } from './i18
 import { clockTime, dayMonth, daysUntil, lineTime, weekdayName } from './dates'
 import { isPcApp } from './platform'
 import type { StripSize } from './hardware'
-import { fullAt, loadHistory, recordStatus, timeLeft, type TimeLeft } from './mouseBatteryHistory'
+import { CHARGED_RISE, fullAt, loadHistory, recordStatus, timeLeft, type TimeLeft } from './mouseBatteryHistory'
 
 // Mouse battery module (PC, Settings → Hardware): its settings, kept on this device, never synced.
 // The checks and the taskbar strip are in Rust (mouse_battery.rs, strip.rs): this sends them the
@@ -143,6 +143,7 @@ function saveLowAlert(alert: LowAlert | null) {
 function checkLow({ last, answering }: MouseBatteryStatus) {
   if (!current.on || !last || !answering) return // no answer: nothing new to go by
   const alert = loadLowAlert()
+  if (last.percent >= current.low + CHARGED_RISE) armed = true // well above it: charged, even if nobody saw it on the charger
   if (last.charging) {
     if (last.percent > current.low) armed = true
     saveLowAlert(null)
