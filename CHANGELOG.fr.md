@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.8.2] - 2026-12-31
+
 **Application**
 - **Amélioré :** notifications : le bouton principal s’éclaire en bleu, plus en gris
 - **Corrigé :** notifications : la souris sur le texte éclairait aussi les boutons

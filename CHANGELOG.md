@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.8.2] - 2026-12-31
+
 **App**
 - **Better:** notifications: the main button lights up blue, not gray
 - **Fixed:** notifications: the mouse on the text lit up the buttons too
