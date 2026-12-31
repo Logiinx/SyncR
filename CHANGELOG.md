@@ -15,6 +15,9 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** Rewatch is no longer in “Move to folder”, it has its own line
 - **Small fixes:** the channels list in line with its button
 
+**App**
+- **Fixed:** a quick click on a menu just opening only closed it
+
 ## [3.7.5] - 2026-12-31
 
 **Performance overlay** (PC only)

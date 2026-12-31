@@ -10,6 +10,7 @@ import { onFocusLost } from './focusLost'
 import { searchWords, fold } from './foldText'
 import { readLanguageAgain, t, useLanguage } from './i18n'
 import { read, write } from './localState'
+import { startMenuPresses } from './menuPress'
 import { isPcApp } from './platform'
 import { startProblemLog } from './problemLog'
 import type { Moment } from './quickCardSave'
@@ -353,6 +354,7 @@ function Crashed({ ranFor, retry }: Crash) {
 }
 
 startProblemLog()
+startMenuPresses()
 applyAppearance(loadAppearance())
 setUpScrollbars()
 blockBrowserMenu()

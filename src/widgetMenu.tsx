@@ -8,6 +8,7 @@ import { applyAppearance, loadAppearance } from './appearance'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import CrashBoundary from './CrashBoundary'
 import { onFocusLost } from './focusLost'
+import { startMenuPresses } from './menuPress'
 import { t, useLanguage } from './i18n'
 import HardwareGraph from './HardwareGraph'
 import HardwareMenu from './hardwareMenu'
@@ -167,6 +168,7 @@ function Crashed() {
 startProblemLog()
 applyAppearance(loadAppearance()) // the app's scale, font and animations setting
 startClosingAnimations()
+startMenuPresses()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <CrashBoundary fallback={() => <Crashed />}>

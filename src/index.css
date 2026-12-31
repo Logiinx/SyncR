@@ -8252,7 +8252,8 @@ button {
 }
 
 /* Menus (right-click, "▾" lists, phone "⋯", table menu, text colors, slash menu, note picker)
-   unfold from the top. Their shadow (up to 24px around) stays visible. */
+   unfold from the top. Their shadow (up to 24px around) stays visible. What's still hidden can
+   already be pressed: menuPress.ts, which knows these animations by their names. */
 .context-menu,
 .color-popover,
 .slash-menu,

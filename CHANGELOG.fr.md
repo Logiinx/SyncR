@@ -15,6 +15,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** À revoir n’est plus dans « Déplacer vers un dossier », il a sa ligne
 - **Petites corrections :** liste des chaînes alignée sur son bouton
 
+**Application**
+- **Corrigé :** un clic rapide sur un menu qui s’ouvre ne faisait que le fermer
+
 ## [3.7.5] - 2026-12-31
 
 **Overlay de performances** (PC uniquement)

@@ -9,6 +9,7 @@ import ReminderPopup, { PhonePopup, PopupCrash } from './ReminderPopup'
 import { setUpScrollbars } from './scrollbars'
 import { setUpBoardTab } from './boardTab'
 import { startClosingAnimations } from './animations'
+import { startMenuPresses } from './menuPress'
 import { loadSecrets } from './secrets'
 import { prepareLocalDb, receiveLocalKey } from './localDb'
 import KeyMissing from './KeyMissing'
@@ -64,6 +65,7 @@ else {
   document.documentElement.classList.add('popup-page')
   applyBackground(loadAppearance())
 }
+startMenuPresses()
 setUpScrollbars()
 blockBrowserMenu()
 if (!isPopup) blockHiddenUndo()
