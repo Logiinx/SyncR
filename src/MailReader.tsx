@@ -22,8 +22,8 @@ import { currentZoom } from './appearance'
 
 const SLOW_MS = 1500 // a mail doesn't wait longer than this for its web images
 
-// A mail opened to read, in the desktop pop-up (which grows into a bigger window meanwhile,
-// ReminderPopup.tsx). Head: ‹ Back (to the list), when + account, sender, their real address,
+// A mail opened to read, in the desktop pop-up (its card grows into it,
+// popupReader.ts). Head: ‹ Back (to the list), when + account, sender, their real address,
 // subject, ✕ (= Done).
 // Then the mail, its sign-in code if it has one (MailCodeLine.tsx), then the card's bar across the bottom: Done · Mark as unread · trash.
 // The mail shows in a sandboxed frame: no scripts run, and a content policy blocks anything

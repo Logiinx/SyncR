@@ -49,7 +49,10 @@ export const POPUP_LABEL = 'reminder-popup'
 export const PHONE_POPUP_LABEL = 'phone-popup'
 const labelOf = (of: ScreenFor) => (of === 'popup' ? POPUP_LABEL : PHONE_POPUP_LABEL)
 export const POPUP_WIDTH = 390
-export const READER_WIDTH = 600 // while an email is open to read (MailReader.tsx)
+export const READER_WIDTH = 600 // an email open to read (MailReader.tsx)…
+// …or up to this for a wide one (few are over 800). The pop-up's window always has that width (placeCards):
+// 90% of a 4K screen instead took 58 MB more graphics memory.
+export const widestReader = (maxWidth: number) => Math.max(READER_WIDTH, Math.min(1000, Math.round(maxWidth * 0.9)))
 const MARGIN = 12 // from the screen edges
 
 // Button clicks from the pop-up to the main window: through Tauri's events in the desktop
@@ -166,6 +169,7 @@ function anchorAt(spot: PopupSpot | HandPlace): Anchor {
   return spot.startsWith('top') ? 'top' : spot.startsWith('bottom') ? 'bottom' : 'middle'
 }
 type Anchor = 'top' | 'bottom' | 'middle'
+const sideAt = (spot: PopupSpot | HandPlace) => (typeof spot === 'string' && spot.endsWith('left') ? 'left' as const : 'right' as const)
 
 // Where a pop-up of this height and width (logical pixels) goes: the chosen spot of its screen's work
 // area (the screen without the taskbar). A middle spot keeps the window centred on it as it grows.
@@ -176,7 +180,7 @@ export async function popupPlacer(of: ScreenFor = 'popup') {
   const monitor = await popupMonitor(of)
   const spot = popupSpot(loadBackground(), of)
   return (height: number, width = POPUP_WIDTH) => {
-    if (!monitor) return { position: new PhysicalPosition(100, 100), scale: 1, maxHeight: 600, maxWidth: 800, anchor: 'top' as Anchor }
+    if (!monitor) return { position: new PhysicalPosition(100, 100), scale: 1, maxHeight: 600, maxWidth: 800, anchor: 'top' as Anchor, side: 'left' as const }
     const { size } = monitor.workArea
     const scale = monitor.scaleFactor
     const { x, y } = placeAt(spot, monitor.workArea, width * scale, height * scale, MARGIN * scale)
@@ -186,28 +190,39 @@ export async function popupPlacer(of: ScreenFor = 'popup') {
       maxHeight: size.height / scale - 2 * MARGIN,
       maxWidth: size.width / scale - 2 * MARGIN,
       anchor: anchorAt(spot),
+      side: sideAt(spot),
     }
   }
 }
 
-// A pop-up window of exactly this size (an email being read, the phone's frame moved by hand)
+// A pop-up window of exactly this size (the phone's frame moved by hand, a crash)
 export async function placePopup(of: ScreenFor, { width, height }: { width: number; height: number }) {
   const { position, scale } = (await popupPlacer(of))(height, width)
   await invoke('popup_place', { x: position.x, y: position.y, width: Math.round(width * scale), height: Math.round(height * scale), shown: null })
 }
 
-// The window with the cards: as tall as it may get, see-through and never moving, so cards can unfold
-// and fold without it following them (popup_window.rs says why). Only the part this high (logical
-// pixels) exists for the mouse. Returns where the cards are in it: growing from its top, its bottom or
-// its middle, `pad` away from that edge (a spot chosen by hand).
-export async function placeCards(of: ScreenFor, height: number) {
+// The window with the cards: as big as it may get (SyncR's own: an email opens in it), see-through and
+// never moving, so cards can unfold and fold and an email open without it following them
+// (popup_window.rs says why). Only this part of it (logical pixels; the cards' width, or an open email's)
+// exists for the mouse. Returns where the cards are in it: growing from its top, its bottom or its middle,
+// `pad` away from that edge (a spot chosen by hand), on its left or right side, how wide, and how wide it is.
+export async function placeCards(of: ScreenFor, { width = POPUP_WIDTH, height }: { width?: number; height: number }) {
   const place = await popupPlacer(of)
-  const { maxHeight, scale, position, anchor } = place(place(0).maxHeight)
+  const { maxHeight, maxWidth } = place(0)
+  const windowWidth = of === 'popup' ? widestReader(maxWidth) : POPUP_WIDTH
+  const { scale, position, anchor, side } = place(maxHeight, windowWidth)
+  const wide = Math.round(windowWidth * scale)
   const tall = Math.round(maxHeight * scale)
-  const at = place(Math.min(height, maxHeight)).position.y - position.y
-  const shown = Math.min(Math.round(height * scale), tall)
-  await invoke('popup_place', { x: position.x, y: position.y, width: Math.round(POPUP_WIDTH * scale), height: tall, shown: { top: at, height: shown } })
-  return { anchor, pad: anchor === 'middle' ? 0 : Math.max(0, (anchor === 'top' ? at : tall - at - shown) / scale) }
+  const top = place(Math.min(height, maxHeight)).position.y - position.y
+  const shown = { width: Math.min(Math.round(width * scale), wide), height: Math.min(Math.round(height * scale), tall) }
+  await invoke('popup_place', { x: position.x, y: position.y, width: wide, height: tall, shown: { left: side === 'left' ? 0 : wide - shown.width, top, ...shown } })
+  return {
+    anchor,
+    pad: anchor === 'middle' ? 0 : Math.max(0, (anchor === 'top' ? top : tall - top - shown.height) / scale),
+    side,
+    cards: Math.round(POPUP_WIDTH * scale) / scale, // whole screen pixels: sharp edges
+    windowWidth,
+  }
 }
 
 // Per window: opening = being created; wanted = something to show (false once all is done: a
@@ -256,9 +271,8 @@ async function createPopup(of: ScreenFor, onError: () => void) {
     // Never takes the keyboard away from what the user is doing (e.g. a fullscreen game: no
     // jump out of it). Nothing else may focus it either: only a click on a card brings SyncR.
     focus: false,
-    // See-through, so it can change size at once while only the drawn part grows (opening an
-    // email, ReminderPopup.tsx). Windows' shadow would outline the see-through part: the page
-    // draws its own border.
+    // See-through: bigger than what's drawn in it (placeCards). Windows' shadow would outline the
+    // see-through part: the page draws its own border.
     transparent: true,
     shadow: false,
     // Same origin as the main window (https://tauri.localhost, tauri.conf.json), so the pop-up

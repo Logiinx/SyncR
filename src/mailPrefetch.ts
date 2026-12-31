@@ -1,7 +1,7 @@
 import { fetchMailBody, type MailAlert, type MailBody } from './mailAlerts'
 
 // The desktop pop-up downloads each new mail's text as soon as its card shows, so opening it is
-// instant and the pop-up can grow straight to the mail's width (ReminderPopup.tsx). In memory
+// instant and its card can grow straight to the mail's width (popupReader.ts). In memory
 // only (never on disk), dropped as soon as its card goes; at most MAX at a time. Fetching a mail
 // doesn't mark it read, and its web images stay blocked until "Show images".
 const MAX = 20

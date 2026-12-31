@@ -3483,13 +3483,8 @@ button {
   color: var(--error);
 }
 
-/* An email open to read (MailReader.tsx): fills the grown pop-up below any reminders; the
+/* An email open to read (MailReader.tsx): fills its box below any reminders (.mail-grown); the
    mail scrolls in its frame. Sizes from the window's height: see "App scale" in CLAUDE.md. */
-.reminder-popup.reading {
-  display: flex;
-  flex-direction: column;
-}
-
 .mail-reader {
   display: flex;
   flex: 1;
@@ -4184,8 +4179,8 @@ button {
   user-select: none;
 }
 
-/* The window is as tall as the screen (placeCards, popupWindow.ts): the cards grow from the edge it's
-   at, --popup-pad away from it for a spot chosen by hand */
+/* The window is as tall as the screen and as wide as the widest email (placeCards, popupWindow.ts): the
+   cards grow from the edge it's at, --popup-pad away from it for a spot chosen by hand, on its side */
 .popup-page #root {
   display: flex;
   flex-direction: column;
@@ -4223,11 +4218,27 @@ button {
   background: var(--bg-overlay);
 }
 
+/* Until the window has its size (popupFit.ts) */
+.popup-page[data-placing] #root {
+  visibility: hidden;
+}
+
 /* SyncR's cards, then the phone's */
 .popup-stack {
   display: flex;
   flex-direction: column;
+  align-self: flex-end;
   gap: 8px;
+  width: var(--popup-cards, 100%);
+}
+
+.popup-page[data-side='left'] .popup-stack {
+  align-self: flex-start;
+}
+
+/* Behind an open email */
+.popup-stack.covered {
+  display: none;
 }
 
 /* While SyncR is locked (LockedCards.tsx, mockup lock-running.html, pop-ups A): only these lines, the
@@ -4298,8 +4309,7 @@ button {
   box-shadow: none;
 }
 
-/* In one box (also the reader while it's prepared, unseen: it must have its final size): no frames,
-   an empty 1 px edge keeps the text where a framed card has it, a line between two */
+/* In one box: no frames, an empty 1 px edge keeps the text where a framed card has it, a line between two */
 .reminder-popup:is(.reading, .locked-cards, .moving) :is(.reminder-alert, .reminder-alerts-head),
 .reminder-popup .mail-reader {
   border: none;
@@ -5647,7 +5657,7 @@ button {
 }
 
 .image-viewer-close {
-  position: fixed;
+  position: absolute;
   top: 8px;
   right: 8px;
   width: 36px;
@@ -18695,24 +18705,93 @@ button.history-row.selected {
   z-index: 3; /* over the pinned bars too */
 }
 
-.video-grown {
+.video-grown,
+.mail-grown {
   --w: round(calc(var(--from-w) + (var(--to-w) - var(--from-w)) * var(--grow)), var(--device-px, 1px));
   position: absolute;
   top: round(calc(var(--from-y) + (var(--to-y) - var(--from-y)) * var(--grow)), var(--device-px, 1px));
   left: round(calc(var(--from-x) + (var(--to-x) - var(--from-x)) * var(--grow)), var(--device-px, 1px));
   z-index: 1;
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 8px;
   box-sizing: border-box;
   width: var(--w);
   height: round(calc(var(--from-h) + (var(--to-h) - var(--from-h)) * var(--grow)), var(--device-px, 1px));
-  padding: 7px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg-overlay);
+}
+
+/* An email opened in the PC's pop-up (popupReader.ts; user, 2026-12-31, mockup notifications-mix.html,
+   4B): its card grows into it from where it is, by the same --grow. The page in it has its full size from
+   the start, held at the box's top left. Its own place: the pop-up's corner; --to-w and --to-h are set
+   around it (ReminderPopup.tsx), also for a picture opened over it. */
+.mail-grown {
+  --from-x: 0px;
+  --from-y: 0px;
+  --from-w: 0px;
+  --from-h: 0px;
+  --to-x: calc(100vw - var(--to-w));
+  --to-y: calc(100vh - var(--to-h));
+  position: fixed;
+}
+
+.popup-page[data-side='left'] .mail-grown {
+  --to-x: 0px;
+}
+
+.popup-page[data-anchor='top'] .mail-grown {
+  --to-y: 0px;
+}
+
+.mail-grown.preparing {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mail-grown > :is(.reading, .card-picture) {
+  position: absolute;
+  top: -1px; /* its edge is the box's */
+  left: -1px;
+}
+
+.mail-grown > .reading {
+  width: var(--to-w);
+  height: var(--to-h);
+}
+
+/* The card it was, until its words give way to the email's: without its frame, the box is one */
+.card-picture {
+  overflow: hidden;
+}
+
+.card-picture :is(.card-stack, .reminder-alert) {
+  border-color: transparent;
+}
+
+/* A picture opened in the email: over it, not the whole window (most of it isn't there) */
+.popup-page .image-viewer {
+  inset: auto 0 0 auto;
+  width: var(--to-w);
+  height: var(--to-h);
+  border-radius: 8px;
+}
+
+.popup-page[data-side='left'] .image-viewer {
+  right: auto;
+  left: 0;
+}
+
+.popup-page[data-anchor='top'] .image-viewer {
+  top: 0;
+  bottom: auto;
+}
+
+.video-grown {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  padding: 7px;
   box-shadow: 0 6px 24px rgb(0 0 0 / 60%);
   text-align: left;
   pointer-events: none;

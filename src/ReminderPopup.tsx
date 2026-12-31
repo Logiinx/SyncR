@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLanguage } from './i18n'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { loadBackground, type ScreenFor } from './desktop'
@@ -15,11 +15,8 @@ import { MailCards } from './MailCards'
 import { playEmailSound, playReminderSound } from './sounds'
 import { ReminderCards } from './ReminderAlerts'
 import { loadAppearance } from './appearance'
-import { EASE_CLOSE, EASE_OPEN, TIMING } from './animations'
 import {
   POPUP_WIDTH,
-  popupPlacer,
-  READER_WIDTH,
   saveMovedPhonePopup,
   sendFromPopup,
   setPhoneMoving,
@@ -32,8 +29,8 @@ import { FILTER_ALERT_ID, useFilterAlert, type FilterAlert } from './filterAlert
 import { useVideoAlerts } from './videoAlerts'
 import { QueuedCard, useShownVideoAlerts, VideoCards, videoFadeKey } from './VideoAlertCards'
 import { QUEUED_FADE_SECONDS, queuedAtOf, queuedFadeKey, useQueuedNote } from './queuedNote'
-import { isPcApp } from './platform'
-import { fitCards, fitWhole, usePopupFit, type Size } from './popupFit'
+import { fitWhole, usePopupFit } from './popupFit'
+import { useReader } from './popupReader'
 import { useUnfold } from './popupUnfold'
 import { closePhonePopped, dismissPhoneNotices, splitCalls, usePhonePopped, type PhonePopped } from './phoneNotices'
 import { CallCards, ClipLine, phoneFadeCards, phoneFadeKey, phoneFadeList, PhoneMoveFrame, PhonePopupCards } from './PhoneCards'
@@ -49,7 +46,7 @@ import LockedCards from './LockedCards'
 // ?view=reminder-popup, see main.tsx). Shows the due reminders, the mouse battery's and the air
 // purifier filter's low warnings, VirusTotal's results,
 // new emails, the phone's notifications (phase 3) and new videos of bell channels, plays a sound
-// for new ones, sizes the window to fit them, and sends button clicks to the main window.
+// for new ones, keeps the window's part that exists around them, and sends button clicks to the main window.
 // While SyncR is locked: one line each, without their words (LockedCards.tsx). The cards stay behind,
 // hidden (index.css .popup-locked): a reply being typed isn't lost.
 function ReminderPopup() {
@@ -72,66 +69,18 @@ function ReminderPopup() {
   const virusTotal = useVirusTotalCards()
   useGmailAccounts() // redraws the cards when an account's color changes
   usePopupSounds(due, mails, battery, filter, videos.map(({ alert }) => alert.id), virusTotal)
-  const listRef = useRef<HTMLDivElement>(null) // SyncR's own box (the reader opens in it)
-  const stackRef = useRef<HTMLDivElement>(null) // both boxes: the window's size
+  const stackRef = useRef<HTMLDivElement>(null) // all the cards: the part of the window that exists
+  const boxRef = useRef<HTMLDivElement>(null) // an open email's
+  const pageRef = useRef<HTMLDivElement>(null) // what's in it
 
   // Each new mail's text is downloaded as soon as its card shows (memory only, mailPrefetch.ts)
   useEffect(() => prefetchMails(mails), [mails])
 
-  // An email open to read: first prepared unseen at the reader's size (its text, dark colors,
-  // its width measured), the cards staying as they are (a spinner on the card if it takes a
-  // moment). Then the window grows once, straight to its final size: READER_WIDTH or wider for
-  // a wide email (up to 90% of the screen's width), 80% of the screen's height. Until Back,
-  // Done or Mark as unread. Reminders that come due meanwhile show above it.
-  const [openKey, setOpenKey] = useState<string | null>(null) // being prepared or read
-  const [readerSize, setReaderSize] = useState<Size | null>(null) // set once ready: reading
-  const open = mails.find((mail) => mail.key === openKey)
-  const reading = readerSize ? open : undefined
-  const preparing = !!open && !readerSize
-  const readingRef = useRef(false)
-  readingRef.current = reading !== undefined
-  const readerSizeRef = useRef(readerSize)
-  readerSizeRef.current = readerSize
-  const cardsSize = useRef<Size | null>(null) // the cards' size before the email opened
-  const stageSize = useRef<Size>({ width: READER_WIDTH, height: 600 }) // where it's prepared
-  const maxReaderWidth = useRef(READER_WIDTH)
-
-  async function read(alert: MailAlert) {
-    if (readerSizeRef.current) return
-    const { maxHeight, maxWidth } = isPcApp()
-      ? (await popupPlacer())(0)
-      : { maxHeight: window.innerHeight, maxWidth: window.innerWidth }
-    const stack = stackRef.current
-    if (stack) cardsSize.current = { width: stack.offsetWidth, height: Math.min(stack.offsetHeight, maxHeight) }
-    stageSize.current = { width: READER_WIDTH, height: Math.round(maxHeight * 0.8) }
-    maxReaderWidth.current = Math.max(READER_WIDTH, Math.round(maxWidth * 0.9))
-    setOpenKey(alert.key)
-    if (!alert.opened) sendFromPopup({ id: alert.key, action: 'mail-opened' }) // marks it read
-  }
-
-  // The prepared email is ready, `extra` pixels wider than the reader: the window grows to show
-  // it (fit below), wider by what's allowed. Returns the pixels given.
-  function onReaderReady(extra: number) {
-    const { width, height } = stageSize.current
-    const wider = Math.min(width + Math.ceil(extra), maxReaderWidth.current)
-    setReaderSize({ width: wider, height })
-    return wider - width
-  }
-
-  // Locked while an email is open: back to the cards at once
-  useEffect(() => {
-    if (!locked) return
-    setOpenKey(null)
-    setReaderSize(null)
-  }, [locked])
-
-  // The open email's card went (Mail or its account turned off): back to the cards, or no other
-  // email could be opened
-  useEffect(() => {
-    if (openKey === null || open) return
-    setOpenKey(null)
-    setReaderSize(null)
-  }, [openKey, open])
+  // An email open to read, its card growing into it (popupReader.ts). Reminders that come due meanwhile
+  // show above it.
+  const reader = useReader(mails, locked, stackRef, boxRef)
+  const { alert: open, phase, preparing } = reader
+  const reading = phase === 'open' && !!open && !locked // nothing else is seen
 
   // A spinner on the card, only if preparing takes a moment (not downloaded yet)
   const [slow, setSlow] = useState(false)
@@ -140,54 +89,17 @@ function ReminderPopup() {
     if (!preparing) return
     const timer = window.setTimeout(() => setSlow(true), 150)
     return () => window.clearTimeout(timer)
-  }, [preparing, openKey])
+  }, [preparing, open?.key])
 
-  // Back, Done, Mark as unread: the reader shrinks back to the cards' size in its corner, the
-  // window gets small again, then the cards come back (and `then`, e.g. the button's action)
-  async function closeReader(then?: () => void) {
-    const list = listRef.current
-    const from = readerSizeRef.current
-    if (list && from && cardsSize.current && loadAppearance().animations) {
-      await list.animate(
-        [{ clipPath: FULL_CLIP }, { clipPath: cornerClip(cardsSize.current, from) }],
-        { duration: TIMING.closeBig, easing: EASE_CLOSE, fill: 'forwards' },
-      ).finished
-      if (isPcApp()) await fitCards('popup', cardsSize.current.height) // so the cards don't show in a corner of the big window
-    }
-    setOpenKey(null)
-    setReaderSize(null)
-    then?.()
-  }
-
-  // The window around the cards (popupFit.ts), or as big as the email being read. Opening one: it was
-  // drawn cut to the cards' size (below); now that the window is big (see-through around it), it opens
-  // up smoothly from its corner.
-  const fitRef = usePopupFit('popup', stackRef, () => (readingRef.current ? readerSizeRef.current : null), () => {
-    const list = listRef.current
-    const from = list?.dataset.growFrom
-    if (!list || !from) return
-    delete list.dataset.growFrom
-    list.style.clipPath = ''
-    list.animate([{ clipPath: from }, { clipPath: FULL_CLIP }], { duration: TIMING.openBig, easing: EASE_OPEN })
-  })
-  useUnfold(stackRef, `${reading !== undefined} ${locked}`) // i18n-ok
-  // The first frame of an open email: cut to the cards' size, so nothing jumps before the
-  // window has grown (fit above). Closed: no cut left.
-  useLayoutEffect(() => {
-    const list = listRef.current
-    if (!list) return
-    if (reading && readerSize && cardsSize.current && loadAppearance().animations) {
-      list.dataset.growFrom = cornerClip(cardsSize.current, readerSize)
-      list.style.clipPath = list.dataset.growFrom
-    } else if (!reading) {
-      list.getAnimations().forEach((animation) => animation.cancel())
-      delete list.dataset.growFrom
-      list.style.clipPath = ''
-    }
-  }, [reading !== undefined]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The window around the cards, or the email being read (popupFit.ts)
+  const fitRef = usePopupFit('popup', stackRef, reader.part)
+  useUnfold(stackRef, `${reading} ${locked}`) // i18n-ok
+  useUnfold(pageRef, `${phase}`) // i18n-ok
   useEffect(() => {
-    fitRef.current()
-  }, [reading !== undefined]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (phase === 'opening') return // has its room since `ready`
+    const fitted = fitRef.current()
+    if (phase === 'ready') void fitted.then(reader.show)
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // The same list until the cards change (a new one each time would restart the fade timers)
   const videoKeys = videos.map(({ alert }) => videoFadeKey(alert.id)).join(' ')
   const queuedKey = queued && queuedFadeKey(queued.at)
@@ -212,32 +124,10 @@ function ReminderPopup() {
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
-  // Separate cards with see-through gaps (mockup notifications.html, E): SyncR's own, then the
-  // phone's, as in the phone's own window. A list with no cards isn't drawn (index.css).
-  return (
+  // Above everything, also while an email is read
+  const first = (
     <>
-    <div ref={stackRef} className={locked ? 'popup-stack popup-locked' : 'popup-stack'}>
-    {locked && (
-      <LockedCards
-        due={due}
-        battery={battery}
-        filter={filter}
-        mails={mails}
-        videos={videos.map(({ alert }) => alert)}
-        queued={queued}
-        notices={phone.notices}
-        received={received}
-        clip={clip}
-        virusTotal={virusTotal}
-      />
-    )}
-    <div
-      ref={listRef}
-      className={`reminder-popup${reading ? ' reading' : ''}`}
-      style={reading && readerSize ? readerStyle(readerSize) : undefined}
-      role="alert"
-    >
-      {/* The phone is ringing: above everything, also while an email is read */}
+      {/* The phone is ringing */}
       <CallCards calls={calls} apps={phone.apps} onClose={closePhonePopped} />
       {due && <ReminderCards due={due} onAction={(item, action) => sendFromPopup({ id: item.key, action })} />}
       {battery && (
@@ -256,18 +146,39 @@ function ReminderPopup() {
           onDone={() => sendFromPopup({ id: FILTER_ALERT_ID, action: 'filter-done' })}
         />
       )}
-      {!reading && <VirusTotalCards cards={virusTotal} fading={fading} />}
-      {!reading && (
-        <MailCards
-          alerts={mails}
-          fading={fading}
-          loadingKey={preparing && slow ? openKey : null}
-          onAction={mailAction}
-          onRead={read}
-        />
-      )}
-      {!reading && <VideoCards shown={videos} fading={fading} onAction={(alert, action) => sendFromPopup({ id: alert.id, action })} />}
-      {!reading && queued && (
+    </>
+  )
+  // Separate cards with see-through gaps (mockup notifications.html, E): SyncR's own, then the
+  // phone's, as in the phone's own window. A list with no cards isn't drawn (index.css).
+  return (
+    <>
+    <div ref={stackRef} className={`popup-stack${locked ? ' popup-locked' : ''}${reading ? ' covered' : ''}`}>
+    {locked && (
+      <LockedCards
+        due={due}
+        battery={battery}
+        filter={filter}
+        mails={mails}
+        videos={videos.map(({ alert }) => alert)}
+        queued={queued}
+        notices={phone.notices}
+        received={received}
+        clip={clip}
+        virusTotal={virusTotal}
+      />
+    )}
+    <div className="reminder-popup" role="alert">
+      {first}
+      <VirusTotalCards cards={virusTotal} fading={fading} />
+      <MailCards
+        alerts={mails}
+        fading={fading}
+        loadingKey={preparing && slow ? open?.key : null}
+        onAction={mailAction}
+        onRead={reader.read}
+      />
+      <VideoCards shown={videos} fading={fading} onAction={(alert, action) => sendFromPopup({ id: alert.id, action })} />
+      {queued && (
         <QueuedCard
           note={queued}
           fading={fading.has(queuedFadeKey(queued.at))}
@@ -277,38 +188,40 @@ function ReminderPopup() {
           onClose={() => sendFromPopup({ id: String(queued.at), action: 'queued-done' })}
         />
       )}
-      {/* The same reader while prepared (unseen, at its size) and read: kept in one place, so
-          the mail isn't loaded again when it shows */}
-      {open && (
-        <div style={reading ? { display: 'contents' } : stageStyle(stageSize.current)}>
-          <MailReader
-            fitWidth
-            loadBody={loadMailBody}
-            onReady={onReaderReady}
-            alert={open}
-            onAction={(action) => closeReader(() => mailAction(open, action))}
-            onBack={() => closeReader()}
-          />
+    </div>
+    <div className="reminder-popup" role="alert">
+      <PhonePopupCards
+        notices={others}
+        apps={phone.apps}
+        fading={fading}
+        onDismiss={dismissPhoneNotices}
+        onClose={closePhonePopped}
+        onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
+      />
+      <ReceivedCards cards={received} fading={fading} />
+      {clip && <ClipLine note={clip} fading={fading.has(clipFadeKey(clip.at))} />}
+    </div>
+    </div>
+    <div style={{ display: 'contents', ...(reader.size && { '--to-w': `${reader.size.width}px`, '--to-h': `${reader.size.height}px` }) } as CSSProperties}>
+      {/* The same reader while prepared (unseen) and read, so the mail isn't loaded again when it shows */}
+      {open && !locked && (
+        <div ref={boxRef} className={preparing ? 'mail-grown preparing' : 'mail-grown'} inert={phase === 'closing'}>
+          <div ref={pageRef} className="reminder-popup reading" role="alert">
+            {first}
+            <MailReader
+              fitWidth
+              loadBody={loadMailBody}
+              onReady={reader.onReady}
+              alert={open}
+              onAction={(action) => reader.close(() => mailAction(open, action))}
+              onBack={() => reader.close()}
+            />
+          </div>
         </div>
       )}
+      {/* A picture clicked in the email, full size over it */}
+      {!locked && <ImageViewer />}
     </div>
-    {!reading && (
-      <div className="reminder-popup" role="alert">
-        <PhonePopupCards
-          notices={others}
-          apps={phone.apps}
-          fading={fading}
-          onDismiss={dismissPhoneNotices}
-          onClose={closePhonePopped}
-          onReplying={(keys) => setReplying(new Set([...keys].map(phoneFadeKey)))}
-        />
-        <ReceivedCards cards={received} fading={fading} />
-        {clip && <ClipLine note={clip} fading={fading.has(clipFadeKey(clip.at))} />}
-      </div>
-    )}
-    </div>
-    {/* A picture clicked in the email, full size over the whole pop-up (outside its clip) */}
-    {!locked && <ImageViewer />}
     </>
   )
 }
@@ -338,7 +251,7 @@ export function PhonePopup() {
   const listRef = useRef<HTMLDivElement>(null)
   const movingRef = useRef(moving)
   movingRef.current = moving
-  const fitRef = usePopupFit('phone', listRef, () => (movingRef.current && listRef.current ? { width: POPUP_WIDTH, height: Math.ceil(listRef.current.getBoundingClientRect().height) } : null))
+  const fitRef = usePopupFit('phone', listRef, () => (movingRef.current && listRef.current ? { width: POPUP_WIDTH, height: Math.ceil(listRef.current.getBoundingClientRect().height), whole: true } : null))
   useUnfold(listRef, `${moving} ${locked}`) // i18n-ok
   useEffect(() => {
     fitRef.current()
@@ -491,54 +404,6 @@ function useFade(mails: { key: string; opened?: boolean; fadeAfter?: number; ver
   }, [mails, paused])
 
   return { fading, paused }
-}
-
-// Opening and closing an email: the window is see-through (popupWindow.ts), so it changes size
-// at once and only what's drawn moves: a cut (clip-path) that grows from the cards' size in the
-// pop-up's corner to the whole reader, or back (no scaling: the text stays sharp). Smooth,
-// unlike resizing the window in steps. Timings: animations.ts.
-const RADIUS = 8 // px, the pop-up's corners (index.css, .reminder-popup)
-const FULL_CLIP = `inset(0px 0px 0px 0px round ${RADIUS}px)`
-
-// The part of the big size that the small one covers, in the pop-up's corner
-function cornerClip(small: Size, big: Size) {
-  const { popupCorner } = loadBackground()
-  const dx = Math.max(0, big.width - small.width)
-  const dy = Math.max(0, big.height - small.height)
-  const top = popupCorner.startsWith('top') ? 0 : dy
-  const left = popupCorner.endsWith('left') ? 0 : dx
-  return `inset(${top}px ${dx - left}px ${dy - top}px ${left}px round ${RADIUS}px)`
-}
-
-// The reader's box: its full size, held in the pop-up's corner (also while the window is
-// still small)
-function readerStyle({ width, height }: Size): CSSProperties {
-  const { popupCorner } = loadBackground()
-  return {
-    position: 'fixed',
-    width,
-    height,
-    [popupCorner.startsWith('top') ? 'top' : 'bottom']: 0,
-    [popupCorner.endsWith('left') ? 'left' : 'right']: 0,
-  }
-}
-
-// Where an email is prepared: the reader's size and layout (like .reminder-popup.reading, with
-// its border), out of the way and invisible
-function stageStyle({ width, height }: Size): CSSProperties {
-  return {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    width,
-    height,
-    display: 'flex',
-    flexDirection: 'column',
-    boxSizing: 'border-box',
-    border: '1px solid transparent',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-  }
 }
 
 // One of the two pop-ups crashed: a message in its place, with a ✕ as it stays over every window.

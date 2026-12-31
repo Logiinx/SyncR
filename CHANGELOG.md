@@ -28,6 +28,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** notifications: separate cards, all built the same way
 - **Better:** notifications: “2 older” sits right above the older ones
 - **Better:** a notification opens and closes in place, without jumps
+- **Better:** an email opens from its notification, which grows into it
 - **Better:** a notification dragged aside: the next one moves up in its place
 - **Better:** short messages in SyncR all alike, with an icon first
 - **Changed:** a notification’s ✕ is in its corner, under the mouse

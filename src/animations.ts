@@ -26,7 +26,7 @@ export const EASE_OPEN = 'cubic-bezier(0.32, 0.72, 0, 1)' // gentle start, smoot
 export const EASE_CLOSE = 'cubic-bezier(0.4, 0, 0.6, 0.6)' // things leaving
 // Windows come from (and go back to) a bit lower: they "settle in". No scaling (it was 94%): a
 // scaled window's text is drawn blurry until it's at full size, then snaps a hair into place
-// (dropdowns most), so windows only rise; the mail pop-up only unfolds from its corner.
+// (dropdowns most), so windows only rise; an email in the pop-up grows out of its card (popupReader.ts).
 const SETTLE = 'translateY(8px)'
 
 const root = document.documentElement.style

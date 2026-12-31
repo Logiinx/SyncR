@@ -47,6 +47,7 @@ function MailCard({ alert, fading, loading, single, onAction, onCopied, onRead }
     >
       <div
         className={`reminder-alert bar-card mail-card${alert.opened ? ' opened' : ''}${single ? ' single' : ''}${fading ? ' fading' : ''}`}
+        data-mail={alert.key}
         style={{ '--card-edge': color, '--account': color } as CSSProperties}
       >
         <button className="reminder-alert-body" onClick={onRead} title={t('Read')}>
@@ -97,6 +98,7 @@ function MailRow({ alert, fading, loading, onAction, onCopied, onRead }: {
     >
       <div
         className={`reminder-alert card-line${alert.opened ? ' opened' : ''}${fading ? ' fading' : ''}`}
+        data-mail={alert.key}
         style={{ '--card-edge': color, '--account': color } as CSSProperties}
       >
         <button className="card-line-body" onClick={onRead} title={t('Read')}>
