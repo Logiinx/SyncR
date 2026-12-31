@@ -21,6 +21,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Échap en glissant une vidéo, puis relâcher, l’ouvrait
 - **Petites corrections :** liste des chaînes alignée sur son bouton
 
+**Overlay de performances** (PC uniquement)
+- **Corrigé :** « Limité par » disait CPU à votre limite d’images dans certains jeux
+
 **Application**
 - **Corrigé :** un clic rapide sur un menu qui s’ouvre ne faisait que le fermer
 

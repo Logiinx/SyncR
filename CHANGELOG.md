@@ -21,6 +21,9 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Escape while dragging a video, then letting go, opened it
 - **Small fixes:** the channels list in line with its button
 
+**Performance overlay** (PC only)
+- **Fixed:** “Limited by” said CPU at your frame limit in some games
+
 **App**
 - **Fixed:** a quick click on a menu just opening only closed it
 

@@ -54,6 +54,10 @@ const STEADY_KNOWN: f64 = 0.004; // the same for a limit the game has already sh
 const STEADY_MADE: f64 = 0.0015; // the same with generated frames: the game's own are few, so a quiet scene looks steadier still
 const AT_TOP: f64 = 0.012; // the same once it's known to be a limit, with a card that has room: it may waver
 const STAYS: f64 = 0.01; // the same for its average, while that limit holds: a late frame is caught up right after
+const WOBBLE: f64 = 0.4; // frames a second, not a part of them (a count is off by a part of a frame): averages this close all along are a limit too, however its counts wobble
+const WOBBLE_PART: usize = 4; // counts in each of those averages: 2 s
+const WOBBLE_FROM: usize = 14; // counts looked at, at least: 7 s
+const WOBBLE_CARD: f64 = 80.0; // %, under it only: a quiet scene with a busier card is as even
 
 // The last LIMIT_OVER, on average
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -68,6 +72,7 @@ pub struct Lately {
 // fully loaded, and the processor when it isn't.
 // With generated frames only the game's own say whether it's steady: those come in pairs, unevenly, so all the
 // pictures of a steady 60 are counted as 60, then 61.
+// Some games' frames wobble at a limit: at 40, each count is from 39.4 to 40.5. Their averages don't.
 #[derive(Default)]
 pub struct Limits {
   recent: VecDeque<(Instant, f64, f64, f64)>, // pictures a second, the game's own frames of those, the card's load in %
@@ -138,11 +143,11 @@ impl Limits {
     while self.recent.front().is_some_and(|first| at.duration_since(first.0) > LIMIT_OVER) {
       self.recent.pop_front();
     }
-    let (lately, rate) = self.lately(at)?;
+    let (lately, rate, sure) = self.lately(at)?;
     let answer = lately.limit;
     if answer == Limit::Fps {
       self.held = rate;
-      if !self.knows(rate) {
+      if sure && !self.knows(rate) {
         self.known.push(rate);
       }
     }
@@ -162,8 +167,9 @@ impl Limits {
     self.known.iter().any(|limit| (limit - rate).abs() < limit * STEADY_KNOWN)
   }
 
-  // And the frame limit it's at, in the game's own frames, when that is what it says
-  fn lately(&self, at: Instant) -> Option<(Lately, f64)> {
+  // And the frame limit it's at, in the game's own frames, when that is what it says, and whether to
+  // remember it: not one that only the averages show
+  fn lately(&self, at: Instant) -> Option<(Lately, f64, bool)> {
     if at.duration_since(self.recent.front()?.0) < LIMIT_LEAST {
       return None;
     }
@@ -171,32 +177,40 @@ impl Limits {
     let count = settled().count();
     let load = settled().map(|(.., load)| load).sum::<f64>() / count as f64;
     let mut rates: Vec<f64> = settled().map(|(_, _, own, _)| *own).collect();
+    let parts = rates.windows(WOBBLE_PART).map(|part| part.iter().sum::<f64>() / WOBBLE_PART as f64);
+    let (low, high) = parts.fold((f64::MAX, 0.0_f64), |(low, high), part| (low.min(part), high.max(part)));
+    let even = load < WOBBLE_CARD && count >= WOBBLE_FROM && high - low < WOBBLE;
     rates.sort_by(f64::total_cmp);
     let half_at = |rate: f64, near: f64| rates.iter().filter(|each| (*each - rate).abs() < rate * near).count() * 2 >= count;
     // Not the very highest: one odd count. At a limit it has shown before, that one: catching up goes above it.
     let top = *rates.get(count * 9 / 10)?;
     let top = self.known.iter().copied().find(|limit| half_at(*limit, STEADY_KNOWN)).unwrap_or(top);
-    let near = match self.now {
-      Some(Limit::Fps) if load < CARD_FULL => AT_TOP,
+    let near = match self.recent.back() {
       _ if self.knows(top) => STEADY_KNOWN,
-      _ if self.recent.back().is_some_and(|(_, shown, own, _)| own < shown) => STEADY_MADE,
+      Some((_, shown, own, _)) if own < shown => STEADY_MADE,
       _ => STEADY,
     };
-    let at_top = half_at(top, near);
+    let plain = half_at(top, near);
+    let at_top = plain || (self.now == Some(Limit::Fps) && load < CARD_FULL && half_at(top, AT_TOP));
     let average = rates.iter().sum::<f64>() / count as f64;
     let stays = self.now == Some(Limit::Fps) && (average - self.held).abs() < self.held * STAYS;
     // Just back in the game: too few counts yet to name a new limit, any scene can be steady for that long
     if at_top && !self.knows(top) && settled().next().is_none_or(|first| at.duration_since(first.0) < LIMIT_LEAST) {
       return None;
     }
-    let limit = match at_top || stays {
+    let limit = match at_top || stays || even {
       _ if load >= CARD_ALL_FULL => Limit::Gpu,
       true => Limit::Fps,
       false if load >= CARD_FULL => Limit::Gpu,
       false => Limit::Cpu,
     };
     let shown = settled().map(|(_, shown, ..)| shown).sum::<f64>() / count as f64;
-    Some((Lately { shown, load, limit }, if at_top { top } else { self.held }))
+    let rate = match at_top {
+      true => top,
+      false if even && !stays => average,
+      false => self.held,
+    };
+    Some((Lately { shown, load, limit }, rate, plain || (at_top && self.knows(self.held))))
   }
 
   // How much of the last minute each one held it back, in %: the two biggest
@@ -728,12 +742,12 @@ mod tests {
     assert_eq!((after(20, again, 90.0), limits.now), (Some(Limit::Gpu), Some(Limit::Gpu)));
     limited(&mut limits, later + Duration::from_secs(5), 20, again, 90.0);
     assert_eq!(limits.now, Some(Limit::Fps));
-    // A limit that wavers as much is still one, once it has been plain to see
+    // A limit that wavers as much is still one, once it has been plain to see (a card too busy for its averages to say so)
     let wavers: fn(u64) -> f64 = |half| 119.2 + (half % 5) as f64 * 0.4;
     let mut limits = Limits::default();
     let later = limited(&mut limits, start, 20, EVEN, 55.0);
-    limited(&mut limits, later, 20, wavers, 55.0);
-    assert_eq!((after(20, wavers, 55.0), limits.now), (Some(Limit::Cpu), Some(Limit::Fps)));
+    limited(&mut limits, later, 20, wavers, 82.0);
+    assert_eq!((after(20, wavers, 82.0), limits.now), (Some(Limit::Cpu), Some(Limit::Fps)));
     // Settings changed while playing: it follows, and the last minute says both
     let mut limits = Limits::default();
     let later = limited(&mut limits, start, 34, UNEVEN, 75.0);
@@ -777,6 +791,33 @@ mod tests {
     // A quiet scene without a limit
     let quiet = [42.2, 42.2, 42.2, 41.9, 41.7, 41.9, 43.3, 44.6, 44.4, 43.1, 42.2, 42.2, 42.1, 42.0, 42.3, 42.1];
     assert_eq!(play(&mut Limits::default(), 0, 60, &quiet, 96.0), Some(Limit::Gpu));
+  }
+
+  // Recorded in a game limited to 40 real frames, each with a generated one, the card at 74 to 84 %: "CPU" was
+  // said all along, as no two counts are the same there
+  #[test]
+  fn finds_a_limit_its_counts_wobble_around() {
+    let start = Instant::now();
+    let play = |limits: &mut Limits, from: u64, seconds: u64, own: &[f64], load: f64| {
+      for half in from * 2..(from + seconds) * 2 {
+        let own = own[half as usize % own.len()];
+        limits.add(start + Duration::from_millis(half * 500), own * 2.0 + 0.8, own, load);
+      }
+      limits.now
+    };
+    let wobbles = [40.2, 39.8, 39.4, 39.6, 39.8, 40.1, 39.6, 40.0, 40.0, 39.6, 40.1, 40.3, 39.8, 39.9, 39.7, 39.6, 40.5, 39.6, 39.6, 40.4, 40.0, 39.6, 39.7, 40.1];
+    let mut limits = Limits::default();
+    assert_eq!(play(&mut limits, 0, 40, &wobbles, 79.0), Some(Limit::Fps));
+    // Not remembered: a rate near it elsewhere isn't that limit
+    assert!(limits.known.is_empty(), "{:?}", limits.known);
+    // With a busier card a quiet scene is as even: not said there
+    assert_eq!(play(&mut Limits::default(), 0, 40, &wobbles, 84.0), Some(Limit::Cpu));
+    // The processor holds it back: about as many frames, but they come and go
+    let moves = [38.6, 39.0, 39.7, 40.4, 40.9, 41.1, 40.8, 40.2, 39.6, 39.1, 38.7, 38.5];
+    assert_eq!(play(&mut Limits::default(), 0, 40, &moves, 72.0), Some(Limit::Cpu));
+    // The same part of a faster game's frames is a scene that changes, not a count that is off (recorded without a limit)
+    let faster = [140.6, 141.1, 140.2, 140.0, 140.7, 139.9, 139.6, 139.8, 140.1, 140.9, 141.1, 139.7, 139.3, 140.4, 139.9, 139.7, 141.1, 140.9, 138.8, 139.1, 139.5, 139.3, 140.0, 140.6];
+    assert_eq!(play(&mut Limits::default(), 0, 40, &faster, 67.0), Some(Limit::Cpu));
   }
 
   // Recorded in a game that runs at 30 behind another window: "FPS" stayed for 5 s once back, then "CPU"
