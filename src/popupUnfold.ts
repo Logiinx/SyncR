@@ -31,8 +31,14 @@ export function useUnfold(ref: RefObject<HTMLElement | null>, still: string) {
       } else if (!el.matches('.card-stack')) resize(el, before.get(el)) // a stack follows what's in it
     }
     const order = prev.items
+    const inIt = (list: typeof order, parent: Element) => list.filter((one) => one.parent === parent)
     order.forEach(({ el, parent }, i) => {
       if (el.isConnected || !parent?.isConnected) return
+      // The first of a list closed (the newest email): above the one that takes its place, which moves up
+      // as it folds, both as long, so the others don't move. Not when a newer one took it: it's below that.
+      const was = inIt(order, parent)
+      const now = inIt(items, parent)
+      if (was[0].el === el && now.length && now.length < was.length) return fold(el, parent, now[0].el, before.get(el)?.frame, TIMING.unfold)
       const next = order.slice(i + 1).find((other) => other.parent === parent && other.el.isConnected && other.el.parentElement === parent)
       fold(el, parent, next?.el ?? null, before.get(el)?.frame)
     })
@@ -64,11 +70,11 @@ function resize(el: HTMLElement, from: ReturnType<typeof drawn> | undefined) {
   moves.set(el, { move: el.animate([from.frame, { ...upright(el), overflow: 'hidden' }], { duration: TIMING.unfold, easing: EASE_OPEN }), to })
 }
 
-function fold(el: HTMLElement, parent: Element, next: Node | null, from?: Keyframe) {
+function fold(el: HTMLElement, parent: Element, next: Node | null, from?: Keyframe, duration = TIMING.refold) {
   moves.get(el)?.move.cancel()
   folding.add(el)
   asCopy(el)
   parent.insertBefore(el, next)
   const [gone, there] = itemFrames(el, parent)
-  el.animate([from ?? there, gone], { duration: TIMING.refold, easing: EASE_OPEN, fill: 'forwards' }).finished.finally(() => el.remove())
+  el.animate([from ?? there, gone], { duration, easing: EASE_OPEN, fill: 'forwards' }).finished.finally(() => el.remove())
 }

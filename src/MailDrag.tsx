@@ -9,7 +9,8 @@ import { t } from './i18n'
 // side's action is chosen in Settings → Alerts (desktop.ts; Nothing: that side doesn't move).
 // While dragging, a strip behind shows the action (icon + name), dim, then in its color once
 // far enough. Let go before that: it slides back, nothing happens. Far enough: an action that
-// takes the mail away (leaves) slides it out first, the others slide back as it runs.
+// takes the mail away (leaves) slides it out first, the strip fading with it (user, 2026-12-31: left
+// there, it got between the pop-up's cards as they moved up), the others slide back as it runs.
 // Only a sideways drag counts (a few px, more sideways than up or down); the click after it is
 // dropped, so a normal click still opens the mail. Not from a text box (a phone card's Reply).
 // Other pop-up cards use it too, with one action on both sides (sides): Dismiss for the phone's
@@ -120,9 +121,14 @@ export function DragRow<A extends RowAction = DragAction>({ item, className = ''
     }
     if (e.type === 'pointercancel' || action === 'none' || Math.abs(d.dx) < far()) return move(0, false, end)
     if (leaves(action)) {
-      // Out past its edge; the strip stays while the list closes up (it goes with the row)
+      // Out past its edge, the strip fading meanwhile: only an empty place is left to close up
       // (closing: already gone, so no closing animation of its own when it's removed)
       const width = row?.offsetWidth ?? 0
+      const strip = row?.querySelector<HTMLElement>(':scope > .drag-row-under')
+      if (strip && animationsOn()) {
+        strip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TIMING.closeSmall, easing: EASE_CLOSE })
+        strip.style.opacity = '0'
+      }
       move(Math.sign(d.dx) * (width + 16), true, () => {
         row?.classList.add('closing')
         onDrag(action)
