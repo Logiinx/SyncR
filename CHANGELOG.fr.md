@@ -14,6 +14,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Changé :** la ▾ d’un dossier montre ce qu’il contient, sans ligne en plus
 - **Changé :** À revoir quitte le menu ⋯ pour sa propre icône, à côté de Vues
 - **Changé :** À revoir n’est plus dans « Déplacer vers un dossier », il a sa ligne
+- **Corrigé :** Échap en glissant une vidéo, puis relâcher, l’ouvrait
 - **Petites corrections :** liste des chaînes alignée sur son bouton
 
 **Application**

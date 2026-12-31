@@ -2,6 +2,7 @@ import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 're
 import { flushSync } from 'react-dom'
 import { animationsOn, coverIn, EASE_CLOSE, EASE_OPEN, fadeCopy, glideFrom, landFrom, placesOf, stopGlides, TIMING } from './animations'
 import { currentZoom } from './appearance'
+import { ignoreDragClick } from './dragClick'
 import { EDGE, edgeScroll } from './edgeScroll'
 import { addedFirst, watchAgain, type FeedVideo } from './video'
 import { moveToFolder } from './videoFolders'
@@ -625,10 +626,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
       tick()
       cancelAnimationFrame(frame)
     }
-    // The click that ends a drag mustn't also open the video
-    const swallow = (c: Event) => c.stopPropagation()
-    window.addEventListener('click', swallow, { capture: true, once: true })
-    window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+    ignoreDragClick(e)
     const target = over
     setOver(null)
     outline.remove()
@@ -853,10 +851,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       tick()
       cancelAnimationFrame(frame)
     }
-    // The click that ends a drag mustn't also open the video
-    const swallow = (c: Event) => c.stopPropagation()
-    window.addEventListener('click', swallow, { capture: true, once: true })
-    window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+    ignoreDragClick(e)
     const target = over
     const into = e?.type === 'pointerup' ? spot : null
     const toFolder = e?.type === 'pointerup' && !into && !!target && changesPlace(target)
@@ -1088,10 +1083,7 @@ export function dragFolder(event: ReactPointerEvent<HTMLElement>, { reorder, can
       tick()
       cancelAnimationFrame(frame)
     }
-    // The click that ends a drag mustn't also pick the folder
-    const swallow = (c: Event) => c.stopPropagation()
-    window.addEventListener('click', swallow, { capture: true, once: true })
-    window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+    ignoreDragClick(e)
     const dropped = e?.type === 'pointerup'
     for (const el of targets) el.classList.remove('drop-into')
     const held = chip.getBoundingClientRect()

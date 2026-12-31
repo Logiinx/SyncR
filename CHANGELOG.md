@@ -14,6 +14,7 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** a folder’s ▾ lists what’s inside, instead of an extra line
 - **Changed:** Rewatch left the ⋯ menu for its own icon, beside Watched
 - **Changed:** Rewatch is no longer in “Move to folder”, it has its own line
+- **Fixed:** Escape while dragging a video, then letting go, opened it
 - **Small fixes:** the channels list in line with its button
 
 **App**

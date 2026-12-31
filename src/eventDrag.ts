@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { currentZoom } from './appearance'
 import type { CalendarEvent } from './db'
+import { ignoreDragClick } from './dragClick'
 import { edgeScroll } from './edgeScroll'
 import { canMoveTo, onDay } from './moveTime'
 
@@ -90,8 +91,8 @@ export function dragEvent(press: ReactPointerEvent<HTMLElement>, event: Calendar
       mouse.x = e.clientX
       mouse.y = e.clientY
       place()
-      swallowClick()
-    } else window.addEventListener('pointerup', swallowClick, { once: true }) // Escape: the button is still down
+    }
+    ignoreDragClick(e)
     document.documentElement.classList.remove('dragging-event', 'no-drop')
     const lifted = copy
     const landing = day
@@ -113,9 +114,3 @@ export function dragEvent(press: ReactPointerEvent<HTMLElement>, event: Calendar
   window.addEventListener('keydown', onKey, true)
 }
 
-// The click that ends a drag mustn't also open the event, or add one on the day under it
-function swallowClick() {
-  const swallow = (e: Event) => e.stopPropagation()
-  window.addEventListener('click', swallow, { capture: true, once: true })
-  window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)
-}
