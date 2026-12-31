@@ -16,7 +16,7 @@ import CardTop from './CardTop'
 
 // New emails in the desktop pop-up, below the reminders: the notifications' top (CardTop.tsx) with
 // the sender's first letter in a circle of the account's color (the card's line too), sender + when,
-// the account (dot + address), the subject (bold until opened), 2 lines of the text. A click on the
+// the account (✉ in its color + address), the subject (bold until opened), 2 lines of the text. A click on the
 // text opens the mail to read in the pop-up (MailReader.tsx). Its buttons at the bottom (MailBar). A spinner before the time while a clicked mail is still
 // loading. Dragged left or right: the actions chosen in Settings → Alerts (MailDrag.tsx); each
 // one takes the card away, like its buttons. Only the newest email gets a card; the older ones
@@ -56,7 +56,7 @@ function MailCard({ alert, fading, loading, single, onAction, onCopied, onRead }
             title={alert.from}
             cut
             time={<>{loading && <Spinner size={12} />}{lineTime(alert.date)}</>}
-            from={<><span className="mail-dot" /><span className="mail-alert-account">{alert.account}</span></>}
+            from={<><Mail size={13} className="mail-sign" /><span className="mail-alert-account">{alert.account}</span></>}
           >
             <span className="mail-card-subject">{alert.subject}</span>
             {alert.snippet && <span className="card-text">{alert.snippet}</span>}

@@ -21,7 +21,7 @@ import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoT
 // card as an email's, with a strip in the site's color, in one of two sizes (Video settings):
 // Large = VideoCardContent (VideoHoverCard.tsx: big picture, whole title, channel, day, and views
 // and likes unless the hover cards' checkbox is off); Compact = the notifications' top (CardTop.tsx):
-// a small picture with its length, the title, when it was found, the channel. A click on it plays it
+// a small picture with its length, the title, when it was found, the site's icon and the channel. A click on it plays it
 // (SyncR's player); its buttons at the bottom (CardBar, like the emails'): ▶ Watch · Add to queue; ✕
 // in the corner, on a Large card's picture (the card goes, the video stays in To watch). Like the emails (mockup A + B, video-popup-cards.html), only
 // the newest video gets the card; older ones are one-line rows below it (VideoRow,
@@ -85,9 +85,8 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
               name={shortTitle(video)}
               title={video.title}
               time={lineTime(alert.at)}
-            >
-              <span className="card-text">{channel}</span>
-            </CardTop>
+              from={<><VideoLogo platform={video.platform} size={12} /><span className="mail-alert-account" title={channel}>{channel}</span></>}
+            />
           </button>
         )}
         <CardBar buttons={videoButtons(onAction)} />

@@ -3124,12 +3124,12 @@ button {
   font-weight: 600;
 }
 
-.mail-dot {
+/* An email's ✉ before its address, in the account's color (user 2026-12-31, mockup
+   notifications-mail-icon.html, C): what the card is about at a glance, where a chat has its app's icon,
+   a call its phone and a video its site's */
+.mail-sign {
   flex-shrink: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--account);
+  color: var(--account);
 }
 
 .mail-card-subject {
