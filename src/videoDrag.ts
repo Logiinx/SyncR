@@ -358,17 +358,19 @@ function queuePoint(list: HTMLElement, x: number, y: number) {
   return { x: head.offsetLeft + (x - box.left) / currentZoom(), y: head.offsetTop + (y - box.top) / currentZoom() }
 }
 
-// While a video that can join the Queue is lifted, VideoView turns its bar into a strip to drop
-// it on (the Queue's end). drops counts drops into and out of the Queue: the list then skips its
-// adding and removing animations (the rows are already where they go).
-let lifted = false
+// While something is lifted, VideoView's bar holds the places it can go to: the Queue's strip (its end)
+// and Rewatch's (user, 2026-12-31, mockup video-rewatch.html 3). drops counts drops into and out of the
+// Queue: the list then skips its adding and removing animations (the rows are already where they go).
+interface BarPlaces { queue: boolean; rewatch: boolean }
+let lifted: BarPlaces | null = null
+let lifts = 0
 let drops = 0
 // The folder a dragged video rests on (data-opens: it has folders inside): VideoView opens its list
 // meanwhile, so they can take it too (user, 2026-12-25; a list since 2026-12-31)
 let opened: string | null = null
 const listeners = new Set<() => void>()
-function changed(next: { lifted?: boolean; dropped?: boolean; opened?: string | null }) {
-  lifted = next.lifted ?? lifted
+function changed(next: { lifted?: BarPlaces | null; dropped?: boolean; opened?: string | null }) {
+  if (next.lifted !== undefined) lifted = next.lifted
   if (next.opened !== undefined) opened = next.opened
   if (next.dropped) drops++
   for (const listener of listeners) listener()
@@ -378,6 +380,23 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 export const useVideoLifted = () => useSyncExternalStore(subscribe, () => lifted)
+// Shows them at once, to be measured. Gives what hides them: not those of a drag started since.
+// None for this one: those of the last drop, whose picture may still be on its way, go now.
+function showBarPlaces(places: BarPlaces) {
+  const mine = ++lifts
+  const some = places.queue || places.rewatch
+  if (some || lifted) flushSync(() => changed({ lifted: some ? places : null }))
+  return () => {
+    if (mine === lifts && lifted) changed({ lifted: null })
+  }
+}
+// The one the mouse is on, by its height: Rewatch's is on the right, all the rest is the Queue's
+const barPlaces = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('.video-bar-place')]
+function barPlaceAt(page: HTMLElement, x: number, y: number) {
+  const places = barPlaces(page).filter((el) => y < el.getBoundingClientRect().bottom)
+  const isRewatch = (el: HTMLElement) => el.dataset.dropFolder !== undefined
+  return places.find((el) => isRewatch(el) && x >= el.getBoundingClientRect().left) ?? places.find((el) => !isRewatch(el)) ?? null
+}
 export const useQueueDrops = () => useSyncExternalStore(subscribe, () => drops)
 export const useOpenedByDrag = () => useSyncExternalStore(subscribe, () => opened)
 
@@ -408,9 +427,11 @@ function restOpens() {
 // Press and drag a video row onto a folder (buttons with data-drop-folder: VideoView's folderButtons),
 // or onto To sort to take it out of its folder. toQueue: it can also go into the Queue (one the
 // Queue would show, not in it yet). A playlist's video (episode) only goes into the Queue.
+// toRewatch: puts it there (none: it can't go), from the bar's Rewatch place.
 // onLift: once it's lifted (several others picked: they drop, it goes alone).
-export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { toQueue, episode, onLift }: {
+export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { toQueue, toRewatch, episode, onLift }: {
   toQueue?: boolean
+  toRewatch?: () => Promise<void>
   episode?: boolean
   onLift?: () => void
 }) {
@@ -419,6 +440,7 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
     accepts: folderRowFor(video, episode),
     move: (folderId) => moveToFolder(video, folderId).then(() => {}),
     toQueue: toQueue ? (before, after) => (void watchAgain(video), placeInQueue(video.id, before, after), video.id) : undefined,
+    toRewatch,
     onLift,
   })
 }
@@ -433,10 +455,12 @@ const folderRowFor = (video: FeedVideo, episode?: boolean) => (el: HTMLElement) 
 // place. A place takes them when at least one of them can go there (a lit button says how many); the
 // others stay where they are (onFolder / onQueue get the ones that go, VideoView says why the rest
 // stayed). Into the Queue they go together, in the order shown.
-export function dragPicked(event: ReactPointerEvent<HTMLElement>, picked: { video: FeedVideo; episode: boolean }[], { toQueue, onFolder, onQueue }: {
+export function dragPicked(event: ReactPointerEvent<HTMLElement>, picked: { video: FeedVideo; episode: boolean }[], { toQueue, toRewatch, onFolder, onQueue, onRewatch }: {
   toQueue: FeedVideo[] // those that can join the Queue
+  toRewatch: FeedVideo[] // and Rewatch
   onFolder: (folderId: string | null, going: FeedVideo[]) => Promise<void>
   onQueue: (going: FeedVideo[], before: string | null, after: string | null) => void
+  onRewatch: () => Promise<void>
 }) {
   const going = (folderId: string | null) => picked.filter(({ video, episode }) => folderTakes(video, episode, folderId) && video.folderId !== folderId).map(({ video }) => video)
   const takes = (el: HTMLElement) => (el.dataset.queueHead !== undefined ? toQueue.length : going(el.dataset.dropFolder || null).length)
@@ -448,6 +472,7 @@ export function dragPicked(event: ReactPointerEvent<HTMLElement>, picked: { vide
     accepts: (el) => takes(el) > 0,
     move: (folderId) => onFolder(folderId, going(folderId)),
     toQueue: toQueue.length ? (before, after) => (onQueue(toQueue, before, after), pressed.id) : undefined,
+    toRewatch: toRewatch.length ? onRewatch : undefined,
     many: {
       count: picked.length,
       takes,
@@ -456,12 +481,13 @@ export function dragPicked(event: ReactPointerEvent<HTMLElement>, picked: { vide
   })
 }
 
-// A playlist's heading: only into your own folders. Out of one is by right-click.
-export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: string, from: string | null) {
+// A playlist's heading: only into your own folders, or Rewatch. Out of one is by right-click.
+export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: string, from: string | null, toRewatch?: () => Promise<void>) {
   dragToFolder(event, {
     from,
     accepts: (el) => !!el.dataset.dropFolder,
     move: (folderId) => changePlaylist(playlistId, { folderId }),
+    toRewatch,
   })
 }
 
@@ -486,9 +512,11 @@ function waitingEdgeScroll() {
 // ones it passes slide one place to make room, like the Board's cards. With the mouse under the Queue
 // it leaves it: dimmed, the others close up. A copy follows the mouse, over the folder buttons too.
 // Out over a folder button it can go to (as dragVideo's), it goes into that folder too (user, 2026-11-30);
-// back loose, an added video shows first among them, as if added now (addedFirst).
-export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { episode, onLift }: {
+// back loose, an added video shows first among them, as if added now (addedFirst). On the bar's Rewatch
+// place: out of it too, into Rewatch (toRewatch, as dragVideo's).
+export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVideo, { episode, toRewatch, onLift }: {
   episode?: boolean
+  toRewatch?: () => Promise<void>
   onLift?: () => void // as dragVideo's
 }) {
   if (event.button !== 0 || event.pointerType !== 'mouse' || (event.target as HTMLElement).closest('.video-row-action')) return
@@ -512,7 +540,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
   let out = false // under the Queue: leaves it
   let held: Held | null = null
   const outline = placeOutline(list)
-  let over: HTMLElement | null = null // the folder row it would go into
+  let over: HTMLElement | null = null // the folder row it would go into, or Rewatch's place
+  let hidePlaces = () => {}
   const accepts = folderRowFor(video, episode)
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
   const buttons = buttonsOf(page)
@@ -536,8 +565,11 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     // Just over the buttons, between them and the Queue: on them already, not out for a moment
     const overButtons = onButtons(buttons, pointerX, pointerY) || (pointerY > listBottom && onButtons(buttons, pointerX, pointerY + AROUND * currentZoom()))
     const under = pointerY > listBottom // it leaves, the page scrolls there
-    const folderList = listUnder(buttons, pointerX, pointerY)
-    if (overButtons) {
+    const onPlace = barPlaceAt(page!, pointerX, pointerY)
+    const folderList = onPlace ? null : listUnder(buttons, pointerX, pointerY)
+    if (onPlace) {
+      // On the bar's Rewatch place: nothing scrolls
+    } else if (overButtons) {
       // Nothing scrolls while aiming at a button, but a long folder's list
       if (folderList) scrollLines(folderList, pointerY)
     } else if (under) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? listBottom)
@@ -545,14 +577,14 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     const at = queuePoint(list!, pointerX, pointerY)
     // Over the buttons: only one that takes it takes it out of the Queue
     const taking = takingButtons(buttons, buttonTakes)
-    const button = overButtons ? aimedAt(buttons, pointerX, pointerY, taking) : null
-    const target = button && buttonTakes(button) ? button : null
+    const button = overButtons && !onPlace ? aimedAt(buttons, pointerX, pointerY, taking) : null
+    const target = onPlace ?? (button && buttonTakes(button) ? button : null)
     opening.at(button, !!folderList)
-    out = overButtons ? !!target : under
+    out = overButtons || onPlace ? !!target : under
     held?.card.classList.toggle('leaving', out && !target)
-    held?.setSmall(overButtons && taking.length > 0)
+    held?.setSmall(overButtons && !onPlace && taking.length > 0)
     setOver(target)
-    place = overButtons ? index : Math.min(slotAt(slots, at, list!), others.length) // not on one that takes it: back to its place
+    place = overButtons || onPlace ? index : Math.min(slotAt(slots, at, list!), others.length) // not on one that takes it: back to its place
     // Each of the others to its place in the new order (out: they close up behind it)
     others.forEach((el, k) => toSlot(el, slots[k < index ? k : k + 1], slots[out || k < place ? k : k + 1]))
     outline.at(out ? null : slots[place])
@@ -573,6 +605,7 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     pinCards(list!, rows, slots)
     list!.classList.add('dragging', 'reordering')
     buttons?.classList.add('dragging')
+    hidePlaces = showBarPlaces({ queue: false, rewatch: !!toRewatch })
     tick()
   }
 
@@ -604,7 +637,11 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
     buttons?.classList.remove('dragging')
     for (const el of buttons?.querySelectorAll(BUTTON) ?? []) el.classList.remove('no-drop')
     const into = e?.type === 'pointerup' && out ? target : null
-    if (!into) opening.end()
+    const toPlace = !!into && barPlaces(page!).includes(into)
+    if (!into) {
+      opening.end()
+      hidePlaces()
+    }
     const id = (el: HTMLElement | undefined) => el?.dataset.queueId ?? null
     if (e?.type === 'pointerup' && (out || place !== index)) {
       // Drawn in the new order at once, then the transforms go without sliding (already in place)
@@ -614,7 +651,8 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
           changed({ dropped: true })
         } else placeInQueue(id(row)!, id(others[place]), id(others[place - 1]))
       })
-      if (out) {
+      if (toPlace) void toRewatch!()
+      else if (out) {
         const folderId = target ? folderOf(target) : video.folderId
         if (folderId !== video.folderId) void moveToFolder(video, folderId)
         if (!folderId && video.added) void addedFirst(video.id)
@@ -623,8 +661,11 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
       resetCards(list!)
       if (into) {
         // Now that the Queue closed up: a line less moves the buttons
-        void flyInto(into, held!, page!).then(opening.end)
-        comeBack(listRow(page!, video.id))
+        void flyInto(into, held!, page!).then(() => {
+          opening.end()
+          hidePlaces()
+        })
+        if (!toPlace) comeBack(listRow(page!, video.id))
       } else land(out ? listRow(page!, video.id) : row, held!)
       return
     }
@@ -646,14 +687,16 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
 // The row held follows the mouse, over the folder buttons and the Queue too. from = the folder it's in
 // (null: none). toQueue: it can go into the Queue too (dragVideo), and puts it there (before / after:
 // the Queue's videos around the gap), giving the card's id to land on: over its box they open a gap where it would go; over the bar's
-// strip, that lights up like a folder (it goes at the end). many: several picked go with it
+// strip, that lights up like a folder (it goes at the end). toRewatch: the bar has a place for that too.
+// many: several picked go with it
 // (dragPicked): takes = how many a place takes (a lit one says "+3"), along = the other picked rows,
 // faint meanwhile.
-function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, move: moveTo, toQueue, many, onLift }: {
+function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, move: moveTo, toQueue, toRewatch, many, onLift }: {
   from: string | null
   accepts: (row: HTMLElement) => boolean
   move: (folderId: string | null) => Promise<void>
   toQueue?: (before: string | null, after: string | null) => string
+  toRewatch?: () => Promise<void>
   many?: { count: number; takes: (el: HTMLElement) => number; along: HTMLElement[] }
   onLift?: () => void
 }) {
@@ -662,13 +705,13 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   const list = row.closest<HTMLElement>('.video-list')
   const page = row.closest<HTMLElement>('.page')
   const folderOf = (el: HTMLElement) => el.dataset.dropFolder || null
-  const changesPlace = (el: HTMLElement) => el.dataset.queueHead !== undefined || (many ? many.takes(el) > 0 : folderOf(el) !== from)
+  const changesPlace = (el: HTMLElement) => el.matches('.video-bar-place, [data-queue-head]') || (many ? many.takes(el) > 0 : folderOf(el) !== from)
   // A folder button takes it when it changes its place; those without a drop (playlists, channels): never
   const buttons = page && buttonsOf(page)
   const opening = restOpens()
   const buttonTakes = (el: HTMLElement) => el.dataset.dropFolder !== undefined && accepts(el) && changesPlace(el)
-  // No button it can go to, and not for the Queue: nowhere to go (Watched has no buttons)
-  if (!list || !page || (!toQueue && ![...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? [])].some(buttonTakes))) return
+  // No button it can go to, and not for the Queue or Rewatch: nowhere to go (Watched has no buttons)
+  if (!list || !page || (!toQueue && !toRewatch && ![...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? [])].some(buttonTakes))) return
 
   // The Queue, its gap opens there (none while a search finds nothing in it: only the strip then)
   const queueBox = toQueue ? page.querySelector<HTMLElement>(`.${QUEUE_BOX}`) : null
@@ -685,6 +728,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   let gapAt = -1 // the Queue's place the gap opens at (-1: none)
   let slots: Slot[] = [] // the Queue's, one more than its videos
   let held: Held | null = null
+  let hidePlaces = () => {}
   const outline = queueBox && placeOutline(queueBox)
 
   // Where it would go in the Queue, the mouse over it: the place it's on (data-queue-group), or
@@ -727,7 +771,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     if (!over) return
     const lit = changesPlace(over)
     over.classList.toggle('drop-into', lit)
-    if (many && lit) over.dataset.take = `+${many.takes(over)}` // i18n-ok
+    if (many && lit && !over.matches('.video-bar-place')) over.dataset.take = `+${many.takes(over)}` // i18n-ok
   }
 
   // Several: the row as a stack with their count (the app's count badge, bigger) on its top right
@@ -753,23 +797,24 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   // Each frame, as the page can scroll and rows can open under a mouse that doesn't move
   function tick() {
     if (!row.isConnected) return end()
-    // The bar's strip (VideoView) takes it to the Queue's end: no scrolling over it, the page
-    // scrolls up just under it instead
-    const strip = toQueue ? page!.querySelector<HTMLElement>('.video-queue-strip') : null
-    const onStrip = !!strip && pointerY < strip.getBoundingClientRect().bottom
+    // The bar's places (VideoView): the strip takes it to the Queue's end, the other to Rewatch. No
+    // scrolling over them, the page scrolls up just under them instead
+    const strip = barPlaceAt(page!, pointerX, pointerY)
+    const onStrip = !!strip
+    const onRewatch = strip?.dataset.dropFolder !== undefined
     // The buttons are pinned over what scrolls under them, the Queue is above them
     const overButtons = !onStrip && onButtons(buttons, pointerX, pointerY)
     const folderList = onStrip ? null : listUnder(buttons, pointerX, pointerY)
     const overQueue = !!queueBox && !onStrip && !overButtons && pointerY < queueBox.getBoundingClientRect().bottom
     if (folderList) scrollLines(folderList, pointerY)
     else if (overQueue) scrollQueue(page!, pointerY)
-    else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? strip?.getBoundingClientRect().bottom)
+    else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? barPlaces(page!)[0]?.getBoundingClientRect().bottom)
     const taking = takingButtons(buttons, buttonTakes)
     const button = overButtons ? aimedAt(buttons, pointerX, pointerY, taking) : null
     opening.at(button, !!folderList)
-    spot = onStrip ? { head: strip! } : overQueue ? queueSpot(queueBox!) : null
+    spot = onRewatch ? null : strip ? { head: strip } : overQueue ? queueSpot(queueBox!) : null
     openGap(spot)
-    setOver(spot ? ('head' in spot ? spot.head : null) : button && buttonTakes(button) ? button : null)
+    setOver(onRewatch ? strip : spot ? ('head' in spot ? spot.head : null) : button && buttonTakes(button) ? button : null)
     held?.setSmall(overButtons && taking.length > 0)
     held?.follow(pointerX, pointerY)
     placeBadge()
@@ -789,8 +834,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     for (const el of many?.along ?? []) el.classList.add('along') // the other picked rows faint
     for (const el of lists) el.classList.add('dragging', 'reordering')
     buttons?.classList.add('dragging')
-    // The bar's strip shows at once, to be measured
-    if (toQueue) flushSync(() => changed({ lifted: true }))
+    hidePlaces = showBarPlaces({ queue: !!toQueue, rewatch: !!toRewatch })
     tick()
   }
   const onKey = (e: KeyboardEvent) => e.key === 'Escape' && end()
@@ -823,15 +867,19 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     for (const el of lists) el.classList.remove('dragging')
     buttons?.classList.remove('dragging')
     for (const el of buttons?.querySelectorAll(BUTTON) ?? []) el.classList.remove('no-drop')
-    if (toFolder) void flyInto(target, held!, page!).then(opening.end)
+    const inBar = toFolder && target.matches('.video-bar-place') // it stays while the picture goes into it
+    if (toFolder) void flyInto(target, held!, page!).then(() => {
+      opening.end()
+      if (inBar) hidePlaces()
+    })
     else opening.end()
     // Several: those that went stay faint until the list closes up without them; the others come back
     // when the picks drop (VideoView, once moved), or now when nothing was dropped
     if (!toFolder && !into) for (const el of many?.along ?? []) el.classList.remove('along')
     if (toFolder) {
       closeGap()
-      if (toQueue) changed({ lifted: false })
-      const moved = moveTo(folderOf(target))
+      if (!inBar) hidePlaces()
+      const moved = inBar ? toRewatch!() : moveTo(folderOf(target))
       landInFolder(row, moved)
       if (many) void moved.catch(() => {}).then(() => window.setTimeout(() => many.along.forEach((el) => el.classList.contains('closing') || el.classList.remove('along')), LAND_WAIT_MS))
       return
@@ -843,7 +891,8 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       flushSync(() => {
         if ('head' in into) landOn = toQueue!(null, null)
         else landOn = toQueue!(id(into.rows[into.place]), id(into.rows[into.place - 1]))
-        changed({ lifted: false, dropped: true })
+        hidePlaces()
+        changed({ dropped: true })
       })
       if (many) for (const el of many.along) el.classList.remove('along')
       row.classList.remove('lifted', 'copied') // still listed when it's among a playlist's
@@ -854,7 +903,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       return
     }
     closeGap()
-    if (toQueue) flushSync(() => changed({ lifted: false }))
+    flushSync(hidePlaces)
     row.classList.remove('lifted', 'copied')
     land(row.isConnected ? row : null, held!)
   }

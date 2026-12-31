@@ -16744,7 +16744,7 @@ button.history-row.selected {
   }
 }
 
-.video-toolbar:has(> .video-search) > .video-queue-strip {
+.video-toolbar:has(> .video-search) > .video-bar-place {
   bottom: 48px;
 }
 
@@ -18028,19 +18028,21 @@ button.history-row.selected {
   background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
 }
 
-/* While a video that can join the Queue is dragged, the bar is a strip to drop it on (videoDrag.ts):
-   over the list, so the lifted row slides under it; dim like Mail's swipe strip, blue once over it */
+/* While a video is dragged, the bar is a strip to drop it on (videoDrag.ts): into the Queue, and on its
+   right into Rewatch (user, 2026-12-31, mockup video-rewatch.html 3). Over the list, so the lifted row
+   slides under it; dim like Mail's swipe strip, blue once over it (Rewatch's: its color, with a line) */
 .video-toolbar.over-list {
   z-index: 3;
 }
 
-.video-queue-strip {
+.video-bar-place {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  padding: 0 12px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--text) 6%, var(--bg));
   color: var(--text-dim);
@@ -18160,9 +18162,32 @@ button.history-row.selected {
   background: color-mix(in srgb, var(--text-blue) 16%, var(--bg));
 }
 
-.video-queue-strip.drop-into {
+.video-bar-place.of-rewatch {
+  left: 64%;
+}
+
+.video-bar-place:has(+ .of-rewatch) {
+  right: calc(36% + 8px);
+}
+
+.video-bar-place > svg {
+  flex-shrink: 0;
+}
+
+.video-bar-place > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-bar-place.drop-into {
   background: color-mix(in srgb, var(--text-blue) 28%, var(--bg));
   color: var(--text);
+}
+
+.video-bar-place.of-rewatch.drop-into {
+  background: color-mix(in srgb, var(--video-rewatch) 18%, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--video-rewatch);
 }
 
 .video-folder-icon {
