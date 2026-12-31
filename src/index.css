@@ -537,6 +537,7 @@ button {
 }
 
 .phone-drop .reminder-alert {
+  --card-corner: 0;
   border-left: 1px solid transparent;
 }
 
@@ -2756,6 +2757,7 @@ button {
 /* One alert card: a line on the left (the event's Google color, else the accent; see below), the text
    (a click opens the event), then the card bar (CardBar.tsx): Done, Postpone (which unfolds its choices) */
 .reminder-alert {
+  --card-corner: 7px; /* inside its frame; 0 where the card has none of its own */
   position: relative;
   padding: 12px 14px 12px 15px;
   border: 1px solid var(--border-strong);
@@ -2807,10 +2809,6 @@ button {
   padding: 4px 6px;
   border-radius: 6px;
   text-align: left;
-}
-
-.reminder-alert-body:hover {
-  background: rgb(255 255 255 / 5%);
 }
 
 .reminder-alert-due {
@@ -3079,7 +3077,7 @@ button {
 }
 
 /* A card with buttons (CardBar.tsx). The text fills the card's top (the whole of it can be
-   clicked: the card lights up under the mouse), the buttons are below it. An email's --account =
+   clicked: it lights up under the mouse, not the buttons below it; user 2026-12-31). An email's --account =
    the account's color. */
 .reminder-alert.bar-card {
   padding: 0;
@@ -3089,14 +3087,15 @@ button {
   box-sizing: border-box; /* also when it can't be clicked: a box then, not a button */
   margin: 0;
   padding: 12px 14px 12px 18px;
-  border-radius: 0;
+  border-radius: var(--card-corner) var(--card-corner) 0 0;
 }
 
-.bar-card > .reminder-alert-body:hover {
-  background: none;
+/* Nothing below it: the card's bottom corners too */
+.bar-card > .reminder-alert-body:not(:has(~ :not(.card-corner-close, .queued-countdown))) {
+  border-radius: var(--card-corner);
 }
 
-.bar-card:has(> button.reminder-alert-body:hover) {
+.bar-card > button.reminder-alert-body:hover {
   background: color-mix(in srgb, var(--text) 5%, var(--bg-overlay));
 }
 
@@ -3351,6 +3350,7 @@ button {
 }
 
 .card-stack .reminder-alert {
+  --card-corner: 0;
   border: none;
   border-radius: 0;
   background: none;
@@ -4319,6 +4319,7 @@ button {
 
 .reminder-popup:is(.reading, .locked-cards, .moving) .reminder-alert,
 .reminder-popup .mail-reader {
+  --card-corner: 0;
   border-left: 1px solid transparent;
 }
 

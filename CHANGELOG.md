@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**App**
+- **Fixed:** notifications: the mouse on the text lit up the buttons too
+
 ## [3.8.1] - 2026-12-31
 
 **Video** (PC only)
