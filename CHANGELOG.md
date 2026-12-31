@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.7.5] - 2026-12-31
+
 **Performance overlay** (PC only)
 - **Fixed:** “Limited by” often wrong at your frame limit with frame generation
 

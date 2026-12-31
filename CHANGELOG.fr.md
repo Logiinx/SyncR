@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.7.5] - 2026-12-31
+
 **Overlay de performances** (PC uniquement)
 - **Corrigé :** « Limité par » souvent faux à votre limite avec la génération d’images
 
