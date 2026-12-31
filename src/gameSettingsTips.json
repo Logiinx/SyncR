@@ -245,5 +245,10 @@
   ["Effect Quality","Low: about 10% more frames, but many effects of skills and mounts disappear.","Low : environ 10 % d’images en plus, mais beaucoup d’effets des compétences et montures disparaissent."],
   ["Volumetric Light Scattering","Off: 8 to 10% more frames in the test, and it barely shows.","Off : 8 à 10 % d’images en plus dans le test, et ça se voit à peine."],
   ["Ambient Occlusion","NCAO is the faster one. GTAO makes deeper shadows, for about 10% fewer frames.","NCAO est le plus rapide. GTAO fait des ombres plus profondes, pour environ 10 % d’images en moins."],
-  ["Resolution Scale","Quality at 1440p. Lower may not give more frames when the processor is the limit.","Quality en 1440p. Plus bas ne donne pas toujours plus d’images, si c’est le processeur qui limite."]]
+  ["Resolution Scale","Quality at 1440p. Lower may not give more frames when the processor is the limit.","Quality en 1440p. Plus bas ne donne pas toujours plus d’images, si c’est le processeur qui limite."]],
+"bodycam":[
+  ["Anti-Aliasing Quality","Medium: a few more frames, for a less clean picture. Avoid Low.","Medium : un peu plus d’images, pour une image moins propre. Évitez Low."],
+  ["Reflections Quality","Keep Ultra if you like it: the lighter one gained almost nothing in the lobby.","Gardez Ultra si ça vous plaît : le plus léger ne gagnait presque rien dans le lobby."],
+  [["GPU scheduling (HAGS)","Planification du GPU (HAGS)"],"On in Windows. If the game stutters or crashes, turn it off and restart the PC.","Activée dans Windows. Si le jeu saccade ou plante, désactivez-la et redémarrez le PC."],
+  [["Stutters online","Saccades en ligne"],"They can come from a faraway server: try another match.","Elles peuvent venir d’un serveur lointain : essayez une autre partie."]]
 }

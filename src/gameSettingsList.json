@@ -698,7 +698,7 @@
   ["Fog Quality","High","Medium"],
   ["Postprocess Quality","High","High"]]},
 {"id":"stalker2","name":"S.T.A.L.K.E.R. 2: Heart of Chornobyl","files":["stalker2-win64-shipping.exe"],"page":"guides/s-t-a-l-k-e-r-2-heart-of-chornobyl","base":"Epic","setups":[
-  {"profile":"optimized","ray":"off","fps":{"from":58,"gain":28,"to":74,"card":"RTX 3060 Ti","processor":"Ryzen 7 5700X3D","memory":"32 GB DDR4 3600 MHz CL16","size":"1440p, DLSS Quality, Low Textures","by":"BenchmarKing"}}],"rows":[
+  {"profile":"optimized","ray":"off","fps":{"from":58,"gain":28,"to":74,"card":"RTX 3060 Ti","processor":"Ryzen 7 5700X3D","memory":"32 GB DDR4 3600 MHz CL16","size":"1440p, DLSS Quality","by":"BenchmarKing"}}],"rows":[
   ["Texture Quality","Epic","High or Epic","memory8at1440"],
   ["Hair","Epic","Medium"],
   ["Object Details","Epic","Epic"],
@@ -906,5 +906,21 @@
   ["Upscaler","DLSS","DLSS"],
   ["Resolution Scale","Native","Quality"],
   ["Frame Generation","Off","Off"],
-  ["NVIDIA Reflex","On","On"]]}
+  ["NVIDIA Reflex","On","On"]]},
+{"id":"bodycam","name":"Bodycam","files":["bodycam-win64-shipping.exe"],"page":"guides/bodycam","base":"Ultra","setups":[
+  {"profile":"quality","ray":"off","fps":{"from":77,"gain":87,"to":144,"card":"Radeon RX 9060 XT (16 GB)","processor":"Ryzen 7 9800X3D","memory":"32 GB DDR5 6000 MT/s","size":"1080p, FSR 4.1.1","by":"Acrobatic_News_4243"}},
+  {"profile":"performance","ray":"off","fps":{"from":77,"gain":101,"to":154,"card":"Radeon RX 9060 XT (16 GB)","processor":"Ryzen 7 9800X3D","memory":"32 GB DDR5 6000 MT/s","size":"1080p, FSR 4.1.1","by":"Acrobatic_News_4243"}}],"rows":[
+  ["Upscaling","FSR Native AA",["FSR Quality","FSR Balanced"]],
+  ["Anti-Aliasing Quality","Ultra",["Ultra","Medium"]],
+  ["Global Illumination Quality","Ultra","Lumen High"],
+  ["Reflections Quality","Ultra",["Ultra","Screen Space Reflections"]],
+  ["Shadows Quality","Ultra",["Ultra","High"]],
+  ["Effects Quality","Ultra",["High","Low"]],
+  ["Foliage Quality","Ultra",["High","Low"]],
+  ["Texture Quality","Ultra","Ultra"],
+  ["Texture Filtering","16x Anisotropic","16x Anisotropic"],
+  ["Shading Quality","Ultra","Ultra"],
+  ["View Distance","Ultra","Ultra"],
+  ["Motion Blur","","","taste"],
+  ["Film Grain","","","taste"]]}
 ]

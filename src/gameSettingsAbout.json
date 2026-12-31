@@ -41,7 +41,7 @@
   [["High Dynamic Range"],"How finely the game works out light and colors. It’s not about HDR screens.","La finesse du calcul de la lumière et des couleurs. Rien à voir avec les écrans HDR."],
   [["Boost Player Contrast"],"Makes players stand out more from what’s behind them.","Fait mieux ressortir les joueurs de ce qui est derrière eux."],
 
-  [["Shadow Quality","Shadows","Global Shadow Quality"],"How sharp and detailed shadows are. Often one of the settings that cost the most frames.","La netteté et le détail des ombres. Souvent un des réglages qui coûtent le plus d’images."],
+  [["Shadow Quality","Shadows Quality","Shadows","Global Shadow Quality"],"How sharp and detailed shadows are. Often one of the settings that cost the most frames.","La netteté et le détail des ombres. Souvent un des réglages qui coûtent le plus d’images."],
   [["Shadow Resolution","Shadow Map Resolution","High Resolution Shadows"],"How sharp shadows are. Low ones have blurry or jagged edges.","La netteté des ombres. Au plus bas, leurs bords sont flous ou en escalier."],
   [["Shadow Map Detail"],"How much of the far scenery still casts shadows.","La part du décor lointain qui projette encore des ombres."],
   [["Shadow Filtering","Shadow Filtering Quality","Shadow Map Filtering","Soft Shadows"],"How soft and clean the edges of shadows are.","La douceur et la propreté des bords des ombres."],
@@ -195,6 +195,7 @@
   [["Depth of Field","Depth Of Field","Depth of Field Quality"],"Blurs what is far from the point in focus, like a camera. Mostly seen in cutscenes.","Rend flou ce qui est loin du point net, comme un appareil photo. Se voit surtout dans les cinématiques."],
   [["Vignette"],"Darkens the corners of the picture, as a camera does.","Assombrit les coins de l’image, comme le fait un appareil photo."],
   [["Motion Blur"],"Blurs the picture when you turn or move fast.","Rend l’image floue quand vous tournez ou bougez vite."],
+  [["Film Grain"],"Adds a fine grain over the picture, like old films. Off: a cleaner picture.","Ajoute un grain fin sur l’image, comme les vieux films. Sans : une image plus nette."],
   [["Motion Blur Quality"],"How clean the blur of fast movements looks.","La propreté du flou des mouvements rapides."],
   [["Bloom"],"The glow around bright lights.","Le halo autour des lumières vives."],
   [["Lens Effects","Lens Flares","Lens Flare"],"The spots and streaks a bright light leaves, as if seen through a camera.","Les taches et les traînées d’une lumière vive, comme à travers une caméra."],

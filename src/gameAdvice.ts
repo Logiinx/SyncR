@@ -63,8 +63,8 @@ export function toLower(game: GameSettings, lot: boolean, now: Current = {}): Na
   return some ? pick(some, groups) : atMost(lists[0] ?? [], now)
 }
 
-// "Never at most High or above"
-const UNCLEAR = /above|below|custom|n\/a|dependent/i
+// "Never at most High or above", nor another way to draw it ("Screen Space Reflections" for Ultra)
+const UNCLEAR = /above|below|custom|n\/a|dependent|screen space/i
 
 // The ones that can't be read
 function atMost(list: GameSetting[], now: Current) {
