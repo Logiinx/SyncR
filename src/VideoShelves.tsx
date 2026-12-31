@@ -1,5 +1,5 @@
 import { ChevronRight, Repeat } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, type PointerEvent, type ReactNode } from 'react'
 import { decimal, plural, t } from './i18n'
 import { realPicture } from './videoPicture'
 import type { FeedVideo } from './video'
@@ -8,14 +8,16 @@ import type { FeedVideo } from './video'
 // click goes in, and the way back is written in the bar. The rows themselves: VideoView's shelfRows.
 
 // A folder: a tile in the grid, a row in the list, like a video's. Its picture is made of four of its
-// videos (fewer than four pictures: the first one alone; none: its icon). What's dragged onto it goes in it.
-export function ShelfRow({ id, name, icon, videos, onOpen, onMenu }: {
+// videos (fewer than four pictures: the first one alone; none: its icon). What's dragged onto it goes in it;
+// it's dragged too (onDrag: videoDrag.ts dragShelf).
+export function ShelfRow({ id, name, icon, videos, onOpen, onMenu, onDrag }: {
   id: string
   name: string
   icon: ReactNode
   videos: FeedVideo[]
   onOpen: () => void
   onMenu: (x: number, y: number) => void
+  onDrag: (e: PointerEvent<HTMLElement>) => void
 }) {
   const pictures = [...new Set(videos.flatMap((video) => realPicture(video.thumbnail) ?? []))].slice(0, 4)
   const shown = pictures.length === 4 ? pictures : pictures.slice(0, 1)
@@ -24,6 +26,8 @@ export function ShelfRow({ id, name, icon, videos, onOpen, onMenu }: {
       className="video-row video-shelf"
       data-item={`folder ${id}`} // i18n-ok
       data-drop-folder={id}
+      onPointerDown={onDrag}
+      onDragStart={(e) => e.preventDefault()} // the pictures' own dragging
       onContextMenu={(e) => {
         e.preventDefault()
         onMenu(e.clientX, e.clientY)

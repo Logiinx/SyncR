@@ -19,7 +19,7 @@ import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow,
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import ErrorBox from './ErrorBox'
 import { openSettings } from './openSettings'
-import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragVideo, useOpenedByDrag, useQueueDrops, useVideoLifted } from './videoDrag'
+import { dragInQueue, dragPicked, dragPlaylist, dragFolder, dragShelf, dragVideo, useOpenedByDrag, useQueueDrops, useVideoLifted } from './videoDrag'
 import { ADDED, builtIn, clueOf, convertChannelFolders, createFolder, deleteFolder, editFolder, fillOldClues, folderLevel, inMusic, inRewatch, MAX_LEVELS, moveFolder, moveToFolder, MUSIC, putPlacesBack, REWATCH, useFolderButton } from './videoFolders'
 import { FOLDER_ICON, FolderIcon, folderCircleStyle, folderIconName } from './folderIcons'
 import { withIcon } from './richText'
@@ -1187,6 +1187,18 @@ function VideoView() {
     dragPlaylist(e, playlist.id, placeOf(playlist), playlistInRewatch(playlist)
       ? { toFolder: (folderId) => movePlaylist(playlist, folderId, t('Moved to {name}', { name: placeLabel(folderOf(folderId)) })) }
       : { toRewatch: () => playlistToRewatch(playlist) })
+  // One of Rewatch's folders, on its page: their order (Rewatch's own level has its own, as nestInto says), into
+  // another or up the path. Searching mixes the levels: no order then.
+  const pullShelf = (folder: VideoFolder) => (e: React.PointerEvent<HTMLElement>) => dragShelf(e, {
+    from: folder.parentId,
+    canNest: (target) => canNestInto(folder, target),
+    nest: (target) => offerUndo({
+      label: t('Moved to {name}|folder', { name: placeLabel(folderOf(target)) }),
+      done: nestInto(folder, target).then(() => () => moveFolder(folder.id, folder.parentId)),
+    }),
+    reorder: searching ? undefined
+      : (ids) => void (folder.parentId === REWATCH ? saveSectionOrder('rewatch', withLevelOrder(savedRewatchOrder, ids)) : saveSectionOrder('towatch', withLevelOrder(savedOrder, ids))),
+  })
   // One watched before goes to Watched, its ✓ back first so it never shows in To sort meanwhile; another to To sort
   const watchedBefore = (video: FeedVideo) => video.watched || !!video.watchedAt
   function removeFromRewatch(videos: FeedVideo[]) {
@@ -1736,6 +1748,7 @@ function VideoView() {
           videos={[...allIn(folder), ...allPlaylistsIn(folder).flatMap(({ videos: episodes }) => episodes)]}
           onOpen={() => setFilter(folderKey(folder.id))}
           onMenu={(x, y) => setFolderMenu({ folder, x, y })}
+          onDrag={pullShelf(folder)}
         />
       )),
       ...lists.map(playlistRow),

@@ -7,7 +7,7 @@ import { EDGE, edgeScroll } from './edgeScroll'
 import { addedFirst, watchAgain, type FeedVideo } from './video'
 import { moveToFolder } from './videoFolders'
 import { changePlaylist } from './videoPlaylists'
-import { flowMoves } from './videoFlow'
+import { flowMoves, shelfSpot } from './videoFlow'
 import { BIG_CARDS, leaveQueue, placeInQueue } from './videoQueue'
 
 // The Queue on top of the list (VideoView's queueBoxOf)
@@ -128,11 +128,12 @@ function holdCopy(row: HTMLElement, page: HTMLElement, buttons: HTMLElement | nu
   const grid = !queued && !!row.closest('.video-list.grid') && !row.classList.contains('video-group')
   const own = { width: box.width / zoom, big: row.classList.contains('big') }
   const heading = row.classList.contains('video-group')
-  const textWidth = row.querySelector<HTMLElement>('.video-text')?.offsetWidth
+  const TEXTS = '.video-text, .video-shelf-name' // a video's, a folder's of Rewatch
+  const textWidth = row.querySelector<HTMLElement>(TEXTS)?.offsetWidth
   row.classList.add('lifted')
   const card = row.cloneNode(true) as HTMLElement
   // A List row's texts keep their width while it gets small: cut by its edge, not wrapped again
-  if (!queued && !grid && !heading) card.querySelector<HTMLElement>('.video-text')!.style.width = `${textWidth}px`
+  if (!queued && !grid && !heading) card.querySelector<HTMLElement>(TEXTS)!.style.width = `${textWidth}px`
   card.style.transform = card.style.width = card.style.gridColumn = ''
   const holder = document.createElement('ul')
   holder.append(card)
@@ -375,6 +376,66 @@ function pathNameAt(names: HTMLElement[], x: number, taking: HTMLElement[]) {
   return nearest && away(nearest) < BETWEEN * currentZoom() ? nearest : null
 }
 
+// Rewatch's folders while one of them (row) is dragged among them: the others slide to make room and an
+// outline shows its place, as in the Queue. Where it goes: videoFlow.ts shelfSpot. Off them, or over what
+// takes it: its own place. Measured each frame, without the slides (offsetLeft), so the page can scroll and
+// the folders change meanwhile.
+function shelfOrder(row: HTMLElement, takes: (el: HTMLElement) => boolean) {
+  const list = row.parentElement!
+  const outline = placeOutline(list)
+  const inColumn = !list.matches('.grid')
+  let shelves: HTMLElement[] = []
+  let place = -1 // among the others (-1: its own, until the mouse is on another)
+  const read = () => {
+    shelves = [...list.querySelectorAll<HTMLElement>(':scope > .video-shelf:not(.closing)')]
+    const index = shelves.indexOf(row)
+    return { index, others: shelves.filter((el) => el !== row) }
+  }
+  function slide(others: HTMLElement[], index: number, slots: Slot[]) {
+    others.forEach((el, k) => {
+      const [from, to] = [slots[k < index ? k : k + 1], slots[k < place ? k : k + 1]]
+      el.style.transform = from === to ? '' : `translate(${to.x - from.x}px, ${to.y - from.y}px)`
+    })
+  }
+  stopGlides(read().others)
+  return {
+    // Called each frame. onFolders: false over the bar. Gives the folder it would go into.
+    at(x: number, y: number, onFolders: boolean) {
+      const { index, others } = read()
+      const slots = shelves.map((el): Slot => ({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, bottom: el.offsetTop + el.offsetHeight, big: false }))
+      const box = list.getBoundingClientRect()
+      const zoom = currentZoom()
+      if (place < 0 || place > others.length) place = index
+      const spot = onFolders ? shelfSpot(slots, place, { x: (x - box.left) / zoom, y: (y - box.top) / zoom }, { inColumn, takes: (k) => takes(others[k]) }) : null
+      place = spot ? spot.place : index
+      slide(others, index, slots)
+      return { into: spot?.into == null ? null : others[spot.into], slot: slots[place] }
+    },
+    // The outline: none while something takes it
+    show: (slot: Slot | null) => outline.at(slot),
+    // Its level's folders in their new order (none: not moved)
+    moved() {
+      const { index, others } = read()
+      if (index < 0 || place < 0 || place === index) return null
+      return others.toSpliced(place, 0, row).map((el) => el.dataset.dropFolder!)
+    },
+    // Not moved: the others slide back
+    back: () => read().others.forEach((el) => (el.style.transform = '')),
+    // Everything as the list draws it, at once. It went into one of them and is leaving the list: its empty
+    // place first goes where the free one is, so none of the others jumps as it closes up.
+    settle() {
+      if (place < 0 || place === shelves.indexOf(row)) return
+      const others = shelves.filter((el) => el !== row)
+      if (row.isConnected && row.matches('.closing')) list.insertBefore(row, others[place] ?? others[others.length - 1].nextSibling)
+      list.classList.add('settling')
+      for (const el of others) el.style.transform = ''
+      void list.offsetWidth
+      list.classList.remove('settling')
+    },
+    end: () => outline.remove(),
+  }
+}
+
 // A long folder's list, near its top or bottom edge
 const scrollLines = (list: HTMLElement, y: number) => edgeScroll(list.querySelector<HTMLElement>('.video-pick-lines')!, y)
 
@@ -537,6 +598,23 @@ export function dragPlaylist(event: ReactPointerEvent<HTMLElement>, playlistId: 
     accepts: (el) => !!el.dataset.dropFolder,
     move: toFolder ?? ((folderId) => changePlaylist(playlistId, { folderId })),
     toRewatch,
+  })
+}
+
+// One of Rewatch's folders, on its page (user, 2026-12-31, mockup video-rewatch.html 6A): among the others of its
+// level (reorder; none while searching, which mixes the levels), into one of them, or onto the path. Not
+// for the Queue, so no strip.
+export function dragShelf(event: ReactPointerEvent<HTMLElement>, { from, canNest, nest, reorder }: {
+  from: string | null // the folder it's in
+  canNest: (id: string) => boolean
+  nest: (id: string) => Promise<void>
+  reorder?: (ids: string[]) => void // the level's folders, in their new order
+}) {
+  dragToFolder(event, {
+    from,
+    accepts: (el) => !!el.dataset.dropFolder && canNest(el.dataset.dropFolder),
+    move: (folderId) => nest(folderId!),
+    reorder,
   })
 }
 
@@ -734,15 +812,17 @@ export function dragInQueue(event: ReactPointerEvent<HTMLElement>, video: FeedVi
 // (null: none). toQueue: it can go into the Queue too (dragVideo), and puts it there (before / after:
 // the Queue's videos around the gap), giving the card's id to land on: over its box they open a gap where it would go; over the bar's
 // strip, that lights up like a folder (it goes at the end). toRewatch: the bar has a place for that too.
-// On Rewatch's page it goes onto its folders and the path's. many: several picked go with it
+// On Rewatch's page it goes onto its folders and the path's; reorder: it's one of them, which also changes
+// place among the others (dragShelf). many: several picked go with it
 // (dragPicked): takes = how many a place takes (a lit one says "+3"), along = the other picked rows,
 // faint meanwhile.
-function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, move: moveTo, toQueue, toRewatch, many, onLift }: {
+function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, move: moveTo, toQueue, toRewatch, reorder, many, onLift }: {
   from: string | null
   accepts: (row: HTMLElement) => boolean
   move: (folderId: string | null) => Promise<void>
   toQueue?: (before: string | null, after: string | null) => string
   toRewatch?: () => Promise<void>
+  reorder?: (ids: string[]) => void
   many?: { count: number; takes: (el: HTMLElement) => number; along: HTMLElement[] }
   onLift?: () => void
 }) {
@@ -757,7 +837,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   const opening = restOpens()
   const buttonTakes = (el: HTMLElement) => el.dataset.dropFolder !== undefined && accepts(el) && changesPlace(el)
   // No button or folder it can go to, and not for the Queue or Rewatch: nowhere to go (Watched has no buttons)
-  if (!list || !page || (!toQueue && !toRewatch && ![...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []), ...shelfPlaces(page), ...pathPlaces(page)].some(buttonTakes))) return
+  if (!list || !page || (!toQueue && !toRewatch && !(reorder && shelfPlaces(page).length > 1) && ![...(buttons?.querySelectorAll<HTMLElement>(BUTTON) ?? []), ...shelfPlaces(page), ...pathPlaces(page)].some(buttonTakes))) return
 
   // The Queue, its gap opens there (none while a search finds nothing in it: only the strip then)
   const queueBox = toQueue ? page.querySelector<HTMLElement>(`.${QUEUE_BOX}`) : null
@@ -777,6 +857,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
   let hidePlaces = () => {}
   let withPath = false // the path takes it (Rewatch's page)
   const outline = queueBox && placeOutline(queueBox)
+  let order: ReturnType<typeof shelfOrder> | null = null
 
   // Where it would go in the Queue, the mouse over it: the place it's on (data-queue-group), or
   // anywhere in an empty one
@@ -855,15 +936,17 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const pathTaking = withPath ? thatTake(names, buttonTakes) : []
     const pathName = onPath ? pathNameAt(names, pointerX, pathTaking) : null
     // Rewatch's folders: not under the pinned bar
-    const near = onStrip || pointerY < bottom ? [] : shelfPlaces(page!).filter((el) => isOn(el, pointerX, pointerY, AROUND * currentZoom()) && buttonTakes(el))
-    const shelf = near.find((el) => isOn(el, pointerX, pointerY)) ?? null
+    const onFolders = !onStrip && pointerY >= bottom
+    const among = order?.at(pointerX, pointerY, onFolders)
+    const near = !onFolders ? [] : among ? (among.into ? [among.into] : []) : shelfPlaces(page!).filter((el) => isOn(el, pointerX, pointerY, AROUND * currentZoom()) && buttonTakes(el))
+    const shelf = among ? among.into : near.find((el) => isOn(el, pointerX, pointerY)) ?? null
     // The buttons are pinned over what scrolls under them, the Queue is above them
     const overButtons = !onStrip && onButtons(buttons, pointerX, pointerY)
     const folderList = onStrip ? null : listUnder(buttons, pointerX, pointerY)
     const overQueue = !!queueBox && !onStrip && !overButtons && pointerY < queueBox.getBoundingClientRect().bottom
     if (folderList) scrollLines(folderList, pointerY)
     else if (overQueue) scrollQueue(page!, pointerY)
-    else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? (withPath ? bottom : barPlaces(page!)[0]?.getBoundingClientRect().bottom))
+    else if (!onStrip && !overButtons) edgeScroll(page!, pointerY, buttons?.getBoundingClientRect().bottom ?? (withPath || order ? bottom : barPlaces(page!)[0]?.getBoundingClientRect().bottom))
     const taking = takingButtons(buttons, buttonTakes)
     const button = overButtons ? aimedAt(buttons, pointerX, pointerY, taking) : null
     opening.at(button, !!folderList)
@@ -873,7 +956,8 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     held?.setSmall((overButtons && taking.length > 0) || near.length > 0)
     held?.follow(pointerX, pointerY)
     placeBadge()
-    row.classList.toggle('home', !spot && !over) // its own place outlined: it goes back there
+    if (among) order!.show(over ? null : among.slot)
+    else row.classList.toggle('home', !spot && !over) // its own place outlined: it goes back there
     frame = requestAnimationFrame(tick)
   }
 
@@ -889,6 +973,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     for (const el of many?.along ?? []) el.classList.add('along') // the other picked rows faint
     for (const el of lists) el.classList.add('dragging', 'reordering')
     buttons?.classList.add('dragging')
+    if (reorder) order = shelfOrder(row, buttonTakes)
     withPath = pathPlaces(page!).some(buttonTakes)
     hidePlaces = showBarPlaces({ queue: !!toQueue, rewatch: !!toRewatch, path: withPath })
     underPath(page!)
@@ -916,6 +1001,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
     const toFolder = e?.type === 'pointerup' && !into && !!target && changesPlace(target)
     setOver(null)
     outline?.remove()
+    order?.end()
     row.classList.remove('home')
     badge?.remove()
     for (const el of lists) el.classList.remove('dragging')
@@ -934,7 +1020,7 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       closeGap()
       if (!inBar) hidePlaces()
       const moved = target.matches('.video-bar-place') ? toRewatch!() : moveTo(folderOf(target))
-      landInFolder(row, moved)
+      landInFolder(row, moved, order?.settle)
       if (many) void moved.catch(() => {}).then(() => window.setTimeout(() => many.along.forEach((el) => el.classList.contains('closing') || el.classList.remove('along')), LAND_WAIT_MS))
       return
     }
@@ -956,8 +1042,21 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
       land(queueCard(page!, landOn), held!)
       return
     }
-    closeGap()
-    flushSync(hidePlaces)
+    const ids = e?.type === 'pointerup' ? order?.moved() : null
+    if (ids) {
+      // Drawn in the new order at once, then the slides go (already in place)
+      flushSync(() => {
+        reorder!(ids)
+        hidePlaces()
+        changed({ dropped: true })
+      })
+      list!.classList.remove('reordering')
+      order!.settle()
+    } else {
+      order?.back()
+      closeGap()
+      flushSync(hidePlaces)
+    }
     row.classList.remove('lifted', 'copied')
     land(row.isConnected ? row : null, held!)
   }
@@ -980,8 +1079,9 @@ function dragToFolder(event: ReactPointerEvent<HTMLElement>, { from, accepts, mo
 // Dropped on a folder: its picture goes into the button (flyInto) while its place in the list stays empty,
 // until the list is redrawn. Leaving the list (useListItems shrinks it out: the same element, marked closing),
 // that place closes up. Still shown (All videos, a channel): it comes back there.
+// then: done as that place starts to close up.
 const LAND_WAIT_MS = 100 // the list redraws a few frames after the move is saved (~40 ms in the pane)
-function landInFolder(row: HTMLElement, moved: Promise<void>) {
+function landInFolder(row: HTMLElement, moved: Promise<void>, then?: () => void) {
   let since = 0
   const settle = (now: number) => {
     const leaving = row.classList.contains('closing')
@@ -989,7 +1089,8 @@ function landInFolder(row: HTMLElement, moved: Promise<void>) {
     if (row.isConnected && !leaving && now - since < LAND_WAIT_MS) return void requestAnimationFrame(settle)
     row.classList.remove('lifted', 'copied')
     if (leaving) row.classList.add('sent')
-    else if (row.isConnected) comeBack(row)
+    then?.()
+    if (!leaving && row.isConnected) comeBack(row)
   }
   void moved.catch(() => {}).then(() => requestAnimationFrame(settle))
 }

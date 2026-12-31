@@ -30,3 +30,30 @@ export function flowMoves(widths: number[], from: number, to: number, room: numb
     return { x: now.left - before[i].left, y: (now.row - before[i].row) * rowStep }
   })
 }
+
+// Rewatch's folders (VideoShelves.tsx), one of them dragged among them (videoDrag.ts shelfOrder). slots: the
+// folders' places in their order, place: which one is free now (the others show around it), at: the mouse.
+// Gives the free one from now on, and the folder it would go into: the one shown (its number among the
+// others) whose middle half the mouse is on, if it takes it. Its sides: before or after it. What counts is
+// where they show now, not where they were: the mouse on the free place always means that place.
+export interface Spot { x: number; y: number; width: number; height: number }
+const NEAR = 10 // px over and under a line that still count as on it
+export function shelfSpot(slots: Spot[], place: number, at: { x: number; y: number }, { inColumn, takes }: {
+  inColumn: boolean // the List layout: one under the other
+  takes: (other: number) => boolean
+}): { place: number; into: number | null } | null {
+  let on = -1
+  let nearest = { dx: Infinity, dy: NEAR }
+  slots.forEach((slot, i) => {
+    const dx = Math.max(slot.x - at.x, at.x - slot.x - slot.width, 0)
+    const dy = Math.max(slot.y - at.y, at.y - slot.y - slot.height, 0)
+    if (dy < nearest.dy || (dy === nearest.dy && dx < nearest.dx)) [on, nearest] = [i, { dx, dy }]
+  })
+  if (on < 0) return null // off them all
+  if (on === place) return { place, into: null }
+  const other = on < place ? on : on - 1
+  const slot = slots[on]
+  const part = inColumn ? (at.y - slot.y) / slot.height : (at.x - slot.x) / slot.width
+  if (takes(other) && part > 1 / 4 && part < 3 / 4) return { place, into: other }
+  return { place: part < 1 / 2 ? other : other + 1, into: null }
+}

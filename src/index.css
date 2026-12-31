@@ -17615,7 +17615,7 @@ button.history-row.selected {
 }
 
 .video-shelf-path.dropping > .video-page-name:not(.no-drop),
-.video-shelf-path.dropping > button.video-page-name:not(.no-drop):hover {
+.video-shelf-path.dropping > button.video-page-name:not(.no-drop, .drop-into):hover {
   border-radius: 6px;
   background: color-mix(in srgb, var(--text) 6%, var(--bg));
   color: var(--text);
@@ -17721,6 +17721,11 @@ button.history-row.selected {
 
 .video-list.grid .video-shelf-name > .video-chip-count {
   margin-left: auto;
+}
+
+/* The folders' places are measured from it while one is dragged (videoDrag.ts shelfOrder) */
+.video-shelves {
+  position: relative;
 }
 
 /* The videos right in the folder, under its shelves */
@@ -17968,7 +17973,7 @@ button.history-row.selected {
   transition: width var(--open-small) var(--ease-open);
 }
 
-.video-top-copy .video-row:not(.video-group) .video-text {
+.video-top-copy .video-row:not(.video-group) :is(.video-text, .video-shelf-name) {
   flex: none;
   overflow: clip;
   transition: height var(--open-small) var(--ease-open);
@@ -17988,7 +17993,7 @@ button.history-row.selected {
   width: 110px; /* videoDrag.ts SMALL */
 }
 
-.video-top-copy > .video-row.small:not(.video-group) .video-text {
+.video-top-copy > .video-row.small:not(.video-group) :is(.video-text, .video-shelf-name) {
   height: 0;
 }
 
@@ -18018,8 +18023,13 @@ button.history-row.selected {
   aspect-ratio: auto;
 }
 
-.video-flying > .video-thumb > :not(img, .video-face) {
+.video-flying > .video-thumb > :not(img, .video-face, .video-cover > svg) {
   display: none;
+}
+
+/* An empty folder's icon, no higher than its small picture */
+.video-flying > .video-cover > svg {
+  max-height: 100%;
 }
 
 /* Let go: over the others while it glides into its place */
