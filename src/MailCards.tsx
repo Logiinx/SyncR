@@ -11,13 +11,13 @@ import { lineTime } from './dates'
 import { formatDue } from './reminders'
 import Spinner from './Spinner'
 import CardBar, { LineButtons, type BarButton } from './CardBar'
+import CardTop from './CardTop'
 import { SpecialIcon } from './tabIcons'
 
-// New emails in the desktop pop-up, below the reminders (mockup H, mail-popup-cards.html): a
-// line in the account's color, the sender's first letter in a circle of that color, sender +
-// when, the account (dot + address), the subject (bold until opened), 2 lines of the text. A
-// click on the text opens the mail to read in the pop-up (MailReader.tsx). A flat bar of
-// buttons at the bottom (MailBar). A spinner before the time while a clicked mail is still
+// New emails in the desktop pop-up, below the reminders: the notifications' top (CardTop.tsx) with
+// the sender's first letter in a circle of the account's color (the card's line too), sender + when,
+// the account (dot + address), the subject (bold until opened), 2 lines of the text. A click on the
+// text opens the mail to read in the pop-up (MailReader.tsx). Its buttons at the bottom (MailBar). A spinner before the time while a clicked mail is still
 // loading. Dragged left or right: the actions chosen in Settings → Alerts (MailDrag.tsx); each
 // one takes the card away, like its buttons. Only the newest email gets a card; the older ones
 // are one-line rows below it (MailRow). A sign-in code in the email: its Copy line above the buttons
@@ -50,24 +50,17 @@ function MailCard({ alert, fading, loading, single, onAction, onCopied, onRead }
         style={{ '--card-edge': color, '--account': color } as CSSProperties}
       >
         <button className="reminder-alert-body" onClick={onRead} title={t('Read')}>
-          <span className="mail-card-top">
-            <span className="mail-letter">{firstLetter(alert.from)}</span>
-            <span className="mail-card-who">
-              <span className="mail-card-line">
-                <span className="mail-card-from">{alert.from}</span>
-                <span className="mail-card-time">
-                  {loading && <Spinner size={12} />}
-                  {formatDue(alert.date)}
-                </span>
-              </span>
-              <span className="mail-card-account">
-                <span className="mail-dot" />
-                <span className="mail-alert-account">{alert.account}</span>
-              </span>
-            </span>
-          </span>
-          <span className="mail-card-subject">{alert.subject}</span>
-          {alert.snippet && <span className="reminder-alert-note">{alert.snippet}</span>}
+          <CardTop
+            picture={<span className="mail-letter">{firstLetter(alert.from)}</span>}
+            name={alert.from}
+            title={alert.from}
+            cut
+            time={<>{loading && <Spinner size={12} />}{lineTime(alert.date)}</>}
+            from={<><span className="mail-dot" /><span className="mail-alert-account">{alert.account}</span></>}
+          >
+            <span className="mail-card-subject">{alert.subject}</span>
+            {alert.snippet && <span className="card-text">{alert.snippet}</span>}
+          </CardTop>
         </button>
         {code && <CodeLine code={code} onCopied={onCopied} />}
         <MailBar opened={alert.opened} onAction={onAction} />
@@ -110,7 +103,7 @@ function MailRow({ alert, fading, loading, onAction, onCopied, onRead }: {
           <span className="mail-letter">{firstLetter(alert.from)}</span>
           <span className="card-line-name">{alert.from}</span>
           <span className="card-line-text">{alert.subject}</span>
-          <span className="mail-card-time">
+          <span className="card-time">
             {loading && <Spinner size={12} />}
             {lineTime(alert.date)}
           </span>

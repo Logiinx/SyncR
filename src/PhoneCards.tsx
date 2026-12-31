@@ -3,17 +3,17 @@ import { Check, Clipboard, PhoneIncoming, PhoneOff, Reply, SendHorizontal, Smart
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { plural, t } from './i18n'
 import { ErrorLine } from './ErrorBox'
-import { formatDue } from './reminders'
 import { lineTime } from './dates'
 import { firstLetter } from './MailCards'
 import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
+import CardTop from './CardTop'
 import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { sendFromPopup } from './popupWindow'
 import { clipNoteText, type ClipNote } from './phoneClipboard'
 import { chatId, pressPhoneButton, type ChatMessage, type NoticeButton, type NoticeChat, type PhoneApp, type PhoneNotice } from './phoneNotices'
 
 // The phone's notifications as cards and rows (mockup phone-notifications.html, 1A/1C and 2): the
-// look of the pop-up's email cards (MailCards.tsx). A strip in the app's color (taken from its
+// notifications' top (CardTop.tsx). A strip in the app's color (taken from its
 // icon), the contact's photo or else the app's icon, who + when, the app (small icon + name), the
 // text (a chat app's: its last 4 messages as bubbles, mockup phone-messages.html 6). The newest as
 // a card, the older ones as one-line rows; a click on a row opens it as a card, again closes it.
@@ -220,8 +220,8 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
   )
 }
 
-// The phone is ringing (mockup phone-calls.html, A): who, "Incoming call" in green (another app's
-// call: its icon and name too), a red Decline. Gone once answered, declined or missed (D), never
+// The phone is ringing (mockups phone-calls.html, A, and notifications.html): who, "Incoming call"
+// (another app's call: its icon and name too), a red Decline. Gone once answered, declined or missed (D), never
 // fades. ✕ (pop-up only) hides the card, the phone keeps ringing. Can't be dragged aside: that
 // would look like declining. No Decline when the phone couldn't find it: only who's calling.
 function CallCard({ notice, app, onClose }: { notice: PhoneNotice; app: PhoneApp | undefined; onClose?: () => void }) {
@@ -236,43 +236,34 @@ function CallCard({ notice, app, onClose }: { notice: PhoneNotice; app: PhoneApp
     pressing.current = false
     setFailed(!done)
   }
-  const bar: BarButton[] = [
-    ...(decline ? [{ label: t('Decline'), icon: <PhoneOff size={15} />, danger: true, onClick: () => void press() }] : []),
-    ...(onClose ? [closeButton(onClose)] : []),
-  ]
-  const lone = !decline && !!onClose // nothing but ✕: in the corner
   const name = notice.title || t('Unknown number')
   const named = /\p{L}/u.test(notice.title) // a contact, not a number
   const style = { '--card-edge': 'var(--text-green)', '--account': senderColor(notice.title) } as CSSProperties
   return (
-    <div className={`reminder-alert bar-card phone-card call-card${lone ? ' corner-card' : ''}`} style={style}>
+    <div className="reminder-alert bar-card call-card" style={style}>
       <div className="reminder-alert-body">
-        <span className="mail-card-top">
-          {notice.picture ? (
+        <CardTop
+          picture={notice.picture ? (
             <img className="phone-picture" src={png(notice.picture)} alt="" />
           ) : (
-            <span className={`mail-letter${named ? '' : ' call-card-number'}`}>{named ? firstLetter(notice.title) : <PhoneIncoming size={16} />}</span>
+            <span className={`mail-letter${named ? '' : ' call-card-number'}`}>{named ? firstLetter(notice.title) : <PhoneIncoming size={18} />}</span>
           )}
-          <span className="mail-card-who">
-            <span className="mail-card-line">
-              <span className="mail-card-from" title={name}>{name}</span>
-            </span>
-            <span className="mail-card-account">
-              <span className="call-card-state">
-                <PhoneIncoming size={13} />
-                {t('Incoming call')}
-              </span>
-              {!notice.call?.own && (
-                <>
-                  ·{app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
-                  <span className="mail-alert-account">{app?.name ?? notice.app}</span>
-                </>
-              )}
-            </span>
-          </span>
-        </span>
+          name={name}
+          title={name}
+          cut
+          time={t('Now')}
+          from={!notice.call?.own && (
+            <>
+              {app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
+              <span className="mail-alert-account">{app?.name ?? notice.app}</span>
+            </>
+          )}
+        >
+          <span className="card-text">{t('Incoming call')}</span>
+        </CardTop>
       </div>
-      {lone ? <CornerClose button={closeButton(onClose)} /> : bar.length > 0 && <CardBar buttons={bar} />}
+      {decline && <CardBar buttons={[{ label: t('Decline'), icon: <PhoneOff size={15} />, danger: true, onClick: () => void press() }]} />}
+      {onClose && <CornerClose button={closeButton(onClose)} />}
       {failed && <div className="phone-card-problem"><ErrorLine>{t('Not done on the phone')}</ErrorLine></div>}
     </div>
   )
@@ -286,8 +277,9 @@ export function CallCards({ calls, apps, onClose }: { calls: PhoneNotice[]; apps
 }
 
 // One notification, as a card or a row. The same outer box either way: a row opening into a card
-// stays in place (a removed box slides away: animations.ts, EXITS). The card's bar: Reply (blue),
-// the notification's own buttons ("Mark as read"…), ✕; a row: Reply and ✕ as icons (Reply opens
+// stays in place (a removed box slides away: animations.ts, EXITS). The card's buttons: Reply (blue),
+// the notification's own ("Mark as read"…), and ✕ in the corner, not while a reply is typed (it has a
+// ✕ of its own, and the text would be lost); a row: Reply and ✕ as icons (Reply opens
 // it as a card with the box open). A chat's notification in the 📱 list: a click on its row, or on
 // its card's top (even the newest), opens the chat instead (`onClick` set by PhoneCards).
 function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClick }: {
@@ -324,38 +316,35 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
           <Picture picture={notice.picture} app={app} appId={notice.app} />
           <span className="card-line-name" title={name}>{name}</span>
           <span className="card-line-text" title={line}>{line}</span>
-          <span className="mail-card-time">{lineTime(notice.time)}</span>
+          <span className="card-time">{lineTime(notice.time)}</span>
         </button>
         <LineButtons buttons={[...replyButton, close]} />
       </div>
     )
   const top = (
-    <>
-      <span className="mail-card-top">
-        <Picture picture={notice.picture} app={app} appId={notice.app} />
-        <span className="mail-card-who">
-          <span className="mail-card-line">
-            <span className="mail-card-from" title={name}>{name}</span>
-            <span className="mail-card-time">{formatDue(notice.time)}</span>
-          </span>
-          <span className="mail-card-account">
-            {notice.picture && app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
-            <span className="mail-alert-account">{app?.name ?? notice.app}</span>
-          </span>
-        </span>
-      </span>
-      {chat ? <CardBubbles chat={chat} /> : notice.lines.length > 0 && <span className="phone-card-text">{notice.lines.join('\n')}</span>}
-    </>
+    <CardTop
+      picture={<Picture picture={notice.picture} app={app} appId={notice.app} />}
+      name={name}
+      title={name}
+      cut
+      time={lineTime(notice.time)}
+      from={
+        <>
+          {notice.picture && app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
+          <span className="mail-alert-account">{app?.name ?? notice.app}</span>
+        </>
+      }
+    >
+      {chat ? <CardBubbles chat={chat} /> : notice.lines.length > 0 && <span className="card-text phone-card-text">{notice.lines.join('\n')}</span>}
+    </CardTop>
   )
   const bar: BarButton[] = [
     ...replyButton,
     ...notice.buttons.filter((button) => !button.reply).map((button) => ({ label: button.title, onClick: () => void press(button) })),
-    close,
   ]
-  // Nothing but ✕: no bar, the ✕ in the corner (CornerClose)
-  const lone = bar.length === 1
+  const typing = replying && reply
   return (
-    <div className={`reminder-alert bar-card phone-card${lone ? ' corner-card' : ''}${fading ? ' fading' : ''}`} style={style}>
+    <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={style}>
       {onClick ? (
         <button className="reminder-alert-body" onClick={onClick}>
           {top}
@@ -363,14 +352,13 @@ function PhoneItem({ notice, app, card, fading, replying, onReply, close, onClic
       ) : (
         <div className="reminder-alert-body">{top}</div>
       )}
-      {replying && reply ? (
+      {typing ? (
         <ReplyBox onSend={(text) => pressPhoneButton(notice.key, reply.index, text)} onClose={() => onReply(false)} />
-      ) : lone ? (
-        <CornerClose button={close} />
       ) : (
         <>
-          <CardBar buttons={bar} />
+          {bar.length > 0 && <CardBar buttons={bar} />}
           {failed && <div className="phone-card-problem"><ErrorLine>{t('Not done on the phone')}</ErrorLine></div>}
+          <CornerClose button={close} />
         </>
       )}
     </div>
@@ -509,20 +497,11 @@ export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCan
         <Smartphone size={14} />
         {t('Phone pop-up · drag me')}
       </div>
-      <div className="reminder-alert bar-card phone-card" style={style}>
+      <div className="reminder-alert bar-card" style={style}>
         <div className="reminder-alert-body">
-          <span className="mail-card-top">
-            <span className="mail-letter">{firstLetter(name)}</span>
-            <span className="mail-card-who">
-              <span className="mail-card-line">
-                <span className="mail-card-from">{name}</span>
-              </span>
-              <span className="mail-card-account">
-                <span className="mail-alert-account">{t('Phone')}</span>
-              </span>
-            </span>
-          </span>
-          <span className="phone-card-text">{t('Drag this frame where the phone’s notifications should show, then click Done.')}</span>
+          <CardTop picture={<span className="mail-letter">{firstLetter(name)}</span>} name={name} from={t('Phone')}>
+            <span className="card-text">{t('Drag this frame where the phone’s notifications should show, then click Done.')}</span>
+          </CardTop>
         </div>
         <CardBar buttons={[{ label: t('Cancel'), icon: <X size={15} />, onClick: onCancel }, { label: t('Done'), icon: <Check size={15} />, primary: true, onClick: onDone }]} />
       </div>

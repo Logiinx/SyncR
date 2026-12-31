@@ -4,6 +4,7 @@ import { plural, t } from './i18n'
 import { ErrorLine } from './ErrorBox'
 import { ArrowLeft, Bell, Check, ChevronDown, Clock, KeyRound, TrendingDown } from 'lucide-react'
 import CardBar from './CardBar'
+import CardTop, { CardIcon } from './CardTop'
 import { openAlertEvent, runAction, useChime, useDueReminders, type DueItem, type ReminderAction } from './dueReminders'
 import { useMailAlerts, useMailCheck } from './mailAlerts'
 import { useVideoAlerts } from './videoAlerts'
@@ -19,7 +20,7 @@ import { useQueuedNote } from './queuedNote'
 import { usePhonePopped } from './phoneNotices'
 import { useClipNote } from './phoneClipboard'
 import { useReceivedCount } from './phoneReceived'
-import { formatDue } from './reminders'
+import { dueTime } from './reminders'
 import { eventColor } from './calendarEvents'
 import { isPcApp } from './platform'
 import { alertTime } from './eventAlerts'
@@ -27,7 +28,7 @@ import { fillIn } from './richText'
 import { postponeUntil, readPostpone, type PostponeRule } from './postponeTime'
 import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, usePostponeChoices } from './postponeChoices'
 
-// One due event alert: a strip in the event's color (none: the accent), time, title, note. A click on the text
+// One due event alert (CardTop.tsx): a bell in the event's color (none: blue), title, time, note. A click on the text
 // opens the event in SyncR (a price alert: its game). Its buttons (CardBar.tsx): Done (the main one),
 // Postpone; a price alert on the PC: also Not cheap enough (priceWatch.ts notCheapEnough; PC only,
 // user 2026-12-14: it wouldn't fit beside Wrong key on a phone, which has no tooltips), a key's also
@@ -43,14 +44,12 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
   return (
     <div className="reminder-alert bar-card" style={color ? ({ '--card-edge': color } as CSSProperties) : undefined}>
       <button className="reminder-alert-body" onClick={() => onAction('open')} title={t('Show in SyncR')}>
-        <span className="reminder-alert-due">
-          <Bell size={12} /> {formatDue(item.time, item.allDay)}
-        </span>
-        <span className="reminder-alert-text">{item.text}</span>
-        {item.note && <span className="reminder-alert-note">{item.note}</span>}
-        {item.notMoved && (
-          <span className="reminder-alert-warning">{t('Postponed in SyncR only: Google Calendar couldn’t be reached.')}</span>
-        )}
+        <CardTop picture={<CardIcon><Bell size={18} /></CardIcon>} name={item.text} time={dueTime(item.time, item.allDay)}>
+          {item.note && <span className="card-text">{item.note}</span>}
+          {item.notMoved && (
+            <span className="reminder-alert-warning">{t('Postponed in SyncR only: Google Calendar couldn’t be reached.')}</span>
+          )}
+        </CardTop>
       </button>
       {item.elsewhere ? (
         <div className="reminder-alert-elsewhere">

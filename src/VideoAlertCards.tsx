@@ -1,28 +1,28 @@
 import { useEffect, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, List, ListPlus, ListStart, Play, X } from 'lucide-react'
-import CardBar, { LineButtons, type BarButton } from './CardBar'
+import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
+import CardTop from './CardTop'
+import { lineTime } from './dates'
 import { DISMISS_SIDES, DragRow } from './MailDrag'
 import { useCardPieces } from './videoCards'
 import { VideoCardContent } from './VideoHoverCard'
 import { db, type VideoRow } from './db'
 import { plural, t } from './i18n'
-import { formatDue } from './reminders'
 import { QUEUED_FADE_SECONDS, type QueuedNote } from './queuedNote'
 import { usePopupCardSize, type VideoAlert } from './videoAlerts'
 import VideoLogo, { SmallPicture } from './VideoLogo'
 import { videoClock } from './videoPositions'
-import { realPicture } from './videoPicture'
 import { shortTitle } from './videoShortTitle'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
 
 // New videos of bell channels in the desktop pop-up (videoAlerts.ts), below the emails. The same
 // card as an email's, with a strip in the site's color, in one of two sizes (Video settings):
 // Large = VideoCardContent (VideoHoverCard.tsx: big picture, whole title, channel, day, and views
-// and likes unless the hover cards' checkbox is off); Compact = the site's logo + when it was found + the
-// channel, then a small picture beside the title and length. A click on it plays it (SyncR's
-// player); a bar at the bottom (CardBar, like the emails'): ▶ Watch · Add to queue · ✕ (the card
-// goes, the video stays in To watch). Like the emails (mockup A + B, video-popup-cards.html), only
+// and likes unless the hover cards' checkbox is off); Compact = the notifications' top (CardTop.tsx):
+// a small picture with its length, the title, when it was found, the channel. A click on it plays it
+// (SyncR's player); its buttons at the bottom (CardBar, like the emails'): ▶ Watch · Add to queue; ✕
+// in the corner, on a Large card's picture (the card goes, the video stays in To watch). Like the emails (mockup A + B, video-popup-cards.html), only
 // the newest video gets the card; older ones are one-line rows below it (VideoRow), under a
 // "N new videos · Show in the Video tab" head. They fade like emails (ReminderPopup.tsx); dragged
 // aside (cards and rows, and "Added to queue") = Dismiss, like the emails' drag (MailDrag.tsx).
@@ -74,30 +74,34 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
           </button>
         ) : (
           <button className="reminder-alert-body" onClick={() => onAction('video-play')} title={t('Watch')}>
-            <span className="reminder-alert-due">
-              <VideoLogo platform={video.platform} /> {formatDue(alert.at)} · <span className="mail-alert-account" title={channel}>{channel}</span>
-            </span>
-            <span className="video-alert-main">
-              {(realPicture(video.thumbnail) || channelIcon) && <SmallPicture className="video-alert-thumb" thumbnail={video.thumbnail} channelIcon={channelIcon} platform={video.platform} />}
-              <span className="video-alert-text">
-                <span className="reminder-alert-text" title={video.title}>{shortTitle(video)}</span>
-                {video.duration > 0 && <span className="reminder-alert-note">{videoClock(video.duration)}</span>}
-              </span>
-            </span>
+            <CardTop
+              picture={
+                <span className="card-video">
+                  <SmallPicture className="video-alert-thumb" thumbnail={video.thumbnail} channelIcon={channelIcon} platform={video.platform} />
+                  {video.duration > 0 && <span className="video-duration">{videoClock(video.duration)}</span>}
+                </span>
+              }
+              name={shortTitle(video)}
+              title={video.title}
+              time={lineTime(alert.at)}
+            >
+              <span className="card-text">{channel}</span>
+            </CardTop>
           </button>
         )}
         <CardBar buttons={videoButtons(onAction)} />
+        <CornerClose button={dismissButton(onAction)} />
       </div>
     </DragRow>
   )
 }
 
-// A new video's 3 actions: the card's bar, also the icons of a row
+// A new video's actions: the card's buttons and its corner ✕, also the icons of a row
 const videoButtons = (onAction: (action: VideoAlertAction) => void): BarButton[] => [
   { label: t('Watch'), icon: <Play size={15} />, primary: true, onClick: () => onAction('video-play') },
   { label: t('Add to queue'), icon: <ListPlus size={15} />, onClick: () => onAction('video-queue') },
-  { label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: () => onAction('video-close') },
 ]
+const dismissButton = (onAction: (action: VideoAlertAction) => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, onClick: () => onAction('video-close') })
 
 // An older video, as one line below the newest one's card (like an email's row): a small
 // picture, the channel (semi-bold), the title (dim), then the card's 3 actions as icons. The
@@ -115,7 +119,7 @@ function VideoRow({ shown: { video, channel, channelIcon }, fading, onAction }: 
           <span className="card-line-name" title={channel}>{channel}</span>
           <span className="card-line-text" title={video.title}>{shortTitle(video)}</span>
         </button>
-        <LineButtons buttons={videoButtons(onAction)} />
+        <LineButtons buttons={[...videoButtons(onAction), dismissButton(onAction)]} />
       </div>
     </DragRow>
   )

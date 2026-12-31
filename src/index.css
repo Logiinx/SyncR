@@ -14,6 +14,7 @@
   --border-strong: #3a3a3a; /* where --border barely shows (raised backgrounds), table cells, slider track */
   --text: #e4e4e4;
   --text-dim: #808080;
+  --text-soft: #a6a6a6; /* a notification's text: between its bright name and its dim time */
   --text-faint: #4a4a4a; /* much dimmer than --text-dim: the 📱 button while the phone isn't connected */
   --text-off: #5c5c5c; /* a setting that can't be used right now: its name (descriptions --text-faint) */
   --accent: #2d4f7c;
@@ -801,33 +802,6 @@ button {
   text-overflow: ellipsis;
 }
 
-/* Files from the phone in the pop-up (ReceivedCards.tsx; mockup phone-send.html 2B): under the
-   phone card's top, how far it is (+ the send rows' bar) or where it went; failed = red */
-.received-line {
-  display: block;
-  margin-top: 8px;
-  overflow: hidden;
-  color: var(--text-dim);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.received-line.failed {
-  white-space: normal;
-}
-
-.received-card .phone-send-bar {
-  display: block;
-  margin-top: 8px;
-}
-
-/* Coming in: the bar holds only ✕ (cancel), at its right end */
-.received-card > .card-bar > .card-bar-end:only-child {
-  margin-left: auto;
-}
-
 /* A chat read on the phone (no notification there now): no color strip, its name dim, not bold */
 .reminder-alert.card-line.phone-chat-read .card-line-name {
   color: var(--text-dim);
@@ -1012,6 +986,11 @@ button {
   height: 22px;
 }
 
+.card-top :is(.mail-letter, .phone-picture) {
+  width: 38px;
+  height: 38px;
+}
+
 .phone-app-icon {
   flex-shrink: 0;
   width: 14px;
@@ -1019,32 +998,15 @@ button {
   border-radius: 3px;
 }
 
-/* The newest card's top can't be clicked: a box, not a button, so it needs a button's sizing */
-.phone-card > div.reminder-alert-body {
-  box-sizing: border-box;
-}
-
-/* A ringing call (CallCard in PhoneCards.tsx). Only ✕, in the corner: a long name stops before it. */
-.call-card-state {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-green);
-}
-
 .phone-drop > * + .call-card {
   border-top: 1px solid var(--border);
 }
 
-/* No photo, no name: a plain circle instead of a colored letter */
+/* A ringing call (CallCard in PhoneCards.tsx) with no photo and no name: a plain circle instead of a
+   colored letter */
 .mail-letter.call-card-number {
   background: var(--border-strong);
   color: var(--text);
-}
-
-.phone-card.call-card.corner-card > .reminder-alert-body {
-  padding-right: 36px;
 }
 
 /* A chat app's card: its last 4 messages as the chat view's bubbles, each 4 lines at most */
@@ -1052,7 +1014,6 @@ button {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 8px;
 }
 
 .phone-card-chat .phone-bubble-text {
@@ -1063,15 +1024,8 @@ button {
 }
 
 /* The text: a chat's last 3 messages, one per line; long ones wrap, 8 lines at most */
-.phone-card-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
+.card-text.phone-card-text {
   -webkit-line-clamp: 8;
-  overflow: hidden;
-  margin-top: 8px;
-  font-size: 14px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* Reply (mockup 2.2): a field + Send + ✕ in the bar's place. The field grows with its text up to
@@ -2875,17 +2829,134 @@ button {
   overflow-wrap: anywhere;
 }
 
-/* The note: 3 lines at most (the whole note is in the event's preview) */
-.reminder-alert-note {
+/* A notification's top, the same on every kind (CardTop.tsx; user 2026-12-31, mockup notifications.html,
+   E): a 38 px picture, then the name with the time on its right, a small line, the text */
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.card-top > :first-child {
+  margin-top: 1px; /* a name and one line of text beside it: in its middle */
+}
+
+/* The icon of a card about no one, in the card's color (--card-edge) */
+.card-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--card-edge, var(--link)) 18%, transparent);
+  color: var(--card-edge, var(--link));
+}
+
+.card-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.card-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty; /* not one short word alone on its last line */
+}
+
+.card-name.cut {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Also a one-line row's */
+.card-time {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.card-from {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.card-from + * {
+  margin-top: 5px;
+}
+
+/* 3 lines at most (an event's whole note is in its preview) */
+.card-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  margin-top: 2px;
-  color: var(--text-dim);
+  color: var(--text-soft);
   font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* How far something is (a file coming in, an upload): its numbers change, the card keeps its height */
+.card-text.one-line {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card-top .phone-send-bar {
+  display: block;
+  margin-top: 8px;
+}
+
+/* Its Cancel: as wide as its word, at the right end */
+.under-way > .card-bar > button {
+  flex: none;
+  margin-left: auto;
+  padding: 0 16px;
+}
+
+/* A new video's picture, its length on it */
+.card-video {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.card-video .video-alert-thumb {
+  width: 100px;
+  border-radius: 6px;
+}
+
+.card-video .video-duration {
+  right: 3px;
+  bottom: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
 }
 
 .reminder-alert-warning {
@@ -3056,8 +3127,9 @@ button {
 }
 
 .bar-card > .reminder-alert-body {
+  box-sizing: border-box; /* also when it can't be clicked: a box then, not a button */
   margin: 0;
-  padding: 12px 14px 12px 15px;
+  padding: 12px 14px 12px 18px;
   border-radius: 0;
 }
 
@@ -3070,18 +3142,12 @@ button {
 }
 
 /* 2 lines of the mail's text; 4 when it's the only email (often enough not to open it) */
-.mail-card .reminder-alert-note {
+.mail-card .card-text {
   -webkit-line-clamp: 2;
 }
 
-.mail-card.single .reminder-alert-note {
+.mail-card.single .card-text {
   -webkit-line-clamp: 4;
-}
-
-.mail-card-top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 /* The sender's first letter in a circle of the account's color */
@@ -3099,47 +3165,6 @@ button {
   font-weight: 600;
 }
 
-.mail-card-who {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.mail-card-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.mail-card-from {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.mail-card-time {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
-.mail-card-account {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
 .mail-dot {
   flex-shrink: 0;
   width: 7px;
@@ -3149,8 +3174,7 @@ button {
 }
 
 .mail-card-subject {
-  margin-top: 8px;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -3308,27 +3332,21 @@ button {
   color: var(--error);
 }
 
-/* A card with only ✕ (CornerClose in CardBar.tsx: the mouse battery card, a phone notification
-   without buttons): no bar, the ✕ in its top-right corner, there only while the mouse is on the
-   card (user 2026-12-16, mockup popup-lone-done.html C). The text keeps room for it. */
-.corner-card > .reminder-alert-body {
-  padding-right: 36px;
-  padding-bottom: 12px;
-}
-
+/* A card's ✕ (CornerClose in CardBar.tsx) in its top-right corner, there only while the mouse is on the
+   card, in the time's place (user 2026-12-31, mockup notifications.html): centered on the name's line,
+   the icon's right edge on the time's (14 px in) */
 .card-corner-close {
   position: absolute;
-  /* Centered on the card's first line, the icon's right edge on the text's (14 px in) */
-  top: 8px;
-  right: 10px;
+  top: 10px;
+  right: 9px;
   display: flex;
-  padding: 4px;
+  padding: 5px;
   border-radius: 6px;
   color: var(--text-dim);
   visibility: hidden;
 }
 
-.corner-card:hover > .card-corner-close,
+.bar-card:hover > .card-corner-close,
 .card-corner-close:focus-visible {
   visibility: visible;
 }
@@ -3338,18 +3356,25 @@ button {
   color: var(--text);
 }
 
-/* A phone card keeps no room for it (its time stays lined up with other cards'): while the ✕
-   shows, it takes the time's place (user 2026-12-16) */
-.phone-card.corner-card > .reminder-alert-body {
-  padding-right: 14px;
-}
-
-.phone-card .card-corner-close {
-  top: 11px;
-}
-
-.phone-card.corner-card:is(:hover, :has(.card-corner-close:focus-visible)) .mail-card-time {
+.bar-card:has(> .card-corner-close):is(:hover, :has(> .card-corner-close:focus-visible)) .card-time {
   visibility: hidden;
+}
+
+/* A Large video card has no time there: on its picture's corner, dark to show over any picture */
+.video-alert-large ~ .card-corner-close {
+  top: 18px;
+  right: 20px;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+}
+
+.video-alert-large ~ .card-corner-close:hover {
+  background: rgb(0 0 0 / 90%);
+}
+
+/* No picture at all: the title stops before it */
+.video-alert-large > .video-card-title:first-child {
+  padding-right: 32px;
 }
 
 /* An older email or video as one line below the newest one's card (MailRow in MailCards.tsx,
@@ -4062,7 +4087,7 @@ button {
   text-align: left;
 }
 
-/* The answer, in its color; in a card, with its shield */
+/* The answer, in its color */
 .virustotal-answer {
   display: flex;
   align-items: flex-start;
@@ -4148,23 +4173,6 @@ button {
 
 .virustotal .error-box {
   margin: 0;
-}
-
-/* Its cards in the pop-up (VirusTotalPopup.tsx, mockup virustotal-files.html 2A): an upload's Cancel sits at the
-   right end of its bar */
-.virustotal-part {
-  font-variant-numeric: tabular-nums;
-}
-
-.virustotal-upload .phone-send-bar {
-  display: block;
-  margin-top: 8px;
-}
-
-.virustotal-upload > .card-bar > button {
-  flex: none;
-  margin-left: auto;
-  padding: 0 16px;
 }
 
 .popup-page body {

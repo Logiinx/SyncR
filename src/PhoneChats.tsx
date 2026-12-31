@@ -49,7 +49,7 @@ function ChatRow({ chat, app, onOpen }: { chat: KeptChat; app: PhoneApp | undefi
         <Picture picture={chat.picture} app={app} appId={chat.app} />
         <span className="card-line-name" title={chat.title || app?.name}>{chat.title || app?.name}</span>
         <span className="card-line-text" title={text}>{text}</span>
-        {last && <span className="mail-card-time">{lineTime(last.time)}</span>}
+        {last && <span className="card-time">{lineTime(last.time)}</span>}
       </button>
     </div>
   )

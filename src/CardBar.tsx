@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 // the same on every kind and under an email being read (MailReader.tsx): boxes with an icon and a
 // word, together as wide as the card, the main one soft blue (`primary`), the others gray, a call's
 // Decline soft red (`danger`). The last one can be a narrow icon at the right end (`end`): the email's
-// trash (red under the mouse) or a video's ✕. A narrow icon can also start them (`end: 'back'`: the
+// trash (red under the mouse) or the Queue card's ✕ (the others have theirs in the corner: CornerClose). A narrow icon can also start them (`end: 'back'`: the
 // Postpone choices' way back), or be a plain action at the end (`end: 'icon'`: a key price alert's
 // Wrong key, its words in the tooltip).
 export interface BarButton {
@@ -49,9 +49,9 @@ export default function CardBar({ buttons }: { buttons: BarButton[] }) {
   )
 }
 
-// A card whose only button would close it (the mouse battery card, a phone notification without
-// buttons of its own): no bar, a small ✕ in its top-right corner, shown while the mouse is on the
-// card (user 2026-12-16, mockup popup-lone-done.html C). The card gets `corner-card` (room for it).
+// The ✕ that closes a card: small, in its top-right corner, shown while the mouse is on the card, in the
+// time's place (user, 2026-12-31, mockup notifications.html; on a Large video card, on its picture). Not
+// on an email or a reminder: one of their buttons already does it.
 export function CornerClose({ button }: { button: BarButton }) {
   return (
     <button className="card-corner-close" onClick={button.onClick} title={button.title ?? button.label} aria-label={button.label}>

@@ -2,16 +2,17 @@ import type { CSSProperties, ReactNode } from 'react'
 import { percentText, t } from './i18n'
 import { Fan, Mouse, X } from 'lucide-react'
 import { CornerClose } from './CardBar'
+import CardTop, { CardIcon } from './CardTop'
+import { lineTime } from './dates'
 import { CLOSE_SIDES, DragRow } from './MailDrag'
-import { formatDue } from './reminders'
 import { PURIFIER_NAME } from './airPurifier'
 import type { LowAlert } from './mouseBattery'
 import type { FilterAlert } from './filterAlert'
 
 // The low-level warnings in the desktop pop-up, between the reminders and the emails: the mouse
 // battery's (mouseBattery.ts decides when) and the air purifier filter's (filterAlert.ts). The same
-// card as an email's: a red line (like the taskbar's red number), when + which device, the percent.
-// A click on the text opens its settings; the ✕ in its corner (shown while the mouse is on it) or
+// card as the others (CardTop.tsx), in red (like the taskbar's red number): the percent, when, which
+// device. A click on the text opens its settings; the ✕ in its corner (shown while the mouse is on it) or
 // dragging it aside closes it (user 2026-12-16; it was a bar with one Done). It can fade like an
 // email (ReminderPopup.tsx).
 function LowCard({ icon, at, device, title, text, fading, onOpen, onDone }: {
@@ -26,12 +27,11 @@ function LowCard({ icon, at, device, title, text, fading, onOpen, onDone }: {
 }) {
   return (
     <DragRow className="drag-card" sides={CLOSE_SIDES} unread={false} leaves={() => true} onDrag={() => onDone()}>
-      <div className={`reminder-alert bar-card corner-card${fading ? ' fading' : ''}`} style={{ '--card-edge': 'var(--text-red)' } as CSSProperties}>
+      <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': 'var(--text-red)' } as CSSProperties}>
         <button className="reminder-alert-body" onClick={onOpen} title={title}>
-          <span className="reminder-alert-due">
-            {icon} {formatDue(at)} · {device}
-          </span>
-          <span className="reminder-alert-text battery-percent">{text}</span>
+          <CardTop picture={<CardIcon>{icon}</CardIcon>} name={<span className="battery-percent">{text}</span>} time={lineTime(at)}>
+            <span className="card-text">{device}</span>
+          </CardTop>
         </button>
         <CornerClose button={{ label: t('Close'), icon: <X size={15} />, onClick: onDone }} />
       </div>
@@ -51,7 +51,7 @@ type CardProps = { fading: boolean; onOpen: () => void; onDone: () => void }
 export function BatteryCard({ alert, ...rest }: CardProps & { alert: LowAlert }) {
   return (
     <LowCard
-      icon={<Mouse size={12} />}
+      icon={<Mouse size={18} />}
       at={alert.at}
       device={t('Teevolution Terra Pro')}
       title={t('Mouse battery')}
@@ -64,7 +64,7 @@ export function BatteryCard({ alert, ...rest }: CardProps & { alert: LowAlert })
 export function FilterCard({ alert, ...rest }: CardProps & { alert: FilterAlert }) {
   return (
     <LowCard
-      icon={<Fan size={12} />}
+      icon={<Fan size={18} />}
       at={alert.at}
       device={PURIFIER_NAME}
       title={t('Air purifier')}

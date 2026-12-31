@@ -12,7 +12,7 @@ import type { PhoneNotice } from './phoneNotices'
 import type { Received } from './phoneReceived'
 import { sendFromPopup } from './popupWindow'
 import type { QueuedNote } from './queuedNote'
-import { formatDue } from './reminders'
+import { dueTime } from './reminders'
 import type { VideoAlert } from './videoAlerts'
 import type { VirusTotalCard } from './virustotalCards'
 
@@ -54,7 +54,7 @@ export default function LockedCards({ due = [], battery, filter, mails = [], vid
       icon: Bell,
       color: 'var(--text-yellow)',
       text: t('Reminder'),
-      time: item.allDay ? formatDue(item.time, true) : lineTime(item.time),
+      time: dueTime(item.time, item.allDay),
     })),
     battery && { key: 'battery', icon: Mouse, color: 'var(--text-red)', text: lowText(battery), time: lineTime(battery.at) },
     filter && { key: 'filter', icon: Fan, color: 'var(--text-red)', text: filterText(filter), time: lineTime(filter.at) },
@@ -114,7 +114,7 @@ export default function LockedCards({ due = [], battery, filter, mails = [], vid
         <button key={key} className="reminder-alert locked-line" style={{ '--card-edge': color } as CSSProperties} onClick={unlock}>
           <Icon size={16} />
           <span className="locked-line-text" title={text}>{text}</span>
-          {time && <span className="mail-card-time">{time}</span>}
+          {time && <span className="card-time">{time}</span>}
         </button>
       ))}
       <div className="locked-foot">
