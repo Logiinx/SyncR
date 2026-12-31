@@ -3242,6 +3242,13 @@ button {
   font-weight: 600;
 }
 
+/* The main one lights up in its own color, like the red ones, the plain ones in gray (user 2026-12-31,
+   mockup notifications-hover.html, A); a code's icon just copied: in green */
+.card-bar .primary:hover,
+.card-line-button.primary:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
 .card-bar .danger {
   color: var(--error);
   font-weight: 600;
