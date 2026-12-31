@@ -15,7 +15,7 @@ import { CHANNEL_LIST, useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
 import { cardWait, LIST_PIECES, useCardDelay, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
-import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, type FeedVideo } from './video'
+import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, watchAgain, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import ErrorBox from './ErrorBox'
 import { openSettings } from './openSettings'
@@ -46,8 +46,9 @@ import { useMoments } from './videoMoments'
 import { VideoChip, VideoChips } from './VideoChips'
 import { VideoFaces, type Face } from './VideoFaces'
 import VideoPickList, { type PickLine } from './VideoPickList'
+import { ShelfPath, ShelfRow } from './VideoShelves'
 
-type List = 'towatch' | 'watched'
+type List = 'towatch' | 'rewatch' | 'watched'
 
 // Videos found since the tab last showed: marked as shown right away, which gives older ones (found
 // before foundAt existed) their week of "New" from now. Until then `fresh` tags them (tagNew).
@@ -104,6 +105,9 @@ const FILTER_KEY = 'syncr.video.filter'
 // The channel picked beside the folders: all of them again after a restart, or videos would seem lost
 const CHANNEL_KEY = 'syncr.video.channel'
 write(CHANNEL_KEY, '')
+
+// What the list shows for a folder (storedFilter, shelf)
+const folderKey = (id: string) => (id === REWATCH ? 'rewatch' : id === MUSIC ? 'music' : `f:${id}`) // i18n-ok
 
 // Grid or list, this PC only; a switch in the bar like Games' Covers / List (user, 2026-11-19)
 type ListLayout = 'list' | 'grid'
@@ -264,8 +268,8 @@ function PlaylistRow({ playlist, episodes, inRewatch, isNew, onOpen, onMenu }: {
 
 // One video: a click opens it in the player window and marks it as opened; it stays in To watch
 // until it's ticked. A video that's gone can't be opened, only removed from the list. In a playlist
-// (playlistId): the next one follows at its end and it can't be moved to a folder. In a playlist or
-// in Rewatch (kept), it stays there grayed once watched. In Rewatch: when it was last watched.
+// (playlistId): the next one follows at its end and it can't be moved to a folder. In a playlist or a
+// channel's latest (kept), it stays there grayed once watched. In Rewatch, never grayed: when it was last watched.
 // Beside the picture: title (2 lines), then the channel's picture beside its name and the line with
 // the date and extras; the row is as high as its picture. New: a blue dot after the date, not once started (its bar shows it). In the
 // Queue group (queued: that group's id): a card, dragged only to change its place in the Queue: its
@@ -381,7 +385,8 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
     : undefined
   const dateLine = (
     <span className="video-meta">
-      <span className="video-date">{videoDay(video)}</span>
+      {/* A tile has no room for both: when it was last watched (Rewatch), its card has the date */}
+      {!(tile && showLastWatched) && <span className="video-date">{videoDay(video)}</span>}
       {place && <span className="video-place">{place}</span>}
       {video.gone && <span className="video-extra">{t('No longer available')}</span>}
       {showLastWatched && <span className="video-extra">{lastWatchedText(video.watchedAt!)}</span>}
@@ -668,20 +673,31 @@ function VideoView() {
   // A channel's page showing its latest videos (videoChannel.ts), over what was picked
   const { channel: shownLatest, back: cameFrom, latest } = useShownChannel()
   const latestVideos = useLatestVideos(shownLatest, latest, feed)
-  // What To watch's buttons picked: all, new, sort (no folder), rewatch, music, f:<folder>,
-  // p:<playlist>. One that's gone: All.
+  // What To watch's buttons picked: all, new, sort (no folder), music, f:<folder>, p:<playlist>. One
+  // that's gone, or in Rewatch: All.
   const [storedFilter, storeFilter] = useLocalState(FILTER_KEY, 'all')
+  // Where Rewatch's page is (user, 2026-12-31): rewatch (its top), f:<folder> or p:<playlist> in it
+  const [shelf, setShelf] = useState('rewatch')
   // Only this channel's videos in the list (channelKey, '' = all), whatever the button picked (user,
   // 2026-12-27). One with nothing left there: all again.
   const [storedChannel, storeChannel] = useLocalState(CHANNEL_KEY, '')
-  // Any other list or line picked closes the channel's page
+  // Any other list or line picked closes the channel's page. Rewatch's search is its own: it goes when
+  // its page opens or closes, or another of its folders does.
   const setList = (to: List) => {
     hideChannel()
+    if ((to === 'rewatch') !== (pickedList === 'rewatch')) setSearch(null)
     storeList(to)
   }
+  // Shows a folder, a playlist or a button's videos, on the page it's on: Rewatch's or To watch
   const setFilter = (to: string) => {
-    hideChannel()
-    storeFilter(to)
+    if (!ofRewatchPage(to)) {
+      setList('towatch')
+      storeFilter(to)
+      return
+    }
+    setList('rewatch')
+    setShelf(to)
+    setSearch(null)
   }
   // The list open under the channels' magnifier or Playlists (VideoPickList)
   const [picking, setPicking] = useState<{ kind: 'channels' | 'playlists'; under: DOMRect } | null>(null)
@@ -770,27 +786,23 @@ function VideoView() {
   // A follow that was just removed: back to all of them. Only Watched has the follow list now
   // (To watch has its buttons).
   const shownChannel = list === 'watched' && listFollows?.some((follow) => follow.id === channel) ? channel : 'all'
-  const videos = (list === 'towatch' ? feed?.toWatch : feed?.watched)?.filter((video) => shownChannel === 'all' || video.followId === shownChannel)
+  const videos = (list === 'towatch' ? feed?.toWatch : list === 'rewatch' ? feed?.rewatch : feed?.watched)?.filter((video) => shownChannel === 'all' || video.followId === shownChannel)
   const listRef = useRef<HTMLElement>(null) // the list, or To watch's Queue and buttons with it
   const toc = list === 'towatch' // the Queue, the folder buttons (folderButtons) and filteredRows
+  const shelves = list === 'rewatch' // Rewatch's page: its folders like shelves (shelfRows)
   // The list loading counts as a change all at once too: its rows don't grow in when the tab opens
   // (which also put the remembered scroll back to the top, the page being short meanwhile)
   // A drop into or out of the Queue too: its rows are already in place (videoDrag.ts)
   const queueDrops = useQueueDrops()
   const videoLifted = useVideoLifted()
   const latestKey = shownLatest ? channelKey(shownLatest) : ''
-  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${storedChannel} ${latestKey} ${latestVideos?.length} ${!!feed} ${queueDrops} ${layout} ${groupBy} ${query}`) // a search shows its rows at once
+  useListItems(listRef, `${list} ${shownChannel} ${storedFilter} ${shelf} ${storedChannel} ${latestKey} ${latestVideos?.length} ${!!feed} ${queueDrops} ${layout} ${groupBy} ${query}`) // a search shows its rows at once
   const tagNew = (video: FeedVideo) => (!!video.fresh || isRecent(video)) && !video.opened && !video.gone && !video.watched
   const anyVideos = !!feed?.toWatch.length || !!feed?.watched.length
   // Under its button, ending at its right edge
   function openBarMenu(kind: 'add' | 'more', button: HTMLElement) {
     const box = button.getBoundingClientRect()
     setBarMenu({ kind, x: box.right, y: box.bottom + 4 })
-  }
-  // Rewatch or Music, from the More menu (Watched open: back to To watch)
-  function openPlace(key: 'rewatch' | 'music') {
-    setList('towatch')
-    setFilter(key)
   }
   // Shows where it went: To watch, all follows
   function showAdded() {
@@ -803,15 +815,13 @@ function VideoView() {
   // Add videos is done: the list shows where they went (kept when the list already shows it), and
   // the message says how many, with the skipped links under it
   function showAddedVideos({ added, skipped }: AddedVideos, folderId: string | null) {
-    setList('towatch')
-    setChannel('all')
-    storeChannel('')
-    if (!folderId) {
-      if (storedFilter !== 'sort') setFilter('all')
-    } else if (folderId === REWATCH) setFilter('rewatch')
+    if (!folderId) showAdded()
     else {
-      const shown = storedFilter === 'rewatch' ? REWATCH : storedFilter.startsWith('f:') ? storedFilter.slice(2) : null
-      if (!shown || !isInside(folderId, shown)) setFilter(`f:${folderId}`)
+      setChannel('all')
+      storeChannel('')
+      // To watch's button of a folder around it shows it too; Rewatch's page only what's right in a folder
+      const wider = !ofRewatchPage(folderKey(folderId)) && !shelves && !!folderPicked && isInside(folderId, folderPicked)
+      setFilter(wider ? filter : folderKey(folderId))
     }
     const place = folderId ? placeLabel(folderOf(folderId)) : t('To sort')
     const label = plural(added.length, '{n} video added to {place}', '{n} videos added to {place}', { place })
@@ -856,7 +866,8 @@ function VideoView() {
   // or Ctrl+F unless a window is open
   function openSearch() {
     setSearch((now) => now ?? '')
-    searchRef.current?.select() // a new row gets the cursor by itself (autoFocus)
+    searchRef.current?.focus() // a new row gets the cursor by itself (autoFocus)
+    searchRef.current?.select()
   }
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -898,7 +909,7 @@ function VideoView() {
   useEffect(() => {
     pickStart.current = null
     setPicks(new Set())
-  }, [list, shownChannel, storedFilter, storedChannel, latestKey])
+  }, [list, shownChannel, storedFilter, shelf, storedChannel, latestKey])
   useEffect(() => setWholeKept(false), [latestKey])
   const anyPicked = picks.size > 0
   useEffect(() => {
@@ -934,13 +945,13 @@ function VideoView() {
   // Folders inside one, in the buttons' order (dragged there, user 2026-12-09): Rewatch's in its old list's
   const inSavedOrder = (parentId: string, inside: VideoFolder[]) =>
     inOrder(parentId === REWATCH ? savedRewatchOrder : savedOrder, inside.map((folder) => folder.id)).flatMap((id) => inside.filter((folder) => folder.id === id))
+  const foldersInside = (id: string) => inSavedOrder(id, allFolders.filter((folder) => folder.parentId === id))
   const rewatchIds = inRewatch(allFolders)
-  // Rewatch's videos (feed.rewatch) only show in To watch with all follows, like folders
   const videosIn = (folderId: string) => (rewatchIds.has(folderId) ? feed?.rewatch ?? [] : videos ?? []).filter((video) => video.folderId === folderId)
   // The videos after this one among those shown with it (siblings), for ⏭: never one that's gone,
-  // nor a watched one (as in playlists), except in Watched where they all are
+  // nor a watched one (as in playlists), except in Watched where they all are, and in Rewatch
   const upNextOf = (video: FeedVideo, siblings: FeedVideo[]) => (): UpNext[] =>
-    siblings.slice(siblings.indexOf(video) + 1).filter((other) => !other.gone && (list === 'watched' || !other.watched)).map((other) => ({ video: other }))
+    siblings.slice(siblings.indexOf(video) + 1).filter((other) => !other.gone && (list === 'watched' || other.again || !other.watched)).map((other) => ({ video: other }))
   // The rows shown in this render that can be picked: a pick whose row went (watched, moved...)
   // no longer counts. Watched too (user, 2026-11-23).
   const pickRows = new Map<string, { video: FeedVideo; episode: boolean }>()
@@ -984,7 +995,7 @@ function VideoView() {
   }
   function closeChannel() {
     const filter = cameFrom?.filter ?? storedFilter
-    setList(cameFrom?.list === 'watched' ? 'watched' : 'towatch')
+    setList(cameFrom?.list === 'watched' || cameFrom?.list === 'rewatch' ? cameFrom.list : 'towatch')
     storeFilter(filter)
   }
   // How to undo what the + button did, for a second click on it (a video added by mistake doesn't
@@ -1026,7 +1037,7 @@ function VideoView() {
   function latestPlace(one: Omit<LatestVideo, 'listed'>): ReactNode {
     const { video, inLists, playlist } = one
     const folder = folderOf(video.folderId)
-    if (video.watched) return <><Check size={14} className="video-seen" /><span>{t('Watched')}</span></>
+    if (video.watched && !video.again) return <><Check size={14} className="video-seen" /><span>{t('Watched')}</span></>
     if (inQueueNow(one)) return queuePlace()
     if (!inLists) return null
     if (playlist) return <><ListVideo size={14} /><span title={playlist}>{playlist}</span></>
@@ -1034,9 +1045,8 @@ function VideoView() {
     if (video.music) return <><Music size={14} /><span>{t('Music')}</span></>
     return <><Inbox size={14} /><span>{t('To sort')}</span></>
   }
-  // Outside Watched, a watched video is one of Rewatch's: it stays, grayed
   const videoRow = (video: FeedVideo, siblings: FeedVideo[]) => (
-    <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} kept={list !== 'watched'} lastWatched={!!video.folderId && rewatchIds.has(video.folderId)} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} place={oneChannel && filter === 'all' && inTheQueue.has(video.id) && queuePlace()} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
+    <VideoRow key={video.id} video={video} tile={layout === 'grid'} isNew={tagNew(video)} lastWatched={video.again && !(searching && layout === 'grid')} after={upNextOf(video, siblings)} toQueue={toQueue(video)} pick={pickOf(video)} folderButton={folderButtonOf(video)} place={shelves && searching ? latestPlace({ video, inLists: true }) : oneChannel && filter === 'all' && inTheQueue.has(video.id) && queuePlace()} onChannel={openChannel} onMenu={(x, y) => setMoving({ video, x, y })} offerUndo={offerUndo} />
   )
   // The folder button on hover (Settings → Video): videos you can sort, in To watch and Rewatch. It
   // names the video's folder, unless that's the one picked. A list's rows only.
@@ -1215,8 +1225,8 @@ function VideoView() {
   }
   const allIn = (folder: VideoFolder): FeedVideo[] => [...videosIn(folder.id), ...foldersIn(folder.id).flatMap(allIn)]
   // Playlists, each at the top or in one of your own folders (one deleted: the top).
-  // Only in To watch: it's your own list, not a channel's.
-  const playlists = toc ? feed?.playlists ?? [] : []
+  // In To watch and Rewatch: they're your own lists, not a channel's.
+  const playlists = toc || shelves ? feed?.playlists ?? [] : []
   const placeOf = (playlist: VideoPlaylist) => folders.find((other) => other.id === playlist.folderId)?.id ?? null
   const playlistsIn = (folderId: string | null) => playlists.filter(({ playlist }) => placeOf(playlist) === folderId)
   const allPlaylistsIn = (folder: VideoFolder): typeof playlists => [...playlistsIn(folder.id), ...foldersIn(folder.id).flatMap(allPlaylistsIn)]
@@ -1291,7 +1301,7 @@ function VideoView() {
   // note) and Rewatch's (tagged rewatch) unless switched off (More menu).
   function queueCandidates() {
     const where = new Map<string, { video: FeedVideo; playlist?: VideoPlaylist; rewatch?: boolean }>()
-    if (!feed || !showQueue || !toc) return where
+    if (!feed || !showQueue || !(toc || shelves)) return where
     for (const video of feed.toWatch) where.set(video.id, { video })
     if (queueRewatch) for (const video of feed.rewatch) if (!where.has(video.id)) where.set(video.id, { video, rewatch: true })
     for (const video of feed.music) if (!where.has(video.id)) where.set(video.id, { video })
@@ -1311,7 +1321,7 @@ function VideoView() {
   const queuedShown = queued.filter(({ video, playlist }) => found(video, playlist))
   // A video the Queue would show, not in it yet, can be dragged into it (user, 2026-11-18)
   const toQueue = (video: FeedVideo) =>
-    candidates.has(video.id) && !video.watched && !video.gone && !queue.some((entry) => entry.id === video.id)
+    candidates.has(video.id) && (!video.watched || !!video.again) && !video.gone && !queue.some((entry) => entry.id === video.id)
   // ⏭ from a Queue row goes on in the order shown once it plays: opened, it goes first (the others
   // after it as they are), except music, which keeps its place (videoPlayer.ts)
   const queueAfter = (video: FeedVideo) => (video.music ? queued.slice(queued.findIndex((entry) => entry.video === video) + 1) : queued.filter((entry) => entry.video !== video))
@@ -1368,19 +1378,22 @@ function VideoView() {
       </ul>
     )
   }
-  // A folder or playlist's videos to start over: those watched or opened
+  // A playlist's videos to start over: those watched or opened (Rewatch's own videos always do by themselves)
   const startOverIds = (episodes: FeedVideo[]) => episodes.filter((video) => video.watched || video.opened).map((video) => video.id)
-  const folderStartOver = (folder: VideoFolder) => startOverIds([...allIn(folder), ...allPlaylistsIn(folder).flatMap(({ videos: episodes }) => episodes)])
   // A video's own item: added at the bottom, or taken out (grayed for what can't go on: watched,
   // no longer available)
   function queueVideoItem(video: FeedVideo): MenuItem {
     if (queue.some((entry) => entry.id === video.id)) return { label: t('Remove from queue'), icon: ListX, onClick: () => leaveQueue([video.id]) }
-    const why = video.watched ? t('Already watched') : video.gone ? t('No longer available') : undefined
-    return { label: t('Add to queue'), icon: ListPlus, disabled: !!why, hint: why, onClick: () => addToQueue(video.id) }
+    const why = video.watched && !video.again ? t('Already watched') : video.gone ? t('No longer available') : undefined
+    return { label: t('Add to queue'), icon: ListPlus, disabled: !!why, hint: why, onClick: () => queueVideo(video) }
+  }
+  function queueVideo(video: FeedVideo) {
+    void watchAgain(video) // the Queue never shows watched ones
+    addToQueue(video.id)
   }
   // The row's ✓ or ↩ (none once it's gone from the site)
   function watchVideoItem(video: FeedVideo): MenuItem[] {
-    if (video.gone) return []
+    if (video.gone || (video.again && video.watched)) return []
     if (video.watched) return [{ label: t('Back to To watch'), icon: Undo2, onClick: () => void setWatched(video.id, false) }]
     if (video.music) return [{ label: t('Done'), icon: Check, hint: t('Done: remove from Music'), onClick: () => void offerUndo(outOfMusic([video.id])) }]
     return [{ label: t('Mark as watched'), icon: Check, onClick: () => void offerUndo(watchedNow([video.id])) }]
@@ -1489,12 +1502,16 @@ function VideoView() {
   const newOnes = towatchBase
     .filter((video) => newIds.has(video.id) && !video.opened && !video.gone && !video.watched && !inTheQueue.has(video.id))
   // None left: back to All
+  // On Rewatch's page: its top, a folder or a playlist in it
+  const ofRewatchPage = (key: string) =>
+    key === 'rewatch' || (key.startsWith('f:') && rewatchIds.has(key.slice(2))) ||
+    (key.startsWith('p:') && !!feed?.playlists.some(({ playlist }) => playlist.id === key.slice(2) && playlistInRewatch(playlist)))
   const filterOk = (key: string) =>
-    key === 'all' || key === 'sort' || key === 'rewatch' || (key === 'music' && anyMusic) || (key === 'new' && newOnes.length > 0) ||
+    !ofRewatchPage(key) && (key === 'all' || key === 'sort' || (key === 'music' && anyMusic) || (key === 'new' && newOnes.length > 0) ||
     (key.startsWith('f:') && ownFolderIds.has(key.slice(2))) ||
-    (key.startsWith('p:') && !!feed?.playlists.some(({ playlist }) => playlist.id === key.slice(2)))
+    (key.startsWith('p:') && !!feed?.playlists.some(({ playlist }) => playlist.id === key.slice(2))))
   // Before the list loads, keep what was picked (it isn't known yet whether it's still there)
-  const filter = !feed || filterOk(storedFilter) ? storedFilter : 'all'
+  const filter = shelves ? (!feed || ofRewatchPage(shelf) ? shelf : 'rewatch') : !feed || filterOk(storedFilter) ? storedFilter : 'all'
   const lit = filter // the lit button
   // The channel whose page shows (user, 2026-12-26, mockup video-channel-page.html 1A): like Watched,
   // without the Queue and the folder buttons
@@ -1509,18 +1526,19 @@ function VideoView() {
   function filterVideos(key: string): FeedVideo[] {
     if (key === 'new') return newOnes
     if (key === 'sort') return towatchBase.filter(unsorted)
-    if (key === 'rewatch') return feed?.rewatch ?? []
     if (key === 'music') return songs
     if (key.startsWith('f:')) {
-      // A folder in Rewatch or Music holds videos of that list
+      // A folder in Music holds songs
       const id = key.slice(2)
-      const from = isInside(id, REWATCH) ? feed?.rewatch ?? [] : isInside(id, MUSIC) ? songs : towatchBase
+      const from = isInside(id, MUSIC) ? songs : towatchBase
       return from.filter((video) => !!video.folderId && isInside(video.folderId, id))
     }
     return towatchBase
   }
   const playlistShown = filter.startsWith('p:') ? feed?.playlists.find(({ playlist }) => playlist.id === filter.slice(2)) : undefined
   const folderPicked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : null
+  // The folder Rewatch's page is in (a playlist's: the one it's in)
+  const shelfAt = folderPicked ?? (playlistShown ? placeOf(playlistShown.playlist) : null) ?? REWATCH
   // The channels of what the button picked shows, the latest added first (user, 2026-12-08), each with
   // its videos there. In All the Queue's loose ones too (user, 2026-12-22), or a channel whose videos
   // are all queued would be missing.
@@ -1541,23 +1559,36 @@ function VideoView() {
   useEffect(() => {
     if (channelGone) storeChannel('')
   }, [channelGone])
-  const listed = !toc || playlistShown || shownLatest ? []
+  // Rewatch's page: the videos right in the folder shown; searching, all of Rewatch's
+  const listed = shelves ? (searching ? (feed?.rewatch ?? []).filter((video) => found(video)) : playlistShown ? [] : videosIn(shelfAt))
+    : !toc || playlistShown || shownLatest ? []
     : (oneChannel && filter === 'all' ? feed?.toWatch ?? [] : filterVideos(filter)).filter((video) => found(video) && ofChannel(video))
   const months = byMonth(listed) // the More menu's Months
   const groups = groupVideos(listed, groupBy, channelKey)
   const listOrder = groups.flatMap((group) => group.videos) // ⏭ goes on through the groups
-  // A picked folder's (or Rewatch's) playlists, after its videos (user, 2026-12-09). Searching: those
-  // whose name or a video matches; a channel picked: those with a video of it.
   // What Mark all as watched marks: what the list shows (user, 2026-11-06), with the Queue's in All.
-  // Not Rewatch's (they stay there), songs (ticked, they're gone for good) or a playlist's.
-  const notMarked = !!playlistShown || filter === 'rewatch' || filter === 'music' || (filter.startsWith('f:') && [REWATCH, MUSIC].some((root) => isInside(filter.slice(2), root)))
+  // Not songs (ticked, they're gone for good) or a playlist's.
+  const notMarked = !!playlistShown || filter === 'music' || (filter.startsWith('f:') && isInside(filter.slice(2), MUSIC))
   const shownIds = filter === 'all' ? undefined : new Set(filterVideos(filter).map((video) => video.id))
   const markable = !toc || shownLatest || notMarked ? []
     : (videos ?? []).filter((video) => (!shownIds || shownIds.has(video.id)) && found(video) && ofChannel(video))
   const clearable = list === 'watched' ? (videos ?? []).filter((video) => found(video)) : []
-  const pickedPlaylists = folderPicked
-    ? playlistsInside(folderPicked).filter(({ playlist, videos: episodes }) => (!searching && !oneChannel) || episodes.some((video) => found(video, playlist) && ofChannel(video)) || (!oneChannel && nameHit(playlist.name)))
-    : []
+  // A picked folder's playlists, after its videos (user, 2026-12-09). Searching: those whose name or a
+  // video matches; a channel picked: those with a video of it.
+  const playlistFound = ({ playlist, videos: episodes }: (typeof playlists)[number]) =>
+    (!searching && !oneChannel) || episodes.some((video) => found(video, playlist) && ofChannel(video)) || (!oneChannel && nameHit(playlist.name))
+  const pickedPlaylists = toc && folderPicked ? playlistsInside(folderPicked).filter(playlistFound) : []
+  const playlistRow = ({ playlist, videos: episodes }: (typeof playlists)[number]) => (
+    <PlaylistRow
+      key={`playlist ${playlist.id}`}
+      playlist={playlist}
+      episodes={episodes}
+      inRewatch={playlistInRewatch(playlist)}
+      isNew={!playlistInRewatch(playlist) && episodes.some((video) => !video.watched && tagNew(video))}
+      onOpen={() => setFilter(`p:${playlist.id}`)}
+      onMenu={(x, y) => setPlaylistMenu({ playlist, x, y })}
+    />
+  )
   function filteredRows(): ReactNode[] {
     if (playlistShown) return playlistRows(playlistShown)
     return [...groupRows(), ...(pickedPlaylists.length ? [
@@ -1570,18 +1601,54 @@ function VideoView() {
         count={pickedPlaylists.length}
         countText={plural(pickedPlaylists.length, '{n} playlist', '{n} playlists')}
       />,
-      ...pickedPlaylists.map(({ playlist, videos: episodes }) => (
-        <PlaylistRow
-          key={`playlist ${playlist.id}`}
-          playlist={playlist}
-          episodes={episodes}
-          inRewatch={playlistInRewatch(playlist)}
-          isNew={!playlistInRewatch(playlist) && episodes.some((video) => !video.watched && tagNew(video))}
-          onOpen={() => setFilter(`p:${playlist.id}`)}
-          onMenu={(x, y) => setPlaylistMenu({ playlist, x, y })}
+      ...pickedPlaylists.map(playlistRow),
+    ] : [])]
+  }
+  // Rewatch's page (VideoShelves.tsx): the folders and playlists of the folder shown, then the videos
+  // right in it. Searching: whatever matches, wherever it is in Rewatch.
+  function shelfRows(): ReactNode[] {
+    if (playlistShown && !searching) return playlistRows(playlistShown)
+    const inside = searching ? allFolders.filter((folder) => folder.id !== REWATCH && rewatchIds.has(folder.id) && nameHit(folder.name)) : foldersInside(shelfAt)
+    const lists = searching ? playlistsInside(REWATCH).filter(playlistFound) : playlistsIn(shelfAt)
+    return [
+      ...inside.map((folder) => (
+        <ShelfRow
+          key={`folder ${folder.id}`}
+          id={folder.id}
+          name={folder.name}
+          icon={folderIcon(folder)}
+          videos={[...allIn(folder), ...allPlaylistsIn(folder).flatMap(({ videos: episodes }) => episodes)]}
+          onOpen={() => setFilter(folderKey(folder.id))}
+          onMenu={(x, y) => setFolderMenu({ folder, x, y })}
         />
       )),
-    ] : [])]
+      ...lists.map(playlistRow),
+      ...((inside.length || lists.length) && listed.length && groupBy === 'newest' ? [
+        <li key="loose" className="video-group video-page-head">
+          <h3>{searching ? t('Videos') : shelfAt === REWATCH ? t('In no folder') : t('Only in {name}', { name: folderName(folderOf(shelfAt)!) })}</h3>
+          <span className="video-meta">{plural(listed.length, '{n} video', '{n} videos')}</span>
+        </li>,
+      ] : []),
+      ...groupRows(),
+    ]
+  }
+  // Its bar: one step back (from its top: To watch), where you are, how many videos are there
+  function shelfHead() {
+    const path = foldersOpen(shelfAt)
+    const places = [
+      ...path.map((folder) => ({ key: folderKey(folder.id), name: folderName(folder), onOpen: () => setFilter(folderKey(folder.id)) })),
+      ...(playlistShown ? [{ key: filter, name: playlistShown.playlist.name, onOpen: () => {} }] : []),
+    ]
+    const up = places.at(-2)
+    const here = folderOf(shelfAt)
+    const count = playlistShown ? playlistShown.videos.length : here ? allIn(here).length + allPlaylistsIn(here).reduce((sum, { videos: episodes }) => sum + episodes.length, 0) : 0
+    return (
+      <>
+        <BackButton onClick={up ? up.onOpen : () => setList('towatch')} title={up ? t('Back to {name}', { name: up.name }) : t('Back to your videos')} />
+        <ShelfPath places={places} />
+        {count > 0 && <span className="video-meta">{plural(count, '{n} video', '{n} videos')}</span>}
+      </>
+    )
   }
   const tocIcon = (icon: ReactNode) => <span className="video-toc-icon">{icon}</span>
   // A group's name and icon. Newest: none, the lit button says it.
@@ -1668,11 +1735,12 @@ function VideoView() {
   }
   const keptOnPage = keptShown.length > 0 ? keptBox() : null
   const tocRows = shownLatest ? latestRows() : toc ? filteredRows() : []
+  const shelfList = shelves ? shelfRows() : []
 
   const chipsRef = useRef<HTMLElement>(null)
   useChipsHeight(chipsRef, toc && pageKey === null)
   // After them: the Queue and the buttons have their heights when the list's scroll is put back
-  useListScroll(pageRef, shownLatest ? CHANNEL_LIST : list, shownLatest ? !!latestVideos : !!feed, shownLatest ? latestKey : list === 'towatch' ? `${storedFilter} ${storedChannel} ${groupBy}` : shownChannel)
+  useListScroll(pageRef, shownLatest ? CHANNEL_LIST : list, shownLatest ? !!latestVideos : !!feed, shownLatest ? latestKey : list === 'towatch' ? `${storedFilter} ${storedChannel} ${groupBy}` : shelves ? `${shelf} ${groupBy}` : shownChannel)
   const latestLoading = !latest.error && (latest.loading || !latestVideos)
   const rowsRef = useRef<HTMLUListElement>(null)
   // After the scroll: the fade covers what shows
@@ -1690,7 +1758,6 @@ function VideoView() {
   // While a video is dragged: the folder it rests on instead (videoDrag.ts)
   const openedByDrag = useOpenedByDrag()
   const openPath = openedByDrag ? foldersOpen(openedByDrag) : pickedPath
-  const folderKey = (id: string) => (id === REWATCH ? 'rewatch' : id === MUSIC ? 'music' : `f:${id}`)
   const pickedKeys = new Set(pickedPath.map((folder) => folderKey(folder.id)))
   // One button: a click shows what it holds
   function chip(key: string, icon: ReactNode, label: string, videos: FeedVideo[], more: {
@@ -1750,7 +1817,6 @@ function VideoView() {
     void saveSectionOrder(name, withLastInside(withLevelOrder(saved, leaving), inside.map((other) => other.id), folder.id))
     void moveFolder(folder.id, target)
   }
-  const foldersInside = (id: string) => inSavedOrder(id, allFolders.filter((folder) => folder.parentId === id))
   const opensOnDrag = (id: string) => (foldersInside(id).length ? id : undefined)
   function folderChip(folder: VideoFolder) {
     // Music's folders stay as they are (only songs go there)
@@ -1765,10 +1831,8 @@ function VideoView() {
       : undefined
     // Its videos and those of the playlists in it, as their buttons count them (user, 2026-12-09)
     const videos = [...filterVideos(`f:${folder.id}`), ...playlistsInside(folder.id).flatMap(playlistCounted)]
-    // In Rewatch: no blue dot, like Rewatch's button (its videos never count). In Music: no drops,
-    // as songs only move by their menu and other videos can't go there.
+    // In Music: no drops, as songs only move by their menu and other videos can't go there.
     return chip(`f:${folder.id}`, folderIconBox(folder), folder.name, videos, {
-      noDot: rewatchIds.has(folder.id),
       drop: ofMusic ? undefined : folder.id,
       opens: ofMusic ? undefined : opensOnDrag(folder.id),
       reorder,
@@ -1780,14 +1844,11 @@ function VideoView() {
   // A playlist in a folder: a button after that folder's others
   const playlistChip = (entry: (typeof playlists)[number]) =>
     chip(`p:${entry.playlist.id}`, <span className="video-toc-icon plain"><ListVideo size={18} /></span>, entry.playlist.name, playlistCounted(entry), {
-      noDot: playlistInRewatch(entry.playlist),
       onMenu: (x, y) => setPlaylistMenu({ playlist: entry.playlist, x, y }),
     })
-  const rewatch = folders.find((folder) => folder.id === REWATCH)
   const music = allFolders.find((folder) => folder.id === MUSIC)
-  // Rewatch and Music open from the More menu (user, 2026-12-25, mockup video-tab-redesign-2.html): their
-  // button only shows while they, or a folder in them, are what the list shows
-  const rewatchVideos = [...(feed?.rewatch ?? []), ...(feed?.playlists ?? []).filter(({ playlist }) => playlistInRewatch(playlist)).flatMap(playlistCounted)]
+  // Music opens from the More menu (user, 2026-12-25, mockup video-tab-redesign-2.html): its button only
+  // shows while it, or a folder in it, is what the list shows
   const newSongs = !!feed?.music.some(tagNew)
   const isOpen = (key: string) => lit === key || pickedKeys.has(key)
   // The playlists in no folder of yours (those in the old Added by you too)
@@ -1799,8 +1860,8 @@ function VideoView() {
     icon: ListTree,
     detail: groupNames[groupBy](),
     detailRight: true,
-    disabled: !toc || !!playlistShown || !!shownLatest,
-    hint: !toc || shownLatest ? t('Only in To watch') : playlistShown ? t('These keep their own order') : undefined,
+    disabled: !(toc || shelves) || !!playlistShown || !!shownLatest,
+    hint: !(toc || shelves) || shownLatest ? t('Only in To watch') : playlistShown ? t('These keep their own order') : undefined,
     submenu: {
       title: t('Group by'),
       items: [
@@ -1819,13 +1880,6 @@ function VideoView() {
           {newOnes.length > 0 && chip('new', <span className="video-toc-icon plain"><span className="video-new-mark" /></span>, t('New|videos'), newOnes, { noDot: true })}
           {chip('all', <span className="video-toc-icon plain"><Layers size={18} /></span>, t('All|videos'), towatchBase)}
           {chip('sort', <span className="video-toc-icon plain video-toc-sort"><Inbox size={18} /></span>, t('To sort'), filterVideos('sort'), { drop: '' })}
-          {isOpen('rewatch') && chip('rewatch', <span className="video-toc-icon plain video-toc-rewatch"><Repeat size={18} /></span>, t('Rewatch'), rewatchVideos, {
-            noDot: true,
-            drop: REWATCH,
-            opens: opensOnDrag(REWATCH),
-            nest: REWATCH,
-            onMenu: (x, y) => rewatch && setFolderMenu({ folder: rewatch, x, y }),
-          })}
           {anyMusic && isOpen('music') && chip('music', <span className="video-toc-icon plain"><Music size={18} /></span>, t('Music'), songs, {
             onMenu: (x, y) => music && setFolderMenu({ folder: music, x, y }),
           })}
@@ -1884,7 +1938,7 @@ function VideoView() {
     icon: inside[0].channelIcon,
     count: inside.length,
     title: `${inside[0].channel}\n${countAndTime(inside)}`,
-    isNew: filter !== 'rewatch' && !(folderPicked && rewatchIds.has(folderPicked)) && inside.some(tagNew), // as the buttons (noDot)
+    isNew: inside.some(tagNew),
   }))
   const openChannelMenu = (key: string, x: number, y: number) => void followOf(key).then((follow) => setChannelMenu({ key, x, y, follow }))
   // What the magnifier (channels) or Playlists ▾ lists
@@ -1952,7 +2006,7 @@ function VideoView() {
   // Watched: one plain list, watched last on top (⏭ goes on through it)
   const watchedList = list === 'watched' ? (videos ?? []).filter((video) => found(video)).map((video) => videoRow(video, videos ?? [])) : []
   // To watch: the message shows in the list's place, below the Queue on top
-  const nothingShown = toc ? !tocRows.length : !watchedList.length
+  const nothingShown = toc ? !tocRows.length : shelves ? !shelfList.length : !watchedList.length
   // A month of the More menu: the list by month, scrolled to its heading once it's drawn
   function showMonth(key: string) {
     monthWanted.current = key
@@ -2000,7 +2054,7 @@ function VideoView() {
     return true
   }
   const queuedIds = new Set(queue.map((entry) => entry.id))
-  const pickedToQueue = pickedVideos.filter((video) => !queuedIds.has(video.id) && !video.watched)
+  const pickedToQueue = pickedVideos.filter((video) => !queuedIds.has(video.id) && (!video.watched || video.again))
   const pickedInQueue = pickedVideos.filter((video) => queuedIds.has(video.id))
   const pickedUnwatched = pickedVideos.filter((video) => !video.watched)
   const allSongs = pickedUnwatched.length > 0 && pickedUnwatched.every((video) => video.music) // "Done" leaves Music
@@ -2051,7 +2105,7 @@ function VideoView() {
       await first()
     }) })
   })
-  const queuePicked = pickAction(() => pickedToQueue.forEach((video) => addToQueue(video.id)))
+  const queuePicked = pickAction(() => pickedToQueue.forEach(queueVideo))
   const unqueuePicked = pickAction(() => leaveQueue(pickedIds(pickedInQueue)))
   const deletePicked = () => setDeletingPicks({ videos: pickedDeletable, skipped: pickedDeletable.length < picked.length })
   // Their folder list: under the bar's Move to folder, and the menu's side list
@@ -2092,6 +2146,7 @@ function VideoView() {
       onQueue: (videos, before, after) => {
         let last = after
         for (const video of videos) {
+          void watchAgain(video)
           placeInQueue(video.id, before, last)
           last = video.id
         }
@@ -2147,13 +2202,15 @@ function VideoView() {
       onClick: deletePicked,
     },
   ]
+  // 3 levels at most: no folder in the one Rewatch's page shows
+  const shelfFull = shelves && shelfAt !== REWATCH && folderLevel(allFolders, shelfAt) >= MAX_LEVELS
   const empty = searching
     ? t('No videos match')
-    : toc && filter === 'rewatch'
+    : shelves && filter === 'rewatch'
     ? t('Nothing in Rewatch yet. Right-click a playlist, folder or video to move it here.')
     : toc && filter === 'music'
       ? t('No new songs. New videos of music channels show here.')
-    : toc && filter !== 'all'
+    : (toc && filter !== 'all') || shelves
       ? t('Nothing here')
       : !follows?.length && !anyVideos ? t('No follows yet') : list === 'towatch' ? t('Nothing to watch') : t('No watched videos yet')
 
@@ -2166,6 +2223,33 @@ function VideoView() {
     <VideoPlaceholders className={listClass} />
   ) : (
     <p className="games-empty">{empty}</p>
+  )
+
+  // The search row, a line of its own in the pinned bar (user, 2026-11-19, from mockups): only the list
+  // shown; Escape or ✕ clears and closes it. On Rewatch's page a box always there, in the bar's line.
+  const searchBox = () => (
+    <div className={`game-search-bar video-search${shelves ? ' always' : ''}`}>
+      <Search size={15} />
+      <input
+        ref={searchRef}
+        value={search ?? ''}
+        autoFocus={!shelves}
+        onChange={(e) => setSearch(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return
+          e.stopPropagation() // the picks stay
+          setSearch(null)
+          if (shelves) e.currentTarget.blur()
+        }}
+        placeholder={pageKey !== null ? t('Search these videos…') : shelves ? t('Search Rewatch…') : list === 'watched' ? t('Search Watched…') : t('Search To watch…')}
+        spellCheck={false}
+      />
+      {(!shelves || !!search) && (
+        <button className="game-search-clear" onClick={() => setSearch(null)} title={shelves ? t('Clear') : t('Close search')}>
+          <X size={15} />
+        </button>
+      )}
+    </div>
   )
 
   return (
@@ -2181,6 +2265,7 @@ function VideoView() {
             </>
           )}
           {shownLatest && channelHead(shownLatest)}
+          {shelves && shelfHead()}
           {list === 'watched' && !!listFollows?.length && (
             <select
               className="video-channel-filter"
@@ -2194,6 +2279,7 @@ function VideoView() {
             </select>
           )}
           <div className="reminders-tools">
+            {shelves && searchBox()}
             {shownLatest && follows && !follows.some((follow) => channelKey(follow) === pageKey) && (
               <button className="video-chip ghost" onClick={() => setFollowingShown(shownLatest)}>
                 <UserPlus size={15} /> {t('Follow')}
@@ -2211,6 +2297,15 @@ function VideoView() {
             >
               <History size={15} />
             </button>
+            {/* Rewatch: a page of its own too, long-term storage beside the Queue and the folders (user, 2026-12-31) */}
+            <button
+              className={`reminders-refresh${shelves ? ' on' : ''}`}
+              aria-pressed={shelves}
+              title={t('Rewatch')}
+              onClick={() => (shelves ? setList('towatch') : setFilter('rewatch'))}
+            >
+              <Repeat size={15} />
+            </button>
             {/* Checking for new videos is in it: it turns meanwhile. Music too: its new songs' dot, as
                 they count on the tab */}
             <button className="reminders-refresh" title={checking ? t('Checking…') : newSongs ? t('More: new songs in Music') : t('More')} onClick={(e) => openBarMenu('more', e.currentTarget)}>
@@ -2218,29 +2313,7 @@ function VideoView() {
               {newSongs && <span className="video-new-mark video-more-mark" />}
             </button>
           </div>
-          {/* The search row, a line of its own in the pinned bar (user, 2026-11-19, from mockups): only
-              the list shown; Escape or ✕ clears and closes it */}
-          {search !== null && (
-            <div className="game-search-bar video-search">
-              <Search size={15} />
-              <input
-                ref={searchRef}
-                value={search}
-                autoFocus
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Escape') return
-                  e.stopPropagation() // the picks stay
-                  setSearch(null)
-                }}
-                placeholder={pageKey !== null ? t('Search these videos…') : list === 'watched' ? t('Search Watched…') : t('Search To watch…')}
-                spellCheck={false}
-              />
-              <button className="game-search-clear" onClick={() => setSearch(null)} title={t('Close search')}>
-                <X size={15} />
-              </button>
-            </div>
-          )}
+          {search !== null && !shelves && searchBox()}
           {/* While a video that can join the Queue is dragged, the bar is a place to drop it: at the
               Queue's end, from anywhere in the list (user, 2026-11-18; videoDrag.ts) */}
           {videoLifted && (
@@ -2282,7 +2355,7 @@ function VideoView() {
             </div>
           </div>
         ) : (
-          <ul key={layout} className={`${listClass} games-tab-in`} ref={listRef as RefObject<HTMLUListElement>}>{watchedList}</ul>
+          <ul key={`${list} ${layout}`} className={`${listClass}${shelves ? ' video-shelves' : ''} games-tab-in`} ref={listRef as RefObject<HTMLUListElement>}>{shelves ? shelfList : watchedList}</ul>
         )}
       </div>
       {/* Videos picked: their actions in a bar floating at the bottom of the list, named buttons,
@@ -2376,23 +2449,29 @@ function VideoView() {
                   { label: t('Add videos'), icon: Plus, onClick: () => setAddingVideos({}) },
                   { label: t('Add a playlist'), icon: ListPlus, onClick: () => setAddingPlaylist(true) },
                   { label: t('Add a follow'), icon: UserPlus, onClick: () => setAdding('') },
-                  // Rewatch or Music picked: it goes there
-                  { label: t('New folder'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: toc && filter === 'rewatch' ? REWATCH : toc && filter === 'music' ? MUSIC : null }) },
+                  // Music picked: it goes there. On Rewatch's page: in the folder shown.
+                  {
+                    label: t('New folder'),
+                    icon: FolderPlus,
+                    divider: true,
+                    disabled: shelfFull,
+                    hint: shelfFull ? t('3 levels at most') : undefined,
+                    onClick: () => setNaming(shelves ? { parentId: shelfAt, sub: shelfAt !== REWATCH } : { parentId: toc && filter === 'music' ? MUSIC : null }),
+                  },
                 ]
               : [
                   // What's rarely needed (user, 2026-12-25), how the list is laid out, what it shows, the settings
                   { label: checking ? t('Checking…') : t('Check for new videos'), icon: RefreshCw, disabled: checking || (!follows?.length && !feed?.playlists.length), hint: !follows?.length && !feed?.playlists.length ? t('No follows yet') : undefined, onClick: () => void checkVideosNow() },
                   { label: t('Follows'), icon: Users, disabled: !follows?.length, hint: follows?.length ? undefined : t('No follows yet'), onClick: () => setListOpen(true) },
                   { label: t('Search'), divider: true, icon: Search, detail: 'Ctrl+F', detailRight: true, onClick: openSearch }, // i18n-ok
-                  { label: t('Rewatch'), icon: Repeat, detail: decimal(rewatchVideos.length, 0), detailRight: true, onClick: () => openPlace('rewatch') },
-                  ...(anyMusic ? [{ label: t('Music'), icon: Music, detail: decimal(feed?.music.length ?? 0, 0), detailRight: true, onClick: () => openPlace('music') }] : []),
+                  ...(anyMusic ? [{ label: t('Music'), icon: Music, detail: decimal(feed?.music.length ?? 0, 0), detailRight: true, onClick: () => setFilter('music') }] : []),
                   groupByItem(),
                   // Where each month starts in the list: a click splits it by month and scrolls there
                   {
                     label: t('Months'),
                     icon: CalendarDays,
                     disabled: !months.length,
-                    hint: months.length ? undefined : list !== 'towatch' || shownLatest ? t('Only in To watch') : t('Nothing here'),
+                    hint: months.length ? undefined : list === 'watched' || shownLatest ? t('Only in To watch') : t('Nothing here'),
                     submenu: { title: t('Months'), items: months.map((month) => ({ label: monthLabel(month.key), detail: decimal(month.videos.length, 0), detailRight: true, onClick: () => showMonth(month.key) })) },
                   },
                   { label: t('Grid'), icon: LayoutGrid, divider: true, checked: layout === 'grid', onClick: () => setLayout('grid') },
@@ -2405,7 +2484,7 @@ function VideoView() {
                     icon: CheckCheck,
                     divider: true,
                     disabled: !markable.length,
-                    hint: list !== 'towatch' || shownLatest ? t('Only in To watch') : markable.length ? undefined : notMarked || (!searching && shownIds?.size) ? t('Not for Rewatch, Music or a playlist') : searching ? t('No videos match') : t('Nothing to watch'),
+                    hint: list !== 'towatch' || shownLatest ? t('Only in To watch') : markable.length ? undefined : notMarked || (!searching && shownIds?.size) ? t('Not for Music or a playlist') : searching ? t('No videos match') : t('Nothing to watch'),
                     onClick: () => setMarkingAll(true),
                   },
                   {
@@ -2459,11 +2538,6 @@ function VideoView() {
           items={
             folderMenu.folder.id === MUSIC
               ? [{ label: t('New folder inside'), icon: FolderPlus, onClick: () => newFolderInside(folderMenu.folder) }]
-              : folderMenu.folder.id === REWATCH
-              ? [
-                  { label: t('New folder inside'), icon: FolderPlus, onClick: () => newFolderInside(folderMenu.folder) },
-                  { ...startOverItem(folderStartOver(folderMenu.folder)), divider: true },
-                ]
               : [
                   // The mockup's order (Edit, What goes here, New folder inside, Move out of …, Delete), with Rewatch's own lines before Delete
                   { label: t('Edit…'), icon: Pencil, onClick: () => setNaming({ folder: folderMenu.folder }) },
@@ -2482,7 +2556,8 @@ function VideoView() {
                     : folderMenu.folder.parentId && folderMenu.folder.parentId !== ADDED
                     ? [{ label: t('Move out of {name}', { name: placeLabel(folderOf(folderMenu.folder.parentId)) }), icon: FolderOutput, divider: true, onClick: () => moveOut(folderMenu.folder) }]
                     : [{ label: t('Move to Rewatch'), icon: Repeat, divider: true, onClick: () => void moveFolder(folderMenu.folder.id, REWATCH) }]),
-                  ...(rewatchIds.has(folderMenu.folder.id) ? [startOverItem(folderStartOver(folderMenu.folder))] : []),
+                  // Its playlists keep which videos you watched; its own videos always start over
+                  ...(rewatchIds.has(folderMenu.folder.id) && allPlaylistsIn(folderMenu.folder).length ? [startOverItem(startOverIds(allPlaylistsIn(folderMenu.folder).flatMap(({ videos: episodes }) => episodes)))] : []),
                   { label: t('Delete'), icon: Trash2, danger: true, onClick: () => setDeleting(folderMenu.folder) },
                 ]
           }

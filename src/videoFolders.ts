@@ -113,8 +113,8 @@ export async function fillOldClues(videos: ShownVideo[]) {
   })
 }
 
-// Rewatch: a built-in folder, opened from the Video tab's More menu, for what you watch again
-// (finished playlists...). Its videos stay there once watched, grayed. Never saved:
+// Rewatch: a built-in folder with a page of its own in the Video tab, for what you keep to watch again
+// (finished playlists...). Its videos stay there once watched, never grayed. Never saved:
 // what's in it has this id as its folder (an older app version shows those as in no folder).
 export const REWATCH = 'rewatch' // i18n-ok
 export const rewatchFolder = (): VideoFolder => ({ id: REWATCH, name: '', parentId: null, channel: null, deleted: false, updatedAt: 0 })

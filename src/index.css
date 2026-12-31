@@ -16885,7 +16885,8 @@ button.history-row.selected {
 /* To watch: the Queue, the folder buttons, then the list under headings (user, 2026-12-25, mockup
    video-tab-redesign-2.html 3). The buttons, then the headings under them, stay pinned right under the
    bar's background (12 px above the bar, 12 px under it) while the rest scrolls. */
-.video-toc {
+.video-toc,
+.video-shelves {
   --toc-top: calc(24px + var(--video-bar-height, 33px));
 }
 
@@ -17473,6 +17474,123 @@ button.history-row.selected {
 
 .video-list + .video-page-head {
   margin-top: 8px;
+}
+
+/* Rewatch's page (user, 2026-12-31, mockup video-rewatch.html 1A; VideoShelves.tsx). In the bar: where you
+   are, each folder a click away, then its search box, always there. */
+.video-shelf-path {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.video-shelf-path > svg {
+  flex-shrink: 0;
+}
+
+.video-shelf-path > .video-toc-rewatch {
+  margin-right: 6px;
+}
+
+.video-shelf-path > .video-page-name {
+  overflow: hidden;
+  min-width: 0;
+  max-width: 260px;
+  padding: 2px 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-shelf-path > button.video-page-name {
+  flex-shrink: 4; /* where you are keeps its name the longest */
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-dim);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.video-shelf-path > button.video-page-name:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.video-shelf-turn {
+  color: var(--text-faint);
+}
+
+/* One line whatever the width: the box gives way first */
+.video-toolbar .reminders-tools:has(> .always) {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.video-search.always {
+  flex: 0 1 auto;
+  width: 230px;
+  align-self: stretch;
+  min-width: 60px;
+  height: auto;
+  border-color: var(--border-strong);
+}
+
+/* A folder's picture: four of its videos, or one */
+.video-cover {
+  display: grid;
+  place-items: center;
+}
+
+.video-cover.four {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  background: none;
+}
+
+.video-cover > svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* Without a color of its own: gray, as on the folder buttons */
+.video-cover > svg,
+.video-shelf-name > svg {
+  color: var(--text-dim);
+}
+
+/* Its name on one line, between its icon and how many videos it holds */
+.video-shelf-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.video-list.grid .video-shelf-name {
+  flex: none;
+  width: 100%;
+}
+
+.video-shelf-name > .video-title {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.video-shelf-name > svg,
+.video-shelf-name > .video-chip-count {
+  flex-shrink: 0;
+}
+
+.video-list.grid .video-shelf-name > .video-chip-count {
+  margin-left: auto;
+}
+
+/* The videos right in the folder, under its shelves */
+.video-shelves > .video-page-head {
+  margin-top: 12px;
 }
 
 /* A channel's latest videos (user, 2026-12-21, mockup video-channel-list.html A): where a video of
@@ -18642,7 +18760,7 @@ button.history-row.selected {
   color: var(--text-dim);
 }
 
-/* A watched video in a playlist, Rewatch or a channel's latest: it stays, grayed */
+/* A watched video in a playlist or a channel's latest: it stays, grayed */
 .video-row.seen .video-title,
 .video-row.seen .video-date {
   color: var(--text-dim);

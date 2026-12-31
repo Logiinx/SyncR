@@ -813,7 +813,7 @@ export const markOpened = (videoId: string) => saveMarks([videoId], { opened: tr
 export const setWatched = (videoId: string, watched: boolean) => saveMarks([videoId], { watched })
 export const markAllWatched = (videoIds: string[]) => saveMarks(videoIds, { watched: true })
 export const clearWatched = (videoIds: string[]) => saveMarks(videoIds, { cleared: true })
-// Rewatch's Start over: not watched, not opened, from the beginning. "Last watched" stays (an
+// Start over: not watched, not opened, from the beginning. "Last watched" stays (an
 // older mark without watchedAt keeps the day of its tick). Gives back how to undo it.
 export async function startOver(videoIds: string[]) {
   const positionsBack = forgetPositions(videoIds)
@@ -831,6 +831,14 @@ export async function startOver(videoIds: string[]) {
   }
 }
 
+// One of Rewatch's opened again, or put in the Queue: a new viewing (user, 2026-12-31). It starts at the
+// beginning, can stop partway and join the Queue, and its end is its new "Last watched".
+export async function watchAgain<T extends { id: string; watched: boolean; again?: boolean }>(video: T): Promise<T> {
+  if (!video.again || !video.watched) return video
+  await startOver([video.id])
+  return { ...video, watched: false }
+}
+
 export interface FeedVideo extends VideoRow {
   followId: string // its channel's follow; added videos of a channel not followed share their own
   channel: string
@@ -840,6 +848,7 @@ export interface FeedVideo extends VideoRow {
   folderId: string | null // the folder it shows in; null = the main list
   filed?: VideoPlace['filed'] // that folder filed it by itself, and why (videoFiling.ts)
   watchedAt?: number // last marked as watched
+  again?: boolean // one of Rewatch's (not a playlist's): never shown as watched, played again from its start (watchAgain)
   music: boolean // of a follow marked as music: in the Music list only
   originalTitle?: string // YouTube's title, when DeArrow's better one is shown (videoTitles.ts)
   added?: boolean // added by its link, even of a followed channel
@@ -1034,7 +1043,7 @@ export function useVideoFeed() {
         // A music video only in Music's folders, any other never there (the follow changed since)
         const music = !!followOf.get(channelKey(video))?.music
         const folderId = place?.folderId && folderIds.has(place.folderId) && musicIds.has(place.folderId) === music ? place.folderId : null
-        return mark?.cleared || inPlaylist.has(video.id) ? [] : [{ ...video, addedAt: video.sortAt, music, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId, filed: folderId ? place?.filed : undefined }]
+        return mark?.cleared || inPlaylist.has(video.id) ? [] : [{ ...video, addedAt: video.sortAt, music, opened: !!mark?.opened, watched: !!mark?.watched, watchedAt: watchedAtOf(mark), folderId, filed: folderId ? place?.filed : undefined, ...(!music && folderId && rewatchIds.has(folderId) && { again: true }) }]
       })
       .sort((a, b) => b.sortAt - a.sortAt || a.id.localeCompare(b.id))
     // Music: new songs, until ticked (which clears them); never in the other lists. They count.

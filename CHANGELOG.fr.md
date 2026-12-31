@@ -4,6 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** À revoir est une page : ses dossiers en étagères, avec des images
+- **Nouveau :** une recherche dans À revoir, pour tous ses dossiers à la fois
+- **Amélioré :** dans À revoir, une vidéo vue n’est plus grisée et reprend au début
+- **Changé :** À revoir quitte le menu ⋯ pour sa propre icône, à côté de Vues
+
 ## [3.7.5] - 2026-12-31
 
 **Overlay de performances** (PC uniquement)

@@ -4,6 +4,12 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **New:** Rewatch is now a page: its folders like shelves, with pictures
+- **New:** a search box in Rewatch, for all its folders at once
+- **Better:** in Rewatch, watched videos aren’t grayed and play from the start
+- **Changed:** Rewatch left the ⋯ menu for its own icon, beside Watched
+
 ## [3.7.5] - 2026-12-31
 
 **Performance overlay** (PC only)

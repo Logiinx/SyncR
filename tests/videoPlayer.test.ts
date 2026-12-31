@@ -32,7 +32,13 @@ vi.mock('../src/video', () => ({
   channelKey: (of: { platform: string; channelId: string }) => `${of.platform} ${of.channelId}`,
   loadFollowsNow: async () => {},
   setFollowStartSkip: async () => {},
+  watchAgain: async (one: { id: string; watched: boolean; again?: boolean }) => {
+    if (!one.again || !one.watched) return one
+    startedOver.push(one.id)
+    return { ...one, watched: false }
+  },
 }))
+const startedOver: string[] = [] // Rewatch's, played again
 // Another streamer's POV: the answer to each name looked up, once the test gives it
 const povAnswers = new Map<string, (answer: unknown) => void>()
 vi.mock('../src/videoPov', () => ({ findPov: (typed: string) => new Promise((answer) => povAnswers.set(typed, answer)), povNames: () => [], startOf: async () => 0, sameMoment: () => 60 }))
@@ -73,6 +79,7 @@ beforeEach(() => {
   joined.length = 0
   watchedSet.length = 0
   opened.length = 0
+  startedOver.length = 0
   povAnswers.clear()
   knownPart = null
   askedPart = { part: null, end: 0 }
@@ -107,6 +114,30 @@ test('a watched video played again: another way goes on from where it is, not fr
 test('a watched video played again stays out of the Queue', async () => {
   await openAndPlayTo(900, true)
   expect(queued).toEqual([])
+})
+
+test('one of Rewatch’s played again is a new viewing: from its start, in the Queue, then watched again', async () => {
+  playVideo({ ...video(true), again: true })
+  await settle()
+  expect(startedOver).toEqual(['youtube-abcdefghijk'])
+  const bar = JSON.parse(decodeURIComponent(calls.find((call) => call.command === 'open_video_player')!.args.bar as string))
+  expect(bar.watched).toBe(false)
+  vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+  send('video-position', { t: 900, length: 3600 })
+  expect(queued).toEqual(['youtube-abcdefghijk'])
+  send('video-position', { t: 3590, length: 3600 })
+  expect(watchedSet).toEqual(['youtube-abcdefghijk'])
+})
+
+test('one of Rewatch’s that comes next by ⏭ too', async () => {
+  const next = { ...video(true), id: 'youtube-zzzzzzzzzzz', url: 'https://youtu.be/zzzzzzzzzzz', again: true }
+  playVideo(video(), undefined, undefined, [{ video: next }])
+  await settle()
+  vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+  send('video-next', undefined)
+  await settle()
+  expect(startedOver).toEqual(['youtube-zzzzzzzzzzz'])
+  expect(calls.some((call) => call.command === 'video_player_next')).toBe(true)
 })
 
 test('a video stopped partway joins the Queue', async () => {

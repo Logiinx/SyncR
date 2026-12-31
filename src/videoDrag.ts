@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { animationsOn, coverIn, EASE_CLOSE, EASE_OPEN, fadeCopy, glideFrom, landFrom, placesOf, stopGlides, TIMING } from './animations'
 import { currentZoom } from './appearance'
 import { EDGE, edgeScroll } from './edgeScroll'
-import { addedFirst, type FeedVideo } from './video'
+import { addedFirst, watchAgain, type FeedVideo } from './video'
 import { moveToFolder } from './videoFolders'
 import { changePlaylist } from './videoPlaylists'
 import { flowMoves } from './videoFlow'
@@ -382,7 +382,7 @@ export function dragVideo(event: ReactPointerEvent<HTMLElement>, video: FeedVide
     from: video.folderId,
     accepts: folderRowFor(video, episode),
     move: (folderId) => moveToFolder(video, folderId).then(() => {}),
-    toQueue: toQueue ? (before, after) => (placeInQueue(video.id, before, after), video.id) : undefined,
+    toQueue: toQueue ? (before, after) => (void watchAgain(video), placeInQueue(video.id, before, after), video.id) : undefined,
     onLift,
   })
 }

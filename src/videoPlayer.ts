@@ -6,7 +6,7 @@ import { currentZoom, grayColors, loadAppearance } from './appearance'
 import { locale, t } from './i18n'
 import { openLink } from './links'
 import { read, write } from './localState'
-import { addOrFindVideo, channelKey, followOfChannel, loadFollowsNow, markOpened, setFollowStartSkip, setWatched, watchWatched } from './video'
+import { addOrFindVideo, channelKey, followOfChannel, loadFollowsNow, markOpened, setFollowStartSkip, setWatched, watchAgain, watchWatched } from './video'
 import { askNextPart, knownNextPart, knownVideo, PART_GAP } from './videoParts'
 import { nextInPlaylist } from './videoPlaylists'
 import { realPicture } from './videoPicture'
@@ -33,6 +33,7 @@ export interface PlayableVideo {
   duration: number // 0 when unknown
   live?: boolean // a stream still live: its length grows
   music?: boolean // a music channel's: never marked as watched by itself (Music is cleared by hand)
+  again?: boolean // one of Rewatch's: watched already, it's a new viewing (watchAgain)
 }
 
 // A video after the open one in the list it was opened from; playlistId: one of a playlist's
@@ -1120,7 +1121,7 @@ function goNext(from: PlayableVideo, atEnd: boolean) {
       }
       const { next: { video: listed, playlistId }, after } = found
       // A part goes in To watch, like a pasted link (its channel's words may not match it), with its real marks
-      const next = found.part ? await addOrFindVideo(listed.url).then(({ video }) => ({ ...video, thumbnail: listed.thumbnail }), () => listed) : listed
+      const next = found.part ? await addOrFindVideo(listed.url).then(({ video }) => ({ ...video, thumbnail: listed.thumbnail }), () => listed) : await watchAgain(listed)
       if (current !== from) return
       if (await switchVideo(from, next, playlistId ?? null, after, false)) void markOpened(next.id)
     })
@@ -1174,17 +1175,18 @@ let opening: string | null = null // the last video asked for, until its window 
 
 // playlistId: it plays in that playlist. start: seconds from a pasted link's time. after: the
 // videos after it in the list it's opened from (⏭ and, with the setting, its end play them).
-export function playVideo(video: PlayableVideo, playlistId?: string, start?: number, after: UpNext[] = []) {
+export function playVideo(listed: PlayableVideo, playlistId?: string, start?: number, after: UpNext[] = []) {
   if (!isPcApp()) {
-    openLink(video.url)
+    openLink(listed.url)
     return
   }
-  if (opening === video.id) return // a double click: the window would open, close and open again
-  opening = video.id
-  linkStart = start ? { videoId: video.id, t: Math.floor(start) } : null
+  if (opening === listed.id) return // a double click: the window would open, close and open again
+  opening = listed.id
+  linkStart = start ? { videoId: listed.id, t: Math.floor(start) } : null
   listenToBar()
   queue = queue
     .then(async () => {
+      const video = await watchAgain(listed)
       await loadFollowsNow() // the waiting screen's search needs its channel's (startSkipData)
       startWatching(video, playlistId ?? null, after, true)
       shownNext = await nextToShow(video, playlistId ?? null, after)
@@ -1203,9 +1205,9 @@ export function playVideo(video: PlayableVideo, playlistId?: string, start?: num
     })
     .catch((error) => {
       console.error('Video player failed', error)
-      openLink(video.url) // still gets to watch it
+      openLink(listed.url) // still gets to watch it
     })
     .finally(() => {
-      if (opening === video.id) opening = null
+      if (opening === listed.id) opening = null
     })
 }
