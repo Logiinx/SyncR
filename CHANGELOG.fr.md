@@ -6,10 +6,13 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 **Vidéo** (PC uniquement)
 - **Nouveau :** À revoir est une page : ses dossiers en étagères, avec des images
+- **Nouveau :** clic droit : Ajouter dans À revoir, dans un dossier si vous voulez
 - **Nouveau :** une recherche dans À revoir, pour tous ses dossiers à la fois
 - **Amélioré :** dans À revoir, une vidéo vue n’est plus grisée et reprend au début
+- **Amélioré :** un dossier d’À revoir supprimé : ses vidéos restent dans À revoir
 - **Changé :** la ▾ d’un dossier montre ce qu’il contient, sans ligne en plus
 - **Changé :** À revoir quitte le menu ⋯ pour sa propre icône, à côté de Vues
+- **Changé :** À revoir n’est plus dans « Déplacer vers un dossier », il a sa ligne
 - **Petites corrections :** liste des chaînes alignée sur son bouton
 
 ## [3.7.5] - 2026-12-31

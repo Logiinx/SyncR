@@ -15,7 +15,7 @@ import { CHANNEL_LIST, useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
 import { cardWait, LIST_PIECES, useCardDelay, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
-import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, useChecking, useVideoFeed, watchAgain, type FeedVideo } from './video'
+import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, tickAgain, useChecking, useVideoFeed, watchAgain, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import ErrorBox from './ErrorBox'
 import { openSettings } from './openSettings'
@@ -724,7 +724,7 @@ function VideoView() {
   const [removingPlaylist, setRemovingPlaylist] = useState<VideoPlaylist | null>(null)
   // A new folder (with where it goes, the row to open to show it, the video to move into it), or a
   // folder to rename
-  const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; videos?: FeedVideo[]; playlistId?: string } | { folder: VideoFolder } | null>(null)
+  const [naming, setNaming] = useState<{ parentId: string | null; sub?: boolean; videos?: FeedVideo[]; playlist?: VideoPlaylist } | { folder: VideoFolder } | null>(null)
   const [sorting, setSorting] = useState<string | null>(null) // the folder whose "What goes here…" is open
   const [barMenu, setBarMenu] = useState<{ kind: 'add' | 'more'; x: number; y: number } | null>(null)
   const [channelMenu, setChannelMenu] = useState<{ key: string; x: number; y: number; follow?: VideoFollow } | null>(null)
@@ -1088,43 +1088,45 @@ function VideoView() {
       return [{ folder, depth }, ...folderChoices(inSavedOrder(folder.id, inside), depth + 1)]
     })
   }
-  // A folder's line in a Move to folder list: its icon (Rewatch: its own), its name
-  const folderLine = ({ folder, depth }: FolderChoice): MenuItem =>
-    folder.id === REWATCH ? { label: folderName(folder), icon: Repeat, indent: depth } : { label: folder.name, iconNode: folderIcon(folder), indent: depth }
-  // Your own folders in the buttons' order (those in the old Added by you too), then Rewatch with its own
+  // A folder's line in a Move to folder list
+  const folderLine = ({ folder, depth }: FolderChoice): MenuItem => ({ label: folder.name, iconNode: folderIcon(folder), indent: depth })
+  // To watch's folders, in the buttons' order (those in the old Added by you too). Rewatch isn't one of
+  // them: it has its own line, Add to Rewatch (user, 2026-12-31)
   function ownFolderChoices() {
     const tops = allFolders.filter((folder) => (!folder.parentId || folder.parentId === ADDED) && !builtIn(folder.id))
-    return folderChoices([
-      ...inOrder(savedOrder, tops.map((folder) => folder.id)).flatMap((id) => tops.filter((folder) => folder.id === id)),
-      ...allFolders.filter((folder) => folder.id === REWATCH),
-    ])
+    return folderChoices(inOrder(savedOrder, tops.map((folder) => folder.id)).flatMap((id) => tops.filter((folder) => folder.id === id)))
   }
-  // Add videos' "Put them in": the same folders (not Music's: only songs go there), and it starts on
-  // the folder picked (Rewatch's button: Rewatch), else To sort ('')
-  const addPlaces = () => ownFolderChoices().map(({ folder, depth }) => ({ id: folder.id, label: placeLabel(folder), depth }))
+  // Rewatch's, for what's in it and for Add to Rewatch's side list
+  const rewatchChoices = () => folderChoices(foldersInside(REWATCH))
+  const isRewatch = (of: { folderId?: string | null }) => !!of.folderId && rewatchIds.has(of.folderId)
+  // Add videos' "Put them in": To watch's folders, then Rewatch with its own (not Music's: only songs go
+  // there), and it starts on the folder picked (Rewatch's button: Rewatch), else To sort ('')
+  const addPlaces = () => [...ownFolderChoices(), ...folderChoices(allFolders.filter((folder) => folder.id === REWATCH))].map(({ folder, depth }) => ({ id: folder.id, label: placeLabel(folder), depth }))
   function addStart() {
     const picked = filter === 'rewatch' ? REWATCH : filter.startsWith('f:') ? filter.slice(2) : ''
     return addPlaces().some((place) => place.id === picked) ? picked : ''
   }
-  // A playlist's Move to folder list: your own folders (not Music's)
+  // A playlist's Move to folder list: To watch's folders, or Rewatch's for one in it
   function playlistFolderItems(playlist: VideoPlaylist): MenuItem[] {
+    const top = isRewatch(playlist) ? REWATCH : null
     return [
-      ...ownFolderChoices().map((choice): MenuItem => ({
+      ...(top ? rewatchChoices() : ownFolderChoices()).map((choice): MenuItem => ({
         ...folderLine(choice),
         checked: choice.folder.id === placeOf(playlist),
         onClick: () => void changePlaylist(playlist.id, { folderId: choice.folder.id }),
       })),
-      { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: null, playlistId: playlist.id }) },
+      { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: top, playlist }) },
       // One kept in the old Added by you shows as in no folder
-      ...(placeOf(playlist) && placeOf(playlist) !== ADDED ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void changePlaylist(playlist.id, { folderId: null }) }] : []),
+      ...(placeOf(playlist) && placeOf(playlist) !== ADDED && placeOf(playlist) !== REWATCH ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void changePlaylist(playlist.id, { folderId: top }) }] : []),
     ]
   }
 
-  // One video's folders (its menu), or the picked ones' (the bar). All music or none (pickedFolders).
+  // One video's folders (its menu), or the picked ones' (the bar). All music or none, all of Rewatch's
+  // or none (pickedFolders).
   function videoFolderItems(moved: FeedVideo[], onDone?: () => void): MenuItem[] {
     const [video] = moved
     // A music video: Music's folders only
-    const choices = video.music ? folderChoices(allFolders.filter((folder) => folder.parentId === MUSIC)) : ownFolderChoices()
+    const choices = video.music ? folderChoices(allFolders.filter((folder) => folder.parentId === MUSIC)) : isRewatch(video) ? rewatchChoices() : ownFolderChoices()
     return choices.map((choice): MenuItem => ({
       ...folderLine(choice),
       checked: moved.every((other) => other.folderId === choice.folder.id),
@@ -1134,6 +1136,9 @@ function VideoView() {
       },
     }))
   }
+  // Where a video's own folders are (null: To watch), and where one goes out of its folder: Rewatch's stay in Rewatch
+  const folderHome = (video: FeedVideo) => (video.music ? MUSIC : isRewatch(video) ? REWATCH : null)
+  const outOfFolder = (video: FeedVideo) => (isRewatch(video) ? REWATCH : null)
   // One video's Move to folder list: in its right-click menu and under its folder button
   function moveToItems(video: FeedVideo): MenuItem[] {
     const suggested = suggestedItem(video)
@@ -1141,9 +1146,94 @@ function VideoView() {
     return [
       ...suggested,
       ...folders.map((item, index) => (index === 0 && suggested.length ? { ...item, divider: true } : item)),
-      { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: video.music ? MUSIC : null, videos: [video] }) },
-      ...(video.folderId ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void moveToFolder(video, null) }] : []),
+      { label: t('New folder…'), icon: FolderPlus, divider: true, onClick: () => setNaming({ parentId: folderHome(video), videos: [video] }) },
+      ...(video.folderId && video.folderId !== REWATCH ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: () => void moveToFolder(video, outOfFolder(video)) }] : []),
     ]
+  }
+  // ---------- In and out of Rewatch (user, 2026-12-31, mockup video-rewatch.html 3B) ----------
+  // Each says where it went, with Undo. name: a folder just made isn't in the list yet.
+  const rewatchIcon = <Repeat size={15} className="video-toc-rewatch" />
+  function addToRewatch(videos: FeedVideo[], folderId = REWATCH, name = placeLabel(folderOf(folderId)), stayed: Stayed[] = []) {
+    const label = videos.length > 1 || stayed.length
+      ? plural(videos.length, '{n} video added to {place}', '{n} videos added to {place}', { place: name })
+      : folderId === REWATCH ? t('Added to Rewatch') : t('Added to {name}', { name })
+    const move = async () => {
+      const before = await Promise.all(videos.map(async (video) => ({ videoId: video.id, place: await moveToFolder(video, folderId) })))
+      return () => putPlacesBack(before)
+    }
+    void offerUndo({ label: withStayed(label, stayed), done: move() })
+  }
+  // One watched before goes to Watched, its ✓ back first so it never shows in To sort meanwhile; another to To sort
+  const watchedBefore = (video: FeedVideo) => video.watched || !!video.watchedAt
+  function removeFromRewatch(videos: FeedVideo[]) {
+    const seen = videos.filter(watchedBefore)
+    const place = !seen.length ? t('To sort') : seen.length === videos.length ? t('Watched|list') : null
+    const label = !place ? plural(videos.length, '{n} video removed from Rewatch', '{n} videos removed from Rewatch')
+      : videos.length === 1 ? t('Moved to {name}', { name: place })
+      : plural(videos.length, '{n} video moved to {place}', '{n} videos moved to {place}', { place })
+    const move = async () => {
+      const untick = seen.length ? await tickAgain(seen.map((video) => video.id)) : null
+      const before = await Promise.all(videos.map(async (video) => ({ videoId: video.id, place: await moveToFolder(video, null) })))
+      return async () => {
+        await putPlacesBack(before)
+        await untick?.()
+      }
+    }
+    void offerUndo({ label, done: move() })
+  }
+  function movePlaylist(playlist: VideoPlaylist, folderId: string | null, label: string) {
+    const back = () => changePlaylist(playlist.id, { folderId: playlist.folderId ?? null })
+    void offerUndo({ label, done: changePlaylist(playlist.id, { folderId }).then(() => back) })
+  }
+  const playlistToRewatch = (playlist: VideoPlaylist, folderId = REWATCH, name = placeLabel(folderOf(folderId))) =>
+    movePlaylist(playlist, folderId, folderId === REWATCH ? t('Added to Rewatch') : t('Added to {name}', { name }))
+  function folderToRewatch(folder: VideoFolder, folderId = REWATCH) {
+    const name = placeLabel(folderOf(folderId))
+    void offerUndo({
+      label: folderId === REWATCH ? t('Added to Rewatch|folder') : t('Added to {name}|folder', { name }),
+      done: nestInto(folder, folderId).then(() => () => moveFolder(folder.id, folder.parentId)),
+    })
+  }
+  // Back among To watch's folders, with what's in it: its videos watched before are in Watched too
+  function folderOutOfRewatch(folder: VideoFolder) {
+    const seen = allIn(folder).filter((video) => !video.watched && watchedBefore(video)).map((video) => video.id)
+    const move = async () => {
+      const untick = seen.length ? await tickAgain(seen) : null
+      await moveFolder(folder.id, null)
+      return async () => {
+        await moveFolder(folder.id, folder.parentId)
+        await untick?.()
+      }
+    }
+    void offerUndo({ label: t('Moved to {name}|folder', { name: t('To watch') }), done: move() })
+  }
+  // Its line in the right-click menus: a click puts it in right away, the side list is only for choosing a
+  // folder. onNew: with "New folder…". fits: whether a folder can take it (3 levels at most).
+  function addToRewatchItem(add: (folderId: string) => void, { onNew, fits, ...more }: Partial<MenuItem> & { onNew?: () => void; fits?: (folderId: string) => boolean } = {}): MenuItem {
+    const items = [
+      ...rewatchChoices().map((choice): MenuItem => {
+        const full = !!fits && !fits(choice.folder.id)
+        return { ...folderLine(choice), disabled: full, hint: full ? t('3 levels at most') : undefined, onClick: () => add(choice.folder.id) }
+      }),
+      ...(onNew ? [{ label: t('New folder…'), icon: FolderPlus, divider: true, onClick: onNew }] : []),
+    ]
+    return {
+      label: t('Add to Rewatch'),
+      iconNode: rewatchIcon,
+      onClick: () => add(REWATCH),
+      ...(items.length && !more.disabled && { submenu: { title: t('Add to Rewatch'), items } }),
+      ...more,
+    }
+  }
+  const removeFromRewatchItem = (onClick: () => void): MenuItem => ({ label: t('Remove from Rewatch'), icon: FolderOutput, onClick })
+  // A video's: none for a song (it stays in Music)
+  function rewatchVideoItem(video: FeedVideo): MenuItem[] {
+    if (video.music) return []
+    if (isRewatch(video)) return [removeFromRewatchItem(() => removeFromRewatch([video]))]
+    return [addToRewatchItem((folderId) => addToRewatch([video], folderId), {
+      onNew: () => setNaming({ parentId: REWATCH, videos: [video] }),
+      ...(video.gone && { disabled: true, hint: t('No longer available') }),
+    })]
   }
   // ---------- Suggestions (videoSuggest.ts) ----------
   // Only for a video in To sort (no folder, or the old Added by you), never a song or a playlist's
@@ -1483,12 +1573,12 @@ function VideoView() {
   const topFolders = [...foldersIn(null), ...foldersIn(ADDED)]
   const topOrder = inOrder(savedOrder, topFolders.map((folder) => folder.id))
   const newFolderInside = (folder: VideoFolder) => setNaming({ parentId: folder.id, sub: true })
-  // One level up (out of Rewatch: to the top). At the top it lands just after the folder it was in.
+  // One level up (one right in Rewatch: Remove from Rewatch instead). At the top it lands just after the folder it was in.
   function moveOut(folder: VideoFolder) {
     const parent = folderOf(folder.parentId)
     if (!parent) return
-    const to = parent.id === REWATCH || parent.parentId === ADDED ? null : parent.parentId
-    if (to === null && parent.id !== REWATCH) {
+    const to = parent.parentId === ADDED ? null : parent.parentId
+    if (to === null) {
       const next = topOrder.filter((id) => id !== folder.id)
       next.splice(next.indexOf(parent.id) + 1, 0, folder.id)
       void saveSectionOrder('towatch', next)
@@ -1817,13 +1907,13 @@ function VideoView() {
     return (target === REWATCH ? 0 : folderLevel(allFolders, target)) + folderHeight(folder) <= MAX_LEVELS
   }
   // Last inside its new folder (both levels saved whole: those never dragged have no place yet)
-  function nestInto(folder: VideoFolder, target: string) {
+  async function nestInto(folder: VideoFolder, target: string) {
     const name = target === REWATCH ? 'rewatch' : 'towatch' // i18n-ok
     const inside = inSavedOrder(target, allFolders.filter((other) => other.parentId === target && other.id !== folder.id))
     const saved = name === 'rewatch' ? savedRewatchOrder : savedOrder
     const leaving = name === (folder.parentId === REWATCH ? 'rewatch' : 'towatch') ? (topOrder.includes(folder.id) ? topOrder : foldersInside(folder.parentId!).map((other) => other.id)) : []
     void saveSectionOrder(name, withLastInside(withLevelOrder(saved, leaving), inside.map((other) => other.id), folder.id))
-    void moveFolder(folder.id, target)
+    await moveFolder(folder.id, target)
   }
   // Its videos and those of the playlists in it, as their lines count them (user, 2026-12-09)
   const folderVideos = (folder: VideoFolder) => [...filterVideos(folderKey(folder.id)), ...playlistsInside(folder.id).flatMap(playlistCounted)]
@@ -1831,7 +1921,7 @@ function VideoView() {
   const dragOf = (folder: VideoFolder) => (e: React.PointerEvent<HTMLElement>) => dragFolder(e, {
     reorder: (ids) => void saveSectionOrder('towatch', withLevelOrder(savedOrder, ids)),
     canNest: (target) => canNestInto(folder, target),
-    nest: (target) => nestInto(folder, target),
+    nest: (target) => void nestInto(folder, target),
   })
   const folderChip = (folder: VideoFolder) =>
     chip(folderKey(folder.id), folderIconBox(folder), folder.name, folderVideos(folder), {
@@ -2091,13 +2181,18 @@ function VideoView() {
     ? t('A playlist’s videos stay in it')
     : pickedVideos.some((video) => video.music) && pickedVideos.some((video) => !video.music)
       ? t('Songs and other videos have different folders')
-      : undefined
+      : pickedVideos.some(isRewatch) && !pickedVideos.every(isRewatch)
+        ? t('Rewatch’s videos have folders of their own')
+        : undefined
+  // Those Rewatch can take (not songs, nor a playlist's videos), and those in it already
+  const pickedToRewatch = picked.filter(({ video, episode }) => !episode && !video.music && !isRewatch(video)).map(({ video }) => video)
+  const pickedInRewatch = pickedVideos.filter(isRewatch)
   // A bar button: the action on the picked videos, then they drop
   // The pick bar too narrow for its buttons' names (a small window, French, many buttons): icons
   // only, names in tooltips. Measured with the names, whenever the window or the buttons change.
   const pickBar = useRef<HTMLDivElement>(null)
   const [pickCompact, setPickCompact] = useState(false)
-  const pickButtons = [picked.length > 0, pickedUnwatched.length > 0, pickedToQueue.length > 0, pickedInQueue.length > 0, !pickedFolders, list, t('Delete')].join() // i18n-ok
+  const pickButtons = [picked.length > 0, pickedUnwatched.length > 0, pickedToQueue.length > 0, pickedInQueue.length > 0, !pickedFolders, pickedToRewatch.length > 0, pickedInRewatch.length > 0, list, t('Delete')].join() // i18n-ok
   useLayoutEffect(() => {
     const bar = pickBar.current
     const place = bar?.parentElement
@@ -2134,6 +2229,12 @@ function VideoView() {
   })
   const queuePicked = pickAction(() => pickedToQueue.forEach(queueVideo))
   const unqueuePicked = pickAction(() => leaveQueue(pickedIds(pickedInQueue)))
+  function rewatchPicked(folderId = REWATCH) {
+    const stayed = picked.filter(({ video }) => !pickedToRewatch.includes(video)).map(({ video, episode }): Stayed => (episode ? 'episode' : video.music ? 'song' : 'there'))
+    addToRewatch(pickedToRewatch, folderId, undefined, stayed)
+    dropPicks()
+  }
+  const unrewatchPicked = pickAction(() => removeFromRewatch(pickedInRewatch))
   const deletePicked = () => setDeletingPicks({ videos: pickedDeletable, skipped: pickedDeletable.length < picked.length })
   // Their folder list: under the bar's Move to folder, and the menu's side list
   const pickFolderItems = (): MenuItem[] => [
@@ -2144,12 +2245,12 @@ function VideoView() {
       icon: FolderPlus,
       divider: true,
       onClick: () => {
-        setNaming({ parentId: pickedVideos[0].music ? MUSIC : null, videos: pickedVideos })
+        setNaming({ parentId: folderHome(pickedVideos[0]), videos: pickedVideos })
         dropPicks()
       },
     },
-    ...(pickedVideos.some((video) => video.folderId)
-      ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: pickAction(() => pickedVideos.filter((video) => video.folderId).forEach((video) => void moveToFolder(video, null))) }]
+    ...(pickedVideos.some((video) => video.folderId && video.folderId !== REWATCH)
+      ? [{ label: t('Remove from folder'), icon: FolderOutput, divider: true, onClick: pickAction(() => pickedVideos.filter((video) => video.folderId).forEach((video) => void moveToFolder(video, outOfFolder(video)))) }]
       : []),
   ]
   // Several dragged onto a folder line or into the Queue (videoDrag.ts dragPicked): those that can
@@ -2207,6 +2308,16 @@ function VideoView() {
   // video-selection-bar-2 part 2). Grayed when none can take it, like the other menus.
   const pickMenuItems = (): MenuItem[] => [
     { label: t('Move to folder'), icon: FolderInput, disabled: !!pickedFolders, hint: pickedFolders, submenu: { title: t('Move to folder'), items: pickFolderItems() } },
+    ...(pickedToRewatch.length || !pickedInRewatch.length
+      ? [addToRewatchItem(rewatchPicked, {
+          onNew: () => {
+            setNaming({ parentId: REWATCH, videos: pickedToRewatch })
+            dropPicks()
+          },
+          ...(!pickedToRewatch.length && { disabled: true, hint: picked.some(({ episode }) => episode) ? t('A playlist’s videos stay in it') : t('Songs stay in Music') }),
+        })]
+      : []),
+    ...(pickedInRewatch.length ? [removeFromRewatchItem(unrewatchPicked)] : []),
     {
       label: allSongs ? t('Done') : t('Mark as watched'),
       icon: Check,
@@ -2234,7 +2345,7 @@ function VideoView() {
   const empty = searching
     ? t('No videos match')
     : shelves && filter === 'rewatch'
-    ? t('Nothing in Rewatch yet. Right-click a playlist, folder or video to move it here.')
+    ? t('Nothing in Rewatch yet. Right-click a video, playlist or folder to add it.')
     : toc && filter === 'music'
       ? t('No new songs. New videos of music channels show here.')
     : (toc && filter !== 'all') || shelves
@@ -2432,6 +2543,16 @@ function VideoView() {
                 <FolderInput size={15} /> <span className="video-pick-label">{t('Move to folder')}</span>
               </button>
             )}
+            {pickedToRewatch.length > 0 && (
+              <button className="video-pick-rewatch" title={pickName(t('Add to Rewatch'))} onClick={() => rewatchPicked()}>
+                <Repeat size={15} /> <span className="video-pick-label">{t('Add to Rewatch')}</span>
+              </button>
+            )}
+            {pickedInRewatch.length > 0 && (
+              <button title={pickName(t('Remove from Rewatch'))} onClick={unrewatchPicked}>
+                <FolderOutput size={15} /> <span className="video-pick-label">{t('Remove from Rewatch')}</span>
+              </button>
+            )}
             <span className="video-pick-divider" />
             <button
               className="video-pick-delete"
@@ -2535,10 +2656,13 @@ function VideoView() {
           items={[
             // Moving first, then the order (the second line's name depends on the first), checking, starting over, then elsewhere
             { label: t('Move to folder'), icon: FolderInput, submenu: { title: t('Move to folder'), items: playlistFolderItems(playlistMenu.playlist) } },
+            isRewatch(playlistMenu.playlist)
+              ? removeFromRewatchItem(() => movePlaylist(playlistMenu.playlist, null, t('Moved to {name}', { name: t('Playlists') })))
+              : addToRewatchItem((folderId) => playlistToRewatch(playlistMenu.playlist, folderId), { onNew: () => setNaming({ parentId: REWATCH, playlist: playlistMenu.playlist }) }),
             { label: t('YouTube’s order'), icon: ListOrdered, divider: true, checked: !!playlistMenu.playlist.youtubeOrder, onClick: () => void changePlaylist(playlistMenu.playlist.id, { youtubeOrder: !playlistMenu.playlist.youtubeOrder }) },
             { label: playlistMenu.playlist.youtubeOrder ? t('Reverse the order') : t('Newest first'), icon: ArrowDownUp, checked: !!playlistMenu.playlist.newestFirst, onClick: () => void changePlaylist(playlistMenu.playlist.id, { newestFirst: !playlistMenu.playlist.newestFirst }) },
             { label: t('Check for new videos once a day'), icon: CalendarClock, checked: playlistMenu.playlist.keepChecking, onClick: () => void changePlaylist(playlistMenu.playlist.id, { keepChecking: !playlistMenu.playlist.keepChecking }) },
-            ...(playlistMenu.playlist.folderId && rewatchIds.has(playlistMenu.playlist.folderId)
+            ...(isRewatch(playlistMenu.playlist)
               ? [startOverItem(startOverIds(playlists.find(({ playlist }) => playlist.id === playlistMenu.playlist.id)?.videos ?? []))]
               : []),
             { label: t('Open in browser'), icon: ExternalLink, onClick: () => openLink(playlistAddress(playlistMenu.playlist)) },
@@ -2567,7 +2691,7 @@ function VideoView() {
             folderMenu.folder.id === MUSIC
               ? [{ label: t('New folder inside'), icon: FolderPlus, onClick: () => newFolderInside(folderMenu.folder) }]
               : [
-                  // The mockup's order (Edit, What goes here, New folder inside, Move out of …, Delete), with Rewatch's own lines before Delete
+                  // The mockup's order (Edit, What goes here, New folder inside, Move out of …, Delete), with Rewatch's lines before Delete
                   { label: t('Edit…'), icon: Pencil, onClick: () => setNaming({ folder: folderMenu.folder }) },
                   ...sortingItem(folderMenu.folder.id, t('What goes here…')),
                   {
@@ -2577,13 +2701,18 @@ function VideoView() {
                     hint: folderLevel(allFolders, folderMenu.folder.id) >= MAX_LEVELS ? t('3 levels at most') : undefined,
                     onClick: () => newFolderInside(folderMenu.folder),
                   },
-                  // Out of its folder, one level up. A folder at the top (or in the old Added by you) can go to Rewatch.
-                  // Music's own stay in Music (songs only live in Music's folders).
-                  ...(folderMenu.folder.parentId === MUSIC
-                    ? []
-                    : folderMenu.folder.parentId && folderMenu.folder.parentId !== ADDED
-                    ? [{ label: t('Move out of {name}', { name: placeLabel(folderOf(folderMenu.folder.parentId)) }), icon: FolderOutput, divider: true, onClick: () => moveOut(folderMenu.folder) }]
-                    : [{ label: t('Move to Rewatch'), icon: Repeat, divider: true, onClick: () => void moveFolder(folderMenu.folder.id, REWATCH) }]),
+                  // Out of its folder, one level up; into Rewatch or out of it, at any level. Music's own stay in
+                  // Music (songs only live in Music's folders).
+                  ...[
+                    ...(folderMenu.folder.parentId && !builtIn(folderMenu.folder.parentId)
+                      ? [{ label: t('Move out of {name}', { name: placeLabel(folderOf(folderMenu.folder.parentId)) }), icon: FolderOutput, onClick: () => moveOut(folderMenu.folder) }]
+                      : []),
+                    ...(isInside(folderMenu.folder.id, MUSIC)
+                      ? []
+                      : rewatchIds.has(folderMenu.folder.id)
+                      ? [removeFromRewatchItem(() => folderOutOfRewatch(folderMenu.folder))]
+                      : [addToRewatchItem((folderId) => folderToRewatch(folderMenu.folder, folderId), { fits: (folderId) => canNestInto(folderMenu.folder, folderId) })]),
+                  ].map((item, index) => (index === 0 ? { ...item, divider: true } : item)),
                   // Its playlists keep which videos you watched; its own videos always start over
                   ...(rewatchIds.has(folderMenu.folder.id) && allPlaylistsIn(folderMenu.folder).length ? [startOverItem(startOverIds(allPlaylistsIn(folderMenu.folder).flatMap(({ videos: episodes }) => episodes)))] : []),
                   { label: t('Delete'), icon: Trash2, danger: true, onClick: () => setDeleting(folderMenu.folder) },
@@ -2614,6 +2743,7 @@ function VideoView() {
             ...suggestedItem(moving.video),
             ...filedItems(moving.video),
             { label: t('Move to folder'), icon: FolderInput, divider: !!filedItems(moving.video).length, submenu: { title: t('Move to folder'), items: moveToItems(moving.video) } },
+            ...rewatchVideoItem(moving.video),
             ...[...watchVideoItem(moving.video), moving.latest ? latestQueueItem(moving.latest) : queueVideoItem(moving.video), ...openVideoItem(moving.video)]
               .map((item, index) => (index === 0 ? { ...item, divider: true } : item)),
             // Gone for good, on every device, like Clear (adding it again by link brings it back)
@@ -2648,10 +2778,13 @@ function VideoView() {
           onSave={(name, look) => {
             if ('folder' in naming) void editFolder(naming.folder.id, name, look)
             else {
-              const { parentId, videos, playlistId } = naming
+              const { parentId, videos, playlist } = naming
+              const added = parentId === REWATCH && ![...(videos ?? []), ...(playlist ? [playlist] : [])].some(isRewatch) // from Add to Rewatch's list
               void createFolder(name, parentId, look).then((id) => {
-                if (videos) for (const video of videos) void moveToFolder(video, id)
-                else if (playlistId) void changePlaylist(playlistId, { folderId: id })
+                if (videos && added) addToRewatch(videos, id, name)
+                else if (videos) for (const video of videos) void moveToFolder(video, id)
+                else if (playlist && added) playlistToRewatch(playlist, id, name)
+                else if (playlist) void changePlaylist(playlist.id, { folderId: id })
               })
             }
           }}
@@ -2664,7 +2797,16 @@ function VideoView() {
           request={{
             title: t('Delete {name}?', { name: placeLabel(deleting) }),
             // Music's folders: back in Music's list; any other's videos: in To sort, playlists under Playlists
-            message: inMusic(allFolders).has(deleting.id)
+            // (Rewatch's stay in it)
+            message: rewatchIds.has(deleting.id)
+              ? foldersIn(deleting.id).length
+                ? allPlaylistsIn(deleting).length
+                  ? t('Its folders inside go too. Their videos and playlists stay in Rewatch.')
+                  : t('Its folders inside go too. Their videos stay in Rewatch.')
+                : playlistsIn(deleting.id).length
+                  ? t('Its videos and playlists stay in Rewatch.')
+                  : t('Its videos stay in Rewatch.')
+              : inMusic(allFolders).has(deleting.id)
               ? foldersIn(deleting.id).length
                 ? t('Its folders inside go too. All their videos go back to the main list.')
                 : t('Its videos go back to the main list.')

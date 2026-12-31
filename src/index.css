@@ -18122,6 +18122,11 @@ button.history-row.selected {
   background: var(--hover);
 }
 
+.video-pick-bar .video-pick-rewatch,
+.video-pick-bar .video-pick-rewatch svg {
+  color: var(--video-rewatch);
+}
+
 .video-pick-bar .video-pick-delete,
 .video-pick-bar .video-pick-delete svg {
   color: var(--error);

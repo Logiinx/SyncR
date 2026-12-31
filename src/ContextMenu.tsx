@@ -24,7 +24,8 @@ export interface MenuItem {
   onPreview?: (on: boolean) => void // the mouse came onto it (true) or left it (false): shows what it would do
   onClick?: () => void
   // A list of its own (e.g. Move to folder), with a › after the label: with a mouse it opens beside
-  // the menu on hover (or a click); on a touch screen a tap shows it in the menu's place, under its title
+  // the menu on hover (or a click); on a touch screen a tap shows it in the menu's place, under its title.
+  // With an onClick too (Add to Rewatch): a click does that right away, the list is only for choosing.
   // footer: more under its lines (a box to type in), given what closes the menu
   submenu?: { title: string; items: MenuItem[]; footer?: (close: () => void) => ReactNode }
 }
@@ -117,7 +118,7 @@ function ContextMenu({ x, y, items, header, alignRight, above, onClose }: Props)
     else switchTimer.current = window.setTimeout(() => setOpen(wanted), SWITCH_AFTER)
   }
   function choose(item: MenuItem) {
-    if (item.submenu) {
+    if (item.submenu && !(item.onClick && hasMouse())) {
       clearTimeout(switchTimer.current)
       if (hasMouse()) setOpen(items.indexOf(item))
       else setInPlace(item.submenu)

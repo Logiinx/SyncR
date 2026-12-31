@@ -242,7 +242,8 @@ export function folderLevel(folders: VideoFolder[], id: string) {
   return level
 }
 
-// With its sub-folders. Their videos show in the main list from then on: see liveFolders.
+// With its sub-folders. Their videos show in the main list from then on: see liveFolders. In Rewatch: its
+// videos and playlists stay there, in no folder (user, 2026-12-31).
 export async function deleteFolder(id: string) {
   const folders = await db.videoFolders.toArray()
   const gone = new Set([id])
@@ -256,7 +257,17 @@ export async function deleteFolder(id: string) {
       }
     }
   }
-  await db.videoFolders.bulkPut(folders.filter((folder) => gone.has(folder.id)).map((folder) => ({ ...folder, deleted: true, updatedAt: Date.now() })))
+  const updatedAt = Date.now()
+  await db.transaction('rw', db.videoFolders, db.videoPlaces, db.videoPlaylists, async () => {
+    if (inRewatch(liveFolders(withBuiltIn(folders))).has(id)) {
+      const inGone = (one: { folderId?: string | null }) => !!one.folderId && gone.has(one.folderId)
+      const places = await db.videoPlaces.filter(inGone).toArray()
+      const playlists = await db.videoPlaylists.filter(inGone).toArray()
+      await db.videoPlaces.bulkPut(places.map((place) => ({ ...place, folderId: REWATCH, updatedAt })))
+      await db.videoPlaylists.bulkPut(playlists.map((playlist) => ({ ...playlist, folderId: REWATCH, updatedAt })))
+    }
+    await db.videoFolders.bulkPut(folders.filter((folder) => gone.has(folder.id)).map((folder) => ({ ...folder, deleted: true, updatedAt })))
+  })
   changed()
 }
 

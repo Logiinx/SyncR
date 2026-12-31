@@ -756,14 +756,14 @@ async function queueNextEpisodes(videoIds: string[]) {
   return joined
 }
 
-// Gives back how to undo it
-async function saveMarks(videoIds: string[], change: Partial<VideoMark>) {
+// Gives back how to undo it. keepDay: ticked, but its "Last watched" stays (tickAgain).
+async function saveMarks(videoIds: string[], change: Partial<VideoMark>, keepDay = false) {
   const ids = videoIds.map(videoMarkId)
   const now = Date.now()
   // In one go, so two changes at once (opened and watched) both stay
   const marks = await db.transaction('rw', db.videoMarks, async () => {
     const before = await db.videoMarks.bulkGet(ids)
-    await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, opened: false, watched: false, ...before[i], ...change, ...(change.watched && { watchedAt: now }), changedAt: undefined, updatedAt: now })))
+    await db.videoMarks.bulkPut(ids.map((id, i) => ({ id, opened: false, watched: false, ...before[i], ...change, ...(change.watched && { watchedAt: keepDay ? watchedAtOf(before[i]) : now }), changedAt: undefined, updatedAt: now })))
     return before
   })
   const queued = queueNow()
@@ -813,6 +813,9 @@ export const markOpened = (videoId: string) => saveMarks([videoId], { opened: tr
 export const setWatched = (videoId: string, watched: boolean) => saveMarks([videoId], { watched })
 export const markAllWatched = (videoIds: string[]) => saveMarks(videoIds, { watched: true })
 export const clearWatched = (videoIds: string[]) => saveMarks(videoIds, { cleared: true })
+// Out of Rewatch, watched before (user, 2026-12-31): its ✓ back, as playing it again took it off, and first in
+// Watched, which keeps it as long as one watched today (videoTidy.ts), or an old one would soon be deleted
+export const tickAgain = (videoIds: string[]) => saveMarks(videoIds, { watched: true }, true)
 // Start over: not watched, not opened, from the beginning. "Last watched" stays (an
 // older mark without watchedAt keeps the day of its tick). Gives back how to undo it.
 export async function startOver(videoIds: string[]) {
