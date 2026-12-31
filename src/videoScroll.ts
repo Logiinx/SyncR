@@ -33,23 +33,43 @@ function spotOf(page: HTMLElement): Spot {
   return { item: '', offset: 0, top: page.scrollTop }
 }
 
-// Where the folder buttons get pinned: the Queue and New over them scrolled away (0: no buttons)
+// Where the folder buttons, or Rewatch's and Watched's own line, get pinned: the Queue over them scrolled
+// away (0: none). A pixel further: the page's scroll stops on whole screen pixels, maybe just short of it.
 function pinnedAt(page: HTMLElement) {
   const chips = page.querySelector<HTMLElement>('.video-chips')
   if (!chips?.parentElement) return 0
   const tops = chips.parentElement.querySelector<HTMLElement>(':scope > .video-tops')
-  const start = page.scrollTop + pagePx(chips.parentElement.getBoundingClientRect().top - page.getBoundingClientRect().top) + (tops?.offsetHeight ?? 0)
-  return Math.max(0, start - (parseFloat(getComputedStyle(chips).top) || 0))
+  const start = page.scrollTop + pagePx(chips.parentElement.getBoundingClientRect().top - page.getBoundingClientRect().top) + (tops ? tops.offsetHeight + parseFloat(getComputedStyle(tops).marginBottom) : 0)
+  const at = start - (parseFloat(getComputedStyle(chips).top) || 0)
+  return at > 0.5 ? Math.ceil(at) + 1 : 0
+}
+
+const isPast = (page: HTMLElement) => {
+  const at = pinnedAt(page)
+  return at > 0 && page.scrollTop > at - 2
+}
+
+// Scrolls there even with too few videos under it: the page is made as long as that takes
+function scrollPast(page: HTMLElement, top: number) {
+  page.scrollTop = top
+  const main = page.querySelector<HTMLElement>('.video-main')
+  const column = main?.closest<HTMLElement>('.video-column')
+  if (!main || !column || page.scrollTop >= top) return
+  main.style.minHeight = `${page.clientHeight + top + 1 - (column.offsetHeight - main.offsetHeight)}px`
+  page.scrollTop = top
 }
 
 // ready: the list's rows are there (put back only then). filter: the button picked, or Watched's
-// follows filter; changing it starts the list at its top, the buttons staying where they are.
+// follows filter; changing it starts the list at its top, the buttons staying where they are. So does opening
+// Rewatch or Watched: with the Queue scrolled away its title stays out of sight there too, else it
+// shows, unless that page's own spot is further down.
 export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: string, ready: boolean, filter: string) {
   const shown = useRef(list) // the list the page shows
   const restoring = useRef(true) // its spot isn't back yet: nothing saved meanwhile
   const latest = useRef<{ list: string; spot: Spot } | null>(null) // measured, not saved yet
   const saveTimer = useRef(0)
   const lastFilter = useRef(filter)
+  const past = useRef(false) // the Queue is scrolled away
 
   function save() {
     clearTimeout(saveTimer.current)
@@ -70,6 +90,7 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
       frame = requestAnimationFrame(() => {
         frame = 0
         if (restoring.current) return
+        past.current = isPast(page)
         latest.current = { list: shown.current, spot: spotOf(page) }
         clearTimeout(saveTimer.current)
         saveTimer.current = window.setTimeout(save, SAVE_AFTER)
@@ -98,7 +119,9 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
         restoring.current = false
       }
     } else if (lastFilter.current !== filter && !restoring.current) {
-      page.scrollTop = Math.min(page.scrollTop, pinnedAt(page))
+      page.querySelector<HTMLElement>('.video-main')?.style.removeProperty('min-height')
+      if (past.current) scrollPast(page, pinnedAt(page))
+      else page.scrollTop = Math.min(page.scrollTop, pinnedAt(page))
     }
     lastFilter.current = filter
     if (!restoring.current || !ready) return
@@ -107,5 +130,10 @@ export function useListScroll(pageRef: RefObject<HTMLElement | null>, list: stri
     const row = spot?.item ? [...rowsIn(page)].find((one) => one.dataset.item === spot.item) : undefined
     if (row) page.scrollTop += pagePx(row.getBoundingClientRect().top - page.getBoundingClientRect().top) - spot!.offset
     else page.scrollTop = spot?.top ?? 0
+    if (list === 'rewatch' || list === 'watched') {
+      const at = pinnedAt(page)
+      if (page.scrollTop <= at + 1) scrollPast(page, past.current ? at : 0)
+    }
+    past.current = isPast(page)
   })
 }

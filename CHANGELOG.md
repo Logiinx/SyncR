@@ -5,10 +5,13 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Video** (PC only)
-- **Better:** Rewatch and Watched have the same buttons as the main page
+- **New:** the Queue on Rewatch and Watched too: click Show to open it
+- **New:** in Rewatch, drag a video from the Queue into a folder
+- **Better:** Rewatch and Watched keep the main page’s top line: nothing jumps
 - **Better:** in Watched, pick a channel by its picture, as on the main page
 - **Better:** in Rewatch, right-click the folder you’re in to edit it
 - **Fixed:** the other videos jumped when you dragged one out of To sort
+- **Fixed:** scrolled down, a folder with few videos went back up to the Queue
 
 ## [3.8.0] - 2026-12-31
 

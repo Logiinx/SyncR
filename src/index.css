@@ -8222,6 +8222,7 @@ button {
 .sync-info::after,
 .sync-message::after,
 .info-tip-box.above::after,
+.video-queue-top.unfolded::after,
 .games-tab-in::after,
 .fade-cover {
   content: '';
@@ -8245,6 +8246,7 @@ button {
 }
 
 /* On the page: covered by the page's background */
+.video-queue-top.unfolded::after,
 .games-tab-in::after {
   background: var(--bg);
   animation: cover-off var(--close-small) ease-out;
@@ -16968,6 +16970,18 @@ button.history-row.selected {
 
 .video-queue-head {
   margin-bottom: -12px;
+}
+
+/* Only its title, on Rewatch and Watched (user, 2026-12-31, mockup video-same-frame.html C). As far over the
+   page's own line as the bar is once both are pinned, so they move together on the first scroll. */
+.video-queue-top.folded > .video-queue-head {
+  margin-bottom: -1px;
+}
+
+/* The Queue's title stays in sight while a page or the grid / list fades in under it */
+.video-toc.has-queue.games-tab-in::after,
+.video-queue-top.unfolded::after {
+  top: 44px;
 }
 
 .video-queue-head .video-text {

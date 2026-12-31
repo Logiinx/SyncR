@@ -100,6 +100,7 @@ export const video = {
   'Rewatch items in the Queue': 'Éléments d’À revoir dans la file',
   'Rewatch’s videos in To watch’s Queue too': 'Les vidéos d’À revoir aussi dans la file d’À regarder',
   'Queue hidden': 'File d’attente masquée',
+  Hide: 'Masquer',
   'Add to queue': 'Ajouter à la file',
   'New|videos': 'Nouveautés',
   '{n} more|one video': '{n} autre',
