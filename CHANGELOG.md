@@ -32,6 +32,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** a notification dragged aside: the next one moves up in its place
 - **Better:** short messages in SyncR all alike, with an icon first
 - **Changed:** a notification’s ✕ is in its corner, under the mouse
+- **Fixed:** a window back from the taskbar ignored the keyboard until a click (PC only)
 - **Fixed:** notifications still moved with Animations off
 - **Fixed:** a quick click on a menu just opening only closed it
 

@@ -161,11 +161,13 @@ fn make_window(app: &tauri::AppHandle, bar: String, bar_height: f64, bg: String,
   place_pages(&window, bar_height);
   let moved = window.clone();
   let closing = app.clone();
+  let was_down = std::sync::atomic::AtomicBool::new(false);
   window.on_window_event(move |event| match event {
     WindowEvent::Moved(_) => MESSAGES_PLACE.note(&moved),
     WindowEvent::Resized(_) => {
       MESSAGES_PLACE.note(&moved);
       place_pages(&moved, bar_height);
+      crate::widget_menu::keyboard_when_back(&moved, MESSAGES_SITE, &was_down);
       if let Some(bar) = moved.get_webview(MESSAGES_BAR) {
         let maximized = moved.is_maximized().unwrap_or(false);
         let _ = bar.eval(format!("window.setMaximized?.({maximized})"));
@@ -224,7 +226,8 @@ pub fn messages_bar(webview: tauri::Webview, action: String) -> Result<(), Strin
       return webview.eval(format!("window.setMaximized({maximized})")).map_err(|e| e.to_string());
     }
     "drag" => window.start_dragging(),
-    "minimize" => window.minimize(),
+    // No keyboard for its page now: it gets it once back (keyboard_when_back)
+    "minimize" => return window.minimize().map_err(|e| e.to_string()),
     "maximize" => {
       if window.is_maximized().unwrap_or(false) { window.unmaximize() } else { window.maximize() }
     }

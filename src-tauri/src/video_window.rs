@@ -1043,6 +1043,7 @@ pub async fn open_video_player(
   }
   let moved = window.clone();
   let was_maximized = AtomicBool::new(false);
+  let was_down = AtomicBool::new(false);
   let closing = app.clone();
   window.on_window_event(move |event| {
     let fullscreen = moved.is_fullscreen().unwrap_or(false);
@@ -1080,6 +1081,7 @@ pub async fn open_video_player(
         }
         place_video_pages(&moved, bar_height);
         settle_video_window(&moved, *new);
+        crate::widget_menu::keyboard_when_back(&moved, VIDEO_SITE, &was_down);
         if let Some(bar) = moved.get_webview(VIDEO_BAR) {
           let maximized = moved.is_maximized().unwrap_or(false);
           let _ = bar.eval(format!("window.setMaximized?.({maximized})"));
@@ -1156,7 +1158,8 @@ pub fn video_bar(
       return Ok(());
     }
     "drag" => window.start_dragging(),
-    "minimize" => window.minimize(),
+    // No keyboard for its page now: it gets it once back (keyboard_when_back)
+    "minimize" => return window.minimize().map_err(|e| e.to_string()),
     "next-screen" => move_to_next_screen(&window),
     "maximize" => {
       if window.is_maximized().unwrap_or(false) { window.unmaximize() } else { window.maximize() }

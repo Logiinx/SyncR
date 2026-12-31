@@ -32,6 +32,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** une notification glissée sur le côté : la suivante prend sa place
 - **Amélioré :** messages courts dans SyncR tous pareils, avec une icône devant
 - **Changé :** la ✕ d’une notification est dans son coin, sous la souris
+- **Corrigé :** une fenêtre rouverte de la barre des tâches ignorait le clavier avant un clic (PC uniquement)
 - **Corrigé :** les notifications bougeaient encore sans les animations
 - **Corrigé :** un clic rapide sur un menu qui s’ouvre ne faisait que le fermer
 

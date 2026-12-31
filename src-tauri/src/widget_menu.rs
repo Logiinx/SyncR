@@ -11,13 +11,14 @@
 // made for one serves another just as well.
 // Nothing here may panic: the app is built with panic = "abort", so a panic would close SyncR.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-  GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, GWL_EXSTYLE,
-  WS_EX_TOOLWINDOW,
+  GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+  SetForegroundWindow, SetWindowLongPtrW, GUITHREADINFO, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
 };
 
 pub const MENU: &str = "widget-menu";
@@ -392,6 +393,39 @@ pub fn show_with_keyboard(window: &WebviewWindow) {
   let _ = window.set_focus();
   let page: &Webview = window.as_ref();
   let _ = page.set_focus();
+}
+
+// A window back from the taskbar (SyncR, the player, Google Messages): Windows, its page and Tauri pass the
+// keyboard around for some 15 ms, and it ends on the window itself: typing did nothing until a click. So
+// once that's over, its page gets it (the first time from its bar too, whose button minimized it).
+// Called at every Resized; was_down: kept by the window.
+pub fn keyboard_when_back(window: &tauri::Window, page: &str, was_down: &AtomicBool) {
+  let down = window.is_minimized().unwrap_or(false);
+  if !was_down.swap(down, Ordering::SeqCst) || down {
+    return;
+  }
+  let (Some(page), Ok(hwnd)) = (window.get_webview(page), window.hwnd()) else { return };
+  let hwnd = hwnd.0 as isize;
+  std::thread::spawn(move || {
+    let mut given = false;
+    for _ in 0..10 {
+      std::thread::sleep(std::time::Duration::from_millis(50));
+      let in_front = unsafe { GetForegroundWindow() } as isize == hwnd;
+      if in_front && (!given || keyboard_on_window(hwnd)) {
+        let _ = page.set_focus();
+        given = true;
+      }
+    }
+  });
+}
+
+// The keyboard is on the bare window, in none of its pages
+fn keyboard_on_window(hwnd: isize) -> bool {
+  unsafe {
+    let mut info: GUITHREADINFO = std::mem::zeroed();
+    info.cbSize = std::mem::size_of::<GUITHREADINFO>() as u32;
+    GetGUIThreadInfo(GetWindowThreadProcessId(hwnd as HWND, std::ptr::null_mut()), &mut info) != 0 && info.hwndFocus as isize == hwnd
+  }
 }
 
 fn close() {

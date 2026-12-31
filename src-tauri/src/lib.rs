@@ -979,6 +979,10 @@ pub fn run() {
       #[cfg(windows)]
       if window.label() == "main" {
         trailer_player::follow_window(window, event);
+        if matches!(event, tauri::WindowEvent::Resized(_)) {
+          static WAS_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+          widget_menu::keyboard_when_back(window, "main", &WAS_DOWN);
+        }
       }
       #[cfg(desktop)]
       if window.label() == "main" && matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) {
