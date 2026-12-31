@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-31
+
 **Video** (PC only)
 - **New:** Rewatch is now a page: its folders like shelves, with pictures
 - **New:** right-click: Add to Rewatch, in one of its folders if you want
@@ -21,9 +23,6 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** Escape while dragging a video, then letting go, opened it
 - **Small fixes:** the channels list in line with its button
 
-**Performance overlay** (PC only)
-- **Fixed:** “Limited by” said CPU at your frame limit in some games
-
 **App**
 - **Better:** notifications: separate cards, all built the same way
 - **Better:** notifications: “2 older” sits right above the older ones
@@ -35,6 +34,10 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** a window back from the taskbar ignored the keyboard until a click (PC only)
 - **Fixed:** notifications still moved with Animations off
 - **Fixed:** a quick click on a menu just opening only closed it
+
+**Performance overlay** (PC only)
+- **New:** settings and tips for Bodycam, in “Known optimized games”
+- **Fixed:** “Limited by” said CPU at your frame limit in some games
 
 ## [3.7.5] - 2026-12-31
 

@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-31
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** À revoir est une page : ses dossiers en étagères, avec des images
 - **Nouveau :** clic droit : Ajouter dans À revoir, dans un dossier si vous voulez
@@ -21,9 +23,6 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** Échap en glissant une vidéo, puis relâcher, l’ouvrait
 - **Petites corrections :** liste des chaînes alignée sur son bouton
 
-**Overlay de performances** (PC uniquement)
-- **Corrigé :** « Limité par » disait CPU à votre limite d’images dans certains jeux
-
 **Application**
 - **Amélioré :** notifications : des cartes séparées, toutes faites pareil
 - **Amélioré :** notifications : « 2 autres » est juste au-dessus des plus anciennes
@@ -35,6 +34,10 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** une fenêtre rouverte de la barre des tâches ignorait le clavier avant un clic (PC uniquement)
 - **Corrigé :** les notifications bougeaient encore sans les animations
 - **Corrigé :** un clic rapide sur un menu qui s’ouvre ne faisait que le fermer
+
+**Overlay de performances** (PC uniquement)
+- **Nouveau :** réglages et astuces pour Bodycam, dans « Jeux optimisés connus »
+- **Corrigé :** « Limité par » disait CPU à votre limite d’images dans certains jeux
 
 ## [3.7.5] - 2026-12-31
 
