@@ -10,8 +10,8 @@ import { closeReceived, openReceived, receivedFadeKey, receivedLine, receivedTit
 
 // Files from the phone as cards in the PC pop-up, after the phone's notifications (phoneReceived.ts;
 // mockups phone-send.html 2B, notifications.html). The notifications' top (CardTop.tsx): a download
-// icon (red when it failed; "From <phone>" is its tooltip), the name + when, then how far it is (with
-// a bar) or where it went. Coming in: Cancel, a button with its word (a corner ✕ only closes a card).
+// icon (red when it failed), the name + when, "From <phone>", then how far it is (with a bar) or where
+// it went. Coming in: Cancel, a button with its word (a corner ✕ only closes a card).
 // Done: Open · Show in folder. Ended: ✕ in the corner (CornerClose), and it can be dragged aside like
 // the other pop-up cards; not while coming in: that would cancel it.
 export function ReceivedCards({ cards, fading }: { cards: Received[]; fading: Set<string> }) {
@@ -37,14 +37,15 @@ function ReceivedCard({ card, fading }: { card: Received; fading: boolean }) {
       : [close]
   return (
     <DragRow className="drag-card" sides={receiving ? NO_SIDES : CLOSE_SIDES} unread={false} leaves={() => true} onDrag={() => closeReceived(card)}>
-      <div className={`reminder-alert bar-card${receiving ? ' under-way' : ''}${fading ? ' fading' : ''}`} style={style}>
+      <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={style}>
         <div className="reminder-alert-body">
           <CardTop
-            picture={<CardIcon title={t('From {name}', { name: card.phone })}><Download size={18} /></CardIcon>}
+            picture={<CardIcon><Download size={18} /></CardIcon>}
             name={receivedTitle(card)}
             title={card.items.join('\n') || undefined}
             cut
             time={lineTime(card.at)}
+            from={<span className="mail-alert-account">{t('From {name}', { name: card.phone })}</span>}
           >
             <span className={receiving ? 'card-text one-line' : 'card-text'} title={card.missed > 0 ? `${line}\n${card.folder}` : card.state === 'received' ? card.folder : line}>
               {failed || card.missed > 0 ? <ErrorLine>{line}</ErrorLine> : line}

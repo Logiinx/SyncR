@@ -12,7 +12,7 @@ import { db, type VideoRow } from './db'
 import { t } from './i18n'
 import { QUEUED_FADE_SECONDS, type QueuedNote } from './queuedNote'
 import { usePopupCardSize, type VideoAlert } from './videoAlerts'
-import { SmallPicture } from './VideoLogo'
+import VideoLogo, { SmallPicture } from './VideoLogo'
 import { videoClock } from './videoPositions'
 import { shortTitle } from './videoShortTitle'
 import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
@@ -24,14 +24,14 @@ import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoT
 // a small picture with its length, the title, when it was found, the channel. A click on it plays it
 // (SyncR's player); its buttons at the bottom (CardBar, like the emails'): ▶ Watch · Add to queue; ✕
 // in the corner, on a Large card's picture (the card goes, the video stays in To watch). Like the emails (mockup A + B, video-popup-cards.html), only
-// the newest video gets the card; older ones are one-line rows in a gray box at its bottom (VideoRow,
+// the newest video gets the card; older ones are one-line rows below it (VideoRow,
 // CardStack.tsx), under "N older · Show in the Video tab". They fade like emails (ReminderPopup.tsx); dragged
 // aside (cards and rows, and "Added to queue") = Dismiss, like the emails' drag (MailDrag.tsx).
 
 // A card's key among the pop-up's fading cards (ReminderPopup.tsx)
 export const videoFadeKey = (id: string) => `video:${id}` // i18n-ok
 
-// play · queue: Add to queue · close: ✕ or faded · open-tab: the gray box's button (all of them go)
+// play · queue: Add to queue · close: ✕ or faded · open-tab: the button over the older ones (all of them go)
 export type VideoAlertAction = 'video-play' | 'video-queue' | 'video-close' | 'video-open-tab'
 
 interface Shown {
@@ -173,17 +173,17 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
             picture={
               <span className="card-video big">
                 <SmallPicture className="video-alert-thumb" thumbnail={video.thumbnail} channelIcon={note.channelIcon} platform={video.platform} />
+                <span className="queued-badge">{note.already ? <List size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3.5} />}</span>
               </span>
             }
-            name={
-              <span className="queued-heading">
-                {note.already ? <List size={15} strokeWidth={2.6} /> : <Check size={15} strokeWidth={2.6} />}
-                {note.already ? t('Already in the Queue') : t('Added to queue')}
-              </span>
-            }
+            name={<span className="queued-heading">{note.already ? t('Already in the Queue') : t('Added to queue')}</span>}
           >
             <span className="card-text queued-title" title={video.title}>{shortTitle(video)}</span>
-            <span className="card-text">{[note.channel, video.duration > 0 && videoClock(video.duration)].filter(Boolean).join(' · ')}</span>
+            <span className="card-from">
+              <VideoLogo platform={video.platform} size={12} />
+              <span className="mail-alert-account" title={note.channel}>{note.channel}</span>
+              {video.duration > 0 && <span className="queued-length">· {videoClock(video.duration)}</span>}
+            </span>
           </CardTop>
         </button>
         <CardBar

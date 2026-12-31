@@ -25,8 +25,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** « Limité par » disait CPU à votre limite d’images dans certains jeux
 
 **Application**
-- **Amélioré :** notifications : des cartes séparées, toutes pareilles, boutons plus clairs
-- **Amélioré :** e-mails, vidéos et notifications plus anciens dans la carte du dernier
+- **Amélioré :** notifications : des cartes séparées, toutes faites pareil
+- **Amélioré :** notifications : « 2 autres » est juste au-dessus des plus anciennes
 - **Amélioré :** une notification s’ouvre et se ferme sur place, sans à-coups
 - **Amélioré :** messages courts dans SyncR tous pareils, avec une icône devant
 - **Changé :** la ✕ d’une notification est dans son coin, sous la souris

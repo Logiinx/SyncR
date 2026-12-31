@@ -29,7 +29,7 @@ import { postponeUntil, readPostpone, type PostponeRule } from './postponeTime'
 import { ALL_DAY_CHOICES, backText, backWhen, postponeLabel, usePostponeChoices } from './postponeChoices'
 
 // One due event alert (CardTop.tsx): a bell in the event's color (none: blue), title, time, note. A click on the text
-// opens the event in SyncR (a price alert: its game). Its buttons (CardBar.tsx): Done (the main one),
+// opens the event in SyncR (a price alert: its game). Its buttons (CardBar.tsx): Done (solid blue),
 // Postpone; a price alert on the PC: also Not cheap enough (priceWatch.ts notCheapEnough; PC only,
 // user 2026-12-14: it wouldn't fit beside Wrong key on a phone, which has no tooltips), a key's also
 // Wrong key (ignoreAlertKey), then a narrow key icon at the end (mockup not-cheap-enough.html C: 4
@@ -61,7 +61,7 @@ export function ReminderCard({ item, onAction }: { item: DueItem; onAction: (act
       ) : (
         <CardBar
           buttons={[
-            { label: t('Done'), icon: <Check size={15} />, primary: true, onClick: () => onAction('done') },
+            { label: t('Done'), icon: <Check size={15} />, filled: true, onClick: () => onAction('done') },
             { label: t('Postpone'), icon: <Clock size={15} />, after: <ChevronDown size={14} />, onClick: () => setSnoozing(true) },
             ...(notCheap
               ? [{

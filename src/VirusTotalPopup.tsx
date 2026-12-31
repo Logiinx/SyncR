@@ -13,8 +13,8 @@ import VirusTotalShield from './VirusTotalShield'
 
 // VirusTotal's cards in the desktop pop-up, after the low-level warnings (virustotalCards.ts; mockup
 // virustotal-files.html, 2A, and notifications.html). The file is the title (CardTop.tsx). A result: its
-// shield as the picture, the answer (in its color unless nothing was found), what was found in red, and
-// the corner ✕. An upload whose window was closed: VirusTotal's sign, how far it is, and Cancel.
+// shield as the picture, the answer in its color with the shield again, what was found in red, and the
+// corner ✕. An upload whose window was closed: VirusTotal's sign, how far it is, and Cancel.
 // A click brings the window back; dragged aside, an upload goes on.
 export const VirusTotalCards = ({ cards, fading }: { cards: VirusTotalCard[]; fading: Set<string> }) =>
   cards.map((card) => <OneCard key={card.id} card={card} fading={fading.has(virusTotalFadeKey(card.id))} />)
@@ -25,16 +25,18 @@ function OneCard({ card, fading }: { card: VirusTotalCard; fading: boolean }) {
   const uploading = card.view.at === 'uploading' ? card.view : null
   return (
     <DragRow className="drag-card" sides={CLOSE_SIDES} unread={false} leaves={() => true} onDrag={() => closeVirusTotalCard(card.id)}>
-      <div className={`reminder-alert bar-card${uploading ? ' under-way' : ''}${fading ? ' fading' : ''}`} style={{ '--card-edge': result ? TONE_COLORS[result.tone] : 'var(--link)' } as CSSProperties}>
+      <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': result ? TONE_COLORS[result.tone] : 'var(--link)' } as CSSProperties}>
         <button className="reminder-alert-body" onClick={() => openVirusTotalCard(card.id)} title={uploading ? t('Show its window') : t('Show the result')}>
           <CardTop
             picture={<CardIcon title="VirusTotal">{result ? <VirusTotalShield tone={result.tone} size={18} /> : <VirusTotalLogo size={18} />}</CardIcon>} // i18n-ok: its name
             name={<FileTitle name={card.name} />}
             time={lineTime(card.at)}
           >
-            {result && (result.tone === 'clean'
-              ? <span className="card-text">{result.title}</span>
-              : <span className="virustotal-answer" style={{ color: TONE_COLORS[result.tone] }}>{result.title}</span>)}
+            {result && (
+              <span className="virustotal-answer" style={{ color: TONE_COLORS[result.tone] }}>
+                <VirusTotalShield tone={result.tone} size={15} /> <span>{result.title}</span>
+              </span>
+            )}
             {result?.threat && <span className="virustotal-threat">{result.threat}</span>}
             {more && <span className="card-text">{more}</span>}
             {uploading && (

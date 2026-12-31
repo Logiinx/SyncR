@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 
-// A notification's buttons across its bottom (mockup notifications.html, "Mine"; user, 2026-12-31),
-// the same on every kind and under an email being read (MailReader.tsx): boxes with an icon and a
-// word, together as wide as the card, the main one soft blue (`primary`), the others gray, a call's
-// Decline soft red (`danger`). The last one can be a narrow icon at the right end (`end`): the email's
-// trash (red under the mouse) or the Queue card's ✕ (the others have theirs in the corner: CornerClose). A narrow icon can also start them (`end: 'back'`: the
-// Postpone choices' way back), or be a plain action at the end (`end: 'icon'`: a key price alert's
-// Wrong key, its words in the tooltip).
+// A notification's buttons as one flat bar across its bottom (mockup notifications-mix.html, 1A; user,
+// 2026-12-31), the same on every kind and under an email being read (MailReader.tsx): icon + word, dim
+// until hovered, thin lines between them, the main one in blue words (`primary`), a call's Decline in
+// red ones (`danger`), a reminder's Done solid blue (`filled`). The last one can be a narrow icon at the
+// right end (`end`): the email's trash (red under the mouse). A narrow icon can also start them
+// (`end: 'back'`: the Postpone choices' way back), or be a plain action at the end (`end: 'icon'`: a key
+// price alert's Wrong key, its words in the tooltip). A card's ✕ is in its corner (CornerClose).
 export interface BarButton {
   label: string
   icon?: ReactNode
@@ -15,7 +15,8 @@ export interface BarButton {
   onClick: () => void
   primary?: boolean
   danger?: boolean
-  end?: 'delete' | 'close' | 'back' | 'icon'
+  filled?: boolean
+  end?: 'delete' | 'back' | 'icon'
 }
 
 export default function CardBar({ buttons }: { buttons: BarButton[] }) {
@@ -35,7 +36,7 @@ export default function CardBar({ buttons }: { buttons: BarButton[] }) {
         ) : (
           <button
             key={button.label}
-            className={button.primary ? 'primary' : button.danger ? 'danger' : undefined}
+            className={button.filled ? 'filled' : button.primary ? 'primary' : button.danger ? 'danger' : undefined}
             onClick={button.onClick}
             title={button.title}
           >

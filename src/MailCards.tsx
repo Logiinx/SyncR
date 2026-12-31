@@ -20,7 +20,7 @@ import CardTop from './CardTop'
 // text opens the mail to read in the pop-up (MailReader.tsx). Its buttons at the bottom (MailBar). A spinner before the time while a clicked mail is still
 // loading. Dragged left or right: the actions chosen in Settings → Alerts (MailDrag.tsx); each
 // one takes the card away, like its buttons. Only the newest email gets a card; the older ones
-// are one-line rows in a gray box at its bottom (MailRow, CardStack.tsx). A sign-in code in the email: its Copy line above the buttons
+// are one-line rows below it (MailRow, CardStack.tsx). A sign-in code in the email: its Copy line above the buttons
 // (MailCodeLine.tsx), an icon on a row; once copied, the email counts as read and its card goes.
 
 // What a drag does to an email in the pop-up (card or row)

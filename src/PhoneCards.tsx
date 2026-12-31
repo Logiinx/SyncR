@@ -128,9 +128,9 @@ function CardBubbles({ chat }: { chat: NoticeChat }) {
   )
 }
 
-const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, end: 'close', onClick: onDismiss })
+const dismissButton = (onDismiss: () => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, onClick: onDismiss })
 // The PC pop-up's ✕: only closes the card, it stays on the phone and in the 📱 list (user, 2026-12-05)
-const closeButton = (onClose: () => void): BarButton => ({ label: t('Close'), icon: <X size={15} />, end: 'close', onClick: onClose })
+const closeButton = (onClose: () => void): BarButton => ({ label: t('Close'), icon: <X size={15} />, onClick: onClose })
 
 // The reply box in the bar's place (mockup 2.2): Enter sends, Shift+Enter starts a new line (it
 // grows to about 4 lines), Escape or ✕ closes it. Not sent (link down, notification gone): the
@@ -221,8 +221,8 @@ export function ReplyBox({ onSend, onClose, placeholder, disabled }: {
   )
 }
 
-// The phone is ringing (mockups phone-calls.html, A, and notifications.html): who, "Incoming call"
-// (another app's call: its icon and name too), a red Decline. Gone once answered, declined or missed (D), never
+// The phone is ringing (mockups phone-calls.html, A, and notifications-mix.html): who, "Incoming call"
+// in green (another app's call: its icon and name too), a red Decline. Gone once answered, declined or missed (D), never
 // fades. ✕ (pop-up only) hides the card, the phone keeps ringing. Can't be dragged aside: that
 // would look like declining. No Decline when the phone couldn't find it: only who's calling.
 function CallCard({ notice, app, onClose }: { notice: PhoneNotice; app: PhoneApp | undefined; onClose?: () => void }) {
@@ -253,15 +253,21 @@ function CallCard({ notice, app, onClose }: { notice: PhoneNotice; app: PhoneApp
           title={name}
           cut
           time={t('Now')}
-          from={!notice.call?.own && (
+          from={
             <>
-              {app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
-              <span className="mail-alert-account">{app?.name ?? notice.app}</span>
+              <span className="call-card-state">
+                <PhoneIncoming size={13} />
+                {t('Incoming call')}
+              </span>
+              {!notice.call?.own && (
+                <>
+                  ·{app?.icon && <img className="phone-app-icon" src={png(app.icon)} alt="" />}
+                  <span className="mail-alert-account">{app?.name ?? notice.app}</span>
+                </>
+              )}
             </>
-          )}
-        >
-          <span className="card-text">{t('Incoming call')}</span>
-        </CardTop>
+          }
+        />
       </div>
       {decline && <CardBar buttons={[{ label: t('Decline'), icon: <PhoneOff size={15} />, danger: true, onClick: () => void press() }]} />}
       {onClose && <CornerClose button={closeButton(onClose)} />}
@@ -493,10 +499,10 @@ export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCan
       <div className="reminder-alert bar-card" style={style}>
         <div className="reminder-alert-body">
           <CardTop picture={<span className="mail-letter">{firstLetter(name)}</span>} name={name} from={t('Phone')}>
-            <span className="card-text">{t('Drag this frame where the phone’s notifications should show, then click Done.')}</span>
+            <span className="card-text phone-card-text">{t('Drag this frame where the phone’s notifications should show, then click Done.')}</span>
           </CardTop>
         </div>
-        <CardBar buttons={[{ label: t('Cancel'), icon: <X size={15} />, onClick: onCancel }, { label: t('Done'), icon: <Check size={15} />, primary: true, onClick: onDone }]} />
+        <CardBar buttons={[{ label: t('Cancel'), icon: <X size={15} />, onClick: onCancel }, { label: t('Done'), icon: <Check size={15} />, filled: true, onClick: onDone }]} />
       </div>
     </div>
   )

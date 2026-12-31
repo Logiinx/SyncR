@@ -25,8 +25,8 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** “Limited by” said CPU at your frame limit in some games
 
 **App**
-- **Better:** notifications: separate cards, all alike, clearer buttons
-- **Better:** older emails, videos and phone notifications in the newest’s card
+- **Better:** notifications: separate cards, all built the same way
+- **Better:** notifications: “2 older” sits right above the older ones
 - **Better:** a notification opens and closes in place, without jumps
 - **Better:** short messages in SyncR all alike, with an icon first
 - **Changed:** a notification’s ✕ is in its corner, under the mouse
