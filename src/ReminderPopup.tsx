@@ -243,8 +243,8 @@ function ReminderPopup() {
   )
   const { fading, paused } = useFade(fadeCards, !!open)
   const mailAction = (alert: MailAlert, action: MailAction) => sendFromPopup({ id: alert.key, action })
-  // Two boxes with a see-through gap (mockup popup-shared-look B): SyncR's own cards, then the
-  // phone's, looking like the phone's own window. An empty box isn't drawn (index.css).
+  // Separate cards with see-through gaps (mockup notifications.html, E): SyncR's own, then the
+  // phone's, as in the phone's own window. A list with no cards isn't drawn (index.css).
   return (
     <>
     <div ref={stackRef} className={locked ? 'popup-stack popup-locked' : 'popup-stack'}>

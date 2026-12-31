@@ -524,7 +524,7 @@ export function PhoneMoveFrame({ onDone, onCancel }: { onDone: () => void; onCan
           </span>
           <span className="phone-card-text">{t('Drag this frame where the phone’s notifications should show, then click Done.')}</span>
         </div>
-        <CardBar buttons={[{ label: t('Cancel'), icon: <X size={15} />, onClick: onCancel }, { label: t('Done'), icon: <Check size={15} />, filled: true, onClick: onDone }]} />
+        <CardBar buttons={[{ label: t('Cancel'), icon: <X size={15} />, onClick: onCancel }, { label: t('Done'), icon: <Check size={15} />, primary: true, onClick: onDone }]} />
       </div>
     </div>
   )

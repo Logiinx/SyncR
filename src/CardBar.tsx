@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react'
 
-// A pop-up card's buttons as one flat bar across its bottom (mockup H of mail-popup-cards.html):
-// icon + word, dim until hovered, the main one in blue, each as wide as its words; the last one
-// can be a narrow icon at the right end (`end`): the email's trash (red under the mouse) or a
-// video's ✕. Email cards and reader (MailCards.tsx, MailReader.tsx), video cards (VideoAlertCards.tsx).
-// Reminder cards (and the phone pop-up's Move by hand frame) keep a solid blue Done
-// (`filled`, user 2026-11-22); a narrow icon can also start the bar (`end: 'back'`: the Postpone
-// choices' way back), or be a plain action at the end (`end: 'icon'`: a key price alert's Wrong key,
-// its words in the tooltip).
+// A notification's buttons across its bottom (mockup notifications.html, "Mine"; user, 2026-12-31),
+// the same on every kind and under an email being read (MailReader.tsx): boxes with an icon and a
+// word, together as wide as the card, the main one soft blue (`primary`), the others gray, a call's
+// Decline soft red (`danger`). The last one can be a narrow icon at the right end (`end`): the email's
+// trash (red under the mouse) or a video's ✕. A narrow icon can also start them (`end: 'back'`: the
+// Postpone choices' way back), or be a plain action at the end (`end: 'icon'`: a key price alert's
+// Wrong key, its words in the tooltip).
 export interface BarButton {
   label: string
   icon?: ReactNode
@@ -15,8 +14,7 @@ export interface BarButton {
   title?: string
   onClick: () => void
   primary?: boolean
-  danger?: boolean // red words: a phone call's Decline
-  filled?: boolean
+  danger?: boolean
   end?: 'delete' | 'close' | 'back' | 'icon'
 }
 
@@ -37,7 +35,7 @@ export default function CardBar({ buttons }: { buttons: BarButton[] }) {
         ) : (
           <button
             key={button.label}
-            className={button.filled ? 'filled' : button.primary ? 'primary' : button.danger ? 'danger' : undefined}
+            className={button.primary ? 'primary' : button.danger ? 'danger' : undefined}
             onClick={button.onClick}
             title={button.title}
           >

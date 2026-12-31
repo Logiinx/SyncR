@@ -20,6 +20,8 @@
   --link: #7aa7e0; /* links in notes: the accent is too dark to read as text */
   --badge: #3a679f; /* counts of new things (.count-badge): lighter than the accent, white text */
   --accent-edge: #3d6597; /* a Settings switch's edge when on: a little lighter than its blue */
+  --soft-blue: color-mix(in srgb, var(--link) 20%, transparent); /* the notifications' main button (windows keep --accent) */
+  --soft-blue-text: #a5c8f5;
   --ok: #6cc28a; /* sync: done */
   --warn: #e0a040; /* sync: action needed (passphrase) */
   --error: #e5534b; /* sync: error */
@@ -824,8 +826,6 @@ button {
 /* Coming in: the bar holds only ✕ (cancel), at its right end */
 .received-card > .card-bar > .card-bar-end:only-child {
   margin-left: auto;
-  border-left: 1px solid var(--border);
-  border-bottom-left-radius: 0;
 }
 
 /* A chat read on the phone (no notification there now): no color strip, its name dim, not bold */
@@ -1080,6 +1080,10 @@ button {
   border-top: 1px solid var(--border);
 }
 
+.bar-card > .phone-reply {
+  border-top: none;
+}
+
 /* A text box in a card with its button: the phone's Reply and a reminder's Postpone box
    (ReminderAlerts.tsx) */
 .card-field-row {
@@ -1138,13 +1142,9 @@ button {
 
 /* Not sent / a button not done on the phone: a red line under the field or the bar */
 .phone-card-problem {
-  padding: 0 10px 8px;
+  margin-top: -5px;
+  padding: 0 12px 10px;
   font-size: 12px;
-}
-
-.card-bar + .phone-card-problem {
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
 }
 
 /* Hover info under the cloud button: status + last sync, then a dim hint (SyncButton.tsx) */
@@ -2806,7 +2806,7 @@ button {
 .reminder-alert {
   position: relative;
   padding: 12px 14px 12px 15px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg-overlay);
   box-shadow: 0 6px 20px rgb(0 0 0 / 45%);
@@ -2894,15 +2894,17 @@ button {
   font-size: 12px;
 }
 
-/* Handled on the other device: in place of the card bar and as tall, for a few seconds */
+/* Handled on the other device: in place of the card's buttons and as tall, for a few seconds */
 .reminder-alert-elsewhere {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  padding: 4px 12px;
+  min-height: 32px;
+  margin: 0 12px 12px;
+  padding: 4px 10px;
   box-sizing: border-box;
-  border-top: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 5%);
   font-size: 13px;
   text-wrap: balance; /* two lines: not one word alone on the second */
 }
@@ -3046,17 +3048,25 @@ button {
   text-overflow: ellipsis;
 }
 
-/* A pop-up card with a button bar (CardBar.tsx): emails (MailCards.tsx, mockup H) and videos
-   (VideoAlertCards.tsx). The text fills the card's top (the whole of it can be clicked), the
-   bar its bottom. An email's --account = the account's color. */
+/* A card with buttons (CardBar.tsx). The text fills the card's top (the whole of it can be
+   clicked: the card lights up under the mouse), the buttons are below it. An email's --account =
+   the account's color. */
 .reminder-alert.bar-card {
   padding: 0;
 }
 
 .bar-card > .reminder-alert-body {
   margin: 0;
-  padding: 12px 14px 10px 15px;
+  padding: 12px 14px 12px 15px;
   border-radius: 0;
+}
+
+.bar-card > .reminder-alert-body:hover {
+  background: none;
+}
+
+.bar-card:has(> button.reminder-alert-body:hover) {
+  background: color-mix(in srgb, var(--text) 5%, var(--bg-overlay));
 }
 
 /* 2 lines of the mail's text; 4 when it's the only email (often enough not to open it) */
@@ -3150,25 +3160,30 @@ button {
   font-weight: 400;
 }
 
-/* A card's buttons as one flat bar across its bottom (MailBar in MailCards.tsx): icon + word,
-   dim until hovered, the main one in blue text, a narrow trash at the right end */
+/* A card's buttons (CardBar.tsx; user 2026-12-31, mockup notifications.html, "Mine"): boxes across
+   its bottom, an icon and a word on each, the main one soft blue, the others gray, a narrow trash
+   or ✕ at the right end */
 .card-bar {
   display: flex;
-  border-top: 1px solid var(--border);
+  flex-wrap: wrap; /* a phone app's own buttons can be long */
+  gap: 8px;
+  padding: 0 12px 12px;
 }
 
-/* A sign-in code found in the email (MailCodeLine.tsx): a line of its own above the bar, the whole of
-   it a button; "Copied" in green for a moment */
+/* A sign-in code found in the email (MailCodeLine.tsx): a box of its own above the buttons, the
+   whole of it a button; "Copied" in green for a moment */
 .mail-code {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  width: 100%;
+  width: calc(100% - 24px);
   height: 40px;
-  padding: 0 14px 0 15px;
-  border-top: 1px solid var(--border);
+  margin: 0 12px 8px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 5%);
 }
 
 .mail-code:hover {
@@ -3206,69 +3221,78 @@ button {
   flex: 1 1 auto;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 36px;
+  gap: 7px;
+  max-width: 100%;
+  height: 32px;
   padding: 0 10px;
-  color: var(--text-dim);
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 9%);
+  color: var(--text);
   font-size: 13px;
   white-space: nowrap;
 }
 
-.card-bar button + button {
-  border-left: 1px solid var(--border);
+/* 4 or more (a key's price alert, Postpone's choices): closer, to stay on one line */
+.card-bar:has(> :nth-child(4)) {
+  gap: 6px;
+}
+
+.card-bar:has(> :nth-child(4)) button:not(.card-bar-end) {
+  gap: 5px;
+  padding: 0 6px;
 }
 
 .card-bar button:hover {
-  background: var(--hover);
-  color: var(--text);
+  background: rgb(255 255 255 / 14%);
 }
 
 .card-bar .primary {
-  color: var(--link);
+  background: var(--soft-blue);
+  color: var(--soft-blue-text);
   font-weight: 600;
 }
 
 .card-bar .primary:hover {
-  color: var(--link);
+  background: color-mix(in srgb, var(--link) 28%, transparent);
 }
 
 .card-bar .danger {
-  color: var(--error);
+  background: color-mix(in srgb, var(--error) 24%, transparent);
+  color: #ff9c96;
   font-weight: 600;
 }
 
 .card-bar .danger:hover {
-  background: color-mix(in srgb, var(--error) 15%, transparent);
-  color: var(--error);
+  background: color-mix(in srgb, var(--error) 34%, transparent);
 }
 
 .card-bar .card-bar-end {
-  flex: 0 0 48px;
+  flex: 0 0 36px;
+  padding: 0;
 }
 
-/* The bar's outer buttons follow the card's rounded bottom corners (inside its 1 px frame), so a
-   fill or hover never pokes out */
-.bar-card > .card-bar > :first-child {
-  border-bottom-left-radius: 7px;
+/* Postpone's choices and the Reply box (ReminderAlerts.tsx, PhoneCards.tsx): a box to type in, in line
+   with the buttons, its own button soft blue like the main one; under Postpone's, when the alert comes
+   back (bright) or why it can't (red) */
+.bar-card .card-field-row {
+  gap: 8px;
+  padding: 0 12px 12px;
 }
 
-.bar-card > .card-bar > :last-child {
-  border-bottom-right-radius: 7px;
+:is(.bar-card, .phone-reply) .card-field-send {
+  background: var(--soft-blue);
+  color: var(--soft-blue-text);
 }
 
-/* Postpone's choices (ReminderAlerts.tsx): the quick choices' bar, then a time of your own in a box,
-   then when the alert comes back (bright) or why it can't (red). The bar isn't the card's bottom. */
-.bar-card > .card-bar:not(:last-child) > * {
-  border-radius: 0;
-}
-
-.bar-card > .card-field-row {
-  border-top: 1px solid var(--border);
+:is(.bar-card, .phone-reply) .card-field-send:disabled {
+  background: rgb(255 255 255 / 5%);
+  color: var(--text-dim);
 }
 
 .postpone-hint {
-  margin-top: -2px;
-  padding: 0 10px 8px;
+  margin-top: -5px;
+  padding: 0 12px 10px;
   color: var(--text-dim);
   font-size: 12px;
   line-height: 16px;
@@ -3277,20 +3301,6 @@ button {
 .postpone-hint b {
   color: var(--text-green);
   font-weight: 600;
-}
-
-/* Reminder and battery cards (and the phone's Move by hand frame) keep a solid blue Done (user
-   2026-11-22), wider than the others */
-.card-bar .filled {
-  flex-grow: 2;
-  background: var(--accent);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.card-bar .filled:hover {
-  background: color-mix(in srgb, var(--accent), white 12%);
-  color: var(--text);
 }
 
 .card-bar .card-bar-delete:hover {
@@ -3445,23 +3455,25 @@ button {
   min-height: 0;
 }
 
-/* The card's bar (MailBar) across the reader's bottom, edge to edge like on a card: out to the
-   reader's sides past its padding, its bottom corners rounded like the reader's (inside its frame) */
+/* The card's buttons (MailBar) across the reader's bottom, placed as on a card: out past the
+   reader's padding, with a line above them, where the mail's text scrolls under */
 .mail-reader .card-bar {
   flex-shrink: 0;
   margin: 12px -14px -12px -15px;
-  border-radius: 0 0 7px 7px;
-  overflow: hidden;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
-/* A code's line above it, just as wide */
+/* A code's box above them, just as wide */
 .mail-reader .mail-code {
   width: auto;
-  margin: 12px -14px 0 -15px;
+  margin: 12px -2px 0 -3px;
 }
 
 .mail-reader .mail-code + .card-bar {
   margin-top: 0;
+  padding-top: 8px;
+  border-top: none;
 }
 
 .mail-reader-head {
@@ -3673,14 +3685,14 @@ button {
   align-items: center;
   justify-content: space-between;
   padding: 6px 8px 6px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg-overlay);
   color: var(--text-dim);
   font-size: 12px;
 }
 
-/* Small text buttons like the card bar's: dim, lit under the mouse, no pill (user 2026-11-22);
+/* Small text buttons: dim, lit under the mouse, no pill (user 2026-11-22);
    also the email reader's Show images / Always for … / Show original */
 /* "✉ 2 new emails", "📱 1 phone notification": the kind's icon in its color (Settings → Appearance).
    The button's height (padding below), so the line doesn't shrink with 1 card (no button) */
@@ -4153,7 +4165,6 @@ button {
   flex: none;
   margin-left: auto;
   padding: 0 16px;
-  border-bottom-left-radius: 0;
 }
 
 .popup-page body {
@@ -4161,7 +4172,17 @@ button {
   user-select: none;
 }
 
+/* The cards one under the other, the window showing through between them (user 2026-12-31, mockup
+   notifications.html, E). One box instead: an email being read, the lines while SyncR is locked, the
+   phone's frame moved by hand, a crash. */
 .reminder-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reminder-popup:is(.reading, .locked-cards, .moving, .crash-popup) {
+  gap: 0;
   box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--border-strong);
@@ -4169,8 +4190,7 @@ button {
   background: var(--bg-overlay);
 }
 
-/* SyncR's box, then the phone's, with the window showing through between them (mockup
-   popup-shared-look B); a box with no cards isn't drawn */
+/* SyncR's cards, then the phone's; a list with no cards isn't drawn */
 .popup-stack {
   display: flex;
   flex-direction: column;
@@ -4244,28 +4264,32 @@ button {
   font-size: 12px;
 }
 
-.reminder-popup .reminder-alert,
-.reminder-popup .reminder-alerts-head {
-  border: none;
-  border-radius: 0;
+/* No shadow: Windows can't draw one around a see-through window */
+.reminder-popup .reminder-alert {
   box-shadow: none;
 }
 
-/* No frame here: an empty 1 px edge keeps the text where a framed card has it */
-.reminder-popup .reminder-alert {
+/* In one box (also the reader while it's prepared, unseen: it must have its final size): no frames,
+   an empty 1 px edge keeps the text where a framed card has it, a line between two */
+.reminder-popup:is(.reading, .locked-cards, .moving) :is(.reminder-alert, .reminder-alerts-head),
+.reminder-popup .mail-reader {
+  border: none;
+  border-radius: 0;
+}
+
+.reminder-popup:is(.reading, .locked-cards, .moving) .reminder-alert,
+.reminder-popup .mail-reader {
   border-left: 1px solid transparent;
 }
 
-/* An email card sits in a .drag-card (MailDrag.tsx): the line goes on it */
-.reminder-popup :is(.reminder-alert, .drag-card) + :is(.reminder-alert, .drag-card),
-.reminder-popup .reminder-alerts-head + :is(.reminder-alert, .drag-card),
-.reminder-popup :is(.reminder-alert, .drag-card) + .reminder-alerts-head {
+.reminder-popup:is(.reading, .locked-cards) > :is(.reminder-alert, .reminder-alerts-head, .drag-card) + * {
   border-top: 1px solid var(--border);
 }
 
+/* A card dragged aside (MailDrag.tsx): cut to its rounded corners */
 .reminder-popup .drag-card {
-  --drag-bg: var(--bg-overlay);
-  border-radius: 0;
+  --drag-bg: transparent;
+  border-radius: 8px;
 }
 
 .sidebar-footer {

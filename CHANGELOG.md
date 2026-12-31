@@ -25,6 +25,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** “Limited by” said CPU at your frame limit in some games
 
 **App**
+- **Better:** notifications: separate cards, with clearer buttons
 - **Fixed:** a quick click on a menu just opening only closed it
 
 ## [3.7.5] - 2026-12-31
