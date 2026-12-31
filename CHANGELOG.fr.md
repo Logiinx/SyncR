@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Amélioré :** À revoir et Vues gardent la ligne du haut : plus rien ne saute
 - **Amélioré :** dans Vues, choisissez une chaîne par son image, comme ailleurs
 - **Amélioré :** dans À revoir, clic droit sur le dossier ouvert pour le modifier
+- **Corrigé :** le nom d’une chaîne fuyait la souris quand sa carte grandissait
 - **Corrigé :** les autres vidéos sautaient quand vous en sortiez une de À trier
 - **Corrigé :** plus bas dans la page, un dossier peu rempli remontait à la file
 

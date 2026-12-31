@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **Better:** Rewatch and Watched keep the main page’s top line: nothing jumps
 - **Better:** in Watched, pick a channel by its picture, as on the main page
 - **Better:** in Rewatch, right-click the folder you’re in to edit it
+- **Fixed:** a channel’s name slid away from the mouse as its card grew
 - **Fixed:** the other videos jumped when you dragged one out of To sort
 - **Fixed:** scrolled down, a folder with few videos went back up to the Queue
 

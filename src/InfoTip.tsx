@@ -6,6 +6,7 @@ import { currentZoom } from './appearance'
 const GAP = 6 // px between the ⓘ and its box
 const MARGIN = 8 // px kept from the screen's edges
 const HOVER_DELAY = 350 // ms over a HoverTip before its box opens (the mouse just passing doesn't)
+const MOVING_MS = 60 // the mouse moved this recently: still on its way
 
 // The box of an InfoTip or a HoverTip: looks like a menu (.context-menu) and unfolds like one.
 // It's drawn over the whole app (not inside its window, which would cut it off), below `at`, or
@@ -92,11 +93,15 @@ export default function InfoTip({ label, children }: { label: string; children: 
 // a button is held (a drag passing over). props go on the hovered element.
 // card: its box, when parts of it take the mouse (GrownCard): it stays open while the mouse is on them,
 // and cardLeft goes on it. A press there doesn't close it (its click would be lost), a drag from there does.
-export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | undefined) {
+// link: for a box that moves a link of the element (its selector). It doesn't open with the mouse on that link,
+// which stays under it, nor while the mouse is on its way: only once it rests elsewhere.
+export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | undefined, link?: string) {
   const [open, setOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   const cardRef = useRef(card)
   const clicked = useRef<{ x: number; y: number } | null>(null) // where a click closed it
+  const waiting = useRef(false) // to open: the mouse came, nothing opened or stopped it yet
+  const moved = useRef({ x: 0, y: 0, at: 0 }) // the mouse's last real move
   useEffect(() => {
     cardRef.current = card
   })
@@ -123,8 +128,18 @@ export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | u
   }, [open])
   function hide() {
     clearTimeout(timer.current)
+    waiting.current = false
     setOpen(false)
   }
+  function openIn(ms: number) {
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      if (link && performance.now() - moved.current.at < MOVING_MS) return openIn(MOVING_MS)
+      waiting.current = false
+      setOpen(true)
+    }, ms)
+  }
+  const onLink = (target: EventTarget | null) => !!link && target instanceof Element && !!target.closest(link)
   // The card goes from under the mouse, which then counts as coming onto what's under it: not again for that
   function hideOnClick(e: ReactMouseEvent) {
     clicked.current = { x: e.clientX, y: e.clientY }
@@ -141,8 +156,18 @@ export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | u
         const still = clicked.current && Math.hypot(e.clientX - clicked.current.x, e.clientY - clicked.current.y) < 4
         clicked.current = null
         if (still) return
-        clearTimeout(timer.current)
-        timer.current = window.setTimeout(() => setOpen(true), delay)
+        waiting.current = true
+        moved.current = { x: e.clientX, y: e.clientY, at: 0 }
+        openIn(delay)
+      },
+      // Onto the link, or off it (comes after onPointerEnter)
+      onPointerOver(e: ReactPointerEvent) {
+        if (!waiting.current) return
+        if (onLink(e.target)) clearTimeout(timer.current)
+        else if (onLink(e.relatedTarget)) openIn(delay)
+      },
+      onPointerMove(e: ReactPointerEvent) {
+        if (waiting.current && Math.hypot(e.clientX - moved.current.x, e.clientY - moved.current.y) > 4) moved.current = { x: e.clientX, y: e.clientY, at: performance.now() }
       },
       onPointerLeave: (e: ReactPointerEvent) => !onCard(e.relatedTarget) && hide(),
       onWheel: hide, // before it opened

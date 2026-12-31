@@ -92,7 +92,7 @@ const videoDay = (video: FeedVideo) => dayTime(video.published)
 // Why a folder filed a video by itself: the ✦ after its date
 const filedReason = ({ sameChannel, words }: NonNullable<FeedVideo['filed']>) => t('Filed by itself: {reason}', { reason: clueReason({ sameChannel, words: [words] }) })
 
-const useRowHover = (card?: () => Element | null | undefined) => useHoverTip(cardWait(useCardDelay()), card) // its card (Settings → Video)
+const useRowHover = (card?: () => Element | null | undefined, link?: string) => useHoverTip(cardWait(useCardDelay()), card, link) // its card (Settings → Video)
 const DELETION_SOON = 7 * 86_400_000 // "Twitch deletes it in …" only in its last week
 
 // What the playlist row's order button does when clicked
@@ -349,7 +349,8 @@ function VideoRow({ video, tile, isNew, playlistId, kept = !!playlistId, lastWat
   const rowRef = useRef<HTMLLIElement>(null)
   const restProps = useSeenOnRest(video.id, isNew && !opened)
   // The grown card, or a List row's details: gone at once, they'd take the press on them along (no click, no drag)
-  const hover = useRowHover(() => rowRef.current?.querySelector('.video-grown:not(.closing), .video-row-open .video-details'))
+  // The channel's name moves with a card that grows: it stays put while the mouse goes to it (user, 2026-12-31)
+  const hover = useRowHover(() => rowRef.current?.querySelector('.video-grown:not(.closing), .video-row-open .video-details'), tile ? '.video-channel-link' : undefined)
   const shows = useCardPieces()
   const withCard = VIDEO_PIECES.some(shows)
   const resting = withCard && hover.open
