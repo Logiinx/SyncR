@@ -6,7 +6,7 @@ import { currentZoom, grayColors, loadAppearance } from './appearance'
 import { locale, t } from './i18n'
 import { openLink } from './links'
 import { read, write } from './localState'
-import { addOrFindVideo, channelKey, followOfChannel, loadFollowsNow, markOpened, setFollowStartSkip, setWatched, watchAgain, watchWatched } from './video'
+import { addOrFindVideo, channelKey, followOfChannel, intoRewatch, leaveRewatch, loadFollowsNow, markOpened, setFollowStartSkip, setWatched, watchAgain, watchRewatch, watchWatched } from './video'
 import { askNextPart, knownNextPart, knownVideo, PART_GAP } from './videoParts'
 import { nextInPlaylist } from './videoPlaylists'
 import { realPicture } from './videoPicture'
@@ -639,7 +639,7 @@ function noteFor(video: PlayableVideo, way: Way) {
 // What the bar shows (public/video-bar.html): it has its own storage and no access to the app's
 // translations or colors, so it gets them in its address.
 function barData(video: PlayableVideo, way: Way) {
-  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-red', '--text-green', '--text-blue', '--accent', '--error'])
+  const colors = windowColors(['--bg', '--bg-raised', '--border', '--hover', '--text', '--text-dim', '--text-red', '--text-green', '--text-blue', '--accent', '--error', '--video-rewatch'])
   const data = {
     title: video.title,
     live: !!video.live, // the badge before the title
@@ -668,6 +668,11 @@ function barData(video: PlayableVideo, way: Way) {
       screenDown: t('Move to the screen below'),
       more: t('More'),
       // Its menu (video-menu.html) gets the same address
+      groupVideo: t('Video'),
+      groupWindow: t('Window'),
+      groupExtensions: t('Extensions'),
+      toRewatch: t('Add to Rewatch'),
+      fromRewatch: t('Remove from Rewatch'),
       browser: t('Open in browser'),
       anotherWay: t('Try another way'),
       fitWindow: t('Fit the window to the video'),
@@ -727,13 +732,21 @@ let lastLength = 0
 let reportsFrom = 0
 const REPORTS_AFTER = 3000 // ms
 
-// Notes from our own Twitch player (player.js), shown on the bar with the opening's note while it lasts
+// Notes shown on the bar with the opening's while they last: our own Twitch player's (player.js, its
+// code as key) and the ⋯ menu's Rewatch line. A new one takes the place of the last with its key.
 const BAR_NOTE_FOR = 6000 // ms, as in video-bar.html
-let playerNotes: { text: string; at: number }[] = []
+let barNotes: { key: string; text: string; at: number }[] = []
 let wayShownAt = 0
 function newWayShown() {
-  playerNotes = []
+  barNotes = []
   wayShownAt = Date.now()
+}
+function noteOnBar(video: PlayableVideo, key: string, text: string) {
+  const now = Date.now()
+  barNotes = [...barNotes.filter((one) => one.key !== key), { key, text, at: now }]
+  const opening = now - wayShownAt < BAR_NOTE_FOR ? noteFor(video, currentWay).note : ''
+  const note = [opening, ...barNotes.filter((one) => now - one.at < BAR_NOTE_FOR).map((one) => one.text)].filter(Boolean).join(' · ')
+  void invoke('video_player_note', { via: viaText(currentWay), note }).catch((error) => console.error('Video player failed', error))
 }
 
 // remember: false for this opening only
@@ -754,6 +767,50 @@ function changeWay(video: PlayableVideo, way: Way, remember = true) {
 function nextWay(video: PlayableVideo, way: Way): Way {
   const ways: readonly Way[] = video.platform === 'twitch' ? TWITCH_WAYS : YOUTUBE_WAYS
   return ways[(ways.indexOf(way) + 1) % ways.length]
+}
+
+// ---- "Add to Rewatch" in the ⋯ menu (user, 2026-12-31, mockup video-rewatch.html 4B) ----
+let inRewatch: boolean | null | undefined // the open video's. null: it can't go there, no line; undefined: not read yet
+let stopRewatch = () => {}
+// Put in during this viewing: taking it out again undoes that, as there's no Undo message here (it
+// goes back in its folder)
+let rewatchBack: (() => Promise<void>) | null = null
+let rewatchBusy = false
+
+function followRewatch(video: PlayableVideo) {
+  stopRewatch()
+  inRewatch = undefined
+  rewatchBack = null
+  stopRewatch = watchRewatch(video, (inside) => {
+    if (inside === inRewatch) return
+    if (inRewatch && !inside) rewatchBack = null // taken out, from here or from the list
+    inRewatch = inside
+    void invoke('video_menu_rewatch', { inside }).catch((error) => console.error('Video menu failed', error))
+  })
+}
+
+async function setRewatch(video: PlayableVideo, on: boolean) {
+  if (rewatchBusy || typeof inRewatch !== 'boolean' || on === inRewatch) return // i18n-ok
+  rewatchBusy = true
+  let text: string
+  try {
+    if (on) {
+      const back = await intoRewatch(video)
+      if (current === video) rewatchBack = back
+      text = t('Added to Rewatch')
+    } else if (rewatchBack) {
+      await rewatchBack()
+      text = t('Removed from Rewatch')
+    } else {
+      text = t('Moved to {name}', { name: (await leaveRewatch(video)) ? t('Watched|list') : t('To sort') })
+    }
+  } catch (error) {
+    console.error('Rewatch from the player failed', error)
+    text = error instanceof Error ? error.message : String(error)
+  } finally {
+    rewatchBusy = false
+  }
+  if (current === video) noteOnBar(video, 'rewatch', text) // i18n-ok
 }
 
 // ---- Another streamer's POV (videoPov.ts, the ⋯ menu's row) ----
@@ -877,6 +934,7 @@ function listenToBar() {
       forgetFails(current)
       changeWay(current, nextWay(current, currentWay))
     }
+    if (action === 'rewatch') void setRewatch(current, !!on)
     if (action === 'pov' && name) void lookPov(current, name)
     if (action === 'back') backFromPov()
   })
@@ -959,12 +1017,7 @@ function listenToBar() {
       return
     }
     const text = code === 'subscriber' ? t('Subscriber-only video') : code === 'sound' ? t('Original sound') : '' // i18n-ok
-    if (!text || playerNotes.some((one) => one.text === text)) return
-    const now = Date.now()
-    playerNotes.push({ text, at: now })
-    const opening = now - wayShownAt < BAR_NOTE_FOR ? noteFor(current, currentWay).note : ''
-    const note = [opening, ...playerNotes.filter((one) => now - one.at < BAR_NOTE_FOR).map((one) => one.text)].filter(Boolean).join(' · ')
-    void invoke('video_player_note', { via: viaText(currentWay), note }).catch((error) => console.error('Video player failed', error))
+    if (text && !barNotes.some((one) => one.key === code)) noteOnBar(current, code, text)
   })
   void listen<{ request?: string; code?: string; video?: string }>('video-site', ({ payload: { request, code, video } }) => {
     // The button on our message (video-stopped.html). A site could fake this signal, so it only
@@ -1011,6 +1064,7 @@ function startWatching(video: PlayableVideo, playlistId: string | null, after: U
   stopWatching()
   povTurn++
   tellMenuPov(video, { reset: true }) // a look-up still running was for the video before: its answer is dropped
+  followRewatch(video)
 }
 
 // Also when it's ticked in the list while the window is open

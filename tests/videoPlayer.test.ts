@@ -28,6 +28,24 @@ vi.mock('../src/video', () => ({
     watchedChange = onChange
     return () => {}
   },
+  watchRewatch: (_video: unknown, onChange: (inside: boolean | null) => void) => {
+    rewatchChange = onChange
+    return () => {}
+  },
+  intoRewatch: async (one: { id: string }) => {
+    moves.push(`in ${one.id}`)
+    if (rewatchFails) throw new Error('offline')
+    rewatchChange(true)
+    return async () => {
+      moves.push(`back ${one.id}`)
+      rewatchChange(false)
+    }
+  },
+  leaveRewatch: async (one: { id: string }) => {
+    moves.push(`out ${one.id}`)
+    rewatchChange(false)
+    return seenBefore
+  },
   followOfChannel: () => undefined,
   channelKey: (of: { platform: string; channelId: string }) => `${of.platform} ${of.channelId}`,
   loadFollowsNow: async () => {},
@@ -39,6 +57,10 @@ vi.mock('../src/video', () => ({
   },
 }))
 const startedOver: string[] = [] // Rewatch's, played again
+let rewatchChange = (_inside: boolean | null) => {} // the open video put in Rewatch or taken out
+const moves: string[] = [] // in and out of Rewatch, from the player
+let rewatchFails = false
+let seenBefore = false
 // Another streamer's POV: the answer to each name looked up, once the test gives it
 const povAnswers = new Map<string, (answer: unknown) => void>()
 vi.mock('../src/videoPov', () => ({ findPov: (typed: string) => new Promise((answer) => povAnswers.set(typed, answer)), povNames: () => [], startOf: async () => 0, sameMoment: () => 60 }))
@@ -80,6 +102,8 @@ beforeEach(() => {
   watchedSet.length = 0
   opened.length = 0
   startedOver.length = 0
+  moves.length = 0
+  rewatchFails = seenBefore = false
   povAnswers.clear()
   knownPart = null
   askedPart = { part: null, end: 0 }
@@ -636,4 +660,69 @@ test('a moment’s link starts at that very second, on both sites', () => {
 
 test('a trailer has no Note at', () => {
   expect(decodeURIComponent(trailerAddress('abcdefghijk'))).toContain('"noteAt":""')
+})
+
+// ---- The ⋯ menu's Rewatch line ----
+const lastNote = () => calls.filter((call) => call.command === 'video_player_note').at(-1)?.args.note
+const menuTold = () => calls.filter((call) => call.command === 'video_menu_rewatch').map((call) => call.args.inside)
+async function openWith(inside: boolean | null) {
+  playVideo({ ...video(), id: 'youtube-fresh' }) // never played above: no "Resumed at" on the bar
+  await settle()
+  rewatchChange(inside)
+}
+const click = async (on: boolean) => {
+  send('video-bar', { action: 'rewatch', on })
+  await settle()
+}
+
+test('put in Rewatch from the player, then out again: undone, in the folder it was in', async () => {
+  await openWith(false)
+  await click(true)
+  expect(lastNote()).toBe('Added to Rewatch')
+  await click(false)
+  expect(moves).toEqual(['in youtube-fresh', 'back youtube-fresh'])
+  expect(lastNote()).toBe('Removed from Rewatch') // alone: not after "Added to Rewatch"
+  expect(menuTold()).toEqual([false, true, false])
+})
+
+test('one already in Rewatch taken out: to Watched when seen before, else To sort', async () => {
+  await openWith(true)
+  await click(false)
+  expect(moves).toEqual(['out youtube-fresh'])
+  expect(lastNote()).toBe('Moved to {name}')
+  // Taken out in the list meanwhile, then put back there: no longer the player's own to undo
+  rewatchChange(false)
+  await click(true)
+  rewatchChange(false)
+  rewatchChange(true)
+  await click(false)
+  expect(moves).toEqual(['out youtube-fresh', 'in youtube-fresh', 'out youtube-fresh'])
+})
+
+test('a click that no longer fits does nothing: already so, or it can’t go there', async () => {
+  await openWith(true)
+  await click(true)
+  rewatchChange(null)
+  await click(true)
+  expect(moves).toEqual([])
+})
+
+test('Rewatch from the player failed: the bar says why, a new click tries again', async () => {
+  await openWith(false)
+  rewatchFails = true
+  await click(true)
+  expect(lastNote()).toBe('offline')
+  rewatchFails = false
+  await click(true)
+  expect(lastNote()).toBe('Added to Rewatch')
+})
+
+test('another video: what was put in before it isn’t undone by its own line', async () => {
+  await openWith(false)
+  await click(true)
+  playVideo({ ...video(), id: 'youtube-other' })
+  await settle()
+  rewatchChange(true)
+  await click(false)
+  expect(moves).toEqual(['in youtube-fresh', 'out youtube-other'])
 })

@@ -7,7 +7,7 @@ import { t } from './i18n'
 import { igdbProxyFetch, isComplete, useConnection } from './igdb'
 import { read, useLocalState, write } from './localState'
 import { moduleOn } from './modules'
-import { inMusic, inRewatch, liveFolders, suggestionFolders, withBuiltIn } from './videoFolders'
+import { inMusic, inRewatch, liveFolders, moveToFolder, putPlacesBack, REWATCH, type ShownVideo, suggestionFolders, withBuiltIn } from './videoFolders'
 import { learn, putBackOf, teachersOf } from './videoSuggest'
 import { fileNewVideos } from './videoFiling'
 import { twitchPlaceholder } from './videoPicture'
@@ -816,6 +816,18 @@ export const clearWatched = (videoIds: string[]) => saveMarks(videoIds, { cleare
 // Out of Rewatch, watched before (user, 2026-12-31): its ✓ back, as playing it again took it off, and first in
 // Watched, which keeps it as long as one watched today (videoTidy.ts), or an old one would soon be deleted
 export const tickAgain = (videoIds: string[]) => saveMarks(videoIds, { watched: true }, true)
+export const watchedBefore = (video: { watched: boolean; watchedAt?: number }) => video.watched || !!video.watchedAt
+// Out of Rewatch: one watched before goes to Watched, its ✓ back first so it never shows in To sort
+// meanwhile; another to To sort. Gives back how to undo it.
+export async function outOfRewatch(videos: (ShownVideo & { watched: boolean; watchedAt?: number })[]) {
+  const seen = videos.filter(watchedBefore)
+  const untick = seen.length ? await tickAgain(seen.map((video) => video.id)) : null
+  const before = await Promise.all(videos.map(async (video) => ({ videoId: video.id, place: await moveToFolder(video, null) })))
+  return async () => {
+    await putPlacesBack(before)
+    await untick?.()
+  }
+}
 // Start over: not watched, not opened, from the beginning. "Last watched" stays (an
 // older mark without watchedAt keeps the day of its tick). Gives back how to undo it.
 export async function startOver(videoIds: string[]) {
@@ -840,6 +852,71 @@ export async function watchAgain<T extends { id: string; watched: boolean; again
   if (!video.again || !video.watched) return video
   await startOver([video.id])
   return { ...video, watched: false }
+}
+
+// ---- The player's ⋯ menu: the open video in Rewatch or not (videoPlayer.ts) ----
+type OpenVideo = Pick<VideoRow, 'id' | 'platform' | 'channelId' | 'url'>
+
+// never: it can't go there (a song stays in Music, a playlist's video shows only in it). listed: in the
+// lists, as useVideoFeed makes them; one played from a note's link or another POV isn't.
+async function rewatchPlace(video: OpenVideo) {
+  const id = videoMarkId(video.id)
+  const [mark, place, row, added, follows, folders, playlists, lists] = await Promise.all([
+    db.videoMarks.get(id),
+    db.videoPlaces.get(id),
+    db.videos.get(video.id),
+    db.addedVideos.get(id),
+    db.videoFollows.toArray(),
+    db.videoFolders.toArray(),
+    db.videoPlaylists.toArray(),
+    db.playlistVideos.toArray(),
+  ])
+  const follow = follows.find((other) => !other.deleted && channelKey(other) === channelKey(video))
+  const shownLists = new Set(playlists.filter((playlist) => !playlist.deleted).map((playlist) => playlist.id))
+  const listed = !mark?.cleared && (!!added || (!!row && !!follow && videoKept(follow, row)))
+  return {
+    never: !!follow?.music || lists.some((list) => shownLists.has(list.id) && list.videos.some((episode) => episode.id === video.id)),
+    listed,
+    inside: listed && !!place?.folderId && inRewatch(liveFolders(withBuiltIn(folders))).has(place.folderId),
+    watched: !!mark?.watched,
+    watchedAt: watchedAtOf(mark),
+    title: added?.title ?? row?.title ?? '',
+    channel: follow?.name ?? added?.channel ?? '',
+  }
+}
+
+// As the lists show it: what moveToFolder keeps of it
+async function shownNow(video: OpenVideo) {
+  const { title, channel, watched, watchedAt } = await rewatchPlace(video)
+  return withBetterTitle({ id: video.id, platform: video.platform, channelId: video.channelId, title, channel, watched, watchedAt }, await betterTitles())
+}
+
+// Whether it's in Rewatch, each time that changes (null: it can't go there); gives back how to stop
+export function watchRewatch(video: OpenVideo, onChange: (inside: boolean | null) => void) {
+  const subscription = liveQuery(() => rewatchPlace(video)).subscribe({
+    next: ({ never, inside }) => onChange(never ? null : inside),
+    error: (error) => console.error('Rewatch place failed', error),
+  })
+  return () => subscription.unsubscribe()
+}
+
+// Into Rewatch; one in no list is added first (throws what to tell the user if it can't). Gives back how
+// to undo it: in the folder it was in, or in no list again.
+export async function intoRewatch(video: OpenVideo) {
+  const { listed } = await rewatchPlace(video)
+  if (!listed) await addOrFindVideo(video.url)
+  const place = await moveToFolder(await shownNow(video), REWATCH)
+  return async () => {
+    await putPlacesBack([{ videoId: video.id, place }])
+    if (!listed) await clearWatched([video.id])
+  }
+}
+
+// Gives back whether it's in Watched now (else in To sort)
+export async function leaveRewatch(video: OpenVideo) {
+  const shown = await shownNow(video)
+  await outOfRewatch([shown])
+  return watchedBefore(shown)
 }
 
 export interface FeedVideo extends VideoRow {

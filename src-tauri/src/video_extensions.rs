@@ -607,6 +607,7 @@ pub fn video_menu(
     "ready" => {
       super::video_places::send(&app);
       send_pov(&app);
+      send_rewatch(&app);
       bar_ready(app);
     }
     "size" => {
@@ -656,6 +657,14 @@ pub fn video_menu(
       super::video_window::set_video_fit(&app, on);
       app.emit_to("main", "video-bar", serde_json::json!({ "action": action, "on": on })).map_err(|e| e.to_string())?;
     }
+    // "Add to Rewatch" (on) or "Remove from Rewatch": done by the main window, the bar says so
+    "rewatch" => {
+      use tauri::Emitter;
+      let on = on.ok_or("In or out?")?;
+      close_menu(&app);
+      focus_site(&app);
+      app.emit_to("main", "video-bar", serde_json::json!({ "action": action, "on": on })).map_err(|e| e.to_string())?;
+    }
     // Another streamer's POV (videoPov.ts): looked up by the main window; the menu stays open,
     // saying it looks, until the answer comes (video_menu_pov)
     "pov" => {
@@ -702,6 +711,25 @@ pub fn video_menu_pov(app: AppHandle, state: Value, close: bool) -> Result<(), S
   }
   send_pov(&app);
   Ok(())
+}
+
+// The menu's Rewatch line, from the main window (videoPlayer.ts): whether the open video is in it,
+// None: it can't go there, no line. Kept for a menu page that starts after it was sent.
+static IN_REWATCH: Mutex<Option<bool>> = Mutex::new(None);
+
+fn send_rewatch(app: &AppHandle) {
+  let inside = IN_REWATCH.lock().map(|inside| *inside).unwrap_or_default();
+  if let Some(menu) = app.get_webview(VIDEO_MENU) {
+    let _ = menu.eval(format!("window.setRewatch?.({})", serde_json::json!(inside)));
+  }
+}
+
+#[tauri::command]
+pub fn video_menu_rewatch(app: AppHandle, inside: Option<bool>) {
+  if let Ok(mut kept) = IN_REWATCH.lock() {
+    *kept = inside;
+  }
+  send_rewatch(&app);
 }
 
 // ---------- The popups ----------

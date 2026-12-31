@@ -15,7 +15,7 @@ import { CHANNEL_LIST, useListScroll } from './videoScroll'
 import { TipBox, useHoverTip } from './InfoTip'
 import { cardWait, LIST_PIECES, useCardDelay, useCardPieces, VIDEO_PIECES, type CardPiece } from './videoCards'
 import Spinner from './Spinner'
-import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, searchMatches, setFollowStartSkip, setWatched, startOver, tickAgain, useChecking, useVideoFeed, watchAgain, type FeedVideo } from './video'
+import { type CheckError, addLatest, channelAddress, channelKey, checkVideosNow, clearFresh, clearWatched, followOf, isRecent, markAllWatched, markOpened, markSeen, outOfRewatch, searchMatches, setFollowStartSkip, setWatched, startOver, tickAgain, useChecking, useVideoFeed, watchAgain, watchedBefore, type FeedVideo } from './video'
 import { AddPlaylistDialog, AddVideosDialog, FollowDialog, FollowsWindow, SkippedList, type AddedVideos } from './VideoFollows'
 import ErrorBox from './ErrorBox'
 import { openSettings } from './openSettings'
@@ -1199,23 +1199,13 @@ function VideoView() {
     reorder: searching ? undefined
       : (ids) => void (folder.parentId === REWATCH ? saveSectionOrder('rewatch', withLevelOrder(savedRewatchOrder, ids)) : saveSectionOrder('towatch', withLevelOrder(savedOrder, ids))),
   })
-  // One watched before goes to Watched, its ✓ back first so it never shows in To sort meanwhile; another to To sort
-  const watchedBefore = (video: FeedVideo) => video.watched || !!video.watchedAt
   function removeFromRewatch(videos: FeedVideo[]) {
     const seen = videos.filter(watchedBefore)
     const place = !seen.length ? t('To sort') : seen.length === videos.length ? t('Watched|list') : null
     const label = !place ? plural(videos.length, '{n} video removed from Rewatch', '{n} videos removed from Rewatch')
       : videos.length === 1 ? t('Moved to {name}', { name: place })
       : plural(videos.length, '{n} video moved to {place}', '{n} videos moved to {place}', { place })
-    const move = async () => {
-      const untick = seen.length ? await tickAgain(seen.map((video) => video.id)) : null
-      const before = await Promise.all(videos.map(async (video) => ({ videoId: video.id, place: await moveToFolder(video, null) })))
-      return async () => {
-        await putPlacesBack(before)
-        await untick?.()
-      }
-    }
-    void offerUndo({ label, done: move() })
+    void offerUndo({ label, done: outOfRewatch(videos) })
   }
   function movePlaylist(playlist: VideoPlaylist, folderId: string | null, label: string) {
     const back = () => changePlaylist(playlist.id, { folderId: playlist.folderId ?? null })

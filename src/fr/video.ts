@@ -73,6 +73,7 @@ export const video = {
   'Added to {name}': 'Ajoutée dans {name}',
   'Added to {name}|folder': 'Ajouté dans {name}',
   'Moved to {name}|folder': 'Déplacé dans {name}',
+  'Removed from Rewatch': 'Retirée d’À revoir',
   '{n} video removed from Rewatch': '{n} vidéo retirée d’À revoir',
   '{n} videos removed from Rewatch': '{n} vidéos retirées d’À revoir',
   'Rewatch’s videos have folders of their own': 'Les vidéos d’À revoir ont leurs propres dossiers',
