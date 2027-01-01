@@ -4249,6 +4249,11 @@ button {
   display: none;
 }
 
+/* The card of an open email that goes for good (popupReader.ts): only its room folds, its frame too when it's alone */
+.popup-stack :is([data-leaving], .card-stack:not(:has(> .drag-card:not([data-leaving])))) {
+  visibility: hidden;
+}
+
 /* While SyncR is locked (LockedCards.tsx, mockup lock-running.html, pop-ups A): only these lines, the
    cards hidden behind */
 .popup-locked > :not(.locked-cards) {

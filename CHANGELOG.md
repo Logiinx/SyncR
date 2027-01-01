@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Mail** (PC only)
+- **Better:** Done on an open email’s notification closes it in one go
+
 ## [3.8.2] - 2026-12-31
 
 **App**

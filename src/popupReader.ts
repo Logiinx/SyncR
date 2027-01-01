@@ -12,11 +12,14 @@ import { popupPlacer, READER_WIDTH, sendFromPopup, widestReader } from './popupW
 //     stay as they are
 //   ready: it has its final size: READER_WIDTH or wider for a wide email, 80% of the screen's height
 //   opening, closing: the box between the card's place and its own (--grow, index.css, .mail-grown)
-//   open: until Back, Done or Mark as unread; the cards behind it are hidden
+//   open: until Back or one of its buttons; the cards behind it are hidden
+// Back: into its card again. Done, ✕, Mark as unread, trash: the card goes too, so the email folds away itself,
+// in one step, as the cards close the gap (user, 2027-01-01: it became the card first, which then closed).
 interface Open {
   key: string
   phase: 'preparing' | 'ready' | 'opening' | 'open' | 'closing'
   size: Size
+  leaves?: boolean // closing for good, its card with it
 }
 
 // In whole screen pixels: the part of the window that exists is cut on those, half of one would lose the box's edge
@@ -29,10 +32,11 @@ export function useReader(mails: MailAlert[], locked: boolean, stackRef: RefObje
   const [open, setOpen] = useState<Open | null>(null)
   const now = useRef(open)
   now.current = open
-  const alert = mails.find(({ key }) => key === open?.key)
+  const last = useRef<MailAlert | undefined>(undefined) // still shown while it folds away, its card gone
+  const alert = mails.find(({ key }) => key === open?.key) ?? (open?.leaves ? last.current : undefined)
+  last.current = alert
   const phase = open?.phase
   const maxWidth = useRef(READER_WIDTH)
-  const after = useRef<(() => void) | undefined>(undefined) // once closed: the button's action
   const grown = useRef(0) // how far the box was when its last movement stopped
   const scrolled = useRef(0) // how far the cards were, when there are more than the screen's height
   const setPhase = (next: Open['phase']) => setOpen((one) => one && { ...one, phase: next })
@@ -55,21 +59,16 @@ export function useReader(mails: MailAlert[], locked: boolean, stackRef: RefObje
     return width - one.size.width
   }
 
-  // Back, Done, Mark as unread, trash (\`then\`: what the button does, once the card is back)
-  function close(then?: () => void) {
+  // Back, or a button that takes the email away (\`action\`: what it does, at once: the card folds meanwhile)
+  function close(action?: () => void) {
     const from = now.current?.phase
     if (!from || from === 'closing') return
-    after.current = then
-    if (animationsOn() && (from === 'open' || from === 'opening')) setPhase('closing')
+    if (animationsOn() && (from === 'open' || from === 'opening')) setOpen((one) => one && { ...one, phase: 'closing', leaves: !!action })
     else closed()
+    action?.()
   }
 
-  function closed() {
-    const then = after.current
-    after.current = undefined
-    setOpen(null)
-    then?.()
-  }
+  const closed = () => setOpen(null)
 
   // Locked, or its card went (Mail or its account turned off): back to the cards at once
   const gone = !!open && (locked || !alert)
@@ -85,8 +84,23 @@ export function useReader(mails: MailAlert[], locked: boolean, stackRef: RefObje
     const opening = phase === 'opening'
     scrolled.current = document.scrollingElement!.scrollTop
     const page = box.firstElementChild as HTMLElement
-    const place = cardPlace(stack, now.current!.key, page.childElementCount > 1)
+    const above = page.childElementCount > 1
+    const leaves = !opening && now.current!.leaves
+    const place = leaves ? gapPlace(stack, now.current!.key, above) : cardPlace(stack, now.current!.key, above)
     for (const [name, px] of Object.entries(place)) box.style.setProperty(`--from-${name}`, `${px}px`)
+    if (leaves) {
+      hideCard(stack, now.current!.key)
+      const fold = { duration: TIMING.refold, fill: 'forwards' } as const // as a card that goes
+      const moves = [box.animate([{ '--grow': grown.current }, { '--grow': 0 }], { ...fold, easing: EASE_OPEN })]
+      // Nothing but the email: gone before it's a thin line over the cards
+      if (!above) moves.push(box.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], fold))
+      let stopped = false
+      moves[0].finished.then(() => !stopped && closed(), () => {})
+      return () => {
+        stopped = true
+        moves.forEach((move) => move.cancel())
+      }
+    }
     const picture = pictureOf(stack, place)
     const cover = document.createElement('div')
     cover.className = 'fade-cover inside' // i18n-ok
@@ -139,13 +153,43 @@ export function useReader(mails: MailAlert[], locked: boolean, stackRef: RefObje
 // email too: from the first of them, so they stay in place.
 function cardPlace(stack: HTMLElement, key: string, above: boolean) {
   const all = stack.getBoundingClientRect()
-  const card = stack.querySelector(`[data-mail="${CSS.escape(key)}"]`)?.closest('.drag-card')
+  const card = cardOf(stack, key)
   const frame = card?.closest('.card-stack')?.getBoundingClientRect()
   if (!card || !frame) return { x: all.left, y: all.top, w: all.width, h: all.height }
   const own = card.getBoundingClientRect()
   const top = above ? all.top : card.previousElementSibling ? own.top : frame.top
   const bottom = card.nextElementSibling ? own.bottom : frame.bottom
   return { x: frame.left, y: top, w: frame.width, h: bottom - top }
+}
+
+// Where an email that goes for good folds to: the gap its card leaves, once the cards have closed it. They
+// do so towards the pop-up's corner. `above`: what shows above the email stays, so the box ends around it.
+function gapPlace(stack: HTMLElement, key: string, above: boolean) {
+  const all = stack.getBoundingClientRect()
+  const card = cardOf(stack, key)
+  const frame = card?.closest('.card-stack')
+  if (!card || !frame) return { x: all.left, y: all.bottom, w: all.width, h: 0 }
+  const rows = frame.querySelectorAll(':scope > .drag-card.older')
+  const around = frame.getBoundingClientRect()
+  const newest = !card.previousElementSibling
+  // The next email takes the newest one's place, so a row less either way; with the last row, its "1 older" line
+  const gone = !rows.length ? around.height + parseFloat(getComputedStyle(stack).rowGap)
+    : (newest ? rows[0] : card).getBoundingClientRect().height + (rows.length === 1 ? frame.querySelector('.older-head')!.getBoundingClientRect().height : 0)
+  const top = newest ? around.top : card.getBoundingClientRect().top
+  const { anchor } = document.documentElement.dataset
+  const down = anchor === 'bottom' ? gone : anchor === 'middle' ? gone / 2 : 0
+  const kept = above ? top - all.top : 0
+  return { x: around.left, y: top - kept + down, w: around.width, h: kept }
+}
+
+const cardOf = (stack: HTMLElement, key: string) => stack.querySelector(`[data-mail="${CSS.escape(key)}"]`)?.closest<HTMLElement>('.drag-card')
+
+// Its card, unseen from now on (index.css): only its room is left to close. Back if it's still there after a while.
+function hideCard(stack: HTMLElement, key: string) {
+  const card = cardOf(stack, key)
+  if (!card) return
+  card.dataset.leaving = ''
+  window.setTimeout(() => delete card.dataset.leaving, 1000)
 }
 
 // The cards as they are at that place, to hold in the box while it takes over
