@@ -4,8 +4,15 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Nouveau :** Annuler sur « Ajoutée à la file », pour un lien envoyé par erreur
+- **Petites corrections :** le ✕ des notifications dit Fermer
+
 **Mail** (PC uniquement)
 - **Amélioré :** Terminé sur la notification d’un e-mail ouvert la ferme d’un coup
+
+**Rappels**
+- **Petites corrections :** en anglais, « Mark all done » remplace « Done all »
 
 ## [3.8.2] - 2026-12-31
 

@@ -31,7 +31,7 @@ import type { VideoAlertAction } from './VideoAlertCards'
 import { playVideo } from './videoPlayer'
 import { addToQueue } from './videoQueue'
 import { closeQueuedNote, loadQueuedNote } from './queuedNote'
-import { showQueueInTab } from './videoPaste'
+import { showQueueInTab, undoQueued } from './videoPaste'
 import { isPcApp } from './platform'
 import { read, write } from './localState'
 
@@ -63,8 +63,8 @@ export type BatteryAction = 'battery-open' | 'battery-done'
 // The air purifier filter's card: the same, its text opens Settings → Air purifier
 export type FilterAction = 'filter-open' | 'filter-done'
 // The "Added to queue" card (queuedNote.ts): open = a click on its text (the Queue in the Video
-// tab), watch = Watch, done = ✕ or faded
-export type QueuedAction = 'queued-open' | 'queued-watch' | 'queued-done'
+// tab), watch = Watch, undo = Undo, done = ✕ or faded
+export type QueuedAction = 'queued-open' | 'queued-watch' | 'queued-undo' | 'queued-done'
 // A click on a phone chat's card (mockup phone-messages.html 5A): SyncR comes up, the 📱 list
 // opens on that chat (PhoneButton.tsx, OPEN_PHONE_CHAT)
 export type PhoneAction = 'phone-chat'
@@ -441,6 +441,7 @@ function runQueuedAction(at: number, action: QueuedAction) {
   closeQueuedNote(at)
   if (note?.at !== at) return
   if (action === 'queued-open') showQueueInTab() // brings the window up too (App.tsx)
+  if (action === 'queued-undo') undoQueued(note).catch((error) => console.error('Link not undone', error))
   if (action === 'queued-watch') {
     playVideo(note.video, note.playlistId) // from the link's time, if it had one (videoPaste.ts)
     void markOpened(note.video.id)

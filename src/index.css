@@ -3719,7 +3719,7 @@ button {
 }
 
 /* Done: twice as wide as Snooze */
-/* "3 reminders · Done all", above the cards when 2 or more are due */
+/* "3 reminders · Mark all done", above the cards when 2 or more are due */
 .reminder-alerts-head {
   display: flex;
   align-items: center;
@@ -8472,7 +8472,7 @@ button {
   }
 }
 
-/* Due reminder cards and "N reminders · Done all" slide in from the window's right edge (left:
+/* Due reminder cards and "N reminders · Mark all done" slide in from the window's right edge (left:
    100% = a card's width, its box's) */
 .reminder-alerts > * {
   position: relative;

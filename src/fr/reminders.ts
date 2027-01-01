@@ -82,7 +82,7 @@ export const reminders = {
   'Alert again only below this price': 'Alerter de nouveau seulement en dessous de ce prix',
   '{n} reminder': '{n} rappel',
   '{n} reminders': '{n} rappels',
-  'Done all': 'Tout terminer',
+  'Mark all done': 'Tout terminer',
   'Done on another device': 'Terminé sur un autre appareil',
   'Postponed on another device until {when}, {time}': 'Reporté sur un autre appareil : {when}, {time}',
   'Already postponed on another device. Now: {when}.': 'Déjà reporté sur un autre appareil. Maintenant : {when}.',

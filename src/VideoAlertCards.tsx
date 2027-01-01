@@ -1,11 +1,11 @@
 import { useEffect, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, List, ListPlus, ListStart, Play, X } from 'lucide-react'
+import { Check, List, ListPlus, ListStart, Play, Undo2, X } from 'lucide-react'
 import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
 import CardStack, { olderClass } from './CardStack'
 import CardTop from './CardTop'
 import { lineTime } from './dates'
-import { DISMISS_SIDES, DragRow } from './MailDrag'
+import { CLOSE_SIDES, DragRow } from './MailDrag'
 import { useCardPieces } from './videoCards'
 import { VideoCardContent } from './VideoHoverCard'
 import { db, type VideoRow } from './db'
@@ -26,7 +26,7 @@ import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoT
 // in the corner, on a Large card's picture (the card goes, the video stays in To watch). Like the emails (mockup A + B, video-popup-cards.html), only
 // the newest video gets the card; older ones are one-line rows below it (VideoRow,
 // CardStack.tsx), under "N older · Show in the Video tab". They fade like emails (ReminderPopup.tsx); dragged
-// aside (cards and rows, and "Added to queue") = Dismiss, like the emails' drag (MailDrag.tsx).
+// aside (cards and rows, and "Added to queue") = Close, like the emails' drag (MailDrag.tsx).
 
 // A card's key among the pop-up's fading cards (ReminderPopup.tsx)
 export const videoFadeKey = (id: string) => `video:${id}` // i18n-ok
@@ -67,7 +67,7 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
 }) {
   const shows = useCardPieces()
   return (
-    <DragRow className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
+    <DragRow className="drag-card" sides={CLOSE_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
       <div className={`reminder-alert bar-card${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
         {large ? (
           <button className="reminder-alert-body video-card video-alert-large" onClick={() => onAction('video-play')} title={t('Watch')}>
@@ -90,7 +90,7 @@ function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fadin
           </button>
         )}
         <CardBar buttons={videoButtons(onAction)} />
-        <CornerClose button={dismissButton(onAction)} />
+        <CornerClose button={closeButton(onAction)} />
       </div>
     </DragRow>
   )
@@ -101,7 +101,7 @@ const videoButtons = (onAction: (action: VideoAlertAction) => void): BarButton[]
   { label: t('Watch'), icon: <Play size={15} />, primary: true, onClick: () => onAction('video-play') },
   { label: t('Add to queue'), icon: <ListPlus size={15} />, onClick: () => onAction('video-queue') },
 ]
-const dismissButton = (onAction: (action: VideoAlertAction) => void): BarButton => ({ label: t('Dismiss'), icon: <X size={15} />, onClick: () => onAction('video-close') })
+const closeButton = (onAction: (action: VideoAlertAction) => void): BarButton => ({ label: t('Close'), icon: <X size={15} />, onClick: () => onAction('video-close') })
 
 // An older video, as one line in the newest one's card (like an email's row): a small picture, the
 // channel (semi-bold), the title (dim), then the card's 3 actions as icons. A click on the line plays
@@ -112,14 +112,14 @@ function VideoRow({ shown: { video, channel, channelIcon }, fading, onAction }: 
   onAction: (action: VideoAlertAction) => void
 }) {
   return (
-    <DragRow className={olderClass(1)} sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
+    <DragRow className={olderClass(1)} sides={CLOSE_SIDES} unread={false} leaves={() => true} onDrag={() => onAction('video-close')}>
       <div className={`reminder-alert card-line${fading ? ' fading' : ''}`} style={{ '--card-edge': `var(--${video.platform})` } as CSSProperties}>
         <button className="card-line-body" onClick={() => onAction('video-play')} title={t('Watch')}>
           <SmallPicture className="video-line-thumb" thumbnail={video.thumbnail} channelIcon={channelIcon} platform={video.platform} />
           <span className="card-line-name" title={channel}>{channel}</span>
           <span className="card-line-text" title={video.title}>{shortTitle(video)}</span>
         </button>
-        <LineButtons buttons={[...videoButtons(onAction), dismissButton(onAction)]} />
+        <LineButtons buttons={[...videoButtons(onAction), closeButton(onAction)]} />
       </div>
     </DragRow>
   )
@@ -148,21 +148,22 @@ export function VideoCards({ shown, fading, onAction }: {
 // "Added to queue" (queuedNote.ts): a copied video the link shortcut sent to the Queue. A
 // confirmation, not an alert: a bigger picture, the message as the name, in green with a ✓ (added) or
 // blue with a list (already there), also the strip; then the title, the channel and the length (user,
-// 2026-12-31, mockup notifications.html, 3B). A click on it or Show the Queue shows the Queue; Watch now
-// plays it; the corner ✕ or after a few seconds it goes (ReminderPopup.tsx). A line at the bottom counts those seconds down; full
+// 2026-12-31, mockup notifications.html, 3B). A click on it shows the Queue; Watch now
+// plays it; Undo takes it back (user, 2027-01-01), or Show the Queue when it was there already; the corner ✕ or after a few seconds it goes (ReminderPopup.tsx). A line at the bottom counts those seconds down; full
 // while the mouse is over the pop-up (the count starts again after).
-export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
+export function QueuedCard({ note, fading, paused, onOpen, onWatch, onUndo, onClose }: {
   note: QueuedNote
   fading: boolean
   paused: boolean
   onOpen: () => void
   onWatch: () => void
+  onUndo: () => void
   onClose: () => void
 }) {
   const { video } = note
   const color = note.already ? 'var(--text-blue)' : 'var(--text-green)'
   return (
-    <DragRow className="drag-card" sides={DISMISS_SIDES} unread={false} leaves={() => true} onDrag={() => onClose()}>
+    <DragRow className="drag-card" sides={CLOSE_SIDES} unread={false} leaves={() => true} onDrag={() => onClose()}>
       <div
         className={`reminder-alert bar-card queued-card${fading ? ' fading' : ''}`}
         style={{ '--card-edge': color, '--queued-color': color, '--countdown': `${QUEUED_FADE_SECONDS}s` } as CSSProperties}
@@ -188,10 +189,12 @@ export function QueuedCard({ note, fading, paused, onOpen, onWatch, onClose }: {
         <CardBar
           buttons={[
             { label: t('Watch now'), icon: <Play size={15} />, primary: true, onClick: onWatch },
-            { label: t('Show the Queue'), icon: <ListStart size={15} />, onClick: onOpen },
+            note.already
+              ? { label: t('Show the Queue'), icon: <ListStart size={15} />, onClick: onOpen }
+              : { label: t('Undo'), icon: <Undo2 size={15} />, onClick: onUndo },
           ]}
         />
-        <CornerClose button={{ label: t('Dismiss'), icon: <X size={15} />, onClick: onClose }} />
+        <CornerClose button={{ label: t('Close'), icon: <X size={15} />, onClick: onClose }} />
         {/* A new card or the end of a pause starts the count again */}
         <span key={`${note.at}${paused}`} className={`queued-countdown${paused ? ' paused' : ''}`} />
       </div>

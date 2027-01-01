@@ -185,6 +185,7 @@ function ReminderPopup() {
           paused={paused}
           onOpen={() => sendFromPopup({ id: String(queued.at), action: 'queued-open' })}
           onWatch={() => sendFromPopup({ id: String(queued.at), action: 'queued-watch' })}
+          onUndo={() => sendFromPopup({ id: String(queued.at), action: 'queued-undo' })}
           onClose={() => sendFromPopup({ id: String(queued.at), action: 'queued-done' })}
         />
       )}

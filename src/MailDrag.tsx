@@ -14,9 +14,9 @@ import { t } from './i18n'
 // Only a sideways drag counts (a few px, more sideways than up or down); the click after it is
 // dropped, so a normal click still opens the mail. Not from a text box (a phone card's Reply).
 // Other pop-up cards use it too, with one action on both sides (sides): Dismiss for the phone's
-// notifications (PhoneCards.tsx), the new videos and "Added to queue" (VideoAlertCards.tsx), Close
-// for the mouse battery and purifier filter cards (BatteryCard.tsx) and the phone's files
-// (ReceivedCards.tsx, once ended), like their ✕. Not reminders: one swiped away by
+// notifications (PhoneCards.tsx: gone from the phone too), Close for all the others, like their ✕: the
+// new videos and "Added to queue" (VideoAlertCards.tsx), the mouse battery and purifier filter cards
+// (BatteryCard.tsx), the phone's files (ReceivedCards.tsx, once ended). Not reminders: one swiped away by
 // mistake would be a missed appointment (user 2026-12-16).
 export type DragAction = Exclude<MailDrag, 'none'> // an email's
 type RowAction = DragAction | 'dismiss' | 'close'

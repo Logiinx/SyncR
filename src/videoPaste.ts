@@ -2,12 +2,12 @@ import { invoke } from './invoke'
 import { listen } from '@tauri-apps/api/event'
 import { alertMarkId, changed, db } from './db'
 import { t } from './i18n'
-import { saveQueuedNote } from './queuedNote'
+import { saveQueuedNote, type QueuedNote } from './queuedNote'
 import { addOrFindVideo, markOpened, setWatched } from './video'
 import { addPlaylist } from './videoPlaylists'
 import { loadPlayerSettings, playVideo, type PlayableVideo } from './videoPlayer'
 import { resumePosition, savePosition } from './videoPositions'
-import { inQueue, queueFirst, queueStarted } from './videoQueue'
+import { backInQueue, inQueue, leaveQueue, queueFirst, queueNow, queueStarted } from './videoQueue'
 import { isPcApp } from './platform'
 
 // A link pasted in the Video tab (Ctrl+V) or copied before the global shortcut: a video goes in
@@ -17,7 +17,7 @@ import { isPcApp } from './platform'
 // What happened, for the Video tab to show it
 export type PastedLink =
   | { kind: 'video'; followId: string; added: boolean }
-  | { kind: 'queued'; video: PlayableVideo; playlistId?: string; channel: string; channelIcon: string | null; already: boolean }
+  | { kind: 'queued'; video: PlayableVideo; playlistId?: string; channel: string; channelIcon: string | null; already: boolean; undo: () => Promise<void> }
   | { kind: 'playlist'; playlistId: string }
   | { kind: 'channel'; link: string }
 
@@ -127,7 +127,7 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
     return { kind: 'playlist', playlistId: (await addPlaylist(url.href, true))! } // null: only once stopped
   }
   try {
-    const { followId, video, already, playlistId, channel, channelIcon } = await addOrFindVideo(url.href)
+    const { followId, video, already, playlistId, channel, channelIcon, undo: outAgain } = await addOrFindVideo(url.href)
     const start = linkTime(url)
     if (loadPlayerSettings().copiedLink === 'play') {
       playVideo(video, playlistId, start)
@@ -137,10 +137,20 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
     // Only if it showed there: not a watched one, nor one played from a note's link (in no list)
     const wasQueued = !!already && !video.watched && inQueue(video.id)
     // Copied again: wanted again, so back to To watch, a playlist's too (the Queue never shows watched ones)
-    if (video.watched) await setWatched(video.id, false)
-    keepLinkTime(video, start)
+    const watchedAgain = video.watched ? await setWatched(video.id, false) : undefined
+    const positionBack = keepLinkTime(video, start)
+    const queue = queueNow()
     queueFirst(video.id)
-    return { kind: 'queued', video: { ...video, watched: false }, playlistId, channel, channelIcon, already: wasQueued }
+    // Everything as before the link: its place in the Queue (or out of it), where it continued, its ✓,
+    // and out of To watch if the link put it there
+    const undo = async () => {
+      leaveQueue([video.id])
+      backInQueue(queue, [video.id], [])
+      positionBack?.()
+      await watchedAgain?.()
+      await outAgain?.()
+    }
+    return { kind: 'queued', video: { ...video, watched: false }, playlistId, channel, channelIcon, already: wasQueued, undo }
   } catch (e) {
     // i18n-ok: the Worker's answer, not shown
     if ((e as { code?: string }).code === 'channel-link') return { kind: 'channel', link: url.href }
@@ -148,11 +158,11 @@ export async function openPastedLink(url: URL): Promise<PastedLink> {
   }
 }
 
-// A link's time (?t=) becomes where it continues, unless it got further already
+// A link's time (?t=) becomes where it continues, unless it got further already. Gives back how to undo it
 function keepLinkTime(video: PlayableVideo, start: number) {
   if (start <= 0 || (!video.live && start >= video.duration)) return
   if ((resumePosition(video.id)?.t ?? 0) >= start) return
-  savePosition(video.id, { t: Math.floor(start), length: Math.max(video.duration, start), ...(video.live && { live: true }) })
+  return savePosition(video.id, { t: Math.floor(start), length: Math.max(video.duration, start), ...(video.live && { live: true }) })
 }
 
 // ---------- What the Video tab shows ----------
@@ -179,6 +189,15 @@ export function showQueueInTab() {
   action = { kind: 'queue' }
   notify()
   window.dispatchEvent(new CustomEvent('show-video-tab'))
+}
+
+// The pop-up's Undo: the link it's about, as if it was never sent
+let queuedUndo: { at: number; undo: () => Promise<void> } | null = null
+export async function undoQueued({ at, video }: QueuedNote) {
+  if (queuedUndo?.at !== at) return leaveQueue([video.id]) // SyncR started again since: only out of the Queue
+  const { undo } = queuedUndo
+  queuedUndo = null
+  await undo()
 }
 
 // The tab did it
@@ -234,8 +253,10 @@ export async function pasteLink(url: URL | null, fromShortcut: boolean) {
     else if (result.kind === 'playlist') action = { kind: 'show', id: result.playlistId }
     // From the shortcut, a video doesn't move the tab you may not be looking at: the pop-up says it
     else if (result.kind === 'queued' && fromShortcut) {
-      const { video, playlistId, channel, channelIcon, already } = result
-      saveQueuedNote({ video, playlistId, channel, channelIcon, already, at: Date.now() })
+      const { video, playlistId, channel, channelIcon, already, undo } = result
+      const sentAt = Date.now()
+      queuedUndo = { at: sentAt, undo }
+      saveQueuedNote({ video, playlistId, channel, channelIcon, already, at: sentAt })
     }
     else if (result.kind === 'queued') action = { kind: 'queue' }
     else if (result.added && !fromShortcut) action = { kind: 'show', id: result.followId }

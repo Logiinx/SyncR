@@ -1008,7 +1008,7 @@ export async function addOrFindVideo(link: string, add = true) {
   }
   if (!add) return { followId, channel: channelName, channelIcon: channel.icon as string | null, video: playable, already: null }
   await putAdded(platform, channel, video, added, mark)
-  return { followId, channel: channelName, channelIcon: channel.icon as string | null, video: { ...playable, watched: false }, already: null }
+  return { followId, channel: channelName, channelIcon: channel.icon as string | null, video: { ...playable, watched: false }, already: null, undo: outOfLists(videoId, mark, true) }
 }
 
 // Saves a video among the added ones: it shows in To watch
@@ -1048,14 +1048,18 @@ export async function addLatest(channel: VideoChannel, video: ListedVideo, inLis
   const [added, mark] = await Promise.all([db.addedVideos.get(id), db.videoMarks.get(id)])
   if (inLists) await saveMarks([videoId], { watched: false })
   else await putAdded(channel.platform, channel, video, added, mark)
-  return async () => {
-    leaveQueue([videoId])
-    await db.transaction('rw', db.videoMarks, async () => {
-      const now = await db.videoMarks.get(id)
-      await db.videoMarks.put({ opened: false, watched: false, ...mark, ...(!inLists && { cleared: true }), id, updatedAt: Date.now(), syncedRev: now?.syncedRev, syncedUpdatedAt: now?.syncedUpdatedAt })
-    })
-    changed()
-  }
+  return outOfLists(videoId, mark, !inLists)
+}
+
+// How to undo a video put in the lists: its mark as it was, and out of them if it was new there
+const outOfLists = (videoId: string, mark: VideoMark | undefined, wasNew: boolean) => async () => {
+  const id = videoMarkId(videoId)
+  leaveQueue([videoId])
+  await db.transaction('rw', db.videoMarks, async () => {
+    const now = await db.videoMarks.get(id)
+    await db.videoMarks.put({ opened: false, watched: false, ...mark, ...(wasNew && { cleared: true }), id, updatedAt: Date.now(), syncedRev: now?.syncedRev, syncedUpdatedAt: now?.syncedUpdatedAt })
+  })
+  changed()
 }
 
 // A video added by its link, dragged out of the Queue back loose: it shows first among them, as if

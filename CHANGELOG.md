@@ -4,8 +4,15 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **New:** Undo on “Added to queue”, for a link sent by mistake
+- **Small fixes:** the ✕ on notifications says Close
+
 **Mail** (PC only)
 - **Better:** Done on an open email’s notification closes it in one go
+
+**Reminders**
+- **Small fixes:** “Mark all done” in place of “Done all”
 
 ## [3.8.2] - 2026-12-31
 

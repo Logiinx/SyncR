@@ -518,7 +518,7 @@ const EXITS: [string, (el: HTMLElement) => (Animation | undefined)[]][] = [
     },
   ],
   ['.backdrop', (el) => [play(el, [{ opacity: 1 }, { opacity: 0 }], TIMING.closePhone)]],
-  // Due reminder cards (and "N reminders · Done all"): back out past the window's right edge;
+  // Due reminder cards (and "N reminders · Mark all done"): back out past the window's right edge;
   // the last one leaves with its box. .drag-card: a card that can be dragged aside (the 📱 list's;
   // one dragged out is already .closing)
   [

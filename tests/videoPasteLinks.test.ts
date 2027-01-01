@@ -13,7 +13,7 @@ vi.mock('../src/video', () => ({ addOrFindVideo: async () => answer, markOpened:
 vi.mock('../src/videoPlaylists', () => ({ addPlaylist: async () => '' }))
 vi.mock('../src/videoPlayer', () => ({ loadPlayerSettings: () => ({}), playVideo: () => {} }))
 vi.mock('../src/videoPositions', () => ({ resumePosition: () => null, savePosition: () => {} }))
-vi.mock('../src/videoQueue', () => ({ inQueue: () => true, queueFirst: () => {}, queueStarted: () => {} }))
+vi.mock('../src/videoQueue', () => ({ backInQueue: () => {}, inQueue: () => true, leaveQueue: () => {}, queueFirst: () => {}, queueNow: () => [], queueStarted: () => {} }))
 vi.mock('../src/platform', () => ({ isPcApp: () => false }))
 
 const { linksIn, openPastedLink } = await import('../src/videoPaste')

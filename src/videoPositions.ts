@@ -19,13 +19,20 @@ const NEARLY_DONE_SHARE = 0.05
 let positions = read<Record<string, VideoPosition>>(KEY, {})
 const listeners = new Set<() => void>()
 
+// Gives back how to undo it (played since: it keeps its new spot)
 export function savePosition(videoId: string, position: VideoPosition) {
+  const before = positions[videoId]
   const kept = { ...positions }
   delete kept[videoId] // also puts it back as the newest
   kept[videoId] = position
-  positions = Object.fromEntries(Object.entries(kept).slice(-KEPT))
-  write(KEY, positions)
-  for (const listener of listeners) listener()
+  setPositions(Object.fromEntries(Object.entries(kept).slice(-KEPT)))
+  return () => {
+    if (positions[videoId] !== position) return
+    const back = { ...positions }
+    if (before) back[videoId] = before
+    else delete back[videoId]
+    setPositions(back)
+  }
 }
 
 // Start over: these start from the beginning again. Gives back how to undo it (one played since

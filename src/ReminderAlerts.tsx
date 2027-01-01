@@ -153,7 +153,7 @@ function PostponeChoices({ item, choices, onPostpone, onBack }: {
   )
 }
 
-// The cards, with "Done all" above them when there are 2 or more
+// The cards, with "Mark all done" above them when there are 2 or more
 export function ReminderCards({ due, onAction }: {
   due: DueItem[]
   onAction: (item: DueItem, action: ReminderAction) => void
@@ -164,7 +164,7 @@ export function ReminderCards({ due, onAction }: {
       {open.length > 1 && (
         <div className="reminder-alerts-head">
           <span>{plural(open.length, '{n} reminder', '{n} reminders')}</span>
-          <button onClick={() => open.forEach((item) => onAction(item, 'done'))}>{t('Done all')}</button>
+          <button onClick={() => open.forEach((item) => onAction(item, 'done'))}>{t('Mark all done')}</button>
         </div>
       )}
       {due.map((item) => (

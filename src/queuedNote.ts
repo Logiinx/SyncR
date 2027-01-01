@@ -4,7 +4,7 @@ import type { PlayableVideo } from './videoPlayer'
 
 // The pop-up's "Added to queue" card (PC): a copied video the global shortcut sent to the Queue
 // (videoPaste.ts). One at a time, the latest; it fades by itself after FADE_SECONDS
-// (ReminderPopup.tsx), Watch plays it, ✕ closes it. Kept in localStorage so the pop-up window,
+// (ReminderPopup.tsx), Watch plays it, Undo takes it back, ✕ closes it. Kept in localStorage so the pop-up window,
 // which has its own page, sees it (like the mouse battery's card).
 export interface QueuedNote {
   video: PlayableVideo
