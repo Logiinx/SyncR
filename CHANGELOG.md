@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.8.3] - 2027-01-02
+
 **Video** (PC only)
 - **New:** Undo on “Added to queue”, for a link sent by mistake
 - **Small fixes:** the ✕ on notifications says Close

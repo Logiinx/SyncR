@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.8.3] - 2027-01-02
+
 **Vidéo** (PC uniquement)
 - **Nouveau :** Annuler sur « Ajoutée à la file », pour un lien envoyé par erreur
 - **Petites corrections :** le ✕ des notifications dit Fermer
