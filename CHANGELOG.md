@@ -11,6 +11,9 @@ All notable changes to SyncR. Newest version first.
 **Mail** (PC only)
 - **Better:** Done on an open email’s notification closes it in one go
 
+**Performance overlay** (PC only)
+- **New:** settings and tips for 007 First Light and Escape from Tarkov
+
 **Reminders**
 - **Small fixes:** “Mark all done” in place of “Done all”
 

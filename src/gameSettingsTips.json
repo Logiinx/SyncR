@@ -250,5 +250,18 @@
   ["Anti-Aliasing Quality","Medium: a few more frames, for a less clean picture. Avoid Low.","Medium : un peu plus d’images, pour une image moins propre. Évitez Low."],
   ["Reflections Quality","Keep Ultra if you like it: the lighter one gained almost nothing in the lobby.","Gardez Ultra si ça vous plaît : le plus léger ne gagnait presque rien dans le lobby."],
   [["GPU scheduling (HAGS)","Planification du GPU (HAGS)"],"On in Windows. If the game stutters or crashes, turn it off and restart the PC.","Activée dans Windows. Si le jeu saccade ou plante, désactivez-la et redémarrez le PC."],
-  [["Stutters online","Saccades en ligne"],"They can come from a faraway server: try another match.","Elles peuvent venir d’un serveur lointain : essayez une autre partie."]]
+  [["Stutters online","Saccades en ligne"],"They can come from a faraway server: try another match.","Elles peuvent venir d’un serveur lointain : essayez une autre partie."]],
+"firstlight":[
+  ["Texture Quality","Medium is for 8 GB cards at 1440p. With more memory, go up to Ultra.","Medium est pour les cartes de 8 Go en 1440p. Avec plus de mémoire, montez jusqu’à Ultra."],
+  ["Terrain Quality","Medium if your card runs short of memory. Higher is fine when it has enough.","Medium si votre carte manque de mémoire. Plus haut convient quand elle en a assez."],
+  ["Upscaling","FSR 3 gave more frames than DLSS in the test.","FSR 3 donnait plus d’images que DLSS dans le test."],
+  [["Few frames to win","Peu d’images à gagner"],"Lowering the settings doesn’t gain much in this game.","Baisser les réglages ne fait pas gagner beaucoup dans ce jeu."]],
+"tarkov":[
+  ["Screen Mode","Full screen runs worse in this game: keep Borderless.","Le plein écran tourne moins bien dans ce jeu : gardez Borderless."],
+  ["Texture Quality","Lower it only when GPU memory is nearly full. Low is for cards under 8 GB.","À baisser seulement si la mémoire graphique est presque pleine. Low : pour les cartes de moins de 8 Go."],
+  ["Object LOD Quality","Lower gives more frames, but things pop up more in front of you.","Plus bas donne plus d’images, mais les choses apparaissent davantage sous vos yeux."],
+  ["SSR","If you want reflections, take High or Ultra: the lower ones shimmer.","Si vous voulez des reflets, prenez High ou Ultra : les plus bas scintillent."],
+  ["NVIDIA Reflex Low Latency","Boost mostly helps when the processor is the limit. If the game runs badly, try it off.","Boost aide surtout quand c’est le processeur qui limite. Si le jeu tourne mal, essayez sans."],
+  ["Automatic RAM Cleaner","On can help with 16 GB of memory or less. With 32 GB, you don’t need it.","On peut aider avec 16 Go de mémoire ou moins. Avec 32 Go, pas besoin."],
+  ["PostFX Clarity","This one and Adaptive Sharpen both cost frames: leave them at 0.","Celui-ci et Adaptive Sharpen coûtent tous les deux des images : laissez-les à 0."]]
 }
