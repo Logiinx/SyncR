@@ -4,15 +4,17 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
-**Vidéo** (PC uniquement)
-- **Amélioré :** « 3 autres » est une fine ligne sous les vidéos de la file d’attente
-- **Changé :** dans À revoir et Vues, un clic sur le titre de la file l’ouvre
-- **Corrigé :** « 3 autres » et « Afficher » de la file d’attente ne réagissaient pas
+## [3.8.6] - 2027-01-02
 
 **Mail** (PC uniquement)
 - **Nouveau :** un e-mail lu sur le PC quitte aussitôt les notifications du téléphone
 - **Changé :** archiver un e-mail depuis sa notification le marque aussi comme lu
 - **Corrigé :** glisser un e-mail déjà ouvert le remettait en non lu
+
+**Vidéo** (PC uniquement)
+- **Amélioré :** « 3 autres » est une fine ligne sous les vidéos de la file d’attente
+- **Changé :** dans À revoir et Vues, un clic sur le titre de la file l’ouvre
+- **Corrigé :** « 3 autres » et « Afficher » de la file d’attente ne réagissaient pas
 
 ## [3.8.5] - 2027-01-02
 

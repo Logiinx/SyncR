@@ -4,15 +4,17 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
-**Video** (PC only)
-- **Better:** the Queue’s “3 more” is a thin line under its videos
-- **Changed:** on Rewatch and Watched, click the Queue’s title to open it
-- **Fixed:** the Queue’s “3 more” and “Show” doing nothing when clicked
+## [3.8.6] - 2027-01-02
 
 **Mail** (PC only)
 - **New:** an email read on the PC leaves your phone’s notifications at once
 - **Changed:** archiving an email from its pop-up also marks it as read
 - **Fixed:** dragging away an email you had opened marked it as unread
+
+**Video** (PC only)
+- **Better:** the Queue’s “3 more” is a thin line under its videos
+- **Changed:** on Rewatch and Watched, click the Queue’s title to open it
+- **Fixed:** the Queue’s “3 more” and “Show” doing nothing when clicked
 
 ## [3.8.5] - 2027-01-02
 
