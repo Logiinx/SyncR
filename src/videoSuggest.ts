@@ -243,26 +243,39 @@ export function wordDoes(folder: VideoFolder, word: string, yours: boolean): Rul
   return yours || ruleOf(folder, word) === 'files' ? 'files' : 'suggests'
 }
 
-// The folder a new video goes into by itself, or null: To sort, as before. Better there than in a wrong
-// folder, so null too when two folders are sure, or when another one fits as well as a suggestion
-// needs (unless this one always goes here: a channel or word of yours).
+// The folder a new video goes into by itself, or null: To sort, as before. What you set by hand in a
+// folder that moves videos wins over folders that only suggest and over what was only noticed (user,
+// 2027-01-02): a word of yours first (it says more about this video), then a channel of yours. Two folders
+// with a word of yours: To sort. Nothing set by hand: better in To sort than in a wrong folder, so null
+// too when two folders are sure, or when another one fits as well as a suggestion needs.
 export function fileInto(model: SuggestModel, video: ToPlace): Suggestion | null {
   const folderOf = new Map(model.folders.map((folder) => [folder.id, folder]))
   const all = scores(model, video).map((one) => {
     const folder = folderOf.get(one.folderId)!
     const channel = one.sameChannel && channelDoes(model, folder, video.channel) === 'files'
-    const yours = one.yourWords.map(wordKey).filter((word) => wordDoes(folder, word, true) === 'files')
-    const others = one.learnedWords.map(wordKey).filter((word) => wordDoes(folder, word, false) === 'files')
-    const byHand = (channel && !!folder.channelRules?.some((rule) => rule.key === video.channel && rule.does === 'files')) || yours.length > 0 || others.length > 0
-    return { one, folder, byHand, sure: channel || yours.length > 0 || others.length > 0 }
+    const word = one.yourWords.length > 0 || one.learnedWords.some((shown) => wordDoes(folder, wordKey(shown), false) === 'files')
+    const yourChannel = channel && !!folder.channelRules?.some((rule) => rule.key === video.channel && rule.does === 'files')
+    return { one, folder, sure: channel || word, yours: word ? 2 : yourChannel ? 1 : 0 }
   })
-  // Of a sure folder and a sure one inside it: the inner one (more precise)
-  const sure = all.filter((a) => a.sure && !all.some((b) => b.sure && isInside(model, b.folder.id, a.folder.id)))
+  type Fit = (typeof all)[number]
+  // Of a folder and one inside it: the inner one (more precise)
+  const inner = (list: Fit[]) => list.filter((a) => !list.some((b) => isInside(model, b.folder.id, a.folder.id)))
+
+  const moving = all.filter((fit) => fit.sure && fit.folder.files)
+  const most = Math.max(0, ...moving.map((fit) => fit.yours))
+  if (most > 0) {
+    const first = inner(moving.filter((fit) => fit.yours === most))
+    if (first.length !== 1) return null
+    const within = inner(moving.filter((fit) => isInside(model, fit.folder.id, first[0].folder.id)))
+    return (within.length === 1 ? within[0] : first[0]).one
+  }
+
+  const sure = inner(all.filter((fit) => fit.sure))
   if (sure.length !== 1) return null
   const [best] = sure
   if (!best.folder.files) return null
   const rival = all.some((other) => other !== best && other.one.points >= ENOUGH && !isInside(model, best.folder.id, other.folder.id))
-  return rival && !best.byHand ? null : best.one
+  return rival ? null : best.one
 }
 
 // Whether a folder is inside another, at any depth. Steps capped: folders in a loop (see

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type VideoFollow, type VideoMark } from './db'
 import { igdbProxyFetch } from './igdb'
-import { addedFollowId, channelKey, findChannel, notStarted, useVideoFeed, videoMarkId, type FeedVideo, type ListedVideo } from './video'
+import { addedFollowId, askTitles, channelKey, findChannel, notStarted, useVideoFeed, videoMarkId, type FeedVideo, type ListedVideo } from './video'
 import { realPicture } from './videoPicture'
-import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
+import { betterTitles, useDeArrow, withBetterTitle } from './videoTitles'
 
 // A channel's latest videos on its page, followed or not (user, 2026-12-21; a page of its own since
 // 2026-12-26, mockup video-channel-page.html 1A): a click on a channel's name anywhere in the Video
@@ -184,7 +184,7 @@ export function useLatestVideos(channel: ShownChannel | null, latest: Latest, fe
   const known = !channel ? undefined : live && live.listed === listed ? live : knowns.get(channelKey(channel))
   useEffect(() => {
     if (!channel || !listed || !deArrow) return
-    void checkTitles(listed.map((video) => ({ id: `${channel.platform}-${video.id}`, title: video.title, published: Date.parse(video.published) })))
+    void askTitles(listed.map((video) => ({ id: `${channel.platform}-${video.id}`, title: video.title, published: Date.parse(video.published) })))
   }, [channel, listed, deArrow])
   return useMemo(() => {
     if (!channel || !listed || !feed || !known) return undefined

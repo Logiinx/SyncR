@@ -4,6 +4,12 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Changed:** “Always moved here” wins over folders that only suggest
+- **Changed:** if two folders want a video, your word wins over your channel
+- **Fixed:** “Always moved here” missing videos and lives renamed later
+- **Fixed:** words in the clearer title (DeArrow) not counting
+
 ## [3.8.3] - 2027-01-02
 
 **Video** (PC only)

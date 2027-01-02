@@ -14,7 +14,10 @@ vi.mock('../src/localState', () => ({
   useLocalState: () => [false, () => {}],
 }))
 vi.mock('../src/videoAlerts', () => ({ addVideoAlerts: () => {}, removeVideoAlerts: () => {} }))
-let listed: { id: string; title: string; duration?: number }[] = []
+let listed: { id: string; title: string; duration?: number; live?: boolean; upcoming?: boolean }[] = []
+// DeArrow: what it answers for any group, by the site's id
+let clearer: Record<string, string> = {}
+globalThis.fetch = (async () => json(Object.fromEntries(Object.entries(clearer).map(([id, title]) => [id, { titles: [{ title, original: false, votes: 1, locked: false }] }])))) as typeof fetch
 const PUBLISHED = new Date(Date.now() - 3600_000).toISOString()
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 vi.mock('../src/igdb', () => ({
@@ -29,7 +32,8 @@ vi.mock('../src/igdb', () => ({
 ;(globalThis as { window?: EventTarget }).window ??= new EventTarget() // changed() sends an event
 
 const { db, alertMarkId } = await import('../src/db')
-const { checkVideos } = await import('../src/video')
+const { askTitles, checkVideos } = await import('../src/video')
+const { inQueue, queueFirst, leaveQueue } = await import('../src/videoQueue')
 const { moveToFolder, putPlacesBack } = await import('../src/videoFolders')
 const { localWins } = await import('../src/sync')
 const { fileWaiting, fittingIn } = await import('../src/videoFiling')
@@ -49,8 +53,9 @@ async function find(...videos: typeof listed) {
 }
 
 beforeEach(async () => {
-  await Promise.all([db.videoFollows, db.videos, db.videoFolders, db.videoPlaces, db.videoMarks, db.addedVideos, db.videoPlaylists, db.playlistVideos].map((table) => table.clear()))
+  await Promise.all([db.videoFollows, db.videos, db.videoFolders, db.videoPlaces, db.videoMarks, db.addedVideos, db.videoPlaylists, db.playlistVideos, db.videoTitles].map((table) => table.clear()))
   store.clear()
+  clearer = {}
   await db.videoFollows.put({ id: 'f', platform: 'youtube', channelId: 'UC1', name: 'Kraig', icon: null, startAt: 0, deleted: false, updatedAt: 1, onlyWords: [], exceptWords: [], minMinutes: 0, hideShorts: false } as never)
   await db.videoFolders.put(folder('hike', { files: true }))
   await sortBefore('hike', 3)
@@ -161,6 +166,67 @@ test('a move by hand on another device wins, even one made before this check', a
   await find({ id: 'a', title: 'A' })
   const here = (await placeOf('a'))!
   expect(localWins(here, { ...here, folderId: 'other', filed: undefined, updatedAt: Date.now() - 60_000 })).toBe(false)
+})
+
+// ---------- A title that changes, a live ----------
+
+const change = async (id: string, set: Partial<(typeof listed)[number]>) => {
+  listed = listed.map((video) => (video.id === id ? { ...video, ...set } : video))
+  await checkVideos()
+}
+const words = (...list: string[]) => folder('hike', { files: true, words: list })
+
+test('renamed on the site (a live, or later), it goes in if the new title fits; only from To sort, never one you moved or queued', async () => {
+  await db.videoPlaces.clear()
+  await db.videoFolders.put(words('hotline'))
+  await find({ id: 'live', title: 'Starting soon', live: true, upcoming: false }, { id: 'back', title: 'B' }, { id: 'queued', title: 'Q' }, { id: 'other', title: 'O' })
+  await moveToFolder(shown('back', 'B'), null)
+  queueFirst('youtube-queued')
+  expect(inQueue('youtube-queued')).toBe(true)
+  for (const id of ['live', 'back', 'queued']) await change(id, { title: 'HOTLINE: call in!' })
+  await change('other', { title: 'Something else' })
+  expect(await placeOf('live')).toMatchObject({ folderId: 'hike', filed: { words: ['hotline'] } })
+  expect((await placeOf('back'))?.folderId).toBeNull()
+  expect(await placeOf('queued')).toBeUndefined()
+  expect(await placeOf('other')).toBeUndefined()
+  leaveQueue(['youtube-queued'])
+})
+
+test('a word or channel added later still leaves what was there, also once renamed', async () => {
+  await db.videoPlaces.clear()
+  await find({ id: 'a', title: 'Hotline one' })
+  await db.videoFolders.put(folder('hike', { files: true, words: ['hotline'], channelRules: [{ key: CHANNEL, name: 'Kraig', does: 'files' }] }))
+  await change('a', { title: 'Hotline two' })
+  await change('first', { title: 'Renamed' })
+  expect(await placeOf('a')).toBeUndefined()
+  expect(await placeOf('first')).toBeUndefined()
+})
+
+test('a live too short for its channel goes in once long enough, also after a restart', async () => {
+  await db.videoFollows.update('f', { minMinutes: 10 })
+  // Saved by a run before this one: nothing in memory waits for it
+  await db.videos.put({ ...(await db.videos.get('youtube-first'))!, id: 'youtube-live', title: 'L', duration: 60, live: true })
+  listed = [{ id: 'live', title: 'L', duration: 60, live: true, upcoming: false }, ...listed]
+  await checkVideos()
+  expect(await placeOf('live')).toBeUndefined()
+  await change('live', { duration: 3600 })
+  expect((await placeOf('live'))?.folderId).toBe('hike')
+})
+
+test('a word only in DeArrow’s title counts: known already, found right after the check, or days later', async () => {
+  await db.videoPlaces.clear()
+  await db.videoFolders.put(words('hotline'))
+  await db.videoTitles.put({ id: 'youtube-known', title: 'Hotline, explained', checkedAt: Date.now() })
+  clearer = { soon: 'The hotline story' }
+  await find({ id: 'known', title: 'WOW' }, { id: 'soon', title: 'OMG' }, { id: 'late', title: 'NO WAY' })
+  expect((await placeOf('known'))?.folderId).toBe('hike')
+  await vi.waitFor(async () => expect((await placeOf('soon'))?.folderId).toBe('hike'))
+  await vi.waitFor(async () => expect(await db.videoTitles.get('youtube-late')).toBeDefined())
+  expect(await placeOf('late')).toBeUndefined()
+  clearer = { late: 'Hotline again' }
+  await db.videoTitles.update('youtube-late', { checkedAt: 0 })
+  await askTitles([{ id: 'youtube-late', title: 'NO WAY', published: Date.now() }])
+  expect((await placeOf('late'))?.folderId).toBe('hike')
 })
 
 // ---------- "3 videos in To sort fit here" ----------

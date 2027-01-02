@@ -55,10 +55,12 @@ let pausedUntil = 0
 // redraws the Video tab: a changed title is saved at most every few seconds (they show while it
 // works), the others (only when they were asked) all at the end.
 const SAVE_EVERY = 3000
+// Gives back those whose title changed, with the one saved before (none: the site's showed).
 export async function checkTitles(videos: { id: string; title: string; published?: number }[]) {
-  if (!deArrow.get() || Date.now() < pausedUntil) return
+  const retitled = new Map<string, string | undefined>()
+  if (!deArrow.get() || Date.now() < pausedUntil) return retitled
   const youtube = videos.filter((video) => video.id.startsWith('youtube-') && !asking.has(video.id))
-  if (!youtube.length) return
+  if (!youtube.length) return retitled
   const rows = await db.videoTitles.bulkGet(youtube.map((video) => video.id))
   const now = Date.now()
   const due = youtube.filter((video, i) => {
@@ -66,7 +68,7 @@ export async function checkTitles(videos: { id: string; title: string; published
     if (!row) return true
     return now - row.checkedAt >= (now - (video.published ?? 0) < RECENT ? DAY : ASK_OLD_AGAIN)
   })
-  if (!due.length) return
+  if (!due.length) return retitled
   for (const video of due) asking.add(video.id)
   const savedTitle = new Map(rows.map((row, i) => [youtube[i].id, row?.title]))
   const groups = new Map<string, ReturnType<typeof askGroup>>()
@@ -92,7 +94,10 @@ export async function checkTitles(videos: { id: string; title: string; published
         const answer = await groups.get(start)!
         const title = betterTitle(answer[siteId]?.titles, video.title)
         pending.push({ id: video.id, checkedAt: Date.now(), ...(title && { title }) })
-        if (title !== savedTitle.get(video.id)) changedTitle = true
+        if (title !== savedTitle.get(video.id)) {
+          changedTitle = true
+          retitled.set(video.id, savedTitle.get(video.id))
+        }
         if (changedTitle && Date.now() - savedAt >= SAVE_EVERY) await save()
       } catch (e) {
         console.warn('Better video titles not read', e)
@@ -106,13 +111,14 @@ export async function checkTitles(videos: { id: string; title: string; published
   } finally {
     for (const video of due) asking.delete(video.id)
   }
+  return retitled
 }
 
-// The better titles saved on this device, by video id (empty when the setting is off)
-export async function betterTitles(): Promise<Map<string, string>> {
+// The better titles saved on this device, by video id (empty when the setting is off). ids: only these.
+export async function betterTitles(ids?: string[]): Promise<Map<string, string>> {
   if (!deArrow.get()) return new Map()
-  const rows = await db.videoTitles.toArray()
-  return new Map(rows.flatMap((row) => (row.title ? [[row.id, row.title] as const] : [])))
+  const rows = await (ids ? db.videoTitles.bulkGet(ids) : db.videoTitles.toArray())
+  return new Map(rows.flatMap((row) => (row?.title ? [[row.id, row.title] as const] : [])))
 }
 
 // Every video this device has: a follow's, added by its link, or in a playlist

@@ -28,6 +28,7 @@ let listFails: { status: number; error: string } | 'offline' | null = null
 // What happens on this PC while the Worker answers
 let meanwhile = async () => {}
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+globalThis.fetch = (async () => new Response('', { status: 404 })) as typeof fetch // DeArrow: nothing better
 vi.mock('../src/igdb', () => ({
   isComplete: () => true,
   useConnection: () => null,

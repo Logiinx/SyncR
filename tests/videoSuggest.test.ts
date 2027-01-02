@@ -221,10 +221,22 @@ describe('filing by itself', () => {
     expect(filed([files('hike')], learned, 'Someone', 'Trail and ridge')).toBeNull()
   })
 
-  test('two sure folders: To sort, also when only one of them files', () => {
-    for (const tech of [files('tech', { words: ['gps'] }), folder('tech', { words: ['gps'] })]) {
-      expect(filed([files('hike', { words: ['hike'] }), tech], [], 'Someone', 'Hiking with a GPS')).toBeNull()
-    }
+  const always = { channelRules: [{ key: kraig, name: 'Kraig', does: 'files' as const }] }
+
+  test('a word of yours in two folders that move videos: To sort; a folder that only suggests never holds it back', () => {
+    const hike = files('hike', { words: ['hike'] })
+    expect(filed([hike, files('tech', { words: ['gps'] })], [], 'Someone', 'Hiking with a GPS')).toBeNull()
+    expect(filed([hike, folder('tech', { words: ['gps'] })], [], 'Someone', 'Hiking with a GPS')).toBe('hike')
+    expect(filed([files('hike', always), folder('tech', { words: ['gps'] })], [], 'Kraig', 'With a GPS')).toBe('hike')
+  })
+
+  test('a word of yours wins over a channel only noticed elsewhere, then over a channel of yours', () => {
+    const tech = files('tech', { words: ['gps'] })
+    for (const hike of [folder('hike'), files('hike')]) expect(filed([hike, tech], many('hike', 'Kraig', 5), 'Kraig', 'With a GPS')).toBe('tech')
+    expect(filed([files('hike', always), tech], [], 'Kraig', 'With a GPS')).toBe('tech')
+    expect(filed([files('hike', always), tech], [], 'Kraig', 'Without')).toBe('hike')
+    // Nothing set by hand in the one that moves: still not sure enough
+    expect(filed([files('hike'), folder('tech', { words: ['gps'] })], many('hike', 'Kraig', 5), 'Kraig', 'With a GPS')).toBeNull()
   })
 
   test('another folder that would be suggested too: To sort, unless it always goes here (a channel or word of yours)', () => {
@@ -235,10 +247,12 @@ describe('filing by itself', () => {
     expect(filed([files('hike', { words: ['camp'] }), folder('tech')], teachers, 'Someone', 'A laptop battery at camp')).toBe('hike')
   })
 
-  test('a folder inside another: the inner one when both are sure, never the outer one in its place', () => {
+  test('a folder inside another: the inner one when both move it, else the one where it was set', () => {
     const outer = files('outdoors', { words: ['iceland'] })
     expect(filed([outer, files('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Hiking in Iceland')).toBe('hike')
-    expect(filed([outer, folder('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Hiking in Iceland')).toBeNull()
+    expect(filed([outer, folder('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Hiking in Iceland')).toBe('outdoors')
+    // Your word outside, your channel or a noticed one inside: in the inner one it's in both
+    for (const set of [always, {}]) expect(filed([outer, files('hike', { parentId: 'outdoors', ...set })], many('hike', 'Kraig', 3), 'Kraig', 'Iceland')).toBe('hike')
     expect(filed([outer, folder('hike', { parentId: 'outdoors', words: ['hike'] })], [], 'Someone', 'Iceland by car')).toBe('outdoors')
   })
 

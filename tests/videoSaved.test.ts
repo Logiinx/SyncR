@@ -17,6 +17,7 @@ const alerted: string[][] = []
 vi.mock('../src/videoAlerts', () => ({ addVideoAlerts: (ids: string[]) => void alerted.push(ids), removeVideoAlerts: () => {} }))
 let listed: { id: string; published: number }[] = []
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+globalThis.fetch = (async () => new Response('', { status: 404 })) as typeof fetch // DeArrow: nothing better
 vi.mock('../src/igdb', () => ({
   isComplete: () => true, useConnection: () => null,
   igdbProxyFetch: async (endpoint: string, body: string) => {

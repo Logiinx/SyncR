@@ -339,7 +339,7 @@ async function endMissingLives(follow: VideoFollow, listed: ListedVideo[]) {
 // weeks-long Twitch stream, join a YouTube one): each check gives its new length, the one after
 // its end takes the live mark off. All of them, also those the word lists leave out: changing the lists then shows them at once, without
 // asking the site again. Gives back the videos seen for the first time (none on its first check),
-// and those whose live just ended (their games are read one last time).
+// those whose live just ended (their games are read one last time), and as they were those it knew.
 // Each followed channel's latest list, as its last full answer this run gave it (an unchanged
 // answer keeps it): a video in it is never removed as old (videoTidy.ts), the next check would
 // bring it back as new. Not known yet: kept too.
@@ -390,11 +390,12 @@ async function saveVideos(follow: VideoFollow, listed: ListedVideo[], firstCheck
     if (changes.length) await db.videos.bulkPut(changes)
     return olds
   })
-  if (!saved) return { fresh: [], ended: [] }
+  if (!saved) return { fresh: [], ended: [], before: [] }
   await endMissingLives(follow, listed)
   return {
     fresh: firstCheck ? [] : rows.filter((_, i) => !saved[i]).map((row) => row.id),
     ended: rows.filter((row, i) => saved[i]?.live && !row.live).map((row) => row.id),
+    before: firstCheck ? [] : saved.flatMap((row) => row ?? []),
   }
 }
 
@@ -486,7 +487,7 @@ async function checkFollow(asked: VideoFollow): Promise<{ follow: VideoFollow; f
   if (!now) return null
   follow = now
   if (!answer.unchanged) {
-    const { fresh, ended } = await saveVideos(follow, answer.videos, !lastChecked)
+    const { fresh, ended, before } = await saveVideos(follow, answer.videos, !lastChecked)
     // Twitch's website failing only leaves the games for the next check: the list itself was read
     if (follow.platform === 'twitch') await addTwitchGames(follow, ended).catch((e) => console.warn('Twitch games failed', e))
     now = await followNow()
@@ -494,6 +495,7 @@ async function checkFollow(asked: VideoFollow): Promise<{ follow: VideoFollow; f
     follow = now
     found = await keptNewVideos(follow, fresh)
     await fileNewVideos(follow, (await db.videos.bulkGet(found)).flatMap((row) => row ?? []))
+    await fileChanged(follow, before)
     const marks = read<ListMarks>(LIST_MARKS_KEY, {})
     if (answer.mark) marks[follow.id] = { mark: answer.mark, at: Date.now() }
     else delete marks[follow.id]
@@ -502,6 +504,40 @@ async function checkFollow(asked: VideoFollow): Promise<{ follow: VideoFollow; f
   write(CHECKED_KEY, { ...read<Record<string, number>>(CHECKED_KEY, {}), [follow.id]: Date.now() })
   return { follow, found }
 }
+
+// Videos this check already knew, filed if what changed makes them fit a folder (videoFiling.ts): a new
+// title (a streamer renames a live; user, 2027-01-02), or the follow's rules keep it only now (a live long
+// enough, its games read). before: as they were. keptNewVideos knows the second kind too, but only until
+// SyncR restarts.
+async function fileChanged(follow: VideoFollow, before: VideoRow[]) {
+  const now = await db.videos.bulkGet(before.map((row) => row.id))
+  const kept: VideoRow[] = []
+  const retitled: VideoRow[] = []
+  before.forEach((old, i) => {
+    const row = now[i]
+    if (!row || inQueue(row.id) || !videoKept(follow, row)) return
+    if (!videoKept(follow, old)) kept.push(row)
+    else if (row.title !== old.title) retitled.push(row)
+  })
+  await fileNewVideos(follow, kept)
+  if (!retitled.length) return
+  const better = await betterTitles(retitled.map((row) => row.id))
+  await fileNewVideos(follow, retitled, new Map(before.map((old) => [old.id, { title: old.title, better: better.get(old.id) }])))
+}
+
+// Asks DeArrow for these videos' better titles (videoTitles.ts). One in To sort that fits a folder only
+// with its new title goes in (user, 2027-01-02): a word you see in a title counts.
+export async function askTitles(videos: Parameters<typeof checkTitles>[0]) {
+  const retitled = await checkTitles(videos)
+  if (!retitled.size) return
+  const rows = (await db.videos.bulkGet([...retitled.keys()])).flatMap((row) => (row && !inQueue(row.id) ? [row] : []))
+  for (const follow of rows.length ? await db.videoFollows.filter((one) => !one.deleted).toArray() : []) {
+    const its = rows.filter((row) => channelKey(row) === channelKey(follow) && videoKept(follow, row))
+    await fileNewVideos(follow, its, new Map(its.map((row) => [row.id, { title: row.title, better: retitled.get(row.id) }])))
+  }
+}
+
+const askTitlesOf = async (ids: string[]) => askTitles((await db.videos.bulkGet(ids)).flatMap((row) => row ?? []))
 
 // The pop-up's new videos (videoAlerts.ts, PC): a bell follow's new videos, unless this is its
 // first check since SyncR started, or the first after a long gap (the PC slept). User: no cards
@@ -602,6 +638,8 @@ async function checkRounds(only?: string[]) {
     for (const follow of follows.filter((follow) => !only || only.includes(follow.id))) {
       try {
         const checked = await checkFollow(follow)
+        // Here, not only when the list shows: no list may be open, and the pop-up's cards show them too
+        if (checked?.found.length) void askTitlesOf(checked.found).catch((e) => console.warn('Better video titles not read', e))
         if (checked) await alertNewVideos(checked.follow, checked.found, every)
         failures.delete(follow.id)
       } catch (e) {
@@ -1187,7 +1225,7 @@ export function useVideoFeed() {
   useEffect(() => {
     if (!feed || !deArrow) return
     const original = (video: FeedVideo) => ({ id: video.id, title: video.originalTitle ?? video.title, published: video.published })
-    void checkTitles([...feed.toWatch, ...feed.music, ...feed.rewatch, ...feed.playlists.flatMap((list) => list.videos), ...feed.watched].map(original))
+    void askTitles([...feed.toWatch, ...feed.music, ...feed.rewatch, ...feed.playlists.flatMap((list) => list.videos), ...feed.watched].map(original))
   }, [feed, deArrow])
   const queue = useQueue()
   return useMemo(() => {

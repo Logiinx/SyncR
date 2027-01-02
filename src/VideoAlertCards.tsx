@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, List, ListPlus, ListStart, Play, Undo2, X } from 'lucide-react'
 import CardBar, { CornerClose, LineButtons, type BarButton } from './CardBar'
@@ -15,7 +15,7 @@ import { usePopupCardSize, type VideoAlert } from './videoAlerts'
 import VideoLogo, { SmallPicture } from './VideoLogo'
 import { videoClock } from './videoPositions'
 import { shortTitle } from './videoShortTitle'
-import { betterTitles, checkTitles, useDeArrow, withBetterTitle } from './videoTitles'
+import { betterTitles, useDeArrow, withBetterTitle } from './videoTitles'
 
 // New videos of bell channels in the desktop pop-up (videoAlerts.ts), below the emails. The same
 // card as an email's, with a strip in the site's color, in one of two sizes (Video settings):
@@ -42,10 +42,10 @@ interface Shown {
 }
 
 // The cards' videos, read from the database (the alerts only hold ids); one that's gone isn't shown
-// (with DeArrow's better title, asked here too: a new video may have one already)
+// (with DeArrow's better title: the check that found it asked for it, video.ts, and it shows as it comes)
 export function useShownVideoAlerts(alerts: VideoAlert[]) {
   const deArrow = useDeArrow()
-  const shown = useLiveQuery(async () => {
+  return useLiveQuery(async () => {
     const [videos, follows, better] = await Promise.all([db.videos.bulkGet(alerts.map((alert) => alert.id)), db.videoFollows.toArray(), betterTitles()])
     return alerts.flatMap((alert, i): Shown[] => {
       const video = videos[i]
@@ -53,10 +53,6 @@ export function useShownVideoAlerts(alerts: VideoAlert[]) {
       return video && follow ? [{ alert, video: withBetterTitle(video, better), channel: follow.name, channelIcon: follow.icon }] : []
     })
   }, [alerts, deArrow])
-  useEffect(() => {
-    if (shown?.length && deArrow) void checkTitles(shown.map(({ video }) => ({ ...video, title: video.originalTitle ?? video.title })))
-  }, [shown, deArrow])
-  return shown
 }
 
 function VideoCard({ shown: { alert, video, channel, channelIcon }, large, fading, onAction }: {

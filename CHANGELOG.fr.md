@@ -4,6 +4,12 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Changé :** « Toujours mises ici » l’emporte sur les dossiers qui suggèrent
+- **Changé :** si deux dossiers veulent une vidéo, votre mot passe avant la chaîne
+- **Corrigé :** « Toujours mises ici » ratait les vidéos et directs renommés
+- **Corrigé :** les mots du titre plus clair (DeArrow) ne comptaient pas
+
 ## [3.8.3] - 2027-01-02
 
 **Vidéo** (PC uniquement)

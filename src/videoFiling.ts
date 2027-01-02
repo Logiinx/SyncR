@@ -1,5 +1,6 @@
 import { alertMarkId, changed, db, type VideoFollow, type VideoPlace, type VideoRow } from './db'
 import { clueOf, type ShownVideo, suggestionFolders } from './videoFolders'
+import { betterTitles } from './videoTitles'
 import { fileInto, learn, putBackOf, type SuggestModel, type Suggestion, teachersOf } from './videoSuggest'
 
 // Folders that file by themselves (user, 2026-12-24): when a check finds new videos, those that clearly
@@ -7,29 +8,41 @@ import { fileInto, learn, putBackOf, type SuggestModel, type Suggestion, teacher
 // (videoSuggest.ts). rows: a follow's new videos its rules keep, saved or about to be. Never a song, one
 // added by its link, one in a playlist, one already watched or removed, or one that already has a place
 // (moved or put back by hand).
-export async function fileNewVideos(follow: VideoFollow, rows: VideoRow[]) {
+// before: for those already in To sort whose title just changed (user, 2027-01-02), the titles they had.
+// Only what the new title brings moves them: what was there when a rule was added stays (user, 2026-12-30).
+export async function fileNewVideos(follow: VideoFollow, rows: VideoRow[], before?: Map<string, Titles>) {
   // Failing, they stay in To sort: the channel itself was read
-  if (rows.length && !follow.music) await fileRows(follow, rows).catch((e) => console.warn('Filing new videos failed', e))
+  if (rows.length && !follow.music) await fileRows(follow, rows, before).catch((e) => console.warn('Filing new videos failed', e))
 }
 
-async function fileRows(follow: VideoFollow, rows: VideoRow[]) {
+// The site's title, and DeArrow's when it has one
+export interface Titles {
+  title: string
+  better?: string
+}
+
+async function fileRows(follow: VideoFollow, rows: VideoRow[], before?: Map<string, Titles>) {
   const folders = suggestionFolders(await db.videoFolders.toArray())
   if (!folders.some((folder) => folder.files && folder.suggests !== false)) return
   const ids = rows.map((row) => alertMarkId(row.id))
-  const [places, marks, added, playlists, lists] = await Promise.all([
+  const [places, marks, added, playlists, lists, better] = await Promise.all([
     db.videoPlaces.toArray(),
     db.videoMarks.bulkGet(ids),
     db.addedVideos.bulkGet(ids),
     db.videoPlaylists.filter((playlist) => !playlist.deleted).toArray(),
     db.playlistVideos.toArray(),
+    betterTitles(rows.map((row) => row.id)),
   ])
   const shownLists = new Set(playlists.map((playlist) => playlist.id))
   const inPlaylist = new Set(lists.filter((list) => shownLists.has(list.id)).flatMap((list) => list.videos.map((video) => video.id)))
   const model = learn(folders, teachersOf(places), putBackOf(places))
   const filed = rows.flatMap((row, i): VideoPlace[] => {
+    const intoWith = ({ title, better }: Titles) => fileInto(model, clueOf({ ...row, channel: follow.name, title: better ?? title, originalTitle: better && title }))
     if (added[i] || marks[i]?.watched || marks[i]?.cleared || inPlaylist.has(row.id)) return []
-    const into = fileInto(model, clueOf({ ...row, channel: follow.name }))
+    const into = intoWith({ title: row.title, better: better.get(row.id) })
     if (!into) return []
+    const old = before?.get(row.id)
+    if (old && intoWith(old)?.folderId === into.folderId) return []
     return [{
       id: ids[i],
       folderId: into.folderId,
