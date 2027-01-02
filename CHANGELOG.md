@@ -5,6 +5,8 @@ All notable changes to SyncR. Newest version first.
 ## [Unreleased]
 
 **Video** (PC only)
+- **Better:** the Queue’s “3 more” is a thin line under its videos
+- **Changed:** on Rewatch and Watched, click the Queue’s title to open it
 - **Fixed:** the Queue’s “3 more” and “Show” doing nothing when clicked
 
 ## [3.8.5] - 2027-01-02

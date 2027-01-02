@@ -565,6 +565,16 @@ function useLatestFade(listRef: RefObject<HTMLUListElement | null>, latestKey: s
   }, [listRef, latestKey, loading])
 }
 
+// "3 more" in a thin line under the cards, where the others open (user, 2027-01-02, mockup
+// video-queue-more.html 1A): the Queue, and To watch on a channel's page
+function MoreLine({ more, open, onToggle }: { more: number; open: boolean; onToggle: () => void }) {
+  return (
+    <button className="video-more-line" aria-expanded={open} onClick={onToggle}>
+      <span>{open ? t('Show less') : plural(more, '{n} more|one video', '{n} more|several videos')} {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
+    </button>
+  )
+}
+
 // How many of the Queue's small cards fit on a line: 5, so 8 videos show with the big ones (user,
 // 2026-12-25, mockup video-tab-three-cards.html, Mix A); fewer in a narrow window, more in a wide one
 const smallPerRow = (width: number) => (width < 640 ? 3 : width < 1500 ? 5 : 8)
@@ -1482,11 +1492,20 @@ function VideoView() {
   // The Queue, above the folder buttons and the list (user, 2026-12-25, mockup
   // video-tab-three-cards.html, Mix A): the next three as big cards, then one line of small ones, in
   // List too. Dragged in videoDrag.ts, which needs how many small ones a line has and how many show.
-  // On Rewatch and Watched only its title, so the top line stays as it is on every page; "Show" opens it
-  // (user, 2026-12-31, mockup video-same-frame.html C)
+  // On Rewatch and Watched only its title, so the top line stays as it is on every page (user, 2026-12-31,
+  // mockup video-same-frame.html C); a click on it opens it (user, 2027-01-02, mockup video-queue-more.html 2A)
   function queueBoxOf() {
     const more = queuedShown.length - queueRoom
     const open = toc || queueOpen
+    const title = (
+      <>
+        <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
+        <span className="video-text">
+          <span className="video-title">{t('Queue')}</span>
+          {queuedShown.length > 0 && <span className="video-meta">{countAndTime(queuedShown.map(({ video }) => video))}</span>}
+        </span>
+      </>
+    )
     return (
       <ul
         className={`video-list video-cards video-queue-top${toc ? '' : open ? ' unfolded' : ' folded'}`}
@@ -1495,23 +1514,15 @@ function VideoView() {
         data-room={queueWhole ? undefined : queueRoom}
       >
         <li className="video-queue-head">
-          <span className="video-toc-icon video-toc-queue"><ListStart size={18} /></span>
-          <span className="video-text">
-            <span className="video-title">{t('Queue')}</span>
-            {queuedShown.length > 0 && <span className="video-meta">{countAndTime(queuedShown.map(({ video }) => video))}</span>}
-          </span>
-          {!toc && (
-            <button className="video-queue-more" aria-expanded={open} onClick={() => setQueueOpen(!open)}>
-              {open ? t('Hide') : t('Show')} {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-          )}
-          {open && more > 0 && !queueSearched && (
-            <button className="video-queue-more" aria-expanded={wholeQueue} onClick={() => setWholeQueue(!wholeQueue)}>
-              {wholeQueue ? t('Show less') : plural(more, '{n} more|one video', '{n} more|several videos')} {wholeQueue ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          {toc ? title : (
+            <button className="video-queue-fold" aria-expanded={open} title={open ? t('Hide') : t('Show')} onClick={() => setQueueOpen(!open)}>
+              {title}
+              {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
           )}
         </li>
         {open && queueInside()}
+        {open && more > 0 && !queueSearched && <li className="video-queue-rest"><MoreLine more={more} open={wholeQueue} onToggle={() => setWholeQueue(!wholeQueue)} /></li>}
         {open && !queuedShown.length && <li className="video-queue-drop" data-queue-head="">{t('The Queue is empty. Drag a video here.')}</li>}
       </ul>
     )
@@ -1854,11 +1865,6 @@ function VideoView() {
         <div className="video-page-head">
           <h3>{t('To watch')}</h3>
           <span className="video-meta">{countAndTime(keptShown)}</span>
-          {more > 0 && !searching && (
-            <button className="video-queue-more" aria-expanded={wholeKept} onClick={() => setWholeKept(!wholeKept)}>
-              {wholeKept ? t('Show less') : plural(more, '{n} more|one video', '{n} more|several videos')} {wholeKept ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-          )}
         </div>
         <ul className="video-list grid" ref={keptRef}>
           {(wholeKept || searching ? keptShown : keptShown.slice(0, keptRoom)).map((video) => (
@@ -1878,6 +1884,7 @@ function VideoView() {
             />
           ))}
         </ul>
+        {more > 0 && !searching && <MoreLine more={more} open={wholeKept} onToggle={() => setWholeKept(!wholeKept)} />}
         <div className="video-page-head">
           <h3>{t('Latest videos')}</h3>
         </div>

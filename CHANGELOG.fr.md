@@ -5,6 +5,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 ## [Unreleased]
 
 **Vidéo** (PC uniquement)
+- **Amélioré :** « 3 autres » est une fine ligne sous les vidéos de la file d’attente
+- **Changé :** dans À revoir et Vues, un clic sur le titre de la file l’ouvre
 - **Corrigé :** « 3 autres » et « Afficher » de la file d’attente ne réagissaient pas
 
 ## [3.8.5] - 2027-01-02

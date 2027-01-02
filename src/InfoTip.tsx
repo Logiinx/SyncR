@@ -88,6 +88,11 @@ export default function InfoTip({ label, children }: { label: string; children: 
   )
 }
 
+// Where the mouse was last pressed. What a click opens can come under it ("3 more" in the Queue): no box
+// for that, until the mouse really moves.
+let pressedAt = { x: -99, y: -99 }
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => void (pressedAt = { x: e.clientX, y: e.clientY }), true)
+
 // Opens a box after a short hover with a mouse (the mouse just passing doesn't), closes when the
 // mouse leaves, and on a click, a right-click or a scroll (the box would stay behind). Not while
 // a button is held (a drag passing over). props go on the hovered element.
@@ -102,6 +107,7 @@ export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | u
   const clicked = useRef<{ x: number; y: number } | null>(null) // where a click closed it
   const waiting = useRef(false) // to open: the mouse came, nothing opened or stopped it yet
   const moved = useRef({ x: 0, y: 0, at: 0 }) // the mouse's last real move
+  const came = useRef(false) // it came under a still mouse (pressedAt): waits for a move
   useEffect(() => {
     cardRef.current = card
   })
@@ -129,6 +135,7 @@ export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | u
   function hide() {
     clearTimeout(timer.current)
     waiting.current = false
+    came.current = false
     setOpen(false)
   }
   function openIn(ms: number) {
@@ -156,8 +163,10 @@ export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | u
         const still = clicked.current && Math.hypot(e.clientX - clicked.current.x, e.clientY - clicked.current.y) < 4
         clicked.current = null
         if (still) return
-        waiting.current = true
         moved.current = { x: e.clientX, y: e.clientY, at: 0 }
+        came.current = Math.hypot(e.clientX - pressedAt.x, e.clientY - pressedAt.y) < 4
+        if (came.current) return
+        waiting.current = true
         openIn(delay)
       },
       // Onto the link, or off it (comes after onPointerEnter)
@@ -167,7 +176,12 @@ export function useHoverTip(delay = HOVER_DELAY, card?: () => Element | null | u
         else if (onLink(e.relatedTarget)) openIn(delay)
       },
       onPointerMove(e: ReactPointerEvent) {
-        if (waiting.current && Math.hypot(e.clientX - moved.current.x, e.clientY - moved.current.y) > 4) moved.current = { x: e.clientX, y: e.clientY, at: performance.now() }
+        if (!(waiting.current || came.current) || Math.hypot(e.clientX - moved.current.x, e.clientY - moved.current.y) <= 4) return
+        moved.current = { x: e.clientX, y: e.clientY, at: performance.now() }
+        if (!came.current) return
+        came.current = false
+        waiting.current = true
+        if (!onLink(e.target)) openIn(delay)
       },
       onPointerLeave: (e: ReactPointerEvent) => !onCard(e.relatedTarget) && hide(),
       onWheel: hide, // before it opened

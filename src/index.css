@@ -16913,18 +16913,70 @@ button.history-row.selected {
   font-size: 1.07em;
 }
 
-/* "4 more", or "Show less" */
-.video-queue-more {
+/* On Rewatch and Watched the title is a button (user, 2027-01-02, mockup video-queue-more.html 2A), its
+   icon and words exactly where To watch's are */
+.video-queue-fold {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  color: color-mix(in srgb, var(--text) 75%, var(--bg));
+  gap: 10px;
+  box-sizing: border-box;
+  height: 36px;
+  margin-left: -5px;
+  padding: 0 12px 0 5px;
+  border-radius: 18px; /* around its round icon */
 }
 
-.video-queue-more:hover {
+.video-queue-fold > svg {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+.video-queue-fold:hover {
   background: var(--hover);
+}
+
+.video-queue-fold:hover > svg {
+  color: var(--text);
+}
+
+/* "3 more", or "Show less", in the middle of a thin line under the cards (MoreLine in VideoView) */
+.video-more-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  color: color-mix(in srgb, var(--text) 65%, var(--bg));
+  font-size: 0.92em;
+}
+
+.video-more-line::before,
+.video-more-line::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.video-more-line > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+}
+
+.video-more-line:hover > span {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* On a channel's page: as far under the cards as the Queue's */
+.video-list + .video-more-line {
+  margin-top: 14px;
 }
 
 /* The Queue's cards. The longest time on hover ("47:59:50 / 47:59:50", 8.3 × its text size wide) still
@@ -16984,6 +17036,7 @@ button.history-row.selected {
 }
 
 .video-queue-head,
+.video-queue-rest,
 .video-queue-drop {
   grid-column: 1 / -1;
 }
@@ -17655,7 +17708,8 @@ button.history-row.selected {
   font-weight: 600;
 }
 
-.video-list + .video-page-head {
+.video-list + .video-page-head,
+.video-more-line + .video-page-head {
   margin-top: 8px;
 }
 
