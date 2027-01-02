@@ -10,12 +10,13 @@ const env = vi.hoisted(() => ({
   history: '2',
   sent: [] as string[], // the changes Gmail got, in order
   bodies: [] as string[], // the same, as sent
+  cleared: [] as string[], // emails whose notification the phone was asked to clear
   hold: null as null | ((path: string) => Promise<void> | undefined),
 }))
 
 vi.mock('../src/i18n', () => ({ t: (text: string) => text }))
 vi.mock('../src/platform', () => ({ isPcApp: () => true }))
-vi.mock('../src/phoneNotices', () => ({}))
+vi.mock('../src/phoneNotices', () => ({ clearGmailOnPhone: (mail: { key: string }) => env.cleared.push(mail.key) }))
 vi.mock('../src/modules', () => ({ moduleOn: () => env.mailOn }))
 vi.mock('../src/localState', () => ({
   read: (key: string, fallback: unknown) => structuredClone(env.store.has(key) ? env.store.get(key) : fallback),
@@ -56,7 +57,7 @@ function holdList() {
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetModules()
-  Object.assign(env, { mailOn: true, unread: [], history: '2', sent: [], bodies: [], hold: null })
+  Object.assign(env, { mailOn: true, unread: [], history: '2', sent: [], bodies: [], cleared: [], hold: null })
   env.store.clear()
   env.store.set('syncr.gmail.seen', { 'a@x': [] })
   env.store.set('syncr.gmail.history', { 'a@x': '1' })
@@ -82,7 +83,7 @@ describe('while a check runs', () => {
     env.store.set('syncr.gmail.missed', ['mail:a@x:1'])
     const go = holdList()
     const check = mail.checkMail()
-    await mail.changeMail('mail:a@x:1', 'keep')
+    await mail.changeMail({ key: 'mail:a@x:1' } as never, 'keep')
     go()
     await check
     expect(missed()).toEqual([])
@@ -138,6 +139,30 @@ test('opened then marked unread at once: Gmail gets them in that order', async (
   go()
   await Promise.all([opened, unread])
   expect(env.sent).toEqual(['read', 'unread'])
+})
+
+describe('Gmail’s notification on the phone', () => {
+  const KEY = 'mail:a@x:1'
+  beforeEach(async () => {
+    env.unread = ['1']
+    await mail.checkMail()
+  })
+
+  test.each([['mail-read', true], ['mail-archive', true], ['mail-delete', true], ['mail-opened', true], ['mail-keep', false], ['mail-fade', false], ['mail-unread', false]] as const)('%s: cleared %s', async (action, cleared) => {
+    await mail.runMailAction(KEY, action)
+    expect(env.cleared).toEqual(cleared ? [KEY] : [])
+  })
+
+  test.each(['read', 'archive', 'trash'] as const)('%s from the Mail tab: cleared', async (change) => {
+    await mail.changeMail(mail.loadMailAlerts()[0], change)
+    expect(env.cleared).toEqual([KEY])
+  })
+
+  test('Gmail refused it: still unread, its notification stays', async () => {
+    env.hold = () => Promise.reject(new Error('offline'))
+    await expect(mail.runMailAction(KEY, 'mail-read')).rejects.toThrow()
+    expect(env.cleared).toEqual([])
+  })
 })
 
 describe('only Keep unread and Mark as unread leave an email unread', () => {

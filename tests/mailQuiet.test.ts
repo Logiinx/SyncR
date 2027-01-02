@@ -157,12 +157,13 @@ describe('a change Gmail refuses', () => {
   })
 
   test('from the Mail tab: a missed mail stays missed', async () => {
+    const [row] = mail.loadMailAlerts()
     await mail.runMailAction(card, 'mail-keep')
     env.refuse = 500
-    await expect(mail.changeMail(card, 'trash')).rejects.toThrow()
+    await expect(mail.changeMail(row, 'trash')).rejects.toThrow()
     expect(missed()).toEqual([card])
     env.refuse = 0
-    await mail.changeMail(card, 'trash')
+    await mail.changeMail(row, 'trash')
     expect(missed()).toEqual([])
   })
 })

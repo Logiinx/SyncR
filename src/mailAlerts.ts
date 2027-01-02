@@ -7,7 +7,7 @@ import { currentSealKey, openString, sealString } from './sealing'
 import { senderAddress } from './safeSenders'
 import { isPcApp } from './platform'
 import { moduleOn } from './modules'
-import { watchPhoneMail } from './phoneNotices'
+import { clearGmailOnPhone, watchPhoneMail } from './phoneNotices'
 
 // New emails for the pop-up (PC). The main window checks each Gmail account that's on every
 // minute (useMailCheck) and keeps the cards to show in localStorage, which the pop-up window
@@ -420,8 +420,8 @@ export async function runMailAction(key: string, action: MailAction) {
       await setUnread(alert, true)
       markMissed(key)
     }
-    if (action === 'mail-delete') await changeMail(key, 'trash')
-    if (action === 'mail-archive') await changeMail(key, 'archive-read')
+    if (action === 'mail-delete') await changeMail(alert, 'trash')
+    if (action === 'mail-archive') await changeMail(alert, 'archive-read')
   } catch (error) {
     // The mail is still unread in the inbox, its card gone: missed. Not one opened to read
     if (!alert.opened && !isGone(error)) markMissed(key)
@@ -430,20 +430,22 @@ export async function runMailAction(key: string, action: MailAction) {
   }
 }
 
-const setUnread = (alert: MailAlert, unread: boolean) => changeMail(alert.key, unread ? 'unread' : 'read')
+const setUnread = (alert: MailAlert, unread: boolean) => changeMail(alert, unread ? 'unread' : 'read')
 
-// A change to a mail from the pop-up or the Mail tab (key: "mail:<account>:<id>"). Its card
+// A change to a mail from the pop-up or the Mail tab. Its card
 // and its "missed" mark go (Keep unread: only the mark). Delete = Gmail's Trash (30 days).
 // archive-read: archived from the pop-up, read too. If Gmail refuses, the mark comes back (not when
-// the mail is gone).
+// the mail is gone). Taken by Gmail (but for unread): its notification on the phone goes.
 type GmailChange = 'read' | 'unread' | 'archive' | 'archive-read' | 'trash'
-export async function changeMail(key: string, change: GmailChange | 'keep') {
+export async function changeMail(mail: MailAlert, change: GmailChange | 'keep') {
+  const { key } = mail
   const wasMissed = loadMissed().includes(key)
   saveMissed(loadMissed().filter((k) => k !== key))
   if (change === 'keep') return
   if (loadMailAlerts().some((a) => a.key === key && !a.opened)) removeAlert(key)
   try {
     await sendChange(key, change)
+    if (change !== 'unread') clearGmailOnPhone(mail)
   } catch (error) {
     if (wasMissed && !isGone(error)) markMissed(key)
     throw error

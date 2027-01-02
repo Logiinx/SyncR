@@ -58,13 +58,20 @@ class LinkReader : NotificationListenerService() {
     private val apps = HashMap<String, Pair<String, String?>>()
 
     // Called by Rust (link_android.rs): removes these notifications from the phone (dismissed on
-    // the PC). `keys`: a JSON list.
+    // the PC). `keys`: a JSON list. The last one of a group takes the group's own notification ("2 new
+    // messages") with it, as a swipe does: Android would leave it there alone. Never while others of
+    // the group stay: it would take them along.
     @JvmStatic
     fun dismiss(keys: String) {
       val reader = running ?: return
       try {
         val list = JSONArray(keys)
-        reader.cancelNotifications(Array(list.length()) { list.getString(it) })
+        val going = (0 until list.length()).map { list.getString(it) }.toSet()
+        val (heads, others) = (reader.activeNotifications ?: emptyArray()).partition { it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
+        val groups = others.filter { it.key in going }.map { it.groupKey }.toSet()
+        val staying = others.filter { it.key !in going }.map { it.groupKey }.toSet()
+        val empty = heads.filter { it.isClearable && it.groupKey in groups && it.groupKey !in staying }.map { it.key }
+        reader.cancelNotifications((going + empty).toTypedArray())
       } catch (error: Exception) {
         android.util.Log.e("SyncR", "Notifications not dismissed", error)
       }

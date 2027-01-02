@@ -6,7 +6,7 @@
 //
 // Messages (first byte, then JSON or text), next to the link's own (link_session.rs: A a P p F,
 // never reuse those: the link would take them as its own):
-// PC → phone: FILTER, DISMISS, APPS, ACT, CALENDAR_DONE · phone → PC: START, POSTED…, DONE (a full list), POSTED,
+// PC → phone: FILTER, DISMISS, APPS, ACT, CALENDAR_DONE, MAIL_DONE · phone → PC: START, POSTED…, DONE (a full list), POSTED,
 // REMOVED, APP (an app's name and icon, before its first notification or the app list), APP_ROWS…
 // (a long app list's first rows), APP_LIST, ACTED.
 
@@ -31,6 +31,7 @@ const APP_LIST: u8 = b'l'; // JSON AppList: its (last) rows (the icons came befo
 const ACT: u8 = b'B'; // JSON Act: press one of a notification's buttons (Reply: with the text)
 const ACTED: u8 = b'b'; // JSON Acted: pressed or not
 const CALENDAR_DONE: u8 = b'C'; // JSON CalendarDone: a reminder done or postponed on the PC
+const MAIL_DONE: u8 = b'M'; // JSON MailDone: an email read, archived or deleted on the PC
 
 /// How long the PC waits for the phone to say a button was pressed
 const ACT_WAIT: Duration = Duration::from_secs(10);
@@ -56,6 +57,21 @@ const CALENDAR_KEEP_MS: u64 = 6 * 60 * 60 * 1000;
 /// the PC before the phone's alert showed)
 #[cfg(any(target_os = "android", test))]
 const CALENDAR_LATE_MS: u64 = 2 * 60 * 1000;
+
+/// An email read, archived or deleted on SyncR PC clears its Gmail notification on the phone, whatever
+/// the filter (user, 2027-01-02): Gmail does it too, but late when the phone sleeps. How long the PC
+/// keeps it while the link is down, and the phone for a notification coming (back) after: Gmail posts
+/// all of an account's again with each new email, and may not know yet that this one was read.
+const MAIL_KEEP_MS: i64 = 6 * 60 * 60 * 1000;
+/// The most kept (the oldest go)
+const MAX_MAIL_DONE: usize = 300;
+/// Gmail's notification shows when its email came: the PC has the same time, give or take this. So a
+/// newer email that looks the same (a second sign-in code) stays.
+#[cfg(any(target_os = "android", test))]
+const MAIL_APART_MS: i64 = 20 * 1000;
+/// This close, another sender's name is the same one (Gmail may show the name from your contacts)
+#[cfg(any(target_os = "android", test))]
+const MAIL_SAME_MS: i64 = 1500;
 
 // Size limits (applied on the phone), so one message always fits in the link's frame (64 KB)
 #[cfg(any(target_os = "android", test))]
@@ -208,6 +224,43 @@ struct CalendarDone {
   for_ms: u64,
 }
 
+/// An email read, archived or deleted on the PC, as Gmail's notification shows it
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct MailDone {
+  pub account: String, // the Gmail address
+  pub from: String,    // the sender's name
+  pub subject: String,
+  pub at: i64, // when it came (ms since 1970, Google's clock)
+}
+
+// Emails done lately, each with until when it counts (ms): one more, the ones past it or too many gone
+fn keep_mail(kept: &mut Vec<(MailDone, i64)>, done: MailDone, until: i64) {
+  let now = now_ms();
+  kept.retain(|(mail, until)| *until > now && *mail != done);
+  kept.push((done, until));
+  let extra = kept.len().saturating_sub(MAX_MAIL_DONE);
+  kept.drain(..extra);
+}
+
+#[cfg(any(target_os = "android", test))]
+impl MailDone {
+  // Its Gmail notification: the address in the small line, the sender as title, the subject as the
+  // text's first line (the email's start below), the time it came
+  fn shown_by(&self, notice: &Notice) -> bool {
+    let same = |a: &str, b: &str| {
+      let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+      words(a).chars().take(MAX_TITLE - 1).eq(words(b).chars().take(MAX_TITLE - 1)) // before any cut
+    };
+    let subject = notice.lines.first().and_then(|text| text.lines().next()).unwrap_or_default();
+    let apart = (notice.time - self.at).abs();
+    notice.app == GMAIL
+      && apart <= MAIL_APART_MS
+      && notice.sub.as_ref().is_some_and(|sub| same(sub, &self.account))
+      && (apart <= MAIL_SAME_MS || same(&notice.title, &self.from))
+      && same(subject, &self.subject)
+  }
+}
+
 // A title as both sides compare it: cut like the phone's notifications, spaces and case aside
 #[cfg(any(target_os = "android", test))]
 fn same_title(title: &str) -> String {
@@ -337,6 +390,7 @@ struct OnPhone {
   sent: HashSet<String>,      // keys on the PC now
   sent_apps: HashSet<String>, // apps whose name and icon the PC has (this connection)
   calendar_done: Vec<(String, i64)>, // reminders done on the PC: title (same_title), until (ms)
+  mail_done: Vec<(MailDone, i64)>, // emails done on the PC: until (ms)
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -347,6 +401,12 @@ impl OnPhone {
     self.calendar_done.retain(|(_, until)| *until > now);
     let title = same_title(&notice.title);
     CALENDARS.contains(&notice.app.as_str()) && self.calendar_done.iter().any(|(done, _)| *done == title)
+  }
+
+  // A Gmail notification for an email done on the PC lately
+  fn mail_done(&self, notice: &Notice) -> bool {
+    let now = now_ms();
+    self.mail_done.iter().any(|(done, until)| *until > now && done.shown_by(notice))
   }
 }
 
@@ -405,7 +465,7 @@ impl PhoneSide {
       *last = notice.posted.max(*last);
       state.apps.insert(app.app.clone(), app);
       state.all.insert(notice.key.clone(), notice.clone());
-      let done = state.calendar_done(&notice);
+      let done = state.calendar_done(&notice) || state.mail_done(&notice);
       if !done && state.filter.as_ref().is_some_and(|filter| filter.passes(&notice)) {
         self.send(&mut state, &notice);
       } else if !done && state.sent.remove(&notice.key) {
@@ -525,6 +585,20 @@ impl PhoneSide {
       self.android.dismiss(&keys);
     }
   }
+
+  // An email read, archived or deleted on the PC: its Gmail notification goes now, and one coming
+  // (back) later too
+  fn mail_done(&self, done: MailDone) {
+    let keys: Vec<String> = {
+      let mut state = self.state.lock().unwrap();
+      let keys = state.all.values().filter(|notice| done.shown_by(notice)).map(|notice| notice.key.clone()).collect();
+      keep_mail(&mut state.mail_done, done, now_ms() + MAIL_KEEP_MS);
+      keys
+    };
+    if !keys.is_empty() {
+      self.android.dismiss(&keys);
+    }
+  }
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -561,6 +635,11 @@ impl Listener for PhoneSide {
       CALENDAR_DONE => {
         if let Some(done) = read::<CalendarDone>(rest) {
           self.calendar_done(done);
+        }
+      }
+      MAIL_DONE => {
+        if let Some(done) = read::<MailDone>(rest) {
+          self.mail_done(done);
         }
       }
       _ => {}
@@ -607,6 +686,7 @@ struct OnPc {
   mail: HashSet<String>,       // the addresses SyncR's Mail checks (lower case), from the page
   chats: BTreeMap<(String, String), KeptChat>, // by app and chat id (`key` filled when read)
   calendar_waiting: Vec<(String, i64)>, // reminders done while the link was down: title, until (ms)
+  mail_waiting: Vec<(MailDone, i64)>, // emails done while the link was down: until (ms)
 }
 
 impl OnPc {
@@ -840,6 +920,14 @@ impl PcSide {
     }
   }
 
+  /// An email read, archived or deleted on the PC: its Gmail notification on the phone goes too. Link
+  /// down: sent once linked again, within MAIL_KEEP_MS.
+  pub fn mail_done(&self, done: MailDone) {
+    if !self.links.send(&message(MAIL_DONE, &done)) {
+      keep_mail(&mut self.state.lock().unwrap().mail_waiting, done, now_ms() + MAIL_KEEP_MS);
+    }
+  }
+
   /// The pairing was forgotten: nothing of that phone stays (its cards, its chats, what waited to
   /// be sent to it), so none of it shows under, or goes to, a phone paired next. The page's choices
   /// (apps, bells, Mail's addresses) stay.
@@ -918,15 +1006,18 @@ impl PcSide {
 
 impl Listener for PcSide {
   fn connected(&self) {
-    let (filter, waiting) = {
+    let (filter, waiting, mails) = {
       let mut state = self.state.lock().unwrap();
       state.app_rows.clear(); // a list cut short by the connection before
-      (state.filter.clone(), std::mem::take(&mut state.calendar_waiting))
+      (state.filter.clone(), std::mem::take(&mut state.calendar_waiting), std::mem::take(&mut state.mail_waiting))
     };
     self.links.send(&message(FILTER, &filter));
     let now = now_ms();
     for (title, until) in waiting.into_iter().filter(|(_, until)| *until > now) {
       self.calendar_done(title, (until - now) as u64);
+    }
+    for (done, _) in mails.into_iter().filter(|(_, until)| *until > now) {
+      self.mail_done(done);
     }
   }
 
@@ -1125,6 +1216,12 @@ pub mod pc {
   #[tauri::command]
   pub fn phone_calendar_done(side: State<'_, Arc<PcSide>>, title: String, for_ms: u64) {
     side.calendar_done(title, for_ms);
+  }
+
+  /// An email read, archived or deleted on the PC: its Gmail notification on the phone goes too
+  #[tauri::command]
+  pub fn phone_mail_done(side: State<'_, Arc<PcSide>>, mail: MailDone) {
+    side.mail_done(mail);
   }
 
   /// Asks the phone for its app list ("phone-apps" answers); false if not connected
@@ -1376,11 +1473,12 @@ mod tests {
     let filter = pair.pc.state.lock().unwrap().filter.clone();
     pair.pc_links.forget();
     pair.pc.calendar_done("Dentist".into(), 60_000); // waits for the link
+    pair.pc.mail_done(code());
     assert_eq!(pair.pc.popped().notices.len(), 1); // a link only lost keeps the card
     pair.pc.forget();
     assert!(pair.pc.popped().notices.is_empty() && pair.pc.chats().chats.is_empty());
     let state = pair.pc.state.lock().unwrap();
-    assert!(state.calendar_waiting.is_empty());
+    assert!(state.calendar_waiting.is_empty() && state.mail_waiting.is_empty());
     assert_eq!(state.filter, filter);
   }
 
@@ -1503,6 +1601,79 @@ mod tests {
     link(&pair);
     assert_eq!(dismissed(&pair), vec!["cal"]);
     assert!(pair.pc.state.lock().unwrap().calendar_waiting.is_empty()); // sent once only
+  }
+
+  // As the Fold7 showed it (2027-01-02): the subject, then the email's start, in one text
+  fn gmail_for(key: &str, mail: &MailDone) -> String {
+    let mut notice: serde_json::Value = serde_json::from_str(&posted(key, GMAIL, &mail.from, 0, false)).unwrap();
+    notice["sub"] = mail.account.as_str().into();
+    notice["lines"] = vec![format!("{}\nHello, here is your code", mail.subject)].into();
+    notice["time"] = (mail.at + 900).into();
+    notice.to_string()
+  }
+
+  fn code() -> MailDone {
+    MailDone { account: "me@gmail.com".into(), from: "Shop".into(), subject: "Your  code".into(), at: now_ms() - 60_000 }
+  }
+
+  #[test]
+  fn an_email_done_on_the_pc_clears_the_phones_gmail_notification() {
+    let mail = code();
+    let like = |change: &dyn Fn(&mut MailDone)| {
+      let mut other = mail.clone();
+      change(&mut other);
+      other
+    };
+    let long = like(&|mail| mail.subject = "é".repeat(500));
+    let pair = pair(|phone| {
+      phone.posted(&gmail_for("mail", &mail));
+      phone.posted(&gmail_for("newer", &like(&|mail| mail.at += 40_000))); // a second code
+      phone.posted(&gmail_for("account", &like(&|mail| mail.account = "other@gmail.com".into())));
+      phone.posted(&gmail_for("sender", &like(&|mail| (mail.from, mail.at) = ("Bank".into(), mail.at + 5_000))));
+      phone.posted(&gmail_for("subject", &like(&|mail| mail.subject = "Your code is here".into())));
+      phone.posted(&gmail_for("app", &mail).replace(GMAIL, "other.app"));
+      phone.posted(&gmail_for("long", &long));
+    });
+    pair.pc.set_apps(Filter::default(), vec![]); // Gmail not picked: the phone still looks itself
+    std::thread::sleep(Duration::from_millis(300));
+    pair.pc.mail_done(like(&|mail| mail.subject = "your code ".into()));
+    assert_eq!(dismissed(&pair), vec!["mail"]);
+    pair.pc.mail_done(long);
+    assert_eq!(dismissed(&pair), vec!["long"]);
+    // The name it has in your contacts
+    pair.pc.mail_done(like(&|mail| (mail.from, mail.subject) = ("Shop Ltd".into(), "Your code is here".into())));
+    assert_eq!(dismissed(&pair), vec!["subject"]);
+    // Posted again by Gmail, which doesn't know yet: cleared again, never sent to the PC
+    pair.pc.set_apps(Filter { except: true, apps: vec![], calls: false }, vec![]);
+    std::thread::sleep(Duration::from_millis(300));
+    pair.phone.posted(&gmail_for("again", &mail));
+    assert_eq!(dismissed(&pair), vec!["again"]);
+    assert!(!pair.phone.state.lock().unwrap().sent.contains("again"));
+  }
+
+  #[test]
+  fn emails_done_while_not_connected_wait_for_the_link() {
+    let mail = code();
+    let pair = pair(|phone| phone.posted(&gmail_for("mail", &mail)));
+    pair.phone_links.end(&(Arc::new(|_| {}) as crate::link_session::Tell));
+    std::thread::sleep(Duration::from_millis(300));
+    pair.pc.mail_done(mail.clone());
+    pair.pc.mail_done(mail.clone()); // opened, then Done: once
+    assert_eq!(pair.pc.state.lock().unwrap().mail_waiting.len(), 1);
+    assert!(dismissed(&pair).is_empty());
+    link(&pair);
+    assert_eq!(dismissed(&pair), vec!["mail"]);
+    assert!(pair.pc.state.lock().unwrap().mail_waiting.is_empty());
+  }
+
+  #[test]
+  fn emails_done_are_kept_for_a_time_and_not_too_many() {
+    let mut kept = vec![];
+    keep_mail(&mut kept, code(), now_ms() - 1); // its time is over
+    for at in 0..MAX_MAIL_DONE as i64 + 5 {
+      keep_mail(&mut kept, MailDone { at, ..code() }, now_ms() + 60_000);
+    }
+    assert_eq!((kept.len(), kept[0].0.at), (MAX_MAIL_DONE, 5));
   }
 
   #[test]

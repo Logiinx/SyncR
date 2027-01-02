@@ -118,7 +118,7 @@ function MailView() {
 
   // quiet: nothing said if Gmail refuses (read by opening it: the reader has its own errors)
   function change(mail: MailAlert, what: 'read' | 'unread' | 'archive' | 'trash' | 'keep', quiet = false) {
-    if (what === 'keep') return void changeMail(mail.key, what) // only the "missed" mark
+    if (what === 'keep') return void changeMail(mail, what) // only the "missed" mark
     const entry: LocalChange = { what: what === 'archive' ? 'archived' : what === 'trash' ? 'gone' : what }
     setChanges((map) => new Map(map).set(mail.key, entry))
     // Only if it's still this change (not one made after it)
@@ -130,7 +130,7 @@ function MailView() {
         else next.delete(mail.key)
         return next
       })
-    changeMail(mail.key, what).then(
+    changeMail(mail, what).then(
       () => {
         settle(Date.now())
         search.changed(mail.key, what)

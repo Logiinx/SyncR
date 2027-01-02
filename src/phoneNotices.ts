@@ -87,6 +87,13 @@ export function clearCalendarOnPhone(title: string, forMs: number) {
   void invoke('phone_calendar_done', { title, forMs: Math.round(forMs) }).catch((error) => console.error('Calendar notification not cleared on the phone', error))
 }
 
+// An email read, archived or deleted on the PC: its Gmail notification on the phone goes too (user,
+// 2027-01-02), even if Gmail isn't let through. Link down: Rust keeps it, 6 h at most.
+export function clearGmailOnPhone({ account, from, subject, date }: { account: string; from: string; subject: string; date: number }) {
+  if (!isPcApp()) return
+  void invoke('phone_mail_done', { mail: { account, from, subject, at: date } }).catch((error) => console.error('Gmail notification not cleared on the phone', error))
+}
+
 // The PC pop-up's phone cards (step 4): Rust keeps them (also while the link is down, until closed
 // or gone from the phone) and tells every window when they change. Read by the main window (it
 // opens the pop-up) and by the pop-up (it shows them). Empty outside the PC app.

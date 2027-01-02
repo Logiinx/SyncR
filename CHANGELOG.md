@@ -10,6 +10,7 @@ All notable changes to SyncR. Newest version first.
 - **Fixed:** the Queue’s “3 more” and “Show” doing nothing when clicked
 
 **Mail** (PC only)
+- **New:** an email read on the PC leaves your phone’s notifications at once
 - **Changed:** archiving an email from its pop-up also marks it as read
 - **Fixed:** dragging away an email you had opened marked it as unread
 

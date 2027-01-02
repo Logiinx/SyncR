@@ -10,6 +10,7 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 - **Corrigé :** « 3 autres » et « Afficher » de la file d’attente ne réagissaient pas
 
 **Mail** (PC uniquement)
+- **Nouveau :** un e-mail lu sur le PC quitte aussitôt les notifications du téléphone
 - **Changé :** archiver un e-mail depuis sa notification le marque aussi comme lu
 - **Corrigé :** glisser un e-mail déjà ouvert le remettait en non lu
 
