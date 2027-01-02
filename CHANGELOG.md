@@ -9,6 +9,10 @@ All notable changes to SyncR. Newest version first.
 - **Changed:** on Rewatch and Watched, click the Queue’s title to open it
 - **Fixed:** the Queue’s “3 more” and “Show” doing nothing when clicked
 
+**Mail** (PC only)
+- **Changed:** archiving an email from its pop-up also marks it as read
+- **Fixed:** dragging away an email you had opened marked it as unread
+
 ## [3.8.5] - 2027-01-02
 
 **Performance overlay** (PC only)

@@ -15,8 +15,9 @@ import { watchPhoneMail } from './phoneNotices'
 // Only mail that's new since the account was first checked shows: unread mail already there
 // then doesn't pop up. A card goes when its mail is read (here, in Gmail or on the phone), or
 // with "Keep unread". A card opened to read the mail (MailReader.tsx) marks it read and stays
-// until closed (Done, Mark as unread). A card that leaves its mail unread (Keep unread, Mark as
-// unread, or faded by itself: Settings → Alerts → Emails) makes it "missed", for the Mail tab.
+// until closed (Done, Mark as unread). Only Keep unread and Mark as unread leave a mail unread: Done
+// and dragging a card aside always mark it read (user, 2027-01-02). One left unread (those two
+// buttons, or faded by itself: Settings → Alerts → Emails) is "missed", for the Mail tab.
 
 export interface MailAlert {
   key: string // "mail:<account>:<message id>"
@@ -30,8 +31,9 @@ export interface MailAlert {
   opened?: boolean // opened to read (marked read): stays until closed
 }
 
-// mail-read: Mark as read · mail-close: the card goes, the mail stays as it is (Done after
-// reading) · mail-delete: to Gmail's Trash · mail-archive: out of the inbox (only by dragging) ·
+// mail-read: Mark as read · mail-close: Done after reading (marks it read again, in case that
+// failed when it was opened) · mail-delete: to Gmail's Trash · mail-archive: read and out of the
+// inbox (only by dragging) ·
 // mail-opened: opened to read (marks it read) · mail-unread: Mark as unread (the card goes,
 // missed) · mail-keep: Keep unread (the card goes, missed) · mail-fade: faded by itself (missed)
 export type MailAction = 'mail-read' | 'mail-close' | 'mail-delete' | 'mail-archive' | 'mail-opened' | 'mail-unread' | 'mail-keep' | 'mail-fade'
@@ -413,16 +415,17 @@ export async function runMailAction(key: string, action: MailAction) {
   removeAlert(key) // right away; if Gmail refuses the change, see the end
   if (action === 'mail-fade' || action === 'mail-keep') markMissed(key)
   try {
-    if (action === 'mail-read') await setUnread(alert, false)
+    if (action === 'mail-read' || action === 'mail-close') await setUnread(alert, false)
     if (action === 'mail-unread') {
       await setUnread(alert, true)
       markMissed(key)
     }
     if (action === 'mail-delete') await changeMail(key, 'trash')
-    if (action === 'mail-archive') await changeMail(key, 'archive')
+    if (action === 'mail-archive') await changeMail(key, 'archive-read')
   } catch (error) {
     // The mail is still unread in the inbox, its card gone: missed. Not one opened to read
     if (!alert.opened && !isGone(error)) markMissed(key)
+    if (action === 'mail-close' && isGone(error)) return // deleted meanwhile: nothing to mark
     throw error
   }
 }
@@ -431,8 +434,10 @@ const setUnread = (alert: MailAlert, unread: boolean) => changeMail(alert.key, u
 
 // A change to a mail from the pop-up or the Mail tab (key: "mail:<account>:<id>"). Its card
 // and its "missed" mark go (Keep unread: only the mark). Delete = Gmail's Trash (30 days).
-// If Gmail refuses, the mark comes back (not when the mail is gone).
-export async function changeMail(key: string, change: 'read' | 'unread' | 'archive' | 'trash' | 'keep') {
+// archive-read: archived from the pop-up, read too. If Gmail refuses, the mark comes back (not when
+// the mail is gone).
+type GmailChange = 'read' | 'unread' | 'archive' | 'archive-read' | 'trash'
+export async function changeMail(key: string, change: GmailChange | 'keep') {
   const wasMissed = loadMissed().includes(key)
   saveMissed(loadMissed().filter((k) => k !== key))
   if (change === 'keep') return
@@ -451,7 +456,7 @@ const isGone = (error: unknown) => (error as { status?: number }).status === 404
 // One mail's changes go one after the other: opened (read) then marked unread at once, Gmail
 // could take them the other way round and leave it read
 const sending = new Map<string, Promise<void>>() // per mail: its last change on the way
-function sendChange(key: string, change: 'read' | 'unread' | 'archive' | 'trash') {
+function sendChange(key: string, change: GmailChange) {
   const before = sending.get(key) ?? Promise.resolve()
   const sent = before.catch(() => {}).then(() => postChange(key, change))
   sending.set(key, sent)
@@ -460,12 +465,13 @@ function sendChange(key: string, change: 'read' | 'unread' | 'archive' | 'trash'
   return sent
 }
 
-async function postChange(key: string, change: 'read' | 'unread' | 'archive' | 'trash') {
+async function postChange(key: string, change: GmailChange) {
   const [, account, id] = key.split(':')
   if (change === 'trash') return void (await gmailApi(account, `messages/${id}/trash`, { method: 'POST' }))
   const labels =
     change === 'read' ? { removeLabelIds: ['UNREAD'] }
     : change === 'unread' ? { addLabelIds: ['UNREAD'] }
+    : change === 'archive-read' ? { removeLabelIds: ['INBOX', 'UNREAD'] }
     : { removeLabelIds: ['INBOX'] } // archive: out of the inbox, kept in All Mail
   await gmailApi(account, `messages/${id}/modify`, { method: 'POST', body: JSON.stringify(labels) })
 }

@@ -23,9 +23,10 @@ import CardTop from './CardTop'
 // are one-line rows below it (MailRow, CardStack.tsx). A sign-in code in the email: its Copy line above the buttons
 // (MailCodeLine.tsx), an icon on a row; once copied, the email counts as read and its card goes.
 
-// What a drag does to an email in the pop-up (card or row)
-const dragAction = (alert: MailAlert, action: DragAction): MailAction =>
-  action === 'archive' ? 'mail-archive' : action === 'trash' ? 'mail-delete' : alert.opened ? 'mail-unread' : 'mail-read'
+// What a drag does to an email in the pop-up (card or row): never leaves it unread, also one already
+// opened, so "Mark read / unread" only marks it read here (user, 2027-01-02)
+const dragAction = (action: DragAction): MailAction =>
+  action === 'archive' ? 'mail-archive' : action === 'trash' ? 'mail-delete' : 'mail-read'
 
 function MailCard({ alert, fading, loading, single, onAction, onCopied, onRead }: {
   alert: MailAlert
@@ -41,9 +42,9 @@ function MailCard({ alert, fading, loading, single, onAction, onCopied, onRead }
   return (
     <DragRow
       className="drag-card"
-      unread={!alert.opened}
+      unread
       leaves={() => true}
-      onDrag={(action) => onAction(dragAction(alert, action))}
+      onDrag={(action) => onAction(dragAction(action))}
     >
       <div
         className={`reminder-alert bar-card mail-card${alert.opened ? ' opened' : ''}${single ? ' single' : ''}${fading ? ' fading' : ''}`}
@@ -92,9 +93,9 @@ function MailRow({ alert, fading, loading, onAction, onCopied, onRead }: {
   return (
     <DragRow
       className={olderClass(1)}
-      unread={!alert.opened}
+      unread
       leaves={() => true}
-      onDrag={(action) => onAction(dragAction(alert, action))}
+      onDrag={(action) => onAction(dragAction(action))}
     >
       <div
         className={`reminder-alert card-line${alert.opened ? ' opened' : ''}${fading ? ' fading' : ''}`}

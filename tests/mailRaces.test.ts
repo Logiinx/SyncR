@@ -9,6 +9,7 @@ const env = vi.hoisted(() => ({
   unread: [] as string[],
   history: '2',
   sent: [] as string[], // the changes Gmail got, in order
+  bodies: [] as string[], // the same, as sent
   hold: null as null | ((path: string) => Promise<void> | undefined),
 }))
 
@@ -26,6 +27,7 @@ vi.mock('../src/gmail', () => ({
   gmailApi: async (_: string, path: string, init?: { method?: string; body?: string }) => {
     const unread = [...env.unread] // as it is when asked
     await env.hold?.(path + (init?.body ?? ''))
+    if (init?.method === 'POST') env.bodies.push(init.body ?? path)
     if (init?.method === 'POST') return void env.sent.push(init.body?.includes('add') ? 'unread' : 'read')
     if (path.startsWith('history')) return { history: [{}], historyId: env.history }
     if (path === 'profile') return { historyId: '1' }
@@ -54,7 +56,7 @@ function holdList() {
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetModules()
-  Object.assign(env, { mailOn: true, unread: [], history: '2', sent: [], hold: null })
+  Object.assign(env, { mailOn: true, unread: [], history: '2', sent: [], bodies: [], hold: null })
   env.store.clear()
   env.store.set('syncr.gmail.seen', { 'a@x': [] })
   env.store.set('syncr.gmail.history', { 'a@x': '1' })
@@ -136,4 +138,39 @@ test('opened then marked unread at once: Gmail gets them in that order', async (
   go()
   await Promise.all([opened, unread])
   expect(env.sent).toEqual(['read', 'unread'])
+})
+
+describe('only Keep unread and Mark as unread leave an email unread', () => {
+  const read = '{"removeLabelIds":["UNREAD"]}'
+  test.each([
+    ['mail-read', [read]],
+    ['mail-archive', ['{"removeLabelIds":["INBOX","UNREAD"]}']],
+    ['mail-keep', []],
+  ] as const)('a new email: %s', async (action, bodies) => {
+    env.unread = ['1']
+    await mail.checkMail()
+    await mail.runMailAction('mail:a@x:1', action)
+    expect(env.bodies).toEqual(bodies)
+    expect(cards()).toEqual([])
+  })
+
+  test('opened, not marked read (offline), then Done: read', async () => {
+    env.unread = ['1']
+    await mail.checkMail()
+    env.hold = () => Promise.reject(new Error('offline'))
+    await expect(mail.runMailAction('mail:a@x:1', 'mail-opened')).rejects.toThrow()
+    env.hold = null
+    await mail.runMailAction('mail:a@x:1', 'mail-close')
+    expect(env.bodies).toEqual([read])
+    expect(missed()).toEqual([])
+  })
+
+  test('opened, deleted elsewhere, then Done: no error', async () => {
+    env.unread = ['1']
+    await mail.checkMail()
+    await mail.runMailAction('mail:a@x:1', 'mail-opened')
+    env.hold = () => Promise.reject(Object.assign(new Error('gone'), { status: 404 }))
+    await mail.runMailAction('mail:a@x:1', 'mail-close')
+    expect(cards()).toEqual([])
+  })
 })
