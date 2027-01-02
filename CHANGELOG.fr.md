@@ -4,6 +4,9 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+**Vidéo** (PC uniquement)
+- **Corrigé :** « 3 autres » et « Afficher » de la file d’attente ne réagissaient pas
+
 ## [3.8.5] - 2027-01-02
 
 **Overlay de performances** (PC uniquement)

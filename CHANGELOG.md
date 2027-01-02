@@ -4,6 +4,9 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+**Video** (PC only)
+- **Fixed:** the Queue’s “3 more” and “Show” doing nothing when clicked
+
 ## [3.8.5] - 2027-01-02
 
 **Performance overlay** (PC only)
