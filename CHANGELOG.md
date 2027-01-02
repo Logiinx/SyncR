@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.8.5] - 2027-01-02
+
 **Performance overlay** (PC only)
 - **Fixed:** “Limited by” saying CPU for a few seconds after a loading screen
 - **Fixed:** “Limited by” saying FPS in calm scenes with frame generation
