@@ -4,6 +4,8 @@ All notable changes to SyncR. Newest version first.
 
 ## [Unreleased]
 
+## [3.8.4] - 2027-01-02
+
 **Video** (PC only)
 - **Changed:** “Always moved here” wins over folders that only suggest
 - **Changed:** if two folders want a video, your word wins over your channel

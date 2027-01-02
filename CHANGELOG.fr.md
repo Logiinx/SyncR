@@ -4,6 +4,8 @@ Tous les changements notables de SyncR. La version la plus récente d’abord.
 
 ## [Unreleased]
 
+## [3.8.4] - 2027-01-02
+
 **Vidéo** (PC uniquement)
 - **Changé :** « Toujours mises ici » l’emporte sur les dossiers qui suggèrent
 - **Changé :** si deux dossiers veulent une vidéo, votre mot passe avant la chaîne
