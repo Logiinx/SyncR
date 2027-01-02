@@ -45,10 +45,11 @@ const LIMIT_PAUSE: Duration = Duration::from_secs(2); // without a count (a load
 const LIMIT_MINUTE: Duration = Duration::from_secs(60);
 const LIMIT_SETTLES: Duration = Duration::from_secs(2); // back in the game: it speeds up again, left out of the averages
 const LIMIT_LOADING: Duration = Duration::from_secs(120); // idle for longer: a light game, not a loading screen (72 s at most in the recordings)
-const CARD_IDLE: f64 = 30.0; // %, under it: a loading screen, or a menu (mostly 3 to 25 in the recordings)
+const CARD_IDLE: f64 = 35.0; // %, under it: a loading screen, or a menu (mostly 3 to 25 in the recordings, 28 to 33 in one game)
 const CARD_BUSY: f64 = 60.0; // %, from then on it's over: the card goes from one to the other at once
 const CARD_FULL: f64 = 86.0; // %, on average: the card is what holds the game back, unless a limit does
 const CARD_ALL_FULL: f64 = 98.5; // no limit then: a still scene is as steady as one
+const CARD_FULL_MADE: f64 = 97.0; // the same with generated frames: a quiet scene looks steadier still
 const STEADY: f64 = 0.0025; // this close to the top counts as at it: a limit has to be plain to see, as a quiet scene is nearly as steady
 const STEADY_KNOWN: f64 = 0.004; // the same for a limit the game has already shown: it always comes back to the same rate, a quiet scene doesn't
 const STEADY_MADE: f64 = 0.0015; // the same with generated frames: the game's own are few, so a quiet scene looks steadier still
@@ -185,10 +186,11 @@ impl Limits {
     // Not the very highest: one odd count. At a limit it has shown before, that one: catching up goes above it.
     let top = *rates.get(count * 9 / 10)?;
     let top = self.known.iter().copied().find(|limit| half_at(*limit, STEADY_KNOWN)).unwrap_or(top);
-    let near = match self.recent.back() {
+    let made = self.recent.back().is_some_and(|(_, shown, own, _)| own < shown);
+    let near = match made {
       _ if self.knows(top) => STEADY_KNOWN,
-      Some((_, shown, own, _)) if own < shown => STEADY_MADE,
-      _ => STEADY,
+      true => STEADY_MADE,
+      false => STEADY,
     };
     let plain = half_at(top, near);
     let at_top = plain || (self.now == Some(Limit::Fps) && load < CARD_FULL && half_at(top, AT_TOP));
@@ -199,7 +201,7 @@ impl Limits {
       return None;
     }
     let limit = match at_top || stays || even {
-      _ if load >= CARD_ALL_FULL => Limit::Gpu,
+      _ if load >= if made { CARD_FULL_MADE } else { CARD_ALL_FULL } => Limit::Gpu,
       true => Limit::Fps,
       false if load >= CARD_FULL => Limit::Gpu,
       false => Limit::Cpu,
@@ -791,6 +793,9 @@ mod tests {
     // A quiet scene without a limit
     let quiet = [42.2, 42.2, 42.2, 41.9, 41.7, 41.9, 43.3, 44.6, 44.4, 43.1, 42.2, 42.2, 42.1, 42.0, 42.3, 42.1];
     assert_eq!(play(&mut Limits::default(), 0, 60, &quiet, 96.0), Some(Limit::Gpu));
+    // As even as a limit, but the card is full: recorded at 98 % for half a minute of "FPS", without a limit
+    assert_eq!(play(&mut Limits::default(), 0, 60, &even, 98.0), Some(Limit::Gpu));
+    assert_eq!(play(&mut Limits::default(), 0, 60, &even, 96.0), Some(Limit::Fps));
   }
 
   // Recorded in a game limited to 40 real frames, each with a generated one, the card at 74 to 84 %: "CPU" was
@@ -890,9 +895,14 @@ mod tests {
     play(&mut limits, 200..220, false, |_| 30.0, |_| 80.0);
     let level = play(&mut limits, 220..260, true, UNEVEN, busy);
     assert!(only(&level, &[Some(Limit::Gpu)]), "{level:?}");
+    // Recorded in a game whose loading screens run at 60 with the card at 28 to 33 %: "CPU" was said for up to
+    // 9 s after each one, with the card at 98 %
+    play(&mut limits, 260..300, true, |_| 60.0, |half| 28.0 + (half % 6) as f64);
+    let level = play(&mut limits, 300..340, true, UNEVEN, busy);
+    assert!(only(&level, &[Some(Limit::Gpu)]), "{level:?}");
     // The next level is held back by something else: it follows
-    play(&mut limits, 260..280, true, menu, idle);
-    assert_eq!(play(&mut limits, 280..300, true, UNEVEN, |_| 70.0).last(), Some(&Some(Limit::Cpu)));
+    play(&mut limits, 340..360, true, menu, idle);
+    assert_eq!(play(&mut limits, 360..380, true, UNEVEN, |_| 70.0).last(), Some(&Some(Limit::Cpu)));
     // A limit the game has shown before is named sooner than a new one
     let named = |known: bool| {
       let mut limits = Limits::default();
